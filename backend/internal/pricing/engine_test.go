@@ -19,7 +19,7 @@ func TestApply_HappyHourPercentDiscount(t *testing.T) {
 		EffectType: "percent", EffectValue: -20,
 	}}
 	// Dalam jendela (15:00) → turun 20% dari 50.000 = 40.000.
-	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 50000)
+	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 50000, false)
 	if got != 40000 {
 		t.Fatalf("effective = %v, mau 40000", got)
 	}
@@ -34,7 +34,7 @@ func TestApply_OutsideWindowNoEffect(t *testing.T) {
 		StartMinute: 14 * 60, EndMinute: 17 * 60,
 		EffectType: "percent", EffectValue: -20,
 	}}
-	got, applied := Apply(rules, uuid.Nil, mondayAt(17, 0), 50000) // end eksklusif
+	got, applied := Apply(rules, uuid.Nil, mondayAt(17, 0), 50000, false) // end eksklusif
 	if got != 50000 || applied != nil {
 		t.Fatalf("di luar jendela harus base apa adanya, dapat %v %+v", got, applied)
 	}
@@ -48,14 +48,31 @@ func TestApply_ResourceScopeSkippedForPOS(t *testing.T) {
 		EffectType: "percent", EffectValue: -50,
 	}}
 	// POS mengirim uuid.Nil → aturan ber-scope resource tidak berlaku.
-	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 20000)
+	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 20000, false)
 	if got != 20000 || applied != nil {
 		t.Fatalf("resource rule harus dilewati untuk POS, dapat %v %+v", got, applied)
 	}
 	// Resource cocok → berlaku.
-	got2, _ := Apply(rules, resID, mondayAt(15, 0), 20000)
+	got2, _ := Apply(rules, resID, mondayAt(15, 0), 20000, false)
 	if got2 != 10000 {
 		t.Fatalf("resource rule cocok harus -50%%, dapat %v", got2)
+	}
+}
+
+func TestApply_MemberAudience(t *testing.T) {
+	rules := []Rule{{
+		Name: "Harga member", Active: true, Scope: "all", Audience: "member",
+		EndMinute: 24 * 60, EffectType: "percent", EffectValue: -10,
+	}}
+	// Non-member → aturan member dilewati (harga tetap base).
+	got, applied := Apply(rules, uuid.Nil, mondayAt(10, 0), 110000, false)
+	if got != 110000 || applied != nil {
+		t.Fatalf("non-member harus base, dapat %v %+v", got, applied)
+	}
+	// Member → -10% (110.000 → 99.000).
+	gotM, appliedM := Apply(rules, uuid.Nil, mondayAt(10, 0), 110000, true)
+	if gotM != 99000 || len(appliedM) != 1 {
+		t.Fatalf("member harus 99000, dapat %v %+v", gotM, appliedM)
 	}
 }
 
@@ -66,7 +83,7 @@ func TestApply_DayFilter(t *testing.T) {
 		EndMinute:  24 * 60,
 		EffectType: "percent", EffectValue: 10,
 	}}
-	got, _ := Apply(rules, uuid.Nil, mondayAt(15, 0), 10000) // Senin
+	got, _ := Apply(rules, uuid.Nil, mondayAt(15, 0), 10000, false) // Senin
 	if got != 10000 {
 		t.Fatalf("hari tak cocok harus tanpa efek, dapat %v", got)
 	}
@@ -78,7 +95,7 @@ func TestApply_ClampAtZeroAdjustsSnapshot(t *testing.T) {
 		EffectType: "amount", EffectValue: -80000,
 		StartMinute: 0, EndMinute: 24 * 60,
 	}}
-	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 50000)
+	got, applied := Apply(rules, uuid.Nil, mondayAt(15, 0), 50000, false)
 	if got != 0 {
 		t.Fatalf("harga tak boleh negatif, dapat %v", got)
 	}
@@ -94,7 +111,7 @@ func TestApply_PercentFromBaseNotCompounded(t *testing.T) {
 		{Name: "B", Active: true, Scope: "all", EndMinute: 24 * 60, EffectType: "percent", EffectValue: -10},
 	}
 	// Keduanya dari base 100.000 → -10.000 -10.000 = 80.000 (bukan berjenjang 81.000).
-	got, _ := Apply(rules, uuid.Nil, mondayAt(15, 0), 100000)
+	got, _ := Apply(rules, uuid.Nil, mondayAt(15, 0), 100000, false)
 	if got != 80000 {
 		t.Fatalf("persen harus dari base awal, dapat %v", got)
 	}
@@ -112,7 +129,7 @@ func TestApply_OvernightUsesStartDay(t *testing.T) {
 		{mondayAt(2, 0).Add(24 * time.Hour), 10000},
 		{mondayAt(0, 30), 10000}, // Senin dini hari milik Minggu
 	} {
-		got, _ := Apply(rules, uuid.Nil, tc.at, 10000)
+		got, _ := Apply(rules, uuid.Nil, tc.at, 10000, false)
 		if got != tc.want {
 			t.Errorf("at %v: got %v, want %v", tc.at, got, tc.want)
 		}
@@ -122,7 +139,7 @@ func TestApply_OvernightUsesStartDay(t *testing.T) {
 func TestApply_RoundsRupiahAndKeepsSnapshotBalanced(t *testing.T) {
 	rules := []Rule{{Name: "Diskon", Active: true, Scope: "all", EndMinute: 1440,
 		EffectType: "percent", EffectValue: -12.5}}
-	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 101)
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 101, false)
 	if eff != 88 || 101+TotalDelta(applied) != eff {
 		t.Fatalf("effective=%v applied=%+v", eff, applied)
 	}
@@ -133,7 +150,7 @@ func TestApply_StackingIsAdditiveAndCapped(t *testing.T) {
 		{Name: "A", Active: true, Scope: "all", EndMinute: 1440, EffectType: "percent", EffectValue: -60},
 		{Name: "B", Active: true, Scope: "all", EndMinute: 1440, EffectType: "percent", EffectValue: -60},
 	}
-	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100)
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100, false)
 	if eff != 0 || TotalDelta(applied) != -100 {
 		t.Fatalf("effective=%v applied=%+v", eff, applied)
 	}
@@ -144,7 +161,7 @@ func TestApply_PriorityOrderMattersAtZero(t *testing.T) {
 		{Name: "Diskon", Active: true, Scope: "all", EndMinute: 1440, EffectType: "amount", EffectValue: -200},
 		{Name: "Biaya", Active: true, Scope: "all", EndMinute: 1440, EffectType: "amount", EffectValue: 10},
 	}
-	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100)
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100, false)
 	if eff != 10 || len(applied) != 2 || applied[0].Delta != -100 || applied[1].Delta != 10 {
 		t.Fatalf("effective=%v applied=%+v", eff, applied)
 	}

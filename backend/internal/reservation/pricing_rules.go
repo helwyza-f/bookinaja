@@ -29,6 +29,7 @@ type PricingRule struct {
 	EndMinute   int           `db:"end_minute" json:"end_minute"`
 	EffectType  string        `db:"effect_type" json:"effect_type"` // percent | amount
 	EffectValue float64       `db:"effect_value" json:"effect_value"`
+	Audience    string        `db:"audience" json:"audience"` // all | member
 	CreatedAt   time.Time     `db:"created_at" json:"created_at"`
 	UpdatedAt   time.Time     `db:"updated_at" json:"updated_at"`
 }
@@ -44,9 +45,18 @@ type UpsertPricingRuleReq struct {
 	EndMinute   int     `json:"end_minute"`
 	EffectType  string  `json:"effect_type"`
 	EffectValue float64 `json:"effect_value"`
+	Audience    string  `json:"audience"` // all | member (default all)
 }
 
 var ErrInvalidPricingRule = errors.New("aturan harga tidak valid")
+
+// normalizeAudience → 'member' hanya bila eksplisit, selain itu 'all'.
+func normalizeAudience(v string) string {
+	if strings.TrimSpace(strings.ToLower(v)) == "member" {
+		return "member"
+	}
+	return "all"
+}
 
 func validatePricingRule(req UpsertPricingRuleReq) error {
 	if name := strings.TrimSpace(req.Name); name == "" || len(name) > 120 {
@@ -114,8 +124,8 @@ func (r *Repository) validatePricingRuleResource(ctx context.Context, tenantID u
 // bersama (internal/pricing). Dorman-aware & aman dipanggil walau tak berhak
 // (kembalikan base apa adanya). Diterapkan pada harga baris booking DASAR saja
 // (bukan add-on/biaya/promo), sesuai kontrak v1.
-func (s *Service) applyTenantPricingRules(ctx context.Context, tenantID, resourceID uuid.UUID, localStart time.Time, base float64) (float64, []pricing.Applied) {
-	return s.pricing.EffectiveBase(ctx, tenantID, resourceID, localStart, base)
+func (s *Service) applyTenantPricingRules(ctx context.Context, tenantID, resourceID uuid.UUID, localStart time.Time, base float64, isMember bool) (float64, []pricing.Applied) {
+	return s.pricing.EffectiveBase(ctx, tenantID, resourceID, localStart, base, isMember)
 }
 
 // ── Repository ──────────────────────────────────────────────────────────────
@@ -123,7 +133,7 @@ func (r *Repository) ListPricingRules(ctx context.Context, tenantID uuid.UUID) (
 	rules := make([]PricingRule, 0, 8)
 	err := r.db.SelectContext(ctx, &rules, `
 		SELECT id, tenant_id, name, active, priority, scope, resource_id, days,
-		       start_minute, end_minute, effect_type, effect_value, created_at, updated_at
+		       start_minute, end_minute, effect_type, effect_value, audience, created_at, updated_at
 		FROM pricing_rules
 		WHERE tenant_id = $1
 		ORDER BY priority DESC, created_at ASC`, tenantID)
@@ -145,13 +155,13 @@ func (r *Repository) CreatePricingRule(ctx context.Context, tenantID uuid.UUID, 
 	err := r.db.GetContext(ctx, &out, `
 		INSERT INTO pricing_rules
 			(tenant_id, name, active, priority, scope, resource_id, days,
-			 start_minute, end_minute, effect_type, effect_value)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			 start_minute, end_minute, effect_type, effect_value, audience)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		RETURNING id, tenant_id, name, active, priority, scope, resource_id, days,
-		          start_minute, end_minute, effect_type, effect_value, created_at, updated_at`,
+		          start_minute, end_minute, effect_type, effect_value, audience, created_at, updated_at`,
 		tenantID, req.Name, active, req.Priority, normalizeScope(req.Scope), resID,
 		pq.Int64Array(req.Days), req.StartMinute, clampEndMinute(req.EndMinute),
-		normalizeEffectType(req.EffectType), req.EffectValue)
+		normalizeEffectType(req.EffectType), req.EffectValue, normalizeAudience(req.Audience))
 	if err != nil {
 		return nil, err
 	}
@@ -173,13 +183,13 @@ func (r *Repository) UpdatePricingRule(ctx context.Context, id, tenantID uuid.UU
 	err := r.db.GetContext(ctx, &out, `
 		UPDATE pricing_rules SET
 			name=$3, active=$4, priority=$5, scope=$6, resource_id=$7, days=$8,
-			start_minute=$9, end_minute=$10, effect_type=$11, effect_value=$12, updated_at=now()
+			start_minute=$9, end_minute=$10, effect_type=$11, effect_value=$12, audience=$13, updated_at=now()
 		WHERE id=$1 AND tenant_id=$2
 		RETURNING id, tenant_id, name, active, priority, scope, resource_id, days,
-		          start_minute, end_minute, effect_type, effect_value, created_at, updated_at`,
+		          start_minute, end_minute, effect_type, effect_value, audience, created_at, updated_at`,
 		id, tenantID, req.Name, active, req.Priority, normalizeScope(req.Scope), resID,
 		pq.Int64Array(req.Days), req.StartMinute, clampEndMinute(req.EndMinute),
-		normalizeEffectType(req.EffectType), req.EffectValue)
+		normalizeEffectType(req.EffectType), req.EffectValue, normalizeAudience(req.Audience))
 	if err != nil {
 		return nil, err
 	}

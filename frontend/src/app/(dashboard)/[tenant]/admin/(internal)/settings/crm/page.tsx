@@ -20,7 +20,6 @@ import {
   Download,
   FileUp,
   Megaphone,
-  RefreshCw,
   Send,
   Upload,
 } from "lucide-react";
@@ -251,10 +250,6 @@ export default function SettingsCRMPage() {
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void loadAll()} className="rounded-xl">
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Refresh
-              </Button>
               <Button
                 type="button"
                 variant="outline"

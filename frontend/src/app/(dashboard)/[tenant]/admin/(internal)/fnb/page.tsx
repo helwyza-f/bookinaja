@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 // Halaman Menu/Katalog admin web — KELOLA KATALOG SAJA (mirror mobile
 // fnb_menu_screen.dart). Jualan pindah ke Kasir (/admin/kasir) & POS booking
-// (/admin/pos); daftar transaksi ke Pesanan (/admin/kasir/pesanan) & Laporan.
+// (/admin/pos); daftar transaksi ke Pesanan (/admin/pos) & Laporan.
 // Istilah adaptif jenis bisnis via catalogLabels (Menu vs Produk/Katalog).
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,7 +17,6 @@ import {
   Utensils,
   Coffee,
   Search,
-  RefreshCw,
   BadgeCheck,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -199,15 +198,6 @@ export default function FnbManagementPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 self-start xl:self-center">
-              <Button
-                variant="outline"
-                onClick={fetchMenu}
-                disabled={loading}
-                className="h-9 rounded-lg border-slate-200 px-3 text-sm dark:border-white/15 dark:bg-white/[0.03]"
-              >
-                <RefreshCw className={cn("mr-2 h-4 w-4", loading && "animate-spin")} />
-                Muat ulang
-              </Button>
               <Button
                 onClick={() => {
                   setEditingItem(null);

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, RefreshCw, Sparkles } from "lucide-react";
+import { BarChart3, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,7 +19,6 @@ export default function GrowthFeedPage() {
     drafts,
     feedEntries,
     loading,
-    reload,
   } = useGrowthWorkspace();
 
   if (loading) {
@@ -46,10 +45,6 @@ export default function GrowthFeedPage() {
           </Button>
           <Button asChild variant="outline" className="h-11 rounded-xl px-4">
             <Link href="/growth/profile">Atur profile feed</Link>
-          </Button>
-          <Button variant="outline" className="h-11 rounded-xl px-4" onClick={() => void reload()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
           </Button>
         </div>
       </section>

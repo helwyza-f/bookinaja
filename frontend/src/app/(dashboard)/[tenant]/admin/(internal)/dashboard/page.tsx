@@ -6,9 +6,7 @@ import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   Banknote,
   Building2,
   CalendarClock,
@@ -16,11 +14,9 @@ import {
   Clock3,
   ImagePlus,
   Monitor,
-  RefreshCcw,
   Sparkles,
   Store,
   Timer,
-  Users,
   Wallet,
   X,
   Zap,
@@ -51,11 +47,7 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import {
-  DashboardLeaderboardPanel,
-  DashboardLineChartPanel,
-  DashboardPanel,
-} from "@/components/dashboard/analytics-kit";
+import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 
 type ResourceRow = {
   id: string;
@@ -155,16 +147,6 @@ const PRODUCT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-type MetricTone = "indigo" | "emerald" | "amber" | "cyan" | "slate";
-
-type CompactMetric = {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: LucideIcon;
-  tone: MetricTone;
-};
-
 type ActionFeedRow = {
   id: string;
   kind?: string;
@@ -172,6 +154,13 @@ type ActionFeedRow = {
   payment_status?: string;
   action_label?: string;
   priority?: number;
+};
+
+type RecentTxnRow = {
+  ref: string;
+  customer: string;
+  total: number;
+  tanggal: string;
 };
 
 const normalizeBookings = (payload: unknown): BookingRow[] => {
@@ -182,10 +171,22 @@ const normalizeBookings = (payload: unknown): BookingRow[] => {
   return [];
 };
 
-const WEEKDAY_SHORT = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
-
 const formatIDR = (value?: number) =>
   new Intl.NumberFormat("id-ID").format(Number(value || 0));
+
+// Rupiah ringkas untuk tile stat hero (mis. "Rp3,1jt", "Rp45rb") — paritas
+// _rpShort mobile agar angka tak terpotong di panel sempit.
+const formatRpShort = (value?: number) => {
+  const v = Number(value || 0);
+  if (v >= 1_000_000) {
+    const j = v / 1_000_000;
+    return `Rp${(j >= 10 ? Math.round(j) : Math.round(j * 10) / 10)
+      .toString()
+      .replace(".", ",")}jt`;
+  }
+  if (v >= 1000) return `Rp${Math.round(v / 1000)}rb`;
+  return `Rp${v}`;
+};
 
 const parseSafeDate = (value?: string) => {
   if (!value) return null;
@@ -208,7 +209,13 @@ const isSameDay = (date: string | undefined, target: Date) => {
 
 export default function DashboardPage() {
   const searchParams = useSearchParams();
-  const { user: sessionUser, appMode } = useAdminSession();
+  const {
+    user: sessionUser,
+    appMode,
+    tenantName,
+    currentWorkspace,
+    trialInfo,
+  } = useAdminSession();
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -218,7 +225,19 @@ export default function DashboardPage() {
   );
   const [onboardingSummary, setOnboardingSummary] =
     useState<OnboardingSummaryResponse | null>(null);
-  const [customersCount, setCustomersCount] = useState(0);
+  // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
+  // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
+  const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
+  // Omzet hari ini mengikuti laporan revenue (sales_orders: booking + POS +
+  // self-order), BUKAN sekadar turunan /bookings — supaya sinkron dgn beranda
+  // mobile untuk tenant pos_only/self-order yang penjualannya lewat kasir.
+  const [revenueToday, setRevenueToday] = useState<{
+    total: number;
+    paid: number;
+    outstanding: number;
+    entries: number;
+    prevTotal: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -241,12 +260,6 @@ export default function DashboardPage() {
   const canReadBookings =
     ownerOnly ||
     hasPermission({ role, permission_keys: permissions }, "bookings.read");
-  const canManageResources =
-    ownerOnly ||
-    hasPermission({ role, permission_keys: permissions }, "resources.read");
-  const canReadCustomers =
-    ownerOnly ||
-    hasPermission({ role, permission_keys: permissions }, "customers.read");
   const canManageExpenses =
     ownerOnly ||
     hasPermission({ role, permission_keys: permissions }, "expenses.read");
@@ -267,15 +280,29 @@ export default function DashboardPage() {
         const scope = { role, permission_keys: permissions };
         const allowBookings = hasPermission(scope, "bookings.read");
         const allowResources = hasPermission(scope, "resources.read");
-        const allowCustomers = hasPermission(scope, "customers.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
+        const allowReports = ownerOnly || hasPermission(scope, "reports.read");
+        // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
+        // laporan — selaras home kasir mobile.
+        const allowRecentTxns = appMode === "pos_only" && allowReports;
+
+        const ymd = (d: Date) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+            d.getDate(),
+          ).padStart(2, "0")}`;
+        const todayStr = ymd(new Date());
+        const yesterdayDate = new Date();
+        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const yesterdayStr = ymd(yesterdayDate);
+        const allowDashboardSummary = allowPos || allowBookings;
 
         const [
           resourcesRes,
           sessionsRes,
           bookingsRes,
-          customersRes,
           actionFeedRes,
+          revenueSummaryRes,
+          recentTxnsRes,
         ] = await Promise.allSettled([
           allowResources
             ? api.get("/admin/resources/summary")
@@ -284,9 +311,29 @@ export default function DashboardPage() {
             ? api.get("/bookings/pos/active")
             : Promise.resolve(null),
           allowBookings ? api.get("/bookings") : Promise.resolve(null),
-          allowCustomers ? api.get("/customers/count") : Promise.resolve(null),
           allowPos
             ? api.get("/pos/action-feed?window_minutes=360&limit=80")
+            : Promise.resolve(null),
+          allowDashboardSummary
+            ? api.get("/admin/dashboard/summary", {
+                params: {
+                  from: todayStr,
+                  to: todayStr,
+                  prev_from: yesterdayStr,
+                  prev_to: yesterdayStr,
+                },
+              })
+            : Promise.resolve(null),
+          allowRecentTxns
+            ? api.get("/reports/transactions", {
+                params: {
+                  from: todayStr,
+                  to: todayStr,
+                  status: "paid",
+                  page: 1,
+                  page_size: 8,
+                },
+              })
             : Promise.resolve(null),
         ]);
 
@@ -305,16 +352,43 @@ export default function DashboardPage() {
             ? normalizeBookings(bookingsRes.value?.data)
             : [],
         );
-        setCustomersCount(
-          customersRes.status === "fulfilled"
-            ? Number(customersRes.value?.data?.count || 0)
-            : 0,
-        );
         setActionFeed(
           actionFeedRes.status === "fulfilled"
             ? actionFeedRes.value?.data?.items || []
             : [],
         );
+        setRecentTxns(
+          recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
+            ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+                .map((row) => ({
+                  ref: String(row.ref || row.nomor || "-"),
+                  customer: String(row.customer || row.pelanggan || "Tanpa nama"),
+                  total: Number(row.total || 0),
+                  tanggal: String(row.tanggal || ""),
+                }))
+                .slice(0, 8)
+            : [],
+        );
+        if (
+          revenueSummaryRes.status === "fulfilled" &&
+          revenueSummaryRes.value?.data?.revenue
+        ) {
+          const rev = revenueSummaryRes.value.data.revenue as Record<
+            string,
+            unknown
+          >;
+          const prev = (rev.prev_summary as Record<string, unknown>) || {};
+          setRevenueToday({
+            total: Number(rev.total || 0),
+            paid: Number(rev.paid || 0),
+            outstanding: Number(rev.outstanding || 0),
+            entries: Number(rev.entries || 0),
+            prevTotal: Number(prev.total || 0),
+          });
+        } else if (revenueSummaryRes.status === "fulfilled") {
+          // Permission tak mengizinkan / tenant tanpa data → biarkan fallback.
+          setRevenueToday(null);
+        }
         setLoadError(false);
 
         if (ownerOnly) {
@@ -359,7 +433,7 @@ export default function DashboardPage() {
         }
       }
     },
-    [ownerOnly, permissions, role],
+    [appMode, ownerOnly, permissions, role],
   );
 
   useEffect(() => {
@@ -425,11 +499,15 @@ export default function DashboardPage() {
     const todayBookings = bookings.filter((booking) =>
       isSameDay(booking.start_time || booking.created_at, today),
     ).length;
-    const todayRevenue = bookings
-      .filter((booking) =>
-        isSameDay(booking.start_time || booking.created_at, today),
-      )
-      .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
+    // Sumber kebenaran omzet = laporan revenue (booking + POS + self-order).
+    // Fallback ke turunan /bookings hanya bila summary belum termuat.
+    const todayRevenue =
+      revenueToday?.total ??
+      bookings
+        .filter((booking) =>
+          isSameDay(booking.start_time || booking.created_at, today),
+        )
+        .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
     const actionRequiredCount = actionFeed.length;
     const verificationCount = actionFeed.filter(
       (item) =>
@@ -450,142 +528,27 @@ export default function DashboardPage() {
       plan: subscription?.plan || "-",
       status: subscription?.status || "-",
     };
-  }, [actionFeed, bookings, resources, sessions, subscription]);
+  }, [actionFeed, bookings, resources, sessions, subscription, revenueToday]);
 
-  const weeklyRevenuePoints = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 7 }).map((_, index) => {
-      const date = new Date(now);
-      date.setDate(now.getDate() - (6 - index));
-      const key = format(date, "yyyy-MM-dd");
-      const revenue = bookings.reduce((sum, booking) => {
-        const rawDate = booking.start_time || booking.created_at;
-        const bookingDate = parseSafeDate(rawDate);
-        if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== key)
-          return sum;
-        return sum + getBookingTotal(booking);
-      }, 0);
-      const addonRevenue = bookings.reduce((sum, booking) => {
-        const rawDate = booking.start_time || booking.created_at;
-        const bookingDate = parseSafeDate(rawDate);
-        if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== key)
-          return sum;
-        return sum + Number(booking.total_fnb || 0);
-      }, 0);
-      const resourceRevenue = Math.max(revenue - addonRevenue, 0);
-      const sessionsCount = sessions.filter((session) => {
-        const dateValue = parseSafeDate(
-          session.start_time || session.created_at,
-        );
-        return dateValue ? format(dateValue, "yyyy-MM-dd") === key : false;
-      }).length;
-
-      return {
-        label: WEEKDAY_SHORT.format(date),
-        primary: revenue,
-        secondary: resourceRevenue,
-        meta: `${sessionsCount} sesi`,
-      };
-    });
-  }, [bookings, sessions]);
-
-  const topBookings = useMemo(
-    () =>
-      [...bookings]
-        .sort(
-          (a, b) =>
-            (parseSafeDate(b.start_time || b.created_at)?.getTime() || 0) -
-            (parseSafeDate(a.start_time || a.created_at)?.getTime() || 0),
-        )
-        .slice(0, 6),
-    [bookings],
-  );
-
-  const resourceStats = useMemo(() => {
-    const todayKey = format(new Date(), "yyyy-MM-dd");
-    const resourceMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        bookingsToday: number;
-        revenueToday: number;
-        lastBookingAt: string | null;
-        status?: string;
-      }
-    >();
-
-    resources.forEach((resource) => {
-      resourceMap.set(resource.name, {
-        id: resource.id,
-        name: resource.name,
-        bookingsToday: 0,
-        revenueToday: 0,
-        lastBookingAt: null,
-        status: resource.status,
-      });
-    });
-
-    bookings.forEach((booking) => {
-      const bookingDate = parseSafeDate(
-        booking.start_time || booking.created_at,
+  // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
+  // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
+  const upcomingBookings = useMemo(() => {
+    const nowMs = Date.now();
+    return bookings
+      .filter((booking) => {
+        const start = parseSafeDate(booking.start_time);
+        if (!start) return false;
+        const status = String(booking.status || "").toLowerCase();
+        if (["completed", "cancelled", "canceled", "no_show"].includes(status))
+          return false;
+        return start.getTime() >= nowMs;
+      })
+      .sort(
+        (a, b) =>
+          (parseSafeDate(a.start_time)?.getTime() || 0) -
+          (parseSafeDate(b.start_time)?.getTime() || 0),
       );
-      if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== todayKey)
-        return;
-
-      const key = booking.resource_name || "Unknown";
-      const current = resourceMap.get(key) || {
-        id: key,
-        name: key,
-        bookingsToday: 0,
-        revenueToday: 0,
-        lastBookingAt: null,
-      };
-
-      current.bookingsToday += 1;
-      current.revenueToday += getBookingTotal(booking);
-      const existingLast = current.lastBookingAt
-        ? new Date(current.lastBookingAt).getTime()
-        : 0;
-      if (!current.lastBookingAt || bookingDate.getTime() > existingLast) {
-        current.lastBookingAt = bookingDate.toISOString();
-      }
-
-      resourceMap.set(key, current);
-    });
-
-    return Array.from(resourceMap.values()).sort((a, b) => {
-      if (b.revenueToday !== a.revenueToday)
-        return b.revenueToday - a.revenueToday;
-      return b.bookingsToday - a.bookingsToday;
-    });
-  }, [bookings, resources]);
-
-  const weeklySummary = useMemo(() => {
-    const totalRevenue = weeklyRevenuePoints.reduce(
-      (sum, point) => sum + point.primary,
-      0,
-    );
-    const activeDays = weeklyRevenuePoints.filter(
-      (point) => point.primary > 0,
-    ).length;
-    const peakPoint = weeklyRevenuePoints.reduce(
-      (best, point) => (point.primary > best.primary ? point : best),
-      weeklyRevenuePoints[0] || {
-        label: "-",
-        primary: 0,
-        secondary: 0,
-        meta: "",
-      },
-    );
-
-    return {
-      totalRevenue,
-      activeDays,
-      peakLabel: peakPoint?.label || "-",
-      peakRevenue: peakPoint?.primary || 0,
-    };
-  }, [weeklyRevenuePoints]);
+  }, [bookings]);
 
   const greetingName = useMemo(() => {
     const raw = String(sessionUser?.name || "").trim();
@@ -601,20 +564,53 @@ export default function DashboardPage() {
     return "Selamat malam";
   }, []);
 
+  // Subjudul header (paritas "workspace · tanggal" mobile).
+  const workspaceName = String(currentWorkspace?.name || tenantName || "").trim();
+  const todayLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString("id-ID", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+      }),
+    [],
+  );
+
+  // Chip trial/grace di header — hanya owner (billing area owner), paritas chip
+  // trial/grace di _Header mobile.
+  const trialChip = useMemo<{ label: string; tone: "grace" | "trial" } | null>(() => {
+    if (!ownerOnly || !trialInfo) return null;
+    if (trialInfo.graceActive) {
+      return { label: "Langganan berakhir", tone: "grace" };
+    }
+    const days = trialInfo.daysLeft;
+    if (typeof days === "number" && days <= 7) {
+      return {
+        label: days <= 0 ? "Trial · hari ini" : `Trial · ${days} hari`,
+        tone: "trial",
+      };
+    }
+    return null;
+  }, [ownerOnly, trialInfo]);
+
   const revenueComparison = useMemo(() => {
+    // Pembanding "kemarin" ikut sumber yang sama (prev_summary dari laporan
+    // revenue); fallback ke turunan /bookings bila summary belum termuat.
     const today = new Date();
     const yesterday = new Date();
     yesterday.setDate(today.getDate() - 1);
-    const yesterdayRevenue = bookings
-      .filter((booking) =>
-        isSameDay(booking.start_time || booking.created_at, yesterday),
-      )
-      .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
+    const yesterdayRevenue =
+      revenueToday?.prevTotal ??
+      bookings
+        .filter((booking) =>
+          isSameDay(booking.start_time || booking.created_at, yesterday),
+        )
+        .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
     const delta = metrics.todayRevenue - yesterdayRevenue;
     const percent =
       yesterdayRevenue > 0 ? Math.round((delta / yesterdayRevenue) * 100) : null;
     return { yesterdayRevenue, delta, percent };
-  }, [bookings, metrics.todayRevenue]);
+  }, [bookings, metrics.todayRevenue, revenueToday]);
 
   const liveSessions = useMemo(() => {
     const now = Date.now();
@@ -704,95 +700,54 @@ export default function DashboardPage() {
     overtimeSessions,
   ]);
 
-  const glanceStats = useMemo<CompactMetric[]>(() => {
-    const items: CompactMetric[] = [];
-    // Mode-aware: tenant pos_only tak punya booking → jangan tampilkan tile
-    // "Booking hari ini"/"Sesi aktif" (angka tak relevan). Revenue harian sudah
-    // jadi headline hero, jadi tak diulang sebagai tile.
-    const bookingEnabled = appMode !== "pos_only";
+  // Total "perlu aksi" untuk badge hero (paritas needsActionTotal mobile).
+  const heroNeedsAction = useMemo(
+    () => actionQueue.reduce((sum, item) => sum + (Number(item.value) || 0), 0),
+    [actionQueue],
+  );
 
+  // Trio stat hero — persis mobile (dashboard.dart): booking → Booking /
+  // Berlangsung / Akan datang; kasir (pos_only) → Transaksi / Diterima /
+  // Piutang. TANPA tile "Customer" (mobile hero tak punya).
+  const heroStats = useMemo<{ label: string; value: string }[]>(() => {
     if (bookingEnabled && canReadBookings) {
-      items.push({
-        label: "Booking hari ini",
-        value: metrics.todayBookings.toString(),
-        hint: "Hari ini",
-        icon: CalendarClock,
-        tone: "emerald",
-      });
-      items.push({
-        label: "Sesi aktif",
-        value: metrics.activeSessions.toString(),
-        hint: `${metrics.occupiedPercent}% okupansi`,
-        icon: Clock3,
-        tone: "cyan",
-      });
+      return [
+        { label: "Booking", value: String(metrics.todayBookings) },
+        { label: "Berlangsung", value: String(metrics.activeSessions) },
+        { label: "Akan datang", value: String(upcomingBookings.length) },
+      ];
     }
-
     if (canManagePos) {
-      items.push({
-        label: "Butuh tindakan",
-        value: String(metrics.actionRequiredCount),
-        hint:
-          metrics.verificationCount > 0
-            ? `${metrics.verificationCount} verifikasi`
-            : "Perlu dicek",
-        icon: Sparkles,
-        tone: "amber",
-      });
-    } else if (canManageResources) {
-      items.push({
-        label: "Resource siap",
-        value: String(metrics.availableResources),
-        hint: `${metrics.totalResources} total`,
-        icon: Monitor,
-        tone: "amber",
-      });
+      return [
+        { label: "Transaksi", value: revenueToday ? String(revenueToday.entries) : "—" },
+        { label: "Diterima", value: revenueToday ? formatRpShort(revenueToday.paid) : "—" },
+        { label: "Piutang", value: revenueToday ? formatRpShort(revenueToday.outstanding) : "—" },
+      ];
     }
-
-    if (canReadCustomers) {
-      items.push({
-        label: "Customer",
-        value: customersCount.toString(),
-        hint: "Tersimpan",
-        icon: Users,
-        tone: "slate",
-      });
-    }
-
-    return items.slice(0, 4);
+    return [];
   }, [
-    appMode,
+    bookingEnabled,
     canManagePos,
-    canManageResources,
     canReadBookings,
-    canReadCustomers,
-    metrics.actionRequiredCount,
-    customersCount,
     metrics.activeSessions,
-    metrics.availableResources,
-    metrics.occupiedPercent,
     metrics.todayBookings,
-    metrics.totalResources,
-    metrics.verificationCount,
+    revenueToday,
+    upcomingBookings.length,
   ]);
 
-  const recentTransactionRows = useMemo(
-    () =>
-      topBookings.slice(0, 4).map((booking) => {
-        const bookedAt = parseSafeDate(
-          booking.start_time || booking.created_at,
-        );
-        return {
-          id: booking.id,
-          customerName: booking.customer_name || "Guest",
-          resourceName: booking.resource_name || "Tanpa resource",
-          total: `Rp ${formatIDR(getBookingTotal(booking))}`,
-          detailTime: bookedAt ? format(bookedAt, "dd MMM • HH:mm") : "-",
-          status: String(booking.status || "pending"),
-        };
-      }),
-    [topBookings],
-  );
+  // Badge hero — booking: "N perlu aksi"/"Semua beres"; kasir: "N struk"
+  // (jumlah transaksi hari ini), paritas mobile.
+  const heroBadge = useMemo<{ label: string; ok: boolean } | null>(() => {
+    if (!bookingEnabled && canManagePos) {
+      return { label: `${revenueToday?.entries ?? 0} struk`, ok: true };
+    }
+    if (bookingEnabled && canReadBookings) {
+      return heroNeedsAction > 0
+        ? { label: `${heroNeedsAction} perlu aksi`, ok: false }
+        : { label: "Semua beres", ok: true };
+    }
+    return null;
+  }, [bookingEnabled, canManagePos, canReadBookings, heroNeedsAction, revenueToday]);
 
   const onboardingSteps = useMemo<OnboardingStep[]>(() => {
     if (!ownerOnly || !onboardingSummary?.steps?.length) return [];
@@ -869,48 +824,8 @@ export default function DashboardPage() {
         icon: LucideIcon;
       }>);
 
-  const resourceRows = useMemo(() => {
-    const maxRevenue = Math.max(
-      ...resourceStats.map((item) => item.revenueToday),
-      1,
-    );
-    return resourceStats.slice(0, 8).map((resource) => ({
-      id: resource.id,
-      title: resource.name,
-      subtitle: `${resource.status || "resource"} • ${resource.bookingsToday} booking`,
-      value: ownerOnly ? `Rp ${formatIDR(resource.revenueToday)}` : "Live",
-      meta: resource.lastBookingAt
-        ? format(parseSafeDate(resource.lastBookingAt) || new Date(), "HH:mm")
-        : "-",
-      progress: (resource.revenueToday / maxRevenue) * 100,
-    }));
-  }, [ownerOnly, resourceStats]);
-
-  const bookingRows = useMemo(() => {
-    const maxTotal = Math.max(
-      ...topBookings.map((item) => getBookingTotal(item)),
-      1,
-    );
-    return topBookings.map((booking) => ({
-      id: booking.id,
-      title: booking.customer_name || "Guest",
-      subtitle: `${booking.resource_name || "-"} • ${
-        parseSafeDate(booking.start_time || booking.created_at)
-          ? format(
-              parseSafeDate(booking.start_time || booking.created_at) ||
-                new Date(),
-              "dd MMM HH:mm",
-            )
-          : "-"
-      }`,
-      value: ownerOnly ? `Rp ${formatIDR(getBookingTotal(booking))}` : "Live",
-      meta: String(booking.status || "active").toUpperCase(),
-      progress: (getBookingTotal(booking) / maxTotal) * 100,
-    }));
-  }, [ownerOnly, topBookings]);
-
   return (
-    <div className="space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
+    <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
       {ownerOnly ? (
         <ProductTour
@@ -918,79 +833,157 @@ export default function DashboardPage() {
           steps={PRODUCT_TOUR_STEPS}
         />
       ) : null}
-      <section className="overflow-hidden rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] shadow-[var(--admin-shadow-soft)]">
-        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-medium uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                {ownerOnly ? "Owner" : "Staff"}
-              </Badge>
-              <RealtimePill
-                connected={realtimeConnected}
-                status={realtimeStatus}
-              />
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                {refreshing ? "Menyegarkan…" : `Sinkron ${lastSyncAt || "--:--"}`}
+      {/* Header: sapaan + nama + workspace·tanggal + status realtime
+          (paritas _Header mobile). */}
+      <div className="flex items-start justify-between gap-3 px-0.5">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-slate-400 dark:text-slate-500">
+            {greetingTime},
+          </p>
+          <h1 className="truncate text-2xl font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">
+            {greetingName}
+          </h1>
+          {workspaceName ? (
+            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+              <Store className="h-3 w-3" />
+              <span className="truncate">
+                {workspaceName} · {todayLabel}
               </span>
             </div>
-
-            <div className="space-y-1">
-              <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                {greetingTime}, {greetingName}.
-              </p>
-              {ownerOnly ? (
-                <>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <h1 className="text-3xl font-semibold leading-none tracking-tight text-slate-950 dark:text-white sm:text-[2.4rem]">
-                      Rp {formatIDR(metrics.todayRevenue)}
-                    </h1>
-                    <DeltaBadge
-                      delta={revenueComparison.delta}
-                      percent={revenueComparison.percent}
-                    />
-                  </div>
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Pendapatan hari ini
-                    {revenueComparison.yesterdayRevenue > 0
-                      ? ` · kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
-                      : ""}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <h1 className="text-3xl font-semibold leading-none tracking-tight text-slate-950 dark:text-white sm:text-[2.4rem]">
-                      {metrics.activeSessions}
-                    </h1>
-                    <span className="pb-1 text-base font-medium text-slate-500 dark:text-slate-400">
-                      sesi aktif
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Kondisi lantai hari ini · okupansi {metrics.occupiedPercent}%
-                  </p>
-                </>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {trialChip ? (
+            <Link
+              href="/admin/settings/billing/subscribe"
+              prefetch={false}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                trialChip.tone === "grace"
+                  ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200"
+                  : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200",
               )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => void fetchDashboard("background")}
-              variant="outline"
-              className="h-9 rounded-xl px-3 text-sm"
             >
-              <RefreshCcw
-                className={cn("mr-2 h-4 w-4", refreshing && "animate-spin")}
+              <Clock3 className="h-3 w-3" />
+              {trialChip.label}
+            </Link>
+          ) : null}
+          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+          <span className="hidden text-[11px] font-medium text-slate-400 dark:text-slate-500 sm:inline">
+            {refreshing ? "Menyegarkan…" : `Sinkron ${lastSyncAt || "--:--"}`}
+          </span>
+        </div>
+      </div>
+
+      {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
+          badge perlu-aksi, panel stat trio. */}
+      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
+              {ownerOnly ? "Omzet hari ini" : "Kondisi lantai"}
+            </p>
+            {ownerOnly ? (
+              <>
+                {loading ? (
+                  <Skeleton className="mt-2 h-9 w-44 rounded-md bg-white/20" />
+                ) : (
+                  <h2 className="mt-2 text-3xl font-extrabold leading-none tracking-tight text-white sm:text-[2.3rem]">
+                    Rp {formatIDR(metrics.todayRevenue)}
+                  </h2>
+                )}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {Number(revenueComparison.percent || 0) !== 0 ? (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        revenueComparison.delta >= 0
+                          ? "bg-emerald-400/20 text-emerald-100"
+                          : "bg-rose-400/20 text-rose-100",
+                      )}
+                    >
+                      {revenueComparison.delta >= 0 ? "▲" : "▼"}
+                      {Math.abs(Number(revenueComparison.percent || 0))}% vs kemarin
+                    </span>
+                  ) : null}
+                  <span className="text-[12px] text-white/70">
+                    {revenueComparison.yesterdayRevenue > 0
+                      ? `Kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
+                      : "Omzet hari ini"}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                {loading ? (
+                  <Skeleton className="mt-2 h-9 w-24 rounded-md bg-white/20" />
+                ) : (
+                  <div className="mt-2 flex items-end gap-2">
+                    <h2 className="text-3xl font-extrabold leading-none tracking-tight text-white sm:text-[2.3rem]">
+                      {metrics.activeSessions}
+                    </h2>
+                    <span className="pb-1 text-sm font-medium text-white/70">sesi aktif</span>
+                  </div>
+                )}
+                <p className="mt-2 text-[12px] text-white/70">
+                  Okupansi {metrics.occupiedPercent}% hari ini
+                </p>
+              </>
+            )}
+          </div>
+          {!loading && heroBadge ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white">
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  heroBadge.ok ? "bg-emerald-300" : "bg-amber-300",
+                )}
               />
-              Refresh
-            </Button>
+              {heroBadge.label}
+            </span>
+          ) : null}
+        </div>
+
+        {/* Panel stat trio (glass) — paritas _HeroStatPanel mobile. */}
+        {heroStats.length ? (
+          <div className="mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-white/16 bg-white/10">
+            {heroStats.map((stat, index) => (
+              <div
+                key={stat.label}
+                className={cn(
+                  "px-3 py-3 text-center",
+                  index > 0 ? "border-l border-white/16" : "",
+                )}
+              >
+                {loading ? (
+                  <Skeleton className="mx-auto h-5 w-10 rounded bg-white/20" />
+                ) : (
+                  <div className="text-base font-black leading-none text-white">
+                    {stat.value}
+                  </div>
+                )}
+                <div className="mt-1.5 truncate text-[10px] font-semibold text-white/70">
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) — hanya saat ada. */}
+      {quickActions.length ? (
+        <section className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+            Aksi cepat
+          </p>
+          <div className="flex flex-wrap gap-2">
             {quickActions.map((action) => (
               <Button
                 key={action.href}
                 asChild
                 variant="outline"
-                className="h-9 rounded-xl px-3 text-sm"
+                className="h-10 rounded-xl px-3.5 text-sm"
               >
                 <Link href={action.href} prefetch={false}>
                   <action.icon className="mr-2 h-4 w-4" />
@@ -999,53 +992,8 @@ export default function DashboardPage() {
               </Button>
             ))}
           </div>
-        </div>
-
-        {/* KPI mode-aware selalu tampil (walau 0) — kerangka dashboard tak
-            pernah kosong; onboarding checklist muncul terpisah di bawah. */}
-        {glanceStats.length ? (
-          <div
-            className={cn(
-              "grid gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)]",
-              // Kolom ikut jumlah tile agar tak ada sel kosong (mis. pos_only 2
-              // tile tak menyisakan blok abu di kanan).
-              glanceStats.length >= 4
-                ? "grid-cols-2 sm:grid-cols-4"
-                : glanceStats.length === 3
-                  ? "grid-cols-3"
-                  : "grid-cols-2",
-            )}
-          >
-            {glanceStats.map((stat) => (
-              <div
-                key={stat.label}
-                className="bg-[var(--admin-surface)] px-4 py-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                    {stat.label}
-                  </span>
-                  <stat.icon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-                </div>
-                {loading ? (
-                  <Skeleton className="mt-2 h-6 w-16 rounded-md" />
-                ) : (
-                  <>
-                    <div className="mt-1.5 text-xl font-semibold text-slate-950 dark:text-white">
-                      {stat.value}
-                    </div>
-                    {stat.hint ? (
-                      <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                        {stat.hint}
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
 
       {ownerOnly && showOnboarding && onboardingSteps.length ? (
@@ -1188,131 +1136,167 @@ export default function DashboardPage() {
         />
       ) : (
         <>
+          {/* Perlu ditindak — paritas section "PERLU DITINDAK / BUTUH PERHATIAN"
+              mobile (prioritas paling atas). */}
           {(bookingEnabled && canReadBookings) || canManagePos ? (
-            <section
-              className={cn(
-                "grid gap-3",
-                bookingEnabled && canReadBookings
-                  ? "xl:grid-cols-[1.55fr_0.85fr]"
-                  : "",
-              )}
+            <DashboardPanel
+              eyebrow="Prioritas"
+              title="Perlu ditindak"
+              description="Yang sebaiknya dituntaskan lebih dulu."
             >
-              {bookingEnabled && canReadBookings ? (
-              <DashboardPanel
-                eyebrow="Live"
-                title="Sedang berjalan"
-                description="Sesi yang aktif di lantai sekarang."
-              >
-                {liveSessions.length ? (
-                  <div className="space-y-2">
-                    {liveSessions.slice(0, 6).map((session) => (
-                      <LiveSessionRow key={session.id} session={session} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-                    Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
-                  </div>
-                )}
-                {canManagePos && liveSessions.length ? (
-                  <div className="flex justify-end">
-                    <Button asChild variant="outline">
-                      <Link href="/admin/pos" prefetch={false}>
-                        Buka POS
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
-                ) : null}
-              </DashboardPanel>
-              ) : null}
-
-              <DashboardPanel
-                eyebrow="Prioritas"
-                title="Perlu tindakan"
-                description="Yang sebaiknya dituntaskan lebih dulu."
-              >
-                {actionQueue.length ? (
-                  <div className="space-y-2.5">
-                    {actionQueue.map((item) => (
-                      <ActionQueueItem key={item.label} item={item} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                    Tidak ada yang mendesak. Operasional aman terkendali.
-                  </div>
-                )}
-              </DashboardPanel>
-            </section>
+              {actionQueue.length ? (
+                <div className="space-y-2.5">
+                  {actionQueue.map((item) => (
+                    <ActionQueueItem key={item.label} item={item} />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  Tidak ada yang mendesak. Operasional aman terkendali.
+                </div>
+              )}
+            </DashboardPanel>
           ) : null}
 
-          {ownerOnly ? (
-            <section
-              className={cn(
-                "grid gap-3",
-                bookingEnabled ? "xl:grid-cols-[1.5fr_0.85fr]" : "",
-              )}
+          {/* Sesi aktif — paritas section "SESI AKTIF" mobile. */}
+          {bookingEnabled && canReadBookings ? (
+            <DashboardPanel
+              eyebrow="Operasional"
+              title="Sesi aktif"
+              description="Sesi yang berjalan di lantai sekarang."
             >
-              <DashboardLineChartPanel
-                eyebrow="7 hari"
-                title="Tren pendapatan"
-                description={`Pendapatan harian minggu ini · total Rp ${formatIDR(weeklySummary.totalRevenue)} · puncak ${weeklySummary.peakLabel}.`}
-                points={weeklyRevenuePoints}
-                primaryLabel="Pendapatan"
-                secondaryLabel="Transaksi utama"
-                formatValue={(value) => `Rp ${formatIDR(value)}`}
-              />
+              {liveSessions.length ? (
+                <div className="space-y-2">
+                  {liveSessions.slice(0, 6).map((session) => (
+                    <LiveSessionRow key={session.id} session={session} />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
+                </div>
+              )}
+              {canManagePos && liveSessions.length ? (
+                <div className="flex justify-end">
+                  <Button asChild variant="outline">
+                    <Link href="/admin/pos" prefetch={false}>
+                      Buka POS
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : null}
+            </DashboardPanel>
+          ) : null}
 
-              {bookingEnabled ? (
-              <DashboardPanel
-                eyebrow="Transaksi"
-                title="Transaksi terbaru"
-                description="Booking terakhir yang masuk."
-              >
-                <div className="space-y-2.5">
-                  {recentTransactionRows.length ? (
-                    recentTransactionRows.map((transaction) => (
-                      <Link
-                        key={transaction.id}
-                        href={`/admin/bookings/${transaction.id}`}
-                        prefetch={false}
-                        className="group block rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                              {transaction.customerName}
-                            </div>
-                            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                              {transaction.resourceName}
-                            </div>
+          {/* Transaksi terakhir — paritas section "TRANSAKSI TERAKHIR" home
+              kasir mobile (hanya pos_only). */}
+          {appMode === "pos_only" && canManagePos ? (
+            <DashboardPanel
+              eyebrow="Kasir"
+              title="Transaksi terakhir"
+              description="Transaksi kasir yang sudah lunas hari ini."
+            >
+              {recentTxns.length ? (
+                <div className="space-y-2">
+                  {recentTxns.map((txn) => (
+                    <div
+                      key={txn.ref}
+                      className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300">
+                        <Banknote className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                          {txn.customer}
+                        </div>
+                        <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                          {txn.ref}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                          Rp {formatIDR(txn.total)}
+                        </div>
+                        {txn.tanggal ? (
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                            {txn.tanggal}
                           </div>
-                          <div className="shrink-0 text-right">
-                            <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                              {transaction.total}
-                            </div>
-                            <div className="mt-0.5 text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                              {transaction.status}
-                            </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada transaksi. Transaksi kasir hari ini akan tampil di sini.
+                </div>
+              )}
+              {recentTxns.length ? (
+                <div className="flex justify-end">
+                  <Button asChild variant="outline">
+                    <Link href="/admin/reports/transactions" prefetch={false}>
+                      Lihat semua transaksi
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : null}
+            </DashboardPanel>
+          ) : null}
+
+          {/* BERIKUTNYA — agenda booking mendatang (mirror section "Berikutnya"
+              dashboard mobile). Panel analitik (tren, leaderboard, transaksi
+              terbaru) sengaja tak ditaruh di sini: pindah ke Analitik/Laporan
+              agar dashboard seringkas mobile. */}
+          {bookingEnabled && canReadBookings ? (
+            <DashboardPanel
+              eyebrow="Agenda"
+              title="Berikutnya"
+              description="Booking mendatang yang sudah terjadwal."
+            >
+              {upcomingBookings.length ? (
+                <div className="space-y-2">
+                  {upcomingBookings.slice(0, 6).map((booking) => {
+                    const start = parseSafeDate(booking.start_time);
+                    return (
+                      <Link
+                        key={booking.id}
+                        href={`/admin/bookings/${booking.id}`}
+                        prefetch={false}
+                        className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/12 dark:text-sky-300">
+                          <CalendarClock className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                            {booking.customer_name || "Guest"}
+                          </div>
+                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            {booking.resource_name || "-"}
                           </div>
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--admin-line-soft)] pt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span>{transaction.detailTime}</span>
-                          <span className="inline-flex items-center gap-1 font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                            Detail
-                            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                          </span>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                            {start ? format(start, "HH:mm") : "-"}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                            {start ? format(start, "dd MMM") : ""}
+                          </div>
                         </div>
                       </Link>
-                    ))
-                  ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-                      Belum ada transaksi terbaru.
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada agenda berikutnya. Booking mendatang akan tampil di sini.
+                </div>
+              )}
+              {upcomingBookings.length ? (
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/bookings" prefetch={false}>
@@ -1321,37 +1305,8 @@ export default function DashboardPage() {
                     </Link>
                   </Button>
                 </div>
-              </DashboardPanel>
               ) : null}
-            </section>
-          ) : null}
-
-          {bookingEnabled ? (
-          <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
-            <DashboardLeaderboardPanel
-              eyebrow="Resource"
-              title="Resource paling aktif hari ini"
-              description="Siapa yang paling aktif hari ini."
-              rows={resourceRows}
-              emptyText={
-                canManageResources
-                  ? "Belum ada resource aktif hari ini."
-                  : "Akses resource belum diberikan untuk akun ini."
-              }
-            />
-
-            <DashboardLeaderboardPanel
-              eyebrow="Booking"
-              title="Booking terbaru"
-              description="Aktivitas booking terbaru."
-              rows={bookingRows}
-              emptyText={
-                canReadBookings
-                  ? "Belum ada booking terbaru."
-                  : "Akses booking belum diberikan untuk akun ini."
-              }
-            />
-          </section>
+            </DashboardPanel>
           ) : null}
 
           {!ownerOnly && quickActions.length === 0 ? (
@@ -1372,39 +1327,6 @@ export default function DashboardPage() {
   );
 }
 
-function DeltaBadge({
-  delta,
-  percent,
-}: {
-  delta: number;
-  percent: number | null;
-}) {
-  if (percent === null) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-        Belum ada acuan
-      </span>
-    );
-  }
-  const up = delta >= 0;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        up
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-200"
-          : "bg-rose-50 text-rose-700 dark:bg-rose-500/12 dark:text-rose-200",
-      )}
-    >
-      {up ? (
-        <ArrowUpRight className="h-3.5 w-3.5" />
-      ) : (
-        <ArrowDownRight className="h-3.5 w-3.5" />
-      )}
-      {Math.abs(percent)}% vs kemarin
-    </span>
-  );
-}
 
 function LiveSessionRow({
   session,

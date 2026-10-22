@@ -43,6 +43,7 @@ class CustomerBookingFlow extends StatefulWidget {
 class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   late final CustomerBookingController _c;
   final _promo = TextEditingController();
+  final _points = TextEditingController();
   final _dateScroll = ScrollController();
 
   static const double _dateItemExtent = 62 + 8; // lebar chip + separator
@@ -54,6 +55,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   bool _scrolledSchedule = false;
   bool _initDone =
       false; // build pertama → jangan auto-scroll walau paket pre-selected
+
+  // Label promo BOGO aktif (badge "Beli 1 gratis 1 di jam sama"); kosong = tak ada.
+  List<String> _bogoLabels = const [];
 
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CustomerBookingController c) {
@@ -92,6 +96,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       initialDate: widget.initialDate,
       initialStartMin: widget.initialStartMinutes,
     );
+    // Nomor HP customer login → harga member & pasangan BOGO tampil di preview.
+    _c.customerPhone = context.read<AuthController>().customer?.phone ?? '';
+    _loadBogoBadge();
     // Funnel TTFV: mulai menyusun booking (build start).
     AnalyticsService.instance.log('booking_build_start', {
       'tenant': widget.tenant.slug,
@@ -126,6 +133,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   @override
   void dispose() {
     _promo.dispose();
+    _points.dispose();
     _dateScroll.dispose();
     _c.dispose();
     super.dispose();
@@ -210,7 +218,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     ],
                     _summary(c),
                     const SizedBox(height: 12),
-                    _slotLockNote(),
+                    _slotLockNote(c),
                   ],
                 ),
               ),
@@ -227,7 +235,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
-                'Lanjut ke pembayaran · Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
+                c.payNow
+                    ? 'Lanjut ke pembayaran · Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}'
+                    : 'Buat booking · bayar di tempat',
                 style: BKText.bodyLg.copyWith(
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -344,6 +354,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     tenantId: c.tenant.id,
                     margin: const EdgeInsets.only(bottom: 14),
                   ),
+                if (_bogoLabels.isNotEmpty) _bogoBadge(_bogoLabels.first),
                 _label('PAKET'),
                 if (c.packages.isEmpty)
                   Padding(
@@ -384,6 +395,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                               ],
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
+                              if (c.rewardReady && !c.hasPoints && !(c.promo?.valid ?? false)) ...[
+                                _label('HADIAH LOYALTI'),
+                                _rewardRow(c),
+                              ],
+                              if (c.canRedeemPoints && !c.hasReward) ...[
+                                _label('TUKAR POIN (OPSIONAL)'),
+                                _pointsRow(c),
+                              ],
                               // RINGKASAN & syarat slot-lock dipindah ke sheet/dialog
                               // konfirmasi (dibuka dari CTA "Ke pembayaran") agar
                               // scroll tak padat & ada gate review sebelum bayar.
@@ -1004,27 +1023,35 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   }
 
   /// Info: slot belum terkunci sampai DP dibayar (aturan first-confirmed-wins).
-  Widget _slotLockNote() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: BK.pendSoft,
-      borderRadius: BorderRadius.circular(BK.rSm),
-      border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.lock_clock_outlined, size: 18, color: BK.gold),
-        SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
-            style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
+  Widget _slotLockNote(CustomerBookingController c) {
+    // Bayar nanti (mode none): booking langsung terkonfirmasi, tanpa batas bayar.
+    final payLater = !c.payNow;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: payLater ? BK.liveSoft : BK.pendSoft,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(
+            color: (payLater ? BK.live : BK.pend).withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(payLater ? Icons.check_circle_outline_rounded : Icons.lock_clock_outlined,
+              size: 18, color: payLater ? BK.live : BK.gold),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              payLater
+                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka — bayar di tempat saat datang.'
+                  : 'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _promoRow(CustomerBookingController c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1136,6 +1163,219 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     ],
   );
 
+  /// Terapkan tukar poin + micro-feedback. Toast hanya saat benar-benar terpakai.
+  void _applyPoints(CustomerBookingController c, int points) {
+    // Di bawah ambang minimum → beri tahu, jangan diam-diam ter-reset ke 0.
+    if (points > 0 && points < c.effectiveMinRedeem && mounted) {
+      BkToast.error(context, 'Minimal ${c.effectiveMinRedeem} poin per penukaran');
+      return;
+    }
+    c.setPointsToRedeem(points);
+    if (c.hasPoints && mounted) {
+      BkToast.success(context, 'Poin dipakai 🎉',
+          subtitle: 'Hemat Rp${rupiah(c.pointsDiscount)}');
+    }
+  }
+
+  /// Tebus hadiah stempel — kartu penuh → diskon ber-cap (XOR promo/poin).
+  Widget _rewardRow(CustomerBookingController c) {
+    if (c.hasReward) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.gold.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+                '${c.rewardFullyFree ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp${rupiah(c.rewardDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: () => c.setUseReward(false),
+            child: const Text('Lepas'),
+          ),
+        ]),
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: BK.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: () {
+            c.setUseReward(true);
+            if (mounted) {
+              BkToast.success(context, 'Hadiah dipakai 🎉',
+                  subtitle: 'Hemat Rp${rupiah(c.rewardDiscount)}');
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(c.rewardFullyFree ? 'Tebus: ${c.rewardLabel}' : 'Tebus hadiah stempel',
+                      style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+                  Text(
+                      c.rewardFullyFree
+                          ? 'Kartu penuh 🎉 · sesi ini gratis'
+                          : 'Kartu penuh 🎉 · potongan Rp${rupiah(c.rewardDiscountPreview)}',
+                      style: BKText.captionN.copyWith(color: BK.ink2)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pointsRow(CustomerBookingController c) {
+    final applied = c.hasPoints;
+    if (applied) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.stars_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Tukar ${c.pointsToRedeem} poin · −Rp${rupiah(c.pointsDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.live, fontWeight: FontWeight.w600),
+              ),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.crit,
+                side: const BorderSide(color: BK.line),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              ),
+              onPressed: () {
+                _points.clear();
+                c.clearPoints();
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  hintText: 'Jumlah poin',
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accent,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              ),
+              onPressed: () => _applyPoints(c, int.tryParse(_points.text.trim()) ?? 0),
+              child: const Text('Pakai', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Saldo ${c.pointsBalance} poin · 1 poin = Rp${rupiah(c.rpPerPoint)}'
+                  '${c.minRedeemPoints > 0 ? ' · min ${c.minRedeemPoints}' : ''}',
+                  style: BKText.captionN.copyWith(color: BK.ink2),
+                ),
+              ),
+              if (c.maxRedeemablePoints > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    foregroundColor: BK.accent,
+                  ),
+                  onPressed: () {
+                    final max = c.maxRedeemablePoints;
+                    _points.text = '$max';
+                    _applyPoints(c, max);
+                  },
+                  child: Text('Pakai maks (${c.maxRedeemablePoints})', style: BKText.bodyMd),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _loadBogoBadge() async {
+    if (widget.tenant.id.isEmpty) return;
+    final labels = await context
+        .read<CustomerReservationRepository>()
+        .activeBogoLabels(widget.tenant.id);
+    if (mounted) setState(() => _bogoLabels = labels);
+  }
+
+  Widget _bogoBadge(String label) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.liveSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: BKText.bodySm.copyWith(
+                  color: BK.live,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _summary(CustomerBookingController c) => BKCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1159,6 +1399,33 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             valueColor: c.preview!.ruleDiscount < 0 ? BK.live : BK.ink2,
           ),
         ],
+        if (c.preview?.bogoFree ?? false) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: BK.liveSoft,
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    c.preview!.bogoPromoName.trim().isEmpty
+                        ? 'Lapangan ini GRATIS (promo beli 1 gratis 1)'
+                        : 'Lapangan ini GRATIS — ${c.preview!.bogoPromoName}',
+                    style: BKText.bodySm.copyWith(
+                      color: BK.live,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (c.pricingRuleSeen && (c.previewing || c.previewFailed)) ...[
           const SizedBox(height: 8),
           Text(
@@ -1173,6 +1440,22 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           _sumRow(
             'Promo ${c.promo!.label}',
             '− Rp${rupiah(c.promo!.discount)}',
+            valueColor: BK.live,
+          ),
+        ],
+        if (c.hasPoints && c.pointsDiscount > 0) ...[
+          const SizedBox(height: 8),
+          _sumRow(
+            'Diskon poin (${c.pointsToRedeem})',
+            '− Rp${rupiah(c.pointsDiscount)}',
+            valueColor: BK.live,
+          ),
+        ],
+        if (c.hasReward && c.rewardDiscount > 0) ...[
+          const SizedBox(height: 8),
+          _sumRow(
+            'Hadiah: ${c.rewardLabel}',
+            '− Rp${rupiah(c.rewardDiscount)}',
             valueColor: BK.live,
           ),
         ],
@@ -1293,7 +1576,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     ),
                   )
                 : Text(
-                    'Ke pembayaran',
+                    c.payNow ? 'Ke pembayaran' : 'Lanjut',
                     style: BKText.bodyLg.copyWith(
                       fontWeight: FontWeight.w800,
                       color: c.canSubmit ? Colors.white : BK.ink3,

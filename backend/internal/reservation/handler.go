@@ -179,9 +179,16 @@ func (h *Handler) Availability(c *gin.Context) {
 		return
 	}
 
+	// Window operasional efektif untuk tanggal ini (jadwal per-hari + hari libur).
+	openTime, closeTime, is24h, isClosed, _ := h.service.GetResourceOperatingWindow(c.Request.Context(), resourceID, targetDate)
+
 	c.JSON(http.StatusOK, gin.H{
 		"busy_slots":            busy,
 		"slot_interval_minutes": h.service.GetResourceSlotInterval(c.Request.Context(), resourceID),
+		"open_time":             openTime,
+		"close_time":            closeTime,
+		"is_24h":                is24h,
+		"is_closed":             isClosed,
 	})
 }
 

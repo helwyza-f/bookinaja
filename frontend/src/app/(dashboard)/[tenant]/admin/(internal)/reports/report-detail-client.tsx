@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, RefreshCcw } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -206,49 +206,44 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
   };
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-950 md:flex-row md:items-end md:justify-between">
-        <div>
-          <Button asChild variant="ghost" className="-ml-3 mb-2 gap-2 rounded-xl">
-            <Link href="/admin/reports">
-              <ArrowLeft className="h-4 w-4" />
-              Laporan
-            </Link>
-          </Button>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-            Laporan
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-            {config.title}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            {config.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="gap-2 rounded-xl" disabled={refreshing} onClick={load}>
-            <RefreshCcw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-            Muat ulang
-          </Button>
-          <Button className="gap-2 rounded-xl bg-slate-950 text-white hover:bg-slate-800" onClick={() => exportCsv(config.filename, rows, config.columns)}>
-            <Download className="h-4 w-4" />
-            Unduh CSV
-          </Button>
-        </div>
-      </header>
+    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
+      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
+        <Link href="/admin/reports">
+          <ArrowLeft className="h-4 w-4" />
+          Laporan
+        </Link>
+      </Button>
 
-      <section className="grid gap-3 md:grid-cols-3">
-        {metricCards.map((metric) => (
-          <Card key={metric.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{metric.label}</p>
-            {loading ? (
-              <Skeleton className="mt-3 h-7 w-32" />
-            ) : (
-              <p className="mt-3 text-2xl font-semibold text-slate-950 dark:text-white">{metric.value}</p>
-            )}
-          </Card>
-        ))}
-      </section>
+      {/* Hero gradient biru brand — paritas _DetailHero mobile */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-white">{config.title}</h1>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{config.description}</p>
+          </div>
+          <Button
+            onClick={() => exportCsv(config.filename, rows, config.columns)}
+            className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">Unduh CSV</span>
+          </Button>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {metricCards.map((metric) => (
+            <div key={metric.label} className="min-w-0 rounded-xl bg-white/15 px-3 py-2.5">
+              <p className="truncate text-[9.5px] font-semibold uppercase tracking-[0.08em] text-white/60">
+                {metric.label}
+              </p>
+              {loading ? (
+                <Skeleton className="mt-1.5 h-5 w-20 bg-white/20" />
+              ) : (
+                <p className="mt-0.5 truncate text-sm font-bold text-white">{metric.value}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <Card className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950 md:grid-cols-6">
         <Input
@@ -307,8 +302,8 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             {(
               [
                 { value: "all", label: "Semua", dot: "" },
-                { value: "booking_payment", label: "Booking", dot: "#2563eb" },
-                { value: "sales_order_payment", label: "Menu", dot: "#d97a12" },
+                { value: "booking_payment", label: "Booking", dot: "#2F6BFF" },
+                { value: "sales_order_payment", label: "Menu", dot: "#12B76A" },
               ] as const
             ).map((opt) => {
               const active = filters.source === opt.value;
@@ -508,9 +503,19 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
   const paid = Number(summary.paid || rows.reduce((sum, row) => sum + Number(row.dibayar || row.paid || 0), 0));
   const due = Number(summary.outstanding || rows.reduce((sum, row) => sum + Number(row.sisa || 0), 0));
   const entries = Number(summary.entries || rows.length);
-  return [
+  const metrics = [
     { label: "Jumlah data", value: String(entries) },
     { label: kind === "customers" ? "Total belanja" : "Total nilai", value: formatIDR(total) },
     { label: kind === "expenses" ? "Rata-rata" : "Dibayar / sisa", value: kind === "expenses" ? formatIDR(entries ? total / entries : 0) : `${formatIDR(paid)} / ${formatIDR(due)}` },
   ];
+  // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
+  const loyaltyDiscount = Number(summary.loyalty_discount || 0);
+  const loyaltyPoints = Number(summary.loyalty_points_redeemed || 0);
+  if (loyaltyDiscount > 0 || loyaltyPoints > 0) {
+    metrics.push({
+      label: "Diskon loyalti",
+      value: `${formatIDR(loyaltyDiscount)} · ${loyaltyPoints.toLocaleString("id-ID")} poin`,
+    });
+  }
+  return metrics;
 }

@@ -27,6 +27,11 @@ export type PlatformTenant = {
   transactions_count?: number;
   revenue?: number;
   last_activity?: string;
+  created_at?: string;
+  updated_at?: string;
+  owner_registered_at?: string;
+  first_activity_at?: string;
+  last_activity_at?: string;
   discovery_headline?: string;
   discovery_subheadline?: string;
   promo_label?: string;
@@ -87,6 +92,91 @@ export type PlatformCustomer = {
   last_booking?: string;
   last_visit?: string;
   updated_at?: string;
+  created_at?: string;
+  account_status?: string;
+  account_stage?: string;
+  registration_source?: string;
+  phone_verified_at?: string;
+  email_verified_at?: string;
+  last_login_method?: string;
+  last_login_at?: string;
+  profile_completed_at?: string;
+  marketing_opt_in?: boolean;
+  birth_date?: string;
+  gender?: string;
+  city?: string;
+  province?: string;
+  country_code?: string;
+  tenant_count?: number;
+  tenant_names?: string;
+  interests?: string[];
+  bookings_count?: number;
+  orders_count?: number;
+  favorites_count?: number;
+};
+
+export type PlatformCustomerTenant = {
+  id: string;
+  name: string;
+  slug: string;
+  business_category?: string;
+  relationship?: string;
+  last_activity?: string;
+};
+
+export type PlatformCustomerTransaction = {
+  id: string;
+  type: "booking" | "pos";
+  tenant_id: string;
+  tenant_name: string;
+  status: string;
+  payment_status: string;
+  amount: number;
+  paid_amount: number;
+  created_at: string;
+};
+
+export type PlatformCustomer360 = {
+  customer: PlatformCustomer;
+  tenants: PlatformCustomerTenant[];
+  transactions: PlatformCustomerTransaction[];
+};
+
+export type TenantDailyActivity = {
+  date: string;
+  bookings_count: number;
+  pos_orders_count: number;
+  transactions_count: number;
+  booking_revenue: number;
+  pos_revenue: number;
+  revenue: number;
+  new_customers: number;
+};
+
+export type PlatformOperationalSummary = {
+  kpis: {
+    active_tenants_7d: number;
+    paying_tenants: number;
+    mrr_month: number;
+    gmv_30d: number;
+    previous_gmv_30d: number;
+  };
+  actions: {
+    follow_up_due: number;
+    trials_ending: number;
+    inactive_tenants: number;
+    pending_payments: number;
+    pending_withdrawals: number;
+  };
+  tenant_health: Array<{
+    id: string; name: string; slug: string; plan: string;
+    subscription_status: string; subscription_current_period_end?: string;
+    last_activity_at?: string; transactions_7d: number; gmv_30d: number;
+    customers_30d: number; health_score: number;
+    health: "healthy" | "attention" | "inactive" | "not_started";
+  }>;
+  daily: Array<{ date: string; transactions: number; gmv: number }>;
+  crm: { new_leads: number; contacted_today: number; demos: number; won_this_month: number };
 };
 
 export type PlatformTransaction = {
@@ -266,11 +356,6 @@ const mockTenants: PlatformTenant[] = [
   },
 ];
 
-const mockCustomers: PlatformCustomer[] = [
-  { id: "cust_001", tenant_slug: "playzone", name: "Fahry", phone: "08xxxx", visits: 16, spend: 2450000, last_booking: "2026-04-17" },
-  { id: "cust_002", tenant_slug: "playzone", name: "Salsa", phone: "08yyyy", visits: 8, spend: 960000, last_booking: "2026-04-16" },
-];
-
 const mockTransactions: PlatformTransaction[] = [
   { id: "txn_001", tenant_slug: "playzone", code: "BKJ-20260417-01", amount: 180000, status: "settlement", created_at: "2026-04-17T08:15:00Z" },
   { id: "txn_002", tenant_slug: "minigolf", code: "BKJ-20260417-02", amount: 90000, status: "pending", created_at: "2026-04-17T07:40:00Z" },
@@ -316,32 +401,8 @@ async function safeGetPage<T>(url: string, fallback: PaginatedResponse<T>): Prom
 }
 
 export async function getPlatformSummary() {
-  const [tenantsRes, customersRes, transactionsRes] = await Promise.all([
-    getPlatformTenants(),
-    getPlatformCustomers(),
-    getPlatformTransactions(),
-  ]);
-
-  // Guard against non-array API payloads so downstream .length/.reduce never throw.
-  const tenants = Array.isArray(tenantsRes) ? tenantsRes : [];
-  const customers = Array.isArray(customersRes) ? customersRes : [];
-  const transactions = Array.isArray(transactionsRes) ? transactionsRes : [];
-
-  return {
-    tenants,
-    customers,
-    transactions,
-    totals: {
-      tenants: tenants.length,
-      activeTenants: tenants.filter((t) => t.status === "active").length,
-      customers: customers.length,
-      transactions: transactions.length,
-      revenue: transactions.reduce(
-        (sum: number, item: PlatformTransaction) => sum + (item.amount || 0),
-        0,
-      ),
-    },
-  };
+  const res = await api.get("/platform/summary");
+  return (res.data?.data ?? res.data) as PlatformOperationalSummary;
 }
 
 export function getPlatformTenants() {
@@ -481,6 +542,13 @@ export function getPlatformTenantCustomers(tenantId: string) {
   return safeGet<PlatformCustomer[]>(`/platform/tenants/${tenantId}/customers`, []);
 }
 
+export function getPlatformTenantDailyActivity(tenantId: string, days: 30 | 90 = 30) {
+  return safeGet<TenantDailyActivity[]>(
+    `/platform/tenants/${tenantId}/activity/daily?days=${days}`,
+    [],
+  );
+}
+
 export function getPlatformTenantTransactions(tenantId: string) {
   return safeGet<PaginatedResponse<PlatformTransaction>>(
     `/platform/tenants/${tenantId}/transactions?page=1&page_size=25`,
@@ -516,13 +584,21 @@ export function getPlatformTenantNotificationsPage(tenantId: string, page = 1, p
 }
 
 export function getPlatformCustomers() {
-  return safeGet<PlatformCustomer[]>("/platform/customers", mockCustomers).then((items) =>
+  return safeGet<PlatformCustomer[]>("/platform/customers", []).then((items) =>
     (Array.isArray(items) ? items : []).map((item) => ({
       ...item,
       visits: item.visits ?? item.total_visits ?? 0,
       spend: item.spend ?? item.total_spent ?? 0,
     })),
   );
+}
+
+export function getPlatformCustomerDetail(customerId: string) {
+  return safeGet<PlatformCustomer360>(`/platform/customers/${customerId}`, {
+    customer: { id: customerId, tenant_slug: "", name: "" },
+    tenants: [],
+    transactions: [],
+  });
 }
 
 export function getPlatformTransactions() {

@@ -45,6 +45,23 @@ class CustomersRepository {
     return CustomerMembershipInfo.fromJson(Map<String, dynamic>.from(res));
   }
 
+  /// Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel).
+  /// GET /admin/members/:id → {is_member}. Lempar ApiException(403) bila terkunci.
+  Future<bool> pricingMemberStatus(String id) async {
+    final res = await _api.get('/admin/members/$id');
+    return res is Map && res['is_member'] == true;
+  }
+
+  /// Tandai customer sebagai member harga. POST /admin/members {customer_id}.
+  Future<void> setPricingMember(String id) async {
+    await _api.post('/admin/members', body: {'customer_id': id});
+  }
+
+  /// Lepas status member harga. DELETE /admin/members/:id.
+  Future<void> unsetPricingMember(String id) async {
+    await _api.delete('/admin/members/$id');
+  }
+
   /// Tambah customer manual (CRM owner). POST /customers → customer terbuat.
   Future<Customer> create(Customer c) async {
     final res = await _api.post('/customers', body: c.toInput());
@@ -75,16 +92,16 @@ class CustomersRepository {
 
   /// Cek pelanggan by nomor (CRM). GET /public/validate-customer?phone=
   /// Balik {name, tier} kalau terdaftar, null kalau baru.
-  Future<({String name, String tier})?> validate(String phone) async {
+  Future<({String id, String name, String tier})?> validate(String phone) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       // Contoh: nomor diawali 0812 dianggap pelanggan lama.
-      if (phone.startsWith('0812')) return (name: 'Sarah Wijaya', tier: 'vip');
+      if (phone.startsWith('0812')) return (id: '', name: 'Sarah Wijaya', tier: 'vip');
       return null;
     }
     final res = await _api.get('/public/validate-customer?phone=${Uri.encodeComponent(phone)}');
     if (res is! Map || res['name'] == null) return null;
-    return (name: '${res['name']}', tier: '${res['tier'] ?? 'reguler'}');
+    return (id: '${res['id'] ?? ''}', name: '${res['name']}', tier: '${res['tier'] ?? 'reguler'}');
   }
 
   /// Cek format/keaktifan nomor WhatsApp. GET /public/validate-phone?phone=

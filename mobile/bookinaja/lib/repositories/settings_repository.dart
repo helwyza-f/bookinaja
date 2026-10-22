@@ -4,6 +4,7 @@ import '../models/cancellation_policy.dart';
 import '../models/payment_gateway.dart';
 import '../models/payment_method.dart';
 import '../models/pricing_rule.dart';
+import '../models/bogo_promo.dart';
 import '../models/promo.dart';
 import '../models/receipt_settings.dart';
 import '../models/staff.dart';
@@ -229,6 +230,54 @@ class SettingsRepository {
       'terms_content': terms,
       'privacy_content': privacy,
     });
+  }
+
+  // --- Jam operasional per-hari + hari libur ---
+
+  /// GET /admin/operating-hours → {per_day_enabled, weekly:[7], overrides:[...]}.
+  Future<
+    ({
+      bool perDayEnabled,
+      List<Map<String, dynamic>> weekly,
+      List<Map<String, dynamic>> overrides,
+    })
+  >
+  getOperatingHours() async {
+    final res = await _api.get('/admin/operating-hours');
+    final map = res is Map ? res : const {};
+    List<Map<String, dynamic>> pick(String key) {
+      final list = map[key];
+      if (list is! List) return <Map<String, dynamic>>[];
+      return list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    return (
+      perDayEnabled: map['per_day_enabled'] == true,
+      weekly: pick('weekly'),
+      overrides: pick('overrides'),
+    );
+  }
+
+  /// PUT /admin/operating-hours — aktifkan/nonaktifkan jadwal per-hari.
+  /// enabled=false → hapus jadwal per-hari (kembali ke jam tetap global).
+  Future<void> saveWeeklyHours(bool enabled, List<Map<String, dynamic>> weekly) async {
+    await _api.put('/admin/operating-hours', body: {
+      'per_day_enabled': enabled,
+      'weekly': weekly,
+    });
+  }
+
+  /// POST /admin/operating-hours/overrides — simpan/timpa pengecualian tanggal.
+  Future<void> saveDateOverride(Map<String, dynamic> override) async {
+    await _api.post('/admin/operating-hours/overrides', body: override);
+  }
+
+  /// DELETE /admin/operating-hours/overrides/:date.
+  Future<void> deleteDateOverride(String date) async {
+    await _api.delete('/admin/operating-hours/overrides/$date');
   }
 
   // --- Page builder (landing) ---
@@ -588,4 +637,29 @@ class SettingsRepository {
 
   Future<void> deletePricingRule(String id) =>
       _api.delete('/admin/pricing-rules/$id');
+
+  // --- Promo BOGO (beli 1 gratis 1 lintas-booking, Pro) ---
+  // Melempar ApiException(403) bila plan tak berhak → caller tampilkan paywall.
+
+  Future<List<BogoPromo>> bogoPromos() async {
+    final res = await _api.get('/admin/bogo-promos');
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => BogoPromo.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<BogoPromo> createBogoPromo(BogoPromo promo) async {
+    final res = await _api.post('/admin/bogo-promos', body: promo.toInput());
+    return BogoPromo.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<BogoPromo> updateBogoPromo(String id, BogoPromo promo) async {
+    final res = await _api.put('/admin/bogo-promos/$id', body: promo.toInput());
+    return BogoPromo.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<void> deleteBogoPromo(String id) =>
+      _api.delete('/admin/bogo-promos/$id');
 }

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Moon, ReceiptText, Sun, User } from "lucide-react";
+import { Compass, Heart, Moon, ReceiptText, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/customer/notification-bell";
 
-// Navigasi sisi customer web = pill mengambang 3-tab, MIRROR app mobile
-// (Jelajah · Aktivitas · Profil). "Aktivitas" menyatukan transaksi Aktif &
-// Riwayat (sub-tab di dalam halaman). Konsisten & mudah dikenali lintas
-// platform. Lihat customer_home_shell.dart + customer_floating_nav.dart.
+// Navigasi sisi customer web = tab-bar 4-tab, MIRROR app mobile
+// (Jelajah · Aktivitas · Favorit · Profil). Notifikasi lewat lonceng di header
+// (bukan tab). Kartu Loyalti hidup di dalam Profil. "Aktivitas" menyatukan
+// transaksi Aktif & Riwayat. Lihat customer_home_shell.dart.
 
 type NavItem = {
   href: string;
@@ -33,10 +34,21 @@ const NAV: NavItem[] = [
       p.startsWith("/user/me/orders"),
   },
   {
-    href: "/user/me/settings",
+    href: "/user/me/favorites",
+    label: "Favorit",
+    icon: Heart,
+    match: (p) => p.startsWith("/user/me/favorites"),
+  },
+  {
+    href: "/user/me/profile",
     label: "Profil",
     icon: User,
-    match: (p) => p.startsWith("/user/me/settings"),
+    // Kartu Loyalti, Kelola Akun & Notifikasi adalah turunan Profil.
+    match: (p) =>
+      p.startsWith("/user/me/profile") ||
+      p.startsWith("/user/me/settings") ||
+      p.startsWith("/user/me/loyalty") ||
+      p.startsWith("/user/me/notifications"),
   },
 ];
 
@@ -59,14 +71,17 @@ export function CustomerPortalShell({ children }: { children: React.ReactNode })
               {meta.title}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setTheme(isDark ? "light" : "dark")}
-            aria-label="Ubah tema"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6EE] bg-white text-[#475069] transition hover:text-[#0D1526] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              aria-label="Ubah tema"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6EE] bg-white text-[#475069] transition hover:text-[#0D1526] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -116,6 +131,11 @@ function resolveHeaderMeta(pathname: string) {
   if (pathname.startsWith("/user/me/bookings/")) return { eyebrow: "Customer", title: "Detail Booking" };
   if (pathname.startsWith("/user/me/active")) return { eyebrow: "Customer", title: "Aktivitas" };
   if (pathname.startsWith("/user/me/history")) return { eyebrow: "Customer", title: "Aktivitas" };
-  if (pathname.startsWith("/user/me/settings")) return { eyebrow: "Customer", title: "Profil" };
+  if (pathname.startsWith("/user/me/loyalty")) return { eyebrow: "Customer", title: "Kartu Loyalti" };
+  if (pathname.startsWith("/user/me/favorites")) return { eyebrow: "Customer", title: "Favorit" };
+  if (pathname.startsWith("/user/me/notifications")) return { eyebrow: "Customer", title: "Notifikasi" };
+  if (pathname.startsWith("/user/me/explore")) return { eyebrow: "Customer", title: "Peta" };
+  if (pathname.startsWith("/user/me/settings")) return { eyebrow: "Customer", title: "Kelola Akun" };
+  if (pathname.startsWith("/user/me/profile")) return { eyebrow: "Customer", title: "Profil" };
   return { eyebrow: "Customer", title: "Jelajah" };
 }

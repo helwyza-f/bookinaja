@@ -8,8 +8,6 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { hasTenantFeature } from "@/lib/plan-access";
 import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -57,8 +55,10 @@ type Order = {
   discount_amount?: number;
   promo_code?: string;
   reward_redeemed_at?: string | null;
+  loyalty_points_used?: number;
   channel: string;
   table_label?: string;
+  customer_id?: string;
   customer_name?: string;
   customer_phone?: string;
   notes?: string;
@@ -88,13 +88,6 @@ const EVENT_LABEL: Record<string, string> = {
 
 export default function KasirPesananDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { user } = useAdminSession();
-  const rewardEnabled = user
-    ? hasTenantFeature(
-        user as Parameters<typeof hasTenantFeature>[0],
-        "membership_reward_redeem_enabled",
-      )
-    : false;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
@@ -105,6 +98,13 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [promoBusy, setPromoBusy] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
+  // Loyalti pelanggan di order ini — type-aware: poin (tukar poin) / stempel penuh
+  // (tebus hadiah). Backend tahu program tenant; UI ikut. Gantikan blok reward legacy.
+  const [loyalty, setLoyalty] = useState<{
+    available?: boolean; balance?: number; rp_per_point?: number; min_redeem_points?: number;
+    reward_available?: boolean; reward_value?: number; reward_label?: string;
+  } | null>(null);
+  const [pointsInput, setPointsInput] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,6 +121,27 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Ambil state loyalti pelanggan (kind-aware) saat order punya pelanggan.
+  const customerId = order?.customer_id;
+  useEffect(() => {
+    if (!customerId) {
+      setLoyalty(null);
+      return;
+    }
+    let alive = true;
+    api
+      .get(`/admin/loyalty/points`, { params: { customer_id: customerId } })
+      .then((res) => {
+        if (alive) setLoyalty(res.data || null);
+      })
+      .catch(() => {
+        if (alive) setLoyalty(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [customerId, order?.discount_amount, order?.reward_redeemed_at, order?.loyalty_points_used]);
 
   // Metode bayar tenant yang boleh dipakai di kasir (tunai + manual offline).
   useEffect(() => {
@@ -258,6 +279,44 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     }
   };
 
+  const applyPoints = async () => {
+    if (!order) return;
+    const pts = Math.floor(Number(pointsInput) || 0);
+    if (pts <= 0) return;
+    const min = Number(loyalty?.min_redeem_points) || 0;
+    if (min > 0 && pts < min) {
+      toast.error(`Minimal ${min.toLocaleString("id-ID")} poin per penukaran`);
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      await api.post(`/sales-orders/${order.id}/apply-points`, { points: pts });
+      toast.success("Poin ditukar");
+      setPointsInput("");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menukar poin");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removePoints = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}/points`);
+      toast.success("Tukar poin dilepas");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal melepas tukar poin");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
   const cancelOrder = async () => {
     if (!order) return;
     if (!window.confirm(`Batalkan pesanan ${order.order_number}?`)) return;
@@ -295,7 +354,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4 pb-28 md:p-6">
       <Link
-        href="/admin/kasir/pesanan"
+        href="/admin/pos"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" /> Pesanan
@@ -416,14 +475,53 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                     {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
                   </button>
                 </div>
-                {rewardEnabled && order.customer_name ? (
+                {/* Loyalti type-aware: poin → tukar poin; stempel penuh → tebus hadiah */}
+                {order.customer_id && (order.loyalty_points_used || 0) > 0 ? (
+                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                    <span className="font-semibold text-amber-800 dark:text-amber-200">
+                      Tukar {Number(order.loyalty_points_used).toLocaleString("id-ID")} poin
+                    </span>
+                    <button type="button" onClick={() => void removePoints()} disabled={promoBusy} className="text-rose-600 hover:underline dark:text-rose-300">
+                      Lepas
+                    </button>
+                  </div>
+                ) : order.reward_redeemed_at ? (
+                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                    <span className="font-semibold text-amber-800 dark:text-amber-200">
+                      Hadiah ditebus{loyalty?.reward_label ? `: ${loyalty.reward_label}` : ""}
+                    </span>
+                    <button type="button" onClick={() => void removeReward()} disabled={promoBusy} className="text-rose-600 hover:underline dark:text-rose-300">
+                      Lepas
+                    </button>
+                  </div>
+                ) : order.customer_id && loyalty?.available ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={pointsInput}
+                      onChange={(e) => setPointsInput(e.target.value)}
+                      placeholder={`Tukar poin (saldo ${Number(loyalty.balance || 0).toLocaleString("id-ID")})`}
+                      className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void applyPoints()}
+                      disabled={promoBusy || !pointsInput.trim()}
+                      className="h-10 shrink-0 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300"
+                    >
+                      Tukar poin
+                    </button>
+                  </div>
+                ) : order.customer_id && loyalty?.reward_available ? (
                   <button
                     type="button"
                     onClick={() => void applyReward()}
                     disabled={promoBusy}
-                    className="h-10 w-full rounded-xl border border-emerald-200 text-sm font-bold text-emerald-700 disabled:opacity-50 dark:border-emerald-500/30 dark:text-emerald-300"
+                    className="h-10 w-full rounded-xl border border-amber-300 text-sm font-bold text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300"
                   >
-                    Pakai reward member
+                    Tebus hadiah{loyalty.reward_label ? `: ${loyalty.reward_label}` : ""}
+                    {loyalty.reward_value ? ` · −Rp${Number(loyalty.reward_value).toLocaleString("id-ID")}` : ""} 🎉
                   </button>
                 ) : null}
               </>

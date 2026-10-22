@@ -21,6 +21,7 @@ import (
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
+	"github.com/helwiza/backend/internal/loyalty"
 	"github.com/helwiza/backend/internal/membership"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
@@ -125,11 +126,17 @@ func main() {
 	salesRepo.SetStockHook(inventoryRepo)  // potong/kembali stok saat lunas/hapus
 	salesRepo.SetLoyaltyHook(customerRepo) // accrue/reverse CRM stats pelanggan (Fase 1 loyalty)
 	membershipRepo := membership.NewRepository(db)
-	salesRepo.SetMembershipHook(membershipRepo) // progress kartu stempel saat lunas/batal (Fase 2)
+	// Program Loyalti terpadu (greenfield) menggantikan kartu stempel lama sebagai
+	// penerima hook earn booking/sale. No-op bila tenant belum punya loyalty_program
+	// aktif, jadi aman dipasang walau tenant lama belum dikonfigurasi.
+	loyaltyRepo := loyalty.NewRepository(db)
+	salesRepo.SetMembershipHook(loyaltyRepo)   // accrue/reverse kartu loyalti saat lunas/batal
+	salesRepo.SetPointsRedeemHook(loyaltyRepo) // tukar poin → diskon di kasir (Fase 1b)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
-	reservationRepo.SetStockHook(inventoryRepo)       // potong/kembali stok F&B booking
-	reservationRepo.SetMembershipHook(membershipRepo) // progress kartu stempel dari booking (Fase 2)
+	reservationRepo.SetStockHook(inventoryRepo)      // potong/kembali stok F&B booking
+	reservationRepo.SetMembershipHook(loyaltyRepo)   // accrue/reverse kartu loyalti dari booking
+	reservationRepo.SetPointsRedeemHook(loyaltyRepo) // tukar poin → diskon booking (Fase 1b)
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
@@ -215,6 +222,8 @@ func main() {
 	tablesHdl := tables.NewHandler(tablesSvc)
 	promoHdl := promo.NewHandler(promoSvc)
 	membershipHdl := membership.NewHandler(membership.NewService(membershipRepo, db))
+	loyaltySvc := loyalty.NewService(loyaltyRepo)
+	loyaltyHdl := loyalty.NewHandler(loyaltySvc)
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
 	platformHdl.SetRealtime(realtimeHub)
@@ -242,6 +251,10 @@ func main() {
 	// Hubungkan notifier "pesanan masuk" → inbox tenant + push staff.
 	salesSvc.SetStaffNotifier(notificationSvc)
 	salesSvc.SetCustomerNotifier(notificationSvc)
+	// Awareness loyalti (earn/redeem → inbox + push customer).
+	loyaltySvc.SetNotifier(notificationSvc)
+	reservationSvc.SetLoyaltyFlusher(loyaltySvc)
+	salesSvc.SetLoyaltyFlusher(loyaltySvc)
 	midtransSvc.SetStaffNotifier(notificationSvc)
 	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
 	midtransSvc.SetCustomerNotifier(notificationSvc)
@@ -249,6 +262,13 @@ func main() {
 	billingSvc.SetCustomerNotifier(notificationSvc)
 	// Notifier staff untuk event baru (perlu verifikasi, booking baru, ulasan).
 	billingSvc.SetStaffNotifier(notificationSvc)
+	// Accrual loyalti booking (earn + tukar poin) dipicu dari SEMUA jalur settle:
+	// reservation (cash/status), billing (verifikasi/checkout manual), gateway
+	// (midtrans). Idempoten & self-gating di reservation → aman dipanggil berkali2.
+	billingSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
+	midtransSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
+	// Order POS/self-order lunas via gateway (midtrans/xendit) → earn + tukar poin.
+	midtransSvc.SetOrderAccrualHook(salesRepo.AccrueOrderRewards)
 	reservationSvc.SetStaffNotifier(notificationSvc)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).
@@ -301,6 +321,7 @@ func main() {
 		FnbHandler:            fnbHdl,
 		PromoHandler:          promoHdl,
 		MembershipHandler:     membershipHdl,
+		LoyaltyHandler:        loyaltyHdl,
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
 		InventoryHandler:      inventoryHdl,

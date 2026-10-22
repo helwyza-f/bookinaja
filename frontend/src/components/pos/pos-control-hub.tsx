@@ -8,7 +8,6 @@ import {
   Package,
   Info,
   X,
-  User,
   MessageCircle,
   Printer,
   ReceiptText,
@@ -20,6 +19,10 @@ import {
   Clock3,
   CheckCircle2,
   ExternalLink,
+  Plus,
+  CalendarDays,
+  Pencil,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,8 +69,14 @@ import {
   formatIDR,
   getBookingStatusLabel,
   getPaymentStatusLabel,
+  getSalesOrderStatusLabel,
+  getSalesOrderStatusColor,
+  getKasirPayLabel,
+  getKasirPayColor,
+  getKasirMethodLabel,
   formatTenantTime,
 } from "./pos-format";
+import { KasirPaymentSheet } from "./kasir-payment-sheet";
 
 type POSLineItem = {
   id?: string;
@@ -146,6 +155,15 @@ type POSPaymentAttempt = {
   rejected_at?: string;
 };
 
+export type POSBookingEvent = {
+  id: string;
+  event_type: string;
+  title?: string;
+  description?: string;
+  actor_name?: string;
+  created_at: string;
+};
+
 export type POSSessionDetail = ExtendSession & {
   id: string;
   controller_features?: {
@@ -173,6 +191,10 @@ export type POSSessionDetail = ExtendSession & {
   payment_attempts?: POSPaymentAttempt[];
   options?: POSLineItem[];
   orders?: POSOrderItem[];
+  events?: POSBookingEvent[];
+  internal_note?: string | null;
+  pricing_rule_discount?: number;
+  pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
 };
 
 export type POSSalesOrderItem = {
@@ -185,16 +207,34 @@ export type POSSalesOrderItem = {
   subtotal: number;
 };
 
+export type POSSalesOrderEvent = {
+  id: string;
+  event_type: string;
+  description: string;
+  amount?: number;
+  method_code?: string;
+  created_at: string;
+};
+
 export type POSSalesOrderDetail = {
   id: string;
   resource_id: string;
+  order_number?: string;
   resource_name?: string;
+  customer_id?: string | null;
   customer_name?: string;
   customer_phone?: string;
   status?: string;
   payment_status?: string;
+  payment_method_label?: string;
   subtotal?: number;
   discount_amount?: number;
+  pricing_rule_discount?: number;
+  promo_code?: string | null;
+  membership_id?: string | null;
+  reward_redeemed_at?: string | null;
+  loyalty_points_used?: number;
+  loyalty_points_redeemed_at?: string | null;
   grand_total?: number;
   paid_amount?: number;
   balance_due?: number;
@@ -205,6 +245,7 @@ export type POSSalesOrderDetail = {
   payment_methods?: POSPaymentMethod[];
   payment_attempts?: POSPaymentAttempt[];
   items?: POSSalesOrderItem[];
+  events?: POSSalesOrderEvent[];
 };
 
 export type POSControlAction =
@@ -247,6 +288,55 @@ function useMidtransSnap() {
   }, [adminUser?.tenant_id]);
 
   return { midtransReady, waitForSnap: snapWait };
+}
+
+// Chip hero ala DetailHeroChip mobile: pil putih transparan di atas gradient
+// biru, dengan titik warna ber-glow atau ikon.
+function DetailChip({
+  label,
+  dot,
+  icon: Icon,
+}: {
+  label: string;
+  dot?: string;
+  icon?: LucideIcon;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
+      {dot ? (
+        <span
+          className="h-[7px] w-[7px] shrink-0 rounded-full"
+          style={{ backgroundColor: dot, boxShadow: `0 0 4px 1px ${dot}80` }}
+        />
+      ) : null}
+      {Icon ? <Icon className="h-3 w-3 shrink-0 text-white/90" /> : null}
+      {label}
+    </span>
+  );
+}
+
+// Tile kaca di hero untuk pasangan label→nilai (mis. Tanggal / Jam) — paritas
+// DetailHeroTile mobile.
+function HeroTile({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0 flex-1 rounded-lg bg-white/15 px-3 py-2">
+      <div className="flex items-center gap-1.5">
+        <Icon className="h-3 w-3 shrink-0 text-white/70" />
+        <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-white/70">
+          {label}
+        </span>
+      </div>
+      <div className="mt-0.5 truncate text-sm font-bold text-white">{value}</div>
+    </div>
+  );
 }
 
 function getPaymentMethodIcon(code?: string) {
@@ -565,6 +655,9 @@ function TimedBookingControlHubInner({
   const [overrideDepositReason, setOverrideDepositReason] = useState(
     "Booking dijalankan tanpa DP.",
   );
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
   const { midtransReady, waitForSnap } = useMidtransSnap();
 
   useEffect(() => {
@@ -585,6 +678,7 @@ function TimedBookingControlHubInner({
   const sessionTimezone = session.timezone || "Asia/Jakarta";
   const sessionStartLabel = formatTenantTime(session.start_time, sessionTimezone, "HH:mm");
   const sessionEndLabel = formatTenantTime(session.end_time, sessionTimezone, "HH:mm");
+  const sessionDateLabel = formatTenantTime(session.start_time, sessionTimezone, "dd MMM yyyy");
   const sessionStatus = String(session.status || "").toLowerCase();
   const paymentStatus = String(session.payment_status || "").toLowerCase();
   const balanceDue = Number(session.balance_due || 0);
@@ -609,6 +703,22 @@ function TimedBookingControlHubInner({
       (item) => item.status === "submitted" || item.status === "awaiting_verification",
     );
   const hasPendingPaymentReview = pendingPaymentAttempts.length > 0;
+  // Riwayat pembayaran — attempt yang sudah final (diverifikasi / ditolak /
+  // gagal), paritas section "Riwayat pembayaran" di booking_detail mobile.
+  const historyPaymentAttempts = (session.payment_attempts || []).filter(
+    (item) => ["verified", "approved", "settled", "paid", "rejected", "failed"].includes(
+      String(item.status || "").toLowerCase(),
+    ),
+  );
+  // Catatan internal & aturan harga fleksibel — paritas section mobile.
+  const internalNote = String(session.internal_note || "").trim();
+  const pricingRuleDiscount = Number(session.pricing_rule_discount || 0);
+  const pricingRuleNames = (Array.isArray(session.pricing_rule_snapshot)
+    ? session.pricing_rule_snapshot
+    : [])
+    .map((rule) => String(rule?.name || "").trim())
+    .filter(Boolean)
+    .join(" • ");
   const depositAmount = Number(session.deposit_amount || 0);
   const hasDepositOverride = Boolean(session.deposit_override_active);
   const hasPaidDp =
@@ -648,6 +758,7 @@ function TimedBookingControlHubInner({
   const activePaymentLabel = activePaymentScope === "settlement" ? "Pelunasan" : "DP";
   const activePaymentAmount = activePaymentScope === "deposit" ? depositAmount : balanceDue;
   const bookingStatusLabel = getBookingStatusLabel(sessionStatus);
+  const bookingEvents = session.events || [];
   const paymentStatusLabel = getPaymentStatusLabel(paymentStatus, balanceDue);
   const scopePendingAttempt = pendingPaymentAttempts.find(
     (item) => item.payment_scope === activePaymentScope,
@@ -743,6 +854,28 @@ function TimedBookingControlHubInner({
       toast.error(err.response?.data?.error || "Gagal memperbarui status sesi");
     } finally {
       setPaymentProcessing(false);
+    }
+  };
+
+  const openNoteDialog = () => {
+    setNoteDraft(internalNote);
+    setNoteDialogOpen(true);
+  };
+
+  const handleSaveNote = async () => {
+    try {
+      setNoteSaving(true);
+      await api.put(`/bookings/${session.id}/note`, {
+        note: String(noteDraft || "").trim(),
+      });
+      toast.success("Catatan disimpan");
+      setNoteDialogOpen(false);
+      await onRefresh(session.id);
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menyimpan catatan");
+    } finally {
+      setNoteSaving(false);
     }
   };
 
@@ -1075,107 +1208,72 @@ function TimedBookingControlHubInner({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-slate-950">
+      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status, nama
+          pelanggan besar, unit·telp subjudul, tile Tanggal/Jam, footer countdown. */}
+      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/30">
-              <User className="h-4 w-4" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <DetailChip
+                label={bookingStatusLabel}
+                dot={
+                  sessionStatus === "completed"
+                    ? "#12B76A"
+                    : sessionStatus === "cancelled"
+                      ? "#F04438"
+                      : "#2F6BFF"
+                }
+              />
+              <DetailChip
+                label={paymentStatusLabel}
+                dot={isOutstanding ? "#2F6BFF" : "#12B76A"}
+              />
             </div>
-            <div className="min-w-0">
-              <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                <Badge className="rounded-full border-none bg-blue-600 px-2.5 py-0.5 text-[11px] text-white">
-                  Booking
-                </Badge>
-                <Badge className="rounded-full border-none bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                  {bookingStatusLabel}
-                </Badge>
-                <Badge className="rounded-full border-none bg-blue-50 px-2.5 py-0.5 text-[11px] text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  {paymentStatusLabel}
-                </Badge>
-              </div>
-              <h2 className="truncate pr-2 text-[15px] font-semibold leading-tight text-slate-950 dark:text-white">
-                {session.customer_name || "Customer"}
-              </h2>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <p className="truncate pr-1 font-medium text-blue-600 dark:text-blue-300">
-                  {session.resource_name || "Unit"}
-                </p>
-                <span className="h-1 w-1 rounded-full bg-slate-300" />
-                <span className="font-mono">{sessionStartLabel} - {sessionEndLabel}</span>
-                {isOutstanding ? (
-                  <>
-                    <span className="h-1 w-1 rounded-full bg-slate-300" />
-                    <span className="font-semibold text-amber-600">Belum lunas</span>
-                  </>
-                ) : null}
-              </div>
+            <h2 className="mt-3 truncate text-xl font-extrabold tracking-tight text-white">
+              {session.customer_name || "Customer"}
+            </h2>
+            <p className="mt-0.5 truncate text-xs font-medium text-white/70">
+              {session.resource_name || "Unit"}
+              {session.customer_phone ? ` · ${session.customer_phone}` : ""}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <HeroTile icon={CalendarDays} label="Tanggal" value={sessionDateLabel} />
+              <HeroTile
+                icon={Clock3}
+                label="Jam"
+                value={`${sessionStartLabel} - ${sessionEndLabel}`}
+              />
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-start gap-2">
             {countdownMeta ? (
               <div
                 className={cn(
-                  "flex min-w-[74px] flex-col items-end rounded-xl border px-2.5 py-1.5 text-right transition-all",
-                  countdownMeta.tone === "red"
-                    ? "border-red-200 bg-red-50"
-                    : countdownMeta.tone === "amber"
-                    ? "border-amber-200 bg-amber-50"
-                    : countdownMeta.tone === "blue"
-                    ? "border-blue-200 bg-blue-50"
-                    : countdownMeta.tone === "emerald"
-                    ? "border-emerald-200 bg-emerald-50"
-                    : "border-slate-200 bg-slate-50",
+                  "mt-2 flex items-center justify-between gap-3 rounded-lg px-3 py-2",
+                  countdownMeta.tone === "red" ? "bg-rose-500/25" : "bg-white/15",
                 )}
               >
-                <span
-                  className={cn(
-                    "text-[9px] font-semibold uppercase tracking-[0.12em]",
-                    countdownMeta.tone === "red"
-                      ? "text-red-700"
-                      : countdownMeta.tone === "amber"
-                      ? "text-amber-700"
-                      : countdownMeta.tone === "blue"
-                      ? "text-blue-700"
-                      : countdownMeta.tone === "emerald"
-                      ? "text-emerald-700"
-                      : "text-slate-500",
-                  )}
-                >
+                <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/70">
                   {countdownMeta.label}
                 </span>
-                <span
-                  className={cn(
-                    "mt-0.5 text-sm font-semibold leading-none sm:text-[0.95rem]",
-                    countdownMeta.tone === "red"
-                      ? "text-red-700"
-                      : countdownMeta.tone === "amber"
-                      ? "text-amber-700"
-                      : countdownMeta.tone === "blue"
-                      ? "text-blue-700"
-                      : countdownMeta.tone === "emerald"
-                      ? "text-emerald-700"
-                      : "text-slate-900 dark:text-white",
-                  )}
-                >
-                  {countdownMeta.value}
-                </span>
-                <span className="mt-0.5 text-[9px] font-medium text-slate-500 dark:text-slate-400">
-                  {countdownMeta.hint}
-                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm font-bold text-white">{countdownMeta.value}</span>
+                  <span className="text-[10px] font-medium text-white/60">
+                    {countdownMeta.hint}
+                  </span>
+                </div>
               </div>
             ) : null}
-            {onClose && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onClose}
-                className="h-9 w-9 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
           </div>
+
+          {onClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              className="h-9 w-9 shrink-0 rounded-xl text-white/80 hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1345,30 +1443,38 @@ function TimedBookingControlHubInner({
                   </div>
                 </div>
               ) : !shouldKeepBookingPreStartSimple ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Layanan</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{groupedServices.length}</div>
+                <div className="space-y-2">
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                    Ringkasan pembayaran
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Tambahan</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                      {(enableAddons ? groupedAddons.length : 0) + (enableFnb ? groupedFnb.length : 0)}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total billing</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
+                  <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
+                    <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
                       Rp{formatIDR(Number(session.grand_total || 0))}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
+                    <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      Rp{formatIDR(Number(session.paid_amount || 0))}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {isCompletedSettled ? "Dibayar" : "Sisa tagihan"}
+                      {balanceDue > 0 ? "Belum dibayar" : "Status"}
                     </div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(isCompletedSettled ? Number(session.grand_total || 0) : balanceDue)}
+                    <div
+                      className={cn(
+                        "mt-1 text-sm font-semibold",
+                        balanceDue > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-emerald-600 dark:text-emerald-400",
+                      )}
+                    >
+                      {balanceDue > 0 ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
                     </div>
+                  </div>
                   </div>
                 </div>
               ) : null}
@@ -1561,6 +1667,9 @@ function TimedBookingControlHubInner({
 
           {activeStep === "summary" && !shouldKeepBookingPreStartSimple ? (
             <>
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Rincian pesanan
+              </div>
               {renderSummarySection({
                 title: "Layanan",
                 caption: "Paket utama dan item sewa sesi",
@@ -1782,10 +1891,182 @@ function TimedBookingControlHubInner({
               ) : null}
             </div>
           ) : null}
+
+          {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
+          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Catatan internal
+              </div>
+              {canWriteBookings ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={openNoteDialog}
+                  className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              ) : null}
+            </div>
+            <p
+              className={cn(
+                "mt-2 text-sm leading-relaxed",
+                internalNote
+                  ? "text-slate-700 dark:text-slate-200"
+                  : "italic text-slate-400 dark:text-slate-500",
+              )}
+            >
+              {internalNote ||
+                "Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer)."}
+            </p>
+          </section>
+
+          {historyPaymentAttempts.length > 0 ? (
+            <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Riwayat pembayaran
+              </div>
+              <div className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
+                {historyPaymentAttempts.map((attempt) => {
+                  const rejected = ["rejected", "failed"].includes(
+                    String(attempt.status || "").toLowerCase(),
+                  );
+                  const when = attempt.verified_at || attempt.rejected_at || attempt.created_at;
+                  const note = [attempt.payer_note, attempt.admin_note ? `Catatan: ${attempt.admin_note}` : ""]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <div key={attempt.id} className="flex items-start justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {attempt.method_label}
+                          {attempt.reference_code ? ` · Ref ${attempt.reference_code}` : ""}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {when ? formatTenantTime(when, sessionTimezone, "dd MMM HH:mm") : ""}
+                          {note ? ` · ${note}` : ""}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Rp{formatIDR(Number(attempt.amount || 0))}
+                        </p>
+                        <p
+                          className={cn(
+                            "text-[11px] font-semibold",
+                            rejected
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-emerald-600 dark:text-emerald-400",
+                          )}
+                        >
+                          {rejected ? "Ditolak" : "Terverifikasi"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {/* Aturan harga fleksibel (happy hour / peak) — snapshot saat booking
+              dibuat, paritas section "Aturan harga" mobile. */}
+          {pricingRuleDiscount !== 0 && pricingRuleNames ? (
+            <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Aturan harga
+              </div>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="min-w-0 text-sm text-slate-700 dark:text-slate-200">
+                  {pricingRuleNames}
+                </p>
+                <p
+                  className={cn(
+                    "shrink-0 text-sm font-semibold",
+                    pricingRuleDiscount < 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-900 dark:text-white",
+                  )}
+                >
+                  {pricingRuleDiscount < 0 ? "− " : "+ "}
+                  Rp{formatIDR(Math.abs(pricingRuleDiscount))}
+                </p>
+              </div>
+            </section>
+          ) : null}
+
+          {bookingEvents.length > 0 ? (
+            <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Timeline</div>
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Jejak status dan aktivitas pesanan
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-slate-400">{bookingEvents.length}</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {bookingEvents.map((ev) => (
+                  <div key={ev.id} className="flex gap-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--bookinaja-500)]" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-slate-900 dark:text-white">
+                        {ev.title || ev.description || ev.event_type}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {formatTenantTime(ev.created_at, sessionTimezone, "dd MMM HH:mm")}
+                        {ev.actor_name ? ` · ${ev.actor_name}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
 
       {/* DIALOGS */}
+      <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
+        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-3xl p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle>Catatan internal</DialogTitle>
+            <DialogDescription>
+              Catatan ini hanya terlihat oleh tim, bukan customer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-6 py-5">
+            <textarea
+              value={noteDraft}
+              onChange={(event) => setNoteDraft(event.target.value)}
+              className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              placeholder="Contoh: Customer minta meja dekat jendela."
+            />
+          </div>
+          <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-2xl"
+              onClick={() => setNoteDialogOpen(false)}
+              disabled={noteSaving}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700"
+              onClick={() => void handleSaveNote()}
+              disabled={noteSaving}
+            >
+              {noteSaving ? "Menyimpan..." : "Simpan catatan"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
         <DialogContent
           className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
@@ -1929,26 +2210,46 @@ function TimedBookingControlHubInner({
 
 function DirectSaleControlHub({
   order,
+  menuItems,
   onRefresh,
   canWriteBookings,
   canSettleCash,
+  canManageFnb,
+  canUseReceiptActions,
   onClose,
 }: {
   order: POSSalesOrderDetail;
+  menuItems: FnBMenuItem[];
   onRefresh: (kind: "booking" | "sales_order", id: string) => Promise<void>;
   canWriteBookings: boolean;
   canSettleCash: boolean;
+  canManageFnb: boolean;
+  canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
+  const { user: adminUser } = useAdminSession();
+  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
-  const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
-  const [activeStep, setActiveStep] = useState<"summary" | "payment">("summary");
-  const { midtransReady, waitForSnap } = useMidtransSnap();
+  const [promoInput, setPromoInput] = useState("");
+  // Tukar poin loyalti (Fase 1b): saldo poin pelanggan terpilih + input jumlah tukar.
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
+  const [pointsInput, setPointsInput] = useState("");
+  // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
+  const [payOpen, setPayOpen] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
+  const paidAmount = Number(order.paid_amount || 0);
+  const grandTotal = Number(order.grand_total || 0);
+  const hasBalance = balanceDue > 0;
+  // Paritas mobile: header = no. order + waktu; chip status, status bayar & metode.
+  const orderStatusLabel = getSalesOrderStatusLabel(status);
+  const orderStatusDot = getSalesOrderStatusColor(status);
+  const paymentStatusLabel = getKasirPayLabel(paymentStatus);
+  const paymentStatusDot = getKasirPayColor(paymentStatus);
+  const methodLabel = getKasirMethodLabel(order.payment_method || "", order.payment_method_label || "");
   const resolvedOrderItems = useMemo(
     () =>
       (order.items || []).map((item) => ({
@@ -1970,12 +2271,6 @@ function DirectSaleControlHub({
   );
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const previewOrderItems = resolvedOrderItems.slice(0, 3);
-  const paymentMethods = (order.payment_methods || []).filter((item) => item.is_active !== false);
-  const selectablePaymentMethods = useMemo(
-    () => paymentMethods.filter((item) => canSettleCash || item.code !== "cash"),
-    [paymentMethods, canSettleCash],
-  );
   const pendingPaymentAttempts = (order.payment_attempts || []).filter(
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
@@ -1983,33 +2278,51 @@ function DirectSaleControlHub({
   const canClose = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue <= 0;
   const canMarkPending = canWriteBookings && status === "open" && itemCount > 0;
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
-  const canOpenPaymentStep = Boolean(canProcessPayment || pendingPaymentAttempts.length > 0);
+  const discountAmount = Number(order.discount_amount || 0);
+  const promoCode = order.promo_code || "";
+  const hasReward = Boolean(order.membership_id);
+  const hasPointsRedeem = Number(order.loyalty_points_used || 0) > 0;
+  const customerId = order.customer_id || "";
+  const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
+  const events = order.events || [];
+  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
+  const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
+  const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
+  const showReceiptCta = isSettled && canUseReceiptActions;
+  // Paritas mobile bottom bar: order masih terbuka → bisa tambah item; bon
+  // prabayar (lunas tapi masih terbuka) → aksi utama "Tutup bon".
+  const isTerminal = ["completed", "closed", "cancelled"].includes(status);
+  const canAddItems = canManageFnb && !isTerminal;
+  const isPrepaidSettled = !isTerminal && balanceDue <= 0;
 
   useEffect(() => {
-    if (selectablePaymentMethods.length === 0) return;
-    if (!selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod)) {
-      setSelectedPaymentMethod(selectablePaymentMethods[0].code);
-    }
-  }, [selectablePaymentMethods, selectedPaymentMethod]);
+    if (!canUseReceiptActions) return;
+    api
+      .get("/admin/receipt-settings")
+      .then((res) => setReceiptSettings(res.data || null))
+      .catch(() => setReceiptSettings(null));
+  }, [canUseReceiptActions]);
 
+  // Ambil saldo poin pelanggan untuk opsi tukar poin (Fase 1b). Diam-diam no-op
+  // bila program bukan tipe poin / pelanggan tak punya poin (available=false).
   useEffect(() => {
-    if (hasPendingPaymentReview && activeStep !== "payment") {
-      setActiveStep("payment");
+    if (!canEditPromo || !customerId) {
+      setPointsInfo(null);
+      return;
     }
-  }, [activeStep, hasPendingPaymentReview]);
-
-  const selectedPaymentMethodDetail =
-    selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod) ||
-    selectablePaymentMethods[0];
-  const paymentDisabledReason = pendingPaymentAttempts.length > 0
-    ? "Selesaikan review pembayaran manual yang sedang antre terlebih dulu."
-    : !canProcessPayment
-      ? "Transaksi ini belum butuh aksi pembayaran."
-      : selectablePaymentMethods.length === 0
-        ? "Belum ada metode pembayaran aktif untuk tenant ini."
-        : selectedPaymentMethodDetail?.verification_type === "auto" && !midtransReady
-          ? "Gateway pembayaran belum siap dimuat."
-          : "";
+    let active = true;
+    api
+      .get(`/admin/loyalty/points`, { params: { customer_id: customerId } })
+      .then((res) => {
+        if (active) setPointsInfo(res.data || null);
+      })
+      .catch(() => {
+        if (active) setPointsInfo(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canEditPromo, customerId, order.id, order.loyalty_points_used, discountAmount]);
 
   const handleMarkPending = async () => {
     try {
@@ -2028,57 +2341,93 @@ function DirectSaleControlHub({
     }
   };
 
-  const handleProceedPayment = async () => {
-    if (!selectedPaymentMethodDetail || !canProcessPayment) return;
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code) return;
     try {
-      setPaymentProcessing(true);
-      if (selectedPaymentMethodDetail.code === "cash") {
-        await api.post(`/sales-orders/${order.id}/settle-cash`, {
-          payment_method: "cash",
-          notes: order.notes || "",
-        });
-        toast.success("Pembayaran cash berhasil dicatat");
-        await onRefresh("sales_order", order.id);
-        return;
-      }
-
-      if (selectedPaymentMethodDetail.verification_type === "auto") {
-        const snap = await waitForSnap();
-        if (!snap) {
-          toast.error("Gateway belum siap");
-          return;
-        }
-        const res = await api.post(`/sales-orders/${order.id}/payment-checkout`, {
-          method: selectedPaymentMethodDetail.code,
-        });
-        if (!res.data?.snap_token && res.data?.redirect_url) {
-          window.location.assign(res.data.redirect_url);
-          return;
-        }
-        snap.pay(res.data.snap_token, {
-          onSuccess: () => {
-            toast.success("Pelunasan berhasil");
-            void onRefresh("sales_order", order.id);
-          },
-          onPending: () => toast.message("Pembayaran menunggu konfirmasi"),
-          onError: () => toast.error("Pembayaran gagal"),
-          onClose: () => void onRefresh("sales_order", order.id),
-        });
-        return;
-      }
-
-      const res = await api.post(`/sales-orders/${order.id}/manual-payment`, {
-        method: selectedPaymentMethodDetail.code,
-        note: "",
-        proof_url: "",
-      });
-      toast.success(`Transaksi manual dibuat (${res.data.reference})`);
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-promo`, { code });
       await onRefresh("sales_order", order.id);
+      toast.success("Promo diterapkan");
+      setPromoInput("");
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
-      toast.error(err.response?.data?.error || "Gagal memproses pembayaran");
+      toast.error(err.response?.data?.error || "Kode promo tidak valid");
     } finally {
-      setPaymentProcessing(false);
+      setBusy(false);
+    }
+  };
+
+  const handleRemovePromo = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/promo`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Promo dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas promo");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyReward = async () => {
+    try {
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-reward`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Hadiah ditebus");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menebus hadiah");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveReward = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/reward`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Hadiah dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas hadiah");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyPoints = async () => {
+    const points = Math.floor(Number(pointsInput));
+    if (!points || points <= 0) return;
+    try {
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-points`, { points });
+      await onRefresh("sales_order", order.id);
+      toast.success("Poin ditukar jadi diskon");
+      setPointsInput("");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menukar poin");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemovePoints = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/points`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Tukar poin dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas tukar poin");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -2098,6 +2447,19 @@ function DirectSaleControlHub({
     }
   };
 
+  const handleAddItems = async (cartItems: FnBCartItem[]) => {
+    for (const item of cartItems) {
+      await api.post(`/sales-orders/${order.id}/items`, {
+        item_name: item.name,
+        item_type: "fnb",
+        quantity: item.quantity,
+        unit_price: item.price,
+      });
+    }
+    await onRefresh("sales_order", order.id);
+    toast.success("Item ditambahkan");
+  };
+
   const handleCloseOrder = async () => {
     try {
       setBusy(true);
@@ -2112,32 +2474,62 @@ function DirectSaleControlHub({
     }
   };
 
+  const handlePrintReceipt = async () => {
+    if (!canUseReceipt) {
+      toast.message("Fitur nota belum aktif", {
+        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
+      });
+      return;
+    }
+    try {
+      await printReceiptBluetooth(receiptSettings, {
+        id: order.id,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone,
+        resource_name: order.resource_name || "Transaksi kasir",
+        cashier_name: adminUser?.name || "Admin",
+        receipt_kind: "pos",
+        grand_total: Number(order.grand_total || 0),
+        paid_amount: Number(order.paid_amount || 0),
+        balance_due: balanceDue,
+        payment_status: order.payment_status,
+        payment_method: order.payment_method,
+        orders: resolvedOrderItems.map((item) => ({
+          item_name: item.item_name,
+          quantity: Number(item.quantity || 0),
+          subtotal: Number(item.subtotal || 0),
+          price_at_purchase: Number(item.unit_price || 0),
+        })),
+      });
+      toast.success("Nota dikirim ke printer Bluetooth");
+    } catch (error) {
+      const err = error as Error;
+      toast.error(err.message || "Gagal cetak ke printer Bluetooth");
+    }
+  };
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-slate-950">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-                Kasir
-              </Badge>
-              <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                {order.status || "open"}
-              </Badge>
+      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status di
+          atas, no. order besar putih, waktu sebagai subjudul. */}
+      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
+              <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
+              <DetailChip label={methodLabel} icon={Wallet} />
               {hasMixedResources ? (
-                <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  {resourceNames.length} resource
-                </Badge>
+                <DetailChip label={`${resourceNames.length} resource`} />
               ) : null}
             </div>
-            <h2 className="mt-3 truncate text-base font-semibold text-slate-950 dark:text-white">
-              {hasMixedResources
-                ? "Transaksi multi-resource"
-                : order.resource_name || "Transaksi kasir"}
+            <h2 className="mt-3 truncate text-xl font-extrabold tracking-tight text-white">
+              {order.order_number || order.resource_name || "Transaksi kasir"}
             </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {order.customer_name || "Walk-in order"} · {paymentStatus || "unpaid"} ·{" "}
-              {activeStep === "payment" ? "Tahap 2: Pembayaran" : "Tahap 1: Ringkasan"}
+            <p className="mt-0.5 text-xs font-medium text-white/70">
+              {order.created_at
+                ? formatTenantTime(order.created_at, "Asia/Jakarta", "dd/MM/yyyy HH:mm")
+                : order.customer_name || "Walk-in order"}
             </p>
           </div>
 
@@ -2146,7 +2538,7 @@ function DirectSaleControlHub({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="h-9 w-9 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
+              className="h-9 w-9 shrink-0 rounded-xl text-white/80 hover:bg-white/15 hover:text-white"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -2155,301 +2547,323 @@ function DirectSaleControlHub({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-        {activeStep === "payment" ? (
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-500/20 dark:bg-blue-500/[0.08]">
-            <div className="flex items-start gap-3">
-              <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-950 dark:text-white">Ringkasan transaksi</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Review item dan nominal akhir, lalu lanjutkan ke metode pembayaran.
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Total item</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">{itemCount}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Resource</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">{resourceNames.length}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Total transaksi</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(Number(order.grand_total || 0))}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Sisa tagihan</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(balanceDue)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 rounded-xl border border-white/70 bg-white/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Preview item</p>
-                    {resolvedOrderItems.length > previewOrderItems.length ? (
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        +{resolvedOrderItems.length - previewOrderItems.length} item lagi
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    {previewOrderItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]"
-                      >
-                        <div className="min-w-0">
-                          {hasMixedResources ? (
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                              {item.resource_name}
-                            </p>
-                          ) : null}
-                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.item_name}</p>
-                        </div>
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          Rp{formatIDR(Number(item.subtotal || 0))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
+            <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+              Rp{formatIDR(grandTotal)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
+            <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Rp{formatIDR(paidAmount)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {hasBalance ? "Sisa" : "Status"}
+            </div>
+            <div
+              className={cn(
+                "mt-1 text-sm font-semibold",
+                hasBalance
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-emerald-600 dark:text-emerald-400",
+              )}
+            >
+              {hasBalance ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
+            <div>
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">Item transaksi</div>
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {hasMixedResources
+                  ? "Setiap item menampilkan resource asalnya."
+                  : `${resolvedOrderItems.length} item unik`}
               </div>
             </div>
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total item</div>
-                <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{itemCount}</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sisa tagihan</div>
-                <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                  Rp{formatIDR(balanceDue)}
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Line items</div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {hasMixedResources
-                      ? "Setiap item menampilkan resource asalnya."
-                      : "Item yang masuk ke transaksi ini."}
+          <div className="space-y-2 p-4">
+            {resolvedOrderItems.length > 0 ? (
+              resolvedOrderItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-white/[0.03]"
+                >
+                  <div className="min-w-0">
+                    {hasMixedResources ? (
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+                        {item.resource_name}
+                      </p>
+                    ) : null}
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {item.item_name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
+                    </p>
+                  </div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                    Rp{formatIDR(Number(item.subtotal || 0))}
                   </div>
                 </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 px-3 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                Belum ada item di transaksi ini.
               </div>
-              <div className="space-y-2 p-4">
-                {resolvedOrderItems.length > 0 ? (
-                  resolvedOrderItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-white/[0.03]"
-                    >
-                      <div className="min-w-0">
-                        {hasMixedResources ? (
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                            {item.resource_name}
-                          </p>
-                        ) : null}
-                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {item.item_name}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
-                        </p>
-                      </div>
-                      <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                        Rp{formatIDR(Number(item.subtotal || 0))}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 px-3 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada item di transaksi ini.
-                  </div>
-                )}
+            )}
+          </div>
+        </div>
+
+        {showPromoSection ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-sm font-semibold text-slate-950 dark:text-white">Promo &amp; diskon</div>
+            {promoCode ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {promoCode}</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
+                </div>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemovePromo()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
               </div>
-            </div>
-          </>
-        )}
-
-        {activeStep === "payment" ? (
-          <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="border-b border-slate-100 px-4 py-3 dark:border-white/5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Kontrol pembayaran</div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Transaksi ini memakai flow yang sama: cash, gateway, atau manual review.
-                  </div>
+            ) : hasReward ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2.5 dark:bg-amber-500/10">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    Hadiah stempel {pointsInfo?.reward_label ? `· ${pointsInfo.reward_label}` : ""}
+                  </p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
                 </div>
-                <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  Rp{formatIDR(balanceDue)}
-                </Badge>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemoveReward()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
               </div>
-            </div>
-
-            <div className="space-y-4 p-4">
-              {pendingPaymentAttempts.length > 0 ? (
-                <div className="space-y-3">
-                  {pendingPaymentAttempts.map((attempt) => (
-                    <PendingPaymentAttemptCard
-                      key={attempt.id}
-                      attempt={attempt}
-                      processing={processingAttemptId === attempt.id}
-                      onDecision={(approve) => void handleVerifyAttempt(attempt.id, approve)}
-                    />
-                  ))}
+            ) : hasPointsRedeem ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    Tukar {Number(order.loyalty_points_used || 0)} poin
+                  </p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
                 </div>
-              ) : null}
-
-              {hasPendingPaymentReview ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
-                  Ada pembayaran manual yang sedang menunggu review admin. Selesaikan verifikasi atau penolakan dulu sebelum membuka metode pembayaran lain.
-                </div>
-              ) : canProcessPayment ? (
-                <div className="space-y-4">
-                  <PaymentMethodSelector
-                    methods={selectablePaymentMethods}
-                    selectedCode={selectedPaymentMethodDetail?.code}
-                    onSelect={setSelectedPaymentMethod}
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemovePoints()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
+              </div>
+            ) : canEditPromo ? (
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={promoInput}
+                    onChange={(event) => setPromoInput(event.target.value)}
+                    placeholder="Kode promo"
+                    className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
-                  <PaymentMethodDetails method={selectedPaymentMethodDetail} />
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="flex flex-col gap-4">
-                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-start">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                            Langkah berikutnya
-                          </p>
-                          <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                            {selectedPaymentMethodDetail?.code === "cash"
-                              ? "Terima pembayaran cash"
-                              : selectedPaymentMethodDetail?.verification_type === "auto"
-                                ? "Buka gateway pembayaran"
-                                : "Buat pembayaran manual"}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {paymentDisabledReason || "Setelah lunas, transaksi bisa langsung ditutup dari drawer ini."}
-                          </p>
-                        </div>
-                        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:text-right dark:border-white/10 dark:bg-white/[0.04]">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                            Sisa tagihan
-                          </p>
-                          <p className="mt-1 text-2xl font-black leading-none text-slate-950 dark:text-white">
-                            Rp{formatIDR(balanceDue)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
-                        <Button
-                          onClick={() => void handleProceedPayment()}
-                          disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
-                          className="h-11 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-                        >
-                          {paymentProcessing
-                            ? "Memproses..."
-                            : selectedPaymentMethodDetail?.code === "cash"
-                              ? "Terima cash"
-                              : selectedPaymentMethodDetail?.verification_type === "auto"
-                                ? "Lanjut ke gateway"
-                                : "Buat pembayaran manual"}
-                        </Button>
-                        {canMarkPending ? (
-                          <Button
-                            variant="outline"
-                            onClick={() => void handleMarkPending()}
-                            disabled={busy}
-                            className="h-11 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-white/10 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/[0.03] dark:hover:text-white"
-                          >
-                            Tandai pending
-                          </Button>
-                        ) : null}
-                      </div>
+                  <Button
+                    onClick={() => void handleApplyPromo()}
+                    disabled={busy || !promoInput.trim()}
+                    className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  >
+                    Terapkan
+                  </Button>
+                </div>
+                {pointsInfo?.available ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.02]">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Pelanggan punya <span className="font-semibold text-slate-700 dark:text-slate-200">{Number(pointsInfo.balance).toLocaleString("id-ID")} poin</span>
+                      {" "}(Rp{formatIDR(pointsInfo.rp_per_point)}/poin)
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={pointsInfo.balance}
+                        value={pointsInput}
+                        onChange={(event) => setPointsInput(event.target.value)}
+                        placeholder="Jumlah poin"
+                        className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                      <Button
+                        onClick={() => void handleApplyPoints()}
+                        disabled={busy || !pointsInput || Number(pointsInput) <= 0}
+                        className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                      >
+                        Tukar poin
+                      </Button>
                     </div>
                   </div>
+                ) : null}
+                {pointsInfo?.reward_available ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleApplyReward()}
+                    disabled={busy}
+                    className="flex w-full items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-left transition hover:border-amber-300 disabled:opacity-60 dark:border-amber-500/20 dark:bg-amber-500/10"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        Tebus hadiah{pointsInfo.reward_label ? ` · ${pointsInfo.reward_label}` : ""}
+                      </span>
+                      <span className="block text-xs text-amber-600 dark:text-amber-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
+                    </span>
+                    <span className="shrink-0 text-sm font-bold text-amber-700 dark:text-amber-300">Tebus</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : discountAmount > 0 ? (
+              <div className="mt-3 text-sm text-emerald-600 dark:text-emerald-300">Diskon -Rp{formatIDR(discountAmount)}</div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {pendingPaymentAttempts.length > 0 ? (
+          <div className="space-y-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
+              Perlu verifikasi
+            </div>
+            {pendingPaymentAttempts.map((attempt) => (
+              <PendingPaymentAttemptCard
+                key={attempt.id}
+                attempt={attempt}
+                processing={processingAttemptId === attempt.id}
+                onDecision={(approve) => void handleVerifyAttempt(attempt.id, approve)}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        {isPrepaidSettled && !hasPendingPaymentReview && itemCount > 0 ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3.5 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Pembayaran sudah masuk, tapi bon masih terbuka untuk tambah item. Tutup bon setelah selesai.
+            </span>
+          </div>
+        ) : null}
+
+        {events.length > 0 ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-semibold text-slate-950 dark:text-white">Riwayat</div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Jejak status dan aktivitas pesanan
                 </div>
-              ) : canClose ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
-                  Tagihan sudah lunas. Tutup transaksi untuk mengeluarkannya dari action desk.
+              </div>
+              <span className="text-xs font-medium text-slate-400">{events.length}</span>
+            </div>
+            <div className="mt-3 space-y-3">
+              {events.map((ev) => (
+                <div key={ev.id} className="flex gap-3">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--bookinaja-500)]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-slate-900 dark:text-white">{ev.description || ev.event_type}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {formatTenantTime(ev.created_at, "Asia/Jakarta", "dd MMM HH:mm")}
+                      {Number(ev.amount || 0) > 0 ? ` · Rp${formatIDR(Number(ev.amount))}` : ""}
+                    </p>
+                  </div>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Tambah item atau review status transaksi dari panel ini.
-                </div>
-              )}
+              ))}
             </div>
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-sm dark:border-white/10 dark:bg-[#0f172a]">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                Total transaksi
-              </p>
-              <p className="mt-1 text-2xl font-semibold">
-                <span className="mr-1 text-base text-blue-400">Rp</span>
-                {formatIDR(Number(order.grand_total || 0))}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {activeStep === "payment" ? (
-                <Button
-                  variant="outline"
-                  onClick={() => setActiveStep("summary")}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
-                >
-                  Kembali
-                </Button>
-              ) : null}
-              {activeStep === "summary" && canMarkPending ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleMarkPending()}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
-                  disabled={busy}
-                >
-                  Tandai pending
-                </Button>
-              ) : null}
-              {activeStep === "summary" ? (
-                <Button
-                  onClick={() => {
-                    if (canOpenPaymentStep) {
-                      setActiveStep("payment");
-                      return;
-                    }
-                    if (canClose) {
-                      void handleCloseOrder();
-                    }
-                  }}
-                  disabled={Boolean(
-                    busy || paymentProcessing || (!canOpenPaymentStep && !canClose),
-                  )}
-                  className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                >
-                  {busy || paymentProcessing
-                    ? "Memproses..."
-                    : canOpenPaymentStep
-                      ? hasPendingPaymentReview
-                        ? "Review pembayaran"
-                        : "Lanjutkan ke pembayaran"
-                      : "Tutup transaksi"}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
       </div>
+
+      {/* Bottom action bar ala mobile: Tambah item + Bayar & tutup / Tutup bon. */}
+      {showReceiptCta || canAddItems || canProcessPayment || canClose ? (
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950">
+          {showReceiptCta ? (
+            <Button
+              variant="outline"
+              onClick={() => void handlePrintReceipt()}
+              disabled={!canUseReceipt}
+              className="h-12 w-full rounded-xl border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-100)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+            >
+              <Printer className="mr-2 h-4 w-4" /> Cetak nota
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              {canMarkPending ? (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => void handleMarkPending()}
+                  disabled={busy}
+                  title="Tandai pending"
+                  className="h-12 w-12 shrink-0 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+                >
+                  <Clock3 className="h-5 w-5" />
+                </Button>
+              ) : null}
+              {canAddItems ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setAddItemsOpen(true)}
+                  disabled={busy}
+                  className="h-12 flex-1 rounded-xl border-[var(--bookinaja-300)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:text-white dark:hover:bg-white/10"
+                >
+                  <Plus className="mr-1.5 h-5 w-5" /> Tambah item
+                </Button>
+              ) : null}
+              {isPrepaidSettled ? (
+                canClose ? (
+                  <Button
+                    onClick={() => void handleCloseOrder()}
+                    disabled={busy}
+                    className="h-12 flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <CheckCircle2 className="mr-1.5 h-5 w-5" />
+                    {busy ? "Memproses..." : "Tutup bon"}
+                  </Button>
+                ) : null
+              ) : canProcessPayment ? (
+                <Button
+                  onClick={() => setPayOpen(true)}
+                  disabled={busy || hasPendingPaymentReview}
+                  className="h-12 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                >
+                  <ReceiptText className="mr-1.5 h-5 w-5" /> Bayar &amp; tutup
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* Sheet pembayaran kasir (dibuka dari "Bayar & tutup") — paritas mobile. */}
+      <KasirPaymentSheet
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        orderId={order.id}
+        total={balanceDue}
+        methods={order.payment_methods || []}
+        canSettleCash={canSettleCash}
+        onDone={() => onRefresh("sales_order", order.id)}
+      />
+
+      {/* Katalog tambah item ke order kasir (POST /sales-orders/:id/items). */}
+      <FnBCatalogDialog
+        open={addItemsOpen}
+        onOpenChange={setAddItemsOpen}
+        menuItems={menuItems}
+        onConfirmOrder={handleAddItems}
+      />
     </div>
   );
 }
@@ -2471,9 +2885,12 @@ export function POSControlHub({
     return (
       <DirectSaleControlHub
         order={action.data}
+        menuItems={menuItems}
         onRefresh={onRefresh}
         canWriteBookings={canWriteBookings}
         canSettleCash={canSettleCash}
+        canManageFnb={canManageFnb}
+        canUseReceiptActions={canUseReceiptActions}
         onClose={onClose}
       />
     );

@@ -24,6 +24,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Customer _c = widget.customer;
   Future<List<CustomerHistoryItem>>? _history;
   CustomerMembershipInfo? _membership;
+  // Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel di atas).
+  // null = tak diketahui / terkunci (403) → toggle disembunyikan.
+  bool? _pricingMember;
+  bool _pricingMemberBusy = false;
 
   @override
   void initState() {
@@ -31,6 +35,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     _history = context.read<CustomersRepository>().history(_c.id);
     _loadDetail();
     _loadMembership();
+    _loadPricingMember();
   }
 
   Future<void> _loadMembership() async {
@@ -38,6 +43,36 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       final m = await context.read<CustomersRepository>().membership(_c.id);
       if (mounted) setState(() => _membership = m);
     } catch (_) {/* section membership disembunyikan bila gagal/403 */}
+  }
+
+  Future<void> _loadPricingMember() async {
+    try {
+      final s = await context.read<CustomersRepository>().pricingMemberStatus(_c.id);
+      if (mounted) setState(() => _pricingMember = s);
+    } catch (_) {/* 403/terkunci → toggle disembunyikan */}
+  }
+
+  Future<void> _togglePricingMember(bool next) async {
+    setState(() => _pricingMemberBusy = true);
+    try {
+      final repo = context.read<CustomersRepository>();
+      if (next) {
+        await repo.setPricingMember(_c.id);
+      } else {
+        await repo.unsetPricingMember(_c.id);
+      }
+      if (mounted) setState(() => _pricingMember = next);
+      if (mounted) {
+        BkToast.info(
+          context,
+          next ? 'Ditandai sebagai member.' : 'Status member dilepas.',
+        );
+      }
+    } catch (_) {
+      if (mounted) BkToast.error(context, 'Gagal memperbarui status member');
+    } finally {
+      if (mounted) setState(() => _pricingMemberBusy = false);
+    }
   }
 
   /// Ambil detail lengkap (best-effort) untuk memperkaya kartu; gagal → pakai
@@ -142,6 +177,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ]),
             const SizedBox(height: 16),
           ],
+          if (_pricingMember != null) ...[
+            _pricingMemberCard(),
+            const SizedBox(height: 16),
+          ],
           if (_membership?.isMember == true) ...[
             _membershipCard(_membership!),
             const SizedBox(height: 16),
@@ -184,6 +223,35 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               ),
           ]),
         ]),
+      );
+
+  /// Toggle member harga per-tenant (fitur Pro). Member dapat tarif khusus
+  /// lewat aturan harga ber-audience "member".
+  Widget _pricingMemberCard() => BKCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Member harga khusus', style: BKText.bodyStrong),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Beri tarif khusus member (aturan harga ber-audience "member").',
+                    style: BKText.captionN,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Switch(
+              value: _pricingMember ?? false,
+              activeThumbColor: BK.accent,
+              onChanged:
+                  _pricingMemberBusy ? null : (v) => _togglePricingMember(v),
+            ),
+          ],
+        ),
       );
 
   /// Kartu info tambahan — hanya baris yang punya data (member sejak, terakhir,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -58,10 +58,6 @@ export default function GrowthPostsPage() {
               <Plus className="mr-2 h-4 w-4" />
               Buat post baru
             </Link>
-          </Button>
-          <Button variant="outline" className="h-11 rounded-xl" onClick={() => void reload()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
           </Button>
         </div>
       </section>

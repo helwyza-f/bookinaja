@@ -210,10 +210,15 @@ class DashboardController extends ChangeNotifier {
           b.status == BookingStatus.dp).length;
       // "Akan datang": belum mulai (start > now), bukan sesi live / batal.
       // Ambil beberapa yang paling dekat saja — home cuma glance.
+      // Kecualikan id yang sudah ada di SESI AKTIF (sesi dimulai lebih awal dari
+      // jam terjadwal → startAt masih di depan tapi sudah live), supaya satu
+      // booking tak muncul di dua section sekaligus.
       final now = DateTime.now();
+      final liveIds = live.map((s) => s.id).where((id) => id.isNotEmpty).toSet();
       upcoming = bookings
           .where((b) => b.startAt != null && b.startAt!.isAfter(now) &&
-              b.status != BookingStatus.live && b.status != BookingStatus.cancelled)
+              b.status != BookingStatus.live && b.status != BookingStatus.cancelled &&
+              !liveIds.contains(b.id))
           .toList()
         ..sort((a, b) => a.startAt!.compareTo(b.startAt!));
       upcomingCount = upcoming.length;

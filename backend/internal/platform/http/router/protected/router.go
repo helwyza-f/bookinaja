@@ -74,10 +74,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/tenants/:tenant_id", cfg.PlatformHandler.TenantDetail)
 			platformProtected.PATCH("/tenants/:tenant_id/subscription", cfg.PlatformHandler.SetTenantPlan)
 			platformProtected.GET("/tenants/:tenant_id/customers", cfg.PlatformHandler.TenantCustomers)
+			platformProtected.GET("/tenants/:tenant_id/activity/daily", cfg.PlatformHandler.TenantDailyActivity)
 			platformProtected.GET("/tenants/:tenant_id/transactions", cfg.PlatformHandler.TenantTransactions)
 			platformProtected.GET("/tenants/:tenant_id/balance", cfg.PlatformHandler.TenantBalanceDetail)
 			platformProtected.GET("/tenants/:tenant_id/notif-history", cfg.PlatformHandler.TenantMidtransNotifications)
 			platformProtected.GET("/customers", cfg.PlatformHandler.Customers)
+			platformProtected.GET("/customers/:customer_id", cfg.PlatformHandler.CustomerDetail)
 			platformProtected.GET("/transactions", cfg.PlatformHandler.Transactions)
 			platformProtected.GET("/subscription-payment-config", cfg.PlatformHandler.GetSubscriptionPaymentConfig)
 			platformProtected.PUT("/subscription-payment-config", cfg.PlatformHandler.UpdateSubscriptionPaymentConfig)
@@ -126,6 +128,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
 				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
 				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)
+				crmArea.POST("/leads/:id/outreach", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.RecordOutreach)
 				crmArea.POST("/leads/:id/convert", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Convert)
 				crmArea.GET("/leads/:id/activities", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListActivities)
 				crmArea.GET("/crm/pic-members", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListPICMembers)
@@ -213,6 +216,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.MembershipHandler != nil {
 				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
 				user.GET("/me/memberships/:id/history", cfg.MembershipHandler.MyMembershipHistory)
+			}
+			// Program Loyalti terpadu — kartu pelanggan lintas tenant.
+			if cfg.LoyaltyHandler != nil {
+				user.GET("/me/loyalty/cards", cfg.LoyaltyHandler.MyCards)
+				user.GET("/me/loyalty/card", cfg.LoyaltyHandler.MyCardAtTenant)
+				user.GET("/me/loyalty/ledger", cfg.LoyaltyHandler.MyLedger)
 			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
@@ -306,6 +315,24 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						pricingRules.PUT("/:id", cfg.ReservationHandler.UpdatePricingRule)
 						pricingRules.DELETE("/:id", cfg.ReservationHandler.DeletePricingRule)
 					}
+
+					// Penanda member per-tenant (untuk aturan harga ber-audience 'member').
+					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					{
+						members.GET("", cfg.ReservationHandler.ListMembers)
+						members.POST("", cfg.ReservationHandler.SetMember)
+						members.GET("/:customerId", cfg.ReservationHandler.GetMemberStatus)
+						members.DELETE("/:customerId", cfg.ReservationHandler.UnsetMember)
+					}
+
+					// Promo BOGO (beli 1 gratis 1 lintas-booking).
+					bogoPromos := delegAdmin.Group("/bogo-promos", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					{
+						bogoPromos.GET("", cfg.ReservationHandler.ListBogoPromos)
+						bogoPromos.POST("", cfg.ReservationHandler.CreateBogoPromo)
+						bogoPromos.PUT("/:id", cfg.ReservationHandler.UpdateBogoPromo)
+						bogoPromos.DELETE("/:id", cfg.ReservationHandler.DeleteBogoPromo)
+					}
 					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
 					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)
@@ -328,6 +355,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.PUT("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateProfile)
 					// Syarat Layanan & Kebijakan Privasi tenant (endpoint khusus; profil GET sudah memuat nilainya).
 					delegAdmin.PUT("/legal", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateLegal)
+					// Jam operasional per-hari + pengecualian tanggal (hari libur).
+					delegAdmin.GET("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetOperatingHours)
+					delegAdmin.PUT("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateOperatingHours)
+					delegAdmin.POST("/operating-hours/overrides", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpsertOperatingHoursOverride)
+					delegAdmin.DELETE("/operating-hours/overrides/:date", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DeleteOperatingHoursOverride)
 					delegAdmin.GET("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetPageBuilder)
 					delegAdmin.PUT("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdatePageBuilder)
 					delegAdmin.GET("/tenant/identity", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantIdentity)
@@ -377,7 +409,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
-						ownerAdmin.POST("/upload", func(c *gin.Context) {
+					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})
 					ownerAdmin.POST("/upload/direct/initiate", func(c *gin.Context) {
@@ -515,9 +547,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
 				salesOrders.POST("/:id/apply-promo", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPromo)
 				salesOrders.DELETE("/:id/promo", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePromo)
-				// Tebus reward membership (Fase 2) = gate fitur plan Pro+; lepas selalu boleh.
-				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
+				// Tebus hadiah stempel jadi diskon = gate fitur loyalti (sama dgn program
+				// loyalti unified, bukan flag reward legacy); lepas selalu boleh.
+				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
 				salesOrders.DELETE("/:id/reward", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemoveReward)
+				// Tukar poin loyalti jadi diskon (Fase 1b) = gate fitur loyalti.
+				salesOrders.POST("/:id/apply-points", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPoints)
+				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
@@ -560,6 +596,23 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					mem.GET("/membership/members", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.ListMembers)
 					mem.GET("/membership/members/:id", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.MemberDetail)
 					mem.GET("/membership/customer/:customerId", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.CustomerSummary)
+				}
+			}
+
+			// Program Loyalti terpadu (greenfield, menggantikan kartu stempel).
+			// Di-gate fitur plan Pro+ (FeatureMembershipEnabled).
+			if cfg.LoyaltyHandler != nil {
+				loy := adminArea.Group("/admin/loyalty")
+				loy.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
+				{
+					loy.GET("/dashboard", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Dashboard)
+					loy.GET("/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.GetProgram)
+					loy.PUT("/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.LoyaltyHandler.UpsertProgram)
+					loy.GET("/card", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.LookupCard)
+					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
+					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
+					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
+					loy.GET("/points", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.PointsBalance)
 				}
 			}
 

@@ -9,7 +9,6 @@ import {
   Plus,
   Power,
   Radio,
-  RefreshCcw,
   ShieldCheck,
   Wifi,
   WifiOff,
@@ -262,10 +261,6 @@ export default function DevicesPage() {
               </div>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button variant="outline" className="w-full rounded-lg sm:w-auto" onClick={fetchData}>
-                <RefreshCcw className="mr-2 h-4 w-4" />
-                Refresh
-              </Button>
               <Button
                 className="w-full rounded-lg bg-[var(--bookinaja-600)] hover:bg-[var(--bookinaja-700)] sm:w-auto"
                 onClick={() => setShowClaimForm((prev) => !prev)}

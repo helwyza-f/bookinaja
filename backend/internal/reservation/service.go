@@ -34,7 +34,16 @@ type Service struct {
 	realtime        realtimeBroadcaster
 	custNotifier    customerNotifier
 	staffNotifier   staffNotifier
+	loyaltyFlusher  loyaltyFlusher
 	pricing         *pricing.Engine
+}
+
+// loyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
+// setelah booking lunas/selesai. Diimplementasi loyalty.Service. Best-effort.
+type loyaltyFlusher interface {
+	Flush(ctx context.Context, tenantID, customerID uuid.UUID)
+	// WALine: baris progres loyalti untuk ditempel ke struk WhatsApp (no-app).
+	WALine(ctx context.Context, tenantID, customerID uuid.UUID) string
 }
 
 // customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
@@ -53,6 +62,9 @@ func (s *Service) SetCustomerNotifier(n customerNotifier) { s.custNotifier = n }
 
 // SetStaffNotifier menyuntik notifier inbox/push staff.
 func (s *Service) SetStaffNotifier(n staffNotifier) { s.staffNotifier = n }
+
+// SetLoyaltyFlusher menyuntik pengirim notifikasi awareness loyalti.
+func (s *Service) SetLoyaltyFlusher(f loyaltyFlusher) { s.loyaltyFlusher = f }
 
 type deviceAutomation interface {
 	EnqueueSessionStart(ctx context.Context, tenantID, bookingID string) error
@@ -396,9 +408,29 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 
 	// Aturan harga fleksibel (Pro): hanya pada harga baris DASAR (bukan add-on),
 	// SEBELUM promo. Dorman bila plan tak berhak (harga kembali base).
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	// Preview: resolve status member via nomor HP (opsional) agar harga member
+	// tampil sebelum commit; tanpa nomor → harga non-member.
+	isMember := s.repo.IsMemberByPhone(ctx, tID, req.CustomerPhone)
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
+
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). Preview: resolve customer via
+	// nomor HP untuk menghitung pasangan di slot sama; gratis → nolkan harga
+	// lapangan (effBase), add-on tetap ditagih.
+	bogoFree := false
+	var bogoPromoName string
+	if custID, ok := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone); ok {
+		bogoFree, bogoPromoName = s.bogoFreeForBooking(ctx, tID, custID, start, end, localStart)
+	}
+	if bogoFree {
+		grandTotal -= effBase
+		pricingRuleDiscount -= effBase
+		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
+		if grandTotal < 0 {
+			grandTotal = 0
+		}
+	}
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
@@ -417,6 +449,32 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 			grandTotal = applyResult.FinalAmount
 			discountAmount = applyResult.DiscountAmount
 			originalGrandTotal = applyResult.OriginalAmount
+		}
+	}
+
+	// Tukar poin (Fase 1b) — XOR promo: pratinjau diskon agar DP akurat. Hanya baca
+	// config program (rp_per_point), tak cek saldo (final dibatasi saldo saat create).
+	if req.LoyaltyPoints > 0 && discountAmount == 0 && grandTotal > 0 {
+		if disc, derr := s.repo.PointsDiscountValue(ctx, tID, int64(req.LoyaltyPoints), int64(grandTotal)); derr == nil && disc > 0 {
+			originalGrandTotal = grandTotal
+			discountAmount = float64(disc)
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
+	// Tebus hadiah stempel (XOR promo/poin) — pratinjau diskon ber-cap reward_value
+	// agar DP akurat. Hanya baca config; kepenuhan kartu diverifikasi saat create.
+	if req.LoyaltyReward && discountAmount == 0 && grandTotal > 0 {
+		if disc, derr := s.repo.RewardDiscountValue(ctx, tID, int64(grandTotal)); derr == nil && disc > 0 {
+			originalGrandTotal = grandTotal
+			discountAmount = float64(disc)
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
 		}
 	}
 
@@ -442,6 +500,8 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		BaseSubtotal:        baseLine,
 		PricingRuleDiscount: pricingRuleDiscount,
 		AppliedPricingRules: appliedRules,
+		BogoFree:            bogoFree,
+		BogoPromoName:       bogoPromoName,
 	}, nil
 }
 
@@ -552,9 +612,24 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	// Aturan harga fleksibel (Pro) — hanya pada harga baris DASAR (bukan add-on),
 	// SEBELUM promo. Dorman bila plan tak berhak. Snapshot disimpan agar nota/
 	// laporan/refund konsisten walau aturan diubah kemudian.
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	isMember := s.repo.IsMember(ctx, tID, cust.ID)
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
+
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). Booking ini melengkapi pasangan
+	// di slot sama milik customer yang sama → lapangan GRATIS (nolkan effBase).
+	// Masuk snapshot pricing agar nota/laporan konsisten. Add-on tetap ditagih.
+	bogoFree, bogoPromoName := s.bogoFreeForBooking(ctx, tID, cust.ID, start, end, localStart)
+	if bogoFree {
+		grandTotal -= effBase
+		pricingRuleDiscount -= effBase
+		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
+		if grandTotal < 0 {
+			grandTotal = 0
+		}
+	}
+
 	var pricingRuleSnapshot JSONB
 	if len(appliedRules) > 0 {
 		if raw, mErr := json.Marshal(appliedRules); mErr == nil {
@@ -599,6 +674,42 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			OriginalAmount:  applyResult.OriginalAmount,
 			FinalAmount:     applyResult.FinalAmount,
 			SnapshotPayload: rawSnapshot,
+		}
+	}
+
+	// Tukar poin loyalti (Fase 1b) — XOR promo: hanya bila tak pakai promo. Hook
+	// membatasi poin ke saldo customer & ke subtotal (tak buang poin). Diam-diam
+	// no-op bila program bukan tipe poin / saldo kurang → booking tetap jalan.
+	loyaltyPointsUsed := 0
+	if promoID == nil && req.LoyaltyPoints > 0 && grandTotal > 0 {
+		used, disc, perr := s.repo.PreparePointsRedeem(ctx, tID, cust.ID, int64(grandTotal), int64(req.LoyaltyPoints))
+		if perr == nil && used > 0 && disc > 0 {
+			loyaltyPointsUsed = int(used)
+			discountAmount = float64(disc)
+			originalGrandTotal = grandTotal
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
+	// Tebus hadiah stempel (XOR promo & poin): hanya bila kartu stempel pelanggan
+	// penuh. Diskon ber-cap senilai reward_value (dibatasi ke subtotal oleh hook).
+	// Stempel baru dipotong saat booking completed+lunas (RedeemBookingRewardTx).
+	loyaltyRewardValue := 0
+	var loyaltyRewardCardID *uuid.UUID
+	if promoID == nil && loyaltyPointsUsed == 0 && req.LoyaltyReward && grandTotal > 0 {
+		disc, cardID, rerr := s.repo.PrepareRewardForBooking(ctx, tID, cust.ID, int64(grandTotal))
+		if rerr == nil && disc > 0 && cardID != uuid.Nil {
+			loyaltyRewardValue = int(disc)
+			loyaltyRewardCardID = &cardID
+			discountAmount = float64(disc)
+			originalGrandTotal = grandTotal
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
 		}
 	}
 
@@ -647,6 +758,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		BaseSubtotal:        baseLine,
 		PricingRuleDiscount: pricingRuleDiscount,
 		PricingRuleSnapshot: pricingRuleSnapshot,
+		LoyaltyPointsUsed:   loyaltyPointsUsed,
+		LoyaltyRewardValue:  loyaltyRewardValue,
+		LoyaltyRewardCardID: loyaltyRewardCardID,
 		GrandTotal:          grandTotal,
 		DepositAmount:       depositAmount,
 		PaidAmount:          paidAmount,
@@ -845,6 +959,11 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_completed",
 				"Sesi selesai", "Terima kasih! Yuk beri ulasan untuk pengalaman kamu.", data)
 		}
+	}
+
+	// Awareness loyalti: earn bisa terbit saat booking selesai (bila sudah lunas).
+	if status == "completed" && s.loyaltyFlusher != nil && booking.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), tID, booking.CustomerID)
 	}
 
 	// Booking dibatalkan oleh CUSTOMER → beri tahu staff (slot kembali kosong).
@@ -1289,6 +1408,10 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 		"settlement_mode": "cash",
 	})
 	_, _ = s.customerService.AwardBookingPoints(ctx, detail.CustomerID, detail.TenantID, detail.ID, int64(detail.GrandTotal))
+	// Awareness loyalti: pelunasan cash → earn stempel terbit (completed+settled).
+	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), detail.TenantID, detail.CustomerID)
+	}
 
 	tenantSlug, err := s.repo.GetTenantSlug(ctx, tID)
 	if err != nil {
@@ -1296,6 +1419,13 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 	}
 
 	msg := waPaymentReceivedMessage(detail.CustomerName, "pelunasan cash", detail.ID.String(), detail.ResourceName, detail.GrandTotal, detail.DepositAmount, detail.PaidAmount, detail.BalanceDue, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
+	// Awareness loyalti via WhatsApp (menjangkau customer tanpa app). Earn sudah
+	// terbit di SettlePaymentCash, jadi WALine membaca state kartu terbaru.
+	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
+		if line := s.loyaltyFlusher.WALine(ctx, detail.TenantID, detail.CustomerID); line != "" {
+			msg += "\n\n" + line
+		}
+	}
 	_, _ = fonnte.SendMessage(detail.CustomerPhone, msg)
 	return nil
 }
@@ -1582,12 +1712,23 @@ func effectiveWindow(openTime, closeTime string, is24h bool) (int, int) {
 	return openMin, closeMin
 }
 
-func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
-	openTime, closeTime, is24h := "09:00", "22:00", false
+// operatingWindowForDate mengambil jam operasional efektif tenant untuk satu
+// tanggal lokal (menghormati jadwal per-hari + hari libur). Fallback ke default
+// 09:00–22:00 bila repo/DB tak tersedia. isClosed=true → tenant tutup tanggal itu.
+func (s *Service) operatingWindowForDate(ctx context.Context, tenantID uuid.UUID, localDate time.Time) (openTime, closeTime string, is24h, isClosed bool) {
+	openTime, closeTime, is24h = "09:00", "22:00", false
 	if s != nil && s.repo != nil {
-		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime, closeTime, is24h = dbOpen, dbClose, db24
+		if o, c, h, closed, err := s.repo.GetOperatingWindowForDate(ctx, tenantID, localDate); err == nil {
+			return o, c, h, closed
 		}
+	}
+	return openTime, closeTime, is24h, false
+}
+
+func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, tenantID, localStart)
+	if isClosed {
+		return errors.New("TENANT TUTUP PADA HARI INI")
 	}
 	openMin, closeMin := effectiveWindow(openTime, closeTime, is24h)
 	step := effectiveSlotStep(intervalMin, unitMinutes)
@@ -1649,6 +1790,27 @@ func (s *Service) GetAvailability(ctx context.Context, resourceID string, date t
 	return busySlots, nil
 }
 
+// GetResourceOperatingWindow mengembalikan jam operasional efektif unit pada
+// satu tanggal (menghormati jadwal per-hari + hari libur tenant). Dipakai
+// endpoint availability publik agar klien menghitung slot per-tanggal.
+func (s *Service) GetResourceOperatingWindow(ctx context.Context, resourceID string, date time.Time) (openTime, closeTime string, is24h, isClosed bool, err error) {
+	rID, perr := uuid.Parse(resourceID)
+	if perr != nil {
+		return "", "", false, false, errors.New("ID UNIT TIDAK VALID")
+	}
+	location := locationForTimezone("Asia/Jakarta")
+	var tenantID uuid.UUID
+	if s != nil && s.resourceRepo != nil {
+		if resDetail, resErr := s.resourceRepo.GetOneWithItems(ctx, rID); resErr == nil {
+			tenantID = resDetail.TenantID
+			location = locationForTimezone(s.resolveTenantTimezone(ctx, tenantID))
+		}
+	}
+	localDate := date.In(location)
+	o, c, h, closed := s.operatingWindowForDate(ctx, tenantID, localDate)
+	return o, c, h, closed, nil
+}
+
 func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUID, localStart, localEnd time.Time, priceUnit string, isManualWalkIn bool) error {
 	if !isManualWalkIn && localStart.Before(time.Now().In(localStart.Location()).Add(-1*time.Minute)) {
 		return errors.New("WAKTU BOOKING SUDAH LEWAT")
@@ -1658,11 +1820,9 @@ func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUI
 		return errors.New("JADWAL DI LUAR JAM OPERASIONAL")
 	}
 
-	openTime, closeTime, is24h := "09:00", "22:00", false
-	if s != nil && s.repo != nil {
-		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime, closeTime, is24h = dbOpen, dbClose, db24
-		}
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, tenantID, localStart)
+	if isClosed {
+		return errors.New("TENANT TUTUP PADA HARI INI")
 	}
 	// Buka 24 jam → tak ada batas jam (termasuk booking melintasi tengah malam).
 	if is24h {
@@ -1888,6 +2048,7 @@ type BookingAvailability struct {
 	OpenTime    string              `json:"open_time"`
 	CloseTime   string              `json:"close_time"`
 	Is24h       bool                `json:"is_24h"`
+	IsClosed    bool                `json:"is_closed"`
 }
 
 func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) (*BookingAvailability, error) {
@@ -1907,18 +2068,16 @@ func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingI
 			filtered = append(filtered, b)
 		}
 	}
-	openTime, closeTime, is24h := "09:00", "22:00", false
-	if s.repo != nil {
-		if o, c, h, e := s.repo.GetTenantOperatingHours(ctx, detail.TenantID); e == nil {
-			openTime, closeTime, is24h = o, c, h
-		}
-	}
+	// Window per-tanggal: honor jadwal per-hari + hari libur untuk tanggal picker.
+	localDate := date.In(locationForTimezone(s.resolveTenantTimezone(ctx, detail.TenantID)))
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, detail.TenantID, localDate)
 	return &BookingAvailability{
 		Busy:        filtered,
 		IntervalMin: s.GetResourceSlotInterval(ctx, detail.ResourceID.String()),
 		OpenTime:    openTime,
 		CloseTime:   closeTime,
 		Is24h:       is24h,
+		IsClosed:    isClosed,
 	}, nil
 }
 

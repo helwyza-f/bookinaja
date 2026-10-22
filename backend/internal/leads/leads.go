@@ -35,30 +35,71 @@ var validPriority = map[string]bool{"": true, "prioritize": true, "research": tr
 // Lead = satu calon merchant. Kolom di-key eksplisit karena repo pakai SELECT *:
 // menambah kolom DB tanpa field di sini membuat SEMUA read gagal (sqlx safe-mode).
 type Lead struct {
-	ID                uuid.UUID  `db:"id" json:"id"`
-	ContactID         *uuid.UUID `db:"contact_id" json:"contact_id,omitempty"`
-	Name              string     `db:"name" json:"name"`
-	Phone             string     `db:"phone" json:"phone"`
-	PhoneNorm         string     `db:"phone_norm" json:"phone_norm"`
-	Source            string     `db:"source" json:"source"`
-	Stage             string     `db:"stage" json:"stage"`
-	OwnerAdmin        string     `db:"owner_admin" json:"owner_admin"`
-	OwnerPICID        *uuid.UUID `db:"owner_pic_id" json:"owner_pic_id,omitempty"`
-	ConvertedTenantID *uuid.UUID `db:"converted_tenant_id" json:"converted_tenant_id,omitempty"`
-	Note              string     `db:"note" json:"note"`
-	BusinessCategory  string     `db:"business_category" json:"business_category"`
-	AppMode           string     `db:"app_mode" json:"app_mode"`
-	City              string     `db:"city" json:"city"`
-	Area              string     `db:"area" json:"area"`
-	Fit               string     `db:"fit" json:"fit"`
-	Priority          string     `db:"priority" json:"priority"`
-	UseCase           string     `db:"use_case" json:"use_case"`
-	SourceURL         string     `db:"source_url" json:"source_url"`
-	ImportBatchID     *uuid.UUID `db:"import_batch_id" json:"import_batch_id,omitempty"`
-	LastActivityAt    *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
-	FirstContactedAt  *time.Time `db:"first_contacted_at" json:"first_contacted_at,omitempty"`
-	CreatedAt         time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt         time.Time  `db:"updated_at" json:"updated_at"`
+	ID                 uuid.UUID  `db:"id" json:"id"`
+	ContactID          *uuid.UUID `db:"contact_id" json:"contact_id,omitempty"`
+	Name               string     `db:"name" json:"name"`
+	Phone              string     `db:"phone" json:"phone"`
+	PhoneNorm          string     `db:"phone_norm" json:"phone_norm"`
+	Source             string     `db:"source" json:"source"`
+	Stage              string     `db:"stage" json:"stage"`
+	OwnerAdmin         string     `db:"owner_admin" json:"owner_admin"`
+	OwnerPICID         *uuid.UUID `db:"owner_pic_id" json:"owner_pic_id,omitempty"`
+	ConvertedTenantID  *uuid.UUID `db:"converted_tenant_id" json:"converted_tenant_id,omitempty"`
+	Note               string     `db:"note" json:"note"`
+	BusinessCategory   string     `db:"business_category" json:"business_category"`
+	AppMode            string     `db:"app_mode" json:"app_mode"`
+	City               string     `db:"city" json:"city"`
+	Area               string     `db:"area" json:"area"`
+	Fit                string     `db:"fit" json:"fit"`
+	Priority           string     `db:"priority" json:"priority"`
+	UseCase            string     `db:"use_case" json:"use_case"`
+	SourceURL          string     `db:"source_url" json:"source_url"`
+	ImportBatchID      *uuid.UUID `db:"import_batch_id" json:"import_batch_id,omitempty"`
+	LastActivityAt     *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
+	FirstContactedAt   *time.Time `db:"first_contacted_at" json:"first_contacted_at,omitempty"`
+	LastContactedAt    *time.Time `db:"last_contacted_at" json:"last_contacted_at,omitempty"`
+	LastContactChannel string     `db:"last_contact_channel" json:"last_contact_channel"`
+	LastContactOutcome string     `db:"last_contact_outcome" json:"last_contact_outcome"`
+	NextFollowUpAt     *time.Time `db:"next_follow_up_at" json:"next_follow_up_at,omitempty"`
+	CreatedAt          time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt          time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+func (r *Repository) RecordOutreach(ctx context.Context, id uuid.UUID, channel, outcome, remark string, nextFollowUp *time.Time, actorEmail string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
+		UPDATE leads SET
+			stage = CASE WHEN stage='new' THEN 'contacted' ELSE stage END,
+			first_contacted_at = COALESCE(first_contacted_at, now()),
+			last_contacted_at = now(), last_contact_channel=$2,
+			last_contact_outcome=$3, next_follow_up_at=$4,
+			last_activity_at=now(), updated_at=now()
+		WHERE id=$1`, id, channel, outcome, nextFollowUp)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errNotFound
+	}
+	detail := outcome
+	if strings.TrimSpace(remark) != "" {
+		detail += "|" + strings.TrimSpace(remark)
+	}
+	if nextFollowUp != nil {
+		detail += "|followup:" + nextFollowUp.UTC().Format(time.RFC3339)
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,from_value,to_value)
+		SELECT id,owner_pic_id,$2,'outreach',$3,$4 FROM leads WHERE id=$1`,
+		id, actorEmail, channel, detail)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // normalizePhone menyeragamkan nomor ke format 62xxxx (tanpa '+', spasi, atau
@@ -134,17 +175,18 @@ func (r *Repository) Create(ctx context.Context, l *Lead) (uuid.UUID, error) {
 
 // Filter = kriteria worklist leads. Field kosong = tak menyaring.
 type Filter struct {
-	Stage     string
-	Fit       string
-	Priority  string
-	City      string
-	AppMode   string
-	Owner     string
-	ContactID string // tautan ke whatsapp_contacts (cross-link WA)
-	Q         string // cari di nama/telepon/kategori
-	StaleDays int    // >0: hanya lead non-terminal yang mangkrak >= N hari
-	Limit     int
-	Offset    int
+	Stage       string
+	Fit         string
+	Priority    string
+	City        string
+	AppMode     string
+	Owner       string
+	ContactID   string // tautan ke whatsapp_contacts (cross-link WA)
+	Q           string // cari di nama/telepon/kategori
+	StaleDays   int    // >0: hanya lead non-terminal yang mangkrak >= N hari
+	FollowUpDue bool   // jadwal follow-up sudah jatuh tempo
+	Limit       int
+	Offset      int
 }
 
 // terminalStages = stage yang tak dihitung "mangkrak".
@@ -198,6 +240,9 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 		args = append(args, f.StaleDays)
 		i++
 	}
+	if f.FollowUpDue {
+		clauses = append(clauses, fmt.Sprintf("stage NOT IN %s AND next_follow_up_at IS NOT NULL AND next_follow_up_at <= now()", terminalStagesSQL))
+	}
 
 	where := ""
 	if len(clauses) > 0 {
@@ -209,7 +254,9 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 	}
 	query := fmt.Sprintf(`
 		SELECT * FROM leads %s
-		ORDER BY CASE fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,
+		ORDER BY CASE WHEN next_follow_up_at IS NOT NULL AND next_follow_up_at <= now() AND stage NOT IN ('won','lost') THEN 0 ELSE 1 END,
+			next_follow_up_at ASC NULLS LAST,
+			CASE fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,
 			last_activity_at DESC NULLS LAST, created_at DESC
 		LIMIT $%d OFFSET $%d`, where, i, i+1)
 	args = append(args, limit, f.Offset)
@@ -221,10 +268,11 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 
 // StageCount = jumlah lead per stage untuk header funnel worklist.
 type Stats struct {
-	ByStage map[string]int `json:"by_stage"`
-	ByCity  map[string]int `json:"by_city"`
-	Total   int            `json:"total"`
-	Stale   int            `json:"stale"`
+	ByStage     map[string]int `json:"by_stage"`
+	ByCity      map[string]int `json:"by_city"`
+	Total       int            `json:"total"`
+	Stale       int            `json:"stale"`
+	FollowUpDue int            `json:"follow_up_due"`
 }
 
 // Stats meringkas funnel + lead mangkrak (>7 hari, non-terminal).
@@ -268,6 +316,11 @@ func (r *Repository) Stats(ctx context.Context) (*Stats, error) {
 		WHERE stage NOT IN %s
 			AND COALESCE(last_activity_at, created_at) < now() - interval '7 days'`,
 		terminalStagesSQL)); err != nil {
+		return nil, err
+	}
+	if err := r.db.GetContext(ctx, &st.FollowUpDue, fmt.Sprintf(`
+		SELECT count(*) FROM leads WHERE stage NOT IN %s
+		AND next_follow_up_at IS NOT NULL AND next_follow_up_at <= now()`, terminalStagesSQL)); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -534,17 +587,18 @@ func (h *Handler) List(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	offset, _ := strconv.Atoi(c.Query("offset"))
 	f := Filter{
-		Stage:     stage,
-		Fit:       canonFit(c.Query("fit")),
-		Priority:  canonPriority(c.Query("priority")),
-		City:      strings.TrimSpace(c.Query("city")),
-		AppMode:   normalizeAppMode(c.Query("app_mode")),
-		Owner:     strings.TrimSpace(c.Query("owner")),
-		ContactID: strings.TrimSpace(c.Query("contact_id")),
-		Q:         c.Query("q"),
-		StaleDays: staleDays,
-		Limit:     limit,
-		Offset:    offset,
+		Stage:       stage,
+		Fit:         canonFit(c.Query("fit")),
+		Priority:    canonPriority(c.Query("priority")),
+		City:        strings.TrimSpace(c.Query("city")),
+		AppMode:     normalizeAppMode(c.Query("app_mode")),
+		Owner:       strings.TrimSpace(c.Query("owner")),
+		ContactID:   strings.TrimSpace(c.Query("contact_id")),
+		Q:           c.Query("q"),
+		StaleDays:   staleDays,
+		FollowUpDue: c.Query("follow_up") == "due",
+		Limit:       limit,
+		Offset:      offset,
 	}
 	out, err := h.repo.List(c.Request.Context(), f)
 	if err != nil {

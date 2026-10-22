@@ -38,6 +38,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   DateTime _peekDate = DateTime.now();
   List<BusySlot> _busySlots = const [];
   int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
+  // Window operasional per-tanggal dari server (jadwal per-hari + hari libur).
+  // Kosong → fallback ke jam global tenant.
+  String _peekOpenTime = '';
+  String _peekCloseTime = '';
+  bool _peekIs24h = false;
+  bool _peekClosed = false;
   bool _peekLoading = false;
   bool _peekLoaded = false;
   // Judul app bar muncul saat hero menciut — konsisten dgn halaman tenant.
@@ -88,6 +94,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
           .resourceAvailability(widget.resourceId, _peekDate);
       _busySlots = res.busy;
       _slotIntervalMin = res.intervalMin;
+      _peekOpenTime = res.openTime;
+      _peekCloseTime = res.closeTime;
+      _peekIs24h = res.is24h;
+      _peekClosed = res.isClosed;
     } catch (_) {
       _busySlots = const [];
     } finally {
@@ -528,15 +538,23 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   Widget _availabilityPanel(_ResourceDetailData detail) {
     final best = detail.bestBookablePackage!;
     // Slot-engine bersama dengan booking flow — satu sumber kebenaran.
-    final window = operatingWindow(widget.tenant.openTime, widget.tenant.closeTime, is24h: widget.tenant.is24h);
-    final slots = buildDaySlots(
-      openMin: window.open,
-      closeMin: window.close,
-      stepMin: best.unitDuration,
-      startStepMin: _slotIntervalMin,
-      date: _peekDate,
-      busy: _busySlots,
-    );
+    // Pakai window per-tanggal dari server (jadwal per-hari + hari libur);
+    // fallback ke jam global tenant bila server tak mengirim.
+    final hasServerWindow =
+        _peekOpenTime.isNotEmpty || _peekCloseTime.isNotEmpty || _peekIs24h;
+    final window = hasServerWindow
+        ? operatingWindow(_peekOpenTime, _peekCloseTime, is24h: _peekIs24h)
+        : operatingWindow(widget.tenant.openTime, widget.tenant.closeTime, is24h: widget.tenant.is24h);
+    final slots = _peekClosed
+        ? const <DaySlot>[]
+        : buildDaySlots(
+            openMin: window.open,
+            closeMin: window.close,
+            stepMin: best.unitDuration,
+            startStepMin: _slotIntervalMin,
+            date: _peekDate,
+            busy: _busySlots,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -12,7 +12,6 @@ import {
   Images,
   LayoutTemplate,
   MapPin,
-  RefreshCw,
   Search,
   Store,
   type LucideIcon,
@@ -21,7 +20,6 @@ import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { BasicProfileSection } from "./sections/basic-profile-section";
 import { ContactLocationSection } from "./sections/contact-location-section";
 import { LandingContentSection } from "./sections/landing-content-section";
@@ -70,7 +68,7 @@ export default function BusinessSettingsPage() {
   const [profile, setProfile] = useState<TenantProfile>(defaultTenantProfile);
   const [summary, setSummary] = useState<OnboardingSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   // null = tampilkan hub; id section = layar fokus.
   const [active, setActive] = useState<string | null>(null);
@@ -239,15 +237,6 @@ export default function BusinessSettingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void fetchData("refresh")}
-              className="h-9 rounded-xl"
-            >
-              <RefreshCw className={cn("mr-2 h-4 w-4", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
             <Button asChild variant="outline" className="h-9 rounded-xl">
               <Link href="/admin/page-builder">
                 Page Builder

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import {
@@ -284,6 +285,10 @@ export default function CustomersPage() {
     null,
   );
   const [loadingDetail, setLoadingDetail] = useState(false);
+  // Status member per-tenant (fitur Pro). null = tak diketahui / fitur terkunci
+  // (endpoint 403) → toggle disembunyikan.
+  const [memberStatus, setMemberStatus] = useState<boolean | null>(null);
+  const [memberBusy, setMemberBusy] = useState(false);
 
   const fetchCustomers = async () => {
     try {
@@ -296,9 +301,29 @@ export default function CustomersPage() {
     }
   };
 
+  const toggleMember = async (id: string, next: boolean) => {
+    setMemberBusy(true);
+    try {
+      if (next) await api.post("/admin/members", { customer_id: id });
+      else await api.delete(`/admin/members/${id}`);
+      setMemberStatus(next);
+      toast.success(next ? "Ditandai sebagai member." : "Status member dilepas.");
+    } catch {
+      toast.error("Gagal memperbarui status member");
+    } finally {
+      setMemberBusy(false);
+    }
+  };
+
   const fetchDetail = async (id: string) => {
     setSelectedId(id);
     setLoadingDetail(true);
+    setMemberStatus(null);
+    // Status member diambil terpisah agar 403 (fitur terkunci) tak menggagalkan detail.
+    api
+      .get(`/admin/members/${id}`)
+      .then((r) => setMemberStatus(!!r.data?.is_member))
+      .catch(() => setMemberStatus(null));
     try {
       const [detailRes, historyRes, pointRes] = await Promise.all([
         api.get(`/customers/${id}`),
@@ -587,6 +612,27 @@ export default function CustomersPage() {
                       <span>{customerDetail.phone || "-"}</span>
                       <span>{customerDetail.email || "Email belum ada"}</span>
                     </div>
+                    {memberStatus !== null && (
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                            Member tenant
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Member mendapat harga khusus (aturan harga
+                            ber-audience &quot;member&quot;).
+                          </p>
+                        </div>
+                        <Switch
+                          checked={memberStatus}
+                          disabled={memberBusy}
+                          onCheckedChange={(checked) => {
+                            if (checked !== memberStatus && selectedId)
+                              void toggleMember(selectedId, checked);
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="rounded-xl border border-[color:rgba(59,130,246,0.18)] bg-[var(--bookinaja-50)] px-4 py-3 text-left dark:border-[color:rgba(96,165,250,0.18)] dark:bg-[color:rgba(59,130,246,0.14)] md:min-w-[210px] md:text-right">
                     <p className="text-xs font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">

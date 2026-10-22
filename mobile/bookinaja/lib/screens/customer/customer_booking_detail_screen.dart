@@ -15,6 +15,8 @@ import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../repositories/customer_booking_repository.dart';
+import '../../repositories/loyalty_repository.dart';
+import 'loyalty_card_detail_screen.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../models/review.dart';
 import '../../ui/session_widgets.dart';
@@ -176,6 +178,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 _hero(d),
+                if (d.tenantId.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  LoyaltyEarnStrip(
+                    tenantId: d.tenantId,
+                    earned: d.statusRaw == 'completed' && d.isPaymentSettled,
+                    grandTotal: d.grandTotal,
+                  ),
+                ],
                 if (d.needsRefund) ...[
                   const SizedBox(height: 12),
                   _refundBanner(d),
@@ -424,7 +434,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return 'Pakai tombol di bawah untuk perpanjang durasi atau mengakhiri sesi.';
     }
     if (s == 'completed' && d.balanceDue > 0) {
-      return 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.';
+      // Bayar online hanya untuk pending/partial_paid; selain itu dilunasi di lokasi.
+      final online = p == 'pending' || p == 'partial_paid' || p == 'failed' || p == 'expired';
+      return online
+          ? 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.'
+          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di tempat/kasir.';
     }
     if (s == 'completed') {
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
@@ -643,6 +657,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               const SizedBox(height: 8),
               _row(d.depositTerm, 'Rp${rupiah(d.depositAmount)}'),
             ],
+            if (d.hasPointsLocked || d.hasPointsRedeemed) ...[
+              const SizedBox(height: 10),
+              _pointsChip(d),
+            ],
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -655,9 +673,50 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         ),
       );
 
+  // Info tukar poin: saat dikunci (sudah jadi diskon, belum ditarik dari saldo)
+  // vs sudah ditarik. Menjelaskan ke customer kenapa saldo poin belum berubah.
+  Widget _pointsChip(BookingDetail d) {
+    final locked = d.hasPointsLocked;
+    final n = d.loyaltyPointsUsed;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: BK.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(locked ? Icons.lock_clock_rounded : Icons.verified_rounded, size: 17, color: BK.gold),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(locked ? '$n poin dikunci untuk booking ini' : '$n poin terpakai',
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 2),
+            Text(
+              locked
+                  ? 'Diskonnya sudah dipakai. Poin ditarik dari saldo saat sesi selesai & lunas; kalau batal, poin kembali utuh.'
+                  : 'Poin sudah ditarik dari saldomu untuk diskon booking ini.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   // Kalimat penjelas status bayar — port paymentStatusMeta.hint di web.
   String _paymentHint(BookingDetail d) {
     if (d.isPaymentSettled) return 'Pembayaran booking sudah masuk di sistem.';
+    // Booking terminal (batal/no-show/kedaluwarsa): tak ada tagihan tersisa untuk
+    // dibayar — jangan ajak bayar.
+    if (d.statusRaw == 'cancelled' || d.statusRaw == 'canceled') {
+      return 'Booking dibatalkan. Tidak ada pembayaran yang perlu diselesaikan.';
+    }
+    if (d.statusRaw == 'no_show' || d.statusRaw == 'expired') {
+      return 'Booking sudah tidak aktif. Tidak ada pembayaran yang perlu diselesaikan.';
+    }
     switch (d.paymentStatus) {
       case 'awaiting_verification':
         return 'Pembayaran manualmu sudah dikirim dan sedang direview admin tenant.';
@@ -674,9 +733,24 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       case 'pending':
         return 'Selesaikan pembayaran sesuai metode yang dipilih agar booking bisa diproses.';
       default:
+        // Bayar di tempat (mode none) & belum lunas → beri tahu sisa tagihannya.
+        if (d.balanceDue > 0) {
+          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)} — bayar langsung di tempat/kasir saat datang.';
+        }
         return 'Status pembayaran berubah otomatis setelah kamu bayar atau admin memverifikasi.';
     }
   }
+
+  // Belum lunas dgn sisa tagihan → callout menonjol (amber), biar customer sadar.
+  // Tak berlaku utk booking terminal (batal/no-show/kedaluwarsa): tak ada lagi
+  // yang perlu dibayar.
+  bool _hasOutstanding(BookingDetail d) =>
+      !d.isPaymentSettled &&
+      d.balanceDue > 0 &&
+      d.statusRaw != 'cancelled' &&
+      d.statusRaw != 'canceled' &&
+      d.statusRaw != 'no_show' &&
+      d.statusRaw != 'expired';
 
   // --- Riwayat bukti/percobaan pembayaran ---
   Widget _attemptsCard(BookingDetail d) {
@@ -830,7 +904,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     final needsSettle = d.paymentStatus == 'partial_paid' && d.balanceDue > 0;
     final canPay = d.statusRaw != 'cancelled' && !d.hasPendingVerification && (needsUpfront || needsSettle);
     final canCancel = d.canCustomerCancel;
-    if (!canPay && !canCancel) return null;
+    if (!canPay && !canCancel) {
+      // Tak ada aksi bayar online, tapi masih ada sisa tagihan (bayar di tempat)
+      // → sticky info-bar di bawah biar customer sadar (bukan tombol).
+      if (_hasOutstanding(d)) return _outstandingBar(d);
+      return null;
+    }
 
     return _bar([
       if (canCancel)
@@ -888,6 +967,36 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   Widget _bar(List<Widget> children) => SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(children: children),
+      );
+
+  // Sticky info-bar: ada sisa tagihan tapi dibayar di tempat (tanpa aksi online).
+  Widget _outstandingBar(BookingDetail d) => Container(
+        decoration: const BoxDecoration(
+          color: BK.pendSoft,
+          border: Border(top: BorderSide(color: BK.pend)),
+        ),
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 20, color: BK.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Belum lunas · Sisa Rp${rupiah(d.balanceDue)}',
+                        style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 1),
+                    Text('Bayar langsung di tempat/kasir saat datang.',
+                        style: BKText.captionN.copyWith(color: BK.ink2)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       );
 
   Widget _primaryBtn({required IconData icon, required String label, required VoidCallback onPressed}) =>
@@ -1109,4 +1218,130 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           ],
         ),
       );
+}
+
+/// Strip progres loyalti inline di detail booking: tampilkan kartu loyalti
+/// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Diambil
+/// dari daftar kartu customer; tak muncul bila belum ada program/kartu.
+class LoyaltyEarnStrip extends StatefulWidget {
+  const LoyaltyEarnStrip({super.key, required this.tenantId, required this.earned, this.grandTotal = 0});
+  final String tenantId;
+  final bool earned;
+  final int grandTotal; // nilai akhir booking → hitung kontribusi poin transaksi ini
+
+  @override
+  State<LoyaltyEarnStrip> createState() => _LoyaltyEarnStripState();
+}
+
+class _LoyaltyEarnStripState extends State<LoyaltyEarnStrip> {
+  LoyaltyCardView? _card;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final cards = await context.read<LoyaltyRepository>().cards();
+      if (!mounted) return;
+      LoyaltyCardView? match;
+      for (final c in cards) {
+        if (c.tenantId == widget.tenantId) {
+          match = c;
+          break;
+        }
+      }
+      setState(() {
+        _card = match;
+        _done = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _done = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _card;
+    if (!_done || c == null || (c.kind != 'points' && c.kind != 'stamp')) {
+      return const SizedBox.shrink();
+    }
+    final isPoints = c.kind == 'points';
+    final total = (c.progressTarget ?? 1).round().clamp(1, 1 << 30);
+    final filled = (c.progressCurrent ?? 0).round().clamp(0, total);
+    final valueRp = isPoints ? c.pointsValueRp : 0;
+
+    // Headline = KONTRIBUSI transaksi ini (bukan saldo total). Poin dari booking =
+    // floor(grand_total / earn_per_amount) × earn_points (persis engine). Saldo
+    // total jadi info sekunder di subtitle agar tak rancu.
+    String headline;
+    String sub;
+    if (isPoints) {
+      final thisEarn = (c.earnPerAmount > 0 && widget.grandTotal >= c.earnPerAmount)
+          ? (widget.grandTotal ~/ c.earnPerAmount) * c.earnPoints
+          : 0;
+      final saldo = 'Saldo loyaltimu: ${c.pointsBalance} poin'
+          '${valueRp > 0 ? ' · ≈ Rp${rupiah(valueRp)}' : ''}';
+      if (thisEarn > 0) {
+        headline = widget.earned
+            ? '+$thisEarn poin dari transaksi ini'
+            : 'Akan dapat +$thisEarn poin';
+        sub = saldo;
+      } else {
+        headline = '${c.pointsBalance} poin';
+        sub = 'Transaksi ini belum menambah poin.';
+      }
+    } else {
+      headline = '$filled/$total stempel';
+      sub = c.rewardReady
+          ? 'Hadiah siap ditebus 🎁'
+          : widget.earned
+              ? 'Kartu loyaltimu bertambah dari transaksi ini.'
+              : 'Selesaikan & lunasi transaksi untuk menambah stempel.';
+    }
+    return Material(
+      color: BK.gold.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => LoyaltyCardDetailScreen(card: c)),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: BK.gold.withValues(alpha: 0.35)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: BK.gold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: const Icon(Icons.stars_rounded, size: 20, color: BK.gold),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Loyalti',
+                    style: BKText.micro.copyWith(color: BK.gold, letterSpacing: 0.6)),
+                const SizedBox(height: 2),
+                Text(headline,
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 2),
+                Text(sub, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.gold),
+          ]),
+        ),
+      ),
+    );
+  }
 }

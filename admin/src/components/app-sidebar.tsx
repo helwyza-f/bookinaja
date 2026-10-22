@@ -51,11 +51,24 @@ type NavItem = {
 
 const groups: { label: string; items: NavItem[] }[] = [
   {
-    label: "Operasional",
+    label: "Utama",
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
+    ],
+  },
+  {
+    label: "Operasional",
+    items: [
       { title: "Tenant", url: "/tenants", icon: Building2 },
       { title: "Pelanggan", url: "/customers", icon: Users },
+    ],
+  },
+  {
+    label: "Sales & CRM",
+    items: [
+      { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
+      { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
+      { title: "Tim CRM", url: "/crm-team", icon: UserCog, crm: true, perm: "reports.read" },
     ],
   },
   {
@@ -63,29 +76,26 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Pendapatan", url: "/revenue", icon: TrendingUp },
       { title: "Transaksi", url: "/transactions", icon: Receipt },
-      { title: "Penarikan Referral", url: "/referral-withdrawals", icon: Wallet },
       { title: "Pembayaran Langganan", url: "/subscription-payments", icon: CreditCard },
-      { title: "Harga Langganan", url: "/pricing", icon: Tag },
+      { title: "Penarikan Referral", url: "/referral-withdrawals", icon: Wallet },
     ],
   },
   {
-    label: "Komunikasi",
-    items: [
-      { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
-      { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
-      { title: "Tim CRM", url: "/crm-team", icon: UserCog, crm: true, perm: "reports.read" },
-      { title: "WA Broadcast", url: "/wa-broadcast", icon: Send },
-      { title: "Broadcast", url: "/broadcast", icon: Megaphone },
-      { title: "Email", url: "/emails", icon: Mail },
-      { title: "Log OTP", url: "/otp-logs", icon: KeyRound },
-    ],
-  },
-  {
-    label: "Growth & Sistem",
+    label: "Growth",
     items: [
       { title: "Discovery", url: "/discovery", icon: Compass },
+      { title: "WA Broadcast", url: "/wa-broadcast", icon: Send },
+      { title: "Broadcast", url: "/broadcast", icon: Megaphone },
+    ],
+  },
+  {
+    label: "Sistem & Tools",
+    items: [
+      { title: "Harga Langganan", url: "/pricing", icon: Tag },
       { title: "Matriks Paket", url: "/plans", icon: Layers },
       { title: "Trial & Grace", url: "/lifecycle", icon: Hourglass },
+      { title: "Email", url: "/emails", icon: Mail },
+      { title: "Log OTP", url: "/otp-logs", icon: KeyRound },
       { title: "Pengaturan", url: "/settings", icon: Settings },
     ],
   },

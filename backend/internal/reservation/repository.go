@@ -46,11 +46,29 @@ type MembershipHook interface {
 	ReverseBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 }
 
+// PointsRedeemHook = kait tukar poin loyalti → diskon booking (Fase 1b). Diimplement
+// oleh loyalty.Repository; nil = no-op. PreparePointsRedeem menghitung poin & diskon
+// saat buat booking (disimpan sbg kuantitas); RedeemBookingPointsTx menulis ledger
+// negatif saat booking completed+lunas; ReleaseBookingPointsTx mengembalikan poin
+// saat booking dibatalkan/no-show setelah redeem.
+type PointsRedeemHook interface {
+	PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (pointsUsed, rpDiscount int64, err error)
+	PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error)
+	RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	// Tebus hadiah stempel saat booking (kartu penuh → diskon ber-cap reward_value).
+	PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (discount int64, cardID uuid.UUID, err error)
+	RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error)
+	RedeemBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	ReleaseBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+}
+
 type Repository struct {
 	db         *sqlx.DB
 	rdb        *redis.Client
 	stock      StockHook
 	membership MembershipHook
+	points     PointsRedeemHook
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -59,11 +77,61 @@ func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 // SetMembershipHook memasang kait kartu stempel/membership (Fase 2).
 func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
 
+// SetPointsRedeemHook memasang kait tukar poin loyalti di booking (Fase 1b).
+func (r *Repository) SetPointsRedeemHook(h PointsRedeemHook) { r.points = h }
+
+// PreparePointsRedeem meneruskan ke hook loyalti (dipakai service saat buat booking).
+// Mengembalikan 0,0 tanpa error bila hook tak terpasang.
+func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (int64, int64, error) {
+	if r.points == nil {
+		return 0, 0, nil
+	}
+	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
+}
+
+// PrepareRewardForBooking meneruskan ke hook loyalti (tebus hadiah stempel saat
+// buat booking). Mengembalikan 0,Nil tanpa error bila hook tak terpasang.
+func (r *Repository) PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
+	if r.points == nil {
+		return 0, uuid.Nil, nil
+	}
+	return r.points.PrepareRewardForBooking(ctx, tenantID, customerID, effectiveSubtotal)
+}
+
+// PointsDiscountValue meneruskan ke hook loyalti (dipakai PreviewBooking untuk DP
+// akurat). 0 tanpa error bila hook tak terpasang.
+func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error) {
+	if r.points == nil {
+		return 0, nil
+	}
+	return r.points.PointsDiscountValue(ctx, tenantID, points, effectiveSubtotal)
+}
+
+// RewardDiscountValue meneruskan ke hook loyalti (pratinjau diskon tebus hadiah
+// stempel utk DP akurat). 0 tanpa error bila hook tak terpasang.
+func (r *Repository) RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error) {
+	if r.points == nil {
+		return 0, nil
+	}
+	return r.points.RewardDiscountValue(ctx, tenantID, effectiveSubtotal)
+}
+
+// AccrueBookingRewards = entrypoint publik accrual loyalti booking (earn kartu +
+// tukar poin). Idempoten & self-gating: hanya berefek saat booking completed &
+// lunas (settled/paid), dedupe via ledger. Dirancang untuk dipanggil dari JALUR
+// PEMBAYARAN MANA PUN yang bisa membuat booking lunas — reservation (cash settle,
+// status→completed), billing (verifikasi/checkout manual), gateway (midtrans) —
+// supaya earn & redeem tak bergantung pada satu jalur saja. Aman dipanggil
+// berulang / terlalu sering (no-op bila belum completed+lunas atau sudah tercatat).
+func (r *Repository) AccrueBookingRewards(ctx context.Context, bookingID uuid.UUID) {
+	r.earnBookingBestEffort(ctx, bookingID)
+}
+
 // earnBookingBestEffort menjalankan accrual membership booking di tx terpisah
 // (best-effort: kegagalan tak menggagalkan perubahan status/pembayaran booking).
 // Idempoten via ledger — aman dipanggil dari beberapa titik (completed/settle).
 func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
-	if r.membership == nil {
+	if r.membership == nil && r.points == nil {
 		return
 	}
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -71,15 +139,27 @@ func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.U
 		return
 	}
 	defer tx.Rollback()
-	if err := r.membership.EarnBookingTx(ctx, tx, bookingID); err != nil {
-		return
+	if r.membership != nil {
+		if err := r.membership.EarnBookingTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+	}
+	// Tukar poin: potong saldo (ledger negatif) saat booking completed+lunas.
+	if r.points != nil {
+		if err := r.points.RedeemBookingPointsTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+		// Tebus hadiah stempel: potong `target` stempel saat booking completed+lunas.
+		if err := r.points.RedeemBookingRewardTx(ctx, tx, bookingID); err != nil {
+			return
+		}
 	}
 	_ = tx.Commit()
 }
 
 // reverseBookingBestEffort membalik progress stempel booking (best-effort).
 func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
-	if r.membership == nil {
+	if r.membership == nil && r.points == nil {
 		return
 	}
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -87,8 +167,20 @@ func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uui
 		return
 	}
 	defer tx.Rollback()
-	if err := r.membership.ReverseBookingTx(ctx, tx, bookingID); err != nil {
-		return
+	if r.membership != nil {
+		if err := r.membership.ReverseBookingTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+	}
+	// Tukar poin: kembalikan poin yang sudah ditebus bila booking batal/no-show.
+	if r.points != nil {
+		if err := r.points.ReleaseBookingPointsTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+		// Tebus hadiah stempel: kembalikan stempel bila booking batal/no-show.
+		if err := r.points.ReleaseBookingRewardTx(ctx, tx, bookingID); err != nil {
+			return
+		}
 	}
 	_ = tx.Commit()
 }
@@ -280,6 +372,82 @@ func (r *Repository) GetTenantOperatingHours(ctx context.Context, tenantID uuid.
 	return row.OpenTime, row.CloseTime, row.Is24h, err
 }
 
+// GetOperatingWindowForDate mengembalikan jam operasional EFEKTIF untuk satu
+// tanggal lokal tenant. Prioritas resolusi: tenant_date_overrides (tanggal
+// spesifik) > tenant_weekly_hours (per hari) > kolom lama tenants (fallback).
+// weekday: 0=Minggu .. 6=Sabtu (ikut time.Weekday). isClosed=true berarti
+// tutup pada tanggal itu (open/close diabaikan).
+func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uuid.UUID, localDate time.Time) (openTime, closeTime string, is24h, isClosed bool, err error) {
+	weekday := int(localDate.Weekday())
+	onDate := localDate.Format("2006-01-02")
+	var row struct {
+		OpenTime  string `db:"open_time"`
+		CloseTime string `db:"close_time"`
+		Is24h     bool   `db:"is_24h"`
+		IsClosed  bool   `db:"is_closed"`
+	}
+	queryErr := r.db.GetContext(ctx, &row, `
+		WITH base AS (
+			SELECT
+				COALESCE(NULLIF(BTRIM(open_time), ''), '09:00') AS open_time,
+				COALESCE(NULLIF(BTRIM(close_time), ''), '22:00') AS close_time,
+				COALESCE(is_24h, FALSE) AS is_24h
+			FROM tenants WHERE id = $1 LIMIT 1
+		),
+		wk AS (
+			SELECT is_closed, is_24h,
+				to_char(open_time, 'HH24:MI') AS open_time,
+				to_char(close_time, 'HH24:MI') AS close_time
+			FROM tenant_weekly_hours WHERE tenant_id = $1 AND weekday = $2 LIMIT 1
+		),
+		ov AS (
+			SELECT is_closed, is_24h,
+				to_char(open_time, 'HH24:MI') AS open_time,
+				to_char(close_time, 'HH24:MI') AS close_time
+			FROM tenant_date_overrides WHERE tenant_id = $1 AND on_date = $3 LIMIT 1
+		)
+		SELECT
+			COALESCE(ov.is_closed, wk.is_closed, FALSE) AS is_closed,
+			COALESCE(ov.is_24h, wk.is_24h, base.is_24h) AS is_24h,
+			COALESCE(ov.open_time, wk.open_time, base.open_time) AS open_time,
+			COALESCE(ov.close_time, wk.close_time, base.close_time) AS close_time
+		FROM base
+		LEFT JOIN wk ON TRUE
+		LEFT JOIN ov ON TRUE`, tenantID, weekday, onDate)
+	if queryErr != nil {
+		return "", "", false, false, queryErr
+	}
+	return row.OpenTime, row.CloseTime, row.Is24h, row.IsClosed, nil
+}
+
+// IsMember melaporkan apakah customer adalah anggota aktif tenant (untuk harga
+// member). Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
+func (r *Repository) IsMember(ctx context.Context, tenantID, customerID uuid.UUID) bool {
+	if customerID == uuid.Nil {
+		return false
+	}
+	var ok bool
+	err := r.db.GetContext(ctx, &ok,
+		`SELECT EXISTS(SELECT 1 FROM tenant_members
+		   WHERE tenant_id = $1 AND customer_id = $2 AND is_active = TRUE)`, tenantID, customerID)
+	return err == nil && ok
+}
+
+// IsMemberByPhone sama dgn IsMember tapi via nomor HP (dipakai preview tanpa
+// membuat customer). Mengembalikan false bila nomor kosong/tak dikenal.
+func (r *Repository) IsMemberByPhone(ctx context.Context, tenantID uuid.UUID, phone string) bool {
+	phone = strings.TrimSpace(phone)
+	if phone == "" {
+		return false
+	}
+	var ok bool
+	err := r.db.GetContext(ctx, &ok,
+		`SELECT EXISTS(SELECT 1 FROM tenant_members m
+		   JOIN customers c ON c.id = m.customer_id
+		   WHERE m.tenant_id = $1 AND c.phone = $2 AND m.is_active = TRUE)`, tenantID, phone)
+	return err == nil && ok
+}
+
 func (r *Repository) GetTenantIDByBookingID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	var tID uuid.UUID
 	err := r.db.GetContext(ctx, &tID, `SELECT tenant_id FROM bookings WHERE id = $1 LIMIT 1`, id)
@@ -425,14 +593,16 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 		INSERT INTO bookings (
 			id, tenant_id, customer_id, resource_id, start_time, end_time, access_token,
 			status, promo_id, promo_code, original_grand_total, discount_amount, promo_snapshot,
-			base_subtotal, pricing_rule_discount, pricing_rule_snapshot,
+			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
+			loyalty_reward_value, loyalty_reward_card_id,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
 			session_activated_at, last_status_changed_at, hold_until, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
 			:status, :promo_id, :promo_code, :original_grand_total, :discount_amount, :promo_snapshot,
-			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot,
+			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
+			:loyalty_reward_value, :loyalty_reward_card_id,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
 			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
 		)`

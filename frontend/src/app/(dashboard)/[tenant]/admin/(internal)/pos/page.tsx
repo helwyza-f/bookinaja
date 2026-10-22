@@ -2,21 +2,22 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Clock,
   MonitorPlay,
   ChevronRight,
   User as UserIcon,
   Search,
-  RefreshCw,
-  Timer,
   AlertTriangle,
   ChevronLeft,
   ShoppingCart,
+  ClipboardList,
+  Wallet,
   Plus,
+  History,
+  ReceiptText,
+  Loader2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -66,6 +67,45 @@ type POSFeedItem = {
 };
 
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
+
+// Baris Riwayat (mirror tab "Riwayat" kasir_open_orders mobile) — transaksi
+// kasir final (lunas/selesai). Sumber data: GET /sales-orders (kind=menu),
+// sama dgn hub /admin/kasir/pesanan.
+type HistoryRow = {
+  id: string;
+  order_number: string;
+  grand_total: number;
+  status: string;
+  payment_status: string;
+  table_label?: string;
+  customer_name?: string;
+  created_at?: string | null;
+};
+
+const HISTORY_MONTHS = [
+  "",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+function formatHistoryDateTime(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()} ${HISTORY_MONTHS[d.getMonth() + 1]}, ${String(
+    d.getHours(),
+  ).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 function POSControlSkeleton() {
   return (
@@ -243,51 +283,6 @@ function getStatusMeta(item: POSFeedItem, now: Date) {
   };
 }
 
-function getActionHint(item: POSFeedItem, now: Date) {
-  if (isSalesOrderItem(item)) return item.action_label || "Buka transaksi";
-  const paymentStatus = String(item.payment_status || "").toLowerCase();
-  const hasDepositOverride = Boolean(item.deposit_override_active);
-  if (paymentStatus === "awaiting_verification") return "Review bukti bayar";
-  if (
-    ["pending", "confirmed"].includes(String(item.status || "").toLowerCase()) &&
-    ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(paymentStatus)
-  ) {
-    return hasDepositOverride ? "Bayar penuh di akhir" : "Tuntaskan pembayaran";
-  }
-  if (needsBookingSettlement(item)) return "Tutup tagihan booking";
-  if (isActiveBooking(item)) return "Buka kontrol sesi";
-  if (isUpcomingBooking(item, now)) return "Review booking sebelum mulai";
-  return item.action_label || "Lihat detail";
-}
-
-function getRelativeWindow(item: POSFeedItem, now: Date) {
-  if (isSalesOrderItem(item)) {
-    const status = String(item.status || "").toLowerCase();
-    const paymentStatus = String(item.payment_status || "").toLowerCase();
-    if (paymentStatus === "awaiting_verification") return "Review admin";
-    if (status === "pending_payment") return "Tunggu pembayaran";
-    if (status === "paid") return "Siap ditutup";
-    return "Order langsung";
-  }
-
-  if (isActiveBooking(item) && item.end_time) {
-    const remaining = differenceInMinutes(new Date(item.end_time), now);
-    if (remaining <= 0) return "Waktu habis";
-    if (remaining < 60) return `${remaining} menit lagi`;
-    return `${Math.floor(remaining / 60)}j ${remaining % 60}m lagi`;
-  }
-
-  if (item.scheduled_at) {
-    if (Boolean(item.deposit_override_active)) return "Tanpa DP";
-    const untilStart = differenceInMinutes(new Date(item.scheduled_at), now);
-    if (untilStart <= 0) return "Siap ditangani";
-    if (untilStart < 60) return `${untilStart} menit lagi`;
-    return `${Math.floor(untilStart / 60)}j ${untilStart % 60}m lagi`;
-  }
-
-  return "Perlu aksi";
-}
-
 function requiresVerification(item: POSFeedItem) {
   return (
     String(item.payment_status || "").toLowerCase() === "awaiting_verification"
@@ -298,124 +293,6 @@ function isOpenSalesOrder(item: POSFeedItem) {
   if (!isSalesOrderItem(item)) return false;
   const status = String(item.status || "").toLowerCase();
   return status !== "completed" && status !== "closed" && status !== "cancelled";
-}
-
-function EmptyLane({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-white/10 dark:bg-[#0f0f17]">
-      <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {title}
-      </div>
-      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {description}
-      </div>
-    </div>
-  );
-}
-
-function ActionLane({
-  title,
-  description,
-  badge,
-  items,
-  now,
-  selectedKey,
-  onOpen,
-  emptyTitle,
-  emptyDescription,
-  variant = "stack",
-  accent = "slate",
-}: {
-  title: string;
-  description: string;
-  badge: string;
-  items: POSFeedItem[];
-  now: Date;
-  selectedKey: string | null;
-  onOpen: (item: POSFeedItem) => void;
-  emptyTitle: string;
-  emptyDescription: string;
-  variant?: "stack" | "column";
-  accent?: "amber" | "emerald" | "blue" | "slate";
-}) {
-  const dot =
-    accent === "amber"
-      ? "bg-amber-500"
-      : accent === "emerald"
-        ? "bg-emerald-500"
-        : accent === "blue"
-          ? "bg-[var(--bookinaja-500)]"
-          : "bg-slate-400";
-
-  if (variant === "column") {
-    return (
-      <section className="flex min-h-[120px] flex-col rounded-2xl border border-slate-200 bg-slate-50/60 dark:border-white/10 dark:bg-white/[0.02]">
-        <div className="flex items-center gap-2 border-b border-slate-200/70 px-3.5 py-3 dark:border-white/10">
-          <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
-          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">{title}</h2>
-          <span className="ml-auto rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-            {items.length}
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col gap-2.5 p-3">
-          {items.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 px-3 py-8 text-center text-xs text-slate-400 dark:border-white/10">
-              {emptyTitle || "Kosong"}
-            </div>
-          ) : (
-            items.map((item) => (
-              <ActionCard
-                key={`${item.kind}:${item.id}`}
-                item={item}
-                now={now}
-                isSelected={selectedKey === `${item.kind}:${item.id}`}
-                onOpen={() => onOpen(item)}
-              />
-            ))
-          )}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-            {title}
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {description}
-          </p>
-        </div>
-        <Badge className="rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-          {badge}
-        </Badge>
-      </div>
-      {items.length === 0 ? (
-        <EmptyLane title={emptyTitle} description={emptyDescription} />
-      ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {items.map((item) => (
-            <ActionCard
-              key={`${item.kind}:${item.id}`}
-              item={item}
-              now={now}
-              isSelected={selectedKey === `${item.kind}:${item.id}`}
-              onOpen={() => onOpen(item)}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
 }
 
 function compareActionItems(a: POSFeedItem, b: POSFeedItem) {
@@ -430,7 +307,9 @@ function compareActionItems(a: POSFeedItem, b: POSFeedItem) {
   return new Date(aDate).getTime() - new Date(bDate).getTime();
 }
 
-function ActionCard({
+// Kartu order ringkas — satu baris, mirror `_OpenOrderCard` beranda Pesanan
+// mobile: avatar kanal, no/nama + pill status, meta, total + sisa, chevron.
+function OrderRow({
   item,
   now,
   isSelected,
@@ -441,106 +320,64 @@ function ActionCard({
   isSelected: boolean;
   onOpen: () => void;
 }) {
-  const statusMeta = getStatusMeta(item, now);
   const isSales = isSalesOrderItem(item);
-  const startLabel = item.scheduled_at
+  const statusMeta = getStatusMeta(item, now);
+  const total = getItemTotal(item);
+  const balance = Number(item.balance_due || 0);
+  const timeLabel = item.scheduled_at
     ? formatTenantTime(item.scheduled_at, "Asia/Jakarta", "HH:mm")
-    : "Langsung";
-  const endLabel = item.end_time
-    ? formatTenantTime(item.end_time, "Asia/Jakarta", "HH:mm")
-    : "Kasir";
-  const amountLabel = isSales
-    ? Number(item.balance_due || 0) > 0
-      ? Number(item.balance_due || 0)
-      : getItemTotal(item)
-    : needsBookingSettlement(item)
-    ? Number(item.balance_due || 0)
-    : getItemTotal(item);
+    : "";
+  const channelLabel = item.resource_name || (isSales ? "Counter POS" : "Unit");
+  const meta = [channelLabel, timeLabel].filter(Boolean).join(" · ");
 
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        "group w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]",
-        statusMeta.toneClass,
-        isSelected && "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
+        "group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]",
+        isSelected &&
+          "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
       )}
     >
-      <div className={cn("h-1 w-full", statusMeta.lineClass)} />
-      <div className="space-y-4 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/80 text-slate-700 shadow-sm dark:bg-white/10 dark:text-white">
-                {isSales ? <ShoppingCart className="h-4 w-4" /> : <UserIcon className="h-4 w-4" />}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                    {item.customer_name || (isSales ? "Walk-in order" : "Customer")}
-                  </p>
-                  <Badge
-                    className={cn(
-                      "shrink-0 rounded-full border-none text-[10px] font-semibold",
-                      isSales
-                        ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-                        : "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200",
-                    )}
-                  >
-                    {isSales ? "Direct sale" : "Booking timed"}
-                  </Badge>
-                </div>
-                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {item.resource_name || (isSales ? "Counter POS" : "Unit")}
-                </p>
-              </div>
-            </div>
-          </div>
-          <Badge className={cn("rounded-full border-none text-[10px] font-semibold", statusMeta.className)}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+        {isSales ? (
+          <ShoppingCart className="h-5 w-5" />
+        ) : (
+          <UserIcon className="h-5 w-5" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+            {item.customer_name || (isSales ? "Walk-in order" : "Customer")}
+          </p>
+          <Badge
+            className={cn(
+              "shrink-0 rounded-full border-none text-[10px] font-semibold",
+              statusMeta.className,
+            )}
+          >
             {statusMeta.label}
           </Badge>
         </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-white/80 px-3 py-2 dark:bg-white/5">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {isSales ? "Mode" : "Waktu"}
-            </p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <Clock className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" />
-              {isSales ? "Direct sale" : `${startLabel} - ${endLabel}`}
-            </p>
-          </div>
-          <div className="rounded-lg bg-white/80 px-3 py-2 dark:bg-white/5">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Kondisi
-            </p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <Timer className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" />
-              {getRelativeWindow(item, now)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-white/10">
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {Number(item.balance_due || 0) > 0 ? "Sisa tagihan" : "Nilai transaksi"}
-            </p>
-            <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-              Rp{new Intl.NumberFormat("id-ID").format(amountLabel)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Aksi</p>
-            <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              {getActionHint(item, now)}
-              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </div>
+        {meta ? (
+          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {meta}
+          </p>
+        ) : null}
+        <div className="mt-1.5 flex items-center gap-2">
+          <span className="text-sm font-bold tabular-nums text-slate-950 dark:text-white">
+            Rp{new Intl.NumberFormat("id-ID").format(total)}
+          </span>
+          {balance > 0 ? (
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+              Sisa Rp{new Intl.NumberFormat("id-ID").format(balance)}
+            </span>
+          ) : null}
         </div>
       </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }
@@ -579,8 +416,11 @@ export default function POSPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const activeId = searchParams.get("active");
-  const { user: adminUser, kasirEnabled } = useAdminSession();
+  const { user: adminUser, kasirEnabled, appMode } = useAdminSession();
   const tenantId = adminUser?.tenant_id || "";
+  // Mode-aware: di pos_only tak ada booking/sesi, jadi lane & istilah booking
+  // (Ledger booking, "Sedang berjalan", "Siap mulai", "unit") disembunyikan.
+  const isPosOnly = appMode === "pos_only";
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
   const [menuItems, setMenuItems] = useState<FnBMenuItem[]>([]);
@@ -592,6 +432,12 @@ export default function POSPage() {
   const [isDesktop, setIsDesktop] = useState(false);
   const [now, setNow] = useState(new Date());
   const lastRealtimeToastRef = useRef<string>("");
+  // Board Pesanan: "active" = action desk (lanes), "history" = transaksi final.
+  // Mirror tab Terbuka/Riwayat di kasir_open_orders mobile.
+  const [board, setBoard] = useState<"active" | "history">("active");
+  const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyLoadedRef = useRef(false);
 
   const canReadPos = hasPermission(adminUser, "pos.read");
   const canOperateSession = hasPermission(adminUser, [
@@ -645,6 +491,29 @@ export default function POSPage() {
     query.addEventListener("change", syncViewport);
     return () => query.removeEventListener("change", syncViewport);
   }, []);
+
+  const loadHistory = useCallback(async () => {
+    if (!canReadPos) return;
+    setHistoryLoading(true);
+    try {
+      const res = await api.get("/sales-orders", {
+        params: { limit: 50, kind: "menu" },
+      });
+      setHistoryRows(Array.isArray(res.data?.items) ? res.data.items : []);
+      historyLoadedRef.current = true;
+    } catch {
+      setHistoryRows([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [canReadPos]);
+
+  // Muat Riwayat lazy sekali saat tab pertama dibuka (paritas mobile).
+  useEffect(() => {
+    if (board === "history" && !historyLoadedRef.current) {
+      void loadHistory();
+    }
+  }, [board, loadHistory]);
 
   const openActionDetail = useCallback(
     async (item: POSFeedItem) => {
@@ -872,6 +741,25 @@ export default function POSPage() {
     return { priority, active, upcoming, backlog };
   }, [filteredActions, now]);
 
+  // Daftar datar (mirror beranda Pesanan mobile): urut prioritas → berjalan →
+  // siap → lainnya, tanpa papan 3-kolom. Satu sumber untuk list & summary.
+  const orderedActions = useMemo(
+    () => [
+      ...operationalLanes.priority,
+      ...operationalLanes.active,
+      ...operationalLanes.upcoming,
+      ...operationalLanes.backlog,
+    ],
+    [operationalLanes],
+  );
+  const outstandingTotal = useMemo(
+    () =>
+      orderedActions.reduce(
+        (sum, item) => sum + Math.max(0, Number(item.balance_due || 0)),
+        0,
+      ),
+    [orderedActions],
+  );
 
   const closeDetail = () => {
     setSelectedAction(null);
@@ -895,9 +783,15 @@ export default function POSPage() {
               POS Action
             </p>
             <h1 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-              {selectedAction?.data.resource_name ||
-                selectedAction?.data.customer_name ||
-                "Memuat transaksi..."}
+              {isSheetLoading
+                ? "Memuat transaksi..."
+                : selectedAction?.kind === "sales_order"
+                  ? selectedAction.data.order_number ||
+                    selectedAction.data.resource_name ||
+                    "Transaksi kasir"
+                  : selectedAction?.data.resource_name ||
+                    selectedAction?.data.customer_name ||
+                    "Transaksi"}
             </h1>
           </div>
         </div>
@@ -927,7 +821,7 @@ export default function POSPage() {
   }
 
   return (
-    <div className="mx-auto max-w-360 space-y-3 px-3 pb-20 pt-3 font-plus-jakarta">
+    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta sm:px-4">
       <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -935,13 +829,15 @@ export default function POSPage() {
             Pesanan
           </Badge>
           <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            <Button
-              variant="ghost"
-              onClick={() => router.push("/admin/bookings")}
-              className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              Ledger booking
-            </Button>
+            {!isPosOnly ? (
+              <Button
+                variant="ghost"
+                onClick={() => router.push("/admin/bookings")}
+                className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
+              >
+                Ledger booking
+              </Button>
+            ) : null}
         </div>
 
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-end">
@@ -950,20 +846,15 @@ export default function POSPage() {
             <input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Cari customer, WA, atau unit..."
+              placeholder={
+                isPosOnly
+                  ? "Cari customer, WA, atau no. order..."
+                  : "Cari customer, WA, atau unit..."
+              }
               className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={fetchData}
-              disabled={loading}
-              className="h-10 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
             {/* IA F4: "Order baru" = alur buat order (Kasir), mirror tombol
                 tengah bottom-nav mobile. Board ini = daftar Pesanan. */}
             {kasirEnabled ? (
@@ -980,25 +871,127 @@ export default function POSPage() {
       </div>
       </div>
 
-      <div className="grid gap-2.5 md:grid-cols-3 xl:grid-cols-3">
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Prioritas sekarang</div>
-          <div className="mt-1.5 text-lg font-semibold text-orange-600 md:text-xl">
-            {operationalLanes.priority.length}
+      {/* Segmented Aktif / Riwayat — mirror tab Terbuka/Riwayat mobile. */}
+      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
+        {(
+          [
+            { v: "active", label: "Aktif", icon: MonitorPlay },
+            { v: "history", label: "Riwayat", icon: History },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            onClick={() => setBoard(t.v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition",
+              board === t.v
+                ? "bg-[var(--bookinaja-600)] text-white"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-white",
+            )}
+          >
+            <t.icon className="h-3.5 w-3.5" />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {board === "history" ? (
+        !canReadPos ? (
+          <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-200 bg-amber-50 text-center shadow-sm dark:border-amber-500/20 dark:bg-amber-950/20">
+            <AlertTriangle size={38} className="text-amber-500" />
+            <h3 className="text-base font-semibold text-amber-700 dark:text-amber-200">
+              Akses POS belum diberikan
+            </h3>
+            <p className="max-w-sm text-sm text-amber-600 dark:text-amber-300">
+              Halaman ini butuh izin `pos.read` agar riwayat bisa dibuka.
+            </p>
           </div>
-        </Card>
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sedang berjalan</div>
-          <div className="mt-1.5 text-lg font-semibold text-emerald-600 md:text-xl">
-            {operationalLanes.active.length}
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Transaksi kasir yang sudah final.
+              </p>
+            </div>
+            {historyLoading ? (
+              <div className="flex justify-center py-16">
+                <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+              </div>
+            ) : historyRows.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400 dark:border-white/10">
+                <ReceiptText className="mx-auto mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
+                Belum ada riwayat pesanan.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
+                {historyRows.map((r) => {
+                  const unpaid = r.status === "open" || r.payment_status === "unpaid";
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() =>
+                        void openActionDetail({
+                          kind: "sales_order",
+                          id: r.id,
+                        } as POSFeedItem)
+                      }
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {r.order_number}
+                          {r.customer_name ? ` · ${r.customer_name}` : ""}
+                          {r.table_label ? ` · Meja ${r.table_label}` : ""}
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {formatHistoryDateTime(r.created_at)}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                          Rp{new Intl.NumberFormat("id-ID").format(Math.round(Number(r.grand_total || 0)))}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                            unpaid
+                              ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                              : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+                          )}
+                        >
+                          {unpaid ? "Belum dibayar" : "Lunas"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </Card>
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Siap mulai</div>
-          <div className="mt-1.5 text-lg font-semibold text-[var(--bookinaja-600)] md:text-xl">
-            {operationalLanes.upcoming.length}
+        )
+      ) : (
+      <>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+            <ClipboardList className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu tindakan</div>
+            <div className="text-base font-bold leading-tight text-slate-950 dark:text-white">{operationalLanes.priority.length}</div>
           </div>
-        </Card>
+        </div>
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+            <Wallet className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Belum tertagih</div>
+            <div className="truncate text-base font-bold leading-tight text-slate-950 dark:text-white">Rp{new Intl.NumberFormat("id-ID").format(outstandingTotal)}</div>
+          </div>
+        </div>
       </div>
 
       {!canReadPos ? (
@@ -1012,89 +1005,37 @@ export default function POSPage() {
           </p>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {[...Array(9)].map((_, i) => (
-            <Card
-              key={i}
-              className="h-52 overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950"
-            >
-              <Skeleton className="h-1 w-full" />
-              <div className="space-y-4 p-4">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-16 w-full rounded-lg" />
-                <Skeleton className="h-14 w-full rounded-lg" />
-                <Skeleton className="h-8 w-24 rounded-lg" />
-              </div>
-            </Card>
+        <div className="space-y-2.5">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-[72px] w-full rounded-xl" />
           ))}
         </div>
-      ) : filteredActions.length === 0 ? (
+      ) : orderedActions.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
           <MonitorPlay size={34} className="text-slate-300" />
           <h3 className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            Tidak ada transaksi untuk action desk
+            Tidak ada pesanan aktif
           </h3>
-          <p className="text-sm text-slate-500">
-            Yang tampil di sini hanya booking atau transaksi POS yang masih perlu ditindak.
+          <p className="max-w-sm text-sm text-slate-500">
+            {isPosOnly
+              ? "Transaksi POS yang masih perlu ditindak akan muncul di sini."
+              : "Booking atau transaksi POS yang masih perlu ditindak akan muncul di sini."}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 lg:grid-cols-3">
-            <ActionLane
-              variant="column"
-              accent="amber"
-              title="Perlu tindakan"
-              description=""
-              badge={`${operationalLanes.priority.length}`}
-              items={operationalLanes.priority}
+        <div className="space-y-2.5">
+          {orderedActions.map((item) => (
+            <OrderRow
+              key={`${item.kind}:${item.id}`}
+              item={item}
               now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Tidak ada prioritas"
-              emptyDescription=""
+              isSelected={selectedKey === `${item.kind}:${item.id}`}
+              onOpen={() => void openActionDetail(item)}
             />
-            <ActionLane
-              variant="column"
-              accent="emerald"
-              title="Sedang berjalan"
-              description=""
-              badge={`${operationalLanes.active.length}`}
-              items={operationalLanes.active}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Belum ada sesi aktif"
-              emptyDescription=""
-            />
-            <ActionLane
-              variant="column"
-              accent="blue"
-              title="Siap mulai"
-              description=""
-              badge={`${operationalLanes.upcoming.length}`}
-              items={operationalLanes.upcoming}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Tidak ada booking dekat"
-              emptyDescription=""
-            />
-          </div>
-          {operationalLanes.backlog.length > 0 ? (
-            <ActionLane
-              title="Lainnya"
-              description="Transaksi yang masih perlu dipantau tapi bukan lane utama operasional."
-              badge={`${operationalLanes.backlog.length} item`}
-              items={operationalLanes.backlog}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle=""
-              emptyDescription=""
-            />
-          ) : null}
+          ))}
         </div>
+      )}
+      </>
       )}
 
       <DrawerShell open={Boolean(selectedKey)} onClose={closeDetail}>

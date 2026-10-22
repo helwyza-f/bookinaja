@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink, RefreshCw, Sparkles } from "lucide-react";
+import { ExternalLink, Sparkles } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -66,10 +66,6 @@ export default function GrowthProfilePage() {
               </a>
             </Button>
           ) : null}
-          <Button variant="outline" onClick={() => void reload()} className="h-10 rounded-xl">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
-          </Button>
         </div>
       </section>
 

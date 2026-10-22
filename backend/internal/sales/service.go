@@ -17,25 +17,26 @@ import (
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
-	"github.com/helwiza/backend/internal/promo"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/pricing"
+	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
 )
 
 type Service struct {
-	repo         *Repository
-	resourceRepo *resource.Repository
-	billingRepo  *billing.Repository
-	customerSvc  *customer.Service
-	db           *sqlx.DB
-	http         *http.Client
-	realtime     realtimeBroadcaster
-	notifier     StaffNotifier
-	custNotifier CustomerNotifier
-	tables       TableValidator
-	promoSvc     *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
+	repo           *Repository
+	resourceRepo   *resource.Repository
+	billingRepo    *billing.Repository
+	customerSvc    *customer.Service
+	db             *sqlx.DB
+	http           *http.Client
+	realtime       realtimeBroadcaster
+	notifier       StaffNotifier
+	custNotifier   CustomerNotifier
+	loyaltyFlusher LoyaltyFlusher
+	tables         TableValidator
+	promoSvc       *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
 }
 
 // SetPromoService menyuntik service promo untuk apply promo di kasir POS.
@@ -64,6 +65,10 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 	// Reward XOR promo (D9): tak boleh pasang promo bila reward sudah dipakai.
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
 		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk memakai promo")
+	}
+	// Poin XOR promo: lepas tukar poin dulu bila aktif.
+	if octx.LoyaltyPointsUsed > 0 {
+		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai promo")
 	}
 	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
 		TenantID:   tenantID,
@@ -112,6 +117,9 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
 		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk memakai reward")
 	}
+	if octx.LoyaltyPointsUsed > 0 {
+		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai reward")
+	}
 	if err := s.repo.ApplyReward(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal)); err != nil {
 		return nil, err
 	}
@@ -121,6 +129,44 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 // RemoveReward melepas reward dari order kasir & mengembalikan credit.
 func (s *Service) RemoveReward(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
 	if err := s.repo.RemoveOrderReward(ctx, tenantID, orderID); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// ApplyPoints menukar poin loyalti pelanggan sebagai diskon pada order kasir yang
+// belum lunas (poin XOR promo/reward). Poin disimpan sbg kuantitas; baru dipotong
+// dari saldo (ledger) saat order lunas, atau dibatalkan bila dilepas.
+func (s *Service) ApplyPoints(ctx context.Context, tenantID, orderID uuid.UUID, points int64) (*Order, error) {
+	if points <= 0 {
+		return nil, errors.New("jumlah poin harus lebih dari 0")
+	}
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai — poin tak bisa ditukar")
+	}
+	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
+		return nil, errors.New("pilih pelanggan dulu untuk menukar poin")
+	}
+	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
+		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk menukar poin")
+	}
+	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
+		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk menukar poin")
+	}
+	if _, _, err := s.repo.ApplyPoints(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal), points); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// RemovePoints melepas tukar poin dari order kasir.
+func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	if err := s.repo.RemoveOrderPoints(ctx, tenantID, orderID); err != nil {
 		return nil, err
 	}
 	return s.repo.GetByID(ctx, tenantID, orderID)
@@ -156,6 +202,15 @@ type CustomerNotifier interface {
 
 // SetCustomerNotifier menyuntik notifier inbox+push customer (best-effort; nil).
 func (s *Service) SetCustomerNotifier(n CustomerNotifier) { s.custNotifier = n }
+
+// LoyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
+// setelah order lunas. Diimplementasi loyalty.Service. Best-effort.
+type LoyaltyFlusher interface {
+	Flush(ctx context.Context, tenantID, customerID uuid.UUID)
+}
+
+// SetLoyaltyFlusher menyuntik pengirim notifikasi awareness loyalti.
+func (s *Service) SetLoyaltyFlusher(f LoyaltyFlusher) { s.loyaltyFlusher = f }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -678,7 +733,14 @@ func (s *Service) Checkout(ctx context.Context, tenantID, orderID uuid.UUID, inp
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
-	return s.repo.UpdateCheckout(ctx, tenantID, orderID, normalizePaymentMethod(input.PaymentMethod), strings.TrimSpace(input.Notes))
+	if err := s.repo.UpdateCheckout(ctx, tenantID, orderID, normalizePaymentMethod(input.PaymentMethod), strings.TrimSpace(input.Notes)); err != nil {
+		return err
+	}
+	// Awareness loyalti: order lunas → earn stempel terbit (bila ada program).
+	if s.loyaltyFlusher != nil && order.CustomerID != nil && *order.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), tenantID, *order.CustomerID)
+	}
+	return nil
 }
 
 func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UUID, input PaymentCheckoutInput) (PaymentCheckoutRes, error) {

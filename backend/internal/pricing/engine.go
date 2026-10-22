@@ -28,8 +28,9 @@ type Rule struct {
 	Days        []int64    `json:"days"` // 0=Min..6=Sab; kosong = semua hari
 	StartMinute int        `json:"start_minute"`
 	EndMinute   int        `json:"end_minute"`
-	EffectType  string     `json:"effect_type"` // percent | amount
+	EffectType  string     `json:"effect_type"`     // percent | amount
 	EffectValue float64    `json:"effect_value"`
+	Audience    string     `json:"audience"` // all | member (member = hanya anggota)
 }
 
 // Applied — jejak satu aturan yang benar-benar terpakai (untuk snapshot & nota).
@@ -52,7 +53,7 @@ func TotalDelta(applied []Applied) float64 {
 // base AWAL (bukan berjenjang) agar deterministik; nominal ditambah langsung.
 // Aturan ber-scope 'resource' hanya cocok bila resourceID sama — untuk POS,
 // kirim uuid.Nil agar hanya aturan 'all' yang berlaku. Hasil di-clamp minimal 0.
-func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float64) (float64, []Applied) {
+func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float64, isMember bool) (float64, []Applied) {
 	if base <= 0 || len(rules) == 0 {
 		return base, nil
 	}
@@ -63,6 +64,10 @@ func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float6
 
 	for _, r := range rules {
 		if !r.Active {
+			continue
+		}
+		// Aturan ber-audience 'member' hanya berlaku untuk anggota resmi.
+		if r.Audience == "member" && !isMember {
 			continue
 		}
 		if r.Scope == "resource" && (r.ResourceID == nil || *r.ResourceID != resourceID) {
@@ -133,7 +138,7 @@ func New(db *sqlx.DB) *Engine { return &Engine{db: db} }
 // EffectiveBase menghitung harga efektif atas satu base untuk tenant tertentu.
 // Dorman-aware: bila plan tenant tak berhak fitur, kembalikan base apa adanya.
 // Aman dipanggil walau engine nil (kembalikan base).
-func (e *Engine) EffectiveBase(ctx context.Context, tenantID, resourceID uuid.UUID, localStart time.Time, base float64) (float64, []Applied) {
+func (e *Engine) EffectiveBase(ctx context.Context, tenantID, resourceID uuid.UUID, localStart time.Time, base float64, isMember bool) (float64, []Applied) {
 	if e == nil || base <= 0 {
 		return base, nil
 	}
@@ -144,7 +149,7 @@ func (e *Engine) EffectiveBase(ctx context.Context, tenantID, resourceID uuid.UU
 	if err != nil || len(rules) == 0 {
 		return base, nil
 	}
-	return Apply(rules, resourceID, localStart, base)
+	return Apply(rules, resourceID, localStart, base, isMember)
 }
 
 // Enabled melaporkan apakah fitur pricing rules aktif untuk tenant (untuk katalog
@@ -184,7 +189,7 @@ func (e *Engine) loadActive(ctx context.Context, tenantID uuid.UUID) ([]Rule, er
 	var rows []ruleRow
 	err := e.db.SelectContext(ctx, &rows, `
 		SELECT name, active, priority, scope, resource_id, days,
-		       start_minute, end_minute, effect_type, effect_value
+		       start_minute, end_minute, effect_type, effect_value, audience
 		FROM pricing_rules
 		WHERE tenant_id = $1 AND active = TRUE
 		ORDER BY priority DESC, created_at ASC`, tenantID)
@@ -204,6 +209,7 @@ func (e *Engine) loadActive(ctx context.Context, tenantID uuid.UUID) ([]Rule, er
 			EndMinute:   r.EndMinute,
 			EffectType:  r.EffectType,
 			EffectValue: r.EffectValue,
+			Audience:    r.Audience,
 		})
 	}
 	return out, nil
@@ -220,4 +226,5 @@ type ruleRow struct {
 	EndMinute   int           `db:"end_minute"`
 	EffectType  string        `db:"effect_type"`
 	EffectValue float64       `db:"effect_value"`
+	Audience    string        `db:"audience"`
 }

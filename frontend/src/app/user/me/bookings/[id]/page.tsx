@@ -795,6 +795,14 @@ export default function CustomerBookingDetail() {
 
         {liveNotice ? <NoticeCard tone="amber">{liveNotice}</NoticeCard> : null}
 
+        {booking?.tenant_id ? (
+          <BookingLoyaltyStrip
+            tenantId={String(booking.tenant_id)}
+            earned={sessionStatus === "completed" && (paymentStatus === "settled" || paymentStatus === "paid")}
+            grandTotal={Number(booking.grand_total || 0)}
+          />
+        ) : null}
+
         {shouldShowActivation ? (
           <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <div className="flex items-start justify-between gap-3">
@@ -1559,5 +1567,88 @@ function TicketSkeleton() {
       <Skeleton className="h-48 rounded-[1.5rem]" />
       <Skeleton className="h-56 rounded-[1.5rem]" />
     </div>
+  );
+}
+
+// Strip progres loyalti inline di detail booking — tampilkan kartu loyalti
+// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Sumber:
+// GET /user/me/loyalty/card?tenant_id=. Tak muncul bila belum ada program/kartu.
+function BookingLoyaltyStrip({ tenantId, earned, grandTotal }: { tenantId: string; earned: boolean; grandTotal: number }) {
+  const [card, setCard] = useState<{
+    kind: string;
+    tenant_id: string;
+    primary?: { value: string; label: string };
+    progress?: { current: number; target: number };
+    reward_ready?: boolean;
+    rp_per_point?: number;
+    earn_per_amount?: number;
+    earn_points?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await api.get("/user/me/loyalty/card", { params: { tenant_id: tenantId } });
+        if (alive) setCard(res.data || null);
+      } catch {
+        if (alive) setCard(null);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [tenantId]);
+
+  if (!card || (card.kind !== "points" && card.kind !== "stamp")) return null;
+
+  const isPoints = card.kind === "points";
+  const balance = Number(card.primary?.value) || 0;
+  const valueRp = isPoints ? balance * (card.rp_per_point ?? 0) : 0;
+  const target = Math.max(1, Math.round(card.progress?.target ?? 1));
+  const current = Math.min(target, Math.round(card.progress?.current ?? 0));
+
+  // Headline = KONTRIBUSI transaksi ini (bukan saldo total). Poin dari booking =
+  // floor(grand_total / earn_per_amount) × earn_points (persis engine). Saldo total
+  // jadi info sekunder di subtitle agar tak rancu.
+  let headline: string;
+  let sub: string;
+  if (isPoints) {
+    const perAmount = card.earn_per_amount ?? 0;
+    const thisEarn = perAmount > 0 && grandTotal >= perAmount ? Math.floor(grandTotal / perAmount) * (card.earn_points ?? 1) : 0;
+    const saldo = `Saldo loyaltimu: ${balance.toLocaleString("id-ID")} poin${valueRp > 0 ? ` · ≈ Rp${valueRp.toLocaleString("id-ID")}` : ""}`;
+    if (thisEarn > 0) {
+      headline = earned ? `+${thisEarn.toLocaleString("id-ID")} poin dari transaksi ini` : `Akan dapat +${thisEarn.toLocaleString("id-ID")} poin`;
+      sub = saldo;
+    } else {
+      headline = `${balance.toLocaleString("id-ID")} poin`;
+      sub = "Transaksi ini belum menambah poin.";
+    }
+  } else {
+    headline = `${current}/${target} stempel`;
+    sub = card.reward_ready
+      ? "Hadiah siap ditebus 🎁"
+      : earned
+        ? "Kartu loyaltimu bertambah dari transaksi ini."
+        : "Selesaikan & lunasi transaksi untuk menambah stempel.";
+  }
+
+  return (
+    <a
+      href={`/user/me/loyalty/${card.tenant_id}`}
+      className="flex items-center gap-3 rounded-[1.5rem] border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-lg dark:bg-amber-500/20">
+        ✨
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-600/80 dark:text-amber-300/80">
+          Loyalti
+        </div>
+        <div className="truncate text-sm font-bold text-amber-800 dark:text-amber-200">{headline}</div>
+        <div className="text-xs text-amber-600/80 dark:text-amber-200/70">{sub}</div>
+      </div>
+      <span className="shrink-0 text-amber-500">›</span>
+    </a>
   );
 }

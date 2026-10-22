@@ -11,13 +11,12 @@ import {
   Loader2,
   Search,
   X,
-  RefreshCw,
   ArrowRight,
-  ReceiptText,
   UserPlus,
   User,
   Tag,
   Gift,
+  Sparkles,
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,7 +24,6 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { hasTenantFeature } from "@/lib/plan-access";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { uploadImage } from "@/lib/upload";
@@ -74,12 +72,11 @@ function initialsOf(name: string): string {
 }
 
 export default function KasirPage() {
-  const { kasirEnabled, user, tenantCategory } = useAdminSession();
+  const { kasirEnabled, tenantCategory } = useAdminSession();
   const labels = catalogLabels(tenantCategory);
-  const rewardEnabled = user
-    ? hasTenantFeature(user as Parameters<typeof hasTenantFeature>[0], "membership_reward_redeem_enabled")
-    : false;
   const cash = useCashSession();
+  // Bar aksi atas hanya perlu saat ada kontrol kas (sesi kas aktif / stale).
+  const showActionBar = cash.sessionEnabled || Boolean(cash.session?.stale);
   const [menuItems, setMenuItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -102,6 +99,15 @@ export default function KasirPage() {
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [rewardApplied, setRewardApplied] = useState(false);
   const [rewardDiscount, setRewardDiscount] = useState(0);
+  // Info loyalti pelanggan (type-aware): poin (available/balance) ATAU stempel
+  // (reward_available bila kartu penuh). Backend menentukan sesuai program tenant.
+  const [loyalty, setLoyalty] = useState<{
+    available: boolean; balance: number; rp_per_point: number;
+    reward_available?: boolean; reward_value?: number; reward_label?: string;
+  } | null>(null);
+  const [pointsApplied, setPointsApplied] = useState(false);
+  const [pointsUsed, setPointsUsed] = useState(0);
+  const [pointsDiscount, setPointsDiscount] = useState(0);
   // Total server-authoritative setelah promo/reward (grand_total). Null = pakai
   // pricing-preview lokal. Promo & aturan harga sudah terakumulasi di sini.
   const [serverTotal, setServerTotal] = useState<number | null>(null);
@@ -271,6 +277,9 @@ export default function KasirPage() {
     setPromoDiscount(0);
     setRewardApplied(false);
     setRewardDiscount(0);
+    setPointsApplied(false);
+    setPointsUsed(0);
+    setPointsDiscount(0);
     setServerTotal(null);
   }, []);
 
@@ -352,6 +361,9 @@ export default function KasirPage() {
       setServerTotal(Number(o.grand_total || 0) || null);
       setRewardApplied(false);
       setRewardDiscount(0);
+      setPointsApplied(false);
+      setPointsUsed(0);
+      setPointsDiscount(0);
       setPromoOpen(false);
       toast.success("Promo diterapkan");
     } catch (error) {
@@ -382,7 +394,81 @@ export default function KasirPage() {
     }
   };
 
-  // Tebus reward membership (butuh pelanggan). Mirror applyCartReward mobile.
+  // Ambil info loyalti pelanggan terpilih (type-aware). No-op bila tak ada
+  // pelanggan / program loyalti tak aktif (semua false).
+  useEffect(() => {
+    if (!customer?.id) {
+      setLoyalty(null);
+      return;
+    }
+    let active = true;
+    api
+      .get(`/admin/loyalty/points`, { params: { customer_id: customer.id } })
+      .then((res) => {
+        if (active) setLoyalty(res.data || null);
+      })
+      .catch(() => {
+        if (active) setLoyalty(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [customer?.id]);
+
+  // Tukar poin → diskon (program poin). Satu ketuk pakai saldo; server membatasi
+  // ke subtotal & minimal. Poin XOR promo/reward.
+  const applyPoints = async () => {
+    if (cartLines.length === 0) return;
+    if (!customer) {
+      toast.info("Pilih pelanggan dulu untuk menukar poin");
+      return;
+    }
+    setPromoBusy(true);
+    const createdHere = pendingOrderId.current === null;
+    try {
+      const id = await ensureOrder();
+      const res = await api.post(`/sales-orders/${id}/apply-points`, { points: Math.floor(loyalty?.balance || 0) });
+      const o = res.data || {};
+      setPointsApplied(true);
+      setPointsUsed(Number(o.loyalty_points_used || 0));
+      setPointsDiscount(Number(o.discount_amount || 0));
+      setServerTotal(Number(o.grand_total || 0) || null);
+      setPromoCode(null);
+      setPromoDiscount(0);
+      setRewardApplied(false);
+      setRewardDiscount(0);
+      toast.success("Poin ditukar");
+    } catch (error) {
+      if (createdHere) discardPending();
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menukar poin");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removePoints = async () => {
+    const id = pendingOrderId.current;
+    setPointsApplied(false);
+    setPointsUsed(0);
+    setPointsDiscount(0);
+    if (!id) {
+      setServerTotal(null);
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      const res = await api.delete(`/sales-orders/${id}/points`);
+      const o = res.data || {};
+      setServerTotal(Number(o.grand_total || 0) || null);
+    } catch {
+      setServerTotal(null);
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  // Tebus hadiah stempel (butuh pelanggan). Mirror applyCartReward mobile.
   const applyReward = async () => {
     if (cartLines.length === 0) return;
     if (!customer) {
@@ -400,7 +486,10 @@ export default function KasirPage() {
       setServerTotal(Number(o.grand_total || 0) || null);
       setPromoCode(null);
       setPromoDiscount(0);
-      toast.success("Reward diterapkan");
+      setPointsApplied(false);
+      setPointsUsed(0);
+      setPointsDiscount(0);
+      toast.success("Hadiah ditebus");
     } catch (error) {
       if (createdHere) discardPending();
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -414,6 +503,9 @@ export default function KasirPage() {
     const id = pendingOrderId.current;
     setRewardApplied(false);
     setRewardDiscount(0);
+    setPointsApplied(false);
+    setPointsUsed(0);
+    setPointsDiscount(0);
     if (!id) {
       setServerTotal(null);
       return;
@@ -515,29 +607,26 @@ export default function KasirPage() {
 
   return (
     <div className="font-plus-jakarta">
-      {/* Bar aksi slim (tanpa judul/appbar — layar fokus katalog). */}
+      {/* Bar aksi slim — hanya muncul bila ada kontrol kas (sesi kas aktif /
+          banner stale). Tombol "Pesanan" dihapus: sudah ada di nav samping. */}
       <div
         ref={headerRef}
-        className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95"
+        className={cn(
+          "sticky top-0 z-20",
+          showActionBar &&
+            "border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95",
+        )}
       >
-        <CashStaleBanner cash={cash} />
-        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
-          <Link
-            href="/admin/kasir/pesanan"
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
-          >
-            <ReceiptText className="h-3.5 w-3.5" /> Pesanan
-          </Link>
-          <CashSessionButton cash={cash} />
-          <button
-            type="button"
-            onClick={load}
-            className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            aria-label="Refresh"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-          </button>
-        </div>
+        {showActionBar ? (
+          <>
+            <CashStaleBanner cash={cash} />
+            {cash.sessionEnabled ? (
+              <div className="flex items-center gap-2 px-3 py-2 md:px-5">
+                <CashSessionButton cash={cash} />
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
@@ -690,7 +779,6 @@ export default function KasirPage() {
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
               onClearCustomer={clearCustomer}
-              rewardEnabled={rewardEnabled}
               promoCode={promoCode}
               promoDiscount={promoDiscount}
               rewardApplied={rewardApplied}
@@ -700,6 +788,12 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
+              loyalty={loyalty}
+              pointsApplied={pointsApplied}
+              pointsUsed={pointsUsed}
+              pointsDiscount={pointsDiscount}
+              onApplyPoints={applyPoints}
+              onRemovePoints={removePoints}
               book={labels.book}
             />
           </div>
@@ -758,7 +852,6 @@ export default function KasirPage() {
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
               onClearCustomer={clearCustomer}
-              rewardEnabled={rewardEnabled}
               promoCode={promoCode}
               promoDiscount={promoDiscount}
               rewardApplied={rewardApplied}
@@ -768,6 +861,12 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
+              loyalty={loyalty}
+              pointsApplied={pointsApplied}
+              pointsUsed={pointsUsed}
+              pointsDiscount={pointsDiscount}
+              onApplyPoints={applyPoints}
+              onRemovePoints={removePoints}
               book={labels.book}
               hideHeader
             />
@@ -1005,7 +1104,6 @@ function CartBody({
   customer,
   onOpenCustomer,
   onClearCustomer,
-  rewardEnabled,
   promoCode,
   promoDiscount,
   rewardApplied,
@@ -1015,6 +1113,12 @@ function CartBody({
   onRemovePromo,
   onApplyReward,
   onRemoveReward,
+  loyalty,
+  pointsApplied,
+  pointsUsed,
+  pointsDiscount,
+  onApplyPoints,
+  onRemovePoints,
   book,
   hideHeader,
 }: {
@@ -1033,7 +1137,6 @@ function CartBody({
   customer: CartCustomer | null;
   onOpenCustomer: () => void;
   onClearCustomer: () => void;
-  rewardEnabled: boolean;
   promoCode: string | null;
   promoDiscount: number;
   rewardApplied: boolean;
@@ -1043,6 +1146,15 @@ function CartBody({
   onRemovePromo: () => void;
   onApplyReward: () => void;
   onRemoveReward: () => void;
+  loyalty: {
+    available: boolean; balance: number; rp_per_point: number;
+    reward_available?: boolean; reward_value?: number; reward_label?: string;
+  } | null;
+  pointsApplied: boolean;
+  pointsUsed: number;
+  pointsDiscount: number;
+  onApplyPoints: () => void;
+  onRemovePoints: () => void;
   book: string;
   hideHeader?: boolean;
 }) {
@@ -1181,35 +1293,42 @@ function CartBody({
               )
             ) : null}
 
-            {/* Reward member — hanya bila fitur aktif, pelanggan terpasang, promo tak aktif. */}
-            {rewardEnabled && customer && !promoCode ? (
-              rewardApplied ? (
+            {/* Loyalti — TYPE-AWARE sesuai program tenant: poin → Tukar poin;
+                stempel (kartu penuh) → Tebus hadiah; selain itu → tak ada. */}
+            {customer && !promoCode ? (
+              pointsApplied ? (
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                  <Gift className="h-4 w-4 shrink-0 text-emerald-500" />
+                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
                   <span className="min-w-0 flex-1 truncate font-semibold text-emerald-700 dark:text-emerald-300">
-                    Reward member aktif
+                    Tukar {pointsUsed} poin
                   </span>
-                  <button
-                    type="button"
-                    onClick={onRemoveReward}
-                    disabled={promoBusy}
-                    className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50"
-                  >
+                  <button type="button" onClick={onRemovePoints} disabled={promoBusy} className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50">
                     Lepas
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onApplyReward}
-                  disabled={promoBusy}
-                  className="flex w-full items-center gap-2 rounded-xl border border-emerald-200 px-3 py-2 text-left text-sm text-emerald-700 disabled:opacity-50 dark:border-emerald-500/30 dark:text-emerald-300"
-                >
-                  <Gift className="h-4 w-4 shrink-0 text-emerald-500" />
-                  <span className="min-w-0 flex-1 truncate font-semibold">Pakai reward member</span>
+              ) : rewardApplied ? (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <Gift className="h-4 w-4 shrink-0 text-amber-500" />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-amber-700 dark:text-amber-300">
+                    Hadiah stempel{loyalty?.reward_label ? ` · ${loyalty.reward_label}` : ""}
+                  </span>
+                  <button type="button" onClick={onRemoveReward} disabled={promoBusy} className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50">
+                    Lepas
+                  </button>
+                </div>
+              ) : loyalty?.available ? (
+                <button type="button" onClick={onApplyPoints} disabled={promoBusy} className="flex w-full items-center gap-2 rounded-xl border border-emerald-200 px-3 py-2 text-left text-sm text-emerald-700 disabled:opacity-50 dark:border-emerald-500/30 dark:text-emerald-300">
+                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">Tukar poin · saldo {Math.floor(loyalty.balance).toLocaleString("id-ID")}</span>
                   {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0 text-emerald-300" />}
                 </button>
-              )
+              ) : loyalty?.reward_available ? (
+                <button type="button" onClick={onApplyReward} disabled={promoBusy} className="flex w-full items-center gap-2 rounded-xl border border-amber-200 px-3 py-2 text-left text-sm text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300">
+                  <Gift className="h-4 w-4 shrink-0 text-amber-500" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">Tebus hadiah{loyalty.reward_label ? ` · ${loyalty.reward_label}` : ""} · −Rp{formatIDR(loyalty.reward_value ?? 0)}</span>
+                  {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0 text-amber-300" />}
+                </button>
+              ) : null
             ) : null}
           </div>
         ) : null}
@@ -1220,9 +1339,15 @@ function CartBody({
           </div>
         ) : null}
         {rewardDiscount > 0 ? (
-          <div className="mb-2 flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-            <span className="truncate">Reward member</span>
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <span className="truncate">Hadiah stempel</span>
             <span className="tabular-nums">−{formatIDR(rewardDiscount)}</span>
+          </div>
+        ) : null}
+        {pointsDiscount > 0 ? (
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="truncate">Tukar {pointsUsed} poin</span>
+            <span className="tabular-nums">−{formatIDR(pointsDiscount)}</span>
           </div>
         ) : null}
         {ruleActive ? (
@@ -1262,7 +1387,6 @@ function CartBody({
             {saving ? "Memproses…" : `Bayar ${total > 0 ? formatIDR(total) : ""}`}
           </button>
         </div>
-        <p className="mt-2 text-center text-[11px] text-slate-400">Masuk {book} — terpisah dari booking.</p>
       </div>
     </>
   );

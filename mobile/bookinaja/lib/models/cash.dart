@@ -328,14 +328,16 @@ class CashMovement {
   final String kind;
   final int amount;
   final String reason;
+  final String createdByName; // nama staf pencatat (buka laci manual: siapa)
   final DateTime? createdAt;
-  const CashMovement({required this.id, required this.kind, this.amount = 0, this.reason = '', this.createdAt});
+  const CashMovement({required this.id, required this.kind, this.amount = 0, this.reason = '', this.createdByName = '', this.createdAt});
 
   factory CashMovement.fromJson(Map<String, dynamic> j) => CashMovement(
         id: '${j['id'] ?? ''}',
         kind: '${j['kind'] ?? ''}',
         amount: _int(j['amount']),
         reason: '${j['reason'] ?? ''}',
+        createdByName: '${j['created_by_name'] ?? ''}',
         createdAt: _date(j['created_at']),
       );
 }

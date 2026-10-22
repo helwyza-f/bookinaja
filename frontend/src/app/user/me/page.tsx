@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Search } from "lucide-react";
+import { ArrowRight, CalendarDays, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
@@ -69,6 +69,16 @@ const FILTER_ALL = "Semua";
 const DISCOVER_CACHE_KEY = "customer-discover-feed";
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
 
+type LoyaltyStripCard = {
+  kind: string;
+  tenant_id: string;
+  tenant_name: string;
+  primary: { value: string; label: string };
+  progress?: { current: number; target: number };
+  reward_ready: boolean;
+  rp_per_point?: number;
+};
+
 export default function UserDashboardPage() {
   const router = useRouter();
   const cachedSummary = peekCustomerPortalCache<CustomerDashboard>("customer-summary");
@@ -79,6 +89,7 @@ export default function UserDashboardPage() {
   const [summaryUnavailable, setSummaryUnavailable] = useState(false);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(FILTER_ALL);
+  const [loyaltyCards, setLoyaltyCards] = useState<LoyaltyStripCard[]>([]);
   const seenImpressionsRef = useRef<Set<string>>(new Set());
   const lastBackgroundRefreshRef = useRef(0);
 
@@ -131,6 +142,22 @@ export default function UserDashboardPage() {
       void loadDiscoverFeed("initial");
     }
   }, [cachedDiscoverFeed, load, loadDiscoverFeed]);
+
+  // Strip Kartu Loyalti (mirror seksi loyalti feed mobile).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await api.get("/user/me/loyalty/cards");
+        if (alive) setLoyaltyCards(res.data?.items || []);
+      } catch {
+        if (alive) setLoyaltyCards([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useRealtime({
     enabled: Boolean(data?.customer_id || data?.customer?.id),
@@ -242,7 +269,7 @@ export default function UserDashboardPage() {
           </h1>
         </div>
         <Link
-          href="/user/me/settings"
+          href="/user/me/profile"
           aria-label="Profil"
           className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white"
         >
@@ -275,6 +302,66 @@ export default function UserDashboardPage() {
         activeCategory={activeCategory}
         onChange={setActiveCategory}
       />
+
+
+      {/* Strip Kartu Loyalti */}
+      {loyaltyCards.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-slate-950 dark:text-white">
+              <Sparkles className="h-4 w-4 text-amber-500" />
+              Kartu Loyalti
+            </h3>
+            <Link href="/user/me/loyalty" className="text-sm font-semibold text-blue-600 dark:text-blue-300">
+              Lihat semua
+            </Link>
+          </div>
+          {(() => {
+            // Pola compact (mirror mobile): satu kartu ringkas teratas + "+N kartu
+            // lain". Gradient penuh disimpan utk halaman detail kartu.
+            const c = loyaltyCards[0];
+            const more = loyaltyCards.length - 1;
+            const isPoints = c.kind === "points";
+            const balance = Number(c.primary?.value) || 0;
+            const valueRp = isPoints ? balance * (c.rp_per_point ?? 0) : 0;
+            const target = Math.max(1, Math.round(c.progress?.target ?? 1));
+            const current = Math.min(target, Math.round(c.progress?.current ?? 0));
+            const sub = c.reward_ready
+              ? "Hadiah siap ditukar 🎁"
+              : isPoints
+                ? valueRp > 0
+                  ? `≈ Rp${valueRp.toLocaleString("id-ID")} buat diskon`
+                  : "Belanja untuk kumpulkan poin"
+                : current >= target
+                  ? "Siap ditukar! 🎉"
+                  : `${target - current} lagi gratis`;
+            return (
+              <Link
+                href={`/user/me/loyalty/${c.tenant_id}`}
+                className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                  <Sparkles className="h-[18px] w-[18px]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{c.tenant_name}</span>
+                    <span className="ml-auto shrink-0 text-sm font-bold text-slate-700 dark:text-slate-200">
+                      {isPoints ? `${balance.toLocaleString("id-ID")} poin` : `${current}/${target}`}
+                    </span>
+                  </div>
+                  <div className="truncate text-xs font-semibold text-amber-600 dark:text-amber-300">{sub}</div>
+                </div>
+                {more > 0 ? (
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                    +{more} lain
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })()}
+        </section>
+      )}
 
       {/* Banner aktivitas: sesi booking aktif (mirror banner aktivitas mobile) */}
       <section className="space-y-3">
@@ -398,6 +485,7 @@ export default function UserDashboardPage() {
             tenant={tenant}
             href={getDiscoverHref(tenant)}
             priority={index < 2}
+            showFavorite
             onVisible={() => markImpression(tenant, "home-grid", "compact", index)}
             onClick={() =>
               trackDiscoveryEvent({

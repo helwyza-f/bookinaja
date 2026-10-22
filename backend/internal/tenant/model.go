@@ -533,6 +533,35 @@ type TenantIdentity struct {
 	Timezone         string    `db:"timezone" json:"timezone"`
 }
 
+// WeeklyHour — jam operasional satu hari (weekday 0=Minggu .. 6=Sabtu).
+// OpenTime/CloseTime "HH:MM" (kosong bila tutup/24 jam).
+type WeeklyHour struct {
+	Weekday   int    `db:"weekday" json:"weekday"`
+	IsClosed  bool   `db:"is_closed" json:"is_closed"`
+	Is24h     bool   `db:"is_24h" json:"is_24h"`
+	OpenTime  string `db:"open_time" json:"open_time"`
+	CloseTime string `db:"close_time" json:"close_time"`
+}
+
+// DateOverride — pengecualian jam untuk satu tanggal (libur/event). OnDate "YYYY-MM-DD".
+type DateOverride struct {
+	OnDate    string `db:"on_date" json:"on_date"`
+	IsClosed  bool   `db:"is_closed" json:"is_closed"`
+	Is24h     bool   `db:"is_24h" json:"is_24h"`
+	OpenTime  string `db:"open_time" json:"open_time"`
+	CloseTime string `db:"close_time" json:"close_time"`
+	Note      string `db:"note" json:"note"`
+}
+
+// OperatingHoursPayload — gabungan jadwal mingguan + pengecualian tanggal mendatang.
+// PerDayEnabled=false → tenant memakai jam tetap global; Weekly saat itu hanya
+// pratinjau turunan dari jam global (belum tersimpan).
+type OperatingHoursPayload struct {
+	PerDayEnabled bool           `json:"per_day_enabled"`
+	Weekly        []WeeklyHour   `json:"weekly"`
+	Overrides     []DateOverride `json:"overrides"`
+}
+
 type TenantDiscoveryProfileSettings struct {
 	DiscoveryHeadline    string         `db:"discovery_headline" json:"discovery_headline"`
 	DiscoverySubheadline string         `db:"discovery_subheadline" json:"discovery_subheadline"`

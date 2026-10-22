@@ -25,6 +25,10 @@ class BookingPreview {
   final int baseSubtotal;
   final int ruleDiscount;
   final List<AppliedPricingRule> appliedRules;
+  // Promo BOGO (beli 1 gratis 1): lapangan ini gratis karena melengkapi pasangan
+  // di jam sama milik customer yang sama.
+  final bool bogoFree;
+  final String bogoPromoName;
 
   const BookingPreview({
     this.grandTotal = 0,
@@ -38,6 +42,8 @@ class BookingPreview {
     this.baseSubtotal = 0,
     this.ruleDiscount = 0,
     this.appliedRules = const [],
+    this.bogoFree = false,
+    this.bogoPromoName = '',
   });
 
   /// Perlu bayar DP di muka (bukan lunas & bukan bayar-di-tempat)?
@@ -60,6 +66,8 @@ class BookingPreview {
         baseSubtotal: _money(j['base_subtotal']),
         ruleDiscount: _money(j['pricing_rule_discount']),
         appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
+        bogoFree: j['bogo_free'] == true,
+        bogoPromoName: '${j['bogo_promo_name'] ?? ''}',
       );
 }
 
@@ -82,7 +90,17 @@ class CustomerReservationRepository {
   static List _asList(dynamic v) => v is List ? v : const [];
 
   /// GET /guest/availability/:resource_id?date=YYYY-MM-DD → busy slots.
-  Future<({List<BusySlot> busy, int intervalMin})> availability(String resourceId, DateTime date) async {
+  Future<
+    ({
+      List<BusySlot> busy,
+      int intervalMin,
+      String openTime,
+      String closeTime,
+      bool is24h,
+      bool isClosed,
+    })
+  >
+  availability(String resourceId, DateTime date) async {
     final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final res = await _api.get('/guest/availability/$resourceId?date=$d');
     final map = res is Map ? res : const {};
@@ -90,7 +108,20 @@ class CustomerReservationRepository {
     final busy = slots.whereType<Map>().map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e))).toList();
     // 0 = Auto (step ikut durasi paket di sisi engine); jangan dikoersi ke 30.
     final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 0;
-    return (busy: busy, intervalMin: interval < 0 ? 0 : interval);
+    // Window operasional per-tanggal (jadwal per-hari + hari libur). Kosong =
+    // fallback ke jam global tenant di sisi controller.
+    final openTime = (map['open_time'] is String) ? map['open_time'] as String : '';
+    final closeTime = (map['close_time'] is String) ? map['close_time'] as String : '';
+    final is24h = map['is_24h'] == true;
+    final isClosed = map['is_closed'] == true;
+    return (
+      busy: busy,
+      intervalMin: interval < 0 ? 0 : interval,
+      openTime: openTime,
+      closeTime: closeTime,
+      is24h: is24h,
+      isClosed: isClosed,
+    );
   }
 
   /// POST /public/promos/preview — validasi kode promo untuk booking.
@@ -144,6 +175,24 @@ class CustomerReservationRepository {
     }).toList();
   }
 
+  /// GET /public/bogo-promos?tenant_id= — label promo BOGO aktif tenant (badge).
+  /// Best-effort; kembalikan kosong bila gagal.
+  Future<List<String>> activeBogoLabels(String tenantId) async {
+    try {
+      final res = await _api.get('/public/bogo-promos?tenant_id=$tenantId');
+      final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+      return items.whereType<Map>().map((e) {
+        final b = (e['buy_qty'] as num?)?.toInt() ?? 1;
+        final g = (e['get_qty'] as num?)?.toInt() ?? 1;
+        return (b == 1 && g == 1)
+            ? 'Beli 1 gratis 1 di jam sama'
+            : 'Beli $b gratis $g di jam sama';
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// POST /public/bookings/preview — total + DP server-authoritative untuk
   /// pilihan saat ini (tanpa membuat booking).
   Future<BookingPreview> preview({
@@ -152,6 +201,9 @@ class CustomerReservationRepository {
     required DateTime startLocal,
     required int durationUnits,
     String promoCode = '',
+    String customerPhone = '',
+    int loyaltyPoints = 0,
+    bool loyaltyReward = false,
   }) async {
     final res = await _api.post('/public/bookings/preview', body: {
       'resource_id': resourceId,
@@ -159,8 +211,44 @@ class CustomerReservationRepository {
       'start_time': _isoWallClock(startLocal),
       'duration': durationUnits,
       'promo_code': promoCode,
+      if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+      if (loyaltyReward) 'loyalty_reward': true,
+      // Nomor HP customer login → resolve harga member & pasangan BOGO di preview.
+      if (customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
     });
     return BookingPreview.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// Saldo poin customer login di tenant (untuk tukar poin saat booking, Fase 1b).
+  /// available=false bila belum login / program bukan poin / belum ada saldo.
+  Future<({bool available, int balance, int rpPerPoint, int minRedeemPoints, bool rewardReady, int rewardValue, String rewardLabel})> pointsAtTenant(
+      String tenantId) async {
+    const empty = (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0, rewardReady: false, rewardValue: 0, rewardLabel: '');
+    try {
+      final res = await _api.get(
+          '/user/me/loyalty/card?tenant_id=${Uri.encodeQueryComponent(tenantId)}');
+      if (res is! Map) return empty;
+      final kind = '${res['kind'] ?? ''}';
+      final bal = (res['points_balance'] as num?)?.round() ?? 0;
+      final rpp = (res['rp_per_point'] as num?)?.round() ?? 0;
+      final min = (res['min_redeem_points'] as num?)?.round() ?? 0;
+      // available hanya bila saldo sudah memenuhi ambang tukar minimum (0 = bebas).
+      final meetsMin = min > 0 ? bal >= min : bal > 0;
+      // Hadiah stempel siap ditebus bila kartu penuh & nilai hadiah diset.
+      final rv = (res['reward_value'] as num?)?.round() ?? 0;
+      final rewardReady = kind == 'stamp' && res['reward_ready'] == true && rv > 0;
+      return (
+        available: kind == 'points' && rpp > 0 && meetsMin,
+        balance: bal,
+        rpPerPoint: rpp,
+        minRedeemPoints: min,
+        rewardReady: rewardReady,
+        rewardValue: rv,
+        rewardLabel: '${res['reward_label'] ?? 'Hadiah'}',
+      );
+    } catch (_) {
+      return empty;
+    }
   }
 
   /// POST `/public/bookings?slug=<tenantSlug>` — buat booking. Tenant di-resolve
@@ -174,6 +262,8 @@ class CustomerReservationRepository {
     required DateTime startLocal,
     required int durationUnits,
     String promoCode = '',
+    int loyaltyPoints = 0,
+    bool loyaltyReward = false,
   }) async {
     final res = await _api.post('/public/bookings?slug=${Uri.encodeQueryComponent(tenantSlug)}', body: {
       'resource_id': resourceId,
@@ -184,6 +274,8 @@ class CustomerReservationRepository {
       'duration': durationUnits,
       'booking_mode': 'scheduled',
       'promo_code': promoCode,
+      if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+      if (loyaltyReward) 'loyalty_reward': true,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};

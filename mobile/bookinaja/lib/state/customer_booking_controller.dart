@@ -30,15 +30,24 @@ class CustomerBookingController extends ChangeNotifier {
     // ganti paket lewat pemilih di atas. (Dulu hanya auto-pilih saat 1 paket →
     // booking dari peek jadi kosong ketika paket >1.)
     if (packages.isNotEmpty) pkg = packages.first;
+    unawaited(_loadPoints());
   }
   final CustomerReservationRepository _repo;
   final TenantProfile tenant;
   final TenantResource resource;
 
+  // Nomor HP customer login (bila ada) → dikirim ke preview agar harga member &
+  // pasangan BOGO ter-resolve sebelum konfirmasi. Diisi dari layar.
+  String customerPhone = '';
+
   List<TenantPackage> get packages => resource.bookablePackages;
 
   int _openMin = 8 * 60;
   int _closeMin = 22 * 60;
+  // Tenant tutup pada tanggal terpilih (hari libur / weekday tutup). Diisi dari
+  // endpoint availability per-tanggal; bila true → tak ada slot.
+  bool _dayClosed = false;
+  bool get isClosedDay => _dayClosed;
 
   TenantPackage? pkg;
   DateTime date = DateTime.now();
@@ -57,6 +66,81 @@ class CustomerBookingController extends ChangeNotifier {
   bool checkingPromo = false;
   String promoCodeApplied = '';
 
+  // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil sekali saat init
+  // (hanya customer login + program tipe poin). Diskon dihitung client utk tampilan;
+  // server membatasi otentik saat create.
+  bool pointsAvailable = false;
+  int pointsBalance = 0;
+  int rpPerPoint = 0;
+  int minRedeemPoints = 0; // ambang minimal poin per penukaran (0 = bebas)
+  int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
+  bool get hasPoints => pointsToRedeem > 0;
+
+  // Tebus hadiah stempel (kartu penuh → diskon ber-cap reward_value). XOR promo/poin.
+  bool rewardReady = false; // kartu stempel penuh & nilai hadiah diset
+  int rewardValue = 0; // nilai diskon hadiah (cap)
+  String rewardLabel = '';
+  bool useReward = false; // customer memilih tebus hadiah
+  bool get hasReward => useReward && rewardReady;
+
+  /// Diskon rupiah dari tebus hadiah = min(nilai hadiah, subtotal efektif).
+  int get rewardDiscount {
+    if (!hasReward || rewardValue <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    return rewardValue < sub ? rewardValue : sub;
+  }
+
+  /// Potongan hadiah untuk preview (tak bergantung useReward) agar tombol
+  /// "tebus" menampilkan nilai nyata = min(nilai hadiah, subtotal).
+  int get rewardDiscountPreview {
+    if (!rewardReady || rewardValue <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    return rewardValue < sub ? rewardValue : sub;
+  }
+
+  /// true bila hadiah menutup penuh tagihan — untuk copy "sesi ini gratis"
+  /// vs "potongan RpX". Tak bergantung useReward agar tombol pun akurat.
+  bool get rewardFullyFree {
+    final sub = preview?.grandTotal ?? total;
+    return rewardReady && rewardValue > 0 && sub > 0 && rewardValue >= sub;
+  }
+
+  /// Pilih/lepas tebus hadiah (XOR poin+promo).
+  void setUseReward(bool v) {
+    useReward = v && rewardReady;
+    if (useReward) {
+      pointsToRedeem = 0;
+      promo = null;
+      promoCodeApplied = '';
+    }
+    notifyListeners();
+    _schedulePreview();
+  }
+
+  /// Ambang efektif: minimal poin yang valid ditukar sekali (>=1).
+  int get effectiveMinRedeem => minRedeemPoints > 0 ? minRedeemPoints : 1;
+
+  /// Benar bila tukar poin benar-benar bisa dipakai di booking ini — saldo &
+  /// tagihan sama-sama memenuhi ambang minimum. Jadi gate tampilnya seksi tukar.
+  bool get canRedeemPoints => pointsAvailable && maxRedeemablePoints >= effectiveMinRedeem;
+
+  /// Diskon rupiah dari tukar poin = poin × nilai tukar. `pointsToRedeem` sudah
+  /// di-clamp ke saldo & subtotal saat dipilih (setPointsToRedeem), jadi nilai ini
+  /// selalu valid & tersedia seketika (tak menunggu preview server yg debounce).
+  int get pointsDiscount {
+    if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
+    return pointsToRedeem * rpPerPoint;
+  }
+
+  /// Poin maksimum yang berguna (dibatasi saldo & subtotal / nilai tukar). Hanya
+  /// dihitung saat belum terpasang → preview masih subtotal penuh (pra-poin).
+  int get maxRedeemablePoints {
+    if (!pointsAvailable || rpPerPoint <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    final byBill = sub ~/ rpPerPoint;
+    return pointsBalance < byBill ? pointsBalance : byBill;
+  }
+
   bool submitting = false;
   String? submitError;
   Object? submitException;
@@ -69,13 +153,24 @@ class CustomerBookingController extends ChangeNotifier {
   bool previewFailed = false;
   bool pricingRuleSeen = false;
 
-  /// Total yang ditampilkan: pakai server bila tersedia, else estimasi client.
-  int get displayTotal => preview?.grandTotal ?? grandTotal;
+  /// Total yang ditampilkan: pakai server bila tersedia (sudah net promo+poin),
+  /// else estimasi client dikurangi diskon poin.
+  int get displayTotal {
+    if (preview != null) return preview!.grandTotal;
+    final t = grandTotal - pointsDiscount;
+    return t < 0 ? 0 : t;
+  }
 
   /// Nominal yang dibayar sekarang (DP bila ada, else total). Null sebelum preview.
   int? get amountDueNow => preview?.amountDueNow;
 
   bool get hasDeposit => preview?.hasDeposit ?? false;
+
+  /// Mode pembayaran dari preview: none (bayar nanti) | partial (DP) | full.
+  String get paymentMode => preview?.paymentMode.toLowerCase() ?? '';
+
+  /// Perlu bayar di muka sekarang (DP/lunas)? Mode "none" = bayar di tempat.
+  bool get payNow => paymentMode == 'partial' || paymentMode == 'full';
 
   // Paket customer di sini semuanya berbasis jam/sesi (interday belum didukung
   // di alur mobile — resource interday tetap bisa dibooking lewat web).
@@ -157,7 +252,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   /// Slot mulai (per 1 unit) + status. Dihitung lewat slot-engine bersama.
   List<DaySlot> get slots {
-    if (pkg == null) return const [];
+    if (pkg == null || _dayClosed) return const [];
     return buildDaySlots(
       openMin: _openMin,
       closeMin: _closeMin,
@@ -263,6 +358,9 @@ class CustomerBookingController extends ChangeNotifier {
         startLocal: _startLocal(),
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
+        customerPhone: customerPhone,
+        loyaltyPoints: hasPoints ? pointsToRedeem : 0,
+        loyaltyReward: hasReward,
       );
       if (version == _previewVersion) {
         preview = res;
@@ -283,6 +381,18 @@ class CustomerBookingController extends ChangeNotifier {
       final res = await _repo.availability(resource.id, date);
       _busy = res.busy;
       _slotIntervalMin = res.intervalMin;
+      _dayClosed = res.isClosed;
+      // Window per-tanggal dari server (jadwal per-hari + hari libur). Bila
+      // server tak mengirim (klien/endpoint lama), pertahankan window global.
+      if (res.openTime.isNotEmpty || res.closeTime.isNotEmpty || res.is24h) {
+        final window = operatingWindow(
+          res.openTime,
+          res.closeTime,
+          is24h: res.is24h,
+        );
+        _openMin = window.open;
+        _closeMin = window.close;
+      }
     } catch (_) {
       _busy = const [];
     }
@@ -327,6 +437,7 @@ class CustomerBookingController extends ChangeNotifier {
       );
       promo = res;
       promoCodeApplied = res.valid ? trimmed.toUpperCase() : '';
+      if (res.valid) pointsToRedeem = 0; // promo XOR poin
     } catch (_) {
       promo = (
         valid: false,
@@ -345,6 +456,49 @@ class CustomerBookingController extends ChangeNotifier {
   void _resetPromo() {
     promo = null;
     promoCodeApplied = '';
+    pointsToRedeem = 0; // subtotal berubah → tukar poin di-reset (clamp bisa basi)
+    useReward = false; // subtotal berubah → tebus hadiah di-reset
+  }
+
+  /// Ambil saldo poin customer di tenant ini (sekali saat init). No-op bila
+  /// belum login / program bukan poin.
+  Future<void> _loadPoints() async {
+    try {
+      final info = await _repo.pointsAtTenant(tenant.id);
+      pointsAvailable = info.available;
+      pointsBalance = info.balance;
+      rpPerPoint = info.rpPerPoint;
+      minRedeemPoints = info.minRedeemPoints;
+      rewardReady = info.rewardReady;
+      rewardValue = info.rewardValue;
+      rewardLabel = info.rewardLabel;
+      notifyListeners();
+    } catch (_) {
+      // abaikan — opsi tukar poin tak muncul
+    }
+  }
+
+  /// Pilih jumlah poin yang ditukar (clamp ke maksimum berguna). Poin XOR promo.
+  void setPointsToRedeem(int points) {
+    final max = maxRedeemablePoints;
+    var p = points;
+    if (p < 0) p = 0;
+    if (p > max) p = max;
+    // Di bawah ambang minimum tidak sah → anggap tak menukar (0).
+    if (p > 0 && p < effectiveMinRedeem) p = 0;
+    pointsToRedeem = p;
+    if (p > 0) {
+      promo = null; // poin XOR promo
+      promoCodeApplied = '';
+    }
+    notifyListeners();
+    _schedulePreview(); // DP + total ikut net poin (server-authoritative)
+  }
+
+  void clearPoints() {
+    pointsToRedeem = 0;
+    notifyListeners();
+    _schedulePreview();
   }
 
   /// Buat booking. Kembalikan hasil (id) atau null bila gagal.
@@ -367,6 +521,8 @@ class CustomerBookingController extends ChangeNotifier {
         startLocal: _startLocal(),
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
+        loyaltyPoints: hasPoints ? pointsToRedeem : 0,
+        loyaltyReward: hasReward,
       );
       submitting = false;
       notifyListeners();

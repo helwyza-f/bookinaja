@@ -45,7 +45,10 @@ type Movement struct {
 	BookingID *uuid.UUID `db:"booking_id" json:"booking_id,omitempty"`
 	Reason    string     `db:"reason" json:"reason"`
 	CreatedBy uuid.UUID  `db:"created_by" json:"created_by"`
-	CreatedAt time.Time  `db:"created_at" json:"created_at"`
+	// Nama staf yang mencatat mutasi (dari users.name via created_by). Kosong
+	// untuk baris 'sale' sintesis. Dipakai riwayat "buka laci manual" (jam+siapa).
+	CreatedByName string    `db:"created_by_name" json:"created_by_name,omitempty"`
+	CreatedAt     time.Time `db:"created_at" json:"created_at"`
 }
 
 // DailyReport = ringkasan penjualan satu business-day (tak bergantung sesi kas).

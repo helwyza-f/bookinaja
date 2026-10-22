@@ -39,7 +39,6 @@ import {
   Trash2,
   ShieldCheck,
   UserCog,
-  RotateCcw,
   Mail,
   UserRound,
   LockKeyhole,
@@ -377,10 +376,6 @@ export default function StaffSettingsPage() {
                 Daftar Pegawai
               </h2>
             </div>
-            <Button variant="outline" size="sm" onClick={loadData} className="gap-2">
-              <RotateCcw className="h-4 w-4" />
-              Refresh
-            </Button>
           </div>
 
           <div className="hidden overflow-hidden rounded-lg border border-slate-200 dark:border-white/5 md:block">

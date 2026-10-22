@@ -6,6 +6,7 @@ import { Clock, Palette, UtensilsCrossed, ArrowUpRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SectionShell } from "./section-shell";
+import { WeeklyHoursEditor } from "./weekly-hours-editor";
 import type { SectionProps } from "./types";
 
 export function OperationsSection({ profile, saving, onSave }: SectionProps) {
@@ -35,6 +36,7 @@ export function OperationsSection({ profile, saving, onSave }: SectionProps) {
   };
 
   return (
+    <div className="space-y-5">
     <SectionShell
       title="Jam Operasional & Brand"
       description="Atur jam operasional, timezone, dan warna utama tenant."
@@ -111,6 +113,17 @@ export function OperationsSection({ profile, saving, onSave }: SectionProps) {
         </span>
       </Link>
     </SectionShell>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/[0.02]">
+        <div className="mb-4">
+          <p className="text-base font-semibold text-slate-950 dark:text-white">Jadwal per hari & hari libur</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Jam berbeda tiap hari dan penutupan tanggal tertentu. Menggantikan jam tunggal di atas untuk perhitungan slot booking.
+          </p>
+        </div>
+        <WeeklyHoursEditor />
+      </div>
+    </div>
   );
 }
 

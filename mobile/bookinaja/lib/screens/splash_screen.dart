@@ -26,7 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
   static const Color _taglineInk = Color(0xFF8A93A8); // design-ok: abu lembut one-off utk tagline splash
 
   // --- Geometri (semua dari analisis piksel aset resmi 1254²) ---
-  static const double _markW = 313; // == 313dp native → B identik, tak melompat saat handoff.
+  static const double _markW = 244; // 78% dari 313 — B & native dikecilkan proporsional (handoff tetap mulus, tak melompat).
   static const double _scale = _markW / 1254; // 0.2496 logical-px per canvas-px
   // Glyph B pada icon_logo_white_final: rows 301–960 (tinggi 660, center = tengah kanvas).
   static const double _bBottomFromCenter = (960 - 627) * _scale; // tepi bawah B, relatif center layar (+83)

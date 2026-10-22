@@ -63,6 +63,18 @@ type Booking struct {
 	BaseSubtotal        float64 `db:"base_subtotal" json:"base_subtotal"`
 	PricingRuleDiscount float64 `db:"pricing_rule_discount" json:"pricing_rule_discount"`
 	PricingRuleSnapshot JSONB   `db:"pricing_rule_snapshot" json:"pricing_rule_snapshot"`
+	// Tukar poin loyalti (kolom baru migrasi 000145; wajib dipetakan krn SELECT *).
+	// LoyaltyPointsUsed = poin ditukar jadi diskon (di DiscountAmount, XOR promo);
+	// LoyaltyPointsRedeemedAt = penanda ledger negatif sudah ditulis saat completed+lunas.
+	LoyaltyPointsUsed       int        `db:"loyalty_points_used" json:"loyalty_points_used"`
+	LoyaltyPointsRedeemedAt *time.Time `db:"loyalty_points_redeemed_at" json:"loyalty_points_redeemed_at,omitempty"`
+	// Tebus hadiah stempel saat booking (kolom baru migrasi 000147; wajib dipetakan
+	// krn SELECT *). LoyaltyRewardValue = nilai diskon hadiah (di DiscountAmount,
+	// XOR promo/poin); LoyaltyRewardCardID = kartu sumber; LoyaltyRewardRedeemedAt =
+	// penanda stempel sudah dipotong (ledger redeem_reward) saat completed+lunas.
+	LoyaltyRewardValue      int        `db:"loyalty_reward_value" json:"loyalty_reward_value"`
+	LoyaltyRewardCardID     *uuid.UUID `db:"loyalty_reward_card_id" json:"loyalty_reward_card_id,omitempty"`
+	LoyaltyRewardRedeemedAt *time.Time `db:"loyalty_reward_redeemed_at" json:"loyalty_reward_redeemed_at,omitempty"`
 }
 
 type BookingOption struct {
@@ -81,18 +93,23 @@ type CreateBookingReq struct {
 	StartTime     string   `json:"start_time" binding:"required"`
 	Duration      int      `json:"duration" binding:"required,min=1"`
 	PromoCode     string   `json:"promo_code"`
-	Status        string   `json:"status"` // Tambahkan ini: opsional (pending, active, confirmed)
+	LoyaltyPoints int      `json:"loyalty_points"` // tukar poin → diskon (XOR promo, Fase 1b)
+	LoyaltyReward bool     `json:"loyalty_reward"` // tebus hadiah stempel (XOR promo/poin) saat kartu penuh
+	Status        string   `json:"status"`         // Tambahkan ini: opsional (pending, active, confirmed)
 	BookingMode   string   `json:"booking_mode"`
 }
 
 // PreviewBookingReq — permintaan hitung harga+DP tanpa membuat booking.
 // Dipakai app customer untuk menampilkan "bayar sekarang (DP)" sebelum commit.
 type PreviewBookingReq struct {
-	ResourceID string   `json:"resource_id" binding:"required"`
-	ItemIDs    []string `json:"item_ids"`
-	StartTime  string   `json:"start_time"`
-	Duration   int      `json:"duration" binding:"required,min=1"`
-	PromoCode  string   `json:"promo_code"`
+	ResourceID    string   `json:"resource_id" binding:"required"`
+	ItemIDs       []string `json:"item_ids"`
+	StartTime     string   `json:"start_time"`
+	Duration      int      `json:"duration" binding:"required,min=1"`
+	PromoCode     string   `json:"promo_code"`
+	LoyaltyPoints int      `json:"loyalty_points"` // opsional: pratinjau diskon tukar poin (XOR promo)
+	LoyaltyReward bool     `json:"loyalty_reward"` // opsional: pratinjau diskon tebus hadiah stempel (XOR promo/poin)
+	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
 }
 
 // BookingPreviewResult — hasil hitung server-authoritative untuk satu pilihan.
@@ -111,6 +128,10 @@ type BookingPreviewResult struct {
 	BaseSubtotal        float64           `json:"base_subtotal"`
 	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
 	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). BogoFree = lapangan ini gratis
+	// karena melengkapi pasangan di slot sama; BogoPromoName = nama promo pemicu.
+	BogoFree      bool   `json:"bogo_free"`
+	BogoPromoName string `json:"bogo_promo_name,omitempty"`
 }
 
 type OrderItem struct {

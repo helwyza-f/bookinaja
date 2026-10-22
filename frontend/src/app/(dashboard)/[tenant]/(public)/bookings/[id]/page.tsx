@@ -175,6 +175,14 @@ export default function ResourceBookingDetail() {
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Tukar poin loyalti (Fase 1b). Hanya untuk customer login (ambil saldo sendiri
+  // via /user/me/loyalty/card — hindari bocor saldo lewat nomor HP). Poin XOR promo.
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [pointsInput, setPointsInput] = useState("");
+  // Tebus hadiah stempel: kartu penuh → diskon ber-cap reward_value (XOR promo/poin).
+  const [rewardInfo, setRewardInfo] = useState<{ value: number; label: string } | null>(null);
+  const [useReward, setUseReward] = useState(false);
 
   // UI States
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -187,6 +195,52 @@ export default function ResourceBookingDetail() {
   const userTouchedPhoneRef = useRef(false);
   const { customer: sessionCustomer, isAuthenticated: hasCustomerSession } =
     useCustomerSessionPreview();
+
+  // Ambil saldo poin customer login di tenant ini (tukar poin, Fase 1b).
+  useEffect(() => {
+    const tid = resource?.tenant_id;
+    if (!hasCustomerSession || !tid) {
+      setPointsInfo(null);
+      setPointsToRedeem(0);
+      setRewardInfo(null);
+      setUseReward(false);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get(`/user/me/loyalty/card`, { params: { tenant_id: tid } })
+      .then((res) => {
+        if (cancelled) return;
+        const d = res.data;
+        const bal = Number(d?.points_balance) || 0;
+        const rpp = Number(d?.rp_per_point) || 0;
+        const min = Number(d?.min_redeem_points) || 0;
+        // available hanya bila saldo sudah memenuhi ambang tukar minimum (0 = bebas).
+        const meetsMin = min > 0 ? bal >= min : bal > 0;
+        if (d && d.kind === "points" && rpp > 0 && meetsMin) {
+          setPointsInfo({ available: true, balance: bal, rp_per_point: rpp, min_redeem_points: min });
+        } else {
+          setPointsInfo(null);
+        }
+        // Stempel penuh → tawarkan tebus hadiah (diskon ber-cap reward_value).
+        const rv = Number(d?.reward_value) || 0;
+        if (d && d.kind === "stamp" && d.reward_ready && rv > 0) {
+          setRewardInfo({ value: rv, label: String(d.reward_label || "Hadiah") });
+        } else {
+          setRewardInfo(null);
+          setUseReward(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPointsInfo(null);
+          setRewardInfo(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasCustomerSession, resource?.tenant_id]);
 
   // 1. Fetch Detail Resource
   useEffect(() => {
@@ -612,8 +666,27 @@ export default function ResourceBookingDetail() {
     rulePreview?.applied_pricing_rules || [];
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
 
-  const totalAfterPromo = () =>
-    promoPreview?.valid ? Number(promoPreview.final_amount || 0) : calculateTotal();
+  // Tukar poin (Fase 1b) — diskon client, dibatasi ke subtotal efektif. Server otentik.
+  const maxRedeemablePoints =
+    pointsInfo?.available && pointsInfo.rp_per_point > 0
+      ? Math.min(pointsInfo.balance, Math.floor(calculateTotal() / pointsInfo.rp_per_point))
+      : 0;
+  // Ambang minimal poin per penukaran (0 = bebas → minimal 1 poin berguna).
+  const effectiveMinRedeem = Math.max(1, Number(pointsInfo?.min_redeem_points) || 0);
+  // Tukar poin baru berguna bila saldo & tagihan sama-sama memenuhi ambang.
+  const canRedeemPoints = !!pointsInfo?.available && maxRedeemablePoints >= effectiveMinRedeem;
+  const pointsDiscount =
+    pointsToRedeem > 0 && pointsInfo
+      ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
+      : 0;
+  // Tebus hadiah stempel — diskon ber-cap reward_value, dibatasi tagihan.
+  const rewardDiscount =
+    useReward && rewardInfo ? Math.min(rewardInfo.value, calculateTotal()) : 0;
+
+  const totalAfterPromo = () => {
+    if (promoPreview?.valid) return Number(promoPreview.final_amount || 0);
+    return Math.max(calculateTotal() - pointsDiscount - rewardDiscount, 0);
+  };
 
   const totalBooking = totalAfterPromo();
   const depositAmount = calculateDepositPreview(
@@ -632,6 +705,9 @@ export default function ResourceBookingDetail() {
     // Selection berubah → promo & preview harga lama tak valid lagi.
     setPromoPreview(null);
     setRulePreview(null);
+    setPointsToRedeem(0);
+    setPointsInput("");
+    setUseReward(false);
     if (!resource?.id || !selectedMainId || !selectedTime || !date || !durationValue) {
       return;
     }
@@ -720,6 +796,8 @@ export default function ResourceBookingDetail() {
         start_time: fullDate.toISOString(),
         duration: durationValue,
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
+        ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
+        ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
       };
 
       const res = await api.post("/public/bookings", payload);
@@ -789,6 +867,8 @@ export default function ResourceBookingDetail() {
       });
       setPromoPreview(res.data);
       if (res.data?.valid) {
+        setPointsToRedeem(0); // promo XOR poin
+        setPointsInput("");
         toast.success("Promo berhasil diterapkan.");
       } else {
         toast.error(res.data?.message || "Promo tidak berlaku.");
@@ -1283,6 +1363,109 @@ export default function ResourceBookingDetail() {
                       </div>
                     )}
                   </div>
+
+                  {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
+                  {rewardInfo && !promoPreview?.valid && pointsToRedeem === 0 ? (
+                    <div className="space-y-2">
+                      <div className="ml-1 flex items-center gap-2">
+                        <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                          Hadiah Loyalti
+                        </Label>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                          Kartu penuh 🎉
+                        </span>
+                      </div>
+                      {useReward ? (
+                        <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-bold text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+                          <span>{calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} • −Rp{rewardDiscount.toLocaleString("id-ID")}</span>
+                          <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
+                            Lepas
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setUseReward(true)}
+                          className="w-full rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-[12px] font-bold text-amber-800 transition hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                        >
+                          {calculateTotal() > 0 && Math.min(rewardInfo.value, calculateTotal()) >= calculateTotal()
+                            ? `Tebus hadiah: ${rewardInfo.label} · sesi ini gratis 🎉`
+                            : `Tebus hadiah stempel · potongan Rp${Math.min(rewardInfo.value, calculateTotal()).toLocaleString("id-ID")}`}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {/* TUKAR POIN (Fase 1b) — customer login dgn saldo poin, tak pakai promo */}
+                  {canRedeemPoints && !promoPreview?.valid && !useReward ? (
+                    <div className="space-y-2">
+                      <div className="ml-1 flex items-center gap-2">
+                        <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                          Tukar Poin
+                        </Label>
+                        <span className={cn("rounded-full bg-slate-100 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] dark:bg-white/5", themeVisuals.mutedClass)}>
+                          Opsional
+                        </span>
+                      </div>
+                      {pointsToRedeem > 0 ? (
+                        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[11px] font-bold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                          <span>Tukar {pointsToRedeem} poin • −Rp{pointsDiscount.toLocaleString()}</span>
+                          <button
+                            type="button"
+                            onClick={() => { setPointsToRedeem(0); setPointsInput(""); }}
+                            className="text-rose-600 hover:underline dark:text-rose-300"
+                          >
+                            Lepas
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+                            <Input
+                              type="number"
+                              min={1}
+                              max={maxRedeemablePoints}
+                              value={pointsInput}
+                              onChange={(e) => setPointsInput(e.target.value)}
+                              className="h-12 rounded-xl border border-slate-100 bg-slate-50 px-4 font-semibold shadow-inner dark:border-white/5 dark:bg-black"
+                              placeholder="Jumlah poin"
+                            />
+                            <Button
+                              type="button"
+                              onClick={() => {
+                                const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
+                                if (n > 0 && n < effectiveMinRedeem) {
+                                  toast.error(`Minimal ${effectiveMinRedeem} poin per penukaran`);
+                                  return;
+                                }
+                                if (n > 0) setPointsToRedeem(n);
+                              }}
+                              disabled={!pointsInput || Number(pointsInput) <= 0}
+                              className="h-12 rounded-xl px-4 text-xs font-semibold uppercase tracking-[0.08em]"
+                              style={{ backgroundColor: activeTheme.primary_color }}
+                            >
+                              Tukar
+                            </Button>
+                          </div>
+                          <p className={cn("ml-1 text-[11px]", themeVisuals.mutedClass)}>
+                            Saldo {pointsInfo.balance.toLocaleString()} poin • 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString()}
+                            {pointsInfo.min_redeem_points > 0 ? ` • min ${pointsInfo.min_redeem_points.toLocaleString()}` : ""}
+                            {maxRedeemablePoints > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => { setPointsToRedeem(maxRedeemablePoints); setPointsInput(String(maxRedeemablePoints)); }}
+                                className="ml-2 font-semibold underline"
+                                style={{ color: activeTheme.primary_color }}
+                              >
+                                Pakai maks ({maxRedeemablePoints})
+                              </button>
+                            ) : null}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+
                   <div className="space-y-1.5">
                     <Label className={cn("ml-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                       WhatsApp Aktif

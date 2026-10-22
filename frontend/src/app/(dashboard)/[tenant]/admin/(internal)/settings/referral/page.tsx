@@ -13,7 +13,6 @@ import {
   Download,
   Gift,
   Link2,
-  RefreshCw,
   Send,
   Share2,
   Sparkles,
@@ -286,14 +285,6 @@ export default function ReferralSettingsPage() {
               >
                 <Share2 className="mr-2 h-4 w-4" />
                 Bagikan
-              </Button>
-              <Button
-                onClick={loadData}
-                variant="outline"
-                className="rounded-xl"
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Refresh
               </Button>
               <Button
                 variant="outline"

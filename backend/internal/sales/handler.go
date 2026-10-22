@@ -799,6 +799,53 @@ func (h *Handler) RemoveReward(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
+// POST /sales-orders/:id/apply-points — tukar poin loyalti jadi diskon di kasir.
+func (h *Handler) ApplyPoints(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var req struct {
+		Points int64 `json:"points"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	order, err := h.service.ApplyPoints(c.Request.Context(), tenantID, orderID, req.Points)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
+// DELETE /sales-orders/:id/points — lepas tukar poin dari order kasir.
+func (h *Handler) RemovePoints(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	order, err := h.service.RemovePoints(c.Request.Context(), tenantID, orderID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
 // DELETE /sales-orders/:id — soft-delete order (hapus dari laporan/daftar).
 // Butuh permission orders.delete (owner-only default).
 func (h *Handler) SoftDelete(c *gin.Context) {

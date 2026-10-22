@@ -381,6 +381,24 @@ func (h *Handler) Customers(c *gin.Context) {
 	respondData(c, data)
 }
 
+func (h *Handler) CustomerDetail(c *gin.Context) {
+	customerID := strings.TrimSpace(c.Param("customer_id"))
+	if _, err := uuid.Parse(customerID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "customer id tidak valid"})
+		return
+	}
+	data, err := h.repo.GetCustomer360(c.Request.Context(), customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if len(data) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "customer tidak ditemukan"})
+		return
+	}
+	respondData(c, data)
+}
+
 func (h *Handler) TenantDetail(c *gin.Context) {
 	tenantID := strings.TrimSpace(c.Param("tenant_id"))
 	if tenantID == "" {
@@ -430,6 +448,24 @@ func (h *Handler) TenantCustomers(c *gin.Context) {
 		return
 	}
 	data, err := h.repo.ListCustomersByTenant(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, data)
+}
+
+func (h *Handler) TenantDailyActivity(c *gin.Context) {
+	tenantID := strings.TrimSpace(c.Param("tenant_id"))
+	if tenantID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id wajib diisi"})
+		return
+	}
+	days := 30
+	if parsed, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("days", "30"))); err == nil && parsed == 90 {
+		days = 90
+	}
+	data, err := h.repo.GetTenantDailyActivity(c.Request.Context(), tenantID, days)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

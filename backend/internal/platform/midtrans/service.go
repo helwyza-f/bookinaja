@@ -27,6 +27,36 @@ type Service struct {
 	customerCache customerPortalInvalidator
 	notifier      StaffNotifier
 	custNotifier  CustomerNotifier
+	// bookingAccrual = accrual loyalti terpadu (earn + tukar poin) untuk booking.
+	// Idempoten & self-gating di reservation; dipanggil post-commit agar pembayaran
+	// gateway juga memicu earn/redeem, tak cuma jalur manual/cash.
+	bookingAccrual func(ctx context.Context, bookingID uuid.UUID)
+	// orderAccrual = accrual loyalti terpadu untuk order POS/sales (sales.Repository).
+	// Idempoten & self-gating; dipanggil post-commit agar pembayaran gateway juga
+	// memicu earn/redeem/tebus reward, tak cuma SettleCash/manual.
+	orderAccrual func(ctx context.Context, orderID uuid.UUID)
+}
+
+// SetBookingAccrualHook menyuntik runner accrual loyalti booking (reservation).
+func (s *Service) SetBookingAccrualHook(fn func(context.Context, uuid.UUID)) {
+	s.bookingAccrual = fn
+}
+
+// SetOrderAccrualHook menyuntik runner accrual loyalti order POS (sales).
+func (s *Service) SetOrderAccrualHook(fn func(context.Context, uuid.UUID)) {
+	s.orderAccrual = fn
+}
+
+func (s *Service) accrueOrder(ctx context.Context, orderID uuid.UUID) {
+	if s.orderAccrual != nil && orderID != uuid.Nil {
+		s.orderAccrual(ctx, orderID)
+	}
+}
+
+func (s *Service) accrueBooking(ctx context.Context, bookingID uuid.UUID) {
+	if s.bookingAccrual != nil && bookingID != uuid.Nil {
+		s.bookingAccrual(ctx, bookingID)
+	}
 }
 
 // StaffNotifier mengirim push "pesanan masuk" ke staff tenant (diimplementasi
@@ -200,6 +230,8 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var notify *BookingNotificationContext
 	var notifyMode string
 	var salesOrderNotify *SalesOrderRealtimeContext
+	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
+	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		receivedAt := time.Now().UTC()
@@ -277,6 +309,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			logCommon.BookingID = &bookingID
 			logCommon.TenantID = &bookingInfo.TenantID
 			logCommon.ProcessingStatus = "processed"
+			accrualBookingID = bookingID
 			if isSettlement {
 				if err := s.repo.UpdateBookingSettlementFromMidtrans(ctx, tx, bookingID, newStatus, txIDPtr, bookingMethodPtr, payload); err != nil {
 					logCommon.ProcessingStatus = "failed"
@@ -342,9 +375,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					notify = &updatedBookingInfo
 					notifyMode = "settlement"
 				}
-				if err := s.repo.AwardCustomerBookingPoints(ctx, tx, updatedBookingInfo, int64(updatedBookingInfo.GrandTotal)); err != nil {
-					return err
-				}
+				// Poin loyalti ditangani modul terpadu via accrueBooking (post-commit).
+				// Sistem poin global lama (AwardCustomerBookingPoints) dihapus untuk
+				// hindari double-credit; lihat finding audit #2.
 				return nil
 			}
 			if err := s.repo.UpdateBookingPaymentFromMidtrans(ctx, tx, bookingID, newStatus, txIDPtr, bookingMethodPtr, payload); err != nil {
@@ -411,11 +444,8 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				notify = &updatedBookingInfo
 				notifyMode = "deposit"
 			}
-			if updatedBookingInfo.BalanceDue <= 0 {
-				if err := s.repo.AwardCustomerBookingPoints(ctx, tx, updatedBookingInfo, int64(updatedBookingInfo.GrandTotal)); err != nil {
-					return err
-				}
-			}
+			// Poin loyalti ditangani modul terpadu via accrueBooking (post-commit).
+			// Poin global lama dihapus untuk hindari double-credit (audit #2).
 			return nil
 		}
 		if strings.HasPrefix(orderID, "so-") {
@@ -448,6 +478,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				logCommon.ProcessingStatus = "failed"
 				logCommon.ErrorMessage = err.Error()
 				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			}
+			if isFinalStatus {
+				accrualOrderID = salesOrderID // lunas → picu accrual loyalti post-commit
 			}
 			if attempt != nil && isFinalStatus {
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, "paid", txIDPtr); err != nil {
@@ -506,6 +539,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	if err != nil {
 		return err
 	}
+	// Pembayaran booking/order via gateway diproses → picu accrual loyalti terpadu
+	// (earn + tukar poin). Post-commit; no-op bila belum lunas.
+	s.accrueBooking(ctx, accrualBookingID)
+	s.accrueOrder(ctx, accrualOrderID)
 	if notify != nil {
 		eventType := "payment.dp.paid"
 		if notifyMode == "settlement" {

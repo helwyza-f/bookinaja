@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { ManualBookingSkeleton } from "@/components/dashboard/booking-manual-skeleton";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
+import { CustomerPickerDialog } from "@/components/booking/customer-picker-dialog";
 import {
   Popover,
   PopoverContent,
@@ -28,6 +29,7 @@ import {
   CalendarIcon,
   Clock,
   User,
+  Users,
   Phone,
   Loader2,
   ChevronRight,
@@ -36,6 +38,7 @@ import {
   Box,
   ShieldCheck,
   Smartphone,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -141,7 +144,9 @@ export default function NewManualBookingPage() {
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
+  const [showCustomTime, setShowCustomTime] = useState(false);
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
@@ -154,6 +159,13 @@ export default function NewManualBookingPage() {
     final_amount?: number;
   } | null>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
+  // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil saat pelanggan
+  // terdeteksi (butuh customer_id dari validate-customer).
+  const [customerId, setCustomerId] = useState("");
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [useReward, setUseReward] = useState(false);
+  const [pointsInput, setPointsInput] = useState("");
   // Walk-in mode dihapus — semua booking mengikuti lifecycle terjadwal
   // (pending/DP → aktivasi manual). Tetap useState (tanpa setter) agar tipe
   // union terjaga & percabangan lama type-check, selalu resolve ke "scheduled".
@@ -320,6 +332,9 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (custPhone.length < 9) {
       setIsReturning(false);
+      setCustomerId("");
+      setPointsInfo(null);
+      setPointsToRedeem(0);
       return;
     }
     const timer = setTimeout(async () => {
@@ -331,8 +346,24 @@ export default function NewManualBookingPage() {
           setIsReturning(true);
           setCustName(resExist.data.name);
           toast.info(`Pelanggan Terdaftar: ${resExist.data.name}`);
+          const cid = resExist.data.id ? String(resExist.data.id) : "";
+          setCustomerId(cid);
+          // Ambil saldo poin untuk opsi tukar poin (diam-diam no-op bila bukan poin).
+          if (cid) {
+            try {
+              const pres = await api.get(`/admin/loyalty/points`, { params: { customer_id: cid } });
+              setPointsInfo(pres.data || null);
+            } catch {
+              setPointsInfo(null);
+            }
+          } else {
+            setPointsInfo(null);
+          }
         } else {
           setIsReturning(false);
+          setCustomerId("");
+          setPointsInfo(null);
+          setPointsToRedeem(0);
         }
       } catch {
         setIsReturning(false);
@@ -371,6 +402,17 @@ export default function NewManualBookingPage() {
     if (bookingMode !== "walkin") return "";
     return resolveRecommendedWalkInSlot(availableSlots, date, tenantNow);
   }, [availableSlots, bookingMode, date, tenantNow]);
+
+  // Slot "Mulai sekarang" (walk-in) — paritas mobile: slot terdekat ≤ jam
+  // berjalan untuk hari ini, atau slot pertama bila bukan hari ini / belum lewat.
+  const startNowSlot = useMemo(
+    () => resolveRecommendedWalkInSlot(availableSlots, tenantToday, tenantNow) || availableSlots[0] || "",
+    [availableSlots, tenantToday, tenantNow],
+  );
+  // selectedTime di luar grid (mis. jam custom) → tampilkan sebagai chip terpisah.
+  const isCustomTime = Boolean(
+    selectedTime && !availableSlots.includes(selectedTime),
+  );
 
   // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
   // urutan string) + status available/past mengikuti aturan grid lama.
@@ -475,11 +517,30 @@ export default function NewManualBookingPage() {
     return selectedItem.price * durationValue + addonsPrice;
   };
 
-  const totalAfterPromo = () =>
-    promoPreview?.valid ? Number(promoPreview.final_amount || 0) : calculateTotal();
+  // Diskon tukar poin (client, dibatasi ke subtotal). Server menerapkan otentik.
+  const maxRedeemablePoints =
+    pointsInfo?.available && pointsInfo.rp_per_point > 0
+      ? Math.min(pointsInfo.balance, Math.floor(calculateTotal() / pointsInfo.rp_per_point))
+      : 0;
+  const pointsDiscount =
+    pointsToRedeem > 0 && pointsInfo
+      ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
+      : 0;
+  // Tebus hadiah stempel — diskon ber-cap reward_value (XOR promo/poin).
+  const rewardReady = !!pointsInfo?.reward_available && (pointsInfo.reward_value || 0) > 0;
+  const rewardDiscount =
+    useReward && rewardReady ? Math.min(pointsInfo!.reward_value || 0, calculateTotal()) : 0;
+
+  const totalAfterPromo = () => {
+    if (promoPreview?.valid) return Number(promoPreview.final_amount || 0);
+    return Math.max(calculateTotal() - pointsDiscount - rewardDiscount, 0);
+  };
 
   useEffect(() => {
     setPromoPreview(null);
+    setPointsToRedeem(0);
+    setPointsInput("");
+    setUseReward(false);
   }, [selectedResourceId, selectedMainId, effectiveSelectedAddons, selectedTime, date, durationValue]);
 
   const handlePromoPreview = async () => {
@@ -499,6 +560,8 @@ export default function NewManualBookingPage() {
       });
       setPromoPreview(res.data);
       if (res.data?.valid) {
+        setPointsToRedeem(0); // promo XOR poin
+        setPointsInput("");
         toast.success("Promo berhasil diterapkan.");
       } else {
         toast.error(res.data?.message || "Promo tidak berlaku.");
@@ -532,6 +595,8 @@ export default function NewManualBookingPage() {
         duration: durationValue,
         booking_mode: bookingMode,
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
+        ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
+        ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
       });
       toast.success(
         bookingMode === "walkin"
@@ -773,16 +838,79 @@ export default function NewManualBookingPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <div className="order-1 lg:col-span-8">
                   {!isInterday ? (
-                    <SlotPicker
-                      slots={pickerSlots}
-                      selected={selectedTime || null}
-                      spanMinutes={
-                        selectedItem
-                          ? (selectedItem.unit_duration || 60) * durationValue
-                          : 0
-                      }
-                      onSelect={handleTimeSelection}
-                    />
+                    <div className="space-y-3">
+                      {/* Walk-in: Mulai sekarang + Jam custom (paritas mobile) */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!startNowSlot}
+                          onClick={() => {
+                            setShowCustomTime(false);
+                            setDate(tenantToday);
+                            handleTimeSelection(startNowSlot);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)]"
+                        >
+                          <Zap className="h-3.5 w-3.5" /> Mulai sekarang
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomTime((v) => !v)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+                            showCustomTime || isCustomTime
+                              ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300",
+                          )}
+                        >
+                          <Clock className="h-3.5 w-3.5" /> Jam custom
+                        </button>
+                        {isCustomTime ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-600)] px-3 py-1.5 text-xs font-semibold text-white">
+                            Mulai {selectedTime}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTime("");
+                                setShowCustomTime(false);
+                              }}
+                              className="rounded-full p-0.5 hover:bg-white/20"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ) : null}
+                      </div>
+                      {showCustomTime ? (
+                        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/5">
+                          <Clock className="h-4 w-4 text-[var(--bookinaja-600)]" />
+                          <Input
+                            type="time"
+                            value={isCustomTime ? selectedTime : ""}
+                            onChange={(e) => {
+                              if (e.target.value) handleTimeSelection(e.target.value);
+                            }}
+                            className="h-9 w-auto rounded-lg text-sm"
+                          />
+                          <span className="text-xs text-slate-400">
+                            Jam mulai bebas (walk-in)
+                          </span>
+                        </div>
+                      ) : null}
+                      <SlotPicker
+                        slots={pickerSlots}
+                        selected={isCustomTime ? null : selectedTime || null}
+                        spanMinutes={
+                          selectedItem
+                            ? (selectedItem.unit_duration || 60) * durationValue
+                            : 0
+                        }
+                        onSelect={(t) => {
+                          setShowCustomTime(false);
+                          handleTimeSelection(t);
+                        }}
+                      />
+                    </div>
                   ) : (
                       <div className="flex h-full items-center gap-4 rounded-lg border border-blue-500/10 bg-blue-500/5 p-4 md:gap-5 md:p-6">
                       <ShieldCheck className="h-9 w-9 shrink-0 text-blue-500" />
@@ -869,6 +997,14 @@ export default function NewManualBookingPage() {
                   />
                 </div>
                 <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => setCustomerPickerOpen(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-sm font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)] dark:hover:bg-white/10"
+                  >
+                    <Users className="h-4 w-4" />
+                    Pilih dari daftar pelanggan
+                  </button>
                   <div className="relative group">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
                     <Input
@@ -993,6 +1129,93 @@ export default function NewManualBookingPage() {
                 )}
               </div>
 
+              {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
+              {rewardReady && !promoPreview?.valid && pointsToRedeem === 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">Hadiah Loyalti</p>
+                  {useReward ? (
+                    <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                      <span className="font-semibold text-amber-800 dark:text-amber-200">
+                        {calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
+                      </span>
+                      <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
+                        Lepas
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setUseReward(true)}
+                      className="w-full rounded-lg border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                    >
+                      {calculateTotal() > 0 && Math.min(pointsInfo?.reward_value || 0, calculateTotal()) >= calculateTotal()
+                        ? `Tebus hadiah: ${pointsInfo?.reward_label || "Hadiah"} · sesi ini gratis 🎉`
+                        : `Tebus hadiah stempel · potongan Rp${Math.min(pointsInfo?.reward_value || 0, calculateTotal()).toLocaleString("id-ID")}`}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              {/* TUKAR POIN (Fase 1b) — hanya bila pelanggan punya saldo poin & tak pakai promo */}
+              {pointsInfo?.available && !promoPreview?.valid && !useReward ? (
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
+                    Tukar Poin
+                  </p>
+                  {pointsToRedeem > 0 ? (
+                    <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-200">
+                        Tukar {pointsToRedeem} poin · −Rp{pointsDiscount.toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setPointsToRedeem(0); setPointsInput(""); }}
+                        className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-300"
+                      >
+                        Lepas
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+                        <Input
+                          type="number"
+                          min={1}
+                          max={maxRedeemablePoints}
+                          value={pointsInput}
+                          onChange={(e) => setPointsInput(e.target.value)}
+                          placeholder="Jumlah poin"
+                          className="h-10 rounded-lg border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
+                        />
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
+                            if (n > 0) setPointsToRedeem(n);
+                          }}
+                          disabled={!pointsInput || Number(pointsInput) <= 0}
+                          className="h-10 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
+                        >
+                          Tukar
+                        </Button>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Saldo {pointsInfo.balance.toLocaleString()} poin · 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString()}
+                        {maxRedeemablePoints > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => { setPointsToRedeem(maxRedeemablePoints); setPointsInput(String(maxRedeemablePoints)); }}
+                            className="ml-2 font-medium text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-300)]"
+                          >
+                            Pakai maks ({maxRedeemablePoints})
+                          </button>
+                        ) : null}
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : null}
+
               {/* TOTAL BILL */}
               <div className="relative space-y-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-white/5 md:p-5">
                 <div className="relative z-10">
@@ -1005,6 +1228,11 @@ export default function NewManualBookingPage() {
                 {promoPreview?.valid && (
                   <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
                     Diskon Rp{Number(promoPreview.discount_amount || 0).toLocaleString()}
+                  </p>
+                )}
+                {!promoPreview?.valid && pointsDiscount > 0 && (
+                  <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+                    Tukar poin −Rp{pointsDiscount.toLocaleString()}
                   </p>
                 )}
                 <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -1045,6 +1273,16 @@ export default function NewManualBookingPage() {
           </div>
         </div>
       </div>
+
+      <CustomerPickerDialog
+        open={customerPickerOpen}
+        onOpenChange={setCustomerPickerOpen}
+        onSelect={(c) => {
+          setCustName((c.name || "").toUpperCase());
+          setCustPhone((c.phone || "").replace(/\D/g, ""));
+          setIsReturning(true);
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -4096,6 +4097,126 @@ func (s *Service) UpdateLegal(ctx context.Context, actorUserID, id uuid.UUID, te
 		ResourceID:   &id,
 		Metadata:     metadata,
 		CreatedAt:    time.Now().UTC(),
+	})
+	return nil
+}
+
+// GetOperatingHours mengembalikan jadwal mingguan + pengecualian tanggal mendatang.
+func (s *Service) GetOperatingHours(ctx context.Context, tenantID uuid.UUID) (OperatingHoursPayload, error) {
+	weekly, err := s.repo.GetWeeklyHours(ctx, tenantID)
+	if err != nil {
+		return OperatingHoursPayload{}, err
+	}
+	overrides, err := s.repo.ListDateOverrides(ctx, tenantID)
+	if err != nil {
+		return OperatingHoursPayload{}, err
+	}
+	if overrides == nil {
+		overrides = []DateOverride{}
+	}
+	enabled, err := s.repo.WeeklyHoursEnabled(ctx, tenantID)
+	if err != nil {
+		return OperatingHoursPayload{}, err
+	}
+	return OperatingHoursPayload{PerDayEnabled: enabled, Weekly: weekly, Overrides: overrides}, nil
+}
+
+var hhmmRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+
+// validHHMM menerima "" (dipakai saat tutup/24 jam) atau format HH:MM.
+func validHHMM(v string) bool {
+	v = strings.TrimSpace(v)
+	return v == "" || hhmmRe.MatchString(v)
+}
+
+// UpdateWeeklyHours menyimpan jadwal mingguan bila enabled=true (harus 7 hari
+// 0..6); enabled=false → hapus semua baris → tenant kembali ke jam tetap global.
+func (s *Service) UpdateWeeklyHours(ctx context.Context, actorUserID, tenantID uuid.UUID, enabled bool, hours []WeeklyHour) error {
+	if !enabled {
+		if err := s.repo.DeleteWeeklyHours(ctx, tenantID); err != nil {
+			return err
+		}
+		_ = s.repo.CreateAuditLog(ctx, AuditLog{
+			ID: uuid.New(), TenantID: tenantID, ActorUserID: &actorUserID,
+			Action: "disable_weekly_hours", ResourceType: "tenant", ResourceID: &tenantID,
+			CreatedAt: time.Now().UTC(),
+		})
+		return nil
+	}
+	seen := make(map[int]bool, 7)
+	norm := make([]WeeklyHour, 0, 7)
+	for _, h := range hours {
+		if h.Weekday < 0 || h.Weekday > 6 {
+			return errors.New("weekday harus 0..6")
+		}
+		if seen[h.Weekday] {
+			return errors.New("weekday duplikat")
+		}
+		seen[h.Weekday] = true
+		h.OpenTime = strings.TrimSpace(h.OpenTime)
+		h.CloseTime = strings.TrimSpace(h.CloseTime)
+		if !validHHMM(h.OpenTime) || !validHHMM(h.CloseTime) {
+			return errors.New("format jam harus HH:MM")
+		}
+		// Tutup / 24 jam → jam diabaikan (dikosongkan agar konsisten).
+		if h.IsClosed || h.Is24h {
+			h.OpenTime, h.CloseTime = "", ""
+		}
+		norm = append(norm, h)
+	}
+	if len(norm) != 7 {
+		return errors.New("jadwal harus mencakup 7 hari (0..6)")
+	}
+	if err := s.repo.ReplaceWeeklyHours(ctx, tenantID, norm); err != nil {
+		return err
+	}
+	_ = s.repo.CreateAuditLog(ctx, AuditLog{
+		ID: uuid.New(), TenantID: tenantID, ActorUserID: &actorUserID,
+		Action: "update_weekly_hours", ResourceType: "tenant", ResourceID: &tenantID,
+		CreatedAt: time.Now().UTC(),
+	})
+	return nil
+}
+
+// UpsertDateOverride menormalkan & menyimpan satu pengecualian tanggal.
+func (s *Service) UpsertDateOverride(ctx context.Context, actorUserID, tenantID uuid.UUID, o DateOverride) error {
+	o.OnDate = strings.TrimSpace(o.OnDate)
+	if _, err := time.Parse("2006-01-02", o.OnDate); err != nil {
+		return errors.New("tanggal harus YYYY-MM-DD")
+	}
+	o.OpenTime = strings.TrimSpace(o.OpenTime)
+	o.CloseTime = strings.TrimSpace(o.CloseTime)
+	if !validHHMM(o.OpenTime) || !validHHMM(o.CloseTime) {
+		return errors.New("format jam harus HH:MM")
+	}
+	if o.IsClosed || o.Is24h {
+		o.OpenTime, o.CloseTime = "", ""
+	}
+	o.Note = strings.TrimSpace(o.Note)
+	if err := s.repo.UpsertDateOverride(ctx, tenantID, o); err != nil {
+		return err
+	}
+	_ = s.repo.CreateAuditLog(ctx, AuditLog{
+		ID: uuid.New(), TenantID: tenantID, ActorUserID: &actorUserID,
+		Action: "upsert_date_override", ResourceType: "tenant", ResourceID: &tenantID,
+		CreatedAt: time.Now().UTC(),
+	})
+	return nil
+}
+
+// DeleteDateOverride menghapus satu pengecualian tanggal.
+func (s *Service) DeleteDateOverride(ctx context.Context, actorUserID, tenantID uuid.UUID, onDate string) error {
+	onDate = strings.TrimSpace(onDate)
+	if _, err := time.Parse("2006-01-02", onDate); err != nil {
+		return errors.New("tanggal harus YYYY-MM-DD")
+	}
+	if err := s.repo.DeleteDateOverride(ctx, tenantID, onDate); err != nil {
+		return err
+	}
+	_ = s.repo.CreateAuditLog(ctx, AuditLog{
+		ID: uuid.New(), TenantID: tenantID, ActorUserID: &actorUserID,
+		Action: "delete_date_override", ResourceType: "tenant", ResourceID: &tenantID,
+		CreatedAt: time.Now().UTC(),
 	})
 	return nil
 }

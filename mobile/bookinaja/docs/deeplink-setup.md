@@ -8,6 +8,15 @@ tautan masuk (app_links) **dan** notifikasi FCM ([lib/ui/push_service.dart] →
 | Tautan | Aksi |
 |--------|------|
 | `bookinaja://order/<id>` atau data FCM `{order_id}` | Detail order kasir |
+| `bookinaja://home` | Beranda sesuai sesi staff/customer |
+| `bookinaja://notifications` | Inbox notifikasi sesuai sesi |
+| `bookinaja://staff/bookings` | Daftar booking staff (jika mode/izin tersedia) |
+| `bookinaja://staff/operations` | POS, operasi, atau pesanan sesuai mode tenant |
+| `bookinaja://staff/reports` | Laporan staff (jika tersedia) |
+| `bookinaja://customer/discover` | Jelajah customer |
+| `bookinaja://customer/activity` | Aktivitas customer |
+| `bookinaja://customer/favorites` | Favorit customer |
+| `bookinaja://tenant/<slug>` | Profil tenant |
 | `https://bookinaja.com/verify-email?token=…` | Verifikasi email akun → login |
 | `https://bookinaja.com/admin/verify-email?token=…` | Verifikasi email owner → login |
 | `https://bookinaja.com/reset-password?token=…` | Layar set password baru |
