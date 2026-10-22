@@ -14,7 +14,7 @@ const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
 type PaymentLine = { method_code: string; label: string; amount: number };
 type SaleLine = { name: string; type: string; method: string; qty: number; amount: number };
-type Movement = { id: string; kind: string; amount: number; reason: string; created_at?: string | null };
+type Movement = { id: string; kind: string; amount: number; reason: string; created_by_name?: string | null; created_at?: string | null };
 
 type SessionView = {
   id: string;
@@ -94,6 +94,7 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
   const expected = session.expected;
   const variance = session.variance || 0;
   const manualMoves = movements.filter((m) => m.kind === "cash_in" || m.kind === "cash_out");
+  const drawerOpens = movements.filter((m) => m.kind === "drawer_open");
   const totalPayments = session.payments.reduce((s, p) => s + p.amount, 0);
   const totalSaleQty = session.sales.reduce((s, l) => s + l.qty, 0);
   const totalSaleAmount = session.sales.reduce((s, l) => s + l.amount, 0);
@@ -220,7 +221,25 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
         </Section>
       ) : null}
 
-      {t.drawer_open > 0 ? (
+      {drawerOpens.length > 0 ? (
+        <Section title="Buka laci manual" right={`${drawerOpens.length}×`}>
+          <div className="divide-y divide-slate-100 dark:divide-white/5">
+            {drawerOpens.map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <div className="truncate text-sm text-slate-900 dark:text-white">
+                    {m.created_by_name?.trim() || "—"}
+                  </div>
+                  {m.reason ? <div className="truncate text-xs text-slate-400">{m.reason}</div> : null}
+                </div>
+                {m.created_at ? (
+                  <span className="shrink-0 text-xs tabular-nums text-slate-400">{fmtDateTime(m.created_at)}</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </Section>
+      ) : t.drawer_open > 0 ? (
         <Section title="Kontrol">
           <Row label="Laci dibuka manual" value={`${t.drawer_open}×`} />
         </Section>

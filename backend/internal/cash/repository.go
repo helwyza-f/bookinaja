@@ -329,18 +329,20 @@ func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID u
 	var out []Movement
 	const zeroUUID = "00000000-0000-0000-0000-000000000000"
 	err := r.db.SelectContext(ctx, &out, `
-		SELECT id, session_id, tenant_id, kind, amount, booking_id, reason, created_by, created_at FROM (
+		SELECT id, session_id, tenant_id, kind, amount, booking_id, reason, created_by, created_by_name, created_at FROM (
 			-- Mutasi laci asli (buka laci, kas masuk/keluar manual). 'sale' lama
 			-- di cash_movements sengaja DIBUANG → digantikan sintesis dari order.
 			SELECT cm.id, cm.session_id, cm.tenant_id, cm.kind, cm.amount,
-			       cm.booking_id, cm.reason, cm.created_by, cm.created_at
+			       cm.booking_id, cm.reason, cm.created_by,
+			       COALESCE(cbu.name, '') AS created_by_name, cm.created_at
 			FROM cash_movements cm
+			LEFT JOIN users cbu ON cbu.id = cm.created_by
 			WHERE cm.session_id = $1 AND cm.tenant_id = $2 AND cm.kind <> 'sale'
 			UNION ALL
 			-- Penjualan tunai POS (order hidup) dalam window shift.
 			SELECT e.id, s.id AS session_id, e.tenant_id, 'sale'::varchar AS kind, e.amount,
 			       NULL::uuid AS booking_id, ''::text AS reason,
-			       '` + zeroUUID + `'::uuid AS created_by, e.created_at
+			       '` + zeroUUID + `'::uuid AS created_by, ''::text AS created_by_name, e.created_at
 			FROM cash_sessions s
 			JOIN sales_order_events e ON e.tenant_id = s.tenant_id AND e.event_type = 'payment'
 			  AND e.created_at >= s.opened_at AND e.created_at < COALESCE(s.closed_at, now())
@@ -352,7 +354,7 @@ func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID u
 			-- Penjualan tunai booking (booking hidup) dalam window shift.
 			SELECT a.id, s.id AS session_id, a.tenant_id, 'sale'::varchar AS kind, a.amount,
 			       a.booking_id, ''::text AS reason,
-			       '` + zeroUUID + `'::uuid AS created_by, COALESCE(a.verified_at, a.created_at) AS created_at
+			       '` + zeroUUID + `'::uuid AS created_by, ''::text AS created_by_name, COALESCE(a.verified_at, a.created_at) AS created_at
 			FROM cash_sessions s
 			JOIN booking_payment_attempts a ON a.tenant_id = s.tenant_id AND a.status = 'verified'
 			  AND COALESCE(a.verified_at, a.created_at) >= s.opened_at AND COALESCE(a.verified_at, a.created_at) < COALESCE(s.closed_at, now())

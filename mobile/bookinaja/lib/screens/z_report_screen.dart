@@ -414,7 +414,31 @@ class _ZReportScreenState extends State<ZReportScreen> {
           ),
         ],
 
-        if (t.drawerOpen > 0) ...[
+        if (_moves.where((m) => m.kind == 'drawer_open').isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Text('BUKA LACI MANUAL', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1))),
+            Text('${_moves.where((m) => m.kind == 'drawer_open').length}×',
+                style: BKText.small.copyWith(color: BK.ink3)),
+          ]),
+          const SizedBox(height: 8),
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(children: [
+              for (final m in _moves.where((m) => m.kind == 'drawer_open'))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(m.createdByName.trim().isEmpty ? '—' : m.createdByName,
+                          style: BKText.bodyMd, overflow: TextOverflow.ellipsis),
+                    ),
+                    Text(_hhmm(m.createdAt), style: BKText.bodySm.copyWith(color: BK.ink3)),
+                  ]),
+                ),
+            ]),
+          ),
+        ] else if (t.drawerOpen > 0) ...[
           const SizedBox(height: 16),
           Text('KONTROL', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(height: 8),
@@ -458,6 +482,14 @@ class _ZReportScreenState extends State<ZReportScreen> {
           Expanded(child: Text(text, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: fg))),
         ]),
       );
+
+  // Jam lokal HH:mm untuk riwayat buka laci. '—' bila tak ada waktu.
+  String _hhmm(DateTime? dt) {
+    if (dt == null) return '—';
+    final l = dt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(l.hour)}:${two(l.minute)}';
+  }
 
   Widget _row(String left, String right, {bool bold = false, Color? color}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
