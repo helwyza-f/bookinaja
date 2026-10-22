@@ -273,11 +273,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedBar(
-              height: 116,
+              height: 56,
               child: ColoredBox(
                 color: BK.bg,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 14, bottom: 8),
+                  padding: const EdgeInsets.only(top: 10, bottom: 8),
                   child: _categoryRow(categories),
                 ),
               ),
@@ -888,12 +888,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return list;
   }
 
-  /// Baris pintasan kategori — ikon bulat by-intent (Gaming, Olahraga, Cafe…),
-  /// menggantikan chip teks. "Semua" di depan mereset filter. Ikon & warna
-  /// diturunkan dari kategori kanonik (booking=biru, makan=oranye).
+  /// Baris pintasan kategori — pill inline (ikon + label sejajar), konsisten
+  /// dengan sisi web. "Semua" di depan mereset filter. Ikon & warna diturunkan
+  /// dari kategori kanonik (booking=biru, makan=oranye).
   Widget _categoryRow(List<String> categories) {
     return SizedBox(
-      height: 44,
+      height: 38,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -918,8 +918,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  // Pill inline (ikon + label penuh, auto-width) — tak truncate berapa pun panjang
-  // label. Aktif = terisi warna penuh; inaktif = putih + border tipis.
+  // Chip filter rounded-rect (sudut rSm/12) — ramping & flat, bukan kapsul
+  // bulat. Inaktif: putih + garis tipis, ikon beraksen, teks ink2. Aktif:
+  // terisi aksen penuh, ikon+teks putih, bayangan aksen lembut.
   Widget _catPill({
     required String label,
     required IconData icon,
@@ -928,34 +929,42 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     required VoidCallback onTap,
   }) {
     final color = makan ? BK.makan : BK.accent;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? color : BK.card,
-            borderRadius: BorderRadius.circular(BK.rPill),
-            border: active ? null : Border.all(color: BK.line),
-            boxShadow: active
-                ? [BoxShadow(color: color.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 6))]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: active ? Colors.white : color),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: BKText.bodySm.copyWith(
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                  color: active ? Colors.white : BK.ink,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          boxShadow: active
+              ? [BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 4))]
+              : null,
+        ),
+        child: Material(
+          color: active ? color : BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                border: active ? null : Border.all(color: BK.line),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: active ? Colors.white : color),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: BKText.bodySm.copyWith(
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                      color: active ? Colors.white : BK.ink2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

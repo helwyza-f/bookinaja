@@ -33,10 +33,22 @@ class AnalyticsService {
     try {
       final clean = <String, Object>{};
       params?.forEach((k, v) {
-        if (v != null) clean[k] = v;
+        if (v == null) return;
+        // Firebase hanya terima String/num sebagai nilai param; bool & tipe
+        // lain di-coerce (bool→1/0) agar tak memicu assertion di logEvent.
+        if (v is String || v is num) {
+          clean[k] = v;
+        } else if (v is bool) {
+          clean[k] = v ? 1 : 0;
+        } else {
+          clean[k] = v.toString();
+        }
       });
+      // logEvent memvalidasi tipe di dalam Future (async) — error sebelum await
+      // masuk ke Future, bukan ke try/catch ini. Tangkap via catchError supaya
+      // tak jadi unhandled exception yang meng-crash build.
       // ignore: discarded_futures
-      fa.logEvent(name: name, parameters: clean.isEmpty ? null : clean);
+      fa.logEvent(name: name, parameters: clean.isEmpty ? null : clean).catchError((_) {});
     } catch (_) {}
   }
 
