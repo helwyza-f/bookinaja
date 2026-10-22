@@ -251,6 +251,7 @@ func BuildView(prog *Program, card *Card, tenantName, cardholder string) CardVie
 		v.Secondary = fmt.Sprintf("/ %d", cfg.Target)
 		v.Progress = &Progress{Current: card.Counter, Target: float64(cfg.Target)}
 		v.RewardLabel = cfg.RewardLabel
+		v.RewardValue = cfg.RewardValue
 		v.RewardReady = card.Counter >= float64(cfg.Target)
 	case KindPoints:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: "POIN"}

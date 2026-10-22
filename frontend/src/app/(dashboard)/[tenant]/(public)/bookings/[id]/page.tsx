@@ -180,6 +180,9 @@ export default function ResourceBookingDetail() {
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [pointsInput, setPointsInput] = useState("");
+  // Tebus hadiah stempel: kartu penuh → diskon ber-cap reward_value (XOR promo/poin).
+  const [rewardInfo, setRewardInfo] = useState<{ value: number; label: string } | null>(null);
+  const [useReward, setUseReward] = useState(false);
 
   // UI States
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -199,6 +202,8 @@ export default function ResourceBookingDetail() {
     if (!hasCustomerSession || !tid) {
       setPointsInfo(null);
       setPointsToRedeem(0);
+      setRewardInfo(null);
+      setUseReward(false);
       return;
     }
     let cancelled = false;
@@ -217,9 +222,20 @@ export default function ResourceBookingDetail() {
         } else {
           setPointsInfo(null);
         }
+        // Stempel penuh → tawarkan tebus hadiah (diskon ber-cap reward_value).
+        const rv = Number(d?.reward_value) || 0;
+        if (d && d.kind === "stamp" && d.reward_ready && rv > 0) {
+          setRewardInfo({ value: rv, label: String(d.reward_label || "Hadiah") });
+        } else {
+          setRewardInfo(null);
+          setUseReward(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setPointsInfo(null);
+        if (!cancelled) {
+          setPointsInfo(null);
+          setRewardInfo(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -663,10 +679,13 @@ export default function ResourceBookingDetail() {
     pointsToRedeem > 0 && pointsInfo
       ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
       : 0;
+  // Tebus hadiah stempel — diskon ber-cap reward_value, dibatasi tagihan.
+  const rewardDiscount =
+    useReward && rewardInfo ? Math.min(rewardInfo.value, calculateTotal()) : 0;
 
   const totalAfterPromo = () => {
     if (promoPreview?.valid) return Number(promoPreview.final_amount || 0);
-    return Math.max(calculateTotal() - pointsDiscount, 0);
+    return Math.max(calculateTotal() - pointsDiscount - rewardDiscount, 0);
   };
 
   const totalBooking = totalAfterPromo();
@@ -688,6 +707,7 @@ export default function ResourceBookingDetail() {
     setRulePreview(null);
     setPointsToRedeem(0);
     setPointsInput("");
+    setUseReward(false);
     if (!resource?.id || !selectedMainId || !selectedTime || !date || !durationValue) {
       return;
     }
@@ -777,6 +797,7 @@ export default function ResourceBookingDetail() {
         duration: durationValue,
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
+        ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
       };
 
       const res = await api.post("/public/bookings", payload);
@@ -1343,8 +1364,38 @@ export default function ResourceBookingDetail() {
                     )}
                   </div>
 
+                  {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
+                  {rewardInfo && !promoPreview?.valid && pointsToRedeem === 0 ? (
+                    <div className="space-y-2">
+                      <div className="ml-1 flex items-center gap-2">
+                        <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                          Hadiah Loyalti
+                        </Label>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                          Kartu penuh 🎉
+                        </span>
+                      </div>
+                      {useReward ? (
+                        <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-bold text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+                          <span>{rewardInfo.label} • −Rp{rewardDiscount.toLocaleString("id-ID")}</span>
+                          <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
+                            Lepas
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setUseReward(true)}
+                          className="w-full rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-[12px] font-bold text-amber-800 transition hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                        >
+                          Tebus hadiah: {rewardInfo.label} · potongan sampai Rp{rewardInfo.value.toLocaleString("id-ID")}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+
                   {/* TUKAR POIN (Fase 1b) — customer login dgn saldo poin, tak pakai promo */}
-                  {canRedeemPoints && !promoPreview?.valid ? (
+                  {canRedeemPoints && !promoPreview?.valid && !useReward ? (
                     <div className="space-y-2">
                       <div className="ml-1 flex items-center gap-2">
                         <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>

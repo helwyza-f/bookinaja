@@ -168,6 +168,7 @@ type CardView struct {
 	ValidUntil  *time.Time `json:"valid_until,omitempty"`
 	RewardReady bool       `json:"reward_ready"`
 	RewardLabel string     `json:"reward_label,omitempty"`
+	RewardValue int64      `json:"reward_value,omitempty"` // nilai diskon hadiah (cap) — utk tombol tebus di booking
 	QRToken     string     `json:"qr_token"`
 	Cardholder  string     `json:"cardholder,omitempty"`
 	// Tukar poin (kind=points, Fase 1b): saldo numerik + nilai tukar, dipakai UI

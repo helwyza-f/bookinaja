@@ -56,6 +56,11 @@ type PointsRedeemHook interface {
 	PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error)
 	RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 	ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	// Tebus hadiah stempel saat booking (kartu penuh → diskon ber-cap reward_value).
+	PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (discount int64, cardID uuid.UUID, err error)
+	RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error)
+	RedeemBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	ReleaseBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 }
 
 type Repository struct {
@@ -84,6 +89,15 @@ func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customer
 	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
 }
 
+// PrepareRewardForBooking meneruskan ke hook loyalti (tebus hadiah stempel saat
+// buat booking). Mengembalikan 0,Nil tanpa error bila hook tak terpasang.
+func (r *Repository) PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
+	if r.points == nil {
+		return 0, uuid.Nil, nil
+	}
+	return r.points.PrepareRewardForBooking(ctx, tenantID, customerID, effectiveSubtotal)
+}
+
 // PointsDiscountValue meneruskan ke hook loyalti (dipakai PreviewBooking untuk DP
 // akurat). 0 tanpa error bila hook tak terpasang.
 func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error) {
@@ -91,6 +105,15 @@ func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID
 		return 0, nil
 	}
 	return r.points.PointsDiscountValue(ctx, tenantID, points, effectiveSubtotal)
+}
+
+// RewardDiscountValue meneruskan ke hook loyalti (pratinjau diskon tebus hadiah
+// stempel utk DP akurat). 0 tanpa error bila hook tak terpasang.
+func (r *Repository) RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error) {
+	if r.points == nil {
+		return 0, nil
+	}
+	return r.points.RewardDiscountValue(ctx, tenantID, effectiveSubtotal)
 }
 
 // AccrueBookingRewards = entrypoint publik accrual loyalti booking (earn kartu +
@@ -126,6 +149,10 @@ func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.U
 		if err := r.points.RedeemBookingPointsTx(ctx, tx, bookingID); err != nil {
 			return
 		}
+		// Tebus hadiah stempel: potong `target` stempel saat booking completed+lunas.
+		if err := r.points.RedeemBookingRewardTx(ctx, tx, bookingID); err != nil {
+			return
+		}
 	}
 	_ = tx.Commit()
 }
@@ -148,6 +175,10 @@ func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uui
 	// Tukar poin: kembalikan poin yang sudah ditebus bila booking batal/no-show.
 	if r.points != nil {
 		if err := r.points.ReleaseBookingPointsTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+		// Tebus hadiah stempel: kembalikan stempel bila booking batal/no-show.
+		if err := r.points.ReleaseBookingRewardTx(ctx, tx, bookingID); err != nil {
 			return
 		}
 	}
@@ -563,6 +594,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			id, tenant_id, customer_id, resource_id, start_time, end_time, access_token,
 			status, promo_id, promo_code, original_grand_total, discount_amount, promo_snapshot,
 			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
+			loyalty_reward_value, loyalty_reward_card_id,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
 			session_activated_at, last_status_changed_at, hold_until, created_at
 		)
@@ -570,6 +602,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
 			:status, :promo_id, :promo_code, :original_grand_total, :discount_amount, :promo_snapshot,
 			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
+			:loyalty_reward_value, :loyalty_reward_card_id,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
 			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
 		)`

@@ -46,6 +46,25 @@ class CreateBookingController extends ChangeNotifier {
   int pointsToRedeem = 0;
   bool get hasPoints => pointsToRedeem > 0;
 
+  // Tebus hadiah stempel (kartu penuh → diskon ber-cap). XOR promo/poin.
+  bool rewardReady = false;
+  int rewardValue = 0;
+  String rewardLabel = '';
+  bool useReward = false;
+  bool get hasReward => useReward && rewardReady;
+
+  int get rewardDiscount {
+    if (!hasReward || rewardValue <= 0) return 0;
+    final sub = effectiveBase;
+    return rewardValue > sub ? sub : rewardValue;
+  }
+
+  void setUseReward(bool v) {
+    useReward = v && rewardReady;
+    if (useReward) pointsToRedeem = 0;
+    notifyListeners();
+  }
+
   int get pointsDiscount {
     if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
     final sub = effectiveBase;
@@ -129,7 +148,7 @@ class CreateBookingController extends ChangeNotifier {
   /// Dipakai di ringkasan & submit bar.
   int get grandTotal {
     if (promo?.valid ?? false) return promo!.finalAmount;
-    final t = effectiveBase - pointsDiscount;
+    final t = effectiveBase - pointsDiscount - rewardDiscount;
     return t < 0 ? 0 : t;
   }
 
@@ -371,6 +390,9 @@ class CreateBookingController extends ChangeNotifier {
       pointsAvailable = info.available;
       pointsBalance = info.balance;
       rpPerPoint = info.rpPerPoint;
+      rewardReady = info.rewardReady;
+      rewardValue = info.rewardValue;
+      rewardLabel = info.rewardLabel;
       notifyListeners();
     } catch (_) {
       // abaikan
@@ -382,6 +404,10 @@ class CreateBookingController extends ChangeNotifier {
     pointsBalance = 0;
     rpPerPoint = 0;
     pointsToRedeem = 0;
+    rewardReady = false;
+    rewardValue = 0;
+    rewardLabel = '';
+    useReward = false;
   }
 
   /// Pilih jumlah poin yang ditukar (clamp ke maksimum berguna). Poin XOR promo.
@@ -612,6 +638,7 @@ class CreateBookingController extends ChangeNotifier {
         durationUnits: duration,
         promoCode: promoApplied,
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
+        loyaltyReward: hasReward,
       );
       submitting = false;
       notifyListeners();

@@ -578,9 +578,11 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _field('Hadiah saat penuh', _rewardCtrl, 'mis. Gratis 1 jam / Kopi gratis',
             onChanged: (_) => setState(() {})),
         const Divider(height: 1, color: BK.line),
-        _field('Nilai hadiah (Rp)', _rewardValueCtrl, 'mis. 20.000',
+        _field('Nilai hadiah (maks potongan)', _rewardValueCtrl, 'mis. 50.000',
             money: true,
-            helper: 'Dipakai sbg diskon saat pelanggan tebus hadiah di kasir. Isi 0 kalau hadiah ditangani manual.'),
+            helper: _p.trigger == 'booking'
+                ? 'Potongan maksimal saat tebus hadiah — otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal (mis. Rp50.000) supaya sesi itu gratis.'
+                : 'Potongan maksimal saat pelanggan tebus hadiah (di kasir atau booking). Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual.'),
       ]),
     );
   }

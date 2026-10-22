@@ -68,6 +68,13 @@ type Booking struct {
 	// LoyaltyPointsRedeemedAt = penanda ledger negatif sudah ditulis saat completed+lunas.
 	LoyaltyPointsUsed       int        `db:"loyalty_points_used" json:"loyalty_points_used"`
 	LoyaltyPointsRedeemedAt *time.Time `db:"loyalty_points_redeemed_at" json:"loyalty_points_redeemed_at,omitempty"`
+	// Tebus hadiah stempel saat booking (kolom baru migrasi 000147; wajib dipetakan
+	// krn SELECT *). LoyaltyRewardValue = nilai diskon hadiah (di DiscountAmount,
+	// XOR promo/poin); LoyaltyRewardCardID = kartu sumber; LoyaltyRewardRedeemedAt =
+	// penanda stempel sudah dipotong (ledger redeem_reward) saat completed+lunas.
+	LoyaltyRewardValue      int        `db:"loyalty_reward_value" json:"loyalty_reward_value"`
+	LoyaltyRewardCardID     *uuid.UUID `db:"loyalty_reward_card_id" json:"loyalty_reward_card_id,omitempty"`
+	LoyaltyRewardRedeemedAt *time.Time `db:"loyalty_reward_redeemed_at" json:"loyalty_reward_redeemed_at,omitempty"`
 }
 
 type BookingOption struct {
@@ -87,6 +94,7 @@ type CreateBookingReq struct {
 	Duration      int      `json:"duration" binding:"required,min=1"`
 	PromoCode     string   `json:"promo_code"`
 	LoyaltyPoints int      `json:"loyalty_points"` // tukar poin → diskon (XOR promo, Fase 1b)
+	LoyaltyReward bool     `json:"loyalty_reward"` // tebus hadiah stempel (XOR promo/poin) saat kartu penuh
 	Status        string   `json:"status"`         // Tambahkan ini: opsional (pending, active, confirmed)
 	BookingMode   string   `json:"booking_mode"`
 }
@@ -100,6 +108,7 @@ type PreviewBookingReq struct {
 	Duration      int      `json:"duration" binding:"required,min=1"`
 	PromoCode     string   `json:"promo_code"`
 	LoyaltyPoints int      `json:"loyalty_points"` // opsional: pratinjau diskon tukar poin (XOR promo)
+	LoyaltyReward bool     `json:"loyalty_reward"` // opsional: pratinjau diskon tebus hadiah stempel (XOR promo/poin)
 	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
 }
 

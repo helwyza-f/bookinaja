@@ -608,7 +608,11 @@ class _FlowState extends State<_Flow> {
                           !_twoPanel(context)) ...[
                         _label('PROMO (OPSIONAL)'),
                         _promoRow(c),
-                        if (c.pointsAvailable) ...[
+                        if (c.rewardReady && !c.hasPoints && !(c.promo?.valid ?? false)) ...[
+                          _label('HADIAH LOYALTI'),
+                          _rewardRow(c),
+                        ],
+                        if (c.pointsAvailable && !c.hasReward) ...[
                           _label('TUKAR POIN (OPSIONAL)'),
                           _pointsRow(c),
                         ],
@@ -993,6 +997,59 @@ class _FlowState extends State<_Flow> {
     ],
   );
 
+  // Baris tebus hadiah stempel (kartu penuh → diskon ber-cap). XOR promo/poin.
+  Widget _rewardRow(CreateBookingController c) {
+    if (c.hasReward) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.gold.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${c.rewardLabel} · −Rp${rupiah(c.rewardDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: () => c.setUseReward(false),
+            child: const Text('Lepas'),
+          ),
+        ]),
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: BK.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: () => c.setUseReward(true),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Tebus: ${c.rewardLabel}',
+                      style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+                  Text('Kartu penuh 🎉 · potongan sampai Rp${rupiah(c.rewardValue)}',
+                      style: BKText.captionN.copyWith(color: BK.ink2)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   // Baris tukar poin loyalti (Fase 1b). Poin XOR promo.
   Widget _pointsRow(CreateBookingController c) {
     if (c.hasPoints) {
@@ -1250,7 +1307,11 @@ class _FlowState extends State<_Flow> {
                     ),
                     const SizedBox(height: 8),
                     _promoRow(c),
-                    if (c.pointsAvailable) ...[
+                    if (c.rewardReady && !c.hasPoints && !(c.promo?.valid ?? false)) ...[
+                      const SizedBox(height: 8),
+                      _rewardRow(c),
+                    ],
+                    if (c.pointsAvailable && !c.hasReward) ...[
                       const SizedBox(height: 8),
                       _pointsRow(c),
                     ],

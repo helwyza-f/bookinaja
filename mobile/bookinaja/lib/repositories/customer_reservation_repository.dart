@@ -203,6 +203,7 @@ class CustomerReservationRepository {
     String promoCode = '',
     String customerPhone = '',
     int loyaltyPoints = 0,
+    bool loyaltyReward = false,
   }) async {
     final res = await _api.post('/public/bookings/preview', body: {
       'resource_id': resourceId,
@@ -211,6 +212,7 @@ class CustomerReservationRepository {
       'duration': durationUnits,
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+      if (loyaltyReward) 'loyalty_reward': true,
       // Nomor HP customer login → resolve harga member & pasangan BOGO di preview.
       if (customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
     });
@@ -219,28 +221,33 @@ class CustomerReservationRepository {
 
   /// Saldo poin customer login di tenant (untuk tukar poin saat booking, Fase 1b).
   /// available=false bila belum login / program bukan poin / belum ada saldo.
-  Future<({bool available, int balance, int rpPerPoint, int minRedeemPoints})> pointsAtTenant(
+  Future<({bool available, int balance, int rpPerPoint, int minRedeemPoints, bool rewardReady, int rewardValue, String rewardLabel})> pointsAtTenant(
       String tenantId) async {
+    const empty = (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0, rewardReady: false, rewardValue: 0, rewardLabel: '');
     try {
       final res = await _api.get(
           '/user/me/loyalty/card?tenant_id=${Uri.encodeQueryComponent(tenantId)}');
-      if (res is! Map) {
-        return (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0);
-      }
+      if (res is! Map) return empty;
       final kind = '${res['kind'] ?? ''}';
       final bal = (res['points_balance'] as num?)?.round() ?? 0;
       final rpp = (res['rp_per_point'] as num?)?.round() ?? 0;
       final min = (res['min_redeem_points'] as num?)?.round() ?? 0;
       // available hanya bila saldo sudah memenuhi ambang tukar minimum (0 = bebas).
       final meetsMin = min > 0 ? bal >= min : bal > 0;
+      // Hadiah stempel siap ditebus bila kartu penuh & nilai hadiah diset.
+      final rv = (res['reward_value'] as num?)?.round() ?? 0;
+      final rewardReady = kind == 'stamp' && res['reward_ready'] == true && rv > 0;
       return (
         available: kind == 'points' && rpp > 0 && meetsMin,
         balance: bal,
         rpPerPoint: rpp,
         minRedeemPoints: min,
+        rewardReady: rewardReady,
+        rewardValue: rv,
+        rewardLabel: '${res['reward_label'] ?? 'Hadiah'}',
       );
     } catch (_) {
-      return (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0);
+      return empty;
     }
   }
 
@@ -256,6 +263,7 @@ class CustomerReservationRepository {
     required int durationUnits,
     String promoCode = '',
     int loyaltyPoints = 0,
+    bool loyaltyReward = false,
   }) async {
     final res = await _api.post('/public/bookings?slug=${Uri.encodeQueryComponent(tenantSlug)}', body: {
       'resource_id': resourceId,
@@ -267,6 +275,7 @@ class CustomerReservationRepository {
       'booking_mode': 'scheduled',
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+      if (loyaltyReward) 'loyalty_reward': true,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};

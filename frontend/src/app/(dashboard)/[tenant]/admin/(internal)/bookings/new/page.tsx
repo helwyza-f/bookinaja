@@ -162,8 +162,9 @@ export default function NewManualBookingPage() {
   // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil saat pelanggan
   // terdeteksi (butuh customer_id dari validate-customer).
   const [customerId, setCustomerId] = useState("");
-  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number } | null>(null);
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [useReward, setUseReward] = useState(false);
   const [pointsInput, setPointsInput] = useState("");
   // Walk-in mode dihapus — semua booking mengikuti lifecycle terjadwal
   // (pending/DP → aktivasi manual). Tetap useState (tanpa setter) agar tipe
@@ -525,16 +526,21 @@ export default function NewManualBookingPage() {
     pointsToRedeem > 0 && pointsInfo
       ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
       : 0;
+  // Tebus hadiah stempel — diskon ber-cap reward_value (XOR promo/poin).
+  const rewardReady = !!pointsInfo?.reward_available && (pointsInfo.reward_value || 0) > 0;
+  const rewardDiscount =
+    useReward && rewardReady ? Math.min(pointsInfo!.reward_value || 0, calculateTotal()) : 0;
 
   const totalAfterPromo = () => {
     if (promoPreview?.valid) return Number(promoPreview.final_amount || 0);
-    return Math.max(calculateTotal() - pointsDiscount, 0);
+    return Math.max(calculateTotal() - pointsDiscount - rewardDiscount, 0);
   };
 
   useEffect(() => {
     setPromoPreview(null);
     setPointsToRedeem(0);
     setPointsInput("");
+    setUseReward(false);
   }, [selectedResourceId, selectedMainId, effectiveSelectedAddons, selectedTime, date, durationValue]);
 
   const handlePromoPreview = async () => {
@@ -590,6 +596,7 @@ export default function NewManualBookingPage() {
         booking_mode: bookingMode,
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
+        ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
       });
       toast.success(
         bookingMode === "walkin"
@@ -1122,8 +1129,33 @@ export default function NewManualBookingPage() {
                 )}
               </div>
 
+              {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
+              {rewardReady && !promoPreview?.valid && pointsToRedeem === 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">Hadiah Loyalti</p>
+                  {useReward ? (
+                    <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                      <span className="font-semibold text-amber-800 dark:text-amber-200">
+                        {pointsInfo?.reward_label || "Hadiah"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
+                      </span>
+                      <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
+                        Lepas
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setUseReward(true)}
+                      className="w-full rounded-lg border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                    >
+                      Tebus hadiah: {pointsInfo?.reward_label || "Hadiah"} · potongan sampai Rp{(pointsInfo?.reward_value || 0).toLocaleString("id-ID")} 🎉
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
               {/* TUKAR POIN (Fase 1b) — hanya bila pelanggan punya saldo poin & tak pakai promo */}
-              {pointsInfo?.available && !promoPreview?.valid ? (
+              {pointsInfo?.available && !promoPreview?.valid && !useReward ? (
                 <div className="space-y-3">
                   <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
                     Tukar Poin

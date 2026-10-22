@@ -436,7 +436,7 @@ export default function LoyaltySetupPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Nilai hadiah (Rp)</Label>
+                <Label>Nilai hadiah (maks potongan)</Label>
                 <Input
                   type="number"
                   min={0}
@@ -444,10 +444,12 @@ export default function LoyaltySetupPage() {
                   value={stamp.reward_value}
                   disabled={featureLocked}
                   onChange={(e) => setStamp((s) => ({ ...s, reward_value: Number(e.target.value) || 0 }))}
-                  placeholder="mis. 20000"
+                  placeholder="mis. 50000"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Nilai rupiah hadiah ini dipakai sebagai diskon saat pelanggan menebus di kasir. Isi 0 kalau hadiah ditangani manual (lewat scan kartu).
+                  {stamp.trigger === "booking"
+                    ? "Potongan maksimal saat tebus hadiah — otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal supaya sesi itu gratis."
+                    : "Potongan maksimal saat pelanggan menebus (di kasir atau booking). Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual (lewat scan kartu)."}
                 </p>
               </div>
 

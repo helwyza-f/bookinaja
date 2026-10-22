@@ -465,6 +465,19 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
+	// Tebus hadiah stempel (XOR promo/poin) — pratinjau diskon ber-cap reward_value
+	// agar DP akurat. Hanya baca config; kepenuhan kartu diverifikasi saat create.
+	if req.LoyaltyReward && discountAmount == 0 && grandTotal > 0 {
+		if disc, derr := s.repo.RewardDiscountValue(ctx, tID, int64(grandTotal)); derr == nil && disc > 0 {
+			originalGrandTotal = grandTotal
+			discountAmount = float64(disc)
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
 	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
 	if err != nil {
 		return nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
@@ -681,6 +694,25 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
+	// Tebus hadiah stempel (XOR promo & poin): hanya bila kartu stempel pelanggan
+	// penuh. Diskon ber-cap senilai reward_value (dibatasi ke subtotal oleh hook).
+	// Stempel baru dipotong saat booking completed+lunas (RedeemBookingRewardTx).
+	loyaltyRewardValue := 0
+	var loyaltyRewardCardID *uuid.UUID
+	if promoID == nil && loyaltyPointsUsed == 0 && req.LoyaltyReward && grandTotal > 0 {
+		disc, cardID, rerr := s.repo.PrepareRewardForBooking(ctx, tID, cust.ID, int64(grandTotal))
+		if rerr == nil && disc > 0 && cardID != uuid.Nil {
+			loyaltyRewardValue = int(disc)
+			loyaltyRewardCardID = &cardID
+			discountAmount = float64(disc)
+			originalGrandTotal = grandTotal
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
 	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
@@ -727,6 +759,8 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		PricingRuleDiscount: pricingRuleDiscount,
 		PricingRuleSnapshot: pricingRuleSnapshot,
 		LoyaltyPointsUsed:   loyaltyPointsUsed,
+		LoyaltyRewardValue:  loyaltyRewardValue,
+		LoyaltyRewardCardID: loyaltyRewardCardID,
 		GrandTotal:          grandTotal,
 		DepositAmount:       depositAmount,
 		PaidAmount:          paidAmount,

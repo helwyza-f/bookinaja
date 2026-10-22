@@ -329,18 +329,27 @@ class BookingRepository {
 
   /// Saldo poin pelanggan (admin) utk tukar poin saat booking manual (Fase 1b).
   /// GET /admin/loyalty/points?customer_id=. available=false bila bukan tipe poin.
-  Future<({bool available, int balance, int rpPerPoint})> pointsBalance(String customerId) async {
-    if (customerId.isEmpty) return (available: false, balance: 0, rpPerPoint: 0);
+  Future<({bool available, int balance, int rpPerPoint, bool rewardReady, int rewardValue, String rewardLabel})> pointsBalance(String customerId) async {
+    const empty = (available: false, balance: 0, rpPerPoint: 0, rewardReady: false, rewardValue: 0, rewardLabel: '');
+    if (customerId.isEmpty) return empty;
     try {
       final res = await _api.get(
           '/admin/loyalty/points?customer_id=${Uri.encodeQueryComponent(customerId)}');
-      if (res is! Map) return (available: false, balance: 0, rpPerPoint: 0);
+      if (res is! Map) return empty;
       final ok = res['available'] == true;
       final bal = (res['balance'] as num?)?.round() ?? 0;
       final rpp = (res['rp_per_point'] as num?)?.round() ?? 0;
-      return (available: ok, balance: bal, rpPerPoint: rpp);
+      final rv = (res['reward_value'] as num?)?.round() ?? 0;
+      return (
+        available: ok,
+        balance: bal,
+        rpPerPoint: rpp,
+        rewardReady: res['reward_available'] == true && rv > 0,
+        rewardValue: rv,
+        rewardLabel: '${res['reward_label'] ?? 'Hadiah'}',
+      );
     } catch (_) {
-      return (available: false, balance: 0, rpPerPoint: 0);
+      return empty;
     }
   }
 
@@ -358,6 +367,7 @@ class BookingRepository {
     String bookingMode = 'scheduled',
     String promoCode = '',
     int loyaltyPoints = 0,
+    bool loyaltyReward = false,
   }) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -373,6 +383,7 @@ class BookingRepository {
       'booking_mode': bookingMode,
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+      if (loyaltyReward) 'loyalty_reward': true,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};

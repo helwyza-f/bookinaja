@@ -76,6 +76,32 @@ class CustomerBookingController extends ChangeNotifier {
   int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
   bool get hasPoints => pointsToRedeem > 0;
 
+  // Tebus hadiah stempel (kartu penuh → diskon ber-cap reward_value). XOR promo/poin.
+  bool rewardReady = false; // kartu stempel penuh & nilai hadiah diset
+  int rewardValue = 0; // nilai diskon hadiah (cap)
+  String rewardLabel = '';
+  bool useReward = false; // customer memilih tebus hadiah
+  bool get hasReward => useReward && rewardReady;
+
+  /// Diskon rupiah dari tebus hadiah = min(nilai hadiah, subtotal efektif).
+  int get rewardDiscount {
+    if (!hasReward || rewardValue <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    return rewardValue < sub ? rewardValue : sub;
+  }
+
+  /// Pilih/lepas tebus hadiah (XOR poin+promo).
+  void setUseReward(bool v) {
+    useReward = v && rewardReady;
+    if (useReward) {
+      pointsToRedeem = 0;
+      promo = null;
+      promoCodeApplied = '';
+    }
+    notifyListeners();
+    _schedulePreview();
+  }
+
   /// Ambang efektif: minimal poin yang valid ditukar sekali (>=1).
   int get effectiveMinRedeem => minRedeemPoints > 0 ? minRedeemPoints : 1;
 
@@ -319,6 +345,7 @@ class CustomerBookingController extends ChangeNotifier {
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
         customerPhone: customerPhone,
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
+        loyaltyReward: hasReward,
       );
       if (version == _previewVersion) {
         preview = res;
@@ -415,6 +442,7 @@ class CustomerBookingController extends ChangeNotifier {
     promo = null;
     promoCodeApplied = '';
     pointsToRedeem = 0; // subtotal berubah → tukar poin di-reset (clamp bisa basi)
+    useReward = false; // subtotal berubah → tebus hadiah di-reset
   }
 
   /// Ambil saldo poin customer di tenant ini (sekali saat init). No-op bila
@@ -426,6 +454,9 @@ class CustomerBookingController extends ChangeNotifier {
       pointsBalance = info.balance;
       rpPerPoint = info.rpPerPoint;
       minRedeemPoints = info.minRedeemPoints;
+      rewardReady = info.rewardReady;
+      rewardValue = info.rewardValue;
+      rewardLabel = info.rewardLabel;
       notifyListeners();
     } catch (_) {
       // abaikan — opsi tukar poin tak muncul
@@ -476,6 +507,7 @@ class CustomerBookingController extends ChangeNotifier {
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
+        loyaltyReward: hasReward,
       );
       submitting = false;
       notifyListeners();

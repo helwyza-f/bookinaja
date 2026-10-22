@@ -395,7 +395,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                               ],
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
-                              if (c.canRedeemPoints) ...[
+                              if (c.rewardReady && !c.hasPoints && !(c.promo?.valid ?? false)) ...[
+                                _label('HADIAH LOYALTI'),
+                                _rewardRow(c),
+                              ],
+                              if (c.canRedeemPoints && !c.hasReward) ...[
                                 _label('TUKAR POIN (OPSIONAL)'),
                                 _pointsRow(c),
                               ],
@@ -1173,6 +1177,65 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     }
   }
 
+  /// Tebus hadiah stempel — kartu penuh → diskon ber-cap (XOR promo/poin).
+  Widget _rewardRow(CustomerBookingController c) {
+    if (c.hasReward) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.gold.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${c.rewardLabel} · −Rp${rupiah(c.rewardDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: () => c.setUseReward(false),
+            child: const Text('Lepas'),
+          ),
+        ]),
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: BK.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: () {
+            c.setUseReward(true);
+            if (mounted) {
+              BkToast.success(context, 'Hadiah dipakai 🎉',
+                  subtitle: 'Hemat Rp${rupiah(c.rewardDiscount)}');
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Tebus: ${c.rewardLabel}',
+                      style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+                  Text('Kartu penuh 🎉 · potongan sampai Rp${rupiah(c.rewardValue)}',
+                      style: BKText.captionN.copyWith(color: BK.ink2)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _pointsRow(CustomerBookingController c) {
     final applied = c.hasPoints;
     if (applied) {
@@ -1381,6 +1444,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           _sumRow(
             'Diskon poin (${c.pointsToRedeem})',
             '− Rp${rupiah(c.pointsDiscount)}',
+            valueColor: BK.live,
+          ),
+        ],
+        if (c.hasReward && c.rewardDiscount > 0) ...[
+          const SizedBox(height: 8),
+          _sumRow(
+            'Hadiah: ${c.rewardLabel}',
+            '− Rp${rupiah(c.rewardDiscount)}',
             valueColor: BK.live,
           ),
         ],

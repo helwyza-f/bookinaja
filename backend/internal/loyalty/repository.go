@@ -722,6 +722,32 @@ func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID
 	return disc, nil
 }
 
+// RewardDiscountValue = nilai diskon tebus hadiah stempel (ber-cap reward_value,
+// dibatasi subtotal) — hanya baca config, TANPA cek kepenuhan kartu. Dipakai
+// pratinjau booking agar DP akurat; final tetap diverifikasi (kartu penuh) saat
+// create via PrepareRewardForBooking. 0 bila bukan program stempel / nilai 0.
+func (r *Repository) RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error) {
+	if effectiveSubtotal <= 0 {
+		return 0, nil
+	}
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	if prog == nil || !prog.Active || prog.Kind != KindStamp {
+		return 0, nil
+	}
+	cfg := ParseStampConfig(prog.Config)
+	if cfg.RewardValue <= 0 {
+		return 0, nil
+	}
+	disc := cfg.RewardValue
+	if disc > effectiveSubtotal {
+		disc = effectiveSubtotal
+	}
+	return disc, nil
+}
+
 // RedeemBookingPointsTx menebus poin yang di-reserve pada booking (loyalty_points_used)
 // saat booking completed + lunas (sejajar accrual stempel): tulis ledger negatif &
 // potong saldo. Idempoten via idempotency_key + penanda loyalty_points_redeemed_at.
@@ -828,6 +854,126 @@ func (r *Repository) ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bo
 	}
 	_, err = tx.ExecContext(ctx, `
 		UPDATE bookings SET loyalty_points_redeemed_at = NULL WHERE id = $1`, bookingID)
+	return err
+}
+
+// PrepareRewardForBooking: tebus hadiah stempel sbg diskon saat buat booking
+// (nilai dari config reward_value, ber-cap ke subtotal). Sama dgn versi POS —
+// mengembalikan (diskon, cardID). err bila bukan stempel / kartu belum penuh.
+func (r *Repository) PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
+	return r.PrepareRewardForOrder(ctx, tenantID, customerID, effectiveSubtotal)
+}
+
+// RedeemBookingRewardTx memotong `target` stempel dari kartu saat booking
+// completed+lunas (sejajar accrual) + tulis ledger redeem_reward. Idempoten via
+// idempotency_key + loyalty_reward_redeemed_at. No-op bila booking tak pakai
+// hadiah / sudah ditebus / belum lunas.
+func (r *Repository) RedeemBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID    *uuid.UUID `db:"customer_id"`
+		TenantID      uuid.UUID  `db:"tenant_id"`
+		Status        string     `db:"status"`
+		PaymentStatus string     `db:"payment_status"`
+		RewardValue   int        `db:"loyalty_reward_value"`
+		RedeemedAt    *time.Time `db:"loyalty_reward_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status,
+		       COALESCE(loyalty_reward_value,0) AS loyalty_reward_value, loyalty_reward_redeemed_at
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.RewardValue <= 0 || bk.RedeemedAt != nil || bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	if bk.Status != "completed" || (bk.PaymentStatus != "settled" && bk.PaymentStatus != "paid") {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, bk.TenantID)
+	if err != nil {
+		return err
+	}
+	// Ganti tipe program antara apply & lunas → jangan potong stempel tipe lain.
+	// Tandai selesai (diskon terlanjur diberi) agar tak retry.
+	if prog == nil || prog.Kind != KindStamp {
+		_, err = tx.ExecContext(ctx, `UPDATE bookings SET loyalty_reward_redeemed_at = NOW() WHERE id = $1`, bookingID)
+		return err
+	}
+	cfg := ParseStampConfig(prog.Config)
+	card, err := r.ensureCardTx(ctx, tx, prog, *bk.CustomerID)
+	if err != nil {
+		return err
+	}
+	delta := -float64(cfg.Target)
+	key := idemKey(ReasonRedeemReward, &bookingID)
+	refType := "booking"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, bk.TenantID, *bk.CustomerID, delta, UnitStamp, ReasonRedeemReward, &refType, &bookingID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = GREATEST(counter + $2, 0), updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE bookings SET loyalty_reward_redeemed_at = NOW() WHERE id = $1`, bookingID)
+	return err
+}
+
+// ReleaseBookingRewardTx mengembalikan stempel yang sudah ditebus bila booking
+// dibatalkan/no-show setelah sempat ditebus. Idempoten. No-op bila belum ditebus.
+func (r *Repository) ReleaseBookingRewardTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID  *uuid.UUID `db:"customer_id"`
+		TenantID    uuid.UUID  `db:"tenant_id"`
+		RewardValue int        `db:"loyalty_reward_value"`
+		RedeemedAt  *time.Time `db:"loyalty_reward_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, COALESCE(loyalty_reward_value,0) AS loyalty_reward_value,
+		       loyalty_reward_redeemed_at
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.RewardValue <= 0 || bk.RedeemedAt == nil || bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, bk.TenantID)
+	if err != nil || prog == nil || prog.Kind != KindStamp {
+		return err
+	}
+	cfg := ParseStampConfig(prog.Config)
+	card, err := r.GetCard(ctx, bk.TenantID, *bk.CustomerID)
+	if err != nil || card == nil {
+		return err
+	}
+	delta := float64(cfg.Target)
+	key := "reverse:" + ReasonRedeemReward + ":" + bookingID.String()
+	refType := "booking"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, bk.TenantID, *bk.CustomerID, delta, UnitStamp, ReasonReverse, &refType, &bookingID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = counter + $2, updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE bookings SET loyalty_reward_redeemed_at = NULL WHERE id = $1`, bookingID)
 	return err
 }
 
