@@ -1136,7 +1136,7 @@ export default function NewManualBookingPage() {
                   {useReward ? (
                     <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
                       <span className="font-semibold text-amber-800 dark:text-amber-200">
-                        {pointsInfo?.reward_label || "Hadiah"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
+                        {calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
                       </span>
                       <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
                         Lepas
@@ -1148,7 +1148,9 @@ export default function NewManualBookingPage() {
                       onClick={() => setUseReward(true)}
                       className="w-full rounded-lg border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
                     >
-                      Tebus hadiah: {pointsInfo?.reward_label || "Hadiah"} · potongan sampai Rp{(pointsInfo?.reward_value || 0).toLocaleString("id-ID")} 🎉
+                      {calculateTotal() > 0 && Math.min(pointsInfo?.reward_value || 0, calculateTotal()) >= calculateTotal()
+                        ? `Tebus hadiah: ${pointsInfo?.reward_label || "Hadiah"} · sesi ini gratis 🎉`
+                        : `Tebus hadiah stempel · potongan Rp${Math.min(pointsInfo?.reward_value || 0, calculateTotal()).toLocaleString("id-ID")}`}
                     </button>
                   )}
                 </div>

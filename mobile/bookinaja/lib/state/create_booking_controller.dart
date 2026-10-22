@@ -59,6 +59,22 @@ class CreateBookingController extends ChangeNotifier {
     return rewardValue > sub ? sub : rewardValue;
   }
 
+  /// Potongan hadiah untuk preview (tak bergantung useReward) agar tombol
+  /// "tebus" menampilkan nilai nyata = min(nilai hadiah, subtotal).
+  int get rewardDiscountPreview {
+    if (!rewardReady || rewardValue <= 0) return 0;
+    final sub = effectiveBase;
+    return rewardValue > sub ? sub : rewardValue;
+  }
+
+  /// true bila hadiah menutup penuh tagihan (potongan = seluruh subtotal) —
+  /// untuk copy "sesi ini gratis" vs "potongan RpX". Pakai subtotal/ nilai
+  /// hadiah langsung (tak bergantung useReward) agar tombol pun akurat.
+  bool get rewardFullyFree {
+    final sub = effectiveBase;
+    return rewardReady && rewardValue > 0 && sub > 0 && rewardValue >= sub;
+  }
+
   void setUseReward(bool v) {
     useReward = v && rewardReady;
     if (useReward) pointsToRedeem = 0;

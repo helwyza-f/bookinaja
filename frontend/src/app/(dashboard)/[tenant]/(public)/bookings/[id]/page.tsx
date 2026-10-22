@@ -1377,7 +1377,7 @@ export default function ResourceBookingDetail() {
                       </div>
                       {useReward ? (
                         <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-bold text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                          <span>{rewardInfo.label} • −Rp{rewardDiscount.toLocaleString("id-ID")}</span>
+                          <span>{calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} • −Rp{rewardDiscount.toLocaleString("id-ID")}</span>
                           <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
                             Lepas
                           </button>
@@ -1388,7 +1388,9 @@ export default function ResourceBookingDetail() {
                           onClick={() => setUseReward(true)}
                           className="w-full rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-[12px] font-bold text-amber-800 transition hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
                         >
-                          Tebus hadiah: {rewardInfo.label} · potongan sampai Rp{rewardInfo.value.toLocaleString("id-ID")}
+                          {calculateTotal() > 0 && Math.min(rewardInfo.value, calculateTotal()) >= calculateTotal()
+                            ? `Tebus hadiah: ${rewardInfo.label} · sesi ini gratis 🎉`
+                            : `Tebus hadiah stempel · potongan Rp${Math.min(rewardInfo.value, calculateTotal()).toLocaleString("id-ID")}`}
                         </button>
                       )}
                     </div>

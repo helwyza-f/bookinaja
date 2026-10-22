@@ -1191,7 +1191,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('${c.rewardLabel} · −Rp${rupiah(c.rewardDiscount)}',
+            child: Text(
+                '${c.rewardFullyFree ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp${rupiah(c.rewardDiscount)}',
                 style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
           ),
           TextButton(
@@ -1223,9 +1224,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Tebus: ${c.rewardLabel}',
+                  Text(c.rewardFullyFree ? 'Tebus: ${c.rewardLabel}' : 'Tebus hadiah stempel',
                       style: BKText.bodyMd.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
-                  Text('Kartu penuh 🎉 · potongan sampai Rp${rupiah(c.rewardValue)}',
+                  Text(
+                      c.rewardFullyFree
+                          ? 'Kartu penuh 🎉 · sesi ini gratis'
+                          : 'Kartu penuh 🎉 · potongan Rp${rupiah(c.rewardDiscountPreview)}',
                       style: BKText.captionN.copyWith(color: BK.ink2)),
                 ]),
               ),

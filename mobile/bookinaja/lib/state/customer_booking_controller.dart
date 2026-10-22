@@ -90,6 +90,21 @@ class CustomerBookingController extends ChangeNotifier {
     return rewardValue < sub ? rewardValue : sub;
   }
 
+  /// Potongan hadiah untuk preview (tak bergantung useReward) agar tombol
+  /// "tebus" menampilkan nilai nyata = min(nilai hadiah, subtotal).
+  int get rewardDiscountPreview {
+    if (!rewardReady || rewardValue <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    return rewardValue < sub ? rewardValue : sub;
+  }
+
+  /// true bila hadiah menutup penuh tagihan — untuk copy "sesi ini gratis"
+  /// vs "potongan RpX". Tak bergantung useReward agar tombol pun akurat.
+  bool get rewardFullyFree {
+    final sub = preview?.grandTotal ?? total;
+    return rewardReady && rewardValue > 0 && sub > 0 && rewardValue >= sub;
+  }
+
   /// Pilih/lepas tebus hadiah (XOR poin+promo).
   void setUseReward(bool v) {
     useReward = v && rewardReady;
