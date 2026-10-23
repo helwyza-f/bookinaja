@@ -85,7 +85,7 @@ export default function CustomersPage() {
                       <TableCell className="text-sm text-muted-foreground">
                         <div>{c.phone || "-"}</div><div className="text-xs">{c.email || ""}</div>
                       </TableCell>
-                      <TableCell className="text-sm"><div>{[c.city, c.province].filter(Boolean).join(", ") || "-"}</div><div className="mt-1 flex flex-wrap gap-1">{(c.interests ?? []).slice(0, 2).map((interest) => <Badge key={interest} variant="outline" className="text-[10px]">{interest}</Badge>)}</div></TableCell>
+                      <TableCell className="text-sm"><div>{[c.city, c.province].filter(Boolean).join(", ") || "-"}</div><div className="mt-1 flex flex-wrap gap-1">{(Array.isArray(c.interests) ? c.interests : []).slice(0, 2).map((interest) => <Badge key={interest} variant="outline" className="text-[10px]">{interest}</Badge>)}</div></TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatNumber(c.tenant_count)}
                       </TableCell>
