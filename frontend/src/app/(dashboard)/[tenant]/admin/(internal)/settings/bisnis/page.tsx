@@ -9,10 +9,12 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  EyeOff,
   Images,
   LayoutTemplate,
   MapPin,
   Search,
+  Send,
   Store,
   type LucideIcon,
 } from "lucide-react";
@@ -43,6 +45,10 @@ type OnboardingStep = {
 type OnboardingSummaryResponse = {
   progress_percent?: number;
   steps?: OnboardingStep[];
+  // Gerbang publikasi (mirror business_profile_hub mobile): is_published = tampil
+  // ke pelanggan; can_publish = semua area wajib sudah terpenuhi.
+  is_published?: boolean;
+  can_publish?: boolean;
 };
 
 // Hub Profil Bisnis (mirror business_profile_hub mobile): tiap area = tile
@@ -70,6 +76,7 @@ export default function BusinessSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
   // null = tampilkan hub; id section = layar fokus.
   const [active, setActive] = useState<string | null>(null);
 
@@ -130,6 +137,35 @@ export default function BusinessSettingsPage() {
     if (!profile.slug) return "";
     return `https://${profile.slug}.bookinaja.com`;
   }, [profile.slug]);
+
+  const isPublished = Boolean(summary?.is_published);
+  const canPublish = Boolean(summary?.can_publish);
+
+  // Terbitkan / sembunyikan bisnis ke pelanggan (parity tombol di mobile).
+  const togglePublish = useCallback(async () => {
+    const next = !isPublished;
+    if (next && !canPublish) {
+      toast.error("Lengkapi dulu semua area wajib sebelum menerbitkan.");
+      return;
+    }
+    setPublishing(true);
+    try {
+      await api.post(next ? "/admin/tenant/publish" : "/admin/tenant/unpublish");
+      toast.success(
+        next ? "Bisnis berhasil diterbitkan" : "Bisnis disembunyikan dari pelanggan",
+      );
+      const summaryRes = await api.get<OnboardingSummaryResponse>(
+        "/admin/tenant/onboarding-summary",
+      );
+      setSummary(summaryRes.data || null);
+    } catch (err) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      toast.error(msg || (next ? "Gagal menerbitkan bisnis" : "Gagal menyembunyikan bisnis"));
+    } finally {
+      setPublishing(false);
+    }
+  }, [isPublished, canPublish]);
 
   const doneById = useMemo<Record<string, boolean>>(
     () => ({
@@ -226,6 +262,16 @@ export default function BusinessSettingsPage() {
               <span>{onboardingProgress}% siap</span>
               <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" />
               <span>{completedCount}/{SECTION_META.length} area</span>
+              <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+              <span
+                className={
+                  isPublished
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400"
+                }
+              >
+                {isPublished ? "Tayang" : "Belum tayang"}
+              </span>
             </div>
             <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
               Profil Bisnis
@@ -244,13 +290,36 @@ export default function BusinessSettingsPage() {
               </Link>
             </Button>
             {publicUrl ? (
-              <Button asChild className="h-9 rounded-xl">
+              <Button asChild variant="outline" className="h-9 rounded-xl">
                 <a href={publicUrl} target="_blank" rel="noreferrer">
-                  Publik
+                  Lihat Publik
                   <ExternalLink className="ml-2 h-4 w-4" />
                 </a>
               </Button>
             ) : null}
+            {isPublished ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 rounded-xl"
+                onClick={() => void togglePublish()}
+                disabled={publishing}
+              >
+                {publishing ? "Memproses…" : "Sembunyikan"}
+                <EyeOff className="ml-2 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                className="h-9 rounded-xl"
+                onClick={() => void togglePublish()}
+                disabled={publishing || !canPublish}
+                title={!canPublish ? "Lengkapi semua area wajib dulu" : undefined}
+              >
+                {publishing ? "Menerbitkan…" : "Terbitkan"}
+                <Send className="ml-2 h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 

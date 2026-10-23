@@ -25,6 +25,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/subsettings"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -175,12 +176,8 @@ func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNo
 	}
 
 	url := bookingDetailURL(info.TenantSlug, info.AccessToken.String())
-	paymentNote := "DP booking kamu sudah diterima."
-	if mode == "settlement" {
-		paymentNote = "Pelunasan booking kamu sudah diterima."
-	}
-
-	msg := waPaymentReceivedMessage(info.CustomerName, paymentNote, info.BookingID.String(), info.ResourceName, info.GrandTotal, info.DepositAmount, info.PaidAmount, info.BalanceDue, url)
+	pay := wamsg.Payment{GrandTotal: info.GrandTotal, Deposit: info.DepositAmount, Paid: info.PaidAmount}
+	msg := wamsg.PaymentReceived(info.CustomerName, wamsg.PaymentNote(mode), info.BookingID.String(), info.ResourceName, pay, url)
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
 		fmt.Printf("[WA PAYMENT] event=booking_payment tenant=%s booking=%s phone=%s mode=%s message_len=%d url=%s\n", info.TenantSlug, info.BookingID.String(), info.CustomerPhone, mode, len(msg), url)
 	}
@@ -1200,62 +1197,6 @@ func addInterval(start time.Time, interval string) time.Time {
 
 func bookingDetailURL(tenantSlug, accessToken string) string {
 	return env.PlatformURL(fmt.Sprintf("/user/verify?code=%s", accessToken))
-}
-
-func formatMoney(v float64) string {
-	val := int64(math.Round(v))
-	raw := fmt.Sprintf("%d", val)
-	if len(raw) <= 3 {
-		return "Rp " + raw
-	}
-	var b strings.Builder
-	for i, r := range raw {
-		if i > 0 && (len(raw)-i)%3 == 0 {
-			b.WriteString(".")
-		}
-		b.WriteRune(r)
-	}
-	return "Rp " + b.String()
-}
-
-func waPaymentReceivedMessage(name, note, bookingID, resourceName string, grandTotal, depositAmount, paidAmount, balanceDue float64, detailURL string) string {
-	remaining := balanceDue
-	if remaining < 0 {
-		remaining = 0
-	}
-	ref := bookingID
-	if len(ref) >= 8 {
-		ref = strings.ToUpper(ref[:8])
-	} else {
-		ref = strings.ToUpper(ref)
-	}
-	statusLine := "Status pembayaran: booking kamu sudah lunas."
-	if remaining > 0 {
-		statusLine = fmt.Sprintf("Status pembayaran: sisa tagihan kamu masih %s.", formatMoney(remaining))
-	}
-	return fmt.Sprintf(
-		"Pembayaran Diterima\n\n"+
-			"Halo *%s*, %s\n\n"+
-			"Ref         : *%s*\n"+
-			"Unit        : *%s*\n\n"+
-			"Ringkasan pembayaran\n"+
-			"Total       : %s\n"+
-			"DP          : %s\n"+
-			"Sudah bayar : %s\n"+
-			"Sisa bayar  : %s\n\n"+
-			"%s\n\n"+
-			"Buka detail booking:\n%s",
-		name,
-		note,
-		ref,
-		resourceName,
-		formatMoney(grandTotal),
-		formatMoney(depositAmount),
-		formatMoney(paidAmount),
-		formatMoney(remaining),
-		statusLine,
-		detailURL,
-	)
 }
 
 // priceFor (method) mengambil harga langganan dengan prioritas: override yang

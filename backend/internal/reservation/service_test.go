@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/helwiza/backend/internal/platform/wamsg"
 )
 
 func TestCalculateDepositAmountUsesMinimumThreshold(t *testing.T) {
@@ -203,15 +205,12 @@ func TestFormatBookingWindowUsesTenantTimezone(t *testing.T) {
 }
 
 func TestWaPaymentReceivedMessageUsesReadableSummary(t *testing.T) {
-	got := waPaymentReceivedMessage(
+	got := wamsg.PaymentReceived(
 		"Rina",
 		"DP booking kamu sudah diterima.",
 		"booking-12345678",
 		"VIP Room",
-		300000,
-		120000,
-		120000,
-		180000,
+		wamsg.Payment{GrandTotal: 300000, Deposit: 120000, Paid: 120000},
 		"https://bookinaja.test/detail",
 	)
 
