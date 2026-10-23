@@ -19,6 +19,7 @@ import {
   Clock3,
   CheckCircle2,
   ExternalLink,
+  Image as ImageIcon,
   Plus,
   CalendarDays,
   Pencil,
@@ -497,6 +498,9 @@ function PendingPaymentAttemptCard({
   onDecision: (approve: boolean) => void;
 }) {
   const scopeLabel = attempt.payment_scope === "deposit" ? "DP" : "Pelunasan";
+  // Pratinjau bukti in-place (modal + zoom), paritas mobile — tak buka tab baru.
+  const [proofPreview, setProofPreview] = useState(false);
+  const [proofZoom, setProofZoom] = useState(false);
 
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-500/20 dark:bg-amber-950/20">
@@ -528,17 +532,67 @@ function PendingPaymentAttemptCard({
           <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{attempt.payer_note}</p>
         ) : null}
         {attempt.proof_url ? (
-          <a
-            href={attempt.proof_url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
+          <button
+            type="button"
+            onClick={() => {
+              setProofZoom(false);
+              setProofPreview(true);
+            }}
+            className="group mt-3 block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left dark:border-white/10 dark:bg-white/5"
           >
-            Buka bukti bayar
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+            <img
+              src={attempt.proof_url}
+              alt="Bukti pembayaran"
+              className="h-40 w-full object-cover transition group-hover:opacity-90"
+            />
+            <span className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+              <ImageIcon className="h-3.5 w-3.5" />
+              Ketuk untuk perbesar
+            </span>
+          </button>
         ) : null}
       </div>
+
+      {attempt.proof_url ? (
+        <Dialog
+          open={proofPreview}
+          onOpenChange={(open) => {
+            setProofPreview(open);
+            if (!open) setProofZoom(false);
+          }}
+        >
+          <DialogContent className="max-w-3xl overflow-hidden rounded-3xl p-0">
+            <DialogHeader className="border-b border-slate-200 px-6 py-4 text-left dark:border-white/10">
+              <DialogTitle>Bukti pembayaran</DialogTitle>
+              <DialogDescription>Ketuk gambar untuk {proofZoom ? "perkecil" : "perbesar"}.</DialogDescription>
+            </DialogHeader>
+            <div className="max-h-[75vh] overflow-auto bg-slate-900/95 p-3">
+              <img
+                src={attempt.proof_url}
+                alt="Bukti pembayaran"
+                onClick={() => setProofZoom((z) => !z)}
+                className={cn(
+                  "mx-auto rounded-lg",
+                  proofZoom
+                    ? "max-w-none cursor-zoom-out"
+                    : "max-h-[68vh] w-auto max-w-full cursor-zoom-in object-contain",
+                )}
+              />
+            </div>
+            <div className="flex justify-end border-t border-slate-200 px-6 py-3 dark:border-white/10">
+              <a
+                href={attempt.proof_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
+              >
+                Buka di tab baru
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {String(attempt.method_code || "").toLowerCase() === "bookinaja_qris_static" ? (
         <div className="mt-3 rounded-lg border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-3 py-3 text-xs leading-5 text-[var(--bookinaja-700)] dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)] dark:text-[var(--bookinaja-200)]">
