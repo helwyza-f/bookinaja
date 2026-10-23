@@ -2188,7 +2188,7 @@ func (s *Service) SendBookingConfirmation(ctx context.Context, booking *Booking,
 
 	timezone := s.resolveTenantTimezone(ctx, booking.TenantID)
 	detailURL := bookingVerifyURL(tenantSlug, booking.AccessToken.String())
-	msg := waBookingCreatedMessage(cust.Name, booking.ID.String(), booking.StartTime, booking.EndTime, booking.GrandTotal, booking.DepositAmount, booking.BalanceDue, detailURL, timezone)
+	msg := waBookingCreatedMessage(cust.Name, booking.ID.String(), booking.StartTime, booking.EndTime, booking.GrandTotal, booking.DepositAmount, detailURL, timezone)
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
 		fmt.Printf("[WA BOOKING] event=booking_created tenant=%s booking=%s phone=%s message_len=%d url=%s\n", tenantSlug, booking.ID.String(), cust.Phone, len(msg), detailURL)
 	}
@@ -2360,7 +2360,7 @@ func (s *Service) sendSessionReminders(ctx context.Context, booking *BookingDeta
 	return nil
 }
 
-func waBookingCreatedMessage(name, bookingID string, startTime, endTime time.Time, grandTotal, depositAmount, balanceDue float64, detailURL, timezone string) string {
+func waBookingCreatedMessage(name, bookingID string, startTime, endTime time.Time, grandTotal, depositAmount float64, detailURL, timezone string) string {
 	return fmt.Sprintf(
 		"Booking Berhasil\n\n"+
 			"Halo *%s*, booking kamu sudah tercatat.\n\n"+
@@ -2372,10 +2372,42 @@ func waBookingCreatedMessage(name, bookingID string, startTime, endTime time.Tim
 		name,
 		shortRef(bookingID),
 		formatBookingWindow(startTime, endTime, timezone),
-		paymentSummaryLines(grandTotal, depositAmount, 0, balanceDue),
-		paymentStatusMessage(depositAmount, balanceDue),
+		bookingCreatedPaymentLines(grandTotal, depositAmount),
+		bookingCreatedStatusMessage(depositAmount),
 		detailURL,
 	)
+}
+
+// bookingCreatedPaymentLines & bookingCreatedStatusMessage khusus pesan
+// "Booking Berhasil". Saat booking baru dibuat belum ada pembayaran (paid=0),
+// jadi ringkasan selalu menegaskan tagihan yang harus dibayar — tak pernah
+// "LUNAS". (Bug lama: mode full punya balanceDue=0 karena full ditagih sebagai
+// deposit, sehingga paymentSummaryLines/paymentStatusMessage yang hanya melihat
+// balanceDue keliru menyatakan "sudah lunas" padahal belum dibayar.)
+func bookingCreatedPaymentLines(grandTotal, depositAmount float64) string {
+	due := clampBalanceDue(depositAmount)
+	lines := []string{fmt.Sprintf("Total       : %s", formatRupiah(grandTotal))}
+	switch {
+	case due <= 0:
+		// Tanpa DP: bayar di tempat saat sesi.
+		lines = append(lines, "Pembayaran  : bayar di tempat saat sesi")
+	case due >= grandTotal:
+		// Full payment: tagih penuh di muka.
+		lines = append(lines, fmt.Sprintf("Bayar penuh : %s", formatRupiah(grandTotal)))
+	default:
+		// DP sebagian; sisanya dibayar kemudian.
+		lines = append(lines, fmt.Sprintf("DP sekarang : %s", formatRupiah(due)))
+		lines = append(lines, fmt.Sprintf("Sisa (nanti): %s", formatRupiah(grandTotal-due)))
+	}
+	lines = append(lines, fmt.Sprintf("Sudah bayar : %s", formatRupiah(0)))
+	return strings.Join(lines, "\n")
+}
+
+func bookingCreatedStatusMessage(depositAmount float64) string {
+	if clampBalanceDue(depositAmount) > 0 {
+		return "Status pembayaran: belum dibayar — selesaikan pembayaran dulu agar booking aman."
+	}
+	return "Status pembayaran: bayar di tempat saat sesi berlangsung."
 }
 
 func waSessionReminderMessage(name, tenantName, resourceName string, minutes int, startTime time.Time, detailURL, timezone string) string {
