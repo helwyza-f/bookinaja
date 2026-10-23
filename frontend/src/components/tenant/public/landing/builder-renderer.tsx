@@ -206,7 +206,12 @@ export function LandingBuilderRenderer({
           }
         >
           {(() => {
-            const enabled = page.sections.filter((section) => section.enabled);
+            const enabled = page.sections.filter((section) => {
+              if (!section.enabled) return false;
+              // Section menu/produk hanya tayang publik bila menu_public (default true).
+              if (section.type === "menu" && normalizedProfile.menu_public === false) return false;
+              return true;
+            });
             const nodes: React.ReactNode[] = enabled.map((section) =>
               renderSection({
                 section,

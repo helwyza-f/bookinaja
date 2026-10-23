@@ -42,6 +42,11 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // "Terima pesanan customer" (fnb_published) yang mengaktifkan self-order.
   bool _etalasePublished = false;
   bool _etalaseBusy = false;
+
+  // Visibilitas section menu/produk di halaman publik (menu_public). Terpisah
+  // dari etalase (is_published) & terima pesanan (fnb_published).
+  bool _menuPublic = true;
+  bool _menuBusy = false;
   // Katalog bisa ditayangkan? (semua setup wajib lengkap). Menyalakan "Terima
   // pesanan" ikut menayangkan katalog, jadi ini juga syarat untuk terima order.
   bool _canPublishEtalase = false;
@@ -83,9 +88,15 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       try {
         timing = await repo.getSelfOrderTiming();
       } catch (_) {}
+      bool menuPublic = true;
+      try {
+        final p = await repo.getProfile();
+        menuPublic = p['menu_public'] != false;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _published = r['published'] == true;
+        _menuPublic = menuPublic;
         _ready = r['ready'] == true;
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
@@ -128,6 +139,30 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _etalaseBusy = false);
+    }
+  }
+
+  Future<void> _toggleMenuPublic(bool value) async {
+    if (_menuBusy) return;
+    setState(() {
+      _menuBusy = true;
+      _menuPublic = value; // optimistik
+    });
+    final repo = context.read<SettingsRepository>();
+    try {
+      await repo.setMenuPublic(value);
+      if (!mounted) return;
+      BkToast.success(
+        context,
+        value ? 'Menu tampil di halaman publik' : 'Menu disembunyikan dari publik',
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _menuPublic = !value);
+        BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _menuBusy = false);
     }
   }
 
@@ -279,6 +314,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                   ),
                 ],
                 const SizedBox(height: 14),
+                _menuPublicCard(),
+                const SizedBox(height: 14),
                 _switchCard(),
                 if (_published) ...[
                   const SizedBox(height: 14),
@@ -423,6 +460,34 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     : effectiveOn
                         ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat ${catalogLabels(_cat).noun} (belum bisa pesan online).'
                         : 'Tampilkan katalog ${catalogLabels(_cat).noun} di halaman publik (slug.bookinaja.com), tanpa order online.',
+            style: BKText.captionN.copyWith(height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _menuPublicCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: _menuPublic ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: _menuPublic,
+        onChanged: _menuBusy ? null : (v) => _toggleMenuPublic(v),
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: const Text('Tampilkan menu/produk ke publik', style: BKText.t145),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _menuBusy
+                ? 'Menyimpan…'
+                : _menuPublic
+                    ? 'Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer).'
+                    : 'Menu/produk disembunyikan dari halaman publik — tetap bisa dijual di kasir.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),

@@ -138,13 +138,16 @@ function TerimaPesananInner() {
   const [canPublishEtalase, setCanPublishEtalase] = useState(false);
   const [etalaseBlocking, setEtalaseBlocking] = useState<string[]>([]);
   const [timing, setTiming] = useState<Timing>("pay_first");
+  const [menuPublic, setMenuPublic] = useState(true);
+  const [menuBusy, setMenuBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [rRes, oRes, tRes] = await Promise.allSettled([
+      const [rRes, oRes, tRes, pRes] = await Promise.allSettled([
         api.get("/admin/tenant/dinein-readiness"),
         api.get("/admin/tenant/onboarding-summary"),
         api.get("/admin/tenant/self-order-timing"),
+        api.get("/admin/profile"),
       ]);
 
       if (rRes.status === "fulfilled") {
@@ -174,6 +177,10 @@ function TerimaPesananInner() {
       if (tRes.status === "fulfilled") {
         setTiming(tRes.value.data?.timing === "pay_later" ? "pay_later" : "pay_first");
       }
+
+      if (pRes.status === "fulfilled") {
+        setMenuPublic(pRes.value.data?.menu_public !== false);
+      }
     } catch (e) {
       toast.error("Gagal memuat status", { description: errText(e, "Coba lagi.") });
     } finally {
@@ -198,6 +205,21 @@ function TerimaPesananInner() {
       await load();
     } finally {
       setEtalaseBusy(false);
+    }
+  };
+
+  const toggleMenuPublic = async (value: boolean) => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    setMenuPublic(value); // optimistik
+    try {
+      await api.post("/admin/tenant/menu-public", { public: value });
+      toast.success(value ? "Menu tampil di halaman publik" : "Menu disembunyikan dari publik");
+    } catch (e) {
+      setMenuPublic(!value);
+      toast.error("Gagal menyimpan", { description: errText(e, "Coba lagi.") });
+    } finally {
+      setMenuBusy(false);
     }
   };
 
@@ -315,6 +337,36 @@ function TerimaPesananInner() {
           cta={{ label: "Buka Profil Bisnis", href: "/admin/brand" }}
         />
       )}
+
+      {/* Visibilitas section menu/produk di halaman publik (menu_public) */}
+      <Card
+        className={cn(
+          "rounded-2xl border p-5 dark:bg-[#0f0f17]",
+          menuPublic
+            ? "border-blue-300 dark:border-blue-500/40"
+            : "border-slate-200 dark:border-white/10",
+        )}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">
+              Tampilkan menu/produk ke publik
+            </div>
+            <div className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {menuBusy
+                ? "Menyimpan…"
+                : menuPublic
+                  ? "Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer)."
+                  : "Menu/produk disembunyikan dari halaman publik — tetap bisa dijual di kasir."}
+            </div>
+          </div>
+          <Switch
+            checked={menuPublic}
+            disabled={menuBusy}
+            onCheckedChange={(v) => void toggleMenuPublic(v)}
+          />
+        </div>
+      </Card>
 
       {/* Master switch fnb_published */}
       <Card
