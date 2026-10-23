@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
@@ -1418,7 +1419,8 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 		return nil
 	}
 
-	msg := waPaymentReceivedMessage(detail.CustomerName, "pelunasan cash", detail.ID.String(), detail.ResourceName, detail.GrandTotal, detail.DepositAmount, detail.PaidAmount, detail.BalanceDue, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
+	payCash := wamsg.Payment{GrandTotal: detail.GrandTotal, Deposit: detail.DepositAmount, Paid: detail.PaidAmount}
+	msg := wamsg.PaymentReceived(detail.CustomerName, "pelunasan cash", detail.ID.String(), detail.ResourceName, payCash, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
 	// Awareness loyalti via WhatsApp (menjangkau customer tanpa app). Earn sudah
 	// terbit di SettlePaymentCash, jadi WALine membaca state kartu terbaru.
 	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
@@ -2188,7 +2190,8 @@ func (s *Service) SendBookingConfirmation(ctx context.Context, booking *Booking,
 
 	timezone := s.resolveTenantTimezone(ctx, booking.TenantID)
 	detailURL := bookingVerifyURL(tenantSlug, booking.AccessToken.String())
-	msg := waBookingCreatedMessage(cust.Name, booking.ID.String(), booking.StartTime, booking.EndTime, booking.GrandTotal, booking.DepositAmount, detailURL, timezone)
+	pay := wamsg.Payment{GrandTotal: booking.GrandTotal, Deposit: booking.DepositAmount, Paid: 0}
+	msg := wamsg.BookingCreated(cust.Name, booking.ID.String(), formatBookingWindow(booking.StartTime, booking.EndTime, timezone), pay, detailURL)
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
 		fmt.Printf("[WA BOOKING] event=booking_created tenant=%s booking=%s phone=%s message_len=%d url=%s\n", tenantSlug, booking.ID.String(), cust.Phone, len(msg), detailURL)
 	}
@@ -2236,71 +2239,6 @@ func formatBookingWindow(start, end time.Time, timezone string) string {
 		return fmt.Sprintf("%s - %s", localStart.Format("02 Jan 2006, 15:04 MST"), localEnd.Format("15:04 MST"))
 	}
 	return fmt.Sprintf("%s - %s", localStart.Format("02 Jan 2006, 15:04 MST"), localEnd.Format("02 Jan 2006, 15:04 MST"))
-}
-
-func clampBalanceDue(balanceDue float64) float64 {
-	if balanceDue < 0 {
-		return 0
-	}
-	return balanceDue
-}
-
-func formatRupiah(v float64) string {
-	val := int64(math.Round(v))
-	s := fmt.Sprintf("%d", val)
-	if len(s) <= 3 {
-		return "Rp " + s
-	}
-	var result []byte
-	for i, c := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			result = append(result, '.')
-		}
-		result = append(result, byte(c))
-	}
-	return "Rp " + string(result)
-}
-
-func shortRef(id string) string {
-	if len(id) >= 8 {
-		return strings.ToUpper(id[:8])
-	}
-	return strings.ToUpper(id)
-}
-
-func formatMoney(v float64) string {
-	return fmt.Sprintf("%d", int64(math.Round(v)))
-}
-
-func paymentSummaryLines(grandTotal, depositAmount, paidAmount, balanceDue float64) string {
-	lines := []string{
-		fmt.Sprintf("Total       : %s", formatRupiah(grandTotal)),
-	}
-	if depositAmount > 0 {
-		lines = append(lines, fmt.Sprintf("DP          : %s", formatRupiah(depositAmount)))
-	} else {
-		lines = append(lines, "DP          : Tidak wajib")
-	}
-	lines = append(lines, fmt.Sprintf("Sudah bayar : %s", formatRupiah(paidAmount)))
-	remaining := clampBalanceDue(balanceDue)
-	if remaining <= 0 {
-		lines = append(lines, "Sisa bayar  : LUNAS")
-	} else {
-		lines = append(lines, fmt.Sprintf("Sisa bayar  : %s", formatRupiah(remaining)))
-	}
-	return strings.Join(lines, "\n")
-}
-
-func paymentStatusMessage(depositAmount, balanceDue float64) string {
-	remaining := clampBalanceDue(balanceDue)
-	switch {
-	case remaining <= 0:
-		return "Status pembayaran: booking kamu sudah lunas."
-	case depositAmount > 0:
-		return "Status pembayaran: selesaikan DP agar booking tetap aman."
-	default:
-		return "Status pembayaran: pelunasan dilakukan saat sesi berlangsung."
-	}
 }
 
 func (s *Service) sendSessionStarted(ctx context.Context, booking *BookingDetail) error {
@@ -2358,56 +2296,6 @@ func (s *Service) sendSessionReminders(ctx context.Context, booking *BookingDeta
 		_ = s.repo.MarkReminderSent(ctx, booking.ID, booking.TenantID, "reminder_5m_sent_at")
 	}
 	return nil
-}
-
-func waBookingCreatedMessage(name, bookingID string, startTime, endTime time.Time, grandTotal, depositAmount float64, detailURL, timezone string) string {
-	return fmt.Sprintf(
-		"Booking Berhasil\n\n"+
-			"Halo *%s*, booking kamu sudah tercatat.\n\n"+
-			"Ref         : *%s*\n"+
-			"Jadwal      : %s\n\n"+
-			"Ringkasan pembayaran\n%s\n\n"+
-			"%s\n\n"+
-			"Buka e-tiket & kontrol sesi di sini:\n%s",
-		name,
-		shortRef(bookingID),
-		formatBookingWindow(startTime, endTime, timezone),
-		bookingCreatedPaymentLines(grandTotal, depositAmount),
-		bookingCreatedStatusMessage(depositAmount),
-		detailURL,
-	)
-}
-
-// bookingCreatedPaymentLines & bookingCreatedStatusMessage khusus pesan
-// "Booking Berhasil". Saat booking baru dibuat belum ada pembayaran (paid=0),
-// jadi ringkasan selalu menegaskan tagihan yang harus dibayar — tak pernah
-// "LUNAS". (Bug lama: mode full punya balanceDue=0 karena full ditagih sebagai
-// deposit, sehingga paymentSummaryLines/paymentStatusMessage yang hanya melihat
-// balanceDue keliru menyatakan "sudah lunas" padahal belum dibayar.)
-func bookingCreatedPaymentLines(grandTotal, depositAmount float64) string {
-	due := clampBalanceDue(depositAmount)
-	lines := []string{fmt.Sprintf("Total       : %s", formatRupiah(grandTotal))}
-	switch {
-	case due <= 0:
-		// Tanpa DP: bayar di tempat saat sesi.
-		lines = append(lines, "Pembayaran  : bayar di tempat saat sesi")
-	case due >= grandTotal:
-		// Full payment: tagih penuh di muka.
-		lines = append(lines, fmt.Sprintf("Bayar penuh : %s", formatRupiah(grandTotal)))
-	default:
-		// DP sebagian; sisanya dibayar kemudian.
-		lines = append(lines, fmt.Sprintf("DP sekarang : %s", formatRupiah(due)))
-		lines = append(lines, fmt.Sprintf("Sisa (nanti): %s", formatRupiah(grandTotal-due)))
-	}
-	lines = append(lines, fmt.Sprintf("Sudah bayar : %s", formatRupiah(0)))
-	return strings.Join(lines, "\n")
-}
-
-func bookingCreatedStatusMessage(depositAmount float64) string {
-	if clampBalanceDue(depositAmount) > 0 {
-		return "Status pembayaran: belum dibayar — selesaikan pembayaran dulu agar booking aman."
-	}
-	return "Status pembayaran: bayar di tempat saat sesi berlangsung."
 }
 
 func waSessionReminderMessage(name, tenantName, resourceName string, minutes int, startTime time.Time, detailURL, timezone string) string {
@@ -2530,28 +2418,4 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		return nil
 	}
 	return errors.New("STATUS BOOKING TIDAK VALID")
-}
-
-func waPaymentReceivedMessage(name, note, bookingID, resourceName string, grandTotal, depositAmount, paidAmount, balanceDue float64, detailURL string) string {
-	remaining := clampBalanceDue(balanceDue)
-	statusLine := "Status pembayaran: booking kamu sudah lunas."
-	if remaining > 0 {
-		statusLine = fmt.Sprintf("Status pembayaran: sisa tagihan kamu masih %s.", formatRupiah(remaining))
-	}
-	return fmt.Sprintf(
-		"Pembayaran Diterima\n\n"+
-			"Halo *%s*, %s\n\n"+
-			"Ref         : *%s*\n"+
-			"Unit        : *%s*\n\n"+
-			"Ringkasan pembayaran\n%s\n\n"+
-			"%s\n\n"+
-			"Buka detail booking:\n%s",
-		name,
-		note,
-		shortRef(bookingID),
-		resourceName,
-		paymentSummaryLines(grandTotal, depositAmount, paidAmount, balanceDue),
-		statusLine,
-		detailURL,
-	)
 }

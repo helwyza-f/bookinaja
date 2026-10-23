@@ -14,8 +14,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/paymentgateway"
+	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/jmoiron/sqlx"
 	"math/big"
 )
@@ -697,86 +699,11 @@ func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNo
 		return nil
 	}
 
-	detailURL := fmt.Sprintf("%s://%s/user/verify?code=%s", appProtocol(), appDomain(), info.AccessToken.String())
-	paymentNote := "DP booking kamu sudah diterima."
-	if mode == "settlement" {
-		paymentNote = "Pelunasan booking kamu sudah diterima."
-	}
-
-	remaining := info.BalanceDue
-	if remaining < 0 {
-		remaining = 0
-	}
-	statusLine := "Status pembayaran: booking kamu sudah lunas."
-	if remaining > 0 {
-		statusLine = fmt.Sprintf("Status pembayaran: sisa tagihan kamu masih %s.", formatMoney(remaining))
-	}
-
-	ref := info.BookingID.String()
-	if len(ref) >= 8 {
-		ref = strings.ToUpper(ref[:8])
-	} else {
-		ref = strings.ToUpper(ref)
-	}
-
-	msg := fmt.Sprintf(
-		"Pembayaran Diterima\n\n"+
-			"Halo *%s*, %s\n\n"+
-			"Ref         : *%s*\n"+
-			"Unit        : *%s*\n\n"+
-			"Ringkasan pembayaran\n"+
-			"Total       : %s\n"+
-			"DP          : %s\n"+
-			"Sudah bayar : %s\n"+
-			"Sisa bayar  : %s\n\n"+
-			"%s\n\n"+
-			"Buka detail booking:\n%s",
-		info.CustomerName,
-		paymentNote,
-		ref,
-		info.ResourceName,
-		formatMoney(info.GrandTotal),
-		formatMoney(info.DepositAmount),
-		formatMoney(info.PaidAmount),
-		formatMoney(remaining),
-		statusLine,
-		detailURL,
-	)
+	detailURL := env.PlatformURL("/user/verify?code=" + info.AccessToken.String())
+	pay := wamsg.Payment{GrandTotal: info.GrandTotal, Deposit: info.DepositAmount, Paid: info.PaidAmount}
+	msg := wamsg.PaymentReceived(info.CustomerName, wamsg.PaymentNote(mode), info.BookingID.String(), info.ResourceName, pay, detailURL)
 	_, _ = fonnte.SendMessage(info.CustomerPhone, msg)
 	return nil
-}
-
-func formatMoney(v float64) string {
-	val := int64(math.Round(v))
-	raw := fmt.Sprintf("%d", val)
-	if len(raw) <= 3 {
-		return "Rp " + raw
-	}
-	var b strings.Builder
-	for i, r := range raw {
-		if i > 0 && (len(raw)-i)%3 == 0 {
-			b.WriteString(".")
-		}
-		b.WriteRune(r)
-	}
-	return "Rp " + b.String()
-}
-func appProtocol() string {
-	if p := strings.TrimSpace(os.Getenv("APP_PROTOCOL")); p != "" {
-		return p
-	}
-	env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
-	if env == "local" || env == "dev" || env == "development" {
-		return "http"
-	}
-	return "https"
-}
-
-func appDomain() string {
-	if d := strings.TrimSpace(os.Getenv("APP_DOMAIN")); d != "" {
-		return d
-	}
-	return "bookinaja.com"
 }
 
 func mapMidtransStatus(transactionStatus string, fraudStatus string) string {

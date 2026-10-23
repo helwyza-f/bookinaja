@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -600,15 +602,12 @@ func TestVerifyManualBookingPaymentRejectPreservesConcurrentBookingStatus(t *tes
 }
 
 func TestWaPaymentReceivedMessageUsesReadableSummary(t *testing.T) {
-	got := waPaymentReceivedMessage(
+	got := wamsg.PaymentReceived(
 		"Rina",
 		"Pelunasan booking kamu sudah diterima.",
 		"booking-12345678",
 		"VIP Room",
-		300000,
-		120000,
-		300000,
-		0,
+		wamsg.Payment{GrandTotal: 300000, Deposit: 120000, Paid: 300000},
 		"https://bookinaja.test/detail",
 	)
 
@@ -618,7 +617,7 @@ func TestWaPaymentReceivedMessageUsesReadableSummary(t *testing.T) {
 		"Total       : Rp 300.000",
 		"DP          : Rp 120.000",
 		"Sudah bayar : Rp 300.000",
-		"Sisa bayar  : Rp 0",
+		"Sisa bayar  : LUNAS",
 		"Status pembayaran: booking kamu sudah lunas.",
 	} {
 		if !strings.Contains(got, want) {
