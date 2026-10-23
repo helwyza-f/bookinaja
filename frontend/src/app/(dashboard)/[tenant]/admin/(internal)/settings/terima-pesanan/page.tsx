@@ -114,12 +114,12 @@ export default function TerimaPesananPage() {
   return (
     <div className="space-y-4">
       <SelfOrderEnableCard enabled={enabled} category={tenantCategory} />
-      {enabled && <TerimaPesananInner />}
+      <TerimaPesananInner selfOrderOn={enabled} />
     </div>
   );
 }
 
-function TerimaPesananInner() {
+function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
   const { tenantCategory } = useAdminSession();
   const channel = dineInChannelLabel(tenantCategory); // "Makan di tempat" | "Di tempat"
   const spot = selfOrderSpot(tenantCategory); // "meja" | "titik"
@@ -278,6 +278,7 @@ function TerimaPesananInner() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {selfOrderOn && (
       <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="flex items-start gap-3">
           <div className="rounded-xl bg-blue-50 p-2 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
@@ -296,6 +297,7 @@ function TerimaPesananInner() {
           </div>
         </div>
       </Card>
+      )}
 
       {/* Etalase katalog (is_published) */}
       <Card
@@ -368,7 +370,9 @@ function TerimaPesananInner() {
         </div>
       </Card>
 
-      {/* Master switch fnb_published */}
+      {/* Kontrol self-order (hanya saat fitur self-order aktif) */}
+      {selfOrderOn && (
+      <>
       <Card
         className={cn(
           "rounded-2xl border p-5 dark:bg-[#0f0f17]",
@@ -441,6 +445,8 @@ function TerimaPesananInner() {
 
       {warnings.length > 0 && (
         <ReasonsCard tone="warn" title="Perlu diperhatikan" items={warnings.map(warnLabel)} />
+      )}
+      </>
       )}
     </div>
   );

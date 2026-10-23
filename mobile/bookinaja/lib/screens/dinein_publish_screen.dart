@@ -286,20 +286,14 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       ),
       body: _loading
           ? const BKSettingsSkeleton()
-          // Self-order OFF (default kategori non-self-order & belum opt-in) →
-          // tampilkan HANYA kartu aktivasi + penjelasan. Nyalakan dulu baru
-          // kontrol publish/meja/timing muncul.
-          : !selfOrderOn
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  children: [_selfOrderCard(auth)],
-                )
-              : ListView(
+          // Etalase katalog (is_published) & visibilitas menu/produk (menu_public)
+          // SELALU tampil — beda konteks dari self-order (storefront read-only vs
+          // terima pesanan online). Hanya kontrol self-order (Terima pesanan,
+          // timing, meja) yang muncul saat self-order aktif.
+          : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 _selfOrderCard(auth),
-                const SizedBox(height: 16),
-                _intro(),
                 const SizedBox(height: 16),
                 _etalaseCard(),
                 if (_etalaseBlocking.isNotEmpty) ...[
@@ -315,6 +309,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ],
                 const SizedBox(height: 14),
                 _menuPublicCard(),
+                if (selfOrderOn) ...[
+                const SizedBox(height: 16),
+                _intro(),
                 const SizedBox(height: 14),
                 _switchCard(),
                 if (_published) ...[
@@ -346,6 +343,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     title: 'Perlu diperhatikan',
                     items: _warnings.map(_warnLabel).toList(),
                   ),
+                ],
                 ],
               ],
             ),
