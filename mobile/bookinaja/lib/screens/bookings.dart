@@ -10,6 +10,7 @@ import '../state/bookings_controller.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
 import '../ui/mascot.dart';
+import '../ui/toast.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -29,6 +30,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   late final AnimationController _slide =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 300), upperBound: 2);
   int _index = 0;
+  // Okupansi: grid digeser otomatis ke jam sekarang sekali per buka view.
+  final _okScroll = ScrollController();
+  bool _okAutoScrolled = false;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
@@ -45,6 +49,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   @override
   void dispose() {
     _slide.dispose();
+    _okScroll.dispose();
     super.dispose();
   }
 
@@ -241,6 +246,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         final gridW = lw + hours.length * cw;
         final gridH = headH + rooms.length * (cellH + rowGap);
         final nowIdx = hours.indexOf(nowH);
+        if (nowIdx >= 0 && !_okAutoScrolled) {
+          // Tampilkan 2 jam sebelum "sekarang" di sisi kiri; clamp ke batas scroll.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_okAutoScrolled || !_okScroll.hasClients) return;
+            _okAutoScrolled = true;
+            final target = lw + nowIdx * cw - cw * 2;
+            _okScroll.jumpTo(target.clamp(0.0, _okScroll.position.maxScrollExtent));
+          });
+        }
 
         Widget cell(ResourceListItem r, int h) {
           final busy = busyAt(r.name, h);
@@ -286,6 +300,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                 ]),
                 const SizedBox(height: 12),
                 SingleChildScrollView(
+                  controller: _okScroll,
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
                     width: gridW,
@@ -358,7 +373,14 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
       }
     } else {
-      Navigator.of(context).push(adaptiveRoute(CreateBookingScreen(initialResourceId: room.id)));
+      if (hour < DateTime.now().hour) {
+        BkToast.info(context, 'Jam ${hour.toString().padLeft(2, '0')}:00 sudah lewat');
+        return;
+      }
+      Navigator.of(context).push(adaptiveRoute(CreateBookingScreen(
+        initialResourceId: room.id,
+        initialStartMin: hour * 60,
+      )));
     }
   }
 

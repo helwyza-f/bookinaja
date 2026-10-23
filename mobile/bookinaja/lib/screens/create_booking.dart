@@ -26,7 +26,8 @@ import 'resources_screen.dart';
 /// AdaptivePage; pembagian lebar diatur sendiri (dua-panel landscape / center portrait).
 class CreateBookingScreen extends StatelessWidget with FullWidthPage {
   final String initialResourceId;
-  const CreateBookingScreen({super.key, this.initialResourceId = ''});
+  final int? initialStartMin;
+  const CreateBookingScreen({super.key, this.initialResourceId = '', this.initialStartMin});
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +37,7 @@ class CreateBookingScreen extends StatelessWidget with FullWidthPage {
         ctx.read<BookingRepository>(),
         ctx.read<CustomersRepository>(),
         initialResourceId: initialResourceId,
+        initialStartMin: initialStartMin,
         pricingFeatureEnabled: () =>
             ctx.read<AuthController>().hasFeature('pricing_rules_flexible'),
       )..load(),
