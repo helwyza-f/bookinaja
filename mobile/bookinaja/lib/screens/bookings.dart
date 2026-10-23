@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../theme.dart';
 import '../models/booking.dart';
+import '../models/admin_resource.dart';
+import '../repositories/resource_admin_repository.dart';
 import '../state/bookings_controller.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
@@ -25,7 +27,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // transisi. Slider manual = geser mulus tanpa rebuild, tanpa gesture yang
   // bentrok dgn geser-bulan kalender.
   late final AnimationController _slide =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 300), upperBound: 2);
   int _index = 0;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
@@ -76,13 +78,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   final w = c.maxWidth;
                   final list = _listView(ctrl);
                   final cal = _calendarView(ctrl);
+                  final okupansi = _okupansiView(ctrl);
                   return AnimatedBuilder(
                     animation: _slide,
                     builder: (context, _) {
-                      final t = _slide.value; // 0 = Kalender, 1 = List
+                      final t = _slide.value; // 0 = Kalender, 1 = List, 2 = Okupansi
                       return Stack(children: [
-                        Positioned(top: 0, bottom: 0, left: -t * w, width: w, child: cal),
+                        Positioned(top: 0, bottom: 0, left: (0 - t) * w, width: w, child: cal),
                         Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: list),
+                        Positioned(top: 0, bottom: 0, left: (2 - t) * w, width: w, child: okupansi),
                       ]);
                     },
                   );
@@ -102,6 +106,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   static const _segs = [
     (label: 'Kalender', icon: Icons.calendar_month_rounded),
     (label: 'List', icon: Icons.view_list_rounded),
+    (label: 'Okupansi', icon: Icons.grid_view_rounded),
   ];
 
   Widget _viewToggle() {
@@ -169,6 +174,174 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: Color.lerp(BK.ink3, BK.ink, on))),
     ]);
   }
+
+  // ── Mode Okupansi — anchor JAM, fokus HARI INI: room × jam, kosong vs penuh ──
+  // Jawab cepat "jam sekarang room mana yang bebas". Dihitung dari booking hari
+  // ini + daftar room (termasuk yang kosong). Tap sel kosong → buat booking di
+  // room itu; sel terisi → buka detail booking.
+  Widget _okupansiView(BookingsController ctrl) {
+    final busyColor = BK.accent.withValues(alpha: 0.22);
+    return FutureBuilder<List<ResourceListItem>>(
+      future: context.read<ResourceAdminRepository>().list(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        }
+        final rooms = snap.data ?? const <ResourceListItem>[];
+        if (rooms.isEmpty) {
+          return Center(child: Text('Belum ada room.', style: BKText.bodyN.copyWith(color: BK.ink3)));
+        }
+        final now = DateTime.now();
+        final today = DateUtils.dateOnly(now);
+        // Booking hari ini yang memakai slot (batal & tidak hadir tak menghalangi).
+        final todays = (ctrl.state.data ?? const <Booking>[]).where((b) {
+          final s = b.startAt;
+          if (s == null || DateUtils.dateOnly(s) != today) return false;
+          return b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow;
+        }).toList();
+
+        int endHour(Booking b) {
+          final sh = b.startAt!.hour;
+          final eh = (b.endAt ?? b.startAt!.add(const Duration(hours: 1))).hour;
+          return eh <= sh ? sh + 1 : eh;
+        }
+
+        // Rentang jam: default 10–23, diperluas oleh booking & jam sekarang.
+        int minH = 10, maxH = 23;
+        for (final b in todays) {
+          if (b.startAt!.hour < minH) minH = b.startAt!.hour;
+          if (endHour(b) > maxH) maxH = endHour(b);
+        }
+        if (now.hour < minH) minH = now.hour;
+        if (now.hour + 1 > maxH) maxH = now.hour + 1;
+        minH = minH.clamp(0, 23);
+        maxH = maxH.clamp(minH + 1, 24);
+        final hours = [for (var h = minH; h < maxH; h++) h];
+        final nowH = now.hour;
+
+        bool busyAt(String room, int hour) {
+          for (final b in todays) {
+            if (b.resource.trim() != room.trim()) continue;
+            if (hour >= b.startAt!.hour && hour < endHour(b)) return true;
+          }
+          return false;
+        }
+
+        final inRange = nowH >= minH && nowH < maxH;
+        int free = 0, occ = 0;
+        if (inRange) {
+          for (final r in rooms) {
+            busyAt(r.name, nowH) ? occ++ : free++;
+          }
+        }
+        String two(int n) => n.toString().padLeft(2, '0');
+
+        const lw = 72.0, cw = 34.0;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Row(children: [
+              Expanded(child: _okCard('Kosong${inRange ? ' sekarang' : ''}', inRange ? '$free' : '–', BK.liveSoft, BK.live)),
+              const SizedBox(width: 10),
+              Expanded(child: _okCard('Terisi', inRange ? '$occ' : '–', BK.card2, BK.ink)),
+              const SizedBox(width: 10),
+              Expanded(child: _okCard('Jam', inRange ? '${two(nowH)}:00' : 'Di luar jam', BK.card2, BK.ink)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              _legend(BK.liveSoft, 'Kosong'),
+              const SizedBox(width: 14),
+              _legend(busyColor, 'Terisi'),
+              const SizedBox(width: 14),
+              Container(width: 2, height: 12, color: BK.accent),
+              const SizedBox(width: 5),
+              Text('Sekarang', style: BKText.smallN.copyWith(color: BK.ink3)),
+            ]),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const SizedBox(width: lw),
+                  for (final h in hours)
+                    SizedBox(
+                      width: cw,
+                      child: Center(
+                        child: Text(two(h),
+                            style: BKText.smallN.copyWith(
+                                color: h == nowH ? BK.accent : BK.ink3,
+                                fontWeight: h == nowH ? FontWeight.w700 : FontWeight.w400)),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 4),
+                for (final r in rooms)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(children: [
+                      SizedBox(
+                        width: lw,
+                        child: Text(r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.smallN.copyWith(color: BK.ink)),
+                      ),
+                      for (final h in hours)
+                        GestureDetector(
+                          onTap: () => _okTap(r, h, busyAt(r.name, h), todays),
+                          child: Container(
+                            width: cw - 3,
+                            height: 22,
+                            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                            decoration: BoxDecoration(
+                              color: busyAt(r.name, h) ? busyColor : BK.liveSoft,
+                              borderRadius: BorderRadius.circular(5),
+                              border: h == nowH ? Border.all(color: BK.accent, width: 1.5) : null,
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+              ]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _okTap(ResourceListItem room, int hour, bool busy, List<Booking> todays) {
+    if (busy) {
+      for (final b in todays) {
+        if (b.resource.trim() != room.name.trim() || b.startAt == null) continue;
+        final sh = b.startAt!.hour;
+        final eh = (b.endAt ?? b.startAt!.add(const Duration(hours: 1))).hour;
+        final end = eh <= sh ? sh + 1 : eh;
+        if (hour >= sh && hour < end) {
+          DetailScope.open(context, BookingDetailScreen(booking: b));
+          return;
+        }
+      }
+    } else {
+      Navigator.of(context).push(adaptiveRoute(CreateBookingScreen(initialResourceId: room.id)));
+    }
+  }
+
+  Widget _okCard(String label, String value, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: BKText.smallN.copyWith(color: fg == BK.ink ? BK.ink3 : fg)),
+          const SizedBox(height: 2),
+          Text(value, style: BKText.title.copyWith(color: fg, fontSize: 20)),
+        ]),
+      );
+
+  Widget _legend(Color c, String label) => Row(children: [
+        Container(width: 11, height: 11, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 5),
+        Text(label, style: BKText.smallN.copyWith(color: BK.ink3)),
+      ]);
 
   // ── Mode List — berorientasi RESOURCE (waktu + resource; status = pill info) ──
   Widget _listView(BookingsController ctrl) {
