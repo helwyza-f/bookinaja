@@ -586,7 +586,7 @@ export default function KasirPage() {
   if (!kasirEnabled) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-4 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-300">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-300">
           <ShoppingBag className="h-7 w-7" />
         </span>
         <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Kasir belum aktif</h1>
@@ -647,7 +647,7 @@ export default function KasirPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={labels.searchHint}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
               />
             </div>
             <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
@@ -659,7 +659,7 @@ export default function KasirPage() {
                   className={cn(
                     "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
                     category === c
-                      ? "border-amber-500 bg-amber-500 text-white"
+                      ? "border-blue-500 bg-blue-500 text-white"
                       : "border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-300",
                   )}
                 >
@@ -697,7 +697,7 @@ export default function KasirPage() {
                     className={cn(
                       "flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition active:scale-[0.98] dark:bg-white/[0.03]",
                       qty > 0
-                        ? "border-amber-500 ring-1 ring-amber-500/30"
+                        ? "border-blue-500 ring-1 ring-blue-500/30"
                         : "border-slate-200 dark:border-white/10",
                     )}
                   >
@@ -706,14 +706,14 @@ export default function KasirPage() {
                       {m.imageUrl ? (
                         <Image src={m.imageUrl} alt={m.name} fill sizes="200px" className="object-cover" />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-200/60 text-lg font-black tracking-wide text-amber-600">
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-blue-200/60 text-lg font-black tracking-wide text-blue-600">
                           {initialsOf(m.name)}
                         </div>
                       )}
                       {/* Kontrol qty mengambang di sudut gambar — "+" bulat saat 0, stepper saat dipilih. */}
                       <div className="absolute bottom-1.5 right-1.5" onClick={(e) => e.stopPropagation()}>
                         {qty === 0 ? (
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white shadow-md">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-md">
                             <Plus className="h-5 w-5" />
                           </span>
                         ) : (
@@ -721,7 +721,7 @@ export default function KasirPage() {
                             <button
                               type="button"
                               onClick={() => decKey(m.id)}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white"
                               aria-label="Kurangi"
                             >
                               {qty > 1 ? <Minus className="h-4 w-4" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -730,7 +730,7 @@ export default function KasirPage() {
                             <button
                               type="button"
                               onClick={() => addKey(m.id)}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white"
                               aria-label="Tambah"
                             >
                               <Plus className="h-4 w-4" />
@@ -743,7 +743,7 @@ export default function KasirPage() {
                       <span className="line-clamp-1 text-[13px] font-semibold text-slate-900 dark:text-white">
                         {m.name}
                       </span>
-                      <span className="text-[13px] font-bold tabular-nums text-amber-600 dark:text-amber-300">
+                      <span className="text-[13px] font-bold tabular-nums text-blue-600 dark:text-blue-300">
                         {formatIDR(m.price)}
                       </span>
                       {m.category ? (
@@ -805,7 +805,7 @@ export default function KasirPage() {
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 rounded-2xl bg-amber-500 px-4 py-3.5 text-white shadow-lg shadow-amber-500/25 md:hidden"
+          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 rounded-2xl bg-blue-500 px-4 py-3.5 text-white shadow-lg shadow-blue-500/25 md:hidden"
         >
           <span className="flex items-center gap-2 text-sm font-semibold">
             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/25 px-1.5 text-xs font-bold">
@@ -824,7 +824,7 @@ export default function KasirPage() {
           <div className="absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-3xl bg-white dark:bg-[#0f0f17]">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
               <div className="flex items-center gap-2 text-sm font-bold">
-                <ShoppingBag className="h-4 w-4 text-amber-500" />
+                <ShoppingBag className="h-4 w-4 text-blue-500" />
                 Pesanan · {count} item
               </div>
               <button
@@ -962,7 +962,7 @@ function CustomerPickerDialog({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari nama atau No. HP"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
             />
           </div>
         </div>
@@ -982,7 +982,7 @@ function CustomerPickerDialog({
                   onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone })}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-xs font-bold text-amber-600 dark:text-amber-300">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-xs font-bold text-blue-600 dark:text-blue-300">
                     {initialsOf(c.name || c.phone)}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -1005,19 +1005,19 @@ function CustomerPickerDialog({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nama (opsional)"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
               />
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/[^0-9+]/g, ""))}
                 inputMode="tel"
                 placeholder="No. HP (wajib)"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
               />
               <button
                 type="button"
                 onClick={useNew}
-                className="h-11 w-full rounded-xl bg-amber-500 text-sm font-bold text-white hover:bg-amber-600"
+                className="h-11 w-full rounded-xl bg-blue-500 text-sm font-bold text-white hover:bg-blue-600"
               >
                 Pakai pelanggan ini
               </button>
@@ -1063,7 +1063,7 @@ function PromoDialog({
           onKeyDown={(e) => {
             if (e.key === "Enter" && code.trim() && !busy) onApply(code);
           }}
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
         />
         <div className="mt-3 flex gap-2">
           <button
@@ -1077,7 +1077,7 @@ function PromoDialog({
             type="button"
             onClick={() => onApply(code)}
             disabled={busy || !code.trim()}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-50"
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-sm font-bold text-white hover:bg-blue-600 disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Terapkan
@@ -1164,7 +1164,7 @@ function CartBody({
       {!hideHeader ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-white/10">
           <span className="text-sm font-bold">Keranjang{count > 0 ? ` · ${count}` : ""}</span>
-          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-300">
+          <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10.5px] font-bold text-blue-600 dark:text-blue-300">
             {book}
           </span>
           <span className="flex-1" />
@@ -1235,7 +1235,7 @@ function CartBody({
               className="flex w-full items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm dark:border-white/10"
             >
               {customer ? (
-                <User className="h-4 w-4 shrink-0 text-amber-500" />
+                <User className="h-4 w-4 shrink-0 text-blue-500" />
               ) : (
                 <UserPlus className="h-4 w-4 shrink-0 text-slate-400" />
               )}
@@ -1263,9 +1263,9 @@ function CartBody({
             {/* Promo (opsional). Reward XOR promo — sembunyikan saat reward aktif. */}
             {!rewardApplied ? (
               promoCode ? (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-                  <Tag className="h-4 w-4 shrink-0 text-amber-500" />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-amber-700 dark:text-amber-300">
+                <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
+                  <Tag className="h-4 w-4 shrink-0 text-blue-500" />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-blue-700 dark:text-blue-300">
                     Promo {promoCode}
                   </span>
                   <button
@@ -1307,9 +1307,9 @@ function CartBody({
                   </button>
                 </div>
               ) : rewardApplied ? (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-                  <Gift className="h-4 w-4 shrink-0 text-amber-500" />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-amber-700 dark:text-amber-300">
+                <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
+                  <Gift className="h-4 w-4 shrink-0 text-blue-500" />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-blue-700 dark:text-blue-300">
                     Hadiah stempel{loyalty?.reward_label ? ` · ${loyalty.reward_label}` : ""}
                   </span>
                   <button type="button" onClick={onRemoveReward} disabled={promoBusy} className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50">
@@ -1323,10 +1323,10 @@ function CartBody({
                   {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0 text-emerald-300" />}
                 </button>
               ) : loyalty?.reward_available ? (
-                <button type="button" onClick={onApplyReward} disabled={promoBusy} className="flex w-full items-center gap-2 rounded-xl border border-amber-200 px-3 py-2 text-left text-sm text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300">
-                  <Gift className="h-4 w-4 shrink-0 text-amber-500" />
+                <button type="button" onClick={onApplyReward} disabled={promoBusy} className="flex w-full items-center gap-2 rounded-xl border border-blue-200 px-3 py-2 text-left text-sm text-blue-700 disabled:opacity-50 dark:border-blue-500/30 dark:text-blue-300">
+                  <Gift className="h-4 w-4 shrink-0 text-blue-500" />
                   <span className="min-w-0 flex-1 truncate font-semibold">Tebus hadiah{loyalty.reward_label ? ` · ${loyalty.reward_label}` : ""} · −Rp{formatIDR(loyalty.reward_value ?? 0)}</span>
-                  {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0 text-amber-300" />}
+                  {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0 text-blue-300" />}
                 </button>
               ) : null
             ) : null}
@@ -1339,7 +1339,7 @@ function CartBody({
           </div>
         ) : null}
         {rewardDiscount > 0 ? (
-          <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
             <span className="truncate">Hadiah stempel</span>
             <span className="tabular-nums">−{formatIDR(rewardDiscount)}</span>
           </div>
@@ -1351,7 +1351,7 @@ function CartBody({
           </div>
         ) : null}
         {ruleActive ? (
-          <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
             <span className="truncate">{ruleLabel}</span>
             <span className="tabular-nums">
               {total < baseTotal ? "−" : "+"}
@@ -1381,7 +1381,7 @@ function CartBody({
             type="button"
             onClick={onPay}
             disabled={empty || saving}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-[15px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >
             {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
             {saving ? "Memproses…" : `Bayar ${total > 0 ? formatIDR(total) : ""}`}
@@ -1470,7 +1470,7 @@ function PaymentSheet({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
           {/* Hero total tagihan */}
-          <div className="rounded-2xl bg-amber-500/10 px-4 py-3.5">
+          <div className="rounded-2xl bg-blue-500/10 px-4 py-3.5">
             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total tagihan</div>
             <div className="mt-0.5 text-2xl font-black tabular-nums text-slate-900 dark:text-white">
               {formatIDR(total)}
@@ -1493,14 +1493,14 @@ function PaymentSheet({
                   className={cn(
                     "flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition",
                     on
-                      ? "border-amber-500 bg-amber-500/10"
+                      ? "border-blue-500 bg-blue-500/10"
                       : "border-slate-200 dark:border-white/10",
                   )}
                 >
                   <span
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                      on ? "border-amber-500 bg-amber-500 text-white" : "border-slate-300 dark:border-white/20",
+                      on ? "border-blue-500 bg-blue-500 text-white" : "border-slate-300 dark:border-white/20",
                     )}
                   >
                     {on ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
@@ -1533,7 +1533,7 @@ function PaymentSheet({
                   value={cashDisplay}
                   onChange={(e) => setCashDigits(e.target.value.replace(/[^0-9]/g, ""))}
                   placeholder="Ketik jumlah uang"
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-lg font-bold tabular-nums outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-lg font-bold tabular-nums outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
                 />
               </div>
               {quick.length > 0 ? (
@@ -1548,7 +1548,7 @@ function PaymentSheet({
                         className={cn(
                           "shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold tabular-nums transition",
                           on
-                            ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            ? "border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300"
                             : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
                         )}
                       >
@@ -1581,7 +1581,7 @@ function PaymentSheet({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Catatan pembayaran (opsional)"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
               />
               <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
                 {uploadingProof ? (
@@ -1632,7 +1632,7 @@ function PaymentSheet({
               type="checkbox"
               checked={keepOpen}
               onChange={(e) => setKeepOpen(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-blue-500"
             />
           </label>
         </div>
@@ -1642,7 +1642,7 @@ function PaymentSheet({
             type="button"
             onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen })}
             disabled={!canConfirm || saving}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 text-[15px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >
             {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
             {confirmLabel}

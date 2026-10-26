@@ -415,7 +415,7 @@ function PaymentMethodSelector({
                   "shrink-0 rounded-full border-none",
                   method.verification_type === "auto"
                     ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-                    : "bg-amber-500 text-white",
+                    : "bg-blue-500 text-white",
                 )}
               >
                 {method.verification_type === "auto" ? "Instan" : "Cek admin"}
@@ -440,7 +440,7 @@ function PaymentMethodDetails({ method }: { method?: POSPaymentMethod }) {
             "rounded-full border-none",
             method.verification_type === "auto"
               ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-              : "bg-amber-500 text-white",
+              : "bg-blue-500 text-white",
           )}
         >
           {method.verification_type === "auto" ? "Instan" : "Cek admin"}
@@ -503,10 +503,10 @@ function PendingPaymentAttemptCard({
   const [proofZoom, setProofZoom] = useState(false);
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-500/20 dark:bg-amber-950/20">
+    <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4 dark:border-blue-500/20 dark:bg-blue-950/20">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-200">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700 dark:text-blue-200">
             Menunggu Verifikasi
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
@@ -516,10 +516,10 @@ function PendingPaymentAttemptCard({
             {scopeLabel} · Ref {attempt.reference_code || "-"}
           </p>
         </div>
-        <Badge className="rounded-full border-none bg-amber-500 text-white">{scopeLabel}</Badge>
+        <Badge className="rounded-full border-none bg-blue-500 text-white">{scopeLabel}</Badge>
       </div>
 
-      <div className="mt-3 rounded-lg border border-amber-200 bg-white px-3 py-3 dark:border-amber-500/20 dark:bg-[#0f0f17]">
+      <div className="mt-3 rounded-lg border border-blue-200 bg-white px-3 py-3 dark:border-blue-500/20 dark:bg-[#0f0f17]">
         <div className="text-sm font-semibold text-slate-950 dark:text-white">
           Rp{formatIDR(Number(attempt.amount || 0))}
         </div>
@@ -1193,13 +1193,13 @@ function TimedBookingControlHubInner({
       tone === "emerald"
         ? "text-emerald-600 dark:text-emerald-300"
         : tone === "orange"
-        ? "text-orange-600 dark:text-orange-300"
+        ? "text-blue-600 dark:text-blue-300"
         : "text-slate-700 dark:text-slate-200";
     const pillClass =
       tone === "emerald"
         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
         : tone === "orange"
-        ? "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-200"
+        ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200"
         : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200";
 
     return (
@@ -1369,7 +1369,7 @@ function TimedBookingControlHubInner({
                 onClick={() => setOverrideDepositDialogOpen(true)}
                 disabled={paymentProcessing}
                 variant="outline"
-                className="h-11 rounded-2xl border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
+                className="h-11 rounded-2xl border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100"
               >
                 <Clock3 className="mr-2 h-4 w-4" />
                 Tanpa DP
@@ -1379,7 +1379,7 @@ function TimedBookingControlHubInner({
               <Button
                 onClick={() => void handleStatusUpdate("completed")}
                 disabled={paymentProcessing}
-                className="h-11 rounded-2xl bg-amber-600 text-white hover:bg-amber-700"
+                className="h-11 rounded-2xl bg-blue-600 text-white hover:bg-blue-700"
               >
                 <CheckCircle2 className="mr-2 h-4 w-4" />
                 Akhiri sesi
@@ -1389,7 +1389,7 @@ function TimedBookingControlHubInner({
         ) : null}
 
         {hasDepositOverride ? (
-          <div className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+          <div className="mb-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-xs leading-5 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
             <span className="font-semibold">Tanpa DP aktif.</span>{" "}
             {session.deposit_override_reason || "Booking jalan tanpa DP dan pelunasan nanti memakai total penuh."}
             {session.deposit_override_by ? ` Disetujui oleh ${session.deposit_override_by}.` : ""}
@@ -1419,7 +1419,7 @@ function TimedBookingControlHubInner({
             />
           </div>
         ) : !hasDepositOverride ? (
-          <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-200">
+          <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:bg-blue-950/20 dark:text-blue-200">
             {canWriteBookings
               ? isCompletedSettled
                 ? "Sesi selesai dan tagihan sudah lunas."
@@ -1638,7 +1638,7 @@ function TimedBookingControlHubInner({
                           onClick={() => void handleOverrideDeposit()}
                           disabled={paymentProcessing}
                           variant="outline"
-                          className="h-11 rounded-xl border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
+                          className="h-11 rounded-xl border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100"
                         >
                           <Clock3 className="mr-2 h-4 w-4" />
                           Mulai tanpa DP
@@ -1649,7 +1649,7 @@ function TimedBookingControlHubInner({
                 ) : null}
 
                 {hasPendingPaymentReview ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-4 text-sm text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
                     Review pembayaran manual yang antre dulu sebelum membuka metode lain.
                   </div>
                 ) : null}
@@ -1797,7 +1797,7 @@ function TimedBookingControlHubInner({
                 children: groupedFnb.map((order) => (
                   <div
                     key={order.fnb_item_id}
-                    className="flex items-start justify-between gap-3 rounded-xl bg-orange-50/60 px-3 py-3 dark:bg-orange-500/[0.05]"
+                    className="flex items-start justify-between gap-3 rounded-xl bg-blue-50/60 px-3 py-3 dark:bg-blue-500/[0.05]"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
@@ -1807,7 +1807,7 @@ function TimedBookingControlHubInner({
                         {order.quantity}x @ Rp{formatIDR(order.price_at_purchase)}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold text-orange-700 dark:text-orange-300">
+                    <span className="shrink-0 text-sm font-semibold text-blue-700 dark:text-blue-300">
                       Rp{formatIDR(order.subtotal)}
                     </span>
                   </div>
@@ -1914,7 +1914,7 @@ function TimedBookingControlHubInner({
                     {!canUseReceipt && (
                       <DropdownMenuItem
                         onClick={() => (window.location.href = "/admin/settings/billing/subscribe")}
-                        className="rounded-xl text-amber-700"
+                        className="rounded-xl text-blue-700"
                       >
                         Upgrade Pro untuk pakai nota
                       </DropdownMenuItem>
@@ -2183,7 +2183,7 @@ function TimedBookingControlHubInner({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-6 py-5">
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
               Tidak ada transaksi DP terpisah setelah ini.
             </div>
             <div className="space-y-2">
@@ -2208,7 +2208,7 @@ function TimedBookingControlHubInner({
             </Button>
             <Button
               type="button"
-              className="rounded-2xl bg-amber-500 text-white hover:bg-amber-600"
+              className="rounded-2xl bg-blue-500 text-white hover:bg-blue-600"
               onClick={() => void handleOverrideDeposit()}
               disabled={paymentProcessing || !String(overrideDepositReason || "").trim()}
             >
@@ -2691,7 +2691,7 @@ function DirectSaleControlHub({
                 ) : null}
               </div>
             ) : hasReward ? (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2.5 dark:bg-amber-500/10">
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-3 py-2.5 dark:bg-blue-500/10">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                     Hadiah stempel {pointsInfo?.reward_label ? `· ${pointsInfo.reward_label}` : ""}
@@ -2766,15 +2766,15 @@ function DirectSaleControlHub({
                     type="button"
                     onClick={() => void handleApplyReward()}
                     disabled={busy}
-                    className="flex w-full items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-left transition hover:border-amber-300 disabled:opacity-60 dark:border-amber-500/20 dark:bg-amber-500/10"
+                    className="flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-left transition hover:border-blue-300 disabled:opacity-60 dark:border-blue-500/20 dark:bg-blue-500/10"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
                         Tebus hadiah{pointsInfo.reward_label ? ` · ${pointsInfo.reward_label}` : ""}
                       </span>
-                      <span className="block text-xs text-amber-600 dark:text-amber-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
+                      <span className="block text-xs text-blue-600 dark:text-blue-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
                     </span>
-                    <span className="shrink-0 text-sm font-bold text-amber-700 dark:text-amber-300">Tebus</span>
+                    <span className="shrink-0 text-sm font-bold text-blue-700 dark:text-blue-300">Tebus</span>
                   </button>
                 ) : null}
               </div>

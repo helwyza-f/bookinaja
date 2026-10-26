@@ -122,7 +122,7 @@ export function AddonsCatalogDialog({
           <div className="shrink-0 border-b border-slate-200 bg-white p-4 text-slate-950 md:border-none md:bg-slate-950 md:p-6 md:text-white lg:p-10 md:dark:border-white/10 md:dark:bg-slate-900 md:dark:text-white">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3 md:gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 md:h-12 md:w-12">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500 md:h-12 md:w-12">
                   <Package className="h-5 w-5 text-white md:h-6 md:w-6" />
                 </div>
                 <div className="min-w-0">
@@ -145,12 +145,12 @@ export function AddonsCatalogDialog({
             </div>
 
             <div className="relative mt-4 group md:hidden">
-              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-orange-500" />
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-blue-500" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari add-on..."
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm font-medium text-slate-950 outline-none placeholder:text-slate-400 focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm font-medium text-slate-950 outline-none placeholder:text-slate-400 focus:border-blue-300 focus:ring-2 focus:ring-blue-100"
               />
             </div>
           </div>
@@ -167,7 +167,7 @@ export function AddonsCatalogDialog({
                   className={cn(
                     "group relative flex items-center justify-between rounded-xl border p-3.5 text-left transition-all md:rounded-2xl md:p-6",
                     cart[item.id]
-                      ? "border-orange-500 bg-orange-50 shadow-sm md:scale-[1.02] md:bg-white md:shadow-xl md:dark:border-orange-400 md:dark:bg-slate-800"
+                      ? "border-blue-500 bg-blue-50 shadow-sm md:scale-[1.02] md:bg-white md:shadow-xl md:dark:border-blue-400 md:dark:bg-slate-800"
                       : "border-slate-200 bg-white shadow-sm md:border-transparent md:hover:border-slate-200 md:dark:border-white/5 md:dark:bg-slate-800/40 md:dark:hover:border-white/10",
                   )}
                 >
@@ -175,18 +175,18 @@ export function AddonsCatalogDialog({
                     <span className="block pr-1 text-[12px] font-black italic uppercase leading-tight text-slate-900 md:text-xs md:leading-none md:dark:text-white">
                       {item.name}
                     </span>
-                    <span className="text-xs font-bold uppercase text-orange-600 md:text-[10px] md:dark:text-orange-500">
+                    <span className="text-xs font-bold uppercase text-blue-600 md:text-[10px] md:dark:text-blue-500">
                       Rp{formatIDR(item.price)}
                     </span>
                   </div>
 
                   <div className="hidden md:block">
                     {cart[item.id] ? (
-                      <Badge className="flex h-10 w-10 items-center justify-center rounded-2xl border-none bg-orange-500 p-0 text-base font-black text-white animate-in zoom-in">
+                      <Badge className="flex h-10 w-10 items-center justify-center rounded-2xl border-none bg-blue-500 p-0 text-base font-black text-white animate-in zoom-in">
                         {cart[item.id].quantity}
                       </Badge>
                     ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-300 transition-colors group-hover:bg-orange-50 group-hover:text-orange-500 md:dark:bg-slate-700 md:dark:text-slate-500 md:dark:group-hover:bg-orange-500/20">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-300 transition-colors group-hover:bg-blue-50 group-hover:text-blue-500 md:dark:bg-slate-700 md:dark:text-slate-500 md:dark:group-hover:bg-blue-500/20">
                         <Plus className="h-5 w-5 stroke-[3]" />
                       </div>
                     )}
@@ -210,7 +210,7 @@ export function AddonsCatalogDialog({
                       <button
                         type="button"
                         onClick={() => addToCart(item)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500 text-white"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -265,7 +265,7 @@ export function AddonsCatalogDialog({
           {/* Header Panel Review */}
           <div className="z-20 flex shrink-0 items-center justify-between border-b bg-white p-4 md:p-6 md:dark:border-white/10 md:dark:bg-slate-900">
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-orange-500" />
+              <Layers className="w-4 h-4 text-blue-500" />
               <h3 className="pr-2 text-sm font-black uppercase italic tracking-widest text-slate-900 md:dark:text-white">
                 Review Items
               </h3>
@@ -295,7 +295,7 @@ export function AddonsCatalogDialog({
                           {item.name}
                         </span>
                       </div>
-                      <span className="shrink-0 pr-1 text-[11px] font-black italic text-slate-950 md:dark:text-orange-500">
+                      <span className="shrink-0 pr-1 text-[11px] font-black italic text-slate-950 md:dark:text-blue-500">
                         Rp{formatIDR(item.price * item.quantity)}
                       </span>
                     </div>
@@ -317,7 +317,7 @@ export function AddonsCatalogDialog({
                         </span>
                         <button
                           onClick={() => addToCart(item)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-orange-50 hover:text-orange-600 md:dark:hover:bg-orange-900/30"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 md:dark:hover:bg-blue-900/30"
                         >
                           <Plus className="w-3 h-3 stroke-[3]" />
                         </button>
@@ -344,7 +344,7 @@ export function AddonsCatalogDialog({
                   Ekstra Billing
                 </p>
                 <div className="flex items-baseline pr-2">
-                  <span className="text-sm text-orange-600 mr-1 font-bold">
+                  <span className="text-sm text-blue-600 mr-1 font-bold">
                     Rp
                   </span>
                   <span className="text-3xl font-black italic tracking-tighter text-slate-950 md:dark:text-white">
@@ -367,14 +367,14 @@ export function AddonsCatalogDialog({
             <Button
               disabled={cartItems.length === 0 || isSubmitting}
               onClick={handleProcessOrder}
-              className="h-12 w-full rounded-xl bg-orange-500 pr-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-orange-600 md:h-16 md:rounded-2xl md:bg-slate-900 md:hover:bg-black md:dark:bg-blue-600 md:dark:hover:bg-blue-700"
+              className="h-12 w-full rounded-xl bg-blue-500 pr-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-600 md:h-16 md:rounded-2xl md:bg-slate-900 md:hover:bg-black md:dark:bg-blue-600 md:dark:hover:bg-blue-700"
             >
               {isSubmitting ? (
                 <Loader2 className="animate-spin" />
               ) : (
                 <>
                   Simpan add-on{" "}
-                  <Send className="ml-1 h-4 w-4 text-white transition-transform group-hover:-translate-y-1 group-hover:translate-x-1 md:text-orange-500 md:dark:text-white" />
+                  <Send className="ml-1 h-4 w-4 text-white transition-transform group-hover:-translate-y-1 group-hover:translate-x-1 md:text-blue-500 md:dark:text-white" />
                 </>
               )}
             </Button>

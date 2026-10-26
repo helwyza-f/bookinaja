@@ -370,7 +370,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             className={cn(
               "rounded-full px-2.5 py-1 text-[11px] font-bold",
               unpaid
-                ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
                 : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
             )}
           >
@@ -477,8 +477,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                 </div>
                 {/* Loyalti type-aware: poin → tukar poin; stempel penuh → tebus hadiah */}
                 {order.customer_id && (order.loyalty_points_used || 0) > 0 ? (
-                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
-                    <span className="font-semibold text-amber-800 dark:text-amber-200">
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm dark:border-blue-500/20 dark:bg-blue-500/10">
+                    <span className="font-semibold text-blue-800 dark:text-blue-200">
                       Tukar {Number(order.loyalty_points_used).toLocaleString("id-ID")} poin
                     </span>
                     <button type="button" onClick={() => void removePoints()} disabled={promoBusy} className="text-rose-600 hover:underline dark:text-rose-300">
@@ -486,8 +486,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                     </button>
                   </div>
                 ) : order.reward_redeemed_at ? (
-                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
-                    <span className="font-semibold text-amber-800 dark:text-amber-200">
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm dark:border-blue-500/20 dark:bg-blue-500/10">
+                    <span className="font-semibold text-blue-800 dark:text-blue-200">
                       Hadiah ditebus{loyalty?.reward_label ? `: ${loyalty.reward_label}` : ""}
                     </span>
                     <button type="button" onClick={() => void removeReward()} disabled={promoBusy} className="text-rose-600 hover:underline dark:text-rose-300">
@@ -502,13 +502,13 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                       value={pointsInput}
                       onChange={(e) => setPointsInput(e.target.value)}
                       placeholder={`Tukar poin (saldo ${Number(loyalty.balance || 0).toLocaleString("id-ID")})`}
-                      className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                      className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
                     />
                     <button
                       type="button"
                       onClick={() => void applyPoints()}
                       disabled={promoBusy || !pointsInput.trim()}
-                      className="h-10 shrink-0 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300"
+                      className="h-10 shrink-0 rounded-xl border border-blue-300 px-3 text-sm font-bold text-blue-700 disabled:opacity-50 dark:border-blue-500/30 dark:text-blue-300"
                     >
                       Tukar poin
                     </button>
@@ -518,7 +518,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                     type="button"
                     onClick={() => void applyReward()}
                     disabled={promoBusy}
-                    className="h-10 w-full rounded-xl border border-amber-300 text-sm font-bold text-amber-700 disabled:opacity-50 dark:border-amber-500/30 dark:text-amber-300"
+                    className="h-10 w-full rounded-xl border border-blue-300 text-sm font-bold text-blue-700 disabled:opacity-50 dark:border-blue-500/30 dark:text-blue-300"
                   >
                     Tebus hadiah{loyalty.reward_label ? `: ${loyalty.reward_label}` : ""}
                     {loyalty.reward_value ? ` · −Rp${Number(loyalty.reward_value).toLocaleString("id-ID")}` : ""} 🎉
