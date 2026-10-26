@@ -522,16 +522,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   _goTab(2);
                 },
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(r.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.hint.copyWith(color: BK.ink2)),
-                    ),
-                    Icon(Icons.chevron_right_rounded, size: 14, color: BK.ink3),
-                  ]),
+                  padding: const EdgeInsets.only(right: 6),
+                  // Nama room bergaya link (aksen) → petunjuk bisa di-tap, tanpa panah.
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(r.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.hint.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                  ),
                 ),
               ),
             ));
