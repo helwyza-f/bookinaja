@@ -136,7 +136,7 @@ export default function CustomerOrderDetailPage() {
   }, [fetchDetail]);
 
   const customerID = String(order?.customer_id || "");
-  const { connected } = useRealtime({
+  useRealtime({
     enabled: Boolean(customerID && params.id),
     channels:
       customerID && params.id
@@ -220,7 +220,7 @@ export default function CustomerOrderDetailPage() {
           <StatusPill label={meta.status.label} tone={meta.status.tone} dot={meta.status.tone === "live"} />
         </div>
         <div className={`mt-2 text-[11px] ${ink3}`}>
-          {connected ? "Realtime aktif" : refreshing ? "Memuat ulang…" : "Auto update aktif"}
+          {refreshing ? "Memuat ulang…" : "Auto update aktif"}
         </div>
       </BkCard>
 
