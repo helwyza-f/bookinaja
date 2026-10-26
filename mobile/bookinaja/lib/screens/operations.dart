@@ -465,7 +465,7 @@ class _LaneTabsState extends State<_LaneTabs> {
             padding: EdgeInsets.zero,
             itemCount: tabs.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) => _laneChip(tabs[i].label, tabs[i].items.length, tabs[i].accent, i == sel, i),
+            itemBuilder: (_, i) => _laneChip(tabs[i].label, tabs[i].items.length, i == sel, i),
           ),
         ),
         const SizedBox(height: 12),
@@ -483,7 +483,9 @@ class _LaneTabsState extends State<_LaneTabs> {
     );
   }
 
-  Widget _laneChip(String label, int count, Color accent, bool active, int i) {
+  // Chip aktif pakai aksen brand (biru) secara konsisten — warna per-lane
+  // (amber/hijau/…) dulu bikin chip aktif tampak seperti peringatan.
+  Widget _laneChip(String label, int count, bool active, int i) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _lane = i),
@@ -491,32 +493,28 @@ class _LaneTabsState extends State<_LaneTabs> {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? _soft(accent) : BK.card,
+          color: active ? BK.accentSoft : BK.card,
           borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: active ? accent : BK.line),
+          border: Border.all(color: active ? BK.accent : BK.line),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label,
-                style: BKText.caption.copyWith(
-                    fontWeight: FontWeight.w700, color: active ? accent : BK.ink2)),
-            if (count > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                constraints: const BoxConstraints(minWidth: 18),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? accent.withValues(alpha: .18) : BK.card2,
-                  borderRadius: BorderRadius.circular(BK.rPill),
+        // Angka sebagai sufiks teks "· N" (senada chip Riwayat) — lebih bersih
+        // dari badge bulat tebal.
+        child: Text.rich(
+          TextSpan(
+            style: BKText.caption.copyWith(
+                fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2),
+            children: [
+              TextSpan(text: label),
+              if (count > 0)
+                TextSpan(
+                  text: '  ${count > 99 ? '99+' : count}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: active ? BK.accent : BK.ink3,
+                  ),
                 ),
-                child: Text(count > 99 ? '99+' : '$count',
-                    style: BKText.micro.copyWith(
-                        color: active ? accent : BK.ink3, fontWeight: FontWeight.w800)),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
