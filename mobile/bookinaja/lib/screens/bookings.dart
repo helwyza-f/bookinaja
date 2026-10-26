@@ -411,13 +411,24 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
               height: headH,
               child: exp
                   ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text('${two(h)}:00', style: BKText.smallN.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      // Badge jam jadi penanda kuat kolom yang sedang dibuka.
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
+                        child: Text('${two(h)}:00', style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 3),
+                      // Tiap label menit di tengah sub-slot-nya → lurus dgn pembatas.
+                      SizedBox(
+                        height: 12,
+                        child: Row(children: [
                           for (var k = 0; k < 60 ~/ subMin; k++)
-                            Text(two(k * subMin), style: BKText.micro.copyWith(color: BK.ink3)),
+                            Expanded(
+                              child: Center(
+                                child: Text(two(k * subMin),
+                                    style: BKText.micro.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)),
+                              ),
+                            ),
                         ]),
                       ),
                     ])
@@ -598,8 +609,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                             height: headH + bodyH,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: BK.accent.withValues(alpha: 0.05),
+                                color: BK.accent.withValues(alpha: 0.045),
                                 borderRadius: BorderRadius.circular(BK.r10),
+                                border: Border.all(color: BK.accent.withValues(alpha: 0.12)),
                               ),
                             ),
                           ),
