@@ -278,7 +278,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
         final grouped = cats.length > 1;
 
-        const cw = 44.0, cellH = 28.0, rowGap = 6.0, headH = 26.0, groupH = 20.0, lw = 88.0;
+        const cw = 46.0, cellH = 30.0, rowGap = 8.0, headH = 36.0, groupH = 24.0, lw = 92.0;
         const subMin = 15; // granularitas sub-slot saat jam di-expand
         final hourExpandedW = cw * 3.6; // lebar jam yang dibuka (~4 sub-slot)
 
@@ -588,6 +588,21 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   child: SizedBox(
                     width: hoursW,
                     child: Stack(children: [
+                      // Band latar untuk jam yang di-expand → terbaca sebagai satu grup.
+                      for (final h in hours)
+                        if (_expandedHours.contains(h))
+                          Positioned(
+                            left: hourX[h]!,
+                            top: 0,
+                            width: hw(h),
+                            height: headH + bodyH,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: BK.accent.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(BK.r10),
+                              ),
+                            ),
+                          ),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: gridChildren),
                       // Pembatas sub-slot (per 15 mnt) untuk tiap jam yang di-expand.
                       for (final h in hours)
