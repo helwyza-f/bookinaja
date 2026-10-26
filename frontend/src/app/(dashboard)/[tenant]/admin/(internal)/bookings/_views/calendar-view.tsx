@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import {
   addMonths,
   addWeeks,
@@ -18,6 +18,7 @@ import {
   isSameMonth,
   isToday,
   parseISO,
+  startOfDay,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
@@ -25,12 +26,7 @@ import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminSurfaceEmpty, AdminSurfaceError } from "@/components/dashboard/admin-surface-state";
-import {
-  type BookingRow,
-  formatIDR,
-  getBookingTotal,
-  isOperationallyActive,
-} from "./booking-shared";
+import { type BookingRow, isOperationallyActive } from "./booking-shared";
 
 function getBookingDate(value: string) {
   const parsed = parseISO(value);
@@ -91,6 +87,17 @@ function getStatusMeta(booking: BookingRow) {
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
+// Warna bar status untuk baris agenda (paritas statusColor mobile _AgendaRow).
+function statusBarClass(b: BookingRow) {
+  const s = String(b.status || "").toLowerCase();
+  const pay = String(b.payment_status || "").toLowerCase();
+  if (pay === "awaiting_verification") return "bg-amber-500";
+  if (s === "active" || s === "ongoing") return "bg-emerald-500";
+  if (s === "confirmed") return "bg-blue-500";
+  if (s === "cancelled" || s === "no_show") return "bg-slate-300 dark:bg-slate-600";
+  return "bg-[var(--bookinaja-500)]";
+}
+
 export function BookingsCalendarView({
   bookings,
   loading,
@@ -133,12 +140,20 @@ export function BookingsCalendarView({
     return eachDayOfInterval({ start, end });
   }, [anchor, calFormat]);
 
-  const title = useMemo(() => {
-    if (calFormat === "month") return format(anchor, "MMMM yyyy", { locale: id });
-    const first = visibleDays[0];
-    const last = visibleDays[visibleDays.length - 1];
-    return `${format(first, "dd MMM", { locale: id })} – ${format(last, "dd MMM yyyy", { locale: id })}`;
-  }, [anchor, calFormat, visibleDays]);
+  // Judul = bulan fokus (paritas TableCalendar mobile yg selalu tampilkan bulan,
+  // bukan rentang minggu).
+  const title = useMemo(() => format(anchor, "MMMM yyyy", { locale: id }), [anchor]);
+
+  // Label agenda hari terpilih: "Hari ini" / "Besok" / "Kemarin" / "Sen, 26 Okt".
+  const agendaLabel = useMemo(() => {
+    const diff = Math.round(
+      (startOfDay(selectedDate).getTime() - startOfDay(new Date()).getTime()) / 86400000,
+    );
+    if (diff === 0) return "Hari ini";
+    if (diff === 1) return "Besok";
+    if (diff === -1) return "Kemarin";
+    return format(selectedDate, "EEE, dd MMM", { locale: id });
+  }, [selectedDate]);
 
   const step = (dir: 1 | -1) =>
     setAnchor((cur) =>
@@ -156,17 +171,6 @@ export function BookingsCalendarView({
             getBookingDate(a.start_time).getTime() - getBookingDate(b.start_time).getTime(),
         ),
     [bookings, selectedDate],
-  );
-
-  const groupedAgenda = useMemo(() => {
-    const groups = new Map<string, true>();
-    selectedDayBookings.forEach((b) => groups.set(b.resource_name || "Tanpa resource", true));
-    return groups.size;
-  }, [selectedDayBookings]);
-
-  const revenue = useMemo(
-    () => selectedDayBookings.reduce((sum, b) => sum + getBookingTotal(b), 0),
-    [selectedDayBookings],
   );
 
   if (loadError) {
@@ -219,7 +223,7 @@ export function BookingsCalendarView({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
+    <div className="mx-auto w-full max-w-3xl space-y-3">
       <Card className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
         {/* Header: judul + navigasi + toggle format (paritas header TableCalendar mobile) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5 dark:border-slate-800">
@@ -322,90 +326,66 @@ export function BookingsCalendarView({
         </div>
       </Card>
 
-      <Card className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Hari dipilih</p>
-          <h3 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-            {format(selectedDate, "EEEE, dd MMMM yyyy", { locale: id })}
-          </h3>
-          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Booking untuk tanggal yang dipilih tampil di daftar ini.
-          </p>
+      {/* Agenda hari terpilih — 1 kolom di bawah kalender (paritas mobile). */}
+      <div>
+        <div className="flex items-center gap-2 px-1 pb-2 pt-1">
+          <h3 className="text-sm font-extrabold text-slate-950 dark:text-white">{agendaLabel}</h3>
+          {selectedDayBookings.length > 0 ? (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--bookinaja-50)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]">
+              {selectedDayBookings.length}
+            </span>
+          ) : null}
         </div>
 
-        <div className="px-4 py-4 sm:px-5">
-          <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-            <div>
-              <div className="text-sm font-semibold text-slate-950 dark:text-white">Daftar booking</div>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {selectedDayBookings.length} booking · {groupedAgenda} resource
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-xs text-slate-400 dark:text-slate-500">Revenue</div>
-              <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                Rp {formatIDR(revenue)}
-              </div>
-            </div>
+        {selectedDayBookings.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400">
+            Tak ada jadwal di {agendaLabel.toLowerCase()}.
           </div>
-
-          <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
-            {selectedDayBookings.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm leading-6 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                Belum ada booking di tanggal ini. Pilih hari lain untuk melihat aktivitas yang lebih ramai.
-              </div>
-            ) : (
-              selectedDayBookings.map((booking) => {
-                const statusMeta = getStatusMeta(booking);
-                const paymentMeta = getPaymentMeta(booking);
-                return (
-                  <Link
-                    key={booking.id}
-                    href={`/admin/bookings/${booking.id}`}
-                    prefetch={false}
-                    className="block rounded-2xl border border-slate-200 bg-slate-50/90 p-4 transition hover:border-[var(--bookinaja-300)] hover:bg-white dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="font-semibold text-slate-950 dark:text-white">
-                            {booking.customer_name}
-                          </div>
-                          <Badge className={cn("rounded-full border-0 text-[11px]", statusMeta.className)}>
-                            {statusMeta.label}
-                          </Badge>
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                          <span>
-                            {format(getBookingDate(booking.start_time), "HH:mm", { locale: id })} -{" "}
-                            {format(getBookingDate(booking.end_time), "HH:mm", { locale: id })}
-                          </span>
-                          <span>{booking.resource_name}</span>
-                        </div>
-                        <div className="mt-2">
-                          <Badge className={cn("rounded-full border-0 text-[11px]", paymentMeta.className)}>
-                            {paymentMeta.label}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(getBookingTotal(booking))}
-                        </div>
-                        <div className="mt-2 inline-flex items-center text-xs font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                          Detail
-                          <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                        </div>
-                      </div>
+        ) : (
+          <div className="space-y-2">
+            {selectedDayBookings.map((booking) => {
+              const statusMeta = getStatusMeta(booking);
+              const paymentMeta = getPaymentMeta(booking);
+              const start = getBookingDate(booking.start_time);
+              const end = getBookingDate(booking.end_time);
+              return (
+                <Link
+                  key={booking.id}
+                  href={`/admin/bookings/${booking.id}`}
+                  prefetch={false}
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-slate-950 dark:hover:border-slate-700"
+                >
+                  {/* Bar status untuk pindai cepat. */}
+                  <span className={cn("h-10 w-1 shrink-0 rounded-full", statusBarClass(booking))} />
+                  <div className="w-12 shrink-0">
+                    <div className="text-sm font-extrabold text-slate-950 dark:text-white">
+                      {format(start, "HH:mm")}
                     </div>
-                  </Link>
-                );
-              })
-            )}
+                    <div className="text-[11px] text-slate-400">{format(end, "HH:mm")}</div>
+                  </div>
+                  <div className="h-9 w-px shrink-0 bg-slate-100 dark:bg-white/10" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
+                      {booking.customer_name || "Tanpa nama"}
+                    </div>
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {booking.resource_name}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge className={cn("rounded-full border-0 text-[10px]", statusMeta.className)}>
+                      {statusMeta.label}
+                    </Badge>
+                    <Badge className={cn("rounded-full border-0 text-[10px]", paymentMeta.className)}>
+                      {paymentMeta.label}
+                    </Badge>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-        </div>
-      </Card>
+        )}
+      </div>
     </div>
   );
 }
