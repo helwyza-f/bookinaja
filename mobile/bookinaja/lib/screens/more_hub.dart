@@ -118,8 +118,8 @@ class MoreHubScreen extends StatelessWidget {
         _tile(
           context,
           Icons.room_service_outlined,
-          'Terima pesanan customer',
-          selfOrder ? 'Tayang & self-order vs pure kasir' : 'Aktifkan self-order (pesan online)',
+          'Halaman & pesanan online',
+          selfOrder ? 'Halaman publik, menu, & terima pesanan' : 'Halaman publik & etalase katalog',
           () => go(const DineInPublishScreen()),
         ),
     ];

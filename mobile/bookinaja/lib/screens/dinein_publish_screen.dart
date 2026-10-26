@@ -281,7 +281,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         centerTitle: false,
-        title: const Text('Terima pesanan customer',
+        title: const Text('Halaman & pesanan online',
             style: BKText.title),
       ),
       body: _loading
@@ -293,8 +293,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                _selfOrderCard(auth),
-                const SizedBox(height: 16),
+                // Urutan: dari "ditemukan" (halaman & menu publik) ke "transaksi"
+                // (self-order kapabilitas → terima pesanan live).
                 _etalaseCard(),
                 if (_etalaseBlocking.isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -309,6 +309,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ],
                 const SizedBox(height: 14),
                 _menuPublicCard(),
+                const SizedBox(height: 16),
+                _selfOrderCard(auth),
                 if (selfOrderOn) ...[
                 const SizedBox(height: 16),
                 _intro(),
@@ -385,17 +387,17 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           onChanged: _selfBusy ? null : (v) => _toggleSelfOrder(auth, v),
           activeThumbColor: BK.accent,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          title: const Text('Fitur self-order (pesan online)', style: BKText.t145),
+          title: const Text('Layani pesan online (self-order)', style: BKText.t145),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               _selfBusy
                   ? 'Menyimpan…'
                   : on
-                      ? 'Customer bisa pesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Matikan untuk mode pure kasir.'
+                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan — bagian pesanan di bawah disembunyikan.'
                       : isDefaultCat
-                          ? 'Nyalakan agar customer bisa memesan sendiri (QR/app/web).'
-                          : 'Bisnismu default-nya katalog saja. Nyalakan kalau mau menerima pesanan online (mis. jual makanan/minuman sambil menunggu).',
+                          ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web).'
+                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online — mis. jual makanan/minuman sambil menunggu.',
               style: BKText.captionN.copyWith(height: 1.4),
             ),
           ),
@@ -519,10 +521,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             _busy
                 ? 'Menyimpan…'
                 : _published
-                    ? 'Aktif — customer bisa memesan. Matikan untuk kembali ke pure kasir.'
+                    ? 'Buka — customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
                     : canEnable
-                        ? 'Nyalakan agar customer bisa memesan sendiri.'
-                        : 'Lengkapi syarat di bawah dulu untuk bisa mengaktifkan.',
+                        ? 'Buka terima pesanan sekarang — bisnismu juga muncul di Jelajah.'
+                        : 'Lengkapi syarat di bawah dulu untuk bisa membuka.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
