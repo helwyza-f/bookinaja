@@ -110,11 +110,11 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   return AnimatedBuilder(
                     animation: _slide,
                     builder: (context, _) {
-                      final t = _slide.value; // 0 = Kalender, 1 = List, 2 = Okupansi
+                      final t = _slide.value; // 0 = Kalender, 1 = Okupansi, 2 = List
                       return Stack(children: [
                         Positioned(top: 0, bottom: 0, left: (0 - t) * w, width: w, child: cal),
-                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: list),
-                        Positioned(top: 0, bottom: 0, left: (2 - t) * w, width: w, child: okupansi),
+                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: okupansi),
+                        Positioned(top: 0, bottom: 0, left: (2 - t) * w, width: w, child: list),
                       ]);
                     },
                   );
@@ -133,8 +133,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // seirama, bukan crossfade instan.
   static const _segs = [
     (label: 'Kalender', icon: Icons.calendar_month_rounded),
-    (label: 'List', icon: Icons.view_list_rounded),
     (label: 'Okupansi', icon: Icons.grid_view_rounded),
+    (label: 'List', icon: Icons.view_list_rounded),
   ];
 
   Widget _viewToggle() {
@@ -514,14 +514,24 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           for (final r in byCat[c]!) {
             labelChildren.add(SizedBox(
               height: cellH + rowGap,
-              child: Align(
-                alignment: Alignment.centerLeft,
+              // Tap nama room → lompat ke tab List, difilter room ini + hari ini.
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  ctrl.focusResourceToday(r.name);
+                  _goTab(2);
+                },
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(r.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.hint.copyWith(color: BK.ink2)),
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(r.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.hint.copyWith(color: BK.ink2)),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 14, color: BK.ink3),
+                  ]),
                 ),
               ),
             ));
