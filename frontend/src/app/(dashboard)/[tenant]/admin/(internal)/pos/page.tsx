@@ -905,79 +905,69 @@ export default function POSPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta sm:px-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0f0f17]">
-        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-            Pesanan
-          </Badge>
-          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            {!isPosOnly ? (
-              <Button
-                variant="ghost"
-                onClick={() => router.push("/admin/bookings")}
-                className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
+    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-4 font-plus-jakarta sm:px-4">
+      {/* Toggle Aktif | Riwayat full-width + pil meluncur (paritas mobile). */}
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex flex-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+          <span
+            className="absolute inset-y-1 left-1 rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out dark:bg-slate-950"
+            style={{
+              width: "calc((100% - 0.5rem) / 2)",
+              transform: `translateX(${board === "history" ? 100 : 0}%)`,
+            }}
+          />
+          {(
+            [
+              { v: "active", label: "Aktif", icon: MonitorPlay },
+              { v: "history", label: "Riwayat", icon: History },
+            ] as const
+          ).map((t) => {
+            const on = board === t.v;
+            return (
+              <button
+                key={t.v}
+                type="button"
+                onClick={() => setBoard(t.v)}
+                className={cn(
+                  "relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors",
+                  on
+                    ? "text-slate-900 dark:text-white"
+                    : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200",
+                )}
               >
-                Ledger booking
-              </Button>
-            ) : null}
+                <t.icon className={cn("h-4 w-4", on && "text-[var(--bookinaja-600)]")} />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
-
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-end">
-          <div className="relative min-w-0 lg:w-[320px] xl:w-[360px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={
-                isPosOnly
-                  ? "Cari customer, WA, atau no. order..."
-                  : "Cari customer, WA, atau unit..."
-              }
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            {/* IA F4: "Order baru" = alur buat order (Kasir), mirror tombol
-                tengah bottom-nav mobile. Board ini = daftar Pesanan. */}
-            {kasirEnabled ? (
-              <Button
-                onClick={() => router.push("/admin/kasir")}
-                className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Order baru
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+        <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
       </div>
 
-      {/* Segmented Aktif / Riwayat — mirror tab Terbuka/Riwayat mobile. */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
-        {(
-          [
-            { v: "active", label: "Aktif", icon: MonitorPlay },
-            { v: "history", label: "Riwayat", icon: History },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.v}
-            type="button"
-            onClick={() => setBoard(t.v)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition",
-              board === t.v
-                ? "bg-[var(--bookinaja-600)] text-white"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-white",
-            )}
+      {/* Baris pencarian + Order baru (paritas baris search mobile). */}
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={
+              isPosOnly
+                ? "Cari customer, WA, atau no. order..."
+                : "Cari customer, WA, atau unit..."
+            }
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+          />
+        </div>
+        {kasirEnabled ? (
+          <Button
+            onClick={() => router.push("/admin/kasir")}
+            className="h-11 shrink-0 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
           >
-            <t.icon className="h-3.5 w-3.5" />
-            {t.label}
-          </button>
-        ))}
+            <Plus className="mr-1.5 h-4 w-4" />
+            Order baru
+          </Button>
+        ) : null}
       </div>
 
       {board === "history" ? (
