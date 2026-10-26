@@ -17,6 +17,7 @@ import {
   Plus,
   History,
   ReceiptText,
+  CheckCircle2,
   Loader2,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -780,7 +781,7 @@ export default function POSPage() {
           </Button>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              POS Action
+              Tindakan pesanan
             </p>
             <h1 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
               {isSheetLoading
@@ -919,9 +920,27 @@ export default function POSPage() {
                 <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
               </div>
             ) : historyRows.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400 dark:border-white/10">
-                <ReceiptText className="mx-auto mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
-                Belum ada riwayat pesanan.
+              <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500">
+                  <ReceiptText className="h-7 w-7" />
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Belum ada riwayat pesanan
+                  </h3>
+                  <p className="mx-auto max-w-sm text-sm text-slate-500 dark:text-slate-400">
+                    Transaksi yang sudah final akan terkumpul di sini.
+                  </p>
+                </div>
+                {kasirEnabled ? (
+                  <Button
+                    onClick={() => router.push("/admin/kasir")}
+                    className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Order baru
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
@@ -1011,16 +1030,39 @@ export default function POSPage() {
           ))}
         </div>
       ) : orderedActions.length === 0 ? (
-        <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <MonitorPlay size={34} className="text-slate-300" />
-          <h3 className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            Tidak ada pesanan aktif
-          </h3>
-          <p className="max-w-sm text-sm text-slate-500">
-            {isPosOnly
-              ? "Transaksi POS yang masih perlu ditindak akan muncul di sini."
-              : "Booking atau transaksi POS yang masih perlu ditindak akan muncul di sini."}
-          </p>
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]">
+            <CheckCircle2 className="h-7 w-7" />
+          </span>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              Semua pesanan beres
+            </h3>
+            <p className="mx-auto max-w-sm text-sm text-slate-500 dark:text-slate-400">
+              {isPosOnly
+                ? "Belum ada transaksi yang perlu ditindak. Mulai order baru atau cek riwayat transaksi."
+                : "Belum ada booking atau transaksi yang perlu ditindak sekarang. Mulai order baru atau cek riwayat."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {kasirEnabled ? (
+              <Button
+                onClick={() => router.push("/admin/kasir")}
+                className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Order baru
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              onClick={() => setBoard("history")}
+              className="h-10 rounded-xl px-4 text-sm font-semibold"
+            >
+              <History className="mr-1.5 h-4 w-4" />
+              Lihat riwayat
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">

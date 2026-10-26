@@ -170,14 +170,15 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           body: () => const BookingsScreen(),
         ),
       // Mode booking (booking_only / booking_pos): papan operasional gabungan
-      // (booking + order). Label: booking + penjualan → "POS"; booking murni →
-      // "Operasi". Di pos_only papan ini TIDAK dipakai — isinya tumpang tindih
-      // dengan hub "Pesanan" di bawah, jadi dihilangkan agar tak redundan.
+      // (booking + order). Saat berjualan (booking_pos) ini = hub "Pesanan"
+      // (Aktif + Riwayat) — satu nama dengan web & pos_only, label "POS" yang
+      // ambigu dibuang. Booking murni (tanpa penjualan) tetap "Operasi".
+      // Di pos_only papan ini TIDAK dipakai — diganti hub "Pesanan" di bawah.
       if (auth.bookingEnabled && showOps)
         _Dest(
-          icon: Icons.sensors_outlined,
-          activeIcon: Icons.sensors,
-          label: auth.hasPosActivity ? 'POS' : 'Operasi',
+          icon: auth.hasPosActivity ? Icons.receipt_long_outlined : Icons.sensors_outlined,
+          activeIcon: auth.hasPosActivity ? Icons.receipt_long : Icons.sensors,
+          label: auth.hasPosActivity ? 'Pesanan' : 'Operasi',
           body: () => const OperationsScreen(),
         ),
       // Mode POS-only: satu hub "Pesanan" (bon Terbuka + Riwayat) sebagai daftar

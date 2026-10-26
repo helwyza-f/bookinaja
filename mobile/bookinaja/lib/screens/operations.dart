@@ -11,6 +11,7 @@ import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
+import 'kasir_history.dart';
 import 'kasir_scan_screen.dart';
 import '../ui/mascot.dart';
 
@@ -34,6 +35,12 @@ class _OperationsScreenState extends State<OperationsScreen>
   late final bool _showSales = context.read<AuthController>().hasPosActivity;
   late final TabController _tabController =
       TabController(length: _posOnly ? 2 : 4, vsync: this);
+  // Hub "Pesanan" (booking_pos): 0 = Aktif (lanes), 1 = Riwayat (transaksi final,
+  // reuse KasirHistoryList agar tak ada dua implementasi daftar riwayat).
+  // Toggle hanya muncul saat berjualan (_showSales) — di booking_only tak ada
+  // transaksi kasir, jadi tetap papan "Operasi" tanpa Riwayat.
+  int _section = 0;
+  int _historyReload = 0;
 
   @override
   void initState() {
@@ -86,34 +93,123 @@ class _OperationsScreenState extends State<OperationsScreen>
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Column(
               children: [
-                // Baris atas: pencarian + scan pesanan dalam satu row (tanpa
-                // judul appbar — langsung aksi).
-                Row(
-                  children: [
-                    if (!_posOnly)
-                      Expanded(child: _searchBar())
-                    else
-                      const Spacer(),
-                    if (_posOnly || auth.hasPosActivity) ...[
-                      const SizedBox(width: 10),
-                      _scanButton(context),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 12),
+                // Toggle Aktif | Riwayat — hanya saat berjualan (hub "Pesanan").
+                if (_showSales) ...[
+                  _sectionToggle(),
+                  const SizedBox(height: 12),
+                ],
                 Expanded(
-                  child: _LaneTabs(
-                    controller: _tabController,
-                    lanes: lanes,
-                    posOnly: _posOnly,
-                    onOpen: (it) => _openItem(context, it),
-                    refresh: () => ctrl.load(posOnly: _posOnly),
-                  ),
+                  child: (_showSales && _section == 1)
+                      // Riwayat: transaksi kasir final (reuse daftar yg sama
+                      // dengan tab Riwayat di hub Pesanan pos_only).
+                      ? KasirHistoryList(reloadToken: _historyReload)
+                      : Column(
+                          children: [
+                            // Baris atas: pencarian + scan pesanan dalam satu row
+                            // (tanpa judul appbar — langsung aksi).
+                            Row(
+                              children: [
+                                if (!_posOnly)
+                                  Expanded(child: _searchBar())
+                                else
+                                  const Spacer(),
+                                if (_posOnly || auth.hasPosActivity) ...[
+                                  const SizedBox(width: 10),
+                                  _scanButton(context),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Expanded(
+                              child: _LaneTabs(
+                                controller: _tabController,
+                                lanes: lanes,
+                                posOnly: _posOnly,
+                                onOpen: (it) => _openItem(context, it),
+                                refresh: () => ctrl.load(posOnly: _posOnly),
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  // Toggle Aktif | Riwayat dengan pil meluncur (senada hub lain mis.
+  // kasir_open_orders). Pindah ke Riwayat → naikkan reloadToken agar daftar
+  // dimuat ulang (KasirHistoryList sering hidup tanpa rebuild saat pindah).
+  Widget _sectionToggle() {
+    const items = [
+      (label: 'Aktif', icon: Icons.dashboard_customize_outlined),
+      (label: 'Riwayat', icon: Icons.history_rounded),
+    ];
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rPill)),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth / items.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: _section * w,
+                top: 0,
+                bottom: 0,
+                width: w,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.rPill),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x140D1526), blurRadius: 10, offset: Offset(0, 3)), // design-ok: shadow ink custom
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() {
+                          if (_section == i) return;
+                          _section = i;
+                          if (i == 1) _historyReload++;
+                        }),
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(items[i].icon,
+                                  size: 16, color: _section == i ? BK.accent : BK.ink3),
+                              const SizedBox(width: 6),
+                              Text(
+                                items[i].label,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: _section == i ? FontWeight.w800 : FontWeight.w700,
+                                  color: _section == i ? BK.ink : BK.ink3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
