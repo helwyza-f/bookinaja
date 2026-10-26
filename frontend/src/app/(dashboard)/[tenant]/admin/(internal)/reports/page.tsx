@@ -120,7 +120,10 @@ export default function ReportsIndexPage() {
     void load();
   }, [load]);
 
-  const laba = useMemo(() => revenue.total - expense.total, [revenue.total, expense.total]);
+  // Laba kotor = pendapatan DITERIMA − biaya (paritas report.dart: laba = diterima − biaya).
+  // Dulu pakai omzet (revenue.total) → angka web lebih besar dari mobile saat ada piutang,
+  // dan tak konsisten dgn subtitle hero yang sudah menulis "Diterima − Biaya".
+  const laba = useMemo(() => revenue.paid - expense.total, [revenue.paid, expense.total]);
   const labaPositive = laba >= 0;
 
   // KPI — paritas _kpi mobile: ikon berwarna + label + nilai. Tanpa oranye:

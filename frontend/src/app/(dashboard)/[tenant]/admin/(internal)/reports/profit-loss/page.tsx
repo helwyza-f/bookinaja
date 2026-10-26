@@ -57,10 +57,12 @@ export default function ProfitLossReportPage() {
     void load();
   }, [load]);
 
-  const profit = useMemo(() => revenue.total - expense.total, [revenue.total, expense.total]);
+  // Paritas _LabaRugiSection mobile: laba kotor = DITERIMA − biaya (basis kas),
+  // margin = laba / diterima. Dulu pakai omzet (akrual) → total web ≠ mobile.
+  const profit = useMemo(() => revenue.paid - expense.total, [revenue.paid, expense.total]);
   const margin = useMemo(
-    () => (revenue.total > 0 ? Math.round((profit / revenue.total) * 100) : 0),
-    [profit, revenue.total],
+    () => (revenue.paid > 0 ? Math.round((profit / revenue.paid) * 100) : 0),
+    [profit, revenue.paid],
   );
   const positive = profit >= 0;
 
@@ -81,7 +83,7 @@ export default function ProfitLossReportPage() {
       <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <h1 className="text-xl font-extrabold tracking-tight text-white">Laba rugi</h1>
         <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
-          Ringkasan omzet dikurangi pengeluaran untuk periode terpilih.
+          Pendapatan yang sudah diterima dikurangi pengeluaran untuk periode terpilih.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -151,8 +153,8 @@ export default function ProfitLossReportPage() {
       </section>
 
       <p className="px-1 text-xs text-slate-400">
-        Laba dihitung berbasis omzet (akrual). Untuk basis kas, bandingkan
-        &quot;Sudah diterima&quot; dengan pengeluaran.
+        Laba dihitung berbasis kas: &quot;Sudah diterima&quot; dikurangi pengeluaran.
+        Omzet ditampilkan sebagai pembanding (termasuk tagihan yang belum lunas).
       </p>
     </div>
   );
