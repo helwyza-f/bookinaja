@@ -204,8 +204,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     (Color, Color) tone(BookingStatus s) => switch (s) {
       BookingStatus.dp => (BK.pendSoft, BK.pend),
       BookingStatus.review => (BK.critSoft, BK.crit),
-      BookingStatus.pending => (BK.card2, BK.ink2),
-      _ => (BK.accentSoft, BK.accent), // live / paid
+      _ => (BK.accentSoft, BK.accent), // live / paid / pending (biru, bukan abu)
     };
     _roomsFuture ??= context.read<ResourceAdminRepository>().list();
     return FutureBuilder<List<ResourceListItem>>(
@@ -662,7 +661,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         );
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+          // Ruang bawah ekstra agar baris terakhir tak ketutup floating nav.
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 104),
           children: [
             Container(
               padding: const EdgeInsets.all(4),
@@ -725,7 +725,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         ]),
       );
 
-  Widget _legend(Color c, String label) => Row(children: [
+  Widget _legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 11, height: 11, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
         const SizedBox(width: 5),
         Text(label, style: BKText.smallN.copyWith(color: BK.ink3)),
