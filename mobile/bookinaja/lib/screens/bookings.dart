@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../models/booking.dart';
 import '../models/admin_resource.dart';
 import '../repositories/resource_admin_repository.dart';
+import '../repositories/catalog_repository.dart';
 import '../state/bookings_controller.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
@@ -37,7 +38,19 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // rebuild (mis. saat FAB overlay muncul) → FutureBuilder balik ke spinner →
   // grid berkedip. Daftar room = konfigurasi (jarang berubah); status terisi
   // tetap reaktif dari ctrl.state.data.
-  Future<List<ResourceListItem>>? _roomsFuture;
+  Future<(List<ResourceListItem>, ({int openMin, int closeMin}))>? _roomsFuture;
+
+  // Muat room + jam operasional tenant sekali (untuk rentang jam grid).
+  // Repo dibaca sinkron dulu agar tak memakai context lintas async gap.
+  Future<(List<ResourceListItem>, ({int openMin, int closeMin}))> _loadOkData() {
+    final roomsRepo = context.read<ResourceAdminRepository>();
+    final catalog = context.read<CatalogRepository>();
+    return Future(() async {
+      final rooms = await roomsRepo.list();
+      final oh = await catalog.operatingHours();
+      return (rooms, (openMin: oh.openMin, closeMin: oh.closeMin));
+    });
+  }
   // Okupansi: 0 = Grid (peta room×jam), 1 = Per jam (anchor satu jam, baca tiap
   // room terisi/kosong). _okHour = jam terpilih di mode Per jam (null = ikut now).
   // Grid: jam yang di-expand (zoom sub-slot 15 menit). Di-seed sekali ke jam now.
@@ -204,14 +217,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       BookingStatus.review => (BK.critSoft, BK.crit),
       _ => (BK.accentSoft, BK.accent), // live / paid / pending (biru, bukan abu)
     };
-    _roomsFuture ??= context.read<ResourceAdminRepository>().list();
-    return FutureBuilder<List<ResourceListItem>>(
+    _roomsFuture ??= _loadOkData();
+    return FutureBuilder<(List<ResourceListItem>, ({int openMin, int closeMin}))>(
       future: _roomsFuture,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         }
-        final rooms = snap.data ?? const <ResourceListItem>[];
+        final rooms = snap.data?.$1 ?? const <ResourceListItem>[];
+        final oh = snap.data?.$2 ?? (openMin: 10 * 60, closeMin: 23 * 60);
         if (rooms.isEmpty) {
           return Center(child: Text('Belum ada room.', style: BKText.bodyN.copyWith(color: BK.ink3)));
         }
@@ -230,8 +244,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           return eh <= sh ? sh + 1 : eh;
         }
 
-        // Rentang jam: default 10–23, diperluas oleh booking & jam sekarang.
-        int minH = 10, maxH = 23;
+        // Rentang jam dari setelan Jam Operasional tenant (open/close), lalu
+        // diperluas oleh booking & jam sekarang sebagai pengaman.
+        int minH = oh.openMin ~/ 60;
+        int maxH = (oh.closeMin / 60).ceil();
         for (final b in todays) {
           if (b.startAt!.hour < minH) minH = b.startAt!.hour;
           if (endHour(b) > maxH) maxH = endHour(b);
@@ -590,8 +606,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         return RefreshIndicator(
           color: BK.accent,
           onRefresh: () async {
-            // Muat ulang room + booking tanpa kedip: tukar future setelah selesai.
-            final f = context.read<ResourceAdminRepository>().list();
+            // Muat ulang room + jam operasional + booking tanpa kedip:
+            // tukar future setelah selesai.
+            final f = _loadOkData();
             await Future.wait([f, ctrl.load()]);
             if (!mounted) return;
             setState(() {
