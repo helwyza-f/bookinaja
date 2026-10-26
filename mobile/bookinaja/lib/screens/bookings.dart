@@ -281,10 +281,39 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         const subMin = 15; // granularitas sub-slot saat jam di-expand
         final hourExpandedW = cw * 3.6; // lebar jam yang dibuka (~4 sub-slot)
 
-        // Seed sekali: jam sekarang langsung ter-expand saat view dibuka.
+        // Jam ber-booking (untuk titik penanda) + jam "padat sub-jam" yang layak
+        // auto-expand: ada sesi <1 jam, batas start/end bukan di menit 00, atau
+        // >1 sesi di satu room pada jam itu. Booking ≥1 jam cukup terbaca collapsed.
+        final bookedHours = <int>{};
+        final crowdedHours = <int>{};
+        final roomHourCount = <String, int>{};
+        for (final b in todays) {
+          final s = b.startAt!;
+          final e = b.endAt ?? s.add(const Duration(hours: 1));
+          final sm = s.hour * 60 + s.minute;
+          var em = e.hour * 60 + e.minute;
+          if (em <= sm) em = sm + 60;
+          final dur = em - sm;
+          for (final h in hours) {
+            if (sm < (h + 1) * 60 && em > h * 60) {
+              bookedHours.add(h);
+              final key = '${b.resource.trim()}|$h';
+              roomHourCount[key] = (roomHourCount[key] ?? 0) + 1;
+              if (roomHourCount[key]! >= 2 ||
+                  dur < 60 ||
+                  (s.hour == h && s.minute != 0) ||
+                  (e.hour == h && e.minute != 0)) {
+                crowdedHours.add(h);
+              }
+            }
+          }
+        }
+
+        // Seed sekali: jam sekarang + jam padat sub-jam langsung ter-expand.
         if (!_okInit) {
           _okInit = true;
           if (inRange) _expandedHours.add(nowH);
+          _expandedHours.addAll(crowdedHours);
         }
 
         double hw(int h) => _expandedHours.contains(h) ? hourExpandedW : cw;
@@ -432,10 +461,22 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                       ),
                     ])
                   : Center(
-                      child: Text(two(h),
-                          style: BKText.smallN.copyWith(
-                              color: isNow ? BK.accent : BK.ink3,
-                              fontWeight: isNow ? FontWeight.w800 : FontWeight.w400)),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(two(h),
+                            style: BKText.smallN.copyWith(
+                                color: isNow ? BK.accent : BK.ink3,
+                                fontWeight: isNow ? FontWeight.w800 : FontWeight.w400)),
+                        const SizedBox(height: 3),
+                        // Titik: jam ini punya booking (petunjuk untuk di-expand).
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: bookedHours.contains(h) ? BK.accent : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ]),
                     ),
             ),
           );
