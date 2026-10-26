@@ -33,6 +33,11 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // Okupansi: grid digeser otomatis ke jam sekarang sekali per buka view.
   final _okScroll = ScrollController();
   bool _okAutoScrolled = false;
+  // Daftar room di-fetch SEKALI & di-cache. Tanpa ini, future dibuat ulang tiap
+  // rebuild (mis. saat FAB overlay muncul) → FutureBuilder balik ke spinner →
+  // grid berkedip. Daftar room = konfigurasi (jarang berubah); status terisi
+  // tetap reaktif dari ctrl.state.data.
+  Future<List<ResourceListItem>>? _roomsFuture;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
@@ -185,10 +190,19 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // ini + daftar room (termasuk yang kosong). Tap sel kosong → buat booking di
   // room itu; sel terisi → buka detail booking.
   Widget _okupansiView(BookingsController ctrl) {
-    final freeColor = BK.liveSoft;
-    final busyColor = BK.accent.withValues(alpha: 0.78);
+    final freeColor = BK.liveSoft; // kosong = hijau lembut (positif: bisa dipesan)
+    const pastColor = BK.card2; // jam lewat = abu netral (tak bisa dipesan)
+    // Nada per-status untuk blok booking. Hijau DIPESAN untuk "kosong", jadi
+    // lunas memakai biru (bukan hijau) agar tak bentrok dengan sel kosong.
+    (Color, Color) tone(BookingStatus s) => switch (s) {
+      BookingStatus.dp => (BK.pendSoft, BK.pend),
+      BookingStatus.review => (BK.critSoft, BK.crit),
+      BookingStatus.pending => (BK.card2, BK.ink2),
+      _ => (BK.accentSoft, BK.accent), // live / paid
+    };
+    _roomsFuture ??= context.read<ResourceAdminRepository>().list();
     return FutureBuilder<List<ResourceListItem>>(
-      future: context.read<ResourceAdminRepository>().list(),
+      future: _roomsFuture,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2));
@@ -233,6 +247,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           return false;
         }
 
+        final total = rooms.length;
         final inRange = nowH >= minH && nowH < maxH;
         int free = 0, occ = 0;
         if (inRange) {
@@ -240,37 +255,156 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             busyAt(r.name, nowH) ? occ++ : free++;
           }
         }
+        final rate = (inRange && total > 0) ? (occ * 100 / total).round() : 0;
         String two(int n) => n.toString().padLeft(2, '0');
 
-        const lw = 76.0, cw = 40.0, cellH = 26.0, rowGap = 6.0, headH = 24.0;
-        final gridW = lw + hours.length * cw;
-        final gridH = headH + rooms.length * (cellH + rowGap);
+        // Kelompokkan room per kategori (urutan pertama-muncul). Header hanya
+        // ditampilkan bila ada >1 kategori — tak ada gunanya 1 header tunggal.
+        final cats = <String>[];
+        final byCat = <String, List<ResourceListItem>>{};
+        for (final r in rooms) {
+          final c = r.category.trim().isEmpty ? 'Lainnya' : r.category.trim();
+          byCat.putIfAbsent(c, () {
+            cats.add(c);
+            return <ResourceListItem>[];
+          }).add(r);
+        }
+        final grouped = cats.length > 1;
+
+        const cw = 44.0, cellH = 28.0, rowGap = 6.0, headH = 22.0, groupH = 20.0, lw = 88.0;
+        final hoursW = hours.length * cw;
         final nowIdx = hours.indexOf(nowH);
+        // Tinggi badan grid (tanpa header jam) untuk garis "sekarang".
+        var bodyH = 0.0;
+        for (final c in cats) {
+          if (grouped) bodyH += groupH;
+          bodyH += byCat[c]!.length * (cellH + rowGap);
+        }
         if (nowIdx >= 0 && !_okAutoScrolled) {
-          // Tampilkan 2 jam sebelum "sekarang" di sisi kiri; clamp ke batas scroll.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_okAutoScrolled || !_okScroll.hasClients) return;
             _okAutoScrolled = true;
-            final target = lw + nowIdx * cw - cw * 2;
+            final target = nowIdx * cw - cw * 2;
             _okScroll.jumpTo(target.clamp(0.0, _okScroll.position.maxScrollExtent));
           });
         }
 
-        Widget cell(ResourceListItem r, int h) {
-          final busy = busyAt(r.name, h);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _okTap(r, h, busy, todays),
-            child: Container(
-              width: cw - 6,
-              height: cellH,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: busy ? busyColor : freeColor,
-                borderRadius: BorderRadius.circular(6),
+        List<Booking> bookingsFor(ResourceListItem r) => todays
+            .where((b) => b.resource.trim() == r.name.trim() && b.startAt != null)
+            .toList();
+
+        // Satu baris grid (sisi kanan, bisa di-scroll): latar sel per-jam +
+        // blok booking yang membentang startAt→endAt, diwarnai per status.
+        Widget gridRow(ResourceListItem r) {
+          final bg = <Widget>[
+            for (final h in hours)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _okTap(r, h, false, todays),
+                child: Container(
+                  width: cw - 6,
+                  height: cellH,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: h < nowH ? pastColor : freeColor,
+                    borderRadius: BorderRadius.circular(BK.r6),
+                  ),
+                ),
               ),
-            ),
+          ];
+          final blocks = <Widget>[];
+          for (final b in bookingsFor(r)) {
+            final sh = b.startAt!.hour.clamp(minH, maxH);
+            final eh = endHour(b).clamp(minH, maxH);
+            if (eh <= sh) continue;
+            final (cbg, cfg) = tone(b.status);
+            final w = (eh - sh) * cw - 6;
+            blocks.add(Positioned(
+              left: (sh - minH) * cw + 3,
+              top: 0,
+              width: w,
+              height: cellH,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => DetailScope.open(context, BookingDetailScreen(booking: b)),
+                child: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: cbg,
+                    borderRadius: BorderRadius.circular(BK.r6),
+                    border: Border.all(color: cfg.withValues(alpha: 0.4)),
+                  ),
+                  child: w > 44
+                      ? Text(b.customer,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.micro.copyWith(color: cfg, fontWeight: FontWeight.w800))
+                      : null,
+                ),
+              ),
+            ));
+          }
+          return SizedBox(
+            width: hoursW,
+            height: cellH + rowGap,
+            child: Stack(children: [
+              Positioned(top: 0, left: 0, right: 0, height: cellH, child: Row(children: bg)),
+              ...blocks,
+            ]),
           );
+        }
+
+        // Kolom kiri (dibekukan) & badan grid (scroll) iterasi grup+room dalam
+        // urutan & tinggi yang sama supaya baris sejajar.
+        final labelChildren = <Widget>[SizedBox(height: headH)];
+        final gridChildren = <Widget>[
+          SizedBox(
+            height: headH,
+            child: Row(children: [
+              for (final h in hours)
+                SizedBox(
+                  width: cw,
+                  child: Center(
+                    child: Text(two(h),
+                        style: BKText.smallN.copyWith(
+                            color: h == nowH ? BK.accent : BK.ink3,
+                            fontWeight: h == nowH ? FontWeight.w800 : FontWeight.w400)),
+                  ),
+                ),
+            ]),
+          ),
+        ];
+        for (final c in cats) {
+          if (grouped) {
+            labelChildren.add(SizedBox(
+              height: groupH,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Text(c.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.micro.copyWith(color: BK.ink3, letterSpacing: 0.4)),
+              ),
+            ));
+            gridChildren.add(const SizedBox(height: groupH));
+          }
+          for (final r in byCat[c]!) {
+            labelChildren.add(SizedBox(
+              height: cellH + rowGap,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(r.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.hint.copyWith(color: BK.ink2)),
+                ),
+              ),
+            ));
+            gridChildren.add(gridRow(r));
+          }
         }
 
         return ListView(
@@ -281,77 +415,51 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
               const SizedBox(width: 12),
               Expanded(child: _okCard('Terisi', inRange ? '$occ' : '–', BK.card2, BK.ink)),
               const SizedBox(width: 12),
-              Expanded(child: _okCard('Jam', inRange ? '${two(nowH)}:00' : 'Di luar', BK.card2, BK.ink)),
+              Expanded(child: _okCard('Okupansi', inRange ? '$rate%' : '–', BK.accentSoft, BK.accent)),
             ]),
             const SizedBox(height: 14),
             BKCard(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
+                Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   _legend(freeColor, 'Kosong'),
-                  const SizedBox(width: 16),
-                  _legend(busyColor, 'Terisi'),
-                  const Spacer(),
-                  if (inRange) ...[
-                    Container(width: 3, height: 12, decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(width: 6),
-                    Text('Sekarang', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-                  ],
+                  _legend(BK.accentSoft, 'Lunas'),
+                  _legend(BK.pendSoft, 'DP'),
+                  _legend(BK.critSoft, 'Verifikasi'),
+                  if (inRange)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 3, height: 12, decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(2))),
+                      const SizedBox(width: 5),
+                      Text('Sekarang', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                    ]),
                 ]),
                 const SizedBox(height: 12),
-                SingleChildScrollView(
-                  controller: _okScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: gridW,
-                    height: gridH,
-                    child: Stack(children: [
-                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(
-                          height: headH,
-                          child: Row(children: [
-                            const SizedBox(width: lw),
-                            for (final h in hours)
-                              SizedBox(
-                                width: cw,
-                                child: Center(
-                                  child: Text(two(h),
-                                      style: BKText.smallN.copyWith(
-                                          color: h == nowH ? BK.accent : BK.ink3,
-                                          fontWeight: h == nowH ? FontWeight.w800 : FontWeight.w400)),
-                                ),
-                              ),
-                          ]),
-                        ),
-                        for (final r in rooms)
-                          SizedBox(
-                            height: cellH + rowGap,
-                            child: Row(children: [
-                              SizedBox(
-                                width: lw,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: Text(r.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BKText.hint.copyWith(color: BK.ink2)),
-                                ),
-                              ),
-                              for (final h in hours) cell(r, h),
-                            ]),
-                          ),
-                      ]),
-                      // Penanda "sekarang": garis timeline tipis, bukan border per-sel.
-                      if (nowIdx >= 0)
-                        Positioned(
-                          left: lw + nowIdx * cw + cw / 2 - 1,
-                          top: headH - 4,
-                          height: gridH - headH + 2,
-                          child: Container(width: 2, color: BK.accent.withValues(alpha: 0.65)),
-                        ),
-                    ]),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                    width: lw,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: labelChildren),
                   ),
-                ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _okScroll,
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: hoursW,
+                        child: Stack(children: [
+                          Column(crossAxisAlignment: CrossAxisAlignment.start, children: gridChildren),
+                          // Garis "sekarang" menimpa badan grid (bukan header jam).
+                          if (nowIdx >= 0)
+                            Positioned(
+                              left: nowIdx * cw + cw / 2 - 1,
+                              top: headH - 2,
+                              height: bodyH + 2,
+                              child: Container(width: 2, color: BK.accent.withValues(alpha: 0.65)),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
               ]),
             ),
           ],
