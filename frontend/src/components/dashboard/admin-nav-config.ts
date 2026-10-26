@@ -211,10 +211,10 @@ export const settingsNavItems: AdminNavItem[] = [
   {
     // Master switch fnb_published (mirror dinein_publish_screen mobile) — hanya
     // relevan saat mode jual F&B (kasir / hibrida).
-    label: "Terima pesanan",
+    label: "Halaman & pesanan online",
     href: "/admin/settings/terima-pesanan",
     icon: RadioTower,
-    hint: "Self-order customer & alur bayar",
+    hint: "Halaman publik, menu, & terima pesanan",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
     requiresSelfOrder: true,

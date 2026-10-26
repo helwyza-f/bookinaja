@@ -93,14 +93,14 @@ function SelfOrderEnableCard({ enabled, category }: { enabled: boolean; category
     <Card className="flex items-start justify-between gap-4 rounded-2xl border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-slate-900 dark:text-white">
-          Fitur self-order (pesan online)
+          Layani pesan online (self-order)
         </div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {enabled
-            ? "Customer bisa memesan sendiri (QR, app, web). Matikan untuk mode pure kasir."
+            ? "Bisnismu melayani pesan-sendiri lewat app, scan QR, atau web. Toko/bengkel yang cuma pakai kasir: matikan — bagian pesanan di bawah disembunyikan."
             : isDefaultCat
-              ? "Nyalakan agar customer bisa memesan sendiri (QR/app/web)."
-              : "Bisnismu default-nya katalog saja. Nyalakan kalau mau menerima pesanan online (mis. jual makanan/minuman sambil menunggu)."}
+              ? "Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web)."
+              : "Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online — mis. jual makanan/minuman sambil menunggu."}
         </p>
       </div>
       <Switch checked={enabled} disabled={busy} onCheckedChange={toggle} />
@@ -109,14 +109,9 @@ function SelfOrderEnableCard({ enabled, category }: { enabled: boolean; category
 }
 
 export default function TerimaPesananPage() {
-  const { tenantCategory, offersSelfOrder: on } = useAdminSession();
+  const { offersSelfOrder: on } = useAdminSession();
   const enabled = on !== false;
-  return (
-    <div className="space-y-4">
-      <SelfOrderEnableCard enabled={enabled} category={tenantCategory} />
-      <TerimaPesananInner selfOrderOn={enabled} />
-    </div>
-  );
+  return <TerimaPesananInner selfOrderOn={enabled} />;
 }
 
 function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
@@ -278,26 +273,8 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      {selfOrderOn && (
-      <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-blue-50 p-2 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
-            <RadioTower className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-950 dark:text-white">
-              Terima pesanan customer
-            </h1>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
-              sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
-              Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar
-              ditolak. Kasir internalmu tetap jalan seperti biasa.
-            </p>
-          </div>
-        </div>
-      </Card>
-      )}
+      {/* Urutan dari "ditemukan" (halaman & menu publik) ke "transaksi" (self-order
+          kapabilitas → terima pesanan live) — paritas dinein_publish_screen mobile. */}
 
       {/* Etalase katalog (is_published) */}
       <Card
@@ -370,9 +347,31 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
         </div>
       </Card>
 
+      {/* Kapabilitas self-order (selalu tampil) — toko/bengkel POS-only bisa matikan. */}
+      <SelfOrderEnableCard enabled={selfOrderOn} category={tenantCategory} />
+
       {/* Kontrol self-order (hanya saat fitur self-order aktif) */}
       {selfOrderOn && (
       <>
+      <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">
+        <div className="flex items-start gap-3">
+          <div className="rounded-xl bg-blue-50 p-2 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
+            <RadioTower className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-slate-950 dark:text-white">
+              Kendali penuh pintu pesanan
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
+              sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
+              Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar
+              ditolak. Kasir internalmu tetap jalan seperti biasa.
+            </p>
+          </div>
+        </div>
+      </Card>
+
       <Card
         className={cn(
           "rounded-2xl border p-5 dark:bg-[#0f0f17]",
@@ -388,10 +387,10 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
               {busy
                 ? "Menyimpan…"
                 : published
-                  ? "Aktif — customer bisa memesan. Matikan untuk kembali ke pure kasir."
+                  ? "Buka — customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan."
                   : canEnable
-                    ? "Nyalakan agar customer bisa memesan sendiri."
-                    : "Lengkapi syarat di bawah dulu untuk bisa mengaktifkan."}
+                    ? "Buka terima pesanan sekarang — bisnismu juga muncul di Jelajah."
+                    : "Lengkapi syarat di bawah dulu untuk bisa membuka."}
             </div>
           </div>
           <Switch
