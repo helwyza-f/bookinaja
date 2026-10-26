@@ -559,7 +559,9 @@ function renderSection({
         ? "Pilih menu favoritmu."
         : `Lihat ${menuLabels.noun} & layanan kami.`;
       // Teks notice katalog-saja (editable; default adaptif).
-      const catalogNoticeDefault = `Katalog ${menuLabels.noun} kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.`;
+      const catalogNoticeDefault = menuLabels.isFnb
+        ? "Katalog menu kami. Untuk memesan, silakan datang langsung ke tempat kami."
+        : "Katalog produk kami. Untuk membeli, silakan kunjungi atau hubungi kami.";
       const catalogNoticeText = String(section.props?.catalog_notice || catalogNoticeDefault);
       // Perlakukan string legacy default ("Menu"/"Pilih menu favoritmu.") sebagai
       // BELUM di-set → pakai default adaptif. Tenant F&B tak terdampak (default

@@ -758,7 +758,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini, pesan langsung di tempat.',
+              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini. '
+              '${catalogLabels(businessCategory).isFnb ? 'Untuk memesan, datang langsung ke tempat kami.' : 'Untuk membeli, kunjungi atau hubungi kami.'}',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
           ),
