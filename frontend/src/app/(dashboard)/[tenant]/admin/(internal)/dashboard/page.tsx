@@ -329,9 +329,14 @@ export default function DashboardPage() {
                 params: {
                   from: todayStr,
                   to: todayStr,
-                  status: "paid",
+                  // Hanya transaksi kasir (POS). JANGAN kirim status:"paid":
+                  // order POS yang lunas tersimpan payment_status='settled'
+                  // (bukan 'paid'), jadi filter 'paid' server-side membuang
+                  // semuanya → daftar kosong walau ada transaksi. Saring
+                  // "lunas" di klien (sisa<=0) spt home kasir mobile.
+                  source: "pos",
                   page: 1,
-                  page_size: 8,
+                  page_size: 30,
                 },
               })
             : Promise.resolve(null),
@@ -360,6 +365,16 @@ export default function DashboardPage() {
         setRecentTxns(
           recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
             ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+                // "Lunas" = tak ada sisa tagihan (paritas home kasir mobile:
+                // outstanding<=0 & status bayar paid/settled). Filter di klien
+                // karena status bayar POS bisa 'paid' maupun 'settled'.
+                .filter((row) => {
+                  const sisa = Number(row.sisa ?? row.balance_due ?? 0);
+                  const bayar = String(
+                    row.status_bayar ?? row.payment_status ?? "",
+                  ).toLowerCase();
+                  return sisa <= 0 || bayar === "paid" || bayar === "settled";
+                })
                 .map((row) => ({
                   ref: String(row.ref || row.nomor || "-"),
                   customer: String(row.customer || row.pelanggan || "Tanpa nama"),
