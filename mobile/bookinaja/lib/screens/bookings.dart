@@ -40,8 +40,6 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   Future<List<ResourceListItem>>? _roomsFuture;
   // Okupansi: 0 = Grid (peta room×jam), 1 = Per jam (anchor satu jam, baca tiap
   // room terisi/kosong). _okHour = jam terpilih di mode Per jam (null = ikut now).
-  int _okMode = 0;
-  int? _okHour;
   // Grid: jam yang di-expand (zoom sub-slot 15 menit). Di-seed sekali ke jam now.
   final Set<int> _expandedHours = {};
   bool _okInit = false;
@@ -352,15 +350,6 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             .where((b) => b.resource.trim() == r.name.trim() && b.startAt != null)
             .toList();
 
-        Booking? bookingAtHour(ResourceListItem r, int h) {
-          for (final b in bookingsFor(r)) {
-            if (h >= b.startAt!.hour && h < endHour(b)) return b;
-          }
-          return null;
-        }
-
-        // Jam terpilih untuk mode "Per jam" (default = sekarang / jam pertama).
-        final selH = (_okHour != null && hours.contains(_okHour)) ? _okHour! : (inRange ? nowH : hours.first);
 
         // Satu baris grid (sisi kanan, bisa di-scroll): latar sel per-jam +
         // blok booking yang membentang startAt→endAt, diwarnai per status.
@@ -523,93 +512,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           }
         }
 
-        // Ringkasan ikut jam terpilih di mode Per jam, ikut jam sekarang di Grid.
-        int freeS = 0, occS = 0;
-        for (final r in rooms) {
-          bookingAtHour(r, selH) != null ? occS++ : freeS++;
-        }
-        final rateS = total > 0 ? (occS * 100 / total).round() : 0;
-        final tbl = _okMode == 1;
-        final tFree = tbl ? freeS : free;
-        final tOcc = tbl ? occS : occ;
-        final tRate = tbl ? rateS : rate;
-        final valid = tbl || inRange;
-        final tSuffix = tbl ? ' ${two(selH)}:00' : (inRange ? ' sekarang' : '');
-
-        Widget modeBtn(int i, IconData ic, String label) {
-          final on = _okMode == i;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _okMode = i),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: on ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(ic, size: 15, color: on ? BK.accent : BK.ink3),
-                  const SizedBox(width: 6),
-                  Text(label, style: BKText.caption.copyWith(color: on ? BK.ink : BK.ink3, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          );
-        }
-
-        Widget hourChip(int h) {
-          final on = h == selH;
-          return GestureDetector(
-            onTap: () => setState(() => _okHour = h),
-            child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                color: on ? BK.accent : BK.card2,
-                borderRadius: BorderRadius.circular(BK.rSm),
-                border: (h == nowH && !on) ? Border.all(color: BK.accent) : null,
-              ),
-              child: Text('${two(h)}:00', style: BKText.small.copyWith(color: on ? Colors.white : BK.ink2)),
-            ),
-          );
-        }
-
-        // Satu baris room (mode Per jam): titik status + nama + (jam·pelanggan) + pill.
-        Widget roomRow(ResourceListItem r) {
-          final b = bookingAtHour(r, selH);
-          final isFree = b == null;
-          final (_, cfg) = isFree ? (BK.liveSoft, BK.live) : tone(b.status);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => isFree
-                ? _okTap(r, selH, false, todays)
-                : DetailScope.open(context, BookingDetailScreen(booking: b)),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-              child: Row(children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: cfg, shape: BoxShape.circle)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.small.copyWith(color: BK.ink)),
-                    if (!isFree) ...[
-                      const SizedBox(height: 2),
-                      Text('${b.clockRange} · ${b.customer}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN.copyWith(color: BK.ink3)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(width: 10),
-                isFree
-                    ? Text('Kosong', style: BKText.caption.copyWith(color: BK.live, fontWeight: FontWeight.w700))
-                    : statusPill(b.status),
-              ]),
-            ),
-          );
-        }
+        // Ringkasan kartu: ikut jam sekarang.
+        final valid = inRange;
+        final tFree = free, tOcc = occ, tRate = rate;
+        final tSuffix = inRange ? ' sekarang' : '';
 
         final gridCard = BKCard(
           padding: const EdgeInsets.all(14),
@@ -681,49 +587,36 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           ]),
         );
 
-        final tableCard = BKCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // Anchor jam: pilih jam, baris di bawah ikut berubah.
-            SizedBox(
-              height: 34,
-              child: ListView(scrollDirection: Axis.horizontal, children: [for (final h in hours) hourChip(h)]),
-            ),
-            const SizedBox(height: 14),
-            for (final c in cats) ...[
-              if (grouped)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6, top: 2),
-                  child: Text(c.toUpperCase(), style: BKText.micro.copyWith(color: BK.ink3, letterSpacing: 0.4)),
-                ),
-              for (final r in byCat[c]!) roomRow(r),
-            ],
-          ]),
-        );
-
-        return ListView(
-          // Ruang bawah ekstra agar baris terakhir tak ketutup floating nav.
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 104),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-              child: Row(children: [
-                modeBtn(1, Icons.schedule_rounded, 'Per jam'),
-                modeBtn(0, Icons.grid_view_rounded, 'Grid'),
+        return RefreshIndicator(
+          color: BK.accent,
+          onRefresh: () async {
+            // Muat ulang room + booking tanpa kedip: tukar future setelah selesai.
+            final f = context.read<ResourceAdminRepository>().list();
+            await Future.wait([f, ctrl.load()]);
+            if (!mounted) return;
+            setState(() {
+              _roomsFuture = f;
+              _okInit = false;
+              _okAutoScrolled = false;
+              _expandedHours.clear();
+            });
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Ruang bawah ekstra agar baris terakhir tak ketutup floating nav.
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 104),
+            children: [
+              Row(children: [
+                Expanded(child: _okCard('Kosong$tSuffix', valid ? '$tFree' : '–', BK.liveSoft, BK.live)),
+                const SizedBox(width: 12),
+                Expanded(child: _okCard('Terisi', valid ? '$tOcc' : '–', BK.card2, BK.ink)),
+                const SizedBox(width: 12),
+                Expanded(child: _okCard('Okupansi', valid ? '$tRate%' : '–', BK.accentSoft, BK.accent)),
               ]),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: _okCard('Kosong$tSuffix', valid ? '$tFree' : '–', BK.liveSoft, BK.live)),
-              const SizedBox(width: 12),
-              Expanded(child: _okCard('Terisi', valid ? '$tOcc' : '–', BK.card2, BK.ink)),
-              const SizedBox(width: 12),
-              Expanded(child: _okCard('Okupansi', valid ? '$tRate%' : '–', BK.accentSoft, BK.accent)),
-            ]),
-            const SizedBox(height: 14),
-            tbl ? tableCard : gridCard,
-          ],
+              const SizedBox(height: 14),
+              gridCard,
+            ],
+          ),
         );
       },
     );
