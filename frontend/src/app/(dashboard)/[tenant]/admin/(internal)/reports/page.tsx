@@ -147,12 +147,39 @@ export default function ReportsIndexPage() {
         : "penjualan langsung";
   const showCash = posActive || kasirEnabled;
 
+  // Urutan & isi mengikuti daftar _Home mobile (reports_screen.dart):
+  // Ringkasan Penjualan → Rekap Kas → Transaksi → Piutang → Pengeluaran →
+  // Pelanggan → Pembatalan → Laba rugi → Okupansi → Transaksi dihapus → Stok.
+  // Terlaris tidak jadi tile tersendiri — digabung ke dalam Ringkasan Penjualan.
   const reportMenus: ReportMenu[] = [
     {
-      title: "Pendapatan",
-      description: `Ringkasan pemasukan dari ${incomeSource}, lengkap dengan total dibayar dan sisa tagihan.`,
-      href: "/admin/reports/revenue",
+      title: "Ringkasan Penjualan",
+      description: `Omzet, penerimaan per metode, tren harian & produk/layanan terlaris dari ${incomeSource}.`,
+      href: "/admin/reports/sales",
       icon: TrendingUp,
+    },
+    ...(showCash
+      ? [
+          {
+            title: "Rekap Kas & Shift",
+            description:
+              "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
+            href: "/admin/reports/cash-sessions",
+            icon: Calculator,
+          } satisfies ReportMenu,
+        ]
+      : []),
+    {
+      title: "Transaksi",
+      description: `Semua nota & status bayar dari ${incomeSource}.`,
+      href: "/admin/reports/transactions",
+      icon: ReceiptText,
+    },
+    {
+      title: "Piutang",
+      description: "Umur sisa tagihan saat ini per rentang 0–7 / 8–30 / >30 hari.",
+      href: "/admin/reports/receivables",
+      icon: Coins,
     },
     {
       title: "Pengeluaran",
@@ -161,30 +188,24 @@ export default function ReportsIndexPage() {
       icon: Wallet,
     },
     {
-      title: "Laba rugi",
-      description: "Omzet dikurangi pengeluaran untuk periode terpilih, lengkap dengan margin.",
-      href: "/admin/reports/profit-loss",
-      icon: Scale,
-    },
-    {
-      title: "Semua transaksi",
-      description: `Arus transaksi harian dari ${incomeSource}.`,
-      href: "/admin/reports/transactions",
-      icon: ReceiptText,
-    },
-    {
-      title: "Piutang (belum lunas)",
-      description: "Umur sisa tagihan saat ini per rentang 0–7 / 8–30 / >30 hari.",
-      href: "/admin/reports/receivables",
-      icon: Coins,
-    },
-    {
       title: "Pelanggan",
       description: bookingEnabled
         ? "Daftar pelanggan, kontak, total kunjungan, belanja, dan aktivitas terakhir."
         : "Daftar pelanggan, kontak, total belanja, dan aktivitas terakhir.",
       href: "/admin/reports/customers",
       icon: Users,
+    },
+    {
+      title: "Pembatalan & refund",
+      description: "Nota yang dibatalkan, no-show, atau perlu refund.",
+      href: "/admin/reports/cancellations",
+      icon: Ban,
+    },
+    {
+      title: "Laba & rugi",
+      description: "Pendapatan diterima dikurangi biaya untuk periode terpilih, lengkap dengan margin.",
+      href: "/admin/reports/profit-loss",
+      icon: Scale,
     },
     {
       title: "Okupansi",
@@ -196,12 +217,6 @@ export default function ReportsIndexPage() {
             : "Pemakaian meja per periode.",
       href: "/admin/reports/occupancy",
       icon: Gauge,
-    },
-    {
-      title: "Pembatalan & refund",
-      description: "Nota yang dibatalkan, no-show, atau perlu refund.",
-      href: "/admin/reports/cancellations",
-      icon: Ban,
     },
     ...(canSeeDeleted
       ? [
@@ -220,17 +235,6 @@ export default function ReportsIndexPage() {
             description: "Posisi stok, nilai persediaan, dan pergerakan di modul Inventory.",
             href: "/admin/inventory",
             icon: Boxes,
-          } satisfies ReportMenu,
-        ]
-      : []),
-    ...(showCash
-      ? [
-          {
-            title: "Rekap Kas & Shift",
-            description:
-              "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
-            href: "/admin/reports/cash-sessions",
-            icon: Calculator,
           } satisfies ReportMenu,
         ]
       : []),
