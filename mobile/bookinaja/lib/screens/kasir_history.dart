@@ -47,38 +47,58 @@ class KasirHistoryScreen extends StatelessWidget {
 /// Daftar riwayat transaksi kasir (tanpa Scaffold) — bisa disematkan sebagai tab
 /// atau di dalam layar lain.
 class KasirHistoryList extends StatefulWidget {
-  const KasirHistoryList({super.key, this.reloadToken = 0});
-
-  /// Naikkan nilainya dari induk (mis. saat tab Riwayat dibuka / ada event
-  /// realtime) untuk memaksa muat ulang. Perlu karena widget ini sering hidup
-  /// di IndexedStack yang tak me-rebuild-nya saat berpindah tab.
-  final int reloadToken;
+  const KasirHistoryList({super.key});
 
   @override
   State<KasirHistoryList> createState() => _KasirHistoryListState();
 }
 
+/// Filter rentang waktu untuk daftar riwayat (transaksi sudah final & lunas,
+/// jadi yang relevan adalah "kapan", bukan status bayar).
+enum _TimeFilter { today, week, month, all }
+
 class _KasirHistoryListState extends State<KasirHistoryList> {
-  late Future<List<PosOrder>> _future;
+  _TimeFilter _filter = _TimeFilter.week;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<PosController>().fetchHistory();
-  }
-
-  @override
-  void didUpdateWidget(covariant KasirHistoryList old) {
-    super.didUpdateWidget(old);
-    // Induk menaikkan reloadToken (tab dibuka / event realtime) → muat ulang.
-    if (widget.reloadToken != old.reloadToken) _reload();
-  }
-
-  void _reload() {
-    setState(() {
-      _future = context.read<PosController>().fetchHistory();
+    // Lazy muat SEKALI ke cache PosController; buka berikutnya di-serve dari
+    // cache (tak loading ulang tiap pindah tab). Reload nyata lewat
+    // pull-to-refresh atau event realtime (controller invalidasi cache sendiri).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<PosController>().ensureHistory();
     });
   }
+
+  bool _isPaid(PosOrder o) {
+    final s = o.paymentStatus.toLowerCase();
+    return (s == 'settled' || s == 'paid') && o.balanceDue <= 0;
+  }
+
+  // Batas bawah rentang (null = semua waktu). Hari ini = sejak tengah malam.
+  DateTime? _from(_TimeFilter f) {
+    final now = DateTime.now();
+    switch (f) {
+      case _TimeFilter.today:
+        return DateTime(now.year, now.month, now.day);
+      case _TimeFilter.week:
+        return now.subtract(const Duration(days: 7));
+      case _TimeFilter.month:
+        return now.subtract(const Duration(days: 30));
+      case _TimeFilter.all:
+        return null;
+    }
+  }
+
+  bool _within(PosOrder o, DateTime? from) {
+    if (from == null) return true;
+    final d = o.createdAt;
+    return d != null && !d.isBefore(from);
+  }
+
+  List<PosOrder> _apply(List<PosOrder> all) =>
+      all.where((o) => _within(o, _from(_filter))).toList();
 
   String _time(DateTime? d) {
     if (d == null) return '-';
@@ -104,135 +124,215 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<PosOrder>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const LoadingList();
-          }
-          if (snap.hasError) {
-            return StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat riwayat',
-              hint: '${snap.error}',
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: _reload,
-                child: const Text('Coba lagi'),
+    final c = context.watch<PosController>();
+    return c.history.when(
+      loading: () => const LoadingList(),
+      error: (e) => StateView(
+        mascot: MascotPose.error,
+        icon: Icons.wifi_off_rounded,
+        color: BK.crit,
+        title: 'Gagal memuat riwayat',
+        hint: '$e',
+        action: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          onPressed: () => c.loadHistory(),
+          child: const Text('Coba lagi'),
+        ),
+      ),
+      data: (all) {
+        if (all.isEmpty) {
+          return const StateView(
+            mascot: MascotPose.empty,
+            icon: Icons.receipt_long_rounded,
+            color: BK.ink3,
+            title: 'Belum ada transaksi',
+            hint: 'Transaksi kasir akan muncul di sini.',
+          );
+        }
+        final orders = _apply(all);
+        final total = orders.fold<int>(0, (s, o) => s + o.grandTotal);
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Column(
+                children: [
+                  _filterChips(all),
+                  const SizedBox(height: 10),
+                  _summary(orders.length, total),
+                ],
               ),
-            );
-          }
-          final orders = snap.data ?? const [];
-          if (orders.isEmpty) {
-            return const StateView(
-              mascot: MascotPose.empty,
-              icon: Icons.receipt_long_rounded,
-              color: BK.ink3,
-              title: 'Belum ada transaksi',
-              hint: 'Transaksi kasir akan muncul di sini.',
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              itemCount: orders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, i) {
-                final o = orders[i];
-                final badge = _payBadge(o);
-                final settled = o.paymentStatus.toLowerCase() == 'settled' ||
-                    o.paymentStatus.toLowerCase() == 'paid';
-                final iconColor = settled ? BK.live : BK.ink3;
-                final table = o.isDineIn && o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : null;
-                final meta = <String>[
-                  ?table,
-                  if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
-                  if (_time(o.createdAt) != '-') _time(o.createdAt),
-                ].join(' · ');
-                return InkWell(
-                  borderRadius: BorderRadius.circular(BK.radius),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      adaptiveRoute(KasirOrderDetailScreen(orderId: o.id),),
-                    );
-                  },
-                  child: BKCard(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: iconColor.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(BK.r14),
-                          ),
-                          child: Icon(
-                            _channelIcon(o),
-                            color: iconColor,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      o.orderNumber,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BKText.t145,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  badge,
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BKText.hintN,
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Text(
-                                    'Rp${rupiah(o.grandTotal)}',
-                                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
-                                  ),
-                                  if (o.balanceDue > 0) ...[
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Sisa Rp${rupiah(o.balanceDue)}',
-                                      style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-                      ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: orders.isEmpty
+                  ? const StateView(
+                      mascot: MascotPose.empty,
+                      icon: Icons.filter_alt_off_rounded,
+                      color: BK.ink3,
+                      title: 'Tidak ada transaksi',
+                      hint: 'Tak ada yang cocok dengan filter ini.',
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () => c.loadHistory(silent: true),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                        itemCount: orders.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) => _row(context, orders[i]),
+                      ),
                     ),
-                  ),
-                );
-              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Chip filter rentang waktu (Hari ini / 7 hari / 30 hari / Semua) + jumlah.
+  Widget _filterChips(List<PosOrder> all) {
+    int countIn(_TimeFilter f) {
+      final from = _from(f);
+      return all.where((o) => _within(o, from)).length;
+    }
+
+    final items = <({_TimeFilter f, String label, int count})>[
+      (f: _TimeFilter.today, label: 'Hari ini', count: countIn(_TimeFilter.today)),
+      (f: _TimeFilter.week, label: '7 hari', count: countIn(_TimeFilter.week)),
+      (f: _TimeFilter.month, label: '30 hari', count: countIn(_TimeFilter.month)),
+      (f: _TimeFilter.all, label: 'Semua', count: all.length),
+    ];
+    return SizedBox(
+      height: 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final it = items[i];
+          final active = _filter == it.f;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _filter = it.f),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? BK.accentSoft : BK.card,
+                borderRadius: BorderRadius.circular(BK.rPill),
+                border: Border.all(color: active ? BK.accent : BK.line),
+              ),
+              child: Text('${it.label} · ${it.count}',
+                  style: BKText.caption.copyWith(
+                      fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2)),
             ),
           );
         },
-      );
+      ),
+    );
+  }
+
+  // Ringkasan: jumlah transaksi (terfilter) + total nominal — memberi bobot agar
+  // daftar tak terasa kosong/polos walau isinya sedikit.
+  Widget _summary(int count, int total) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14)),
+      child: Row(
+        children: [
+          const Icon(Icons.receipt_long_rounded, size: 18, color: BK.ink3),
+          const SizedBox(width: 8),
+          Text('$count transaksi', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
+          const Spacer(),
+          Text('Total', style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(width: 6),
+          Text('Rp${rupiah(total)}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900)),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, PosOrder o) {
+    final badge = _payBadge(o);
+    final iconColor = _isPaid(o) ? BK.live : BK.ink3;
+    // Kanal selalu tampil → baris tak pernah "polos" walau walk-in tanpa nama.
+    final channel = o.isDineIn
+        ? (o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : 'Pesan di Meja')
+        : o.isTakeaway
+            ? 'Bawa pulang'
+            : 'Kasir';
+    final meta = <String>[
+      channel,
+      if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
+      if (_time(o.createdAt) != '-') _time(o.createdAt),
+    ].join(' · ');
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () {
+        Navigator.of(context).push(
+          adaptiveRoute(KasirOrderDetailScreen(orderId: o.id)),
+        );
+      },
+      child: BKCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(BK.r14),
+              ),
+              child: Icon(_channelIcon(o), color: iconColor, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          o.orderNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.t145,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      badge,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text(
+                        'Rp${rupiah(o.grandTotal)}',
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                      if (o.balanceDue > 0) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'Sisa Rp${rupiah(o.balanceDue)}',
+                          style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          ],
+        ),
+      ),
+    );
   }
 }

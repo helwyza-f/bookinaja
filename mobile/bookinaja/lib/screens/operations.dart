@@ -24,8 +24,7 @@ class OperationsScreen extends StatefulWidget {
   State<OperationsScreen> createState() => _OperationsScreenState();
 }
 
-class _OperationsScreenState extends State<OperationsScreen>
-    with SingleTickerProviderStateMixin {
+class _OperationsScreenState extends State<OperationsScreen> {
   String _query = '';
   // Mode kasir-saja (pos_only): tak ada booking, jadi lane Live/Siap (sesi &
   // booking terjadwal) selalu kosong. Tampilkan hanya Prioritas & Transaksi.
@@ -33,14 +32,10 @@ class _OperationsScreenState extends State<OperationsScreen>
   // Tampilkan sales-order/POS hanya bila tenant memang berjualan (pos_only atau
   // booking_pos). Di booking_only, bon kasir tak berlaku → jangan tampil.
   late final bool _showSales = context.read<AuthController>().hasPosActivity;
-  late final TabController _tabController =
-      TabController(length: _posOnly ? 2 : 4, vsync: this);
-  // Hub "Pesanan" (booking_pos): 0 = Aktif (lanes), 1 = Riwayat (transaksi final,
-  // reuse KasirHistoryList agar tak ada dua implementasi daftar riwayat).
-  // Toggle hanya muncul saat berjualan (_showSales) — di booking_only tak ada
-  // transaksi kasir, jadi tetap papan "Operasi" tanpa Riwayat.
+  // Hub "Pesanan" (booking_pos): 0 = Aktif (lane chips), 1 = Riwayat (transaksi
+  // final, reuse KasirHistoryList yg kini baca cache PosController — tak loading
+  // ulang tiap buka). Toggle hanya muncul saat berjualan (_showSales).
   int _section = 0;
-  int _historyReload = 0;
 
   @override
   void initState() {
@@ -52,12 +47,6 @@ class _OperationsScreenState extends State<OperationsScreen>
         ctrl.load(posOnly: _posOnly);
       },
     );
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   @override
@@ -102,7 +91,7 @@ class _OperationsScreenState extends State<OperationsScreen>
                   child: (_showSales && _section == 1)
                       // Riwayat: transaksi kasir final (reuse daftar yg sama
                       // dengan tab Riwayat di hub Pesanan pos_only).
-                      ? KasirHistoryList(reloadToken: _historyReload)
+                      ? const KasirHistoryList()
                       : Column(
                           children: [
                             // Baris atas: pencarian + scan pesanan dalam satu row
@@ -122,7 +111,6 @@ class _OperationsScreenState extends State<OperationsScreen>
                             const SizedBox(height: 12),
                             Expanded(
                               child: _LaneTabs(
-                                controller: _tabController,
                                 lanes: lanes,
                                 posOnly: _posOnly,
                                 onOpen: (it) => _openItem(context, it),
@@ -180,11 +168,7 @@ class _OperationsScreenState extends State<OperationsScreen>
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() {
-                          if (_section == i) return;
-                          _section = i;
-                          if (i == 1) _historyReload++;
-                        }),
+                        onTap: () => setState(() => _section = i),
                         child: Center(
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -400,15 +384,13 @@ bool _isPosOnlyFinal(PosActionItem it) {
   return const {'paid', 'completed', 'cancelled'}.contains(it.status.toLowerCase());
 }
 
-class _LaneTabs extends StatelessWidget {
-  final TabController controller;
+class _LaneTabs extends StatefulWidget {
   final _Lanes lanes;
   final bool posOnly;
   final void Function(PosActionItem) onOpen;
   final Future<void> Function() refresh;
 
   const _LaneTabs({
-    required this.controller,
     required this.lanes,
     required this.posOnly,
     required this.onOpen,
@@ -416,7 +398,20 @@ class _LaneTabs extends StatelessWidget {
   });
 
   @override
+  State<_LaneTabs> createState() => _LaneTabsState();
+}
+
+class _LaneTabsState extends State<_LaneTabs> {
+  // Lane terpilih (chip). Dulu TabBar gelap + TabBarView; diganti chip ringan
+  // agar panel Aktif tak dobel-bar tebal dengan toggle Aktif/Riwayat di atasnya.
+  int _lane = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final lanes = widget.lanes;
+    final posOnly = widget.posOnly;
+    final onOpen = widget.onOpen;
+    final refresh = widget.refresh;
     // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku — sisakan
     // Prioritas (perlu bayar/verifikasi) & Transaksi saja. Urutan harus cocok
     // dengan panjang TabController (2 vs 4).
@@ -457,105 +452,68 @@ class _LaneTabs extends StatelessWidget {
       ),
     ];
 
+    final sel = _lane.clamp(0, tabs.length - 1);
+    final current = tabs[sel];
+
     return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: BK.ink,
-            borderRadius: BorderRadius.circular(BK.rLg),
-            border: Border.all(color: const Color(0xFF0A1020)), // design-ok: aksen varian one-off
-            boxShadow: const [
-              BoxShadow(color: Color(0x180D1526), blurRadius: 16, offset: Offset(0, 6)), // design-ok: shadow ink custom
-            ],
-          ),
-          child: TabBar(
-            controller: controller,
-            isScrollable: false,
-            indicatorSize: TabBarIndicatorSize.tab,
-            labelPadding: EdgeInsets.zero,
+        // Chip filter lane — ringan & bisa di-scroll (ganti bar gelap tebal).
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
             padding: EdgeInsets.zero,
-            dividerColor: Colors.transparent,
-            indicatorColor: Colors.transparent,
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            indicator: BoxDecoration(
-              color: BK.accent,
-              borderRadius: BorderRadius.circular(BK.radius),
-              boxShadow: const [
-                BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)), // design-ok: scrim/overlay ber-alpha
-              ],
-            ),
-            labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFFB8C2DA), // design-ok: aksen varian one-off
-            labelStyle: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800),
-            unselectedLabelStyle: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800),
-            tabs: [
-              for (final t in tabs)
-                _TabLabel(
-                  label: t.label,
-                  count: t.items.length,
-                  activeColor: t.accent,
-                ),
-            ],
+            itemCount: tabs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, i) => _laneChip(tabs[i].label, tabs[i].items.length, tabs[i].accent, i == sel, i),
           ),
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: TabBarView(
-            controller: controller,
-            children: [
-              for (final t in tabs)
-                _LanePanel(
-                  accent: t.accent,
-                  emptyTitle: t.emptyTitle,
-                  emptyHint: t.emptyHint,
-                  items: t.items,
-                  onOpen: onOpen,
-                  refresh: refresh,
-                ),
-            ],
+          child: _LanePanel(
+            accent: current.accent,
+            emptyTitle: current.emptyTitle,
+            emptyHint: current.emptyHint,
+            items: current.items,
+            onOpen: onOpen,
+            refresh: refresh,
           ),
         ),
       ],
     );
   }
-}
 
-class _TabLabel extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color activeColor;
-  const _TabLabel({required this.label, required this.count, required this.activeColor});
-
-  @override
-  Widget build(BuildContext context) {
-    // [teks + badge] sebagai SATU unit yang di-center (mainAxisSize.min), bukan
-    // teks ber-Flexible yang melebar & mendorong badge ke pinggir — itu yang
-    // bikin tab ber-badge tampak tak sejajar dengan yang tanpa-badge. FittedBox
-    // mengecilkan unit hanya bila seperempat tab benar-benar sempit, jadi tak
-    // pernah overflow maupun ke-ellipsis.
-    return Tab(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
+  Widget _laneChip(String label, int count, Color accent, bool active, int i) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _lane = i),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? _soft(accent) : BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: active ? accent : BK.line),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: const TextStyle(letterSpacing: -0.1)),
+            Text(label,
+                style: BKText.caption.copyWith(
+                    fontWeight: FontWeight.w700, color: active ? accent : BK.ink2)),
             if (count > 0) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 constraints: const BoxConstraints(minWidth: 18),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: activeColor.withValues(alpha: .18),
+                  color: active ? accent.withValues(alpha: .18) : BK.card2,
                   borderRadius: BorderRadius.circular(BK.rPill),
                 ),
-                child: Text(
-                  count > 99 ? '99+' : '$count',
-                  style: BKText.micro.copyWith(color: activeColor),
-                ),
+                child: Text(count > 99 ? '99+' : '$count',
+                    style: BKText.micro.copyWith(
+                        color: active ? accent : BK.ink3, fontWeight: FontWeight.w800)),
               ),
             ],
           ],
