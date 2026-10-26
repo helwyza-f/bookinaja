@@ -40,8 +40,11 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   Future<List<ResourceListItem>>? _roomsFuture;
   // Okupansi: 0 = Grid (peta room×jam), 1 = Per jam (anchor satu jam, baca tiap
   // room terisi/kosong). _okHour = jam terpilih di mode Per jam (null = ikut now).
-  int _okMode = 1;
+  int _okMode = 0;
   int? _okHour;
+  // Grid: jam yang di-expand (zoom sub-slot 15 menit). Di-seed sekali ke jam now.
+  final Set<int> _expandedHours = {};
+  bool _okInit = false;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
@@ -275,20 +278,44 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
         final grouped = cats.length > 1;
 
-        const cw = 44.0, cellH = 28.0, rowGap = 6.0, headH = 22.0, groupH = 20.0, lw = 88.0;
-        final hoursW = hours.length * cw;
+        const cw = 44.0, cellH = 28.0, rowGap = 6.0, headH = 26.0, groupH = 20.0, lw = 88.0;
+        const subMin = 15; // granularitas sub-slot saat jam di-expand
+        final hourExpandedW = cw * 3.6; // lebar jam yang dibuka (~4 sub-slot)
+
+        // Seed sekali: jam sekarang langsung ter-expand saat view dibuka.
+        if (!_okInit) {
+          _okInit = true;
+          if (inRange) _expandedHours.add(nowH);
+        }
+
+        double hw(int h) => _expandedHours.contains(h) ? hourExpandedW : cw;
+        // Offset-x awal tiap jam (prefix-sum; jam yang di-expand lebih lebar).
+        final hourX = <int, double>{};
+        var accX = 0.0;
+        for (final h in hours) {
+          hourX[h] = accX;
+          accX += hw(h);
+        }
+        final hoursW = accX;
         final nowIdx = hours.indexOf(nowH);
-        // Tinggi badan grid (tanpa header jam) untuk garis "sekarang".
+        // Tinggi badan grid (tanpa header jam) untuk garis "sekarang" & pembatas.
         var bodyH = 0.0;
         for (final c in cats) {
           if (grouped) bodyH += groupH;
           bodyH += byCat[c]!.length * (cellH + rowGap);
         }
+        // x pada waktu tertentu (presisi menit) di penggaris jam, hormati expand.
+        double xAt(DateTime t) {
+          final m = t.hour * 60 + t.minute;
+          if (m <= minH * 60) return 0;
+          if (m >= maxH * 60) return hoursW;
+          return (hourX[t.hour] ?? 0) + (t.minute / 60.0) * hw(t.hour);
+        }
         if (nowIdx >= 0 && !_okAutoScrolled) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_okAutoScrolled || !_okScroll.hasClients) return;
             _okAutoScrolled = true;
-            final target = nowIdx * cw - cw * 2;
+            final target = (hourX[nowH] ?? 0) - cw * 2;
             _okScroll.jumpTo(target.clamp(0.0, _okScroll.position.maxScrollExtent));
           });
         }
@@ -310,31 +337,37 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         // Satu baris grid (sisi kanan, bisa di-scroll): latar sel per-jam +
         // blok booking yang membentang startAt→endAt, diwarnai per status.
         Widget gridRow(ResourceListItem r) {
-          final bg = <Widget>[
+          final cells = <Widget>[
             for (final h in hours)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _okTap(r, h, false, todays),
-                child: Container(
-                  width: cw - 6,
-                  height: cellH,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: h < nowH ? pastColor : freeColor,
-                    borderRadius: BorderRadius.circular(BK.r6),
+              Positioned(
+                left: hourX[h]! + 3,
+                top: 0,
+                width: hw(h) - 6,
+                height: cellH,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _okTap(r, h, false, todays),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: h < nowH ? pastColor : freeColor,
+                      borderRadius: BorderRadius.circular(BK.r6),
+                    ),
                   ),
                 ),
               ),
           ];
           final blocks = <Widget>[];
           for (final b in bookingsFor(r)) {
-            final sh = b.startAt!.hour.clamp(minH, maxH);
-            final eh = endHour(b).clamp(minH, maxH);
-            if (eh <= sh) continue;
+            // Posisi & lebar per MENIT (bukan per jam) → sesi sub-jam akurat,
+            // beberapa sesi dalam satu jam tersusun berdampingan, tak menumpuk.
+            final left = xAt(b.startAt!);
+            final right = xAt(b.endAt ?? b.startAt!.add(const Duration(hours: 1)));
+            final span = right - left;
+            if (span < 3) continue;
             final (cbg, cfg) = tone(b.status);
-            final w = (eh - sh) * cw - 6;
+            final w = (span - 4).clamp(16.0, double.infinity);
             blocks.add(Positioned(
-              left: (sh - minH) * cw + 3,
+              left: left + 2,
               top: 0,
               width: w,
               height: cellH,
@@ -343,13 +376,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                 onTap: () => DetailScope.open(context, BookingDetailScreen(booking: b)),
                 child: Container(
                   alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
                   decoration: BoxDecoration(
                     color: cbg,
                     borderRadius: BorderRadius.circular(BK.r6),
-                    border: Border.all(color: cfg.withValues(alpha: 0.4)),
+                    border: Border(left: BorderSide(color: cfg, width: 2.5)),
                   ),
-                  child: w > 44
+                  child: w > 42
                       ? Text(b.customer,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -362,10 +395,39 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           return SizedBox(
             width: hoursW,
             height: cellH + rowGap,
-            child: Stack(children: [
-              Positioned(top: 0, left: 0, right: 0, height: cellH, child: Row(children: bg)),
-              ...blocks,
-            ]),
+            child: Stack(children: [...cells, ...blocks]),
+          );
+        }
+
+        // Header jam yang bisa di-tap untuk expand/collapse (zoom sub-slot).
+        Widget hourHead(int h) {
+          final exp = _expandedHours.contains(h);
+          final isNow = h == nowH;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => exp ? _expandedHours.remove(h) : _expandedHours.add(h)),
+            child: SizedBox(
+              width: hw(h),
+              height: headH,
+              child: exp
+                  ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('${two(h)}:00', style: BKText.smallN.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          for (var k = 0; k < 60 ~/ subMin; k++)
+                            Text(two(k * subMin), style: BKText.micro.copyWith(color: BK.ink3)),
+                        ]),
+                      ),
+                    ])
+                  : Center(
+                      child: Text(two(h),
+                          style: BKText.smallN.copyWith(
+                              color: isNow ? BK.accent : BK.ink3,
+                              fontWeight: isNow ? FontWeight.w800 : FontWeight.w400)),
+                    ),
+            ),
           );
         }
 
@@ -375,18 +437,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         final gridChildren = <Widget>[
           SizedBox(
             height: headH,
-            child: Row(children: [
-              for (final h in hours)
-                SizedBox(
-                  width: cw,
-                  child: Center(
-                    child: Text(two(h),
-                        style: BKText.smallN.copyWith(
-                            color: h == nowH ? BK.accent : BK.ink3,
-                            fontWeight: h == nowH ? FontWeight.w800 : FontWeight.w400)),
-                  ),
-                ),
-            ]),
+            child: Row(children: [for (final h in hours) hourHead(h)]),
           ),
         ];
         for (final c in cats) {
@@ -495,7 +546,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.small.copyWith(color: BK.ink)),
                     if (!isFree) ...[
                       const SizedBox(height: 2),
-                      Text('${two(b.startAt!.hour)}:00–${two(endHour(b))}:00 · ${b.customer}',
+                      Text('${b.clockRange} · ${b.customer}',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN.copyWith(color: BK.ink3)),
                     ],
                   ]),
@@ -538,9 +589,19 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     width: hoursW,
                     child: Stack(children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: gridChildren),
-                      if (nowIdx >= 0)
+                      // Pembatas sub-slot (per 15 mnt) untuk tiap jam yang di-expand.
+                      for (final h in hours)
+                        if (_expandedHours.contains(h))
+                          for (var k = 1; k < 60 ~/ subMin; k++)
+                            Positioned(
+                              left: hourX[h]! + (k * subMin / 60.0) * hw(h),
+                              top: headH,
+                              height: bodyH,
+                              child: Container(width: 1, color: BK.line),
+                            ),
+                      if (inRange)
                         Positioned(
-                          left: nowIdx * cw + cw / 2 - 1,
+                          left: xAt(now) - 1,
                           top: headH - 2,
                           height: bodyH + 2,
                           child: Container(width: 2, color: BK.accent.withValues(alpha: 0.65)),
