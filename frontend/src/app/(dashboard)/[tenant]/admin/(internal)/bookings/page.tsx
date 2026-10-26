@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,6 @@ import {
   Calendar as CalendarIcon,
   Search,
   LayoutGrid,
-  List,
   Layers,
 } from "lucide-react";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
@@ -35,6 +33,7 @@ import {
   AdminSurfaceError,
 } from "@/components/dashboard/admin-surface-state";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { BookingsViewToggle } from "@/components/dashboard/bookings-view-toggle";
 import {
   tenantBookingsChannel,
   tenantDashboardChannel,
@@ -169,6 +168,7 @@ const RANGE_PRESETS = [
 
 export default function BookingsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user: adminUser } = useAdminSession();
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,8 +178,18 @@ export default function BookingsPage() {
   // mobile) — dipertahankan sebagai konstanta "all" agar logika filter tetap.
   const filterStatus = "all";
   const filterPaymentStatus = "all";
-  const [filterResource, setFilterResource] = useState("all");
-  const [rangePreset, setRangePreset] = useState<RangePreset>("today");
+  // Prefill dari query (?resource=&range=) — dipakai lompatan "tap nama room"
+  // dari view Okupansi (paritas focusResourceToday mobile → filter room + hari ini).
+  const [filterResource, setFilterResource] = useState(
+    () => searchParams.get("resource") || "all",
+  );
+  const [rangePreset, setRangePreset] = useState<RangePreset>(() =>
+    searchParams.get("range") === "7days"
+      ? "7days"
+      : searchParams.get("range") === "custom"
+        ? "custom"
+        : "today",
+  );
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
 
   const fetchBookings = useCallback(async () => {
@@ -355,19 +365,9 @@ export default function BookingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-24 pt-4 font-plus-jakarta md:px-4">
-      {/* Toggle List | Kalender + Baru (paritas mobile) */}
+      {/* Toggle List | Okupansi | Kalender + Baru (paritas mobile) */}
       <div className="flex items-center gap-2.5">
-        <div className="flex flex-1 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
-          <span className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white">
-            <List className="h-4 w-4 text-[var(--bookinaja-600)]" /> List
-          </span>
-          <Link
-            href="/admin/bookings/calendar"
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
-          >
-            <CalendarIcon className="h-4 w-4" /> Kalender
-          </Link>
-        </div>
+        <BookingsViewToggle active="list" />
         <Button
           onClick={() => canCreateBookings && router.push("/admin/bookings/new")}
           disabled={!canCreateBookings}
