@@ -208,14 +208,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // ini + daftar room (termasuk yang kosong). Tap sel kosong → buat booking di
   // room itu; sel terisi → buka detail booking.
   Widget _okupansiView(BookingsController ctrl) {
-    final freeColor = BK.liveSoft; // kosong = hijau lembut (positif: bisa dipesan)
-    const pastColor = BK.card2; // jam lewat = abu netral (tak bisa dipesan)
+    final freeColor = BK.card2; // kosong = abu netral (latar tenang, booking pop)
+    const pastColor = BK.line; // jam lewat = abu sedikit lebih tua
     // Nada per-status untuk blok booking. Hijau DIPESAN untuk "kosong", jadi
     // lunas memakai biru (bukan hijau) agar tak bentrok dengan sel kosong.
     (Color, Color) tone(BookingStatus s) => switch (s) {
       BookingStatus.dp => (BK.pendSoft, BK.pend),
       BookingStatus.review => (BK.critSoft, BK.crit),
-      _ => (BK.accentSoft, BK.accent), // live / paid / pending (biru, bukan abu)
+      BookingStatus.pending => (BK.accentSoft, BK.accent), // baru/belum bayar = biru
+      _ => (BK.liveSoft, BK.live), // live / paid = hijau (lunas = beres)
     };
     _roomsFuture ??= _loadOkData();
     return FutureBuilder<(List<ResourceListItem>, ({int openMin, int closeMin}))>(
@@ -538,9 +539,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               _legend(freeColor, 'Kosong'),
-              _legend(BK.accentSoft, 'Lunas'),
+              _legend(BK.liveSoft, 'Lunas'),
               _legend(BK.pendSoft, 'DP'),
               _legend(BK.critSoft, 'Verifikasi'),
+              _legend(BK.accentSoft, 'Pending'),
               if (inRange)
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 3, height: 12, decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(2))),
