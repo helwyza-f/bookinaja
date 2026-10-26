@@ -1,14 +1,26 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
-import { ArrowUpRight, Plus } from "lucide-react";
-import { format, isSameDay, isSameMonth, parseISO, startOfDay } from "date-fns";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  addMonths,
+  addWeeks,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  isToday,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,6 +36,17 @@ function getBookingDate(value: string) {
   const parsed = parseISO(value);
   return Number.isNaN(parsed.getTime()) ? new Date(value) : parsed;
 }
+
+// Senin = awal pekan (paritas startingDayOfWeek.monday mobile).
+const WEEK_OPTS = { weekStartsOn: 1 as const };
+
+// Format tampilan kalender — paritas availableCalendarFormats mobile.
+type CalFormat = "week" | "twoWeeks" | "month";
+const FORMATS: { value: CalFormat; label: string }[] = [
+  { value: "week", label: "Minggu" },
+  { value: "twoWeeks", label: "2 Minggu" },
+  { value: "month", label: "Bulan" },
+];
 
 function getPaymentMeta(booking: BookingRow) {
   const status = String(booking.payment_status || "").toLowerCase();
@@ -66,6 +89,8 @@ function getStatusMeta(booking: BookingRow) {
   };
 }
 
+const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
 export function BookingsCalendarView({
   bookings,
   loading,
@@ -80,8 +105,9 @@ export function BookingsCalendarView({
   canCreateBookings: boolean;
 }) {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState<Date>(startOfDay(new Date()));
-  const [visibleMonth, setVisibleMonth] = useState<Date>(startOfDay(new Date()));
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [anchor, setAnchor] = useState<Date>(() => new Date());
+  const [calFormat, setCalFormat] = useState<CalFormat>("week");
 
   const countsByDay = useMemo(() => {
     const counts = new Map<string, number>();
@@ -91,6 +117,35 @@ export function BookingsCalendarView({
     });
     return counts;
   }, [bookings]);
+
+  // Rentang hari yang tampil, sesuai format. Selalu pecahan baris minggu penuh.
+  const visibleDays = useMemo(() => {
+    if (calFormat === "month") {
+      const start = startOfWeek(startOfMonth(anchor), WEEK_OPTS);
+      const end = endOfWeek(endOfMonth(anchor), WEEK_OPTS);
+      return eachDayOfInterval({ start, end });
+    }
+    const start = startOfWeek(anchor, WEEK_OPTS);
+    const end =
+      calFormat === "twoWeeks"
+        ? endOfWeek(addWeeks(start, 1), WEEK_OPTS)
+        : endOfWeek(start, WEEK_OPTS);
+    return eachDayOfInterval({ start, end });
+  }, [anchor, calFormat]);
+
+  const title = useMemo(() => {
+    if (calFormat === "month") return format(anchor, "MMMM yyyy", { locale: id });
+    const first = visibleDays[0];
+    const last = visibleDays[visibleDays.length - 1];
+    return `${format(first, "dd MMM", { locale: id })} – ${format(last, "dd MMM yyyy", { locale: id })}`;
+  }, [anchor, calFormat, visibleDays]);
+
+  const step = (dir: 1 | -1) =>
+    setAnchor((cur) =>
+      calFormat === "month"
+        ? addMonths(cur, dir)
+        : addWeeks(cur, dir * (calFormat === "twoWeeks" ? 2 : 1)),
+    );
 
   const selectedDayBookings = useMemo(
     () =>
@@ -103,69 +158,15 @@ export function BookingsCalendarView({
     [bookings, selectedDate],
   );
 
-  const monthBookings = useMemo(
-    () => bookings.filter((booking) => isSameMonth(getBookingDate(booking.start_time), visibleMonth)),
-    [bookings, visibleMonth],
-  );
-
   const groupedAgenda = useMemo(() => {
-    const groups = new Map<string, BookingRow[]>();
-    selectedDayBookings.forEach((booking) => {
-      const key = booking.resource_name || "Tanpa resource";
-      groups.set(key, [...(groups.get(key) || []), booking]);
-    });
-    return [...groups.entries()];
+    const groups = new Map<string, true>();
+    selectedDayBookings.forEach((b) => groups.set(b.resource_name || "Tanpa resource", true));
+    return groups.size;
   }, [selectedDayBookings]);
 
-  const metrics = useMemo(() => {
-    const revenue = selectedDayBookings.reduce((sum, booking) => sum + getBookingTotal(booking), 0);
-    return { total: selectedDayBookings.length, revenue };
-  }, [selectedDayBookings]);
-
-  const DayButtonWithCount = useCallback(
-    (props: ComponentProps<typeof CalendarDayButton>) => {
-      const key = format(props.day.date, "yyyy-MM-dd");
-      const count = countsByDay.get(key) || 0;
-      const isSelected = Boolean(props.modifiers.selected);
-      const isToday = Boolean(props.modifiers.today);
-      return (
-        <CalendarDayButton
-          {...props}
-          className={cn(
-            "h-full w-full min-w-0 rounded-none bg-transparent text-slate-700 shadow-none ring-0 transition-colors dark:text-slate-200",
-            isToday && !isSelected && "bg-slate-50 dark:bg-slate-900",
-            "data-[selected-single=true]:bg-[var(--bookinaja-600)] dark:data-[selected-single=true]:bg-[var(--bookinaja-600)]",
-            "data-[selected-single=true]:shadow-none data-[selected-single=true]:ring-0",
-            "data-[selected-single=true]:text-white dark:data-[selected-single=true]:text-white",
-            props.className,
-          )}
-        >
-          <span
-            className={cn(
-              "text-sm font-semibold leading-none transition-colors",
-              isSelected
-                ? "text-white"
-                : isToday
-                  ? "text-slate-950 dark:text-white"
-                  : "text-slate-700 dark:text-slate-200",
-            )}
-          >
-            {props.children}
-          </span>
-          {count > 0 ? (
-            <span
-              className={cn(
-                "absolute inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--bookinaja-500)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white ring-1 ring-white/90 dark:ring-slate-950",
-                isSelected ? "right-1 top-1" : "right-1.5 top-1.5",
-              )}
-            >
-              {count > 3 ? "3+" : count}
-            </span>
-          ) : null}
-        </CalendarDayButton>
-      );
-    },
-    [countsByDay],
+  const revenue = useMemo(
+    () => selectedDayBookings.reduce((sum, b) => sum + getBookingTotal(b), 0),
+    [selectedDayBookings],
   );
 
   if (loadError) {
@@ -188,7 +189,7 @@ export function BookingsCalendarView({
     return (
       <div className="space-y-4">
         <Card className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-950">
-          <Skeleton className="h-[620px] w-full rounded-2xl bg-slate-100 dark:bg-white/5" />
+          <Skeleton className="h-72 w-full rounded-2xl bg-slate-100 dark:bg-white/5" />
         </Card>
         <Skeleton className="h-24 rounded-2xl bg-slate-100 dark:bg-white/5" />
       </div>
@@ -220,58 +221,104 @@ export function BookingsCalendarView({
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
       <Card className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-              Kalender utama
-            </p>
-            <h2 className="mt-1 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              {format(visibleMonth, "MMMM yyyy", { locale: id })}
+        {/* Header: judul + navigasi + toggle format (paritas header TableCalendar mobile) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5 dark:border-slate-800">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Sebelumnya"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <h2 className="min-w-[9.5rem] text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+              {title}
             </h2>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Berikutnya"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
-          <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
-            <div className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-[var(--bookinaja-700)] dark:border-slate-800 dark:bg-slate-900 dark:text-[var(--bookinaja-200)]">
-              {monthBookings.length} booking
-            </div>
-            <div className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-              {format(selectedDate, "dd MMM yyyy", { locale: id })}
-            </div>
+
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+            {FORMATS.map((f) => {
+              const on = f.value === calFormat;
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  onClick={() => setCalFormat(f.value)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors",
+                    on
+                      ? "bg-white text-[var(--bookinaja-700)] shadow-sm dark:bg-slate-950 dark:text-[var(--bookinaja-300)]"
+                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-200",
+                  )}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="p-3 sm:p-4">
-          <Calendar
-            mode="single"
-            locale={id}
-            selected={selectedDate}
-            month={visibleMonth}
-            onMonthChange={setVisibleMonth}
-            onSelect={(date) => date && setSelectedDate(startOfDay(date))}
-            components={{ DayButton: DayButtonWithCount }}
-            className="w-full bg-transparent p-0 [--cell-size:4.05rem] sm:[--cell-size:4.7rem] lg:[--cell-size:6.1rem] xl:[--cell-size:4.75rem]"
-            classNames={{
-              root: "w-full rounded-[1.5rem] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
-              months: "w-full",
-              month: "w-full min-w-0 gap-0 bg-white p-0 dark:bg-slate-950",
-              month_grid: "w-full table-fixed border-collapse",
-              nav: "absolute inset-x-0 top-0 flex items-center justify-between px-2 sm:px-3",
-              button_previous:
-                "size-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
-              button_next:
-                "size-8 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
-              month_caption:
-                "mb-0 flex h-14 w-full items-center justify-center border-b border-slate-100 px-10 dark:border-slate-800",
-              caption_label: "text-lg font-semibold tracking-tight text-slate-950 dark:text-white",
-              weekdays: "grid w-full grid-cols-7 border-b border-slate-100 dark:border-slate-800",
-              weekday:
-                "flex h-10 min-w-0 items-center justify-center whitespace-nowrap px-0 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500",
-              week: "grid w-full grid-cols-7 border-b border-slate-100 last:border-b-0 dark:border-slate-800",
-              day: "relative aspect-square h-auto min-w-0 w-full overflow-hidden border-r border-slate-100 p-0 last:border-r-0 dark:border-slate-800",
-              outside:
-                "text-slate-300 dark:text-slate-700 aria-selected:text-slate-300 dark:aria-selected:text-slate-700",
-              today: "text-slate-950 dark:text-white",
-            }}
-          />
+        {/* Baris nama hari */}
+        <div className="grid grid-cols-7 border-b border-slate-100 px-2 pt-2 dark:border-slate-800">
+          {WEEKDAYS.map((w) => (
+            <div
+              key={w}
+              className="pb-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500"
+            >
+              {w}
+            </div>
+          ))}
+        </div>
+
+        {/* Grid hari */}
+        <div className="grid grid-cols-7 gap-1 p-2">
+          {visibleDays.map((day) => {
+            const key = format(day, "yyyy-MM-dd");
+            const count = countsByDay.get(key) || 0;
+            const selected = isSameDay(day, selectedDate);
+            const today = isToday(day);
+            const outside = calFormat === "month" && !isSameMonth(day, anchor);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedDate(day)}
+                className={cn(
+                  "relative flex h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold transition-colors sm:h-16",
+                  selected
+                    ? "bg-[var(--bookinaja-600)] text-white"
+                    : today
+                      ? "bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]"
+                      : outside
+                        ? "text-slate-300 hover:bg-slate-50 dark:text-slate-600 dark:hover:bg-white/5"
+                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5",
+                )}
+              >
+                {format(day, "d")}
+                {count > 0 ? (
+                  <span
+                    className={cn(
+                      "absolute right-1.5 top-1.5 inline-flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-[9px] font-bold leading-none",
+                      selected
+                        ? "bg-white/90 text-[var(--bookinaja-700)]"
+                        : "bg-[var(--bookinaja-500)] text-white",
+                    )}
+                  >
+                    {count > 9 ? "9+" : count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -291,13 +338,13 @@ export function BookingsCalendarView({
             <div>
               <div className="text-sm font-semibold text-slate-950 dark:text-white">Daftar booking</div>
               <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {metrics.total} booking · {groupedAgenda.length} resource
+                {selectedDayBookings.length} booking · {groupedAgenda} resource
               </div>
             </div>
             <div className="text-right">
               <div className="text-xs text-slate-400 dark:text-slate-500">Revenue</div>
               <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                Rp {formatIDR(metrics.revenue)}
+                Rp {formatIDR(revenue)}
               </div>
             </div>
           </div>
