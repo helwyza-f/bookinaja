@@ -1380,16 +1380,42 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 		args = append(args, q.To, reportTZ(q))
 		where = append(where, fmt.Sprintf("o.created_at < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
 	}
+	// Kelompokkan per identitas produk, bukan teks snapshot nama. Satu produk
+	// katalog (fnb_item_id / resource_item_id) yang pernah di-rename/recase bisa
+	// punya beberapa varian item_name di baris order lama — tanpa ini report
+	// memecahnya jadi >1 baris (mis. "BW Classic" vs "BW CLASSIC"). Untuk item
+	// direct-sale tanpa referensi katalog, fallback ke nama ter-normalisasi.
+	// Nama yang ditampilkan dipilih dari varian dengan qty terbanyak (kanonik).
 	rows, err := r.db.QueryxContext(ctx, `
-		SELECT
-			i.item_name AS name,
-			COALESCE(NULLIF(i.item_type, ''), 'lainnya') AS category,
-			COALESCE(SUM(i.quantity), 0) AS qty,
-			COALESCE(SUM(i.subtotal), 0) AS revenue
-		FROM sales_order_items i
-		JOIN sales_orders o ON o.id = i.sales_order_id
-		WHERE `+strings.Join(where, " AND ")+`
-		GROUP BY i.item_name, category
+		WITH base AS (
+			SELECT
+				COALESCE(i.fnb_item_id::text, i.resource_item_id::text,
+					'name:' || LOWER(TRIM(i.item_name))) AS grp,
+				i.item_name AS item_name,
+				COALESCE(NULLIF(i.item_type, ''), 'lainnya') AS category,
+				i.quantity AS quantity,
+				i.subtotal AS subtotal
+			FROM sales_order_items i
+			JOIN sales_orders o ON o.id = i.sales_order_id
+			WHERE `+strings.Join(where, " AND ")+`
+		),
+		agg AS (
+			SELECT grp, MIN(category) AS category,
+				COALESCE(SUM(quantity), 0) AS qty,
+				COALESCE(SUM(subtotal), 0) AS revenue
+			FROM base GROUP BY grp
+		),
+		nm AS (
+			SELECT DISTINCT ON (grp) grp, item_name
+			FROM (
+				SELECT grp, item_name, SUM(quantity) AS q
+				FROM base GROUP BY grp, item_name
+			) t
+			ORDER BY grp, q DESC, item_name ASC
+		)
+		SELECT nm.item_name AS name, agg.category AS category,
+			agg.qty AS qty, agg.revenue AS revenue
+		FROM agg JOIN nm ON nm.grp = agg.grp
 		ORDER BY qty DESC, name ASC
 		LIMIT 100`, args...)
 	if err != nil {
