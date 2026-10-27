@@ -6,6 +6,7 @@ import { differenceInSeconds, format, parseISO } from "date-fns";
 import { id as localeID } from "date-fns/locale";
 import {
   ArrowLeft,
+  Ban,
   Calendar,
   CheckCircle2,
   Clock,
@@ -342,7 +343,7 @@ type AdminControlCardProps = {
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
-  tone?: "neutral" | "primary" | "success" | "dark";
+  tone?: "neutral" | "primary" | "success" | "dark" | "danger";
   variant?: "tile" | "row";
   eyebrow?: string;
 };
@@ -365,7 +366,9 @@ function AdminControlCard({
         ? "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:shadow-md dark:border-emerald-400/20"
         : tone === "dark"
           ? "border-slate-900 bg-slate-950 text-white hover:border-slate-800 hover:bg-slate-800 hover:shadow-md dark:border-white/10"
-          : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
+          : tone === "danger"
+            ? "border-rose-200 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:shadow-md dark:border-rose-500/25 dark:bg-[#111827] dark:text-rose-300 dark:hover:bg-rose-500/10"
+            : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
 
   const iconToneClass =
     tone === "success"
@@ -374,12 +377,16 @@ function AdminControlCard({
         ? "bg-white/10 text-white ring-1 ring-white/10"
         : tone === "primary"
           ? "bg-blue-600 text-white ring-1 ring-blue-500/20"
-          : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white dark:ring-white/10";
+          : tone === "danger"
+            ? "bg-rose-100 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/20"
+            : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white dark:ring-white/10";
 
   const descriptionClass =
     tone === "success" || tone === "dark"
       ? "text-white/78"
-      : "text-slate-500 dark:text-slate-400";
+      : tone === "danger"
+        ? "text-rose-500/80 dark:text-rose-300/70"
+        : "text-slate-500 dark:text-slate-400";
 
   return (
     <Button
@@ -915,7 +922,7 @@ export default function BookingDetailPage() {
     icon: LucideIcon;
     onClick?: () => void;
     disabled?: boolean;
-    tone?: "neutral" | "primary" | "success" | "dark";
+    tone?: "neutral" | "primary" | "success" | "dark" | "danger";
     menuItems?: Array<{
       key: string;
       label: string;
@@ -1036,68 +1043,39 @@ export default function BookingDetailPage() {
       ],
     });
   }
-  if (canCancel || canDeleteBooking || canReschedule || canEditNote || canMarkNoShow) {
+  // Aksi koreksi — ditampilkan langsung (paritas mobile), bukan dibungkus menu.
+  // Catatan internal tak jadi aksi (sudah ada kartu "Catatan internal" sendiri).
+  // Hapus permanen dipindah ke menu titik-3 header (khusus booking final).
+  if (canReschedule) {
+    adminActions.push({
+      key: "reschedule",
+      title: "Jadwalkan ulang",
+      description: "Pindahkan jam atau tanggal booking.",
+      icon: Calendar,
+      onClick: () => openRescheduleDialog(),
+      disabled: updating,
+    });
+  }
+  if (canMarkNoShow) {
+    adminActions.push({
+      key: "no-show",
+      title: "Tandai tidak hadir",
+      description: "Customer tidak datang di jadwal.",
+      icon: Clock,
+      onClick: () => handleMarkNoShow(),
+      disabled: updating,
+      tone: "danger",
+    });
+  }
+  if (canCancel) {
     adminActions.push({
       key: "cancel",
-      title: "Koreksi booking",
-      description: "Jadwalkan ulang, catatan, batalkan.",
-      icon: MoreVertical,
-      menuItems: [
-        ...(canReschedule
-          ? [
-              {
-                key: "reschedule-booking",
-                label: "Jadwalkan ulang",
-                icon: Calendar,
-                onClick: () => openRescheduleDialog(),
-              },
-            ]
-          : []),
-        ...(canEditNote
-          ? [
-              {
-                key: "edit-note",
-                label: "Catatan internal",
-                icon: Receipt,
-                onClick: () => openNoteDialog(),
-              },
-            ]
-          : []),
-        ...(canMarkNoShow
-          ? [
-              {
-                key: "no-show",
-                label: "Tandai tidak hadir",
-                icon: Clock,
-                onClick: () => handleMarkNoShow(),
-                className: "text-red-600",
-              },
-            ]
-          : []),
-        ...(canCancel
-          ? [
-              {
-                key: "cancel-booking",
-                label: "Batalkan booking",
-                icon: Trash2,
-                onClick: () => handleUpdateStatus("cancelled"),
-                className: "text-red-600",
-              },
-            ]
-          : []),
-        ...(canDeleteBooking
-          ? [
-              {
-                key: "delete-booking",
-                label: "Hapus permanen",
-                icon: Trash2,
-                onClick: handleDeleteBooking,
-                disabled: updating,
-                className: "text-red-700",
-              },
-            ]
-          : []),
-      ],
+      title: "Batalkan booking",
+      description: "Lepas slot & batalkan reservasi.",
+      icon: Ban,
+      onClick: () => handleUpdateStatus("cancelled"),
+      disabled: updating,
+      tone: "danger",
     });
   }
 
@@ -1518,7 +1496,30 @@ export default function BookingDetailPage() {
             <ArrowLeft className="mr-2 h-3.5 w-3.5" />
             Kembali ke daftar
           </Button>
-          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+          <div className="flex items-center gap-2">
+            <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+            {canDeleteBooking ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-2 dark:bg-[#0f0f17]">
+                  <DropdownMenuItem
+                    onClick={handleDeleteBooking}
+                    disabled={updating}
+                    className="rounded-xl text-rose-600 focus:text-rose-600"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Hapus permanen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         </div>
 
         {/* Hero gradient biru brand — paritas DetailHero mobile: chip status,
