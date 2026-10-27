@@ -135,7 +135,7 @@ export function CashStaleBanner({ cash }: { cash: CashSessionState }) {
   );
 }
 
-function CashSessionDialog({
+export function CashSessionDialog({
   open,
   onOpenChange,
   session,

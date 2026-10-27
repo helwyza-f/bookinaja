@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Plus, Calendar as CalendarIcon, LayoutGrid, List } from "lucide-react";
+import { Calendar as CalendarIcon, LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { hasPermission } from "@/lib/admin-access";
 import { useRealtime } from "@/lib/realtime/use-realtime";
-import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
   tenantBookingsChannel,
@@ -66,7 +64,9 @@ export default function BookingsPage() {
     void fetchBookings();
   }, [fetchBookings]);
 
-  const { connected: realtimeConnected, status: realtimeStatus } = useRealtime({
+  // Langganan realtime tetap aktif (data booking ter-update langsung); indikator
+  // visualnya dilepas agar toolbar tak sempit.
+  useRealtime({
     enabled: Boolean(adminUser?.tenant_id),
     channels: adminUser?.tenant_id
       ? [tenantBookingsChannel(adminUser.tenant_id), tenantDashboardChannel(adminUser.tenant_id)]
@@ -96,8 +96,9 @@ export default function BookingsPage() {
   return (
     <div className="w-full px-3 pb-24 pt-4 font-plus-jakarta md:px-4">
       <div className="mx-auto w-full max-w-5xl space-y-3">
-        {/* Toggle slider List | Okupansi | Kalender + Baru (paritas _viewToggle mobile) */}
-        <div className="flex items-center gap-2.5">
+        {/* Toggle slider List | Okupansi | Kalender (paritas _viewToggle mobile).
+            Aksi "Baru" dipindah ke quick action dashboard; indikator realtime dilepas. */}
+        <div className="flex items-center">
           <div className="relative flex flex-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
             {/* Indikator meluncur */}
             <span
@@ -128,17 +129,6 @@ export default function BookingsPage() {
               );
             })}
           </div>
-          <Button
-            onClick={() => canCreateBookings && router.push("/admin/bookings/new")}
-            disabled={!canCreateBookings}
-            className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-          >
-            <Plus className="mr-1.5 h-4 w-4" /> Baru
-          </Button>
-        </div>
-
-        <div className="flex items-center justify-end">
-          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
         </div>
 
         {view === "list" ? (
