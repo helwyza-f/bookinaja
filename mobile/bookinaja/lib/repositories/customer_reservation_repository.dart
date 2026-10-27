@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/bogo_promo.dart';
 import '../models/catalog.dart';
 import '../models/pricing_preview.dart';
 
@@ -192,6 +193,21 @@ class CustomerReservationRepository {
             ? 'Beli 1 gratis 1 di jam sama'
             : 'Beli $b gratis $g di jam sama';
       }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// GET /public/bogo-promos?tenant_id= — promo BOGO aktif lengkap (nama + window)
+  /// untuk explainer. Best-effort; kembalikan kosong bila gagal.
+  Future<List<BogoPromo>> activeBogoPromos(String tenantId) async {
+    try {
+      final res = await _api.get('/public/bogo-promos?tenant_id=$tenantId');
+      final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+      return items
+          .whereType<Map>()
+          .map((e) => BogoPromo.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     } catch (_) {
       return const [];
     }

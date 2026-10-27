@@ -6,6 +6,7 @@ import '../../ui/slot_picker.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../ui/mascot.dart';
+import '../../models/bogo_promo.dart';
 import '../../models/discovery.dart';
 import '../../state/auth_controller.dart';
 import '../../state/my_bookings_controller.dart';
@@ -58,6 +59,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   // Label promo BOGO aktif (badge "Beli 1 gratis 1 di jam sama"); kosong = tak ada.
   List<String> _bogoLabels = const [];
+  // Promo BOGO aktif (nama + waktu berlaku) untuk explainer; null = tak ada.
+  BogoPromo? _bogoPromo;
 
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CustomerBookingController c) {
@@ -1346,10 +1349,13 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   Future<void> _loadBogoBadge() async {
     if (widget.tenant.id.isEmpty) return;
-    final labels = await context
-        .read<CustomerReservationRepository>()
-        .activeBogoLabels(widget.tenant.id);
-    if (mounted) setState(() => _bogoLabels = labels);
+    final repo = context.read<CustomerReservationRepository>();
+    final promos = await repo.activeBogoPromos(widget.tenant.id);
+    if (!mounted) return;
+    setState(() {
+      _bogoPromo = promos.isNotEmpty ? promos.first : null;
+      _bogoLabels = promos.map((p) => '${p.bogoLabel} di jam sama').toList();
+    });
   }
 
   Widget _bogoBadge(String label) => GestureDetector(
@@ -1403,13 +1409,36 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                       size: 22, color: BK.live),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(label,
+                    child: Text(
+                        _bogoPromo?.name.trim().isNotEmpty == true
+                            ? _bogoPromo!.name.trim()
+                            : label,
                         style: BKText.titleSm
                             .copyWith(fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
+              if (_bogoPromo != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded,
+                        size: 15, color: BK.ink3),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('Berlaku: ${_bogoPromo!.scheduleLabel}',
+                          style: BKText.bodySm.copyWith(color: BK.ink3)),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
+              Text('Cara pakai',
+                  style: BKText.bodySm.copyWith(
+                      color: BK.ink3,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4)),
+              const SizedBox(height: 8),
               _bogoStep(1, 'Pesan lapangan pertama seperti biasa.'),
               _bogoStep(
                   2,
