@@ -51,6 +51,10 @@ import {
 } from "@/components/tenant/public/landing/builder-renderer";
 import { useCustomerSessionPreview } from "@/lib/customer-session-preview";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
+import {
+  BogoExplainerContent,
+  type PublicBogo,
+} from "@/components/booking/bogo-explainer";
 
 function priceUnitLabel(value?: string) {
   switch (String(value || "").toLowerCase()) {
@@ -195,6 +199,8 @@ export default function ResourceBookingDetail() {
   const customerPrefilledRef = useRef(false);
   const userTouchedNameRef = useRef(false);
   const userTouchedPhoneRef = useRef(false);
+  // Promo BOGO aktif tenant (nama + waktu berlaku) untuk popover penjelasan.
+  const [bogoPromoInfo, setBogoPromoInfo] = useState<PublicBogo | null>(null);
   const { customer: sessionCustomer, isAuthenticated: hasCustomerSession } =
     useCustomerSessionPreview();
 
@@ -243,6 +249,28 @@ export default function ResourceBookingDetail() {
       cancelled = true;
     };
   }, [hasCustomerSession, resource?.tenant_id]);
+
+  // Promo BOGO aktif tenant (publik) → nama & waktu berlaku di popover.
+  useEffect(() => {
+    const tid = resource?.tenant_id;
+    if (!tid) return;
+    let cancelled = false;
+    api
+      .get(`/public/bogo-promos`, { params: { tenant_id: tid } })
+      .then((res) => {
+        if (cancelled) return;
+        const items: PublicBogo[] = Array.isArray(res.data?.items)
+          ? res.data.items
+          : [];
+        setBogoPromoInfo(items.length > 0 ? items[0] : null);
+      })
+      .catch(() => {
+        if (!cancelled) setBogoPromoInfo(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resource?.tenant_id]);
 
   // 1. Fetch Detail Resource
   useEffect(() => {
@@ -1778,25 +1806,7 @@ export default function ResourceBookingDetail() {
                     </button>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-80 text-sm">
-                    <p className="mb-3 flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                      <Gift className="size-4 text-emerald-600 dark:text-emerald-400" />
-                      Cara pakai promo
-                    </p>
-                    <ol className="space-y-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                      <li>1. Pesan lapangan pertama seperti biasa.</li>
-                      <li>
-                        2. Pesan lapangan lagi di tanggal, jam mulai & durasi
-                        yang sama persis (lapangan boleh beda).
-                      </li>
-                      <li>
-                        3. Lapangan berikutnya otomatis GRATIS — potongan muncul
-                        di ringkasan sebelum bayar. Tak perlu kode.
-                      </li>
-                    </ol>
-                    <p className="mt-3 rounded-xl bg-emerald-50 p-2.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
-                      Cocok untuk main bareng: ajak teman atau pesan 2 lapangan
-                      sekaligus di jam yang sama.
-                    </p>
+                    <BogoExplainerContent promo={bogoPromoInfo} />
                   </PopoverContent>
                 </Popover>
               )}
