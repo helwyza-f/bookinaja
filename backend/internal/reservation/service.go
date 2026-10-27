@@ -2349,6 +2349,14 @@ func calculateDepositAmount(grandTotal float64, enabled bool, percentage float64
 }
 
 func resolveBookingLifecycle(grandTotal float64, paymentMode string, dpPercentage float64) (status string, depositAmount float64, paidAmount float64, balanceDue float64, paymentStatus string, paymentMethod string) {
+	// Booking gratis sepenuhnya (mis. BOGO beli 1 gratis 1, atau tertutup penuh
+	// promo/poin/hadiah): tak ada yang ditagih. Langsung confirmed & lunas TANPA
+	// hold — kalau dibiarkan 'pending' + hold, scheduler akan meng-auto-cancel-nya
+	// karena "belum dibayar", padahal memang nol. Berlaku lintas mode bayar.
+	if grandTotal <= 0 {
+		return "confirmed", 0, 0, 0, "paid", ""
+	}
+
 	// Semua booking melewati lifecycle normal (pending/confirmed → aktivasi
 	// manual). Tidak ada jalur "walk-in" yang melompati state penting; customer
 	// yang datang langsung tetap dibuat sebagai booking biasa lalu diaktifkan.

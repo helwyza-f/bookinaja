@@ -93,6 +93,23 @@ func TestResolveBookingLifecycleUsesPendingAndDepositForScheduled(t *testing.T) 
 	}
 }
 
+func TestResolveBookingLifecycleFreeBookingConfirmedPaidNoHold(t *testing.T) {
+	// Booking gratis (total 0) harus langsung confirmed+lunas di SEMUA mode bayar,
+	// agar tak di-pending+hold lalu di-auto-cancel scheduler (BOGO beli 1 gratis 1).
+	for _, mode := range []string{"full", "partial", "none"} {
+		status, deposit, paid, balance, paymentStatus, _ := resolveBookingLifecycle(0, mode, 40)
+		if status != "confirmed" {
+			t.Fatalf("mode %s: status = %s, want confirmed", mode, status)
+		}
+		if paymentStatus != "paid" {
+			t.Fatalf("mode %s: paymentStatus = %s, want paid", mode, paymentStatus)
+		}
+		if deposit != 0 || paid != 0 || balance != 0 {
+			t.Fatalf("mode %s: deposit/paid/balance = %f/%f/%f, want 0/0/0", mode, deposit, paid, balance)
+		}
+	}
+}
+
 func TestReopenPaymentStatus(t *testing.T) {
 	cases := []struct {
 		name    string
