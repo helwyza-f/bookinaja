@@ -1992,6 +1992,8 @@ type ExpiredHold struct {
 	TenantID   uuid.UUID  `db:"tenant_id"`
 	ResourceID uuid.UUID  `db:"resource_id"`
 	CustomerID *uuid.UUID `db:"customer_id"`
+	StartTime  time.Time  `db:"start_time"`
+	EndTime    time.Time  `db:"end_time"`
 }
 
 // ExpireHeldBookings membatalkan booking 'pending' yang masa hold-nya sudah
@@ -2011,7 +2013,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		  AND payment_status <> 'awaiting_verification'
 		  AND NOT COALESCE(deposit_override_active, false)
 		  AND resource_id IS NOT NULL
-		RETURNING id, tenant_id, resource_id, customer_id
+		RETURNING id, tenant_id, resource_id, customer_id, start_time, end_time
 	`)
 	return out, err
 }

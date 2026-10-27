@@ -103,6 +103,25 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 					"Booking belum dibayar dilepas otomatis. Slot kembali kosong.",
 					map[string]string{"type": "booking.expired", "booking_id": e.ID.String()})
 			}
+
+			// Re-evaluasi BOGO: leg beli yang hangus → leg gratis pasangannya yang
+			// jadi yatim ikut dibatalkan (promo butuh pasangan yang dibayar).
+			if e.CustomerID != nil && *e.CustomerID != uuid.Nil {
+				orphans, rerr := s.repo.ReevaluateBogoFreeAtSlot(ctx, e.TenantID, *e.CustomerID, e.StartTime, e.EndTime)
+				if rerr == nil {
+					for _, o := range orphans {
+						if s.deviceSvc != nil {
+							_ = s.deviceSvc.EnqueueStandbyByResource(ctx, e.TenantID.String(), o.ResourceID.String())
+						}
+						if s.custNotifier != nil {
+							s.custNotifier.NotifyCustomer(ctx, *e.CustomerID, "booking_cancelled",
+								"Booking gratis dibatalkan",
+								"Booking gratis dibatalkan karena booking berbayar pasangannya tidak jadi. Slot kembali kosong.",
+								map[string]string{"booking_id": o.ID.String()})
+						}
+					}
+				}
+			}
 		}
 		if len(expired) > 0 {
 			log.Printf("[SCHEDULER] %d booking pending kedaluwarsa dibatalkan (hold habis)", len(expired))

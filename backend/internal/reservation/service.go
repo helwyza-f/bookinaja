@@ -977,7 +977,37 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 			"Booking dibatalkan", "Customer membatalkan reservasi. Slot kembali kosong.", data)
 	}
 
+	// Re-evaluasi BOGO: bila yang dibatalkan leg "beli" (berbayar), batalkan leg
+	// gratis pasangannya yang jadi yatim. Leg gratis grand<=0 → tak memicu rekursi.
+	if status == "cancelled" && booking.GrandTotal > 0 {
+		s.revokeOrphanedBogoFree(ctx, tID, booking.CustomerID, booking.StartTime, booking.EndTime)
+	}
+
 	return nil
+}
+
+// revokeOrphanedBogoFree membatalkan leg gratis BOGO yang kehilangan pasangan
+// "beli" di slot ini, lalu emit realtime + notif per leg yang dibatalkan.
+func (s *Service) revokeOrphanedBogoFree(ctx context.Context, tenantID, customerID uuid.UUID, start, end time.Time) {
+	orphans, err := s.repo.ReevaluateBogoFreeAtSlot(ctx, tenantID, customerID, start, end)
+	if err != nil || len(orphans) == 0 {
+		return
+	}
+	s.customerService.InvalidateTenantCache(ctx, tenantID)
+	for _, o := range orphans {
+		if detail, derr := s.repo.FindByID(ctx, o.ID, tenantID); derr == nil {
+			s.emitBookingRealtime(ctx, "booking.cancelled", detail, map[string]any{"actor_type": "system"})
+		}
+		if s.deviceService != nil {
+			_ = s.deviceService.EnqueueStandbyByResource(ctx, tenantID.String(), o.ResourceID.String())
+		}
+		if s.custNotifier != nil && customerID != uuid.Nil {
+			go s.custNotifier.NotifyCustomer(context.Background(), customerID, "booking_cancelled",
+				"Booking gratis dibatalkan",
+				"Booking gratis dibatalkan karena booking berbayar pasangannya tidak jadi. Slot kembali kosong.",
+				map[string]string{"booking_id": o.ID.String()})
+		}
+	}
 }
 
 // Reschedule memindahkan jam/tanggal booking (resource tetap sama) tanpa
