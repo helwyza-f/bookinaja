@@ -110,6 +110,42 @@ func TestResolveBookingLifecycleFreeBookingConfirmedPaidNoHold(t *testing.T) {
 	}
 }
 
+func TestNormalizeBookingFinancialsBogoFreeStaysZero(t *testing.T) {
+	// Booking gratis via aturan/BOGO: line dasar 30rb, diskon aturan -30rb.
+	// Rekompute harus hasil grand 0 & sisa 0 (bukan menggelembung balik ke 30rb).
+	b := Booking{
+		GrandTotal:          0,
+		BalanceDue:          0,
+		PaidAmount:          0,
+		DiscountAmount:      0,
+		PricingRuleDiscount: -30000,
+		PaymentStatus:       "paid",
+	}
+	normalizeBookingFinancials(&b, 30000, 0)
+	if b.GrandTotal != 0 {
+		t.Fatalf("grand = %f, want 0", b.GrandTotal)
+	}
+	if b.BalanceDue != 0 {
+		t.Fatalf("balance = %f, want 0", b.BalanceDue)
+	}
+}
+
+func TestNormalizeBookingFinancialsRuleDiscountComputesEffectiveTotal(t *testing.T) {
+	// Diskon aturan parsial (-10rb dari 30rb) → grand & sisa efektif 20rb.
+	b := Booking{
+		GrandTotal:          0,
+		PricingRuleDiscount: -10000,
+		PaymentStatus:       "pending",
+	}
+	normalizeBookingFinancials(&b, 30000, 0)
+	if b.GrandTotal != 20000 {
+		t.Fatalf("grand = %f, want 20000", b.GrandTotal)
+	}
+	if b.BalanceDue != 20000 {
+		t.Fatalf("balance = %f, want 20000", b.BalanceDue)
+	}
+}
+
 func TestReopenPaymentStatus(t *testing.T) {
 	cases := []struct {
 		name    string

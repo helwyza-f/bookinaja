@@ -1203,7 +1203,11 @@ func normalizeBookingFinancials(booking *Booking, totalResource, totalFnb float6
 		booking.OriginalGrandTotal = &originalTotal
 	}
 
-	computedGrandTotal := math.Max(originalTotal-booking.DiscountAmount, 0)
+	// PricingRuleDiscount (negatif = turun) menampung diskon aturan harga &
+	// BOGO — HARUS ikut, kalau tidak rekompute menggelembungkan grand total
+	// booking yang digratiskan/didiskon via aturan balik ke harga dasar
+	// (mis. BOGO "beli 1 gratis 1" → grand 0 jadi tampil 30rb + sisa palsu).
+	computedGrandTotal := math.Max(originalTotal+booking.PricingRuleDiscount-booking.DiscountAmount, 0)
 	if booking.GrandTotal <= 0 || shouldFloatPromoDiscount(booking.PromoSnapshot) {
 		booking.GrandTotal = computedGrandTotal
 	}
