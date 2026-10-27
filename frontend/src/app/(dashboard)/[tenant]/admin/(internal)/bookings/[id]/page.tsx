@@ -176,6 +176,7 @@ type BookingDetail = {
   internal_note?: string;
   reschedule_count?: number;
   no_show_at?: string;
+  hold_until?: string;
   pricing_rule_discount?: number;
   pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
 };
@@ -1783,6 +1784,17 @@ export default function BookingDetailPage() {
                   <p className="mt-1 text-xs leading-5 text-slate-600">
                     DP dipakai sebagai syarat muka sebelum sesi mulai.
                   </p>
+                  {status === "pending" &&
+                  booking?.hold_until &&
+                  parseISO(booking.hold_until) > now &&
+                  paymentStatus !== "awaiting_verification" ? (
+                    <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-amber-700">
+                      <Clock className="mt-0.5 size-3.5 shrink-0" />
+                      Auto-batal bila belum dibayar sampai{" "}
+                      {format(parseISO(booking.hold_until), "HH:mm")} — lewat itu
+                      slot kembali kosong.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {hasDepositOverride ? (
