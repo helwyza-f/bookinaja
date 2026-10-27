@@ -8,8 +8,6 @@ import {
   Package,
   Info,
   X,
-  MessageCircle,
-  Printer,
   ReceiptText,
   CreditCard,
   Landmark,
@@ -27,12 +25,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -58,11 +50,6 @@ import { BookingLiveController } from "@/components/customer/booking-live-contro
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { format, differenceInSeconds, parseISO } from "date-fns";
-import {
-  isReceiptProEnabled,
-  printReceiptBluetooth,
-  type ReceiptSettings,
-} from "@/lib/receipt";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { toast } from "sonner";
 import { loadTenantSnap, waitForSnap as snapWait } from "@/lib/snap-loader";
@@ -263,7 +250,6 @@ type POSControlHubProps = {
   canCompleteSessions: boolean;
   canSettleCash: boolean;
   canManageFnb: boolean;
-  canUseReceiptActions: boolean;
   onClose?: () => void;
 };
 
@@ -632,7 +618,6 @@ function TimedBookingControlHub({
   canCompleteSessions,
   canSettleCash,
   canManageFnb,
-  canUseReceiptActions,
   onClose,
 }: {
   session: POSSessionDetail;
@@ -644,7 +629,6 @@ function TimedBookingControlHub({
   canCompleteSessions: boolean;
   canSettleCash: boolean;
   canManageFnb: boolean;
-  canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
   const refreshBooking = (id: string) => onRefresh("booking", id);
@@ -659,7 +643,6 @@ function TimedBookingControlHub({
       canCompleteSessions={canCompleteSessions}
       canSettleCash={canSettleCash}
       canManageFnb={canManageFnb}
-      canUseReceiptActions={canUseReceiptActions}
       onClose={onClose}
     />
   );
@@ -675,7 +658,6 @@ function TimedBookingControlHubInner({
   canCompleteSessions,
   canSettleCash,
   canManageFnb,
-  canUseReceiptActions,
   onClose,
 }: {
   session: POSSessionDetail;
@@ -687,10 +669,8 @@ function TimedBookingControlHubInner({
   canCompleteSessions: boolean;
   canSettleCash: boolean;
   canManageFnb: boolean;
-  canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
-  const { user: adminUser } = useAdminSession();
   const [fnbOpen, setFnbOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
   const [addonsOpen, setAddonsOpen] = useState(false);
@@ -698,7 +678,6 @@ function TimedBookingControlHubInner({
   const [addonsSummaryOpen, setAddonsSummaryOpen] = useState(false);
   const [fnbSummaryOpen, setFnbSummaryOpen] = useState(false);
   const [now, setNow] = useState(new Date());
-  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
@@ -719,14 +698,6 @@ function TimedBookingControlHubInner({
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (!canUseReceiptActions) return;
-
-    api
-      .get("/admin/receipt-settings")
-      .then((res) => setReceiptSettings(res.data || null))
-      .catch(() => setReceiptSettings(null));
-  }, [canUseReceiptActions]);
 
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
   const sessionTimezone = session.timezone || "Asia/Jakarta";
@@ -741,7 +712,6 @@ function TimedBookingControlHubInner({
     (balanceDue > 0 || ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(paymentStatus));
   const isSessionEditable = !isOutstanding && ["active", "ongoing"].includes(sessionStatus);
   const isPreSession = ["pending", "confirmed"].includes(sessionStatus);
-  const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
   const isPaymentSettled =
     paymentStatus === "settled" ||
     (paymentStatus === "paid" && Number(session.balance_due || 0) === 0);
@@ -855,41 +825,6 @@ function TimedBookingControlHubInner({
         : selectedPaymentMethodDetail?.verification_type === "auto" && !midtransReady
           ? "Gateway pembayaran belum siap dimuat."
           : "";
-
-  const handleReceiptAction = async (mode: "whatsapp" | "print" | "both") => {
-    if (!canUseReceipt) {
-      toast.message("Fitur nota belum aktif", {
-        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
-      });
-      window.location.href = "/admin/settings/billing/subscribe";
-      return;
-    }
-
-    if (mode === "whatsapp" || mode === "both") {
-      try {
-        await api.post(`/bookings/${session.id}/receipt/send`);
-        toast.success("Nota WhatsApp dikirim via Fonnte");
-      } catch (error) {
-        const err = error as { response?: { data?: { error?: string } } };
-        toast.error(err.response?.data?.error || "Gagal mengirim nota WhatsApp");
-        if (mode === "whatsapp") return;
-      }
-    }
-
-    if (mode === "print" || mode === "both") {
-      try {
-        await printReceiptBluetooth(receiptSettings, {
-          ...session,
-          receipt_kind: "pos",
-          cashier_name: adminUser?.name || "Admin",
-        });
-        toast.success("Nota dikirim ke printer Bluetooth");
-      } catch (error) {
-        const err = error as Error;
-        toast.error(err.message || "Gagal cetak ke printer Bluetooth");
-      }
-    }
-  };
 
   const handleStatusUpdate = async (nextStatus: "confirmed" | "active" | "completed") => {
     try {
@@ -1261,10 +1196,11 @@ function TimedBookingControlHubInner({
   const showPrestartSummaryOutsidePayment = shouldKeepBookingPreStartSimple && activeStep !== "payment";
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-white font-plus-jakarta scrollbar-hide scroll-smooth dark:bg-slate-950">
       {/* Hero gradient biru brand — paritas DetailHero mobile: chip status, nama
-          pelanggan besar, unit·telp subjudul, tile Tanggal/Jam, footer countdown. */}
-      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+          pelanggan besar, unit·telp subjudul, tile Tanggal/Jam, footer countdown.
+          Ikut scroll (bukan sticky) agar selaras halaman detail booking & mobile. */}
+      <div className="bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -1331,7 +1267,7 @@ function TimedBookingControlHubInner({
         </div>
       </div>
 
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950">
+      <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950">
         {!showLiveController && (canConfirm || canRecordDeposit || canOverrideDeposit || canStart || canComplete) ? (
           <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-3">
             {canConfirm ? (
@@ -1435,7 +1371,7 @@ function TimedBookingControlHubInner({
         ) : null}
       </div>
 
-        <div className="flex-1 overflow-y-auto bg-white pr-1 scrollbar-hide scroll-smooth dark:bg-slate-950">
+        <div className="bg-white pr-1 dark:bg-slate-950">
         <div className="space-y-4 p-4 sm:space-y-5 sm:p-6">
           {activeStep !== "payment" ? (
             <>
@@ -1454,7 +1390,7 @@ function TimedBookingControlHubInner({
                       {shouldKeepBookingPreStartSimple
                         ? "Booking ini belum masuk tahap billing POS. Operator cukup konfirmasi booking, mencatat DP yang benar-benar diterima, atau mengaktifkan tanpa DP."
                         : isCompletedSettled
-                        ? "Booking ini sudah selesai dan lunas. Tinggal kirim atau cetak nota jika dibutuhkan."
+                        ? "Booking ini sudah selesai dan lunas."
                         : isOutstanding
                         ? "Sesi sudah selesai. Fokus utama sekarang adalah menutup sisa tagihan booking."
                         : `Booking timed ini bisa kamu kelola per kategori: ${[
@@ -1820,8 +1756,7 @@ function TimedBookingControlHubInner({
             canOpenPaymentStep ||
             isOutstanding ||
             hasPendingPaymentReview ||
-            shouldKeepBookingPreStartSimple ||
-            (isPaymentSettled && canUseReceiptActions)) &&
+            shouldKeepBookingPreStartSimple) &&
           !(activePaymentScope && !hasPendingPaymentReview) &&
           !isPreSession ? (
             <div
@@ -1848,7 +1783,7 @@ function TimedBookingControlHubInner({
                   </p>
                   {isCompletedSettled ? (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Booking sudah selesai dan lunas. Nota bisa langsung dikirim atau dicetak.
+                      Booking sudah selesai dan lunas.
                     </p>
                   ) : null}
                 </div>
@@ -1894,55 +1829,6 @@ function TimedBookingControlHubInner({
                   ) : null}
                 </div>
               </div>
-              {isPaymentSettled && canUseReceiptActions ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "mt-4 h-10 w-full rounded-xl",
-                        isCompletedSettled
-                          ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-white/10 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/[0.03] dark:hover:text-white"
-                          : "border-white/10 bg-white/10 text-white hover:bg-white/15 hover:text-white",
-                      )}
-                    >
-                      <ReceiptText className="mr-2 h-4 w-4" />
-                      Nota pelanggan
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-slate-900">
-                    {!canUseReceipt && (
-                      <DropdownMenuItem
-                        onClick={() => (window.location.href = "/admin/settings/billing/subscribe")}
-                        className="rounded-xl text-blue-700"
-                      >
-                        Upgrade Pro untuk pakai nota
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem
-                      onClick={() => handleReceiptAction("whatsapp")}
-                      className="rounded-xl"
-                      disabled={!canUseReceipt}
-                    >
-                      <MessageCircle size={14} className="mr-2" /> Kirim nota WA
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleReceiptAction("print")}
-                      className="rounded-xl"
-                      disabled={!canUseReceipt}
-                    >
-                      <Printer size={14} className="mr-2" /> Cetak nota fisik
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleReceiptAction("both")}
-                      className="rounded-xl"
-                      disabled={!canUseReceipt}
-                    >
-                      <ReceiptText size={14} className="mr-2" /> WA + cetak
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
             </div>
           ) : null}
 
@@ -2269,7 +2155,6 @@ function DirectSaleControlHub({
   canWriteBookings,
   canSettleCash,
   canManageFnb,
-  canUseReceiptActions,
   onClose,
 }: {
   order: POSSalesOrderDetail;
@@ -2278,11 +2163,8 @@ function DirectSaleControlHub({
   canWriteBookings: boolean;
   canSettleCash: boolean;
   canManageFnb: boolean;
-  canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
-  const { user: adminUser } = useAdminSession();
-  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
@@ -2340,22 +2222,11 @@ function DirectSaleControlHub({
   const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
   const events = order.events || [];
   const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
-  const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
-  const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
-  const showReceiptCta = isSettled && canUseReceiptActions;
   // Paritas mobile bottom bar: order masih terbuka → bisa tambah item; bon
   // prabayar (lunas tapi masih terbuka) → aksi utama "Tutup bon".
   const isTerminal = ["completed", "closed", "cancelled"].includes(status);
   const canAddItems = canManageFnb && !isTerminal;
   const isPrepaidSettled = !isTerminal && balanceDue <= 0;
-
-  useEffect(() => {
-    if (!canUseReceiptActions) return;
-    api
-      .get("/admin/receipt-settings")
-      .then((res) => setReceiptSettings(res.data || null))
-      .catch(() => setReceiptSettings(null));
-  }, [canUseReceiptActions]);
 
   // Ambil saldo poin pelanggan untuk opsi tukar poin (Fase 1b). Diam-diam no-op
   // bila program bukan tipe poin / pelanggan tak punya poin (available=false).
@@ -2528,45 +2399,13 @@ function DirectSaleControlHub({
     }
   };
 
-  const handlePrintReceipt = async () => {
-    if (!canUseReceipt) {
-      toast.message("Fitur nota belum aktif", {
-        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
-      });
-      return;
-    }
-    try {
-      await printReceiptBluetooth(receiptSettings, {
-        id: order.id,
-        customer_name: order.customer_name,
-        customer_phone: order.customer_phone,
-        resource_name: order.resource_name || "Transaksi kasir",
-        cashier_name: adminUser?.name || "Admin",
-        receipt_kind: "pos",
-        grand_total: Number(order.grand_total || 0),
-        paid_amount: Number(order.paid_amount || 0),
-        balance_due: balanceDue,
-        payment_status: order.payment_status,
-        payment_method: order.payment_method,
-        orders: resolvedOrderItems.map((item) => ({
-          item_name: item.item_name,
-          quantity: Number(item.quantity || 0),
-          subtotal: Number(item.subtotal || 0),
-          price_at_purchase: Number(item.unit_price || 0),
-        })),
-      });
-      toast.success("Nota dikirim ke printer Bluetooth");
-    } catch (error) {
-      const err = error as Error;
-      toast.error(err.message || "Gagal cetak ke printer Bluetooth");
-    }
-  };
-
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
+      {/* Area scroll: hero + konten ikut gulir (paritas mobile); bottom bar tetap. */}
+      <div className="flex-1 overflow-y-auto scrollbar-hide scroll-smooth">
       {/* Hero gradient biru brand — paritas DetailHero mobile: chip status di
           atas, no. order besar putih, waktu sebagai subjudul. */}
-      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+      <div className="bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -2600,7 +2439,7 @@ function DirectSaleControlHub({
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+      <div className="space-y-4 p-4 sm:p-6">
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
@@ -2838,20 +2677,11 @@ function DirectSaleControlHub({
         ) : null}
 
       </div>
+      </div>
 
       {/* Bottom action bar ala mobile: Tambah item + Bayar & tutup / Tutup bon. */}
-      {showReceiptCta || canAddItems || canProcessPayment || canClose ? (
+      {canAddItems || canProcessPayment || canClose ? (
         <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950">
-          {showReceiptCta ? (
-            <Button
-              variant="outline"
-              onClick={() => void handlePrintReceipt()}
-              disabled={!canUseReceipt}
-              className="h-12 w-full rounded-xl border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-100)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-            >
-              <Printer className="mr-2 h-4 w-4" /> Cetak nota
-            </Button>
-          ) : (
             <div className="flex items-center gap-2.5">
               {canMarkPending ? (
                 <Button
@@ -2896,7 +2726,6 @@ function DirectSaleControlHub({
                 </Button>
               ) : null}
             </div>
-          )}
         </div>
       ) : null}
 
@@ -2932,7 +2761,6 @@ export function POSControlHub({
   canCompleteSessions,
   canSettleCash,
   canManageFnb,
-  canUseReceiptActions,
   onClose,
 }: POSControlHubProps) {
   if (action.kind === "sales_order") {
@@ -2944,7 +2772,6 @@ export function POSControlHub({
         canWriteBookings={canWriteBookings}
         canSettleCash={canSettleCash}
         canManageFnb={canManageFnb}
-        canUseReceiptActions={canUseReceiptActions}
         onClose={onClose}
       />
     );
@@ -2961,7 +2788,6 @@ export function POSControlHub({
       canCompleteSessions={canCompleteSessions}
       canSettleCash={canSettleCash}
       canManageFnb={canManageFnb}
-      canUseReceiptActions={canUseReceiptActions}
       onClose={onClose}
     />
   );

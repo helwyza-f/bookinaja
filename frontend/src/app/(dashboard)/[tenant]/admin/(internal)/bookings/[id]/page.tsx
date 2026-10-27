@@ -19,8 +19,6 @@ import {
   Zap,
   MoreVertical,
   Trash2,
-  MessageCircle,
-  Printer,
   ExternalLink,
   ImageIcon,
   Pencil,
@@ -49,14 +47,9 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
-import { hasPermission, isOwner } from "@/lib/admin-access";
+import { hasPermission } from "@/lib/admin-access";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import {
-  isReceiptProEnabled,
-  printReceiptBluetooth,
-  type ReceiptSettings,
-} from "@/lib/receipt";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { tenantBookingChannel } from "@/lib/realtime/channels";
 import {
@@ -470,7 +463,6 @@ export default function BookingDetailPage() {
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [attemptNotes, setAttemptNotes] = useState<Record<string, string>>({});
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
@@ -575,14 +567,6 @@ export default function BookingDetailPage() {
     },
   });
 
-  useEffect(() => {
-    if (!isOwner(adminUser)) return;
-
-    api
-      .get("/admin/receipt-settings")
-      .then((res) => setReceiptSettings(res.data || null))
-      .catch(() => setReceiptSettings(null));
-  }, [adminUser]);
 
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
@@ -795,7 +779,6 @@ export default function BookingDetailPage() {
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
     Number(booking?.balance_due || 0) > 0;
-  const canUseReceipt = isReceiptProEnabled(receiptSettings);
   const canConfirmBooking = hasPermission(adminUser, "bookings.confirm");
   const canStartSession = hasPermission(adminUser, "sessions.start");
   const canCompleteSession = hasPermission(adminUser, "sessions.complete");
@@ -815,8 +798,6 @@ export default function BookingDetailPage() {
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canExtendSession = hasPermission(adminUser, "sessions.extend");
   const canManageLiveOrders = hasPermission(adminUser, "pos.order.add");
-  const canSendReceipt = hasPermission(adminUser, "receipts.send");
-  const canPrintReceipt = hasPermission(adminUser, "receipts.print");
   const canRecordDeposit =
     canSettleCash &&
     (status === "pending" || status === "confirmed") &&
@@ -843,7 +824,6 @@ export default function BookingDetailPage() {
     status === "confirmed" ||
     canComplete ||
     canSettle ||
-    (isPaymentSettled && (canSendReceipt || canPrintReceipt)) ||
     canCancel ||
     canDeleteBooking ||
     canReschedule ||
@@ -1001,48 +981,6 @@ export default function BookingDetailPage() {
       tone: "dark",
     });
   }
-  if (isPaymentSettled && (canSendReceipt || canPrintReceipt)) {
-    adminActions.push({
-      key: "receipt",
-      title: "Nota",
-      description: "Kirim atau cetak nota.",
-      icon: Receipt,
-      menuItems: [
-        ...(!canUseReceipt
-          ? [
-              {
-                key: "upgrade",
-                label: "Upgrade Pro untuk pakai nota",
-                icon: CreditCard,
-                onClick: () => router.push("/admin/settings/billing/subscribe"),
-                className: "text-amber-700",
-              },
-            ]
-          : []),
-        {
-          key: "wa",
-          label: "Kirim nota WA",
-          icon: MessageCircle,
-          onClick: () => handleReceiptAction("whatsapp"),
-          disabled: !canUseReceipt || !canSendReceipt,
-        },
-        {
-          key: "print",
-          label: "Cetak nota fisik",
-          icon: Printer,
-          onClick: () => handleReceiptAction("print"),
-          disabled: !canUseReceipt || !canPrintReceipt,
-        },
-        {
-          key: "both",
-          label: "WA + cetak",
-          icon: Receipt,
-          onClick: () => handleReceiptAction("both"),
-          disabled: !canUseReceipt || !canSendReceipt || !canPrintReceipt,
-        },
-      ],
-    });
-  }
   // Aksi koreksi — ditampilkan langsung (paritas mobile), bukan dibungkus menu.
   // Catatan internal tak jadi aksi (sudah ada kartu "Catatan internal" sendiri).
   // Hapus permanen dipindah ke menu titik-3 header (khusus booking final).
@@ -1093,9 +1031,7 @@ export default function BookingDetailPage() {
               ? "start"
               : canOverrideDeposit
                 ? "override"
-                : isPaymentSettled && (canSendReceipt || canPrintReceipt)
-                  ? "receipt"
-                  : null;
+                : null;
 
   const primaryAction = primaryActionKey
     ? adminActions.find((action) => action.key === primaryActionKey) || null
@@ -1429,42 +1365,6 @@ export default function BookingDetailPage() {
   const openNoteDialog = () => {
     setNoteText(String(booking?.internal_note || ""));
     setNoteDialogOpen(true);
-  };
-
-  const handleReceiptAction = async (mode: "whatsapp" | "print" | "both") => {
-    if (!booking) return;
-    if (!canUseReceipt) {
-      toast.message("Fitur nota belum aktif", {
-        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
-      });
-      router.push("/admin/settings/billing/subscribe");
-      return;
-    }
-
-    if (mode === "whatsapp" || mode === "both") {
-      try {
-        await api.post(`/bookings/${booking.id}/receipt/send`);
-        toast.success("Nota WhatsApp dikirim via Fonnte");
-      } catch (error) {
-        const err = error as { response?: { data?: { error?: string } } };
-        toast.error(err.response?.data?.error || "Gagal mengirim nota WhatsApp");
-        if (mode === "whatsapp") return;
-      }
-    }
-
-    if (mode === "print" || mode === "both") {
-      try {
-        await printReceiptBluetooth(receiptSettings, {
-          ...booking,
-          receipt_kind: "booking",
-          cashier_name: adminUser?.name || "Admin",
-        });
-        toast.success("Nota dikirim ke printer Bluetooth");
-      } catch (error) {
-        const err = error as Error;
-        toast.error(err.message || "Gagal cetak ke printer Bluetooth");
-      }
-    }
   };
 
   if (loading) return <BookingDetailSkeleton />;

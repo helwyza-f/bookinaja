@@ -21,7 +21,7 @@ import {
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { hasPermission, isOwner } from "@/lib/admin-access";
+import { hasPermission } from "@/lib/admin-access";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import {
   tenantBookingsChannel,
@@ -504,7 +504,6 @@ export default function POSPage() {
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canReadFnb = hasPermission(adminUser, "fnb.read");
   const canManageFnb = hasPermission(adminUser, ["fnb.create", "fnb.update", "fnb.delete"]);
-  const canUseReceiptActions = hasPermission(adminUser, ["receipts.send", "receipts.print"]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -894,7 +893,6 @@ export default function POSPage() {
               canCompleteSessions={canCompleteSessions}
               canSettleCash={canSettleCash}
               canManageFnb={canManageFnb}
-              canUseReceiptActions={canUseReceiptActions && isOwner(adminUser)}
             />
           ) : (
             <POSControlSkeleton />
@@ -1241,7 +1239,6 @@ export default function POSPage() {
             canCompleteSessions={canCompleteSessions}
             canSettleCash={canSettleCash}
             canManageFnb={canManageFnb}
-            canUseReceiptActions={canUseReceiptActions && isOwner(adminUser)}
             onClose={closeDetail}
           />
         ) : (
