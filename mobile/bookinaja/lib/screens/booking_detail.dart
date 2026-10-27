@@ -764,9 +764,33 @@ class _DetailView extends StatelessWidget {
             const SizedBox(height: 2),
             Text('Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+            // Batas auto-cancel (hold): lewat ini booking dilepas otomatis & slot
+            // kembali kosong. Tak berlaku bila bukti sudah diajukan (nunggu verifikasi).
+            if (d.holdUntil != null &&
+                d.holdUntil!.isAfter(DateTime.now()) &&
+                d.paymentStatus != 'awaiting_verification') ...[
+              const SizedBox(height: 6),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.timer_outlined, size: 14, color: BK.pend),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(
+                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)} — lewat itu slot kembali kosong.',
+                        style: BKText.small.copyWith(color: BK.pend))),
+              ]),
+            ],
           ])),
         ]),
       );
+
+  // Format batas hold (lokal) → "HH:mm", atau "d Mon HH:mm" bila beda hari.
+  static String _fmtHold(DateTime d) {
+    final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${mon[d.month - 1]} $hm';
+  }
 
   // Label grup aksi (tanpa divider) — memisahkan "Sesi" vs "Pembayaran".
   Widget _groupLabel(String t) => Padding(
