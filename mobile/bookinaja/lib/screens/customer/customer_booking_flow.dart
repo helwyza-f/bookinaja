@@ -1352,26 +1352,120 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     if (mounted) setState(() => _bogoLabels = labels);
   }
 
-  Widget _bogoBadge(String label) => Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: BK.liveSoft,
-          borderRadius: BorderRadius.circular(BK.rSm),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: BKText.bodySm.copyWith(
-                  color: BK.live,
-                  fontWeight: FontWeight.w800,
+  Widget _bogoBadge(String label) => GestureDetector(
+        onTap: () => _showBogoExplainer(label),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: BK.liveSoft,
+            borderRadius: BorderRadius.circular(BK.rSm),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: BKText.bodySm.copyWith(
+                    color: BK.live,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
+              const Icon(Icons.info_outline_rounded, size: 16, color: BK.live),
+            ],
+          ),
+        ),
+      );
+
+  // Penjelasan cara kerja promo BOGO (beli N gratis M lintas-booking). Dibuka
+  // dari badge agar customer paham: promonya otomatis saat pesan >1 lapangan di
+  // slot yang sama — bukan tombol/kode.
+  void _showBogoExplainer(String label) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.card_giftcard_rounded,
+                      size: 22, color: BK.live),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(label,
+                        style: BKText.titleSm
+                            .copyWith(fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _bogoStep(1, 'Pesan lapangan pertama seperti biasa.'),
+              _bogoStep(
+                  2,
+                  'Pesan lapangan lagi di tanggal, jam mulai & durasi yang '
+                  'sama persis (lapangan boleh beda).'),
+              _bogoStep(
+                  3,
+                  'Lapangan berikutnya otomatis GRATIS — potongan muncul di '
+                  'ringkasan sebelum bayar. Tak perlu kode.'),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.liveSoft,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: Text(
+                  'Cocok untuk main bareng: ajak teman atau pesan 2 lapangan '
+                  'sekaligus di jam yang sama.',
+                  style: BKText.bodySm.copyWith(color: BK.live),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Mengerti'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bogoStep(int n, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: BK.live,
+                shape: BoxShape.circle,
+              ),
+              child: Text('$n',
+                  style: BKText.bodySm.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
             ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: BKText.bodySm)),
           ],
         ),
       );
@@ -1423,6 +1517,44 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+        // Nudge: lapangan ini bayar, tapi 1 booking identik lagi → GRATIS.
+        if (!(c.preview?.bogoFree ?? false) &&
+            (c.preview?.bogoNextFree ?? false)) ...[
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () => _showBogoExplainer(
+              _bogoLabels.isNotEmpty
+                  ? _bogoLabels.first
+                  : 'Beli 1 gratis 1 di jam sama',
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: BK.liveSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.card_giftcard_rounded,
+                      size: 18, color: BK.live),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Pesan 1 lapangan lagi di tanggal, jam & durasi yang '
+                      'sama → lapangan itu GRATIS 🎉',
+                      style: BKText.bodySm.copyWith(
+                        color: BK.live,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.info_outline_rounded,
+                      size: 16, color: BK.live),
+                ],
+              ),
             ),
           ),
         ],

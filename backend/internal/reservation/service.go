@@ -420,10 +420,12 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	// nomor HP untuk menghitung pasangan di slot sama; gratis → nolkan harga
 	// lapangan (effBase), add-on tetap ditagih.
 	bogoFree := false
+	bogoNextFree := false
 	var bogoPromoName string
-	if custID, ok := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone); ok {
-		bogoFree, bogoPromoName = s.bogoFreeForBooking(ctx, tID, custID, start, end, localStart)
-	}
+	// Preview: custID nil (belum teridentifikasi) tetap dihitung dgn n=0 agar
+	// nudge "pesan 1 lagi" muncul untuk booking pertama.
+	custID, _ := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone)
+	bogoFree, bogoNextFree, bogoPromoName = s.bogoProgressForBooking(ctx, tID, custID, start, end, localStart)
 	if bogoFree {
 		grandTotal -= effBase
 		pricingRuleDiscount -= effBase
@@ -502,6 +504,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		PricingRuleDiscount: pricingRuleDiscount,
 		AppliedPricingRules: appliedRules,
 		BogoFree:            bogoFree,
+		BogoNextFree:        bogoNextFree,
 		BogoPromoName:       bogoPromoName,
 	}, nil
 }

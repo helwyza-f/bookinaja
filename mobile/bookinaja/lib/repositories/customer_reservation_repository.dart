@@ -28,6 +28,8 @@ class BookingPreview {
   // Promo BOGO (beli 1 gratis 1): lapangan ini gratis karena melengkapi pasangan
   // di jam sama milik customer yang sama.
   final bool bogoFree;
+  // Lapangan ini bayar, tapi 1 booking identik berikutnya GRATIS (nudge).
+  final bool bogoNextFree;
   final String bogoPromoName;
 
   const BookingPreview({
@@ -43,6 +45,7 @@ class BookingPreview {
     this.ruleDiscount = 0,
     this.appliedRules = const [],
     this.bogoFree = false,
+    this.bogoNextFree = false,
     this.bogoPromoName = '',
   });
 
@@ -67,6 +70,7 @@ class BookingPreview {
         ruleDiscount: _money(j['pricing_rule_discount']),
         appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
         bogoFree: j['bogo_free'] == true,
+        bogoNextFree: j['bogo_next_free'] == true,
         bogoPromoName: '${j['bogo_promo_name'] ?? ''}',
       );
 }

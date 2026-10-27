@@ -166,12 +166,24 @@ func (r *Repository) CountSameSlotBookings(ctx context.Context, tenantID, custom
 // BOGO. Mengembalikan (gratis, nama promo). customerID nil / tanpa promo cocok
 // → tidak gratis. Aman dipanggil walau fitur tak terpasang (tabel kosong).
 func (s *Service) bogoFreeForBooking(ctx context.Context, tenantID, customerID uuid.UUID, start, end, localStart time.Time) (bool, string) {
-	if customerID == uuid.Nil {
-		return false, ""
-	}
+	free, _, name := s.bogoProgressForBooking(ctx, tenantID, customerID, start, end, localStart)
+	return free, name
+}
+
+// bogoProgressForBooking — status pairing BOGO untuk slot ini, dipakai preview
+// agar app bisa menuntun customer. Mengembalikan:
+//   - free      : lapangan ini GRATIS (melengkapi pasangan di slot sama).
+//   - nextFree  : lapangan ini bayar, TAPI 1 booking identik berikutnya GRATIS
+//                 (nudge "pesan 1 lagi di jam ini → gratis").
+//   - promoName : nama promo pemicu (window cocok), kosong bila tak ada promo.
+//
+// customerID nil tetap dihitung dengan n=0 (asumsi booking pertama), sehingga
+// nudge tetap muncul untuk customer yang belum teridentifikasi. Aman dipanggil
+// walau fitur tak terpasang (tabel kosong → promoName kosong, dua-duanya false).
+func (s *Service) bogoProgressForBooking(ctx context.Context, tenantID, customerID uuid.UUID, start, end, localStart time.Time) (free bool, nextFree bool, promoName string) {
 	promos, err := s.repo.ListActiveBogoPromos(ctx, tenantID)
 	if err != nil || len(promos) == 0 {
-		return false, ""
+		return false, false, ""
 	}
 	var matched *BogoPromo
 	for i := range promos {
@@ -181,16 +193,21 @@ func (s *Service) bogoFreeForBooking(ctx context.Context, tenantID, customerID u
 		}
 	}
 	if matched == nil {
-		return false, ""
+		return false, false, ""
 	}
-	n, err := s.repo.CountSameSlotBookings(ctx, tenantID, customerID, start, end)
-	if err != nil {
-		return false, ""
+	n := 0
+	if customerID != uuid.Nil {
+		if cnt, cerr := s.repo.CountSameSlotBookings(ctx, tenantID, customerID, start, end); cerr == nil {
+			n = cnt
+		} else {
+			return false, false, ""
+		}
 	}
-	if bogoFreeAt(n, matched.BuyQty, matched.GetQty) {
-		return true, matched.Name
-	}
-	return false, ""
+	free = bogoFreeAt(n, matched.BuyQty, matched.GetQty)
+	// Bila lapangan ini bayar (leg "buy"), satu booking identik berikutnya jatuh
+	// di posisi n+1 — gratis bila itu leg "get".
+	nextFree = !free && bogoFreeAt(n+1, matched.BuyQty, matched.GetQty)
+	return free, nextFree, matched.Name
 }
 
 // ── Admin CRUD: repository ───────────────────────────────────────────────────

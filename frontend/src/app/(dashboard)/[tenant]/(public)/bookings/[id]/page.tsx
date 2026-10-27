@@ -31,6 +31,8 @@ import {
   AlertCircle,
   Clock,
   Zap,
+  Gift,
+  Info,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -665,6 +667,11 @@ export default function ResourceBookingDetail() {
   const appliedRules: { name: string; delta: number }[] =
     rulePreview?.applied_pricing_rules || [];
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
+  // Promo BOGO (beli N gratis M lintas-booking). bogoFree = pilihan ini gratis;
+  // bogoNextFree = pilihan ini bayar, tapi 1 booking identik lagi → gratis (nudge).
+  const bogoFree = !!rulePreview?.bogo_free;
+  const bogoNextFree = !bogoFree && !!rulePreview?.bogo_next_free;
+  const bogoPromoName = String(rulePreview?.bogo_promo_name || "").trim();
 
   // Tukar poin (Fase 1b) — diskon client, dibatasi ke subtotal efektif. Server otentik.
   const maxRedeemablePoints =
@@ -720,6 +727,10 @@ export default function ResourceBookingDetail() {
           item_ids: [selectedMainId, ...selectedAddons],
           start_time: fullDate.toISOString(),
           duration: durationValue,
+          // Nomor HP valid → backend hitung pasangan BOGO akurat (gratis vs nudge).
+          ...(phoneStatus === "valid" && custPhone.trim()
+            ? { customer_phone: custPhone.trim() }
+            : {}),
         });
         if (!cancelled) setRulePreview(res.data);
       } catch {
@@ -729,7 +740,11 @@ export default function ResourceBookingDetail() {
     return () => {
       cancelled = true;
     };
-  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone]);
+    // custPhone sengaja TIDAK di deps: reset promo/poin di atas tak boleh jalan
+    // tiap ketikan nomor. phoneStatus flip ke "valid" sudah memicu re-preview
+    // dengan nomor terkini (cukup untuk hitung pasangan BOGO).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone, phoneStatus]);
 
   const buildCustomerAccessRedirect = (
     accessToken: string,
@@ -1743,6 +1758,48 @@ export default function ResourceBookingDetail() {
                   </span>
                 </div>
               </div>
+
+              {(bogoFree || bogoNextFree) && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left dark:border-emerald-500/20 dark:bg-emerald-500/10"
+                    >
+                      <Gift className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="flex-1 text-xs font-bold leading-5 text-emerald-800 dark:text-emerald-200">
+                        {bogoFree
+                          ? bogoPromoName
+                            ? `Lapangan ini GRATIS — ${bogoPromoName}`
+                            : "Lapangan ini GRATIS (promo beli 1 gratis 1)"
+                          : "Pesan 1 lapangan lagi di tanggal, jam & durasi yang sama → lapangan itu GRATIS 🎉"}
+                      </span>
+                      <Info className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 text-sm">
+                    <p className="mb-3 flex items-center gap-2 font-bold text-slate-900 dark:text-white">
+                      <Gift className="size-4 text-emerald-600 dark:text-emerald-400" />
+                      Cara pakai promo
+                    </p>
+                    <ol className="space-y-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      <li>1. Pesan lapangan pertama seperti biasa.</li>
+                      <li>
+                        2. Pesan lapangan lagi di tanggal, jam mulai & durasi
+                        yang sama persis (lapangan boleh beda).
+                      </li>
+                      <li>
+                        3. Lapangan berikutnya otomatis GRATIS — potongan muncul
+                        di ringkasan sebelum bayar. Tak perlu kode.
+                      </li>
+                    </ol>
+                    <p className="mt-3 rounded-xl bg-emerald-50 p-2.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+                      Cocok untuk main bareng: ajak teman atau pesan 2 lapangan
+                      sekaligus di jam yang sama.
+                    </p>
+                  </PopoverContent>
+                </Popover>
+              )}
 
               <div className="rounded-2xl bg-blue-50 p-3 text-xs font-medium leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
                 {depositAmount > 0
