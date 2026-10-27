@@ -62,12 +62,23 @@ export function SlotPicker({
 
   // Tab awal = periode slot terpilih (reschedule) atau periode pertama. Dihitung
   // sekali via initializer; navigasi tab selanjutnya murni dari klik user.
-  const [active, setActive] = useState(() => {
-    const i = selected
-      ? groups.findIndex((g) => g.slots.some((s) => s.time === selected))
-      : -1;
-    return i >= 0 ? i : 0;
-  });
+  const groupOfSelected = selected
+    ? groups.findIndex((g) => g.slots.some((s) => s.time === selected))
+    : -1;
+
+  const [active, setActive] = useState(groupOfSelected >= 0 ? groupOfSelected : 0);
+
+  // Ikut pindah ke periode slot terpilih saat `selected` berubah dari luar — mis.
+  // prefill ?time= dari tap slot di PDP (di-set setelah slot termuat), atau
+  // reschedule. Pola "sesuaikan state saat render" (bukan effect): hanya jalan
+  // ketika `selected` benar-benar berubah. Klik slot user tak terpengaruh (slot
+  // yang bisa diklik hanya di tab aktif → grup = tab aktif, no-op); pindah tab
+  // manual tanpa memilih juga aman (`selected` tak berubah).
+  const [syncedSelected, setSyncedSelected] = useState(selected);
+  if (selected !== syncedSelected) {
+    setSyncedSelected(selected);
+    if (groupOfSelected >= 0) setActive(groupOfSelected);
+  }
 
   // Clamp saat render (bukan effect) agar tetap valid ketika set periode menyusut
   // (ganti tanggal) — tak perlu setState di effect.
