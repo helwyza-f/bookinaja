@@ -27,18 +27,16 @@ import {
 } from "@/components/ui/popover";
 import {
   CalendarIcon,
-  Clock,
   User,
   Users,
   Phone,
   Loader2,
   ChevronRight,
   ArrowLeft,
-  Zap,
   Box,
   ShieldCheck,
   Smartphone,
-  X,
+  Search,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -128,8 +126,6 @@ export default function NewManualBookingPage() {
   const router = useRouter();
   const { profile } = useTenant();
   const { user } = useAdminSession();
-  const packageRef = useRef<HTMLDivElement | null>(null);
-  const scheduleRef = useRef<HTMLDivElement | null>(null);
   const durationRef = useRef<HTMLDivElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const [resources, setResources] = useState<ResourceRow[]>([]);
@@ -138,6 +134,9 @@ export default function NewManualBookingPage() {
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
   const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [isReturning, setIsReturning] = useState(false);
+  // Step pilih unit (paritas mobile _resourceStep): pencarian + filter kategori.
+  const [resQuery, setResQuery] = useState("");
+  const [resCat, setResCat] = useState("Semua");
 
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
@@ -146,7 +145,6 @@ export default function NewManualBookingPage() {
   const [custPhone, setCustPhone] = useState("");
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
-  const [showCustomTime, setShowCustomTime] = useState(false);
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
@@ -242,6 +240,31 @@ export default function NewManualBookingPage() {
     () => resources.find((r) => r.id === selectedResourceId),
     [resources, selectedResourceId],
   );
+
+  // Kategori unik (urut) + "Semua" di depan — chip filter step pilih unit.
+  const resourceCategories = useMemo(() => {
+    const cats = Array.from(
+      new Set(
+        resources
+          .map((r) => (r.category || "").trim())
+          .filter((c) => c.length > 0),
+      ),
+    ).sort();
+    return ["Semua", ...cats];
+  }, [resources]);
+
+  const filteredResources = useMemo(() => {
+    const q = resQuery.trim().toLowerCase();
+    const activeCat = resourceCategories.includes(resCat) ? resCat : "Semua";
+    return resources.filter((r) => {
+      const matchCat = activeCat === "Semua" || (r.category || "").trim() === activeCat;
+      const matchQ =
+        q.length === 0 ||
+        r.name.toLowerCase().includes(q) ||
+        (r.category || "").toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+  }, [resources, resQuery, resCat, resourceCategories]);
 
   const selectedItem = useMemo(
     () => currentResource?.items?.find((i) => i.id === selectedMainId),
@@ -402,17 +425,6 @@ export default function NewManualBookingPage() {
     if (bookingMode !== "walkin") return "";
     return resolveRecommendedWalkInSlot(availableSlots, date, tenantNow);
   }, [availableSlots, bookingMode, date, tenantNow]);
-
-  // Slot "Mulai sekarang" (walk-in) — paritas mobile: slot terdekat ≤ jam
-  // berjalan untuk hari ini, atau slot pertama bila bukan hari ini / belum lewat.
-  const startNowSlot = useMemo(
-    () => resolveRecommendedWalkInSlot(availableSlots, tenantToday, tenantNow) || availableSlots[0] || "",
-    [availableSlots, tenantToday, tenantNow],
-  );
-  // selectedTime di luar grid (mis. jam custom) → tampilkan sebagai chip terpisah.
-  const isCustomTime = Boolean(
-    selectedTime && !availableSlots.includes(selectedTime),
-  );
 
   // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
   // urutan string) + status available/past mengikuti aturan grid lama.
@@ -620,659 +632,537 @@ export default function NewManualBookingPage() {
     return <ManualBookingSkeleton />;
   }
 
-  const steps = [
-    {
-      label: "Unit",
-      active: Boolean(selectedResourceId),
-      current: !selectedResourceId,
-    },
-    {
-      label: "Paket",
-      active: Boolean(selectedMainId),
-      current: Boolean(selectedResourceId) && !selectedMainId,
-    },
-    {
-      label: "Jadwal",
-      active: Boolean(selectedTime),
-      current: Boolean(selectedMainId) && !selectedTime,
-    },
-    {
-      label: "Customer",
-      active: Boolean(custName && custPhone),
-      current: Boolean(selectedTime) && !custName,
-    },
-  ];
+  const fullDateLabel = date
+    ? format(date, "EEEE, dd MMMM yyyy", { locale: idLocale })
+    : "";
+  const showSchedule = Boolean(selectedMainId);
+  const scheduleReady = isInterday || Boolean(selectedTime);
+  const canSubmit = Boolean(selectedTime && custName && custPhone);
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24 pt-6 px-3 font-plus-jakarta dark:bg-[#050505]">
-      <div className="mx-auto max-w-400 space-y-4  md:p-4 lg:p-6">
-        <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/5 dark:bg-[#0a0a0a]">
-          <div className="h-1 bg-blue-600" />
-          <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:p-5">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => router.back()}
-                className="rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
-              >
-                <ArrowLeft size={20} className="dark:text-white" />
-              </Button>
-              <div>
-                <h1 className="text-xl font-semibold text-slate-900 dark:text-white md:text-3xl">
-                  {bookingMode === "walkin" ? "Walk-in Sekarang" : "Booking Terjadwal"}
-                </h1>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  {bookingMode === "walkin"
-                    ? "Buka sesi langsung tanpa DP lalu lanjutkan billing dari POS."
-                    : "Catat booking yang akan datang dan tetap ikuti flow konfirmasi + DP."}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-3 md:min-w-[420px]">
-            <div className="grid grid-cols-4 gap-2 md:min-w-[420px]">
-              {steps.map((step, index) => (
-                <div
-                  key={step.label}
-                  className={cn(
-                    "rounded-xl border px-2.5 py-2 text-center transition-colors",
-                    step.active
-                      ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
-                      : step.current
-                        ? "border-slate-300 bg-white text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-400 dark:border-white/5 dark:bg-white/[0.03]",
-                  )}
-                >
-                  <div className="text-[10px] font-semibold">{index + 1}</div>
-                  <div className="mt-0.5 truncate text-[10px] font-medium">
-                    {step.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-            </div>
+    <div className="min-h-screen bg-slate-50 pb-28 font-plus-jakarta dark:bg-[#050505]">
+      <div className="mx-auto max-w-2xl px-3 pt-4">
+        {/* Header: back + judul (paritas AppBar mobile) */}
+        <div className="mb-3 flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => (selectedResourceId ? setSelectedResourceId("") : router.back())}
+            className="rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
+          >
+            <ArrowLeft size={20} className="dark:text-white" />
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+              {currentResource ? currentResource.name : "Buat Booking"}
+            </h1>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {currentResource
+                ? (currentResource.category || "Pilih paket, jadwal & pelanggan")
+                : "Pilih unit yang mau dibooking"}
+            </p>
           </div>
-        </header>
+        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 items-start p-0 ">
-          {/* LEFT: SELECTION FLOW */}
-          <div className="lg:col-span-8 space-y-5">
-            {/* 01. PILIH UNIT & PAKET */}
-            <Card className="rounded-xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/5 dark:bg-[#0c0c0c] md:p-6">
-              <div className="flex items-center gap-3 mb-5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bookinaja-600)] text-white">
-                  <Box size={16} />
-                </div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Pilih Unit & Layanan
-                </h2>
+        {!selectedResourceId ? (
+          /* ===== STEP 1: PILIH UNIT/RESOURCE (grid + cari + kategori) ===== */
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={resQuery}
+                onChange={(e) => setResQuery(e.target.value)}
+                placeholder="Cari resource / kategori…"
+                className="h-11 rounded-xl border-slate-200 bg-white pl-10 text-sm dark:border-white/10 dark:bg-[#0c0c0c]"
+              />
+            </div>
+
+            {resourceCategories.length > 1 ? (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {resourceCategories.map((cat) => {
+                  const on = (resourceCategories.includes(resCat) ? resCat : "Semua") === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setResCat(cat)}
+                      className={cn(
+                        "shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition",
+                        on
+                          ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
+                          : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300",
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
               </div>
+            ) : null}
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-                {resources.map((r) => (
+            {filteredResources.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#0c0c0c]">
+                {resources.length === 0
+                  ? "Belum ada resource yang bisa dibooking."
+                  : "Tidak ada resource yang cocok."}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {filteredResources.map((r) => (
                   <button
                     key={r.id}
+                    type="button"
                     onClick={() => {
                       setSelectedResourceId(r.id);
                       setSelectedMainId("");
                       setSelectedTime("");
-                      scrollToSection(packageRef);
+                      setSelectedAddons([]);
                     }}
-                    className={cn(
-                      "rounded-lg border p-4 text-left transition-colors",
-                      selectedResourceId === r.id
-                        ? "border-blue-300 bg-blue-50 shadow-sm dark:border-blue-500/40 dark:bg-blue-600/10"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-200 hover:bg-white dark:border-white/5 dark:bg-white/5 dark:text-slate-300",
-                    )}
+                    className="flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-[var(--bookinaja-50)]/40 dark:border-white/10 dark:bg-[#0c0c0c] dark:hover:bg-white/5"
                   >
-                    <p
-                      className={cn(
-                        "truncate text-sm font-semibold",
-                        selectedResourceId === r.id
-                          ? "text-blue-600"
-                          : "text-slate-900 dark:text-slate-200",
-                      )}
-                    >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-600)]/15 dark:text-[var(--bookinaja-300)]">
+                      <Box size={18} />
+                    </span>
+                    <p className="mt-3 line-clamp-2 text-sm font-bold text-slate-900 dark:text-white">
                       {r.name}
                     </p>
-                    <p className="mt-1 text-xs text-slate-400">{r.category}</p>
+                    {r.category ? (
+                      <p className="mt-0.5 truncate text-xs text-slate-400">{r.category}</p>
+                    ) : null}
+                    {(r.items || []).some((i) =>
+                      ["main_option", "main", "console_option"].includes(i.item_type),
+                    ) ? (
+                      <p className="mt-2 text-[11px] font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
+                        {
+                          (r.items || []).filter((i) =>
+                            ["main_option", "main", "console_option"].includes(i.item_type),
+                          ).length
+                        }{" "}
+                        paket
+                      </p>
+                    ) : null}
                   </button>
                 ))}
               </div>
-
-              {currentResource && (
-                <div
-                  ref={packageRef}
-                  className="mt-5 scroll-mt-20 border-t border-slate-100 pt-5 dark:border-white/5"
-                >
-                  <p className="mb-3 text-xs font-semibold text-slate-400">
-                    Paket Tersedia
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {mainServiceOptions.length > 0 ? (
-                      mainServiceOptions.map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            setSelectedMainId(item.id);
-                            if (!isInterday) setSelectedTime("");
-                            scrollToSection(scheduleRef);
-                          }}
-                          className={cn(
-                            "rounded-lg border px-4 py-2.5 text-xs font-medium transition-colors",
-                            selectedMainId === item.id
-                              ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
-                              : "border-slate-200 bg-white text-slate-500 hover:border-blue-200 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:hover:text-white",
-                          )}
-                        >
-                          {item.name} | Rp{item.price.toLocaleString()}
-                        </button>
-                      ))
-                    ) : (
-                      <div className="w-full rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
-                        Belum ada paket utama untuk unit ini. Tambahkan dulu dari pengaturan resource.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </Card>
-
-            {/* 02. JADWAL & DURASI - LEBIH BESAR */}
-            <Card
-              ref={scheduleRef}
-              className={cn(
-                "scroll-mt-20 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all dark:border-white/5 dark:bg-[#0c0c0c] md:p-6",
-                !selectedMainId && "pointer-events-none opacity-60",
-              )}
-            >
-              <div className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bookinaja-600)] text-white shadow-sm">
-                      <Clock size={18} />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white md:text-lg">
-                        Jadwal & Durasi
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Jam operasional: {tenantOpenTime} - {tenantCloseTime}
-                      </p>
-                    </div>
-                </div>
-
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className="h-10 rounded-lg border-slate-200 bg-slate-50 px-4 text-xs font-medium text-slate-900 dark:border-white/5 dark:bg-white/5 dark:text-white"
-                    >
-                      <CalendarIcon size={16} className="text-blue-600" />
-                      {date
-                        ? format(date, "dd MMMM yyyy", { locale: idLocale })
-                        : "Pilih Tanggal"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
-                    align="end"
-                  >
-                    <Calendar
-                      mode="single"
-                      selected={date}
-                      onSelect={(value) =>
-                        setDate(value ? normalizeCalendarDate(value) : value)
-                      }
-                      disabled={(d) =>
-                        bookingMode === "walkin"
-                          ? !isSameDay(normalizeCalendarDate(d), tenantToday)
-                          : normalizeCalendarDate(d) < tenantToday
-                      }
-                      initialFocus
-                      className="w-full [--cell-size:2.55rem]"
-                    />
-                  </PopoverContent>
-                </Popover>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="order-1 lg:col-span-8">
-                  {!isInterday ? (
-                    <div className="space-y-3">
-                      {/* Walk-in: Mulai sekarang + Jam custom (paritas mobile) */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={!startNowSlot}
-                          onClick={() => {
-                            setShowCustomTime(false);
-                            setDate(tenantToday);
-                            handleTimeSelection(startNowSlot);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)]"
-                        >
-                          <Zap className="h-3.5 w-3.5" /> Mulai sekarang
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowCustomTime((v) => !v)}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                            showCustomTime || isCustomTime
-                              ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                              : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300",
-                          )}
-                        >
-                          <Clock className="h-3.5 w-3.5" /> Jam custom
-                        </button>
-                        {isCustomTime ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-600)] px-3 py-1.5 text-xs font-semibold text-white">
-                            Mulai {selectedTime}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedTime("");
-                                setShowCustomTime(false);
-                              }}
-                              className="rounded-full p-0.5 hover:bg-white/20"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </span>
-                        ) : null}
-                      </div>
-                      {showCustomTime ? (
-                        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/5">
-                          <Clock className="h-4 w-4 text-[var(--bookinaja-600)]" />
-                          <Input
-                            type="time"
-                            value={isCustomTime ? selectedTime : ""}
-                            onChange={(e) => {
-                              if (e.target.value) handleTimeSelection(e.target.value);
-                            }}
-                            className="h-9 w-auto rounded-lg text-sm"
-                          />
-                          <span className="text-xs text-slate-400">
-                            Jam mulai bebas (walk-in)
-                          </span>
-                        </div>
-                      ) : null}
-                      <SlotPicker
-                        slots={pickerSlots}
-                        selected={isCustomTime ? null : selectedTime || null}
-                        spanMinutes={
-                          selectedItem
-                            ? (selectedItem.unit_duration || 60) * durationValue
-                            : 0
-                        }
-                        onSelect={(t) => {
-                          setShowCustomTime(false);
-                          handleTimeSelection(t);
-                        }}
-                      />
-                    </div>
-                  ) : (
-                      <div className="flex h-full items-center gap-4 rounded-lg border border-blue-500/10 bg-blue-500/5 p-4 md:gap-5 md:p-6">
-                      <ShieldCheck className="h-9 w-9 shrink-0 text-blue-500" />
-                      <p className="text-sm font-medium leading-relaxed text-blue-700 dark:text-blue-200">
-                        Paket antar hari dimulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant untuk paket {selectedItem?.price_unit}.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  ref={durationRef}
-                  className="order-2 flex flex-col items-center justify-center rounded-lg bg-slate-50 p-4 dark:bg-white/5 lg:col-span-4"
-                >
-                  <span className="mb-4 text-center text-xs font-semibold text-slate-400 dark:text-slate-300">
-                    Jumlah Unit / Sesi
-                  </span>
-                  <div className="flex items-center gap-6">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() =>
-                        setDurationValue((d) => Math.max(1, d - 1))
-                      }
-                      className="h-10 w-10 rounded-lg border-slate-200 bg-white text-slate-900 shadow-sm hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      -
-                    </Button>
-                    <span className="text-5xl font-semibold tabular-nums leading-none text-[var(--bookinaja-600)] md:text-6xl">
-                      {durationValue}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() =>
-                        setDurationValue((d) =>
-                          Math.min(maxAvailableSessions, d + 1),
-                        )
-                      }
-                      className="h-10 w-10 rounded-lg border-slate-200 bg-white text-slate-900 shadow-sm hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      +
-                    </Button>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="mt-4 px-4 py-1 text-[10px] font-semibold dark:bg-white/5 dark:text-slate-300"
-                  >
-                    Slot Maks: {maxAvailableSessions}
-                  </Badge>
-                  {selectedTime &&
-                    (durationCapReason === "busy" ||
-                      (durationCapReason === "close" &&
-                        maxAvailableSessions <= 3)) && (
-                      <p className="mt-2 max-w-[12rem] text-center text-[10px] leading-snug text-slate-400 dark:text-slate-500">
-                        {durationCapReason === "busy"
-                          ? "Dibatasi jadwal yang sudah terisi setelahnya."
-                          : "Sampai jam tutup."}
-                      </p>
-                    )}
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* SISI KANAN: RINGKASAN & KONFIRMASI */}
-          <div
-            ref={summaryRef}
-            className={cn(
-              "scroll-mt-20 space-y-5 transition-all duration-300 lg:sticky lg:top-6 lg:col-span-4",
-              !selectedTime && "pointer-events-none opacity-70",
             )}
-          >
-            <Card className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-white/10 dark:bg-[#0f172a] dark:text-white md:p-6">
-              {/* CUSTOMER INFO */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-white/5">
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
-                    Profil Pelanggan
-                  </p>
-                  <Smartphone
-                    size={16}
-                    className="text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]"
-                  />
-                </div>
-                <div className="space-y-4">
-                  <button
-                    type="button"
-                    onClick={() => setCustomerPickerOpen(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-sm font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)] dark:hover:bg-white/10"
-                  >
-                    <Users className="h-4 w-4" />
-                    Pilih dari daftar pelanggan
-                  </button>
-                  <div className="relative group">
-                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-                    <Input
-                      placeholder="NOMOR WHATSAPP (08...)"
-                      value={custPhone}
-                      onChange={(e) =>
-                        setCustPhone(e.target.value.replace(/\D/g, ""))
-                      }
-                      className="h-11 rounded-lg border-slate-200 bg-slate-50 pl-12 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus-visible:ring-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-600"
-                    />
-                    {isReturning && (
-                      <Badge className="absolute right-3 top-1/2 -translate-y-1/2 border-none bg-[var(--bookinaja-600)] text-[10px] font-semibold text-white">
-                        Member
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="relative group">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-                    <Input
-                      placeholder="NAMA LENGKAP"
-                      value={custName}
-                      onChange={(e) =>
-                        setCustName(e.target.value.toUpperCase())
-                      }
-                      className="h-11 rounded-lg border-slate-200 bg-slate-50 pl-12 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus-visible:ring-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-600"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* FLOW & ADDONS */}
-              <div className="space-y-5 border-t border-slate-100 pt-4 dark:border-white/5">
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
-                    Flow Booking
-                  </p>
-                  <div className="rounded-lg border border-orange-200 bg-orange-50 px-4 py-4 dark:border-orange-500/15 dark:bg-orange-500/10">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[10px] font-semibold text-orange-500 dark:text-orange-200">
-                          Status awal otomatis
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-orange-900 dark:text-white">
-                          {bookingMode === "walkin"
-                            ? "Aktif sekarang, lanjut di POS"
-                            : "Pending, menunggu jadwal & aktivasi"}
-                        </p>
-                      </div>
-                      <Badge
-                        className={cn(
-                          "border-none text-[10px] font-semibold",
-                          bookingMode === "walkin"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-orange-600 text-white",
-                        )}
-                      >
-                        {bookingMode === "walkin" ? "active" : "pending"}
-                      </Badge>
-                    </div>
-                    <p className="mt-3 text-[10px] font-bold leading-relaxed text-orange-700 dark:text-orange-50/85">
-                      {bookingMode === "walkin"
-                        ? "Mode walk-in langsung membuka sesi tanpa DP. Tagihan tetap berjalan, lalu pelunasan dilakukan dari POS atau saat sesi selesai."
-                        : "Mode scheduled dipakai untuk transaksi yang akan datang. Booking masuk sebagai pending dan tetap mengikuti flow konfirmasi serta pembayaran DP."}
-                    </p>
-                  </div>
-                </div>
-
-                {enableAddons ? (
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
-                    Layanan Tambahan
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {addonOptions.map((addon) => {
-                        const active = selectedAddons.includes(addon.id);
-                        return (
-                          <button
-                            key={addon.id}
-                            onClick={() =>
-                              setSelectedAddons((p) =>
-                                active
-                                  ? p.filter((x) => x !== addon.id)
-                                  : [...p, addon.id],
-                              )
-                            }
-                            className={cn(
-                              "rounded-md px-3.5 py-2 text-[10px] font-medium transition-colors",
-                              active
-                                ? "bg-[var(--bookinaja-600)] text-white"
-                                : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-white/5 dark:text-slate-500 dark:hover:text-slate-300",
-                            )}
-                          >
-                            {addon.name}
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-                ) : null}
-              </div>
-
-              <div className="space-y-3">
-                <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
-                  Promo Booking
-                </p>
-                <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+          </div>
+        ) : (
+          /* ===== STEP 2: BUILDER (Customer → Paket → Jadwal → …) ===== */
+          <div className="space-y-5">
+            {/* 01 CUSTOMER */}
+            <div className="space-y-2.5">
+              <StepLabel n="01" title="Customer" />
+              <button
+                type="button"
+                onClick={() => setCustomerPickerOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--bookinaja-50)] px-3 py-3 text-sm font-bold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] dark:bg-white/5 dark:text-[var(--bookinaja-300)] dark:hover:bg-white/10"
+              >
+                <Users className="h-4 w-4" />
+                Pilih dari daftar pelanggan
+              </button>
+              <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-3.5 shadow-sm dark:divide-white/10 dark:border-white/10 dark:bg-[#0c0c0c]">
+                <div className="flex items-center gap-3 py-1">
+                  <Phone className="h-4 w-4 shrink-0 text-slate-400" />
                   <Input
-                    value={promoCode}
-                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                    placeholder="Masukkan voucher"
-                    className="h-10 rounded-lg border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
+                    value={custPhone}
+                    onChange={(e) => setCustPhone(e.target.value.replace(/\D/g, ""))}
+                    placeholder="Nomor WhatsApp"
+                    inputMode="tel"
+                    className="h-11 border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
                   />
-                  <Button type="button" onClick={handlePromoPreview} disabled={isCheckingPromo} className="h-10 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]">
-                    {isCheckingPromo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
-                    Cek Promo
-                  </Button>
+                  {isReturning ? (
+                    <Badge className="shrink-0 border-none bg-[var(--bookinaja-600)] text-[10px] font-semibold text-white">
+                      Member
+                    </Badge>
+                  ) : null}
                 </div>
-                {promoPreview?.valid && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-                    {promoPreview.label || promoCode} aktif | Potongan Rp{Number(promoPreview.discount_amount || 0).toLocaleString()}
+                <div className="flex items-center gap-3 py-1">
+                  <User className="h-4 w-4 shrink-0 text-slate-400" />
+                  <Input
+                    value={custName}
+                    onChange={(e) => setCustName(e.target.value.toUpperCase())}
+                    placeholder="Nama customer"
+                    className="h-11 border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
+                  />
+                </div>
+              </Card>
+              <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-slate-400">
+                <Smartphone className="h-3 w-3" />
+                {isReturning ? "Pelanggan terdaftar." : "Nota & akses booking dikirim ke nomor ini."}
+              </p>
+            </div>
+
+            {/* 02 PAKET */}
+            <div className="space-y-2.5">
+              <StepLabel n="02" title="Paket" />
+              {mainServiceOptions.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {mainServiceOptions.map((item) => (
+                    <Choice
+                      key={item.id}
+                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${item.price_unit}` : ""}`}
+                      active={selectedMainId === item.id}
+                      onClick={() => {
+                        setSelectedMainId(item.id);
+                        if (!["day", "week", "month", "year"].includes(item.price_unit || "")) {
+                          setSelectedTime("");
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
+                  Belum ada paket untuk unit ini. Tambahkan dulu dari pengaturan resource.
+                </div>
+              )}
+            </div>
+
+            {/* 03 JADWAL */}
+            {showSchedule ? (
+              <div className="space-y-3">
+                <StepLabel n="03" title="Jadwal" />
+
+                {/* Strip 14 hari + tombol kalender */}
+                <div className="flex items-stretch gap-2">
+                  <div className="-mx-1 flex flex-1 gap-2 overflow-x-auto px-1">
+                    {Array.from({ length: 14 }).map((_, i) => {
+                      const d = addDays(tenantToday, i);
+                      const on = date ? isSameDay(date, d) : false;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            setDate(d);
+                            if (!isInterday) setSelectedTime("");
+                          }}
+                          className={cn(
+                            "flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl border transition",
+                            on
+                              ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
+                              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0c0c0c] dark:text-slate-300",
+                          )}
+                        >
+                          <span className={cn("text-[10px] font-semibold", on ? "text-white/80" : "text-slate-400")}>
+                            {i === 0 ? "Hari ini" : i === 1 ? "Besok" : format(d, "EEE", { locale: idLocale })}
+                          </span>
+                          <span className="mt-0.5 text-lg font-bold leading-none">{d.getDate()}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
-
-              {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
-              {rewardReady && !promoPreview?.valid && pointsToRedeem === 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">Hadiah Loyalti</p>
-                  {useReward ? (
-                    <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
-                      <span className="font-semibold text-amber-800 dark:text-amber-200">
-                        {calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
-                      </span>
-                      <button type="button" onClick={() => setUseReward(false)} className="text-rose-600 hover:underline dark:text-rose-300">
-                        Lepas
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setUseReward(true)}
-                      className="w-full rounded-lg border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
-                    >
-                      {calculateTotal() > 0 && Math.min(pointsInfo?.reward_value || 0, calculateTotal()) >= calculateTotal()
-                        ? `Tebus hadiah: ${pointsInfo?.reward_label || "Hadiah"} · sesi ini gratis 🎉`
-                        : `Tebus hadiah stempel · potongan Rp${Math.min(pointsInfo?.reward_value || 0, calculateTotal()).toLocaleString("id-ID")}`}
-                    </button>
-                  )}
-                </div>
-              ) : null}
-
-              {/* TUKAR POIN (Fase 1b) — hanya bila pelanggan punya saldo poin & tak pakai promo */}
-              {pointsInfo?.available && !promoPreview?.valid && !useReward ? (
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
-                    Tukar Poin
-                  </p>
-                  {pointsToRedeem > 0 ? (
-                    <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-500/20 dark:bg-emerald-500/10">
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-200">
-                        Tukar {pointsToRedeem} poin · −Rp{pointsDiscount.toLocaleString()}
-                      </span>
+                  <Popover>
+                    <PopoverTrigger asChild>
                       <button
                         type="button"
-                        onClick={() => { setPointsToRedeem(0); setPointsInput(""); }}
-                        className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-300"
+                        className="flex h-16 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[var(--bookinaja-600)] dark:border-white/10 dark:bg-[#0c0c0c]"
                       >
-                        Lepas
+                        <CalendarIcon size={20} />
                       </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid gap-2 md:grid-cols-[1fr_auto]">
-                        <Input
-                          type="number"
-                          min={1}
-                          max={maxRedeemablePoints}
-                          value={pointsInput}
-                          onChange={(e) => setPointsInput(e.target.value)}
-                          placeholder="Jumlah poin"
-                          className="h-10 rounded-lg border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
-                        />
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
-                            if (n > 0) setPointsToRedeem(n);
-                          }}
-                          disabled={!pointsInput || Number(pointsInput) <= 0}
-                          className="h-10 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-                        >
-                          Tukar
-                        </Button>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Saldo {pointsInfo.balance.toLocaleString()} poin · 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString()}
-                        {maxRedeemablePoints > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => { setPointsToRedeem(maxRedeemablePoints); setPointsInput(String(maxRedeemablePoints)); }}
-                            className="ml-2 font-medium text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-300)]"
-                          >
-                            Pakai maks ({maxRedeemablePoints})
-                          </button>
-                        ) : null}
-                      </p>
-                    </>
-                  )}
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
+                      align="end"
+                    >
+                      <Calendar
+                        mode="single"
+                        selected={date}
+                        onSelect={(value) => {
+                          setDate(value ? normalizeCalendarDate(value) : value);
+                          if (!isInterday) setSelectedTime("");
+                        }}
+                        disabled={(d) => normalizeCalendarDate(d) < tenantToday}
+                        initialFocus
+                        className="w-full [--cell-size:2.55rem]"
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
-              ) : null}
+                {fullDateLabel ? (
+                  <p className="px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{fullDateLabel}</p>
+                ) : null}
 
-              {/* TOTAL BILL */}
-              <div className="relative space-y-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-white/5 md:p-5">
-                <div className="relative z-10">
-                  <p className="mb-1 text-[10px] font-semibold text-slate-400 dark:text-slate-400">
-                    Estimasi Tagihan
-                  </p>
-                <p className="text-3xl font-semibold leading-none text-slate-950 dark:text-white md:text-4xl">
-                  Rp{totalAfterPromo().toLocaleString()}
-                </p>
-                {promoPreview?.valid && (
-                  <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-                    Diskon Rp{Number(promoPreview.discount_amount || 0).toLocaleString()}
-                  </p>
-                )}
-                {!promoPreview?.valid && pointsDiscount > 0 && (
-                  <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-                    Tukar poin −Rp{pointsDiscount.toLocaleString()}
-                  </p>
-                )}
-                <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  DP final mengikuti policy tenant dan override resource saat booking disimpan.
-                </p>
-              </div>
-                <div className="relative z-10 flex items-center justify-between gap-4 border-t border-slate-200 pt-4 dark:border-white/5">
-                  <div className="flex flex-col">
-                    <span className="mb-1.5 text-[7px] font-semibold leading-none tracking-[0.2em] text-slate-500 dark:text-slate-500">
-                      Timeline
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
-                      {timelineSummary}
-                    </span>
+                {isInterday ? (
+                  <div className="flex items-center gap-3 rounded-xl bg-[var(--bookinaja-50)] p-3 dark:bg-[var(--bookinaja-600)]/10">
+                    <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
+                    <p className="text-xs font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant — tanpa pilih slot jam.
+                    </p>
                   </div>
-                  <Badge className="border-none bg-orange-600 px-3 py-1 text-[10px] font-semibold">
-                    {bookingMode === "walkin" ? "active / unpaid" : "pending / dp"}
-                  </Badge>
-                </div>
-                <Zap className="absolute right-[-15px] top-[-15px] size-24 -rotate-12 text-slate-900/5 dark:text-white/5" />
-              </div>
-
-              <Button
-                onClick={handleSave}
-                disabled={isSubmitting || !selectedTime || !custName}
-                className="h-12 w-full rounded-lg bg-[var(--bookinaja-600)] text-sm font-semibold text-white transition-colors hover:bg-[var(--bookinaja-700)] md:text-base"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="animate-spin" />
                 ) : (
-                  <>
-                    {bookingMode === "walkin" ? "Buka Sesi Sekarang" : "Simpan Booking"}
-                    <ChevronRight size={22} strokeWidth={4} />
-                  </>
+                  <SlotPicker
+                    slots={pickerSlots}
+                    selected={selectedTime || null}
+                    spanMinutes={selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 0}
+                    onSelect={(t) => handleTimeSelection(t)}
+                  />
                 )}
-              </Button>
-            </Card>
+
+                {/* Jumlah unit / sesi (stepper) */}
+                {scheduleReady ? (
+                  <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-400">Jumlah {selectedItem?.price_unit || "sesi"}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Maks {maxAvailableSessions}
+                        {durationCapReason === "busy"
+                          ? " · dibatasi jadwal terisi"
+                          : durationCapReason === "close"
+                            ? " · sampai jam tutup"
+                            : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setDurationValue((d) => Math.max(1, d - 1))}
+                        className="h-9 w-9 rounded-lg"
+                      >
+                        −
+                      </Button>
+                      <span className="w-8 text-center text-2xl font-bold tabular-nums text-[var(--bookinaja-600)]">
+                        {durationValue}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setDurationValue((d) => Math.min(maxAvailableSessions, d + 1))}
+                        className="h-9 w-9 rounded-lg"
+                      >
+                        +
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* ADD-ON / PROMO / LOYALTI / RINGKASAN — setelah jadwal siap */}
+            {showSchedule && scheduleReady ? (
+              <>
+                {enableAddons && addonOptions.length > 0 ? (
+                  <div className="space-y-2.5">
+                    <StepLabel n="04" title="Add-on" />
+                    <div className="flex flex-wrap gap-2">
+                      {addonOptions.map((addon) => (
+                        <Choice
+                          key={addon.id}
+                          label={`${addon.name} · Rp${(addon.price || 0).toLocaleString("id-ID")}`}
+                          active={selectedAddons.includes(addon.id)}
+                          onClick={() =>
+                            setSelectedAddons((p) =>
+                              p.includes(addon.id) ? p.filter((x) => x !== addon.id) : [...p, addon.id],
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* PROMO */}
+                <div className="space-y-2">
+                  <p className="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Promo (opsional)</p>
+                  <div className="flex gap-2">
+                    <Input
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      placeholder="Kode voucher"
+                      className="h-11 flex-1 rounded-xl border-slate-200 bg-white dark:border-white/10 dark:bg-[#0c0c0c]"
+                    />
+                    <Button
+                      type="button"
+                      onClick={handlePromoPreview}
+                      disabled={isCheckingPromo}
+                      className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-white hover:bg-[var(--bookinaja-700)]"
+                    >
+                      {isCheckingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : "Cek"}
+                    </Button>
+                  </div>
+                  {promoPreview?.valid ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                      {promoPreview.label || promoCode} aktif · −Rp{Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* HADIAH LOYALTI (XOR promo/poin) */}
+                {rewardReady && !promoPreview?.valid && pointsToRedeem === 0 ? (
+                  <div className="space-y-2">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Hadiah loyalti</p>
+                    {useReward ? (
+                      <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                        <span className="font-semibold text-amber-800 dark:text-amber-200">
+                          {calculateTotal() > 0 && rewardDiscount >= calculateTotal() ? "Sesi ini gratis 🎉" : "Hadiah stempel"} · −Rp{rewardDiscount.toLocaleString("id-ID")}
+                        </span>
+                        <button type="button" onClick={() => setUseReward(false)} className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-300">
+                          Lepas
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setUseReward(true)}
+                        className="w-full rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                      >
+                        {calculateTotal() > 0 && Math.min(pointsInfo?.reward_value || 0, calculateTotal()) >= calculateTotal()
+                          ? `Tebus hadiah: ${pointsInfo?.reward_label || "Hadiah"} · sesi ini gratis 🎉`
+                          : `Tebus hadiah stempel · potongan Rp${Math.min(pointsInfo?.reward_value || 0, calculateTotal()).toLocaleString("id-ID")}`}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+
+                {/* TUKAR POIN */}
+                {pointsInfo?.available && !promoPreview?.valid && !useReward ? (
+                  <div className="space-y-2">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Tukar poin (opsional)</p>
+                    {pointsToRedeem > 0 ? (
+                      <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-200">
+                          Tukar {pointsToRedeem} poin · −Rp{pointsDiscount.toLocaleString("id-ID")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => { setPointsToRedeem(0); setPointsInput(""); }}
+                          className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-300"
+                        >
+                          Lepas
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            min={1}
+                            max={maxRedeemablePoints}
+                            value={pointsInput}
+                            onChange={(e) => setPointsInput(e.target.value)}
+                            placeholder="Jumlah poin"
+                            className="h-11 flex-1 rounded-xl border-slate-200 bg-white dark:border-white/10 dark:bg-[#0c0c0c]"
+                          />
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
+                              if (n > 0) setPointsToRedeem(n);
+                            }}
+                            disabled={!pointsInput || Number(pointsInput) <= 0}
+                            className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-white hover:bg-[var(--bookinaja-700)]"
+                          >
+                            Tukar
+                          </Button>
+                        </div>
+                        <p className="px-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          Saldo {pointsInfo.balance.toLocaleString("id-ID")} poin · 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString("id-ID")}
+                          {maxRedeemablePoints > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => { setPointsToRedeem(maxRedeemablePoints); setPointsInput(String(maxRedeemablePoints)); }}
+                              className="ml-2 font-semibold text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-300)]"
+                            >
+                              Pakai maks ({maxRedeemablePoints})
+                            </button>
+                          ) : null}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                ) : null}
+
+                {/* RINGKASAN */}
+                <div className="space-y-2.5">
+                  <StepLabel n="05" title="Ringkasan" />
+                  <Card className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
+                    <SumRow label="Customer" value={custName || "Belum diisi"} sub={custPhone || undefined} muted={!custName} />
+                    {currentResource ? (
+                      <SumRow label="Resource" value={currentResource.name} sub={currentResource.category || undefined} />
+                    ) : null}
+                    {selectedItem ? (
+                      <SumRow
+                        label="Paket"
+                        value={selectedItem.name}
+                        trailing={`Rp${selectedItem.price.toLocaleString("id-ID")}${selectedItem.price_unit ? `/${selectedItem.price_unit}` : ""}`}
+                      />
+                    ) : null}
+                    <SumRow label="Jadwal" value={timelineSummary} sub={fullDateLabel || undefined} />
+
+                    <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+
+                    {selectedItem ? (
+                      <LineItem
+                        label={selectedItem.name}
+                        sub={`${durationValue} ${selectedItem.price_unit || "sesi"} × Rp${selectedItem.price.toLocaleString("id-ID")}`}
+                        value={`Rp${(selectedItem.price * durationValue).toLocaleString("id-ID")}`}
+                      />
+                    ) : null}
+                    {(currentResource?.items || [])
+                      .filter((i) => selectedAddons.includes(i.id))
+                      .map((a) => (
+                        <LineItem key={a.id} label={a.name} value={`Rp${(a.price || 0).toLocaleString("id-ID")}`} />
+                      ))}
+                    {promoPreview?.valid ? (
+                      <LineItem
+                        label={`Promo ${promoPreview.label || promoCode}`}
+                        value={`− Rp${Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}`}
+                        green
+                      />
+                    ) : null}
+                    {!promoPreview?.valid && pointsDiscount > 0 ? (
+                      <LineItem label={`Tukar ${pointsToRedeem} poin`} value={`− Rp${pointsDiscount.toLocaleString("id-ID")}`} green />
+                    ) : null}
+                    {!promoPreview?.valid && rewardDiscount > 0 ? (
+                      <LineItem label="Hadiah loyalti" value={`− Rp${rewardDiscount.toLocaleString("id-ID")}`} green />
+                    ) : null}
+
+                    <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-white">Total</span>
+                      <span className="text-xl font-extrabold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
+                        Rp{totalAfterPromo().toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-400">
+                      DP final mengikuti policy tenant & override resource saat booking disimpan.
+                    </p>
+                  </Card>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom bar submit (hanya di builder) */}
+      {selectedResourceId ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur dark:border-white/10 dark:bg-[#0a0a0a]/95">
+          <div className="mx-auto flex max-w-2xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Total</p>
+              <p className="truncate text-lg font-extrabold text-slate-900 dark:text-white">
+                Rp{totalAfterPromo().toLocaleString("id-ID")}
+              </p>
+            </div>
+            <Button
+              onClick={handleSave}
+              disabled={isSubmitting || !canSubmit}
+              className="h-12 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-sm font-bold text-white hover:bg-[var(--bookinaja-700)]"
+            >
+              {isSubmitting ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <>
+                  Simpan Booking
+                  <ChevronRight size={20} strokeWidth={3} />
+                </>
+              )}
+            </Button>
           </div>
         </div>
-      </div>
+      ) : null}
 
       <CustomerPickerDialog
         open={customerPickerOpen}
@@ -1283,6 +1173,67 @@ export default function NewManualBookingPage() {
           setIsReturning(true);
         }}
       />
+    </div>
+  );
+}
+
+// Judul step bernomor (01/02/03…) — paritas _stepLabel mobile.
+function StepLabel({ n, title }: { n: string; title: string }) {
+  return (
+    <div className="flex items-center gap-2 px-1">
+      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--bookinaja-600)] text-[10px] font-extrabold text-white">
+        {n}
+      </span>
+      <span className="text-sm font-extrabold text-slate-900 dark:text-white">{title}</span>
+    </div>
+  );
+}
+
+// Chip pilihan (paket / add-on) — paritas _choice mobile.
+function Choice({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
+        active
+          ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
+          : "border-slate-200 bg-white text-slate-600 hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-white/5 dark:text-slate-300",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+// Baris ringkasan identitas/jadwal (label kiri, nilai kanan + sub).
+function SumRow({ label, value, sub, trailing, muted }: { label: string; value: string; sub?: string; trailing?: string; muted?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <span className="shrink-0 text-xs font-medium text-slate-400">{label}</span>
+      <div className="min-w-0 text-right">
+        <p className={cn("truncate text-sm font-semibold", muted ? "text-slate-400" : "text-slate-900 dark:text-white")}>
+          {value}
+        </p>
+        {trailing ? <p className="text-[11px] font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">{trailing}</p> : null}
+        {sub ? <p className="truncate text-[11px] text-slate-400">{sub}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+// Baris rincian harga.
+function LineItem({ label, sub, value, green }: { label: string; sub?: string; value: string; green?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate text-sm text-slate-600 dark:text-slate-300">{label}</p>
+        {sub ? <p className="truncate text-[11px] text-slate-400">{sub}</p> : null}
+      </div>
+      <span className={cn("shrink-0 text-sm font-semibold", green ? "text-emerald-600 dark:text-emerald-300" : "text-slate-900 dark:text-white")}>
+        {value}
+      </span>
     </div>
   );
 }
