@@ -43,7 +43,7 @@ import {
 import api from "@/lib/api";
 import { PaymentPanel } from "@/components/customer/customer-payment-panel";
 import { cn } from "@/lib/utils";
-import { format, differenceInSeconds, parseISO } from "date-fns";
+import { format, differenceInSeconds, differenceInMinutes, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { setCookie } from "cookies-next";
 import { toast } from "sonner";
@@ -983,6 +983,30 @@ export default function CustomerBookingDetail() {
           <div className="mt-4 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
             {paymentGuidance}
           </div>
+
+          {/* Batas bayar (hold) — paritas mobile: slot dilepas otomatis bila lewat.
+              Beda dari countdown "Mulai dalam" (menuju jam sesi), ini batas BAYAR. */}
+          {String(booking?.status) === "pending" &&
+          !hasPaidDp &&
+          !booking?.deposit_override_active &&
+          booking?.hold_until &&
+          parseISO(booking.hold_until) > now &&
+          paymentStatus !== "awaiting_verification" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
+              <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                  Slot dikunci sementara
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                  Selesaikan pembayaran sebelum{" "}
+                  {format(parseISO(booking.hold_until), "HH:mm")} (±
+                  {Math.max(0, differenceInMinutes(parseISO(booking.hold_until), now))} menit
+                  lagi), atau slot dilepas otomatis untuk orang lain.
+                </p>
+              </div>
+            </div>
+          ) : null}
 
           {/* Hanya relevan setelah pembayaran awal dilakukan (sisa = perpanjangan
               durasi). Saat masih menunggu bayar pertama (paidAmount 0), warning ini
