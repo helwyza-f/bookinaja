@@ -232,17 +232,33 @@ class _DetailView extends StatelessWidget {
     final d = c.detail;
     if (d == null || !auth.can(Perm.receiptsSend)) return null;
     final canSend = d.canSendReceipt;
-    final printBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 28)),
+    // Cetak = sekunder outline aksen (rapi, tegas); Kirim WhatsApp = primer
+    // solid hijau (aksi kirim ke customer menonjol). Ganti gaya soft-tint lama
+    // yang tampak pudar.
+    final printBtn = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BK.accent,
+        backgroundColor: BK.card,
+        side: const BorderSide(color: BK.accent, width: 1.3),
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
       label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
     );
     final waBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.liveSoft, foregroundColor: BK.live, elevation: 0, minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(
+        backgroundColor: BK.live,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
       onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
-      icon: const Icon(Icons.chat_rounded, size: 18),
-      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: BK.live)),
+      icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
+      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
     );
     return SafeArea(
       top: false,

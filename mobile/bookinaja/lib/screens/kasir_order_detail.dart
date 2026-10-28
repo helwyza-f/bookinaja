@@ -183,13 +183,14 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             children: [
               // Tombol tunggal: ukur selebar konten & taruh di tengah (bukan
               // full-width yg bikin label tampak mepet kanan di portrait).
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accentSoft,
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
                   foregroundColor: BK.accent,
-                  elevation: 0,
+                  backgroundColor: BK.card,
+                  side: const BorderSide(color: BK.accent, width: 1.3),
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 28),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                 ),
                 onPressed: _acting ? null : () => _reprint(order),
                 icon: const Icon(Icons.print_outlined, size: 18),
