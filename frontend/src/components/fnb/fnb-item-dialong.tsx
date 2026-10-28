@@ -19,6 +19,7 @@ import {
   Boxes,
   ScrollText,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { RecipeEditorDialog } from "@/components/inventory/recipe-editor-dialog";
@@ -32,6 +33,8 @@ interface FnbItemDialogProps {
   onOpenChange: (open: boolean) => void;
   editingItem: FnbItem | null;
   onSuccess: () => void;
+  // Hapus item (mode edit) — konfirmasi ditangani di dialog, mirror mobile.
+  onDelete?: (id: string) => void | Promise<void>;
   // Istilah adaptif ke jenis bisnis (lihat catalogLabels). F&B → kategori
   // Makanan/Minuman/Snack; non-F&B → kategori bebas + kata "produk".
   isFnb?: boolean;
@@ -100,6 +103,7 @@ export function FnbItemDialog({
   onOpenChange,
   editingItem,
   onSuccess,
+  onDelete,
   isFnb = true,
   noun = "menu",
   addLabel = "Tambah menu",
@@ -194,6 +198,18 @@ export function FnbItemDialog({
     setCategory(n);
     setNewCat("");
     setNewCatOpen(false);
+  };
+
+  const handleDeleteClick = async () => {
+    if (!editingItem || !onDelete) return;
+    if (
+      !window.confirm(
+        `Hapus "${editingItem.name}" dari ${noun} secara permanen?`,
+      )
+    )
+      return;
+    await onDelete(editingItem.id);
+    onOpenChange(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -530,11 +546,23 @@ export function FnbItemDialog({
                 ) : null}
               </div>
 
-              <div className="sticky bottom-0 -mx-4 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+              <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+                {editingItem && onDelete ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleDeleteClick()}
+                    disabled={isSubmitting}
+                    className="h-12 shrink-0 rounded-xl border-rose-200 px-4 text-rose-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                    aria-label="Hapus item"
+                  >
+                    <Trash2 size={18} />
+                  </Button>
+                ) : null}
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="h-12 w-full gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98]"
+                  className="h-12 w-full flex-1 gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98]"
                 >
                   {isSubmitting ? (
                     <Loader2 className="animate-spin" />
