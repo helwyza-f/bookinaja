@@ -11,9 +11,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronRight, ImagePlus, PackageCheck, Plus, Boxes } from "lucide-react";
+import {
+  ChevronRight,
+  ImagePlus,
+  PackageCheck,
+  Plus,
+  Boxes,
+  ScrollText,
+  CheckCircle2,
+} from "lucide-react";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
+import { RecipeEditorDialog } from "@/components/inventory/recipe-editor-dialog";
 import api from "@/lib/api";
+import { deleteRecipe } from "@/lib/inventory";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +57,11 @@ export type FnbItem = {
   unit?: string;
   low_stock_threshold?: number | null;
   stock_qty?: number;
+  // Overlay resep/BOM (Fase 2). has_recipe=true → menu olahan; stok dihitung
+  // dari bahan baku (recipe_portions = "cukup N porsi"), item tak melacak
+  // stok sendiri.
+  has_recipe?: boolean;
+  recipe_portions?: number;
 };
 
 // Kategori F&B kanonik (label Indonesia) — SAMA dgn mobile (fnb_category.dart)
@@ -106,6 +121,11 @@ export function FnbItemDialog({
   const [trackStock, setTrackStock] = useState(false);
   const [unit, setUnit] = useState("pcs");
   const [lowStock, setLowStock] = useState("");
+  // Tipe stok: satuan (false) vs berbasis resep/BOM (true). hadRecipe = status
+  // resep saat form dibuka (untuk cleanup saat item keluar dari mode resep).
+  const [recipeMode, setRecipeMode] = useState(false);
+  const [hadRecipe, setHadRecipe] = useState(false);
+  const [recipeOpen, setRecipeOpen] = useState(false);
 
   // Sync data saat mode EDIT / reset saat buka baru.
   useEffect(() => {
@@ -115,7 +135,14 @@ export function FnbItemDialog({
       setPrice(String(editingItem.price || "").replace(/\D/g, ""));
       setCategory(normalizeCategory(editingItem.category) || defaultCategory);
       setImageUrl(editingItem.image_url || "");
-      setTrackStock(Boolean(editingItem.track_stock));
+      {
+        const hasRecipe = Boolean(editingItem.has_recipe);
+        setHadRecipe(hasRecipe);
+        setRecipeMode(hasRecipe);
+        // Item berbasis resep tidak melacak stok satuan sendiri — tapi toggle
+        // "Lacak stok" tetap menyala agar pemilih tipe terlihat (mirror mobile).
+        setTrackStock(Boolean(editingItem.track_stock) || hasRecipe);
+      }
       setUnit(editingItem.unit || "pcs");
       setLowStock(
         editingItem.low_stock_threshold != null
@@ -131,7 +158,10 @@ export function FnbItemDialog({
       setTrackStock(false);
       setUnit("pcs");
       setLowStock("");
+      setRecipeMode(false);
+      setHadRecipe(false);
     }
+    setRecipeOpen(false);
     setAdhocCategories([]);
     setNewCatOpen(false);
     setNewCat("");
@@ -171,6 +201,9 @@ export function FnbItemDialog({
     if (!name.trim() || !price) return toast.error(`Nama ${noun} dan harga wajib diisi`);
 
     setIsSubmitting(true);
+    // Tipe berbasis resep → item tak melacak stok satuan sendiri (dikontrol
+    // resep). Mirror mobile fnb_menu_screen.
+    const simpleTrack = inventoryEnabled && trackStock && !recipeMode;
     const payload: Record<string, unknown> = {
       name: name.toUpperCase(),
       description,
@@ -182,13 +215,22 @@ export function FnbItemDialog({
     // Stok hanya dikirim bila modul Inventory aktif (hindari menol-kan kolom
     // untuk tenant tanpa fitur). stock_qty/cost diisi lewat "Terima stok".
     if (inventoryEnabled) {
-      payload.track_stock = trackStock;
+      payload.track_stock = simpleTrack;
       payload.unit = unit.trim() || "pcs";
       payload.low_stock_threshold =
-        trackStock && lowStock ? Number(lowStock.replace(",", ".")) : null;
+        simpleTrack && lowStock ? Number(lowStock.replace(",", ".")) : null;
     }
 
     try {
+      // Item keluar dari mode resep (dimatikan / pindah ke stok satuan) →
+      // buang resepnya (best-effort). Mirror cleanup mobile.
+      if (editingItem && hadRecipe && !(inventoryEnabled && trackStock && recipeMode)) {
+        try {
+          await deleteRecipe(editingItem.id);
+        } catch {
+          /* abaikan bila resep sudah tak ada */
+        }
+      }
       if (editingItem) {
         await api.put(`/fnb/${editingItem.id}`, payload);
         toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} berhasil diperbarui`);
@@ -206,6 +248,7 @@ export function FnbItemDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="left-0 top-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 bg-white p-0 shadow-2xl dark:bg-slate-950 sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[92dvh] sm:w-[calc(100vw-1rem)] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-slate-200 dark:sm:border-white/10 md:overflow-hidden">
         <DialogHeader className="shrink-0 border-b border-slate-100 bg-white px-4 py-4 pr-14 text-left dark:border-white/10 dark:bg-slate-950 sm:px-5">
@@ -396,37 +439,91 @@ export function FnbItemDialog({
                       </button>
                     </div>
                     {trackStock ? (
-                      <div className="mt-3 space-y-2">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1.5">
-                            <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                              Satuan
-                            </Label>
-                            <Input
-                              value={unit}
-                              onChange={(e) => setUnit(e.target.value)}
-                              placeholder="pcs / porsi / botol"
-                              className="h-10 rounded-lg border-slate-200 bg-slate-50 px-3 text-sm dark:border-white/10 dark:bg-slate-900"
+                      <div className="mt-3 space-y-3">
+                        {/* Pemilih tipe stok — satuan vs berbasis resep (mirror mobile). */}
+                        <div>
+                          <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            Tipe stok
+                          </Label>
+                          <div className="mt-2 grid grid-cols-2 gap-2.5">
+                            <StockTypeCard
+                              selected={!recipeMode}
+                              icon={<Boxes className="h-4 w-4" />}
+                              title="Stok satuan"
+                              subtitle="Barang jadi (botol, snack)"
+                              onClick={() => setRecipeMode(false)}
                             />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                              Stok menipis di
-                            </Label>
-                            <Input
-                              inputMode="numeric"
-                              value={lowStock}
-                              onChange={(e) => setLowStock(e.target.value.replace(/[^0-9.,]/g, ""))}
-                              placeholder="mis. 5"
-                              className="h-10 rounded-lg border-slate-200 bg-slate-50 px-3 text-sm tabular-nums dark:border-white/10 dark:bg-slate-900"
+                            <StockTypeCard
+                              selected={recipeMode}
+                              icon={<ScrollText className="h-4 w-4" />}
+                              title="Berbasis resep"
+                              subtitle="Menu olahan (kopi, dll)"
+                              onClick={() => setRecipeMode(true)}
                             />
                           </div>
                         </div>
-                        <p className="text-[11px] leading-4 text-slate-400">
-                          {editingItem?.track_stock
-                            ? `Stok saat ini: ${editingItem.stock_qty ?? 0} ${unit.trim() || "pcs"} · isi/ubah stok & harga beli lewat "Terima stok" di modul Stok.`
-                            : 'Stok awal & harga beli diisi lewat "Terima stok" di modul Stok setelah item disimpan.'}
-                        </p>
+
+                        {!recipeMode ? (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1.5">
+                                <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                  Satuan
+                                </Label>
+                                <Input
+                                  value={unit}
+                                  onChange={(e) => setUnit(e.target.value)}
+                                  placeholder="pcs / porsi / botol"
+                                  className="h-10 rounded-lg border-slate-200 bg-slate-50 px-3 text-sm dark:border-white/10 dark:bg-slate-900"
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                  Stok menipis di
+                                </Label>
+                                <Input
+                                  inputMode="numeric"
+                                  value={lowStock}
+                                  onChange={(e) => setLowStock(e.target.value.replace(/[^0-9.,]/g, ""))}
+                                  placeholder="mis. 5"
+                                  className="h-10 rounded-lg border-slate-200 bg-slate-50 px-3 text-sm tabular-nums dark:border-white/10 dark:bg-slate-900"
+                                />
+                              </div>
+                            </div>
+                            <p className="text-[11px] leading-4 text-slate-400">
+                              {editingItem?.track_stock
+                                ? `Stok saat ini: ${editingItem.stock_qty ?? 0} ${unit.trim() || "pcs"} · isi/ubah stok & harga beli lewat "Terima stok" di modul Stok.`
+                                : 'Stok awal & harga beli diisi lewat "Terima stok" di modul Stok setelah item disimpan.'}
+                            </p>
+                          </div>
+                        ) : editingItem ? (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-slate-900/50">
+                            <p className="text-[11px] leading-4 text-slate-400">
+                              {hadRecipe
+                                ? editingItem.recipe_portions != null &&
+                                  editingItem.recipe_portions >= 0
+                                  ? `Cukup untuk ${Math.floor(editingItem.recipe_portions)} porsi (dari stok bahan).`
+                                  : "Menu olahan — stok dihitung dari bahan baku."
+                                : "Belum ada resep. Tambahkan bahan baku & takarannya."}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setRecipeOpen(true)}
+                              className="mt-2.5 flex w-full items-center justify-between text-left text-sm font-semibold text-blue-600 dark:text-blue-300"
+                            >
+                              <span>
+                                {hadRecipe
+                                  ? "Kelola resep bahan baku"
+                                  : "Atur resep bahan baku"}
+                              </span>
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-[11px] leading-4 text-slate-400 dark:border-white/10 dark:bg-slate-900/50">
+                            Simpan item dulu, lalu atur bahan bakunya di sini.
+                          </p>
+                        )}
                       </div>
                     ) : null}
                   </div>
@@ -454,6 +551,61 @@ export function FnbItemDialog({
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* Editor resep/BOM — hanya untuk item tersimpan dalam mode "Berbasis resep". */}
+    {recipeOpen && editingItem ? (
+      <RecipeEditorDialog
+        itemId={editingItem.id}
+        itemName={editingItem.name}
+        itemPrice={editingItem.price}
+        onClose={() => setRecipeOpen(false)}
+        onSaved={() => {
+          setHadRecipe(true);
+          setRecipeOpen(false);
+          onSuccess();
+        }}
+      />
+    ) : null}
+    </>
+  );
+}
+
+// Kartu pilihan tipe stok (satuan vs resep) — mirror _typeCard mobile.
+function StockTypeCard({
+  selected,
+  icon,
+  title,
+  subtitle,
+  onClick,
+}: {
+  selected: boolean;
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex flex-col items-start rounded-xl border p-3 text-left transition",
+        selected
+          ? "border-blue-600 bg-blue-600/[0.06] dark:bg-blue-500/10"
+          : "border-slate-200 bg-slate-50 hover:border-blue-300 dark:border-white/10 dark:bg-slate-900",
+      )}
+    >
+      <div className="flex w-full items-center justify-between">
+        <span className={cn(selected ? "text-blue-600 dark:text-blue-300" : "text-slate-400")}>
+          {icon}
+        </span>
+        {selected ? (
+          <CheckCircle2 className="h-4 w-4 text-blue-600 dark:text-blue-300" />
+        ) : null}
+      </div>
+      <div className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">{title}</div>
+      <div className="text-[11px] leading-4 text-slate-400">{subtitle}</div>
+    </button>
   );
 }
 
