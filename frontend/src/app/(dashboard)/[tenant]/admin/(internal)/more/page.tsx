@@ -43,7 +43,11 @@ import {
   type TrialInfo,
 } from "@/components/dashboard/admin-session-context";
 import { getAdminRouteGate, isOwner } from "@/lib/admin-access";
-import { catalogLabels } from "@/lib/category-taxonomy";
+import {
+  catalogLabels,
+  selfOrderBoardLabel,
+  selfOrderSpotCap,
+} from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 
 type Section =
@@ -79,7 +83,7 @@ const SECTION_ORDER: { key: Section; title: string }[] = [
 // Daftar tile berurutan PERSIS more_hub mobile (label & subjudul mobile).
 // Tile khusus web (Scan Loyalti, Refer & Earn, Page Builder, dll) ditaruh di
 // seksi yang paling pas, setelah tile mobile.
-function buildTiles(catalogTitle: string): TileDef[] {
+function buildTiles(catalogTitle: string, selfOrderLabel: string): TileDef[] {
   return [
     // ── KELOLA ──
     { section: "manage", href: "/admin/customers", label: "Customer", hint: "Profil & histori pelanggan", icon: Users },
@@ -89,7 +93,7 @@ function buildTiles(catalogTitle: string): TileDef[] {
     { section: "manage", href: "/admin/loyalty/scan", label: "Scan Loyalti", hint: "Tambah stempel / tebus hadiah pelanggan", icon: QrCode },
 
     // ── OPERASIONAL ──
-    { section: "operational", href: "/admin/settings/meja", label: "Meja & QR", hint: "QR self-order", icon: QrCode, mode: "pos", requiresSelfOrder: true },
+    { section: "operational", href: "/admin/settings/meja", label: selfOrderLabel, hint: "QR self-order", icon: QrCode, mode: "pos", requiresSelfOrder: true },
     { section: "operational", href: "/admin/settings/terima-pesanan", label: "Halaman & pesanan online", hint: "Halaman publik, menu, & terima pesanan", icon: RadioTower, mode: "pos" },
 
     // ── PERTUMBUHAN ──
@@ -138,8 +142,11 @@ export default function AdminMoreHubPage() {
   const isBooking = appMode === "booking_only" || appMode === "booking_pos";
   const isPos = appMode === "pos_only" || appMode === "booking_pos";
   const catalogTitle = catalogLabels(tenantCategory).title;
+  // Label self-order adaptif ke jenis bisnis (mirror more_hub mobile:
+  // "$spotCap / $boardLabel", mis. "Titik / Pesan Mandiri" / "Meja / Pesan di Meja").
+  const selfOrderLabel = `${selfOrderSpotCap(tenantCategory)} / ${selfOrderBoardLabel(tenantCategory)}`;
 
-  const resolved: ResolvedTile[] = buildTiles(catalogTitle)
+  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel)
     .filter((tile) => {
       if (tile.mode === "booking" && !isBooking) return false;
       if (tile.mode === "pos" && !isPos) return false;
