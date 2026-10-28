@@ -26,7 +26,6 @@ import {
   Trophy,
   Briefcase,
   ChevronRight,
-  Store,
   Tag,
   PlusCircle,
   Info,
@@ -290,8 +289,9 @@ export default function ResourcesPage() {
                 className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-[var(--bookinaja-200)] dark:border-slate-800 dark:bg-slate-950"
               >
                 <div className="flex items-center gap-3">
-                  {/* Thumbnail */}
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-900">
+                  {/* Thumbnail — gambar bila ada, selain itu placeholder
+                      gradient tint aksen + ikon kategori (biar tak polos). */}
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-100 dark:border-white/10">
                     {item.image_url ? (
                       <img
                         src={item.image_url}
@@ -299,8 +299,8 @@ export default function ResourcesPage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-slate-400">
-                        <Store size={20} />
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--bookinaja-100)] to-[var(--bookinaja-50)] text-[var(--bookinaja-500)] dark:from-[rgba(74,141,255,0.22)] dark:to-[rgba(74,141,255,0.06)] dark:text-[var(--bookinaja-200)]">
+                        {labels.icon}
                       </div>
                     )}
                   </div>
