@@ -9,6 +9,7 @@ import {
   History,
   PackagePlus,
   Pencil,
+  PowerOff,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -481,10 +482,15 @@ export default function InventoryPage() {
       {showSettings && settings && (
         <SettingsDialog
           settings={settings}
+          canSettings={canSettings}
           onClose={() => setShowSettings(false)}
           onSaved={(s) => {
             setSettings(s);
             setShowSettings(false);
+          }}
+          onDisable={() => {
+            setShowSettings(false);
+            void toggleEnabled(false);
           }}
         />
       )}
@@ -992,16 +998,21 @@ function MovementsDialog({ item, onClose }: { item: InventoryItem; onClose: () =
 
 function SettingsDialog({
   settings,
+  canSettings,
   onClose,
   onSaved,
+  onDisable,
 }: {
   settings: InventorySettings;
+  canSettings: boolean;
   onClose: () => void;
   onSaved: (s: InventorySettings) => void;
+  onDisable: () => void;
 }) {
   const [allowNegative, setAllowNegative] = useState(settings.inventory_allow_negative);
   const [autoOut, setAutoOut] = useState(settings.inventory_auto_out_of_stock);
   const [saving, setSaving] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
 
   async function submit() {
     setSaving(true);
@@ -1044,6 +1055,61 @@ function SettingsDialog({
             </div>
             <Switch checked={autoOut} onCheckedChange={setAutoOut} />
           </div>
+
+          {canSettings && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
+              {!confirmOff ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="pr-1">
+                    <div className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                      Matikan Stok & Inventory
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Menu & badge stok disembunyikan; penjualan berhenti memotong stok otomatis.
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 border-rose-300 text-rose-600 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                    onClick={() => setConfirmOff(true)}
+                    disabled={saving}
+                  >
+                    <PowerOff className="mr-1.5 h-4 w-4" /> Matikan
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                    Matikan Stok & Inventory?
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Menu stok & badge stok akan disembunyikan, dan penjualan berhenti memotong
+                    stok/bahan otomatis. Data stok, resep, dan bahan baku tetap tersimpan — aktif
+                    lagi begitu dinyalakan.
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmOff(false)}
+                      disabled={saving}
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="bg-rose-600 text-white hover:bg-rose-700"
+                      onClick={onDisable}
+                      disabled={saving}
+                    >
+                      Ya, matikan
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>
