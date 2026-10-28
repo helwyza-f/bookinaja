@@ -8,7 +8,10 @@ import {
   CalendarX,
   ChevronRight,
   Download,
+  FileSpreadsheet,
+  FileText,
   Receipt,
+  Table as TableIcon,
   ShoppingCart,
   Trash2,
   Users,
@@ -20,7 +23,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import {
+  exportReportCsv,
+  exportReportPdf,
+  exportReportXlsx,
+  type ReportExportMeta,
+} from "@/lib/report-export";
 
 export type ReportKind =
   | "revenue"
@@ -145,27 +160,15 @@ const formatDateTime = (value?: string) => {
   });
 };
 
-function exportCsv(filename: string, rows: Record<string, unknown>[], columns: string[]) {
-  if (rows.length === 0) {
-    toast.info("Belum ada data untuk diexport");
-    return;
-  }
-  const headers = columns;
-  const csv = [
-    headers.join(","),
-    ...rows.map((row) =>
-      headers
-        .map((header) => `"${String(row[header] ?? "").replaceAll('"', '""')}"`)
-        .join(","),
-    ),
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+// Meta export dari config laporan (judul, nama file, kolom + format).
+function exportMeta(config: ReportConfig): ReportExportMeta {
+  return {
+    title: config.title,
+    filenameBase: config.filename,
+    columns: config.columns,
+    moneyColumns: config.moneyColumns,
+    dateColumns: config.dateColumns,
+  };
 }
 
 export function ReportDetailClient({ kind }: { kind: ReportKind }) {
@@ -221,6 +224,22 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
     setFilters((current) => ({ ...current, page: 1, ...patch }));
   };
 
+  // Unduh laporan — CSV/Excel/PDF pakai baris termuat saat ini.
+  const handleExport = (format: "csv" | "xlsx" | "pdf") => {
+    if (rows.length === 0) {
+      toast.info("Belum ada data untuk diexport");
+      return;
+    }
+    const meta = exportMeta(config);
+    try {
+      if (format === "csv") exportReportCsv(rows, meta);
+      else if (format === "xlsx") exportReportXlsx(rows, meta);
+      else exportReportPdf(rows, meta);
+    } catch {
+      toast.error("Gagal mengekspor laporan");
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
       <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
@@ -237,13 +256,28 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             <h1 className="text-xl font-extrabold tracking-tight text-white">{config.title}</h1>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{config.description}</p>
           </div>
-          <Button
-            onClick={() => exportCsv(config.filename, rows, config.columns)}
-            className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Unduh CSV</span>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25">
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">Unduh</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onClick={() => handleExport("pdf")} className="gap-2">
+                <FileText className="h-4 w-4 text-rose-500" />
+                PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Excel (.xlsx)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
+                <TableIcon className="h-4 w-4 text-slate-500" />
+                CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {metricCards.map((metric) => (
