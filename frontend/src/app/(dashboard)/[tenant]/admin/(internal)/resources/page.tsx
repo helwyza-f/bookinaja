@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -314,28 +315,17 @@ export default function ResourcesPage() {
                   </div>
 
                   {/* Toggle Aktif/Nonaktif */}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={active}
-                    disabled={busy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleToggle(item);
-                    }}
-                    className={cn(
-                      "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-                      active ? "bg-emerald-500" : "bg-slate-300 dark:bg-white/15",
-                      busy && "opacity-50",
-                    )}
+                  <span
+                    className="shrink-0"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <span
-                      className={cn(
-                        "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-                        active ? "translate-x-[22px]" : "translate-x-0.5",
-                      )}
+                    <Switch
+                      checked={active}
+                      disabled={busy}
+                      onCheckedChange={() => void handleToggle(item)}
+                      className="data-checked:!bg-emerald-500"
                     />
-                  </button>
+                  </span>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">

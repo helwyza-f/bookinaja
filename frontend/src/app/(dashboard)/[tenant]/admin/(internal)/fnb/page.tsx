@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Plus,
@@ -15,7 +16,6 @@ import {
   Utensils,
   Coffee,
   Search,
-  BadgeCheck,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -118,16 +118,6 @@ export default function FnbManagementPage() {
     [items],
   );
 
-  const stats = useMemo(
-    () => ({
-      total: items.length,
-      ready: items.filter((item) => item.is_available).length,
-      empty: items.filter((item) => !item.is_available).length,
-      categories: new Set(items.map((item) => item.category).filter(Boolean)).size,
-    }),
-    [items],
-  );
-
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
@@ -155,7 +145,7 @@ export default function FnbManagementPage() {
   }, [filteredItems]);
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4 px-3 pb-32 pt-3 font-plus-jakarta animate-in fade-in duration-500 md:px-4">
+    <div className="mx-auto max-w-[820px] space-y-4 px-3 pb-32 pt-3 font-plus-jakarta animate-in fade-in duration-500 md:px-4">
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/15 dark:bg-[#0f0f17]">
         <div className="space-y-4 p-4">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -174,35 +164,6 @@ export default function FnbManagementPage() {
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Kelola katalog & stok siap jual. Penjualan lewat Kasir.
                   </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Item katalog</div>
-                    <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white">{stats.total}</div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-400/20 dark:bg-emerald-400/10">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-200">Siap jual</div>
-                    <div className="mt-1 flex items-center gap-1.5 text-base font-semibold text-emerald-700 dark:text-emerald-200">
-                      {stats.ready} <BadgeCheck className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/10">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-amber-700 dark:text-amber-200">Perlu restock</div>
-                    <div className="mt-1 text-base font-semibold text-amber-700 dark:text-amber-200">{stats.empty}</div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Kategori</div>
-                    <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white">{stats.categories}</div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -253,7 +214,7 @@ export default function FnbManagementPage() {
       {loading ? (
         <FnbSkeleton />
       ) : filteredItems.length > 0 ? (
-        <div className="mx-auto max-w-[760px] space-y-4 animate-in slide-in-from-bottom-2 duration-500">
+        <div className="space-y-4 animate-in slide-in-from-bottom-2 duration-500">
           {grouped.map(([cat, group]) => (
             <div key={cat}>
               {/* Header grup kategori — mirror section mobile. */}
@@ -310,31 +271,15 @@ export default function FnbManagementPage() {
                     </div>
 
                     {/* Toggle Ready/Habis */}
-                    <div className="flex shrink-0 flex-col items-center gap-0.5">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={item.is_available}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleToggleAvailable(item);
-                        }}
-                        className={cn(
-                          "relative h-6 w-11 rounded-full transition-colors",
-                          item.is_available
-                            ? "bg-emerald-500"
-                            : "bg-slate-300 dark:bg-white/15",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-                            item.is_available
-                              ? "translate-x-[22px]"
-                              : "translate-x-0.5",
-                          )}
-                        />
-                      </button>
+                    <div
+                      className="flex shrink-0 flex-col items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Switch
+                        checked={item.is_available}
+                        onCheckedChange={() => void handleToggleAvailable(item)}
+                        className="data-checked:!bg-emerald-500"
+                      />
                       <span
                         className={cn(
                           "text-[10px] font-bold",
