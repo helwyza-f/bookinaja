@@ -360,6 +360,27 @@ export async function createIngredient(body: {
   return toItem(data ?? {});
 }
 
+// Ubah konfigurasi bahan baku (nama, satuan, cost, ambang). Field null →
+// tidak diubah. clear_threshold=true menghapus ambang pengingat. Backend
+// menolak ganti satuan lintas-keluarga bila bahan sudah punya mutasi/dipakai
+// di resep. Mirror repo.updateIngredient mobile.
+export async function updateIngredient(
+  itemId: string,
+  body: {
+    name?: string;
+    unit?: string;
+    cost_price?: number;
+    low_stock_threshold?: number | null;
+    clear_threshold?: boolean;
+  },
+): Promise<InventoryItem> {
+  const { data } = await api.put(
+    `/admin/inventory/ingredients/${itemId}`,
+    body,
+  );
+  return toItem(data ?? {});
+}
+
 // ---------- konversi satuan (mirror mobile stock_units.dart / backend units.go) ----------
 
 const UNIT_FACTOR: Record<string, number> = {

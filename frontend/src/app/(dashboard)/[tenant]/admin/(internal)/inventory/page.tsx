@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   History,
   PackagePlus,
+  Pencil,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -49,6 +50,8 @@ import {
   setTracking,
   statusMeta,
   stockQtyLabel,
+  unitsInFamily,
+  updateIngredient,
   updateInventorySettings,
   type InventoryItem,
   type InventorySettings,
@@ -110,6 +113,7 @@ export default function InventoryPage() {
   const [recipeMenus, setRecipeMenus] = useState<RecipeMenu[]>([]);
 
   const [adjustTarget, setAdjustTarget] = useState<InventoryItem | null>(null);
+  const [editIngredientTarget, setEditIngredientTarget] = useState<InventoryItem | null>(null);
   const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
   const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -339,6 +343,17 @@ export default function InventoryPage() {
                           <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Sesuaikan
                         </Button>
                       )}
+                      {/* Edit bahan baku (nama, satuan, harga beli, ambang) — mirror mobile. */}
+                      {canAdjust && it.kind === "ingredient" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Edit bahan"
+                          onClick={() => setEditIngredientTarget(it)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      )}
                       {canAdjust && (
                         <Button
                           variant="ghost"
@@ -437,6 +452,16 @@ export default function InventoryPage() {
           onSaved={(updated) => {
             setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             setAdjustTarget(null);
+          }}
+        />
+      )}
+      {editIngredientTarget && (
+        <EditIngredientDialog
+          item={editIngredientTarget}
+          onClose={() => setEditIngredientTarget(null)}
+          onSaved={(updated) => {
+            setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            setEditIngredientTarget(null);
           }}
         />
       )}
@@ -559,6 +584,147 @@ function PageHeader({ right }: { right?: React.ReactNode }) {
 }
 
 // ---------------- Adjust dialog (restock / waste / manual) ----------------
+
+// ---------- Edit bahan baku (nama, satuan, harga beli, ambang) — mirror mobile _EditIngredientSheet ----------
+const INGREDIENT_UNIT_OPTIONS: { value: string; label: string }[] = [
+  { value: "g", label: "Berat — gram (mg, ons, kg)" },
+  { value: "ml", label: "Volume — ml (sdt, sdm, cup, liter)" },
+  { value: "pcs", label: "Hitungan — pcs (buah, butir, lusin)" },
+  { value: "lembar", label: "Lembar" },
+  { value: "sachet", label: "Sachet" },
+  { value: "pack", label: "Pack" },
+  { value: "renceng", label: "Renceng" },
+];
+
+function EditIngredientDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: InventoryItem;
+  onClose: () => void;
+  onSaved: (item: InventoryItem) => void;
+}) {
+  const [name, setName] = useState(item.name);
+  const [unit, setUnit] = useState(item.unit || "g");
+  const [cost, setCost] = useState(item.cost_price > 0 ? String(item.cost_price) : "");
+  const [threshold, setThreshold] = useState(
+    item.low_stock_threshold != null ? String(item.low_stock_threshold) : "",
+  );
+  const [saving, setSaving] = useState(false);
+
+  const options = INGREDIENT_UNIT_OPTIONS.some((o) => o.value === unit)
+    ? INGREDIENT_UNIT_OPTIONS
+    : [...INGREDIENT_UNIT_OPTIONS, { value: unit, label: unit }];
+  // Ganti keluarga satuan (mis. pcs → gram) hanya bila bahan belum punya mutasi
+  // stok / belum dipakai resep — backend yang menolak; di sini cuma peringatan.
+  const familyChanged = !unitsInFamily(item.unit).includes(unit.trim().toLowerCase());
+
+  async function submit() {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      toast.error("Nama bahan wajib diisi");
+      return;
+    }
+    const thText = threshold.trim().replace(",", ".");
+    const thNum = thText ? Number(thText) : null;
+    setSaving(true);
+    try {
+      const updated = await updateIngredient(item.id, {
+        name: trimmed,
+        unit,
+        cost_price: Math.round(Number(cost.replace(/[^0-9]/g, "")) || 0),
+        low_stock_threshold: thText ? thNum : null,
+        clear_threshold: !thText,
+      });
+      toast.success("Bahan diperbarui");
+      onSaved(updated);
+    } catch (err: unknown) {
+      const msg =
+        typeof err === "object" &&
+        err !== null &&
+        "response" in err &&
+        typeof (err as { response?: { data?: { error?: string } } }).response?.data
+          ?.error === "string"
+          ? (err as { response?: { data?: { error?: string } } }).response!.data!.error!
+          : "Gagal menyimpan perubahan";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit bahan — {item.name}</DialogTitle>
+          <DialogDescription>
+            Ubah nama, satuan, harga beli, dan ambang pengingat stok menipis.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label>Nama bahan</Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="mis. Susu UHT"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Satuan</Label>
+            <select
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              disabled={saving}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              {options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {familyChanged && (
+              <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                <History className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Mengubah jenis satuan (mis. pcs → gram) hanya bisa bila bahan belum
+                punya mutasi stok atau belum dipakai di resep.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label>Harga beli / {unit} (opsional)</Label>
+            <Input
+              inputMode="numeric"
+              value={cost}
+              onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
+              placeholder="mis. 120"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Ingatkan bila stok menipis (opsional)</Label>
+            <Input
+              inputMode="decimal"
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value.replace(/[^0-9.,]/g, ""))}
+              placeholder="mis. 200"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button onClick={() => void submit()} disabled={saving}>
+            {saving ? "Menyimpan..." : "Simpan perubahan"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function AdjustDialog({
   item,
