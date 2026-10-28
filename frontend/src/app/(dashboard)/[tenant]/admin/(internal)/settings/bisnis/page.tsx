@@ -28,6 +28,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BasicProfileSection } from "./sections/basic-profile-section";
+import { BusinessInfoSection } from "./sections/business-info-section";
+import { ThemeSection } from "./sections/theme-section";
+import { LegalSection } from "./sections/legal-section";
 import { ContactLocationSection } from "./sections/contact-location-section";
 import { LandingContentSection } from "./sections/landing-content-section";
 import { MediaSection } from "./sections/media-section";
@@ -72,14 +75,14 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
-  { sectionId: "basic-profile", doneKey: "basic-profile", title: "Informasi Usaha", sub: "Nama, bidang usaha, wilayah, lokasi & pemilik", icon: Store },
+  { sectionId: "business-info", doneKey: "business-info", title: "Informasi Usaha", sub: "Nama, bidang usaha, wilayah, lokasi & pemilik", icon: Store },
   { sectionId: "landing-header", doneKey: "landing-header", title: "Identitas dasar", sub: "Slogan, tentang, kontak, hero & keunggulan", icon: IdCard },
   { sectionId: "contact-location", doneKey: "contact-location", title: "Konten halaman", sub: "Tombol booking, media sosial, galeri & section", icon: LayoutGrid },
   { sectionId: "media-gallery", doneKey: "media-gallery", title: "Branding", sub: "Logo & banner", icon: Palette },
   { sectionId: "operations", doneKey: "operations", title: "Jam operasional", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
-  { soon: true, title: "Tema", sub: "Preset, warna aksen, sudut tampilan", icon: Brush },
+  { sectionId: "theme", doneKey: "theme", title: "Tema", sub: "Preset, warna aksen, sudut tampilan", icon: Brush },
   { href: "/admin/page-builder", title: "Halaman landing", sub: "Susun & atur section booking site", icon: LayoutDashboard },
-  { soon: true, title: "Syarat & Privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
+  { sectionId: "legal", title: "Syarat & Privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
   { sectionId: "seo", doneKey: "seo", title: "Biar ditemukan", sub: "Judul & deskripsi biar ditemukan", icon: Compass },
 ];
 
@@ -182,6 +185,9 @@ export default function BusinessSettingsPage() {
 
   const doneById = useMemo<Record<string, boolean>>(
     () => ({
+      "business-info": Boolean(
+        profile.name && profile.province && profile.city && profile.district,
+      ),
       "landing-header": Boolean(
         profile.slogan && profile.tagline && profile.about_us && profile.features?.length,
       ),
@@ -198,6 +204,7 @@ export default function BusinessSettingsPage() {
         profile.open_time && profile.close_time && profile.timezone && profile.primary_color,
       ),
       seo: Boolean(profile.meta_title && profile.meta_description),
+      theme: Boolean(profile.theme?.accent_color || profile.theme?.preset),
     }),
     [profile],
   );
@@ -206,6 +213,8 @@ export default function BusinessSettingsPage() {
     (id: string): ReactNode => {
       const common = { profile } as const;
       switch (id) {
+        case "business-info":
+          return <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />;
         case "landing-header":
           return <LandingContentSection {...common} saving={savingKey === "content"} onSave={(patch) => void saveSection("content", patch)} />;
         case "media-gallery":
@@ -218,6 +227,10 @@ export default function BusinessSettingsPage() {
           return <OperationsSection {...common} saving={savingKey === "operations"} onSave={(patch) => void saveSection("operations", patch)} />;
         case "seo":
           return <SeoSection {...common} saving={savingKey === "seo"} onSave={(patch) => void saveSection("seo", patch)} />;
+        case "theme":
+          return <ThemeSection {...common} saving={savingKey === "theme"} onSave={(patch) => void saveSection("theme", patch)} />;
+        case "legal":
+          return <LegalSection {...common} saving={false} onSave={() => {}} />;
         default:
           return null;
       }

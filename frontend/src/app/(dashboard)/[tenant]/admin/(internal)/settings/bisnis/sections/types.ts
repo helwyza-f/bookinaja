@@ -4,6 +4,12 @@ export type TenantProfile = {
   slug: string;
   business_category?: string;
   business_type?: string;
+  // Wilayah & info usaha (Informasi Usaha — mirror business_info mobile).
+  province?: string;
+  city?: string;
+  district?: string;
+  business_age?: string;
+  location_note?: string;
   slogan: string;
   tagline: string;
   about_us: string;
@@ -24,6 +30,18 @@ export type TenantProfile = {
   longitude: number | null;
   meta_title: string;
   meta_description: string;
+  // Tema landing (mirror business_theme mobile / LandingThemeConfig web).
+  theme?: {
+    preset?: string;
+    primary_color?: string;
+    accent_color?: string;
+    surface_style?: string;
+    font_style?: string;
+    radius_style?: string;
+  };
+  // Syarat & Privasi (PUT /admin/legal; GET ikut profil).
+  terms_content?: string;
+  privacy_content?: string;
   discovery_headline: string;
   discovery_subheadline: string;
   discovery_tags: string[];
