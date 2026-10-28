@@ -13,16 +13,14 @@ export type PickerSlot = {
   past: boolean;
 };
 
-// Batas periode dibuat merata (selaras mobile): Dini hari 00:00–05:59 ·
-// Pagi 06:00–10:59 · Siang 11:00–14:59 · Sore 15:00–17:59 · Malam 18:00–23:59.
-// Slot overnight (≥24j) juga "Dini hari"; grup diurut by menit-mulai jadi tail
-// overnight otomatis paling akhir.
+// Klasifikasi periode jam-mulai — 3 bucket saja (selaras _periodOf mobile) biar
+// tab tak sampai 5 & lebih simpel dipindai: Pagi 00:00–10:59 · Siang 11:00–17:59
+// (gabung siang+sore) · Malam 18:00–23:59. Slot overnight (≥24j) = LANJUTAN sesi
+// malam → ikut "Malam" agar urut tepat setelah 23:xx (grup diurut by menit-mulai).
 function periodOf(startMin: number): string {
-  if (startMin >= 1440) return "Dini hari";
-  if (startMin < 360) return "Dini hari";
+  if (startMin >= 1440) return "Malam";
   if (startMin < 660) return "Pagi";
-  if (startMin < 900) return "Siang";
-  if (startMin < 1080) return "Sore";
+  if (startMin < 1080) return "Siang";
   return "Malam";
 }
 

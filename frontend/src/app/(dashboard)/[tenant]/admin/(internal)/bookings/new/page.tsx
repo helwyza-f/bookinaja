@@ -37,6 +37,9 @@ import {
   ShieldCheck,
   Smartphone,
   Search,
+  PlayCircle,
+  Clock,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -145,6 +148,11 @@ export default function NewManualBookingPage() {
   const [custPhone, setCustPhone] = useState("");
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
+  // Jam-mulai custom (di luar grid) — dari "Mulai sekarang"/"Jam custom", boleh
+  // lewat pada hari berjalan. Mirror slotIsCustom mobile.
+  const [isCustomStart, setIsCustomStart] = useState(false);
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
+  const [customTimeInput, setCustomTimeInput] = useState("");
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
@@ -181,6 +189,7 @@ export default function NewManualBookingPage() {
 
   const handleTimeSelection = (time: string) => {
     setSelectedTime(time);
+    setIsCustomStart(false);
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(max-width: 1023px)").matches
@@ -627,6 +636,36 @@ export default function NewManualBookingPage() {
     }
   };
 
+  // Quick-start jam-mulai (mirror mobile): "Mulai sekarang" (hari berjalan) &
+  // "Jam custom". Jam bebas di luar grid; validasi hanya dalam jam operasional.
+  const spanMinutes = selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 60;
+  const setStartNow = () => {
+    const hh = String(tenantNow.getHours()).padStart(2, "0");
+    const mm = String(tenantNow.getMinutes()).padStart(2, "0");
+    setSelectedTime(`${hh}:${mm}`);
+    setIsCustomStart(true);
+    scrollToSection(summaryRef);
+  };
+  const applyCustomStart = (value: string) => {
+    const [h, m] = value.split(":").map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return;
+    const min = h * 60 + m;
+    if (min < operatingWindow.openMinutes || min + spanMinutes > operatingWindow.closeMinutes) {
+      toast.error("Di luar jam operasional", {
+        description: `Pilih jam dalam rentang ${tenantOpenTime}–${tenantCloseTime}.`,
+      });
+      return;
+    }
+    setSelectedTime(value);
+    setIsCustomStart(true);
+    setCustomTimeOpen(false);
+    scrollToSection(summaryRef);
+  };
+  const clearCustomStart = () => {
+    setSelectedTime("");
+    setIsCustomStart(false);
+  };
+
   // 2. Ganti blok loading lama dengan ini:
   if (loading) {
     return <ManualBookingSkeleton />;
@@ -639,9 +678,82 @@ export default function NewManualBookingPage() {
   const scheduleReady = isInterday || Boolean(selectedTime);
   const canSubmit = Boolean(selectedTime && custName && custPhone);
 
+  // Label CTA progresif (mirror tombol panel mobile).
+  const submitLabel = !selectedMainId
+    ? "Pilih paket dulu"
+    : !scheduleReady
+      ? "Pilih slot dulu"
+      : !custName.trim()
+        ? "Isi nama customer dulu"
+        : "Simpan Booking";
+
+  // Isi ringkasan — dipakai di panel samping (desktop) & kartu inline (mobile).
+  const summaryInner = (
+    <div className="space-y-2.5">
+      <SumRow label="Customer" value={custName || "Belum diisi"} sub={custPhone || undefined} muted={!custName} />
+      {currentResource ? (
+        <SumRow label="Resource" value={currentResource.name} sub={currentResource.category || undefined} />
+      ) : null}
+      {selectedItem ? (
+        <SumRow
+          label="Paket"
+          value={selectedItem.name}
+          trailing={`Rp${selectedItem.price.toLocaleString("id-ID")}${selectedItem.price_unit ? `/${selectedItem.price_unit}` : ""}`}
+        />
+      ) : null}
+      {selectedItem && scheduleReady ? (
+        <SumRow label="Jadwal" value={timelineSummary} sub={fullDateLabel || undefined} />
+      ) : (
+        <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
+          Pilih paket &amp; jadwal dulu untuk melihat rincian harga.
+        </p>
+      )}
+
+      {selectedItem && scheduleReady ? (
+        <>
+          <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+          <LineItem
+            label={selectedItem.name}
+            sub={`${durationValue} ${selectedItem.price_unit || "sesi"} × Rp${selectedItem.price.toLocaleString("id-ID")}`}
+            value={`Rp${(selectedItem.price * durationValue).toLocaleString("id-ID")}`}
+          />
+          {(currentResource?.items || [])
+            .filter((i) => selectedAddons.includes(i.id))
+            .map((a) => (
+              <LineItem key={a.id} label={a.name} value={`Rp${(a.price || 0).toLocaleString("id-ID")}`} />
+            ))}
+          {promoPreview?.valid ? (
+            <LineItem
+              label={`Promo ${promoPreview.label || promoCode}`}
+              value={`− Rp${Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}`}
+              green
+            />
+          ) : null}
+          {!promoPreview?.valid && pointsDiscount > 0 ? (
+            <LineItem label={`Tukar ${pointsToRedeem} poin`} value={`− Rp${pointsDiscount.toLocaleString("id-ID")}`} green />
+          ) : null}
+          {!promoPreview?.valid && rewardDiscount > 0 ? (
+            <LineItem label="Hadiah loyalti" value={`− Rp${rewardDiscount.toLocaleString("id-ID")}`} green />
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-extrabold text-slate-900 dark:text-white">Total</span>
+        <span className="text-xl font-extrabold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
+          Rp{totalAfterPromo().toLocaleString("id-ID")}
+        </span>
+      </div>
+      <p className="text-[11px] font-medium text-slate-400">
+        DP final mengikuti policy tenant &amp; override resource saat booking disimpan.
+      </p>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 pb-28 font-plus-jakarta dark:bg-[#050505]">
-      <div className="mx-auto max-w-2xl px-3 pt-4">
+      <div className="mx-auto max-w-2xl px-3 pt-4 lg:max-w-5xl">
         {/* Header: back + judul (paritas AppBar mobile) */}
         <div className="mb-3 flex items-center gap-2">
           <Button
@@ -748,6 +860,7 @@ export default function NewManualBookingPage() {
           </div>
         ) : (
           /* ===== STEP 2: BUILDER (Customer → Paket → Jadwal → …) ===== */
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
           <div className="space-y-5">
             {/* 01 CUSTOMER */}
             <div className="space-y-2.5">
@@ -806,6 +919,7 @@ export default function NewManualBookingPage() {
                         setSelectedMainId(item.id);
                         if (!["day", "week", "month", "year"].includes(item.price_unit || "")) {
                           setSelectedTime("");
+                          setIsCustomStart(false);
                         }
                       }}
                     />
@@ -835,7 +949,10 @@ export default function NewManualBookingPage() {
                           type="button"
                           onClick={() => {
                             setDate(d);
-                            if (!isInterday) setSelectedTime("");
+                            if (!isInterday) {
+                              setSelectedTime("");
+                              setIsCustomStart(false);
+                            }
                           }}
                           className={cn(
                             "flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl border transition",
@@ -870,7 +987,10 @@ export default function NewManualBookingPage() {
                         selected={date}
                         onSelect={(value) => {
                           setDate(value ? normalizeCalendarDate(value) : value);
-                          if (!isInterday) setSelectedTime("");
+                          if (!isInterday) {
+                            setSelectedTime("");
+                            setIsCustomStart(false);
+                          }
                         }}
                         disabled={(d) => normalizeCalendarDate(d) < tenantToday}
                         initialFocus
@@ -891,12 +1011,84 @@ export default function NewManualBookingPage() {
                     </p>
                   </div>
                 ) : (
-                  <SlotPicker
-                    slots={pickerSlots}
-                    selected={selectedTime || null}
-                    spanMinutes={selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 0}
-                    onSelect={(t) => handleTimeSelection(t)}
-                  />
+                  <div className="space-y-3">
+                    {/* Quick-start: Mulai sekarang (hari ini) + Jam custom */}
+                    <div className="flex gap-2">
+                      {date && isSameDay(date, tenantToday) ? (
+                        <button
+                          type="button"
+                          onClick={setStartNow}
+                          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--bookinaja-600)] bg-[var(--bookinaja-50)] text-sm font-bold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] dark:bg-[var(--bookinaja-600)]/10 dark:text-[var(--bookinaja-200)]"
+                        >
+                          <PlayCircle size={16} />
+                          Mulai sekarang
+                        </button>
+                      ) : null}
+                      <Popover open={customTimeOpen} onOpenChange={setCustomTimeOpen}>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setCustomTimeInput(selectedTime || "")}
+                            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0c0c0c] dark:text-slate-200 dark:hover:bg-white/5"
+                          >
+                            <Clock size={16} />
+                            Jam custom
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="w-64 rounded-2xl p-3">
+                          <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            Jam mulai ({tenantOpenTime}–{tenantCloseTime})
+                          </p>
+                          <div className="flex gap-2">
+                            <Input
+                              type="time"
+                              value={customTimeInput}
+                              onChange={(e) => setCustomTimeInput(e.target.value)}
+                              className="h-11 flex-1 rounded-xl"
+                            />
+                            <Button
+                              type="button"
+                              onClick={() => customTimeInput && applyCustomStart(customTimeInput)}
+                              disabled={!customTimeInput}
+                              className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-white hover:bg-[var(--bookinaja-700)]"
+                            >
+                              Set
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {isCustomStart && selectedTime ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-[var(--bookinaja-600)] bg-[var(--bookinaja-50)] px-3 py-2.5 dark:bg-[var(--bookinaja-600)]/10">
+                        <Clock size={16} className="shrink-0 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                        <span className="flex-1 text-sm font-bold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+                          Mulai {selectedTime} · jam custom
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearCustomStart}
+                          className="rounded-md p-1 text-[var(--bookinaja-600)] hover:bg-[var(--bookinaja-100)] dark:text-[var(--bookinaja-300)] dark:hover:bg-white/10"
+                          aria-label="Hapus jam custom"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center gap-2">
+                      <div className="h-px flex-1 bg-slate-100 dark:bg-white/10" />
+                      <span className="text-[11px] font-medium text-slate-400">atau pilih slot</span>
+                      <div className="h-px flex-1 bg-slate-100 dark:bg-white/10" />
+                    </div>
+
+                    <SlotPicker
+                      slots={pickerSlots}
+                      selected={isCustomStart ? null : selectedTime || null}
+                      spanMinutes={selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 0}
+                      onSelect={(t) => handleTimeSelection(t)}
+                    />
+                  </div>
                 )}
 
                 {/* Jumlah unit / sesi (stepper) */}
@@ -1073,72 +1265,47 @@ export default function NewManualBookingPage() {
                   </div>
                 ) : null}
 
-                {/* RINGKASAN */}
-                <div className="space-y-2.5">
+                {/* RINGKASAN inline — hanya mobile; desktop pakai panel samping. */}
+                <div className="space-y-2.5 lg:hidden">
                   <StepLabel n="05" title="Ringkasan" />
-                  <Card className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
-                    <SumRow label="Customer" value={custName || "Belum diisi"} sub={custPhone || undefined} muted={!custName} />
-                    {currentResource ? (
-                      <SumRow label="Resource" value={currentResource.name} sub={currentResource.category || undefined} />
-                    ) : null}
-                    {selectedItem ? (
-                      <SumRow
-                        label="Paket"
-                        value={selectedItem.name}
-                        trailing={`Rp${selectedItem.price.toLocaleString("id-ID")}${selectedItem.price_unit ? `/${selectedItem.price_unit}` : ""}`}
-                      />
-                    ) : null}
-                    <SumRow label="Jadwal" value={timelineSummary} sub={fullDateLabel || undefined} />
-
-                    <div className="my-1 border-t border-slate-100 dark:border-white/10" />
-
-                    {selectedItem ? (
-                      <LineItem
-                        label={selectedItem.name}
-                        sub={`${durationValue} ${selectedItem.price_unit || "sesi"} × Rp${selectedItem.price.toLocaleString("id-ID")}`}
-                        value={`Rp${(selectedItem.price * durationValue).toLocaleString("id-ID")}`}
-                      />
-                    ) : null}
-                    {(currentResource?.items || [])
-                      .filter((i) => selectedAddons.includes(i.id))
-                      .map((a) => (
-                        <LineItem key={a.id} label={a.name} value={`Rp${(a.price || 0).toLocaleString("id-ID")}`} />
-                      ))}
-                    {promoPreview?.valid ? (
-                      <LineItem
-                        label={`Promo ${promoPreview.label || promoCode}`}
-                        value={`− Rp${Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}`}
-                        green
-                      />
-                    ) : null}
-                    {!promoPreview?.valid && pointsDiscount > 0 ? (
-                      <LineItem label={`Tukar ${pointsToRedeem} poin`} value={`− Rp${pointsDiscount.toLocaleString("id-ID")}`} green />
-                    ) : null}
-                    {!promoPreview?.valid && rewardDiscount > 0 ? (
-                      <LineItem label="Hadiah loyalti" value={`− Rp${rewardDiscount.toLocaleString("id-ID")}`} green />
-                    ) : null}
-
-                    <div className="my-1 border-t border-slate-100 dark:border-white/10" />
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-extrabold text-slate-900 dark:text-white">Total</span>
-                      <span className="text-xl font-extrabold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
-                        Rp{totalAfterPromo().toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-medium text-slate-400">
-                      DP final mengikuti policy tenant & override resource saat booking disimpan.
-                    </p>
+                  <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
+                    {summaryInner}
                   </Card>
                 </div>
               </>
             ) : null}
           </div>
+
+          {/* Panel ringkasan menetap (desktop) — mirror _summaryPanel mobile. */}
+          <aside ref={summaryRef} className="hidden lg:block lg:sticky lg:top-4">
+            <Card className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
+              <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-white">
+                Ringkasan booking
+              </h2>
+              {summaryInner}
+              <Button
+                onClick={handleSave}
+                disabled={isSubmitting || !canSubmit}
+                className="mt-4 h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-bold text-white hover:bg-[var(--bookinaja-700)] disabled:opacity-60"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <>
+                    {submitLabel}
+                    {canSubmit ? <ChevronRight size={20} strokeWidth={3} /> : null}
+                  </>
+                )}
+              </Button>
+            </Card>
+          </aside>
+          </div>
         )}
       </div>
 
-      {/* Bottom bar submit (hanya di builder) */}
+      {/* Bottom bar submit (mobile saja — desktop pakai tombol di panel samping) */}
       {selectedResourceId ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur dark:border-white/10 dark:bg-[#0a0a0a]/95">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur lg:hidden dark:border-white/10 dark:bg-[#0a0a0a]/95">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Total</p>
