@@ -138,6 +138,20 @@ export default function ResourceDetailPage() {
     void fetchData();
   }, [fetchData]);
 
+  // ?new=1 → resource baru dibuat; buka dialog "Tambah Paket" sekali setelah
+  // data siap, lalu bersihkan query agar tak terbuka lagi saat refresh. Query
+  // dibaca dari window (bukan useSearchParams) agar tak butuh Suspense boundary.
+  const [promptHandled, setPromptHandled] = useState(false);
+  useEffect(() => {
+    if (promptHandled || !resource) return;
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("new") !== "1") return;
+    setPromptHandled(true);
+    setEditingItem(null);
+    setDialogOpen(true);
+    router.replace(`/admin/resources/${resourceId}`);
+  }, [resource, promptHandled, router, resourceId]);
+
   const { mainItems, addonItems } = useMemo(() => {
     const allItems = resource?.items || [];
     return {

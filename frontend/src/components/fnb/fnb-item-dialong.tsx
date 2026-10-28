@@ -13,14 +13,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ChevronRight,
-  ImagePlus,
-  PackageCheck,
   Plus,
   Boxes,
   ScrollText,
   CheckCircle2,
   Trash2,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { RecipeEditorDialog } from "@/components/inventory/recipe-editor-dialog";
 import api from "@/lib/api";
@@ -118,6 +117,7 @@ export function FnbItemDialog({
   const [price, setPrice] = useState(""); // digit saja
   const [category, setCategory] = useState(defaultCategory);
   const [imageUrl, setImageUrl] = useState("");
+  const [available, setAvailable] = useState(true);
   const [adhocCategories, setAdhocCategories] = useState<string[]>([]);
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCat, setNewCat] = useState("");
@@ -139,6 +139,7 @@ export function FnbItemDialog({
       setPrice(String(editingItem.price || "").replace(/\D/g, ""));
       setCategory(normalizeCategory(editingItem.category) || defaultCategory);
       setImageUrl(editingItem.image_url || "");
+      setAvailable(editingItem.is_available ?? true);
       {
         const hasRecipe = Boolean(editingItem.has_recipe);
         setHadRecipe(hasRecipe);
@@ -159,6 +160,7 @@ export function FnbItemDialog({
       setPrice("");
       setCategory(defaultCategory);
       setImageUrl("");
+      setAvailable(true);
       setTrackStock(false);
       setUnit("pcs");
       setLowStock("");
@@ -226,7 +228,7 @@ export function FnbItemDialog({
       price: parseInt(price, 10),
       category,
       image_url: imageUrl || null,
-      is_available: editingItem ? editingItem.is_available : true,
+      is_available: available,
     };
     // Stok hanya dikirim bila modul Inventory aktif (hindari menol-kan kolom
     // untuk tenant tanpa fitur). stock_qty/cost diisi lewat "Terima stok".
@@ -266,7 +268,7 @@ export function FnbItemDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="left-0 top-0 h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 bg-white p-0 shadow-2xl dark:bg-slate-950 sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[92dvh] sm:w-[calc(100vw-1rem)] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-slate-200 dark:sm:border-white/10 md:overflow-hidden">
+      <DialogContent className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-white p-0 shadow-2xl dark:bg-slate-950 sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[92dvh] sm:w-[calc(100vw-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-slate-200 dark:sm:border-white/10">
         <DialogHeader className="shrink-0 border-b border-slate-100 bg-white px-4 py-4 pr-14 text-left dark:border-white/10 dark:bg-slate-950 sm:px-5">
           <DialogTitle className="text-lg font-semibold text-slate-950 dark:text-white">
             {editingItem ? `Edit ${noun}` : addLabel}
@@ -276,79 +278,63 @@ export function FnbItemDialog({
           </p>
         </DialogHeader>
 
-        <div className="flex h-[calc(100dvh-73px)] w-full flex-col overflow-y-auto sm:h-auto md:max-h-[calc(92dvh-73px)] md:flex-row md:overflow-hidden">
-          <div className="flex w-full flex-col justify-start border-b border-slate-100 bg-slate-50 p-4 dark:border-white/5 dark:bg-slate-900/50 md:w-5/12 md:border-b-0 md:border-r md:p-6">
-            <div className="mx-auto grid w-full max-w-[420px] grid-cols-[116px_minmax(0,1fr)] items-center gap-4 md:block md:max-w-[340px] md:space-y-4">
-              <div className="text-center md:text-left">
-                <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white md:mb-3">
-                  <ImagePlus className="h-4 w-4" />
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {/* Foto + ajakan — kotak kecil di atas (mirror mobile). */}
+            <div className="flex items-center gap-4">
+              <div className="w-24 shrink-0">
+                <SingleImageUpload
+                  value={imageUrl}
+                  onChange={setImageUrl}
+                  endpoint="/fnb/upload"
+                  label=""
+                  emptyTitle="Foto"
+                  emptyHint=""
+                  className="[&_label]:aspect-square [&_label]:flex-col [&_label]:px-2 [&_label]:py-2 [&_p]:text-[10px]"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {imageUrl ? "Ketuk foto untuk ganti" : `Tambah foto ${noun}`}
                 </div>
-                <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white md:text-xl">
-                  Foto {noun}
-                </h2>
-                <p className="mt-1 text-xs font-medium leading-5 text-slate-500">
-                  Foto 1:1 bikin kartu katalog rapi.
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Foto bikin kartu katalog &amp; kasir lebih menonjol.
                 </p>
               </div>
-
-              <SingleImageUpload
-                value={imageUrl}
-                onChange={setImageUrl}
-                endpoint="/fnb/upload"
-                label=""
-                emptyTitle="Upload"
-                emptyHint="PNG/JPG"
-                className="order-first mx-auto w-full [&_label]:px-2 [&_label]:py-3 [&_p]:text-[11px] md:order-none md:w-full md:[&_label]:px-6 md:[&_label]:py-8 md:[&_p]:text-sm"
-              />
             </div>
-          </div>
 
-          <div className="w-full bg-white p-4 dark:bg-slate-950 md:w-7/12 md:overflow-y-auto md:p-6">
-            <form onSubmit={handleSubmit} className="space-y-4 pb-4 md:space-y-5 md:pb-0">
-              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 shadow-sm dark:bg-slate-950">
-                  <PackageCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    {editingItem ? "Edit item katalog" : "Tambah item katalog"}
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Dipakai untuk Kasir, POS, dan lampiran booking.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Nama {noun}
-                  </Label>
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={isFnb ? "Contoh: Ayam goreng" : "Contoh: Kaos polos"}
-                    className="h-12 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold uppercase focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-slate-900"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Harga jual
-                  </Label>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
-                      Rp
-                    </span>
+            <div className="space-y-4">
+                {/* Nama & Harga sebaris (mirror mobile). */}
+                <div className="grid grid-cols-5 gap-3">
+                  <div className="col-span-3 space-y-2">
+                    <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Nama {noun}
+                    </Label>
                     <Input
-                      inputMode="numeric"
-                      value={fmtThousands(price)}
-                      onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-                      placeholder="0"
-                      className="h-12 rounded-xl border-slate-200 bg-slate-50 pl-10 pr-4 font-semibold tabular-nums text-blue-600 focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-slate-900 dark:text-blue-400"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={isFnb ? "mis. Ayam goreng" : "mis. Kaos polos"}
+                      className="h-12 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold uppercase focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-slate-900"
                       required
                     />
+                  </div>
+                  <div className="col-span-2 space-y-2">
+                    <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Harga (Rp)
+                    </Label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                        Rp
+                      </span>
+                      <Input
+                        inputMode="numeric"
+                        value={fmtThousands(price)}
+                        onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+                        placeholder="0"
+                        className="h-12 rounded-xl border-slate-200 bg-slate-50 pl-9 pr-3 font-semibold tabular-nums text-blue-600 focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-slate-900 dark:text-blue-400"
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -420,6 +406,20 @@ export function FnbItemDialog({
                     onChange={(e) => setDescription(e.target.value)}
                     className="min-h-20 rounded-xl border-slate-200 bg-slate-50 p-4 text-sm font-medium focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-slate-900 md:min-h-24"
                     placeholder="Opsional: ukuran, varian, bahan, atau catatan kasir."
+                  />
+                </div>
+
+                {/* Status Ready/Habis (mirror mobile). */}
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
+                  <div className="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {available
+                      ? "Ready — tersedia dijual"
+                      : "Habis — disembunyikan dari kasir"}
+                  </div>
+                  <Switch
+                    checked={available}
+                    onCheckedChange={setAvailable}
+                    className="data-checked:!bg-emerald-500"
                   />
                 </div>
 
@@ -545,8 +545,9 @@ export function FnbItemDialog({
                   </div>
                 ) : null}
               </div>
+          </div>
 
-              <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <div className="flex shrink-0 gap-2 border-t border-slate-100 bg-white px-5 py-3 dark:border-white/10 dark:bg-slate-950">
                 {editingItem && onDelete ? (
                   <Button
                     type="button"
@@ -574,9 +575,7 @@ export function FnbItemDialog({
                   )}
                 </Button>
               </div>
-            </form>
-          </div>
-        </div>
+          </form>
       </DialogContent>
     </Dialog>
 
