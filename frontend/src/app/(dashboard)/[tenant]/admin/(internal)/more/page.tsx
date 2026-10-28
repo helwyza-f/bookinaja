@@ -7,6 +7,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Clock,
   Award,
   BarChart3,
   Banknote,
@@ -15,7 +16,6 @@ import {
   Clock3,
   Coins,
   CreditCard,
-  Crown,
   Gift,
   LifeBuoy,
   LineChart,
@@ -235,14 +235,22 @@ function SubscriptionHero({
         : "soft"
     : "calm";
 
-  const colored = tone !== "calm";
+  const colored = tone !== "calm"; // grace → bg peringatan flat
+  // Trial (belum grace) → hero gradient brand biru, mirror brandHero mobile.
+  const isTrial =
+    !grace &&
+    (String(trial?.status || "").toLowerCase() === "trial" || planKey === "trial");
+  const onDark = colored || isTrial; // teks putih di atas bg gelap/berwarna
 
-  const shell = {
-    calm: "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
-    soft: "border-transparent bg-amber-500",
-    friction: "border-transparent bg-orange-500",
-    locked: "border-transparent bg-rose-600",
-  }[tone];
+  const shell = grace
+    ? {
+        soft: "border-transparent bg-amber-500",
+        friction: "border-transparent bg-orange-500",
+        locked: "border-transparent bg-rose-600",
+      }[tone as "soft" | "friction" | "locked"]
+    : isTrial
+      ? "border-transparent bg-gradient-to-br from-[var(--bookinaja-600)] to-[#12224A]"
+      : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]";
 
   const headline = grace
     ? tone === "locked"
@@ -250,17 +258,36 @@ function SubscriptionHero({
       : tone === "friction"
         ? "Langganan berakhir"
         : "Masa tenggang langganan"
-    : `Paket ${planName} aktif`;
+    : isTrial
+      ? "Coba Gratis Paket Pro"
+      : `Paket ${planName} aktif`;
+
+  // Baris hitung mundur (bold) — hanya saat trial, mirror countdown mobile.
+  const countdown =
+    isTrial && typeof daysLeft === "number" && daysLeft >= 0 ? `Sisa ${daysLeft} hari` : null;
 
   const meaning = grace
     ? tone === "locked"
       ? "Transaksi, booking, dan order baru dikunci. Upgrade untuk melanjutkan operasi."
       : `Fitur masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
-    : typeof daysLeft === "number" && daysLeft >= 0
-      ? `Sisa ${daysLeft} hari. Kelola paket & pembayaran.`
-      : "Kelola paket & pembayaran kapan saja.";
+    : isTrial
+      ? "Semua fitur Pro terbuka selama masa coba."
+      : typeof daysLeft === "number" && daysLeft >= 0
+        ? `Sisa ${daysLeft} hari. Kelola paket & pembayaran.`
+        : "Kelola paket & pembayaran kapan saja.";
 
-  const cta = grace ? "Upgrade sekarang" : "Kelola langganan";
+  const cta = grace ? "Upgrade sekarang" : isTrial ? "Pilih paket" : "Kelola langganan";
+  // Label pill: aktif → "Aktif" (hijau); trial → "Trial" (+ jam); grace →
+  // status singkat sesuai fase.
+  const pillLabel = grace
+    ? tone === "locked"
+      ? "Nonaktif"
+      : tone === "friction"
+        ? "Segera dikunci"
+        : "Berakhir"
+    : isTrial
+      ? "Trial"
+      : "Aktif";
 
   return (
     <Link
@@ -270,58 +297,63 @@ function SubscriptionHero({
         shell,
       )}
     >
+      {/* Eyebrow + pill status — mirror LanggananHero mobile (tanpa crown). */}
       <div className="flex items-center gap-2">
-        <Crown
-          className={cn(
-            "h-4 w-4",
-            colored ? "text-white" : "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]",
-          )}
-        />
         <span
           className={cn(
             "text-[11px] font-semibold uppercase tracking-[0.16em]",
-            colored ? "text-white/90" : "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]",
+            onDark ? "text-white/80" : "text-slate-400 dark:text-slate-500",
           )}
         >
           Langganan
         </span>
         <span
           className={cn(
-            "ml-auto rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
-            colored
+            "ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+            onDark
               ? "bg-white/20 text-white"
-              : "bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]",
+              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
           )}
         >
-          {planName}
+          {isTrial ? <Clock className="h-3 w-3" /> : null}
+          {pillLabel}
         </span>
       </div>
 
       <div
         className={cn(
-          "mt-2 text-lg font-semibold leading-tight",
-          colored ? "text-white" : "text-slate-950 dark:text-white",
+          "mt-2 text-lg font-bold leading-tight",
+          onDark ? "text-white" : "text-slate-950 dark:text-white",
         )}
       >
         {headline}
       </div>
+      {countdown ? (
+        <div className="mt-0.5 text-sm font-bold text-white">{countdown}</div>
+      ) : null}
       <p
         className={cn(
           "mt-1 text-sm leading-5",
-          colored ? "text-white/90" : "text-slate-500 dark:text-slate-400",
+          onDark ? "text-white/90" : "text-slate-500 dark:text-slate-400",
         )}
       >
         {meaning}
       </p>
 
+      {/* CTA: tenang → outline (tanpa panah); trial/grace → tombol putih solid
+          + panah (teks biru saat trial, mirror brandHero mobile). */}
       <div
         className={cn(
-          "mt-3 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold",
-          colored ? "bg-white text-slate-900" : "bg-[var(--bookinaja-600)] text-white",
+          "mt-3 flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-bold",
+          onDark
+            ? isTrial
+              ? "bg-white text-[var(--bookinaja-700)]"
+              : "bg-white text-slate-900"
+            : "border border-slate-200 bg-slate-50 text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white",
         )}
       >
         {cta}
-        <ArrowRight className="h-4 w-4" />
+        {onDark ? <ArrowRight className="h-4 w-4" /> : null}
       </div>
     </Link>
   );
