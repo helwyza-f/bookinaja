@@ -1,11 +1,15 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+// Detail resource — mirror resource_detail_screen.dart mobile: satu kolom,
+// kartu header (thumbnail + nama + kategori + status + toggle Aktif), lalu
+// seksi GALERI / OPSI HARGA / ADDON (baris) + mode edit Tampilan. Smart Point
+// dihapus dari surface ini (kelola device di menu Smart Point tersendiri).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,10 +26,10 @@ import {
   Loader2,
   Settings2,
   CheckCircle2,
+  ChevronRight,
   Image as ImageIcon,
+  Store,
   X,
-  Sparkles,
-  LayoutGrid,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -38,25 +42,19 @@ import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { BulkImageUpload } from "@/components/upload/bulk-image-upload";
 import ResourceDetailLoading from "./loading";
 
+const STATUS_ACTIVE = "available";
+const STATUS_INACTIVE = "maintenance";
+
 type ResourceDetail = {
   id: string;
   name: string;
   category?: string;
+  status?: string;
   description?: string;
   about?: string;
   image_url?: string;
   gallery?: string[];
   items?: ResourceItemConfig[];
-  smart_device_summary?: {
-    id: string;
-    device_id: string;
-    device_name: string;
-    pairing_status: string;
-    connection_status: string;
-    is_enabled: boolean;
-    last_seen_at?: string | null;
-    firmware_version?: string;
-  } | null;
 };
 
 export default function ResourceDetailPage() {
@@ -72,6 +70,8 @@ export default function ResourceDetailPage() {
   const [isUpdatingResource, setIsUpdatingResource] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ResourceItemConfig | null>(null);
+  const [addItemType, setAddItemType] = useState<"main" | "addon">("main");
+  const [togglingActive, setTogglingActive] = useState(false);
   const [description, setDescription] = useState("");
   const [about, setAbout] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -148,6 +148,7 @@ export default function ResourceDetailPage() {
     if (new URLSearchParams(window.location.search).get("new") !== "1") return;
     setPromptHandled(true);
     setEditingItem(null);
+    setAddItemType("main");
     setDialogOpen(true);
     router.replace(`/admin/resources/${resourceId}`);
   }, [resource, promptHandled, router, resourceId]);
@@ -190,6 +191,23 @@ export default function ResourceDetailPage() {
     }
   };
 
+  // Toggle Aktif/Nonaktif — PUT objek penuh dgn status dibalik (mirror mobile).
+  const active = (resource?.status || "").toLowerCase() === STATUS_ACTIVE;
+  const handleToggleActive = async () => {
+    if (!resource || togglingActive) return;
+    const next = active ? STATUS_INACTIVE : STATUS_ACTIVE;
+    setResource({ ...resource, status: next });
+    setTogglingActive(true);
+    try {
+      await api.put(`/resources-all/${resourceId}`, { ...resource, status: next });
+    } catch {
+      setResource((r) => (r ? { ...r, status: active ? STATUS_ACTIVE : STATUS_INACTIVE } : r));
+      toast.error("Gagal mengubah status");
+    } finally {
+      setTogglingActive(false);
+    }
+  };
+
   const handleSetDefault = async (item: ResourceItemConfig) => {
     try {
       await api.put(`/resources-all/items/${item.id}`, {
@@ -212,6 +230,16 @@ export default function ResourceDetailPage() {
     } catch {
       toast.error("Gagal menghapus item");
     }
+  };
+
+  const openAdd = (type: "main" | "addon") => {
+    setEditingItem(null);
+    setAddItemType(type);
+    setDialogOpen(true);
+  };
+  const openEdit = (item: ResourceItemConfig) => {
+    setEditingItem(item);
+    setDialogOpen(true);
   };
 
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
@@ -248,482 +276,384 @@ export default function ResourceDetailPage() {
     return `${value} menit`;
   };
 
-  const configMeta =
-    {
-      gaming_hub: {
-        label: "Gaming Rates",
-        icon: <Gamepad2 size={16} className="text-blue-500" />,
-      },
-      creative_space: {
-        label: "Studio Rates",
-        icon: <Camera size={16} className="text-rose-500" />,
-      },
-      sport_center: {
-        label: "Court Rates",
-        icon: <Trophy size={16} className="text-emerald-500" />,
-      },
-      social_space: {
-        label: "Flexible Rates",
-        icon: <Briefcase size={16} className="text-indigo-500" />,
-      },
-    }[businessCategory] || {
-      label: "Pricing Setup",
-      icon: <Clock size={16} />,
-    };
-
-  const operatingModeMeta = {
-    packageLabel: configMeta.label,
-    addonLabel: "Katalog tambahan",
-    addonHint: "Layanan tambahan dan perlengkapan.",
-    addButtonLabel: "Tambah Paket",
-  };
+  const categoryIcon = {
+    gaming_hub: <Gamepad2 className="h-6 w-6" />,
+    creative_space: <Camera className="h-6 w-6" />,
+    sport_center: <Trophy className="h-6 w-6" />,
+    social_space: <Briefcase className="h-6 w-6" />,
+  }[businessCategory] || <Store className="h-6 w-6" />;
 
   if (loading && !resource) return <ResourceDetailLoading />;
 
   return (
-    <div className="mx-auto max-w-[1600px] animate-in space-y-4 px-3 pb-20 pt-4 font-plus-jakarta fade-in duration-500 md:px-4 md:space-y-6 md:pt-5">
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-4 dark:border-white/10 md:flex-row md:items-center md:justify-between md:pb-5">
-        <div className="flex items-center gap-3 md:gap-4">
+    <div className="mx-auto max-w-[760px] animate-in space-y-4 px-3 pb-24 pt-3 font-plus-jakarta fade-in duration-500 md:px-4">
+      {/* Top bar — back + judul + edit Tampilan. */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             onClick={() => router.push("/admin/resources")}
-            className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0 hover:bg-[var(--bookinaja-600)] hover:text-white dark:border-white/15 dark:bg-slate-900"
+            className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0 hover:bg-slate-100 dark:border-white/15 dark:bg-slate-900"
           >
-            <ArrowLeft size={18} strokeWidth={3} />
+            <ArrowLeft size={18} strokeWidth={2.5} />
           </Button>
-          <div className="flex flex-col leading-none">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white md:text-2xl">
-                {resource?.name}
-              </h1>
-              <Badge className="rounded-md bg-[var(--bookinaja-600)] px-2 py-0.5 text-[10px] font-medium text-white">
-                {resource?.category || "General"}
-              </Badge>
-            </div>
-            <p className="mt-1.5 pr-2 text-xs leading-relaxed text-slate-500">
-              Pengaturan detail resource, paket harga, dan tampilan publik.
-            </p>
-          </div>
+          <h1 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+            Detail resource
+          </h1>
         </div>
-
         <Button
-          onClick={() => {
-            setEditingItem(null);
-            setDialogOpen(true);
-          }}
-          className="h-10 w-full gap-2 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)] md:w-auto"
+          variant="ghost"
+          onClick={() => setIsEditMode((v) => !v)}
+          className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-white/15 dark:bg-slate-900"
         >
-          <Plus size={16} strokeWidth={4} /> {operatingModeMeta.addButtonLabel}
+          {isEditMode ? (
+            <>
+              <X size={14} className="mr-1 text-rose-500" /> Tutup
+            </>
+          ) : (
+            <>
+              <Settings2 size={14} className="mr-1 text-[var(--bookinaja-600)]" /> Tampilan
+            </>
+          )}
         </Button>
-      </header>
+      </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-12">
-        <div className="space-y-4 md:space-y-5 lg:col-span-4">
-          <Card className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] md:p-5">
-            <div className="absolute right-4 top-4 z-20">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsEditMode(!isEditMode)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium shadow-sm dark:border-white/10 dark:bg-slate-800/90"
-              >
-                {isEditMode ? (
-                  <>
-                    <X size={12} className="mr-1 text-red-500" /> Tutup
-                  </>
-                ) : (
-                  <>
-                    <Settings2 size={12} className="mr-1 text-[var(--bookinaja-600)]" />
-                    Tampilan
-                  </>
-                )}
-              </Button>
-            </div>
-
-            {isEditMode ? (
-              <div className="space-y-4 animate-in slide-in-from-top-2 duration-300">
-                <SingleImageUpload
-                  label="Banner utama"
-                  value={imageUrl}
-                  onChange={setImageUrl}
-                  endpoint="/resources-all/upload-cover"
-                />
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Kategori
-                  </div>
-                  <Input
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value.toUpperCase())}
-                    className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold dark:border-white/10 dark:bg-slate-900/50"
-                    placeholder="MISAL: BADMINTON / PADEL / PICKLEBALL"
-                  />
-                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Jadi chip filter di katalog landing. Samakan penulisannya
-                    untuk unit sejenis; chip muncul otomatis kalau ada lebih
-                    dari satu kategori.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Granularitas slot mulai
-                  </div>
-                  <div className="flex gap-2">
-                    {[0, 15, 30, 60].map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setSlotInterval(v)}
-                        className={cn(
-                          "h-11 flex-1 rounded-xl border px-4 text-sm font-semibold transition",
-                          slotInterval === v
-                            ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-                            : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
-                        )}
-                      >
-                        {v === 0 ? "Auto" : `${v} mnt`}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan
-                    pun slot kosong (mis. paket 75 mnt → 09:00, 09:15, 09:30, …),
-                    lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Fasilitas
-                  </div>
-                  <Textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="min-h-[80px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
-                    placeholder="Contoh: Netflix, PS5 Pro & PS4, Dolby Speaker, TV 4K 30 inch"
-                  />
-                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar
-                    dan tagline singkat di halaman unit.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Tentang unit ini
-                    <span className="ml-1 font-normal text-slate-400">
-                      (opsional)
-                    </span>
-                  </div>
-                  <Textarea
-                    value={about}
-                    onChange={(e) => setAbout(e.target.value)}
-                    className="min-h-[100px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
-                    placeholder="Ceritakan suasana, keunggulan, atau hal yang bikin unit ini spesial..."
-                  />
-                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Deskripsi naratif, bukan daftar. Kosongkan kalau belum perlu.
-                  </p>
-                </div>
-                <BulkImageUpload
-                  values={gallery}
-                  onChange={setGallery}
-                  endpoint="/resources-all/upload-gallery"
-                />
-                <Button
-                  onClick={handleUpdateMarketing}
-                  disabled={isUpdatingResource}
-                  className="h-10 w-full rounded-lg bg-slate-950 text-sm font-semibold text-white dark:bg-[var(--bookinaja-600)]"
-                >
-                  {isUpdatingResource ? (
-                    <Loader2 size={16} className="animate-spin" />
-                  ) : (
-                    "Simpan Tampilan"
-                  )}
-                </Button>
-              </div>
+      {/* Header card — thumbnail + nama + kategori + status + toggle. */}
+      <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
+        <div className="flex items-center gap-4">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-100 dark:border-white/10">
+            {imageUrl ? (
+              <img src={imageUrl} alt={resource?.name} className="h-full w-full object-cover" />
             ) : (
-              <div className="space-y-4 md:space-y-6">
-                <div className="aspect-[4/3] overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800 md:aspect-[16/10]">
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      className="h-full w-full object-cover"
-                      alt="Unit"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center opacity-10">
-                      <ImageIcon size={48} />
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles size={14} className="text-[var(--bookinaja-600)]" />
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Ringkasan resource
-                    </h3>
-                  </div>
-                  <p className="border-l-2 border-[color:rgba(59,130,246,0.28)] pl-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                    {description || "Belum ada deskripsi untuk resource ini."}
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                      Gallery
-                    </div>
-                    <div className="text-[11px] text-slate-400 dark:text-slate-500">
-                      {gallery.length} foto
-                    </div>
-                  </div>
-                  {gallery.length > 0 ? (
-                    <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
-                      {gallery.slice(0, 4).map((img, index) => (
-                        <div
-                          key={index}
-                          className="aspect-square overflow-hidden rounded-lg border border-slate-100 dark:border-white/5"
-                        >
-                          <img
-                            src={img}
-                            className="h-full w-full object-cover opacity-80 transition-opacity hover:opacity-100"
-                            alt="gallery"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setIsEditMode(true)}
-                      className="flex w-full items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3 text-left transition hover:border-[var(--bookinaja-300)] hover:bg-white dark:border-white/10 dark:bg-slate-900/30 dark:hover:bg-slate-900/50"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-[var(--bookinaja-600)] shadow-sm dark:bg-slate-800">
-                          <Camera size={16} />
-                        </div>
-                        <div>
-                          <div className="text-sm font-medium text-slate-900 dark:text-white">
-                            Tambah gallery
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            Masukkan foto detail resource.
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-xs font-medium text-[var(--bookinaja-600)]">
-                        Buka editor
-                      </div>
-                    </button>
-                  )}
-                </div>
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--bookinaja-100)] to-[var(--bookinaja-50)] text-[var(--bookinaja-500)] dark:from-[rgba(74,141,255,0.22)] dark:to-[rgba(74,141,255,0.06)] dark:text-[var(--bookinaja-200)]">
+                {categoryIcon}
               </div>
             )}
-          </Card>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-bold text-slate-950 dark:text-white">
+              {resource?.name || "Tanpa nama"}
+            </h2>
+            <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              {resource?.category || "Tanpa kategori"}
+            </div>
+            <div className="mt-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                  active
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                    : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-300",
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-emerald-500" : "bg-slate-400")} />
+                {active ? "Aktif" : "Nonaktif"}
+              </span>
+            </div>
+          </div>
+          <Switch
+            checked={active}
+            disabled={togglingActive}
+            onCheckedChange={() => void handleToggleActive()}
+            className="data-checked:!bg-emerald-500"
+          />
         </div>
+      </Card>
 
-        <div className="space-y-5 md:space-y-6 lg:col-span-8">
-          <section className="space-y-4">
-            <div className="flex items-center justify-between px-2">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-white dark:bg-[var(--bookinaja-600)]">
-                    <LayoutGrid size={16} />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {operatingModeMeta.packageLabel}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500">Paket booking</p>
-                  </div>
-                </div>
-              </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
-              {mainItems.map((item) => (
-                <Card
-                  key={item.id}
+      {/* Mode edit Tampilan — banner, kategori, slot, fasilitas, galeri. */}
+      {isEditMode ? (
+        <Card className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] md:p-5">
+          <SingleImageUpload
+            label="Banner utama"
+            value={imageUrl}
+            onChange={setImageUrl}
+            endpoint="/resources-all/upload-cover"
+          />
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</div>
+            <Input
+              value={category}
+              onChange={(e) => setCategory(e.target.value.toUpperCase())}
+              className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold dark:border-white/10 dark:bg-slate-900/50"
+              placeholder="MISAL: BADMINTON / PADEL / PICKLEBALL"
+            />
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Jadi chip filter di katalog landing. Samakan penulisannya untuk unit sejenis.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Granularitas slot mulai</div>
+            <div className="flex gap-2">
+              {[0, 15, 30, 60].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setSlotInterval(v)}
                   className={cn(
-                    "group rounded-xl border bg-white p-3.5 transition-colors dark:bg-[#0f0f17] md:p-4",
-                    item.is_default
-                      ? "border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
-                      : "border-slate-200 dark:border-white/10",
+                    "h-11 flex-1 rounded-xl border px-4 text-sm font-semibold transition",
+                    slotInterval === v
+                      ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
+                      : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
                   )}
                 >
-                  <div className="mb-3 flex items-start justify-between">
-                    <div
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-lg",
-                        item.is_default
-                          ? "bg-[var(--bookinaja-600)] text-white"
-                          : "bg-slate-50 text-slate-400 dark:bg-slate-800",
-                      )}
-                    >
-                      {item.is_default ? (
-                        <CheckCircle2 size={16} strokeWidth={3} />
-                      ) : (
-                        configMeta.icon
-                      )}
-                    </div>
-                    <div className="flex gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
-                      {!item.is_default ? (
-                        <Button
-                          onClick={() => handleSetDefault(item)}
-                          variant="ghost"
-                          className="h-7 w-7 rounded-md bg-slate-50 p-0 hover:text-[var(--bookinaja-600)] dark:bg-slate-800"
-                        >
-                          <Star size={12} />
-                        </Button>
-                      ) : null}
-                      <Button
-                        onClick={() => {
-                          setEditingItem(item);
-                          setDialogOpen(true);
-                        }}
-                        variant="ghost"
-                        className="h-7 w-7 rounded-md bg-slate-50 p-0 hover:text-[var(--bookinaja-600)] dark:bg-slate-800"
-                      >
-                        <Edit3 size={12} />
-                      </Button>
-                      <Button
-                        onClick={() => handleDelete(item.id)}
-                        variant="ghost"
-                        className="h-7 w-7 rounded-md bg-slate-50 p-0 text-red-300 hover:text-red-500 dark:bg-slate-800"
-                      >
-                        <Trash2 size={12} />
-                      </Button>
-                    </div>
-                  </div>
-                  <h4 className="mb-2 text-sm font-semibold leading-none text-slate-900 dark:text-white">
-                    {item.name}
-                  </h4>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-xs font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Rp
-                    </span>
-                    <span className="text-lg font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-100)] md:text-xl">
-                      {formatIDR(item.price)}
-                    </span>
-                    <span className="ml-1 text-xs text-slate-400">
-                      / {priceUnitLabel(item.price_unit)}
-                    </span>
-                  </div>
-                  {(item.unit_duration || 0) > 0 ? (
-                    <div className="mt-3 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                      <Clock size={10} className="text-[var(--bookinaja-500)]/70" />
-                      {durationLabel(item.unit_duration)} durasi
-                    </div>
-                  ) : null}
-                </Card>
+                  {v === 0 ? "Auto" : `${v} mnt`}
+                </button>
               ))}
             </div>
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex items-center gap-3 px-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500 text-white">
-                <Plus size={16} strokeWidth={4} />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {operatingModeMeta.addonLabel}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  {operatingModeMeta.addonHint}
-                </p>
-              </div>
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan pun slot kosong, lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fasilitas</div>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="min-h-[80px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
+              placeholder="Contoh: Netflix, PS5 Pro & PS4, Dolby Speaker, TV 4K 30 inch"
+            />
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar & tagline di halaman unit.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Tentang unit ini
+              <span className="ml-1 font-normal text-slate-400">(opsional)</span>
             </div>
+            <Textarea
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              className="min-h-[100px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
+              placeholder="Ceritakan suasana, keunggulan, atau hal yang bikin unit ini spesial..."
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Galeri</div>
+            <BulkImageUpload
+              values={gallery}
+              onChange={setGallery}
+              endpoint="/resources-all/upload-gallery"
+            />
+          </div>
+          <Button
+            onClick={handleUpdateMarketing}
+            disabled={isUpdatingResource}
+            className="h-11 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+          >
+            {isUpdatingResource ? <Loader2 size={16} className="animate-spin" /> : "Simpan Tampilan"}
+          </Button>
+        </Card>
+      ) : (
+        <>
+          {/* GALERI */}
+          <Section
+            title="GALERI"
+            count={gallery.length}
+            desc="Foto tambahan yang tampil di halaman resource untuk customer."
+            onAdd={() => setIsEditMode(true)}
+          >
+            {gallery.length > 0 ? (
+              <div className="grid grid-cols-4 gap-2 p-3 sm:grid-cols-6">
+                {gallery.map((img, i) => (
+                  <div key={i} className="aspect-square overflow-hidden rounded-lg border border-slate-100 dark:border-white/10">
+                    <img src={img} alt="galeri" className="h-full w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyRow
+                icon={<ImageIcon className="h-5 w-5" />}
+                text="Belum ada foto galeri. Ketuk untuk menambah."
+                onClick={() => setIsEditMode(true)}
+              />
+            )}
+          </Section>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
-              {addonItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="group flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3.5 transition-colors hover:border-[color:rgba(59,130,246,0.28)] dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="flex flex-col leading-none">
-                    <h5 className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                      {item.name}
-                    </h5>
-                    <p className="mt-1.5 text-xs font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+          {/* OPSI HARGA */}
+          <Section
+            title="OPSI HARGA"
+            count={mainItems.length}
+            desc="Paket/tarif yang bisa dibooking customer."
+            onAdd={() => openAdd("main")}
+          >
+            {mainItems.length > 0 ? (
+              <div className="divide-y divide-slate-100 dark:divide-white/5">
+                {mainItems.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => openEdit(item)}
+                    className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {item.name}
+                        </span>
+                        {item.is_default ? (
+                          <Badge className="rounded-full border-0 bg-[var(--bookinaja-50)] px-2 py-0.5 text-[10px] font-semibold text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.15)] dark:text-[var(--bookinaja-200)]">
+                            Default
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Per {priceUnitLabel(item.price_unit)}
+                        {(item.unit_duration || 0) > 0 ? ` · ${durationLabel(item.unit_duration)}` : ""}
+                      </div>
+                    </div>
+                    <div className="text-sm font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
                       Rp {formatIDR(item.price)}
-                    </p>
-                  </div>
-                  <div className="flex gap-0.5">
-                    <Button
-                      onClick={() => {
-                        setEditingItem(item);
-                        setDialogOpen(true);
-                      }}
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-slate-400 transition-colors hover:text-[var(--bookinaja-600)]"
-                    >
-                      <Edit3 size={12} />
-                    </Button>
-                    <Button
-                      onClick={() => handleDelete(item.id)}
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-slate-400 transition-colors hover:text-red-500"
-                    >
-                      <Trash2 size={12} />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <Card className="rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03] md:p-5">
-            <div className="flex flex-col gap-3">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                  Smart Point
-                </div>
-                {resource?.smart_device_summary ? (
-                  <>
-                    <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white md:text-lg">
-                      {resource.smart_device_summary.device_name}
                     </div>
-                    <div className="mt-1 text-xs font-medium leading-relaxed text-slate-500 dark:text-slate-400">
-                      {resource.smart_device_summary.device_id} ·{" "}
-                      {resource.smart_device_summary.connection_status}
-                      {resource.smart_device_summary.last_seen_at
-                        ? ` · terlihat ${new Date(resource.smart_device_summary.last_seen_at).toLocaleString("id-ID")}`
-                        : ""}
+                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                      {!item.is_default ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefault(item)}
+                          title="Jadikan default"
+                          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--bookinaja-600)] dark:hover:bg-white/5"
+                        >
+                          <Star size={14} />
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        title="Hapus"
+                        className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
-                  </>
-                ) : (
-                  <div className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                    Resource ini belum punya Smart Point yang terhubung.
+                    <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
                   </div>
-                )}
+                ))}
               </div>
-              <Link
-                href={
-                  resource?.smart_device_summary
-                    ? `/admin/devices/${resource.smart_device_summary.id}`
-                    : "/admin/devices"
-                }
-                className="w-full md:w-auto"
-              >
-                <Button className="w-full rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)] md:w-auto">
-                  {resource?.smart_device_summary
-                    ? "Lihat Smart Point"
-                    : "Hubungkan Smart Point"}
-                </Button>
-              </Link>
-            </div>
-          </Card>
-        </div>
-      </div>
+            ) : (
+              <EmptyRow
+                icon={<Plus className="h-5 w-5" />}
+                text="Belum ada opsi harga. Tambahkan minimal 1 agar bisa dibooking."
+                onClick={() => openAdd("main")}
+              />
+            )}
+          </Section>
+
+          {/* ADDON */}
+          <Section
+            title="ADDON"
+            count={addonItems.length}
+            desc="Tambahan opsional saat booking."
+            onAdd={() => openAdd("addon")}
+          >
+            {addonItems.length > 0 ? (
+              <div className="divide-y divide-slate-100 dark:divide-white/5">
+                {addonItems.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => openEdit(item)}
+                    className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                      {item.name}
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+                      Rp {formatIDR(item.price)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(item.id);
+                      }}
+                      title="Hapus"
+                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyRow
+                icon={<Plus className="h-5 w-5" />}
+                text="Belum ada addon. Ketuk untuk menambah (opsional)."
+                onClick={() => openAdd("addon")}
+              />
+            )}
+          </Section>
+        </>
+      )}
 
       <ManageItemDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         editingItem={editingItem}
+        defaultType={addItemType}
         resourceId={resourceId}
         resourceName={resource?.name || "Unit"}
         businessCategory={businessCategory}
         onSuccess={() => fetchData(false)}
       />
     </div>
+  );
+}
+
+// Seksi dgn header (judul + jumlah + Tambah) + deskripsi + konten (kartu).
+function Section({
+  title,
+  count,
+  desc,
+  onAdd,
+  children,
+}: {
+  title: string;
+  count: number;
+  desc: string;
+  onAdd: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+            {title}
+          </span>
+          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">{count}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]"
+        >
+          <Plus size={14} /> Tambah
+        </button>
+      </div>
+      <p className="px-1 text-xs text-slate-500 dark:text-slate-400">{desc}</p>
+      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#0f0f17]">
+        {children}
+      </Card>
+    </section>
+  );
+}
+
+function EmptyRow({
+  icon,
+  text,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  text: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-center gap-2 px-4 py-6 text-sm text-slate-400 transition hover:bg-slate-50 dark:text-slate-500 dark:hover:bg-white/[0.03]"
+    >
+      <span className="text-slate-300 dark:text-slate-600">{icon}</span>
+      {text}
+    </button>
   );
 }
