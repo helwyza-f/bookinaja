@@ -2,8 +2,10 @@
 /* eslint-disable @next/next/no-img-element */
 // Detail resource — mirror resource_detail_screen.dart mobile: satu kolom,
 // kartu header (thumbnail + nama + kategori + status + toggle Aktif), lalu
-// seksi GALERI / OPSI HARGA / ADDON (baris) + mode edit Tampilan. Smart Point
-// dihapus dari surface ini (kelola device di menu Smart Point tersendiri).
+// seksi GALERI / OPSI HARGA / ADDON (baris) + mode edit Tampilan. Panel
+// "Pengaturan lanjutan" mirror mobile: Fasilitas/Tentang, granularitas slot &
+// override DP (simpan langsung), edit info dasar, hapus. Smart Point dihapus
+// dari surface ini (kelola device di menu Smart Point tersendiri).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -55,6 +57,9 @@ type ResourceDetail = {
   image_url?: string;
   gallery?: string[];
   items?: ResourceItemConfig[];
+  slot_interval_minutes?: number;
+  dp_enabled?: boolean;
+  dp_percentage?: number;
 };
 
 export default function ResourceDetailPage() {
@@ -80,6 +85,10 @@ export default function ResourceDetailPage() {
   // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
   // 0 = Auto (ikut durasi paket / back-to-back).
   const [slotInterval, setSlotInterval] = useState<number>(0);
+  // Override DP per-resource (menimpa kebijakan global). dpEnabled + dpPercentage.
+  const [dpEnabled, setDpEnabled] = useState(false);
+  const [dpPercentage, setDpPercentage] = useState<number>(0);
+  const [savingAdvanced, setSavingAdvanced] = useState(false);
 
   const fetchData = useCallback(
     async (useCache = true) => {
@@ -117,6 +126,8 @@ export default function ResourceDetailPage() {
         setSlotInterval(
           Number(data.slot_interval_minutes) >= 0 ? Number(data.slot_interval_minutes) : 0,
         );
+        setDpEnabled(data.dp_enabled === true);
+        setDpPercentage(Number(data.dp_percentage) || 0);
       } catch (err: unknown) {
         if (
           typeof err === "object" &&
@@ -191,6 +202,31 @@ export default function ResourceDetailPage() {
     }
   };
 
+  // Simpan setelan lanjutan (slot & override DP) langsung saat diubah — PUT
+  // objek penuh dgn field ditimpa, mirror mobile saveBasics. onDone utk toast.
+  const saveAdvanced = async (
+    patch: Partial<ResourceDetail>,
+    successMsg: string,
+  ) => {
+    if (!resource) return;
+    setSavingAdvanced(true);
+    try {
+      await api.put(`/resources-all/${resourceId}`, {
+        ...resource,
+        slot_interval_minutes: slotInterval,
+        dp_enabled: dpEnabled,
+        dp_percentage: dpPercentage,
+        ...patch,
+      });
+      setResource((r) => (r ? { ...r, ...patch } : r));
+      toast.success(successMsg);
+    } catch {
+      toast.error("Gagal menyimpan pengaturan");
+    } finally {
+      setSavingAdvanced(false);
+    }
+  };
+
   // Toggle Aktif/Nonaktif — PUT objek penuh dgn status dibalik (mirror mobile).
   const active = (resource?.status || "").toLowerCase() === STATUS_ACTIVE;
   const handleToggleActive = async () => {
@@ -229,6 +265,24 @@ export default function ResourceDetailPage() {
       void fetchData(false);
     } catch {
       toast.error("Gagal menghapus item");
+    }
+  };
+
+  // Hapus seluruh resource (mirror "Hapus resource" di Pengaturan lanjutan
+  // mobile) — tidak bisa dibatalkan.
+  const handleDeleteResource = async () => {
+    if (
+      !confirm(
+        `Hapus resource "${resource?.name || ""}" secara permanen? Tindakan ini tidak bisa dibatalkan.`,
+      )
+    )
+      return;
+    try {
+      await api.delete(`/resources-all/${resourceId}`);
+      toast.success("Resource dihapus");
+      router.push("/admin/resources");
+    } catch {
+      toast.error("Gagal menghapus resource");
     }
   };
 
@@ -379,29 +433,6 @@ export default function ResourceDetailPage() {
             />
             <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               Jadi chip filter di katalog landing. Samakan penulisannya untuk unit sejenis.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Granularitas slot mulai</div>
-            <div className="flex gap-2">
-              {[0, 15, 30, 60].map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setSlotInterval(v)}
-                  className={cn(
-                    "h-11 flex-1 rounded-xl border px-4 text-sm font-semibold transition",
-                    slotInterval === v
-                      ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-                      : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
-                  )}
-                >
-                  {v === 0 ? "Auto" : `${v} mnt`}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan pun slot kosong, lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
             </p>
           </div>
           <div className="space-y-2">
@@ -581,6 +612,127 @@ export default function ResourceDetailPage() {
               />
             )}
           </Section>
+
+          {/* PENGATURAN LANJUTAN — info dasar & hapus (mirror mobile). */}
+          <section className="space-y-2">
+            <div className="flex items-center gap-2 px-1">
+              <Settings2 size={14} className="text-slate-400 dark:text-slate-500" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+                Pengaturan lanjutan
+              </span>
+            </div>
+            <Card className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fasilitas</div>
+                <div className="text-sm text-slate-500 dark:text-slate-400">
+                  {description || "—"}
+                </div>
+              </div>
+              {about ? (
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tentang</div>
+                  <div className="text-sm text-slate-500 dark:text-slate-400">{about}</div>
+                </div>
+              ) : null}
+
+              {/* Granularitas slot mulai — simpan langsung saat dipilih. */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Granularitas slot mulai</div>
+                <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan pun slot kosong, lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
+                </p>
+                <div className="flex gap-2">
+                  {[0, 15, 30, 60].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      disabled={savingAdvanced}
+                      onClick={() => {
+                        if (v === slotInterval) return;
+                        setSlotInterval(v);
+                        void saveAdvanced(
+                          { slot_interval_minutes: v },
+                          v === 0 ? "Granularitas slot: Auto" : `Granularitas slot: ${v} menit`,
+                        );
+                      }}
+                      className={cn(
+                        "h-11 flex-1 rounded-xl border px-4 text-sm font-semibold transition disabled:opacity-60",
+                        slotInterval === v
+                          ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
+                          : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
+                      )}
+                    >
+                      {v === 0 ? "Auto" : `${v} mnt`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="h-px bg-slate-100 dark:bg-white/5" />
+
+              {/* Override DP — pakai % custom untuk resource ini (menimpa global). */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Override DP</div>
+                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Gunakan % custom untuk resource ini
+                    </div>
+                  </div>
+                  <Switch
+                    checked={dpEnabled}
+                    disabled={savingAdvanced}
+                    onCheckedChange={(v) => {
+                      setDpEnabled(v);
+                      void saveAdvanced(
+                        { dp_enabled: v },
+                        v ? "Override DP aktif" : "Override DP nonaktif",
+                      );
+                    }}
+                  />
+                </div>
+                {dpEnabled ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      inputMode="numeric"
+                      value={dpPercentage === 0 ? "" : String(dpPercentage)}
+                      onChange={(e) => {
+                        const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                        setDpPercentage(pct);
+                      }}
+                      onBlur={() =>
+                        void saveAdvanced(
+                          { dp_percentage: dpPercentage },
+                          `DP resource: ${dpPercentage}%`,
+                        )
+                      }
+                      placeholder="0-100"
+                      className="h-11 flex-1 rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold dark:border-white/10 dark:bg-slate-900/50"
+                    />
+                    <span className="text-base font-bold text-slate-700 dark:text-slate-200">%</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <Button
+                variant="outline"
+                onClick={() => setIsEditMode(true)}
+                className="h-11 w-full rounded-xl border-slate-200 text-slate-700 dark:border-white/15 dark:text-slate-200"
+              >
+                <Edit3 size={16} className="mr-2" /> Edit info dasar
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void handleDeleteResource()}
+                className="h-11 w-full rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+              >
+                <Trash2 size={16} className="mr-2" /> Hapus resource
+              </Button>
+            </Card>
+          </section>
         </>
       )}
 

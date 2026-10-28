@@ -311,6 +311,15 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Komunitas & bantuan",
     group: "system",
   },
+  {
+    // Hub setelan jarang-dibuka (mirror advanced_settings_screen mobile):
+    // mode aplikasi, akun owner, log aktivitas.
+    label: "Pengaturan lanjutan",
+    href: "/admin/settings/lanjutan",
+    icon: Settings,
+    hint: "Mode aplikasi, akun owner, log aktivitas",
+    group: "system",
+  },
 ];
 
 export const growthNavItems: AdminNavItem[] = [

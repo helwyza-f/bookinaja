@@ -17,8 +17,6 @@ import {
   CreditCard,
   Crown,
   Gift,
-  History,
-  LayoutGrid,
   LifeBuoy,
   LineChart,
   Megaphone,
@@ -29,9 +27,9 @@ import {
   RadioTower,
   ReceiptText,
   Share2,
+  SlidersHorizontal,
   Store,
   TicketPercent,
-  UserCog,
   Users,
   UsersRound,
   Utensils,
@@ -113,14 +111,14 @@ function buildTiles(catalogTitle: string): TileDef[] {
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
     { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
-    { section: "settings", href: "/admin/settings/menu", label: "Mode Aplikasi", hint: "Booking, kasir, atau keduanya", icon: LayoutGrid },
+    // Mode Aplikasi, Akun owner & Log aktivitas diciutkan ke "Pengaturan
+    // lanjutan" (mirror advanced_settings_screen mobile).
+    { section: "settings", href: "/admin/settings/lanjutan", label: "Pengaturan lanjutan", hint: "Mode aplikasi, akun owner, log aktivitas", icon: SlidersHorizontal },
     { section: "settings", href: "/admin/settings/smart-point", label: "Smart Point", hint: "Alat & pairing", icon: Radio },
     { section: "settings", href: "/admin/page-builder", label: "Page Builder", hint: "Susun halaman bisnis", icon: Wand2 },
     { section: "settings", href: "/admin/settings/workspaces", label: "Workspaces", hint: "Ganti & tambah", icon: BriefcaseBusiness },
     { section: "settings", href: "/admin/settings/billing", label: "Billing", hint: "Paket & langganan", icon: CreditCard },
-    { section: "settings", href: "/admin/settings/akun", label: "Akun", hint: "Profil & keamanan", icon: UserCog },
     { section: "settings", href: "/admin/settings/feedback", label: "Umpan balik", hint: "Masukan produk", icon: MessageSquare },
-    { section: "settings", href: "/admin/settings/log-aktivitas", label: "Log aktivitas", hint: "Siapa mengubah apa & kapan", icon: History },
     { section: "settings", href: "/admin/settings/discord", label: "Discord", hint: "Komunitas & bantuan", icon: LifeBuoy },
 
     // ── BANTUAN ──
