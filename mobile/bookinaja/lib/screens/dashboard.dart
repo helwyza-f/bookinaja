@@ -670,7 +670,7 @@ class _HeroStatPanel extends StatelessWidget {
 /// Kerangka hero seragam: gradient per mode, label + angka besar, [badge] pojok,
 /// [sub] opsional (mis. tren), lalu panel stat. Dipakai booking & kasir agar
 /// satu bahasa visual.
-class _HeroShell extends StatelessWidget {
+class _HeroShell extends StatefulWidget {
   final List<Color> gradient;
   final Color shadow;
   final String label;
@@ -678,6 +678,10 @@ class _HeroShell extends StatelessWidget {
   final Widget? badge;
   final Widget? sub;
   final List<(String, String?)> stats;
+  // Bila true & value tersedia: tampilkan ikon mata untuk sembunyikan/tampilkan
+  // nilai hero (omzet). Pilihan disimpan di prefs (shared key home_omzet_hidden)
+  // agar konsisten antar mode & antar sesi.
+  final bool maskable;
   const _HeroShell({
     required this.gradient,
     required this.shadow,
@@ -686,36 +690,80 @@ class _HeroShell extends StatelessWidget {
     required this.stats,
     this.badge,
     this.sub,
+    this.maskable = false,
   });
 
   @override
+  State<_HeroShell> createState() => _HeroShellState();
+}
+
+class _HeroShellState extends State<_HeroShell> {
+  static const _hideKey = 'home_omzet_hidden';
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.maskable) {
+      SharedPreferences.getInstance().then((p) {
+        if (mounted) setState(() => _hidden = p.getBool(_hideKey) ?? false);
+      });
+    }
+  }
+
+  Future<void> _toggle() async {
+    setState(() => _hidden = !_hidden);
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_hideKey, _hidden);
+  }
+
+  // Mode sembunyi: ganti SEMUA digit & pemisah ribuan dengan '*' (tanpa titik),
+  // jadi "Rp1.000" → "Rp*****". "Rp" dipertahankan.
+  String _mask(String v) => v.replaceAll(RegExp(r'[\d.,]'), '*');
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final shown = (w.maskable && _hidden && w.value != null) ? _mask(w.value!) : w.value;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: LinearGradient(colors: w.gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(BK.rLg),
-        boxShadow: [BoxShadow(color: shadow, blurRadius: 24, offset: const Offset(0, 10))],
+        boxShadow: [BoxShadow(color: w.shadow, blurRadius: 24, offset: const Offset(0, 10))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1)),
-              const SizedBox(height: 8),
-              if (value == null)
-                const _Pulse(child: _SkelBox(width: 160, height: 30, color: Colors.white24))
-              else
-                Text(value!,
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -.5)),
-              if (sub != null) ...[const SizedBox(height: 7), sub!],
-            ]),
-          ),
-          if (badge != null) ...[const SizedBox(width: 10), badge!],
+        // Baris atas: label + ikon mata, lalu badge di kanan. Badge dipindah ke
+        // sini (bukan di samping angka) agar nilai omzet dapat LEBAR PENUH di
+        // bawah → tak perlu scaledown yang bikin angka jelek.
+        Row(children: [
+          Text(w.label, style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1)),
+          if (w.maskable && w.value != null) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggle,
+              child: Icon(
+                _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                size: 16, color: Colors.white70,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (w.badge != null) w.badge!,
         ]),
+        const SizedBox(height: 8),
+        if (shown == null)
+          const _Pulse(child: _SkelBox(width: 160, height: 30, color: Colors.white24))
+        else
+          // Ukuran tetap, lebar penuh (badge sudah pindah ke atas) → tak terpotong
+          // untuk nominal wajar, tanpa menyusut.
+          Text(shown,
+              maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -.5)),
+        if (w.sub != null) ...[const SizedBox(height: 7), w.sub!],
         const SizedBox(height: 16),
-        _HeroStatPanel(stats),
+        _HeroStatPanel(w.stats),
       ]),
     );
   }
@@ -735,6 +783,7 @@ class _Hero extends StatelessWidget {
       gradient: BK.heroGradient,
       shadow: BK.shadowHero,
       label: 'OMZET HARI INI',
+      maskable: true,
       // omzetDisplay = booking + POS standalone (kasir/self-order) di mode
       // booking_pos; di booking murni posOmzet=0 → sama dengan omzet booking.
       value: loading ? null : 'Rp${rupiah(dash.omzetDisplay)}',
@@ -1421,6 +1470,7 @@ class _KasirHero extends StatelessWidget {
       gradient: BK.heroGradient,
       shadow: BK.shadowHero,
       label: 'OMZET HARI INI',
+      maskable: true,
       value: ready ? 'Rp${rupiah(b.omzet)}' : null,
       badge: ready ? _HeroBadge('${b.transaksi} struk', dot: BK.live, icon: Icons.receipt_long_rounded) : null,
       sub: sub,
