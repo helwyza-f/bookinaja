@@ -111,10 +111,9 @@ class _OperationsScreenState extends State<OperationsScreen> {
                             // (tanpa judul appbar — langsung aksi).
                             Row(
                               children: [
-                                if (!_posOnly)
-                                  Expanded(child: _searchBar())
-                                else
-                                  const Spacer(),
+                                // Search tampil di semua mode agar permukaan hub
+                                // Pesanan konsisten (pos_only vs booking_pos).
+                                Expanded(child: _searchBar()),
                                 if (_posOnly || auth.hasPosActivity) ...[
                                   const SizedBox(width: 10),
                                   _scanButton(context),
@@ -236,7 +235,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
     return TextField(
       onChanged: (v) => setState(() => _query = v),
       decoration: InputDecoration(
-        hintText: 'Cari customer, WA, atau unit...',
+        hintText: _posOnly ? 'Cari order, customer, atau WA...' : 'Cari customer, WA, atau unit...',
         prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
         isDense: true,
         filled: true,
