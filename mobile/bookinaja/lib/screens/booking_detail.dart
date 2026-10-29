@@ -241,12 +241,14 @@ class _DetailView extends StatelessWidget {
         backgroundColor: BK.card,
         side: const BorderSide(color: BK.accent, width: 1.3),
         minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
       ),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
-      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
+      label: Text('Cetak nota',
+          maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+          style: BKText.titleSm.copyWith(color: BK.accent)),
     );
     final waBtn = FilledButton.icon(
       style: FilledButton.styleFrom(
@@ -254,11 +256,14 @@ class _DetailView extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
       ),
       onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
       icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
-      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
+      label: Text('WhatsApp',
+          maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+          style: BKText.titleSm.copyWith(color: Colors.white)),
     );
     // Bagikan nota ke kontak APA SAJA (pilih sendiri di share sheet; teks/gambar)
     // — beda dari "Kirim WhatsApp" yg auto ke nomor customer terdaftar via server.
@@ -278,22 +283,25 @@ class _DetailView extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Row(children: [
-                shareBtn,
+        // Center dgn heightFactor:1 agar ConstrainedBox dibatasi lebar layar
+        // TAPI bar menyusut ke tinggi kontennya. Tanpa heightFactor, di slot
+        // bottomNavigationBar Center memuai vertikal mengisi layar → tombol
+        // tampak mengambang di tengah & body terdesak 0 (kosong). Lebar: di HP
+        // baris mengisi penuh, di tablet di-cap 560 & ditengahkan.
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Row(children: [
+              shareBtn,
+              const SizedBox(width: 10),
+              Expanded(child: printBtn),
+              if (canSend) ...[
                 const SizedBox(width: 10),
-                Expanded(child: printBtn),
-                if (canSend) ...[
-                  const SizedBox(width: 10),
-                  Expanded(child: waBtn),
-                ],
-              ]),
-            ),
-          ],
+                Expanded(child: waBtn),
+              ],
+            ]),
+          ),
         ),
       ),
     );

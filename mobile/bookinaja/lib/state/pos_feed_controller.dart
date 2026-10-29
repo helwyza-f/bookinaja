@@ -61,7 +61,9 @@ class PosFeedController extends ChangeNotifier {
       if (q.isEmpty) return true;
       return it.customerName.toLowerCase().contains(q) ||
           it.resourceName.toLowerCase().contains(q) ||
-          it.customerPhone.toLowerCase().contains(q);
+          it.customerPhone.toLowerCase().contains(q) ||
+          it.orderNumber.toLowerCase().contains(q) ||
+          it.tableLabel.toLowerCase().contains(q);
     }).toList();
   }
 

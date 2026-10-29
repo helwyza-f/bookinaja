@@ -219,10 +219,11 @@ class AuthRepository {
   /// verifikasi tetap dikirim, dipakai sebelum Terbitkan). Set token & simpan
   /// akun seperti [login]. Mengembalikan Account bila masuk; null bila backend
   /// tak menerbitkan token (fallback lama: verifikasi dulu).
-  Future<Account?> signup({required String name, required String email, required String password}) async {
+  Future<Account?> signup({required String name, required String email, required String password, String phone = ''}) async {
     final res = await _api.post('/auth/signup', body: {
       'name': name.trim(),
       'email': email.trim(),
+      'phone': phone.trim(),
       'password': password,
     });
     final m = Map<String, dynamic>.from(res as Map);

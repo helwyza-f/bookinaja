@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config.dart';
+import '../repositories/customers_repository.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/google_auth_service.dart';
@@ -23,19 +26,60 @@ class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
   bool _busy = false;
   bool _sent = false;
   bool _googleBusy = false;
+  // Status validasi No. WA: idle | validating | valid | invalid. Cek keaktifan
+  // nomor (debounce 700ms) lewat /public/validate-phone (Fonnte), tanpa OTP.
+  String _phoneStatus = 'idle';
+  Timer? _phoneTimer;
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _phone.dispose();
     _password.dispose();
     _confirmPassword.dispose();
+    _phoneTimer?.cancel();
     super.dispose();
+  }
+
+  void _onPhoneChanged(String v) {
+    _phoneTimer?.cancel();
+    final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 9) {
+      setState(() => _phoneStatus = 'idle');
+      return;
+    }
+    setState(() => _phoneStatus = 'validating');
+    _phoneTimer = Timer(const Duration(milliseconds: 700), () async {
+      try {
+        final ok = await context.read<CustomersRepository>().validatePhone(v.trim());
+        if (mounted) setState(() => _phoneStatus = ok ? 'valid' : 'invalid');
+      } catch (_) {
+        if (mounted) setState(() => _phoneStatus = 'invalid');
+      }
+    });
+  }
+
+  Widget? _phoneSuffix() {
+    switch (_phoneStatus) {
+      case 'validating':
+        return const Padding(
+          padding: EdgeInsets.all(14),
+          child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        );
+      case 'valid':
+        return const Icon(Icons.check_circle_rounded, color: BK.live, size: 20);
+      case 'invalid':
+        return const Icon(Icons.cancel_rounded, color: BK.crit, size: 20);
+      default:
+        return null;
+    }
   }
 
   Future<void> _submit() async {
@@ -48,6 +92,7 @@ class _SignupScreenState extends State<SignupScreen> {
         name: _name.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
+        phone: _phone.text.trim(),
       );
       if (!mounted) return;
       if (loggedIn) {
@@ -195,6 +240,25 @@ class _SignupScreenState extends State<SignupScreen> {
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.email, AutofillHints.username],
             validator: bkValidateEmail,
+          ),
+          const SizedBox(height: 12),
+          BkAuthField(
+            controller: _phone,
+            label: 'No. WhatsApp',
+            icon: Icons.chat_outlined,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            onChanged: _onPhoneChanged,
+            suffix: _phoneSuffix(),
+            helperText: _phoneStatus == 'invalid'
+                ? 'Nomor ini tidak aktif di WhatsApp.'
+                : (_phoneStatus == 'valid' ? 'Nomor WhatsApp aktif.' : 'Dipakai untuk notifikasi & bantuan.'),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'No. WhatsApp wajib diisi';
+              if (_phoneStatus != 'valid') return 'Pastikan nomor WhatsApp aktif dulu.';
+              return null;
+            },
           ),
           const SizedBox(height: 12),
           BkAuthField(

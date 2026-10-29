@@ -7,6 +7,8 @@ import { ArrowRight, ChevronLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
 import { CompactGoogleButton } from "@/components/auth/compact-google-button";
+import { PasswordInput } from "@/components/auth/password-input";
+import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +41,8 @@ function SignupContent() {
   const searchParams = useSearchParams();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>("idle");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -60,11 +64,16 @@ function SignupContent() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (phoneStatus !== "valid") {
+      toast.error("Masukkan nomor WhatsApp aktif dulu.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await signupAccount({
         name: name.trim() || undefined,
         email,
+        phone: phone.trim(),
         password,
         referral_code: referralCode || undefined,
         attribution: readAttribution(),
@@ -115,7 +124,7 @@ function SignupContent() {
             </Link>
           </Button>
           <div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-6 space-y-4">
+            <div className="mb-6 flex flex-col items-center space-y-4 text-center">
               <BookinajaAuthLogo priority />
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">Buat akun bisnis</h1>
@@ -172,19 +181,27 @@ function SignupContent() {
                   required
                 />
               </label>
+              <WhatsappField
+                value={phone}
+                onChange={setPhone}
+                status={phoneStatus}
+                onStatusChange={setPhoneStatus}
+              />
               <label className="block space-y-2">
                 <Label>Password</Label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Minimal 6 karakter"
-                  className="text-slate-950 placeholder:text-slate-400 dark:border-slate-200 dark:bg-white dark:text-slate-950 dark:placeholder:text-slate-400"
-                  required
+                  onChange={setPassword}
+                  autoComplete="new-password"
                   minLength={6}
+                  required
                 />
               </label>
-              <Button type="submit" disabled={loading} className="h-12 w-full rounded-2xl text-sm font-bold shadow-[0_14px_30px_rgba(37,99,235,0.22)]">
+              <Button
+                type="submit"
+                disabled={loading || phoneStatus === "validating"}
+                className="h-12 w-full rounded-2xl text-sm font-bold shadow-[0_14px_30px_rgba(37,99,235,0.22)]"
+              >
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {loading ? "Membuat akun..." : "Buat akun"}
                 {!loading ? <ArrowRight className="ml-2 h-4 w-4" /> : null}

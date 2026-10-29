@@ -7,6 +7,7 @@ import { ArrowRight, ChevronLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
 import { CompactGoogleButton } from "@/components/auth/compact-google-button";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -114,7 +115,7 @@ function LoginScreen() {
             </Link>
           </Button>
           <div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-6 space-y-4">
+            <div className="mb-6 flex flex-col items-center space-y-4 text-center">
               <BookinajaAuthLogo priority />
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">Masuk</h1>
@@ -150,12 +151,10 @@ function LoginScreen() {
               </label>
               <label className="block space-y-2">
                 <Label>Password</Label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Minimal 6 karakter"
-                  className="text-slate-950 placeholder:text-slate-400 dark:border-slate-200 dark:bg-white dark:text-slate-950 dark:placeholder:text-slate-400"
+                  onChange={setPassword}
+                  autoComplete="current-password"
                   required
                 />
               </label>

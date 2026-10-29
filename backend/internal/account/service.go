@@ -110,6 +110,7 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 		ID:           uuid.New(),
 		Name:         name,
 		Email:        email,
+		Phone:        strings.TrimSpace(req.Phone),
 		PasswordHash: string(hashed),
 	}
 	req.Attribution.applyTo(&newAccount)

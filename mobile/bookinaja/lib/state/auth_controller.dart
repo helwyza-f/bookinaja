@@ -342,6 +342,7 @@ class AuthController extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
+    String phone = '',
   }) async {
     _submitting = true;
     _error = null;
@@ -351,6 +352,7 @@ class AuthController extends ChangeNotifier {
         name: name,
         email: email,
         password: password,
+        phone: phone,
       );
       if (acct == null) {
         _submitting = false;

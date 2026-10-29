@@ -154,7 +154,7 @@ export default function DiscoveryPageClient({
           <nav className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/bisnis"
-              className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 sm:inline-flex"
+              className="inline-flex whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 sm:px-3.5"
             >
               Untuk bisnis
             </Link>
