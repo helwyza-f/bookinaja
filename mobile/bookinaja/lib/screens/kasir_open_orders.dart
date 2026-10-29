@@ -11,7 +11,10 @@ import '../widgets/adaptive_page.dart';
 /// Hub Pesanan kasir — satu tempat untuk bon **Terbuka** (berjalan, belum
 /// ditutup) dan **Riwayat** (transaksi final). Menggantikan dua destinasi lama
 /// (papan aksi "Kasir" + daftar "Order") yang isinya tumpang tindih.
-class KasirOpenOrdersScreen extends StatefulWidget {
+// FullWidthPage: hub bon = board/daftar, minta lebar penuh di tablet (seperti
+// Kasir) supaya saat di-push (mis. ikon "Pesanan" di layar Kasir) tampil sama
+// dengan destinasi tab "Pesanan" — bukan di-cap 820px oleh AdaptivePage.
+class KasirOpenOrdersScreen extends StatefulWidget with FullWidthPage {
   const KasirOpenOrdersScreen({super.key});
 
   @override
