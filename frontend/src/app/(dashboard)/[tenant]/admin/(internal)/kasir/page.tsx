@@ -27,6 +27,10 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import type { ReceiptBooking } from "@/lib/receipt";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -83,6 +87,8 @@ export default function KasirPage() {
   const [cart, setCart] = useState<Record<string, number>>({});
   // Baris yang sedang diedit jumlahnya via dialog input qty (ketik/preset).
   const [qtyEdit, setQtyEdit] = useState<{ id: string; name: string; qty: number } | null>(null);
+  // Nota transaksi terakhir yang lunas → layar sukses + opsi kirim via WA.
+  const [lastSale, setLastSale] = useState<ReceiptBooking | null>(null);
   const [category, setCategory] = useState("Semua");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -567,6 +573,27 @@ export default function KasirPage() {
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
+      // Simpan snapshot nota (sebelum keranjang dikosongkan) → layar sukses +
+      // opsi kirim via WA. Hanya untuk pembayaran final (bukan bon tetap buka).
+      if (!opts.keepOpen) {
+        const methodLabel =
+          methods.find((m) => m.code === opts.methodCode)?.label ?? opts.methodCode;
+        setLastSale({
+          id: orderId,
+          receipt_kind: "pos",
+          grand_total: effectiveTotal,
+          paid_amount: effectiveTotal,
+          balance_due: 0,
+          payment_status: opts.isCash ? "Lunas" : "Menunggu verifikasi",
+          payment_method: methodLabel,
+          orders: cartLines.map((l) => ({
+            item_name: l.item.name,
+            quantity: l.qty,
+            subtotal: l.lineTotal,
+            price_at_purchase: l.item.price,
+          })),
+        });
+      }
       afterCheckout();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -921,6 +948,34 @@ export default function KasirPage() {
           setQtyEdit(null);
         }}
       />
+      {lastSale ? (
+        <Dialog open onOpenChange={(o) => !o && setLastSale(null)}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogTitle className="text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+              Pembayaran diterima
+            </DialogTitle>
+            <p className="-mt-1 text-center text-sm text-slate-400">
+              Total {formatIDR(lastSale.grand_total ?? 0)}
+            </p>
+            <ReceiptShareButton
+              booking={lastSale}
+              subject={`Nota ${String(lastSale.id).slice(0, 8).toUpperCase()}`}
+              filenameBase={`nota-${String(lastSale.id).slice(0, 8)}`}
+              variant="filled"
+              label="Kirim nota via WA"
+              className="w-full justify-center"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setLastSale(null)}
+            >
+              Selesai
+            </Button>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

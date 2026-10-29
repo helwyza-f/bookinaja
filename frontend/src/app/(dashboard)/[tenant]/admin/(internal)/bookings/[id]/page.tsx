@@ -48,6 +48,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import type { ReceiptBooking } from "@/lib/receipt";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { useRealtime } from "@/lib/realtime/use-realtime";
@@ -1384,6 +1386,22 @@ export default function BookingDetailPage() {
       </div>
     );
 
+  // Data nota untuk dibagikan via WhatsApp (teks/gambar, pilih kontak sendiri).
+  const receiptData: ReceiptBooking = {
+    id: booking.id,
+    receipt_kind: "booking",
+    customer_name: booking.customer_name,
+    resource_name: booking.resource_name,
+    start_time: booking.start_time,
+    end_time: booking.end_time,
+    grand_total: booking.grand_total,
+    paid_amount: booking.paid_amount,
+    balance_due: booking.balance_due,
+    payment_status: booking.payment_status,
+    options: booking.options,
+    orders: booking.orders,
+  };
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-24 pt-3 font-plus-jakarta md:px-4 animate-in fade-in duration-500">
       <div className="space-y-3">
@@ -1398,6 +1416,13 @@ export default function BookingDetailPage() {
           </Button>
           <div className="flex items-center gap-2">
             <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+            <ReceiptShareButton
+              booking={receiptData}
+              subject="Nota booking"
+              filenameBase={`nota-${booking.id.slice(0, 8)}`}
+              label="Kirim via WA"
+              className="h-8 rounded-full px-3 text-xs"
+            />
             {canDeleteBooking ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
