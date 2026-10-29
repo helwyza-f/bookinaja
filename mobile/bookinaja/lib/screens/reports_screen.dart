@@ -1323,6 +1323,8 @@ class _RingkasanHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Label + delta di baris atas (delta menepi kanan) → baris nilai bebas
+          // selebar kartu, tak lagi berebut ruang dengan badge %.
           Row(children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
@@ -1332,18 +1334,18 @@ class _RingkasanHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: BKText.caption.copyWith(fontWeight: FontWeight.w600)),
             ),
+            if (delta != null) ...[const SizedBox(width: 6), delta],
           ]),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Flexible(
-                child: Text(value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.title),
-              ),
-              if (delta != null) ...[const SizedBox(width: 6), delta],
-            ],
+          // Nilai pakai lebar penuh; FittedBox menyusutkan font (bukan memotong)
+          // untuk angka besar → tak pernah "Rp 1.510...".
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, maxLines: 1, style: BKText.title),
+            ),
           ),
         ],
       ),
