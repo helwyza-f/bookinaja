@@ -244,6 +244,8 @@ class BkAuthField extends StatefulWidget {
     this.onSubmitted,
     this.autofillHints,
     this.helperText,
+    this.onChanged,
+    this.suffix,
   });
 
   final TextEditingController controller;
@@ -257,6 +259,10 @@ class BkAuthField extends StatefulWidget {
   final VoidCallback? onSubmitted;
   final List<String>? autofillHints;
   final String? helperText;
+  final ValueChanged<String>? onChanged;
+  // Widget suffix kustom (mis. indikator validasi) — diabaikan bila isPassword
+  // (slot dipakai tombol lihat/sembunyi password).
+  final Widget? suffix;
 
   @override
   State<BkAuthField> createState() => _BkAuthFieldState();
@@ -275,6 +281,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
       validator: widget.validator,
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,
+      onChanged: widget.onChanged,
       onFieldSubmitted: (_) => widget.onSubmitted?.call(),
       style: const TextStyle(fontSize: 14.5, color: BK.ink),
       decoration: InputDecoration(
@@ -301,7 +308,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
                     ? 'Tampilkan password'
                     : 'Sembunyikan password',
               )
-            : null,
+            : widget.suffix,
         filled: true,
         fillColor: BK.card,
         border: OutlineInputBorder(

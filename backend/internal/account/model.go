@@ -12,6 +12,7 @@ type Account struct {
 	ID              uuid.UUID  `db:"id" json:"id"`
 	Name            string     `db:"name" json:"name"`
 	Email           string     `db:"email" json:"email"`
+	Phone           string     `db:"phone" json:"phone,omitempty"`
 	PasswordHash    string     `db:"password_hash" json:"-"`
 	GoogleSubject   *string    `db:"google_subject" json:"google_subject,omitempty"`
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at,omitempty"`
@@ -131,6 +132,7 @@ type OnboardingBusinessSeed struct {
 type SignupReq struct {
 	Name         string       `json:"name"`
 	Email        string       `json:"email" binding:"required,email"`
+	Phone        string       `json:"phone"`
 	Password     string       `json:"password" binding:"required,min=6"`
 	ReferralCode string       `json:"referral_code"`
 	Attribution  *Attribution `json:"attribution"`

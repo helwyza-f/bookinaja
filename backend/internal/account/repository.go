@@ -33,11 +33,11 @@ func (r *Repository) CreateAccount(ctx context.Context, item Account) (*Account,
 	var created Account
 	err := r.db.GetContext(ctx, &created, `
 		INSERT INTO accounts (
-			id, name, email, password_hash, google_subject, email_verified_at, password_setup_required,
+			id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required,
 			utm_source, utm_medium, utm_campaign, utm_content, utm_term, acquisition_referrer, acquisition_landing)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
-	`, item.ID, item.Name, item.Email, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt, item.PasswordSetupRequired,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		RETURNING id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+	`, item.ID, item.Name, item.Email, item.Phone, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt, item.PasswordSetupRequired,
 		item.UTMSource, item.UTMMedium, item.UTMCampaign, item.UTMContent, item.UTMTerm, item.AcquisitionReferrer, item.AcquisitionLanding)
 	if err != nil {
 		return nil, err
