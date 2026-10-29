@@ -45,13 +45,13 @@ export function QtyInputDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-xs">
-        <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-xs overflow-hidden">
+        <DialogTitle className="min-w-0 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
           Atur jumlah
         </DialogTitle>
         <p className="-mt-2 truncate text-sm text-slate-400">{name}</p>
 
-        <div className="mt-1 flex items-center gap-3">
+        <div className="mt-1 flex w-full min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => set(qty - 1)}
@@ -68,7 +68,8 @@ export function QtyInputDialog({
               if (e.key === "Enter") onSubmit(qty);
             }}
             inputMode="numeric"
-            className="h-14 min-w-0 flex-1 rounded-xl bg-slate-100 text-center text-3xl font-extrabold tabular-nums text-slate-950 outline-none focus:ring-4 focus:ring-blue-600/10 dark:bg-white/5 dark:text-white"
+            size={1}
+            className="h-14 w-full min-w-0 flex-1 rounded-xl bg-slate-100 text-center text-3xl font-extrabold tabular-nums text-slate-950 outline-none focus:ring-4 focus:ring-blue-600/10 dark:bg-white/5 dark:text-white"
           />
           <button
             type="button"
@@ -80,7 +81,7 @@ export function QtyInputDialog({
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex w-full min-w-0 flex-wrap gap-2">
           {PRESETS.map((p) => {
             const active = qty === p;
             return (
