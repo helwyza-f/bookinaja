@@ -323,10 +323,10 @@ export default function ReportsIndexPage() {
           return (
             <Card
               key={kpi.label}
-              className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-slate-950"
+              className="@container rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-slate-950"
             >
               <div className="flex items-center gap-1.5">
-                <Icon className={cn("h-4 w-4", kpi.color)} />
+                <Icon className={cn("h-4 w-4 shrink-0", kpi.color)} />
                 <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {kpi.label}
                 </p>
@@ -334,7 +334,9 @@ export default function ReportsIndexPage() {
               {loading ? (
                 <Skeleton className="mt-2.5 h-6 w-20" />
               ) : (
-                <p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">
+                // Nilai menyusut mengikuti lebar kartu (container query) → tak
+                // terpotong & tak melipat, selaras FittedBox di mobile.
+                <p className="mt-2 whitespace-nowrap text-[clamp(0.8rem,9cqi,1.125rem)] font-bold tabular-nums text-slate-950 dark:text-white">
                   {kpi.value}
                 </p>
               )}
