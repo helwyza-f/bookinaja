@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 
 interface FnBCatalogDialogProps {
@@ -58,6 +59,7 @@ export function FnBCatalogDialog({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [cart, setCart] = useState<Record<string, FnBCartItem>>({});
+  const [qtyEdit, setQtyEdit] = useState<FnBMenuItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -82,6 +84,16 @@ export function FnBCatalogDialog({
         delete newCart[id];
       }
       return newCart;
+    });
+  };
+
+  // Set kuantitas absolut dari dialog input qty (0 = hapus baris).
+  const setQtyAbs = (item: FnBMenuItem, qty: number) => {
+    setCart((prev) => {
+      const next = { ...prev };
+      if (qty <= 0) delete next[item.id];
+      else next[item.id] = { ...(next[item.id] ?? item), quantity: Math.min(qty, 9999) };
+      return next;
     });
   };
 
@@ -247,9 +259,14 @@ export function FnBCatalogDialog({
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <span className="min-w-[20px] text-center text-sm font-semibold text-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setQtyEdit(item)}
+                        aria-label="Atur jumlah"
+                        className="min-w-[20px] rounded px-1 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                      >
                         {cart[item.id]?.quantity || 0}
-                      </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => addToCart(item)}
@@ -356,9 +373,14 @@ export function FnBCatalogDialog({
                           >
                             <Minus className="w-3 h-3 stroke-[3]" />
                           </button>
-                          <span className="w-8 pr-0.5 text-center text-[10px] font-black italic text-slate-950 md:dark:text-white">
+                          <button
+                            type="button"
+                            onClick={() => setQtyEdit(item)}
+                            aria-label="Atur jumlah"
+                            className="w-8 rounded pr-0.5 text-center text-[10px] font-black italic text-slate-950 hover:bg-slate-100 md:dark:text-white md:dark:hover:bg-white/10"
+                          >
                             {item.quantity}
-                          </span>
+                          </button>
                           <button
                             onClick={() => addToCart(item)}
                             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 md:dark:hover:bg-blue-900/30"
@@ -495,6 +517,16 @@ export function FnBCatalogDialog({
             </div>
           </DialogContent>
         </Dialog>
+        <QtyInputDialog
+          open={qtyEdit !== null}
+          name={qtyEdit?.name ?? ""}
+          current={qtyEdit ? cart[qtyEdit.id]?.quantity ?? 0 : 0}
+          onClose={() => setQtyEdit(null)}
+          onSubmit={(n) => {
+            if (qtyEdit) setQtyAbs(qtyEdit, n);
+            setQtyEdit(null);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

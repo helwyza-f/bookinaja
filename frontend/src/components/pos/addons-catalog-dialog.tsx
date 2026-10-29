@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 
 interface AddonsCatalogDialogProps {
@@ -51,6 +52,7 @@ export function AddonsCatalogDialog({
 }: AddonsCatalogDialogProps) {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, AddonCartItem>>({});
+  const [qtyEdit, setQtyEdit] = useState<AddonItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -75,6 +77,16 @@ export function AddonsCatalogDialog({
         delete newCart[id];
       }
       return newCart;
+    });
+  };
+
+  // Set kuantitas absolut dari dialog input qty (0 = hapus baris).
+  const setQtyAbs = (item: AddonItem, qty: number) => {
+    setCart((prev) => {
+      const next = { ...prev };
+      if (qty <= 0) delete next[item.id];
+      else next[item.id] = { ...(next[item.id] ?? item), quantity: Math.min(qty, 9999) };
+      return next;
     });
   };
 
@@ -204,9 +216,14 @@ export function AddonsCatalogDialog({
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <span className="min-w-[20px] text-center text-sm font-semibold text-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setQtyEdit(item)}
+                        aria-label="Atur jumlah"
+                        className="min-w-[20px] rounded px-1 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                      >
                         {cart[item.id]?.quantity || 0}
-                      </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => addToCart(item)}
@@ -312,9 +329,14 @@ export function AddonsCatalogDialog({
                         >
                           <Minus className="w-3 h-3 stroke-[3]" />
                         </button>
-                        <span className="w-8 pr-0.5 text-center text-[10px] font-black italic text-slate-950 md:dark:text-white">
+                        <button
+                          type="button"
+                          onClick={() => setQtyEdit(item)}
+                          aria-label="Atur jumlah"
+                          className="w-8 rounded pr-0.5 text-center text-[10px] font-black italic text-slate-950 hover:bg-slate-100 md:dark:text-white md:dark:hover:bg-white/10"
+                        >
                           {item.quantity}
-                        </span>
+                        </button>
                         <button
                           onClick={() => addToCart(item)}
                           className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 md:dark:hover:bg-blue-900/30"
@@ -450,6 +472,16 @@ export function AddonsCatalogDialog({
             </div>
           </DialogContent>
         </Dialog>
+        <QtyInputDialog
+          open={qtyEdit !== null}
+          name={qtyEdit?.name ?? ""}
+          current={qtyEdit ? cart[qtyEdit.id]?.quantity ?? 0 : 0}
+          onClose={() => setQtyEdit(null)}
+          onSubmit={(n) => {
+            if (qtyEdit) setQtyAbs(qtyEdit, n);
+            setQtyEdit(null);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

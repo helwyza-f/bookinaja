@@ -26,6 +26,7 @@ import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
+import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -80,6 +81,8 @@ export default function KasirPage() {
   const [menuItems, setMenuItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>({});
+  // Baris yang sedang diedit jumlahnya via dialog input qty (ketik/preset).
+  const [qtyEdit, setQtyEdit] = useState<{ id: string; name: string; qty: number } | null>(null);
   const [category, setCategory] = useState("Semua");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -326,6 +329,16 @@ export default function KasirPage() {
   const addKey = (id: string) => {
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
+  };
+  // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
+  const setKey = (id: string, qty: number) => {
+    discardPending();
+    setCart((c) => {
+      const next = { ...c };
+      if (qty <= 0) delete next[id];
+      else next[id] = Math.min(qty, 9999);
+      return next;
+    });
   };
   const clearCart = () => {
     discardPending();
@@ -726,7 +739,14 @@ export default function KasirPage() {
                             >
                               {qty > 1 ? <Minus className="h-4 w-4" /> : <Trash2 className="h-3.5 w-3.5" />}
                             </button>
-                            <span className="w-6 text-center text-sm font-bold tabular-nums">{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => setQtyEdit({ id: m.id, name: m.name, qty })}
+                              aria-label="Atur jumlah"
+                              className="h-8 min-w-6 rounded-lg px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100"
+                            >
+                              {qty}
+                            </button>
                             <button
                               type="button"
                               onClick={() => addKey(m.id)}
@@ -773,6 +793,7 @@ export default function KasirPage() {
               saving={saving}
               onAdd={addKey}
               onDec={decKey}
+              onEditQty={(id, name, qty) => setQtyEdit({ id, name, qty })}
               onClear={clearCart}
               onPay={() => setPaySheetOpen(true)}
               onOpenBon={openBon}
@@ -846,6 +867,7 @@ export default function KasirPage() {
               saving={saving}
               onAdd={addKey}
               onDec={decKey}
+              onEditQty={(id, name, qty) => setQtyEdit({ id, name, qty })}
               onClear={clearCart}
               onPay={() => setPaySheetOpen(true)}
               onOpenBon={openBon}
@@ -889,6 +911,16 @@ export default function KasirPage() {
           onConfirm={pay}
         />
       ) : null}
+      <QtyInputDialog
+        open={qtyEdit !== null}
+        name={qtyEdit?.name ?? ""}
+        current={qtyEdit?.qty ?? 0}
+        onClose={() => setQtyEdit(null)}
+        onSubmit={(n) => {
+          if (qtyEdit) setKey(qtyEdit.id, n);
+          setQtyEdit(null);
+        }}
+      />
     </div>
   );
 }
@@ -1098,6 +1130,7 @@ function CartBody({
   saving,
   onAdd,
   onDec,
+  onEditQty,
   onClear,
   onPay,
   onOpenBon,
@@ -1131,6 +1164,7 @@ function CartBody({
   saving: boolean;
   onAdd: (k: string) => void;
   onDec: (k: string) => void;
+  onEditQty: (key: string, name: string, qty: number) => void;
   onClear: () => void;
   onPay: () => void;
   onOpenBon: () => void;
@@ -1210,7 +1244,14 @@ function CartBody({
                   >
                     {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
                   </button>
-                  <span className="w-6 text-center text-sm font-bold tabular-nums">{l.qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => onEditQty(l.key, l.item.name, l.qty)}
+                    aria-label="Atur jumlah"
+                    className="h-7 min-w-6 rounded-md px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/5"
+                  >
+                    {l.qty}
+                  </button>
                   <button
                     type="button"
                     onClick={() => onAdd(l.key)}
