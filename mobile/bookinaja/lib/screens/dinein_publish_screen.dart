@@ -42,6 +42,11 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // "Terima pesanan customer" (fnb_published) yang mengaktifkan self-order.
   bool _etalasePublished = false;
   bool _etalaseBusy = false;
+
+  // Visibilitas section menu/produk di halaman publik (menu_public). Terpisah
+  // dari etalase (is_published) & terima pesanan (fnb_published).
+  bool _menuPublic = true;
+  bool _menuBusy = false;
   // Katalog bisa ditayangkan? (semua setup wajib lengkap). Menyalakan "Terima
   // pesanan" ikut menayangkan katalog, jadi ini juga syarat untuk terima order.
   bool _canPublishEtalase = false;
@@ -83,9 +88,15 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       try {
         timing = await repo.getSelfOrderTiming();
       } catch (_) {}
+      bool menuPublic = true;
+      try {
+        final p = await repo.getProfile();
+        menuPublic = p['menu_public'] != false;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _published = r['published'] == true;
+        _menuPublic = menuPublic;
         _ready = r['ready'] == true;
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
@@ -128,6 +139,30 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _etalaseBusy = false);
+    }
+  }
+
+  Future<void> _toggleMenuPublic(bool value) async {
+    if (_menuBusy) return;
+    setState(() {
+      _menuBusy = true;
+      _menuPublic = value; // optimistik
+    });
+    final repo = context.read<SettingsRepository>();
+    try {
+      await repo.setMenuPublic(value);
+      if (!mounted) return;
+      BkToast.success(
+        context,
+        value ? 'Menu tampil di halaman publik' : 'Menu disembunyikan dari publik',
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _menuPublic = !value);
+        BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _menuBusy = false);
     }
   }
 
@@ -246,26 +281,20 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         centerTitle: false,
-        title: const Text('Terima pesanan customer',
+        title: const Text('Halaman & pesanan online',
             style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
-          // Self-order OFF (default kategori non-self-order & belum opt-in) →
-          // tampilkan HANYA kartu aktivasi + penjelasan. Nyalakan dulu baru
-          // kontrol publish/meja/timing muncul.
-          : !selfOrderOn
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  children: [_selfOrderCard(auth)],
-                )
-              : ListView(
+          // Etalase katalog (is_published) & visibilitas menu/produk (menu_public)
+          // SELALU tampil — beda konteks dari self-order (storefront read-only vs
+          // terima pesanan online). Hanya kontrol self-order (Terima pesanan,
+          // timing, meja) yang muncul saat self-order aktif.
+          : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                _selfOrderCard(auth),
-                const SizedBox(height: 16),
-                _intro(),
-                const SizedBox(height: 16),
+                // Urutan: dari "ditemukan" (halaman & menu publik) ke "transaksi"
+                // (self-order kapabilitas → terima pesanan live).
                 _etalaseCard(),
                 if (_etalaseBlocking.isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -278,6 +307,13 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     onCta: _openProfilBisnis,
                   ),
                 ],
+                const SizedBox(height: 14),
+                _menuPublicCard(),
+                const SizedBox(height: 16),
+                _selfOrderCard(auth),
+                if (selfOrderOn) ...[
+                const SizedBox(height: 16),
+                _intro(),
                 const SizedBox(height: 14),
                 _switchCard(),
                 if (_published) ...[
@@ -309,6 +345,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     title: 'Perlu diperhatikan',
                     items: _warnings.map(_warnLabel).toList(),
                   ),
+                ],
                 ],
               ],
             ),
@@ -350,17 +387,17 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           onChanged: _selfBusy ? null : (v) => _toggleSelfOrder(auth, v),
           activeThumbColor: BK.accent,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          title: const Text('Fitur self-order (pesan online)', style: BKText.t145),
+          title: const Text('Layani pesan online (self-order)', style: BKText.t145),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               _selfBusy
                   ? 'Menyimpan…'
                   : on
-                      ? 'Customer bisa pesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Matikan untuk mode pure kasir.'
+                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan — bagian pesanan di bawah disembunyikan.'
                       : isDefaultCat
-                          ? 'Nyalakan agar customer bisa memesan sendiri (QR/app/web).'
-                          : 'Bisnismu default-nya katalog saja. Nyalakan kalau mau menerima pesanan online (mis. jual makanan/minuman sambil menunggu).',
+                          ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web).'
+                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online — mis. jual makanan/minuman sambil menunggu.',
               style: BKText.captionN.copyWith(height: 1.4),
             ),
           ),
@@ -430,6 +467,34 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     );
   }
 
+  Widget _menuPublicCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: _menuPublic ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: _menuPublic,
+        onChanged: _menuBusy ? null : (v) => _toggleMenuPublic(v),
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: const Text('Tampilkan menu/produk ke publik', style: BKText.t145),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _menuBusy
+                ? 'Menyimpan…'
+                : _menuPublic
+                    ? 'Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer).'
+                    : 'Menu/produk disembunyikan dari halaman publik — tetap bisa dijual di kasir.',
+            style: BKText.captionN.copyWith(height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _switchCard() {
     // Menyalakan "Terima pesanan" ikut menayangkan katalog → butuh setup wajib
     // lengkap (_canPublishEtalase), bukan cuma menu+mode (_ready). Tanpa ini,
@@ -456,10 +521,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             _busy
                 ? 'Menyimpan…'
                 : _published
-                    ? 'Aktif — customer bisa memesan. Matikan untuk kembali ke pure kasir.'
+                    ? 'Buka — customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
                     : canEnable
-                        ? 'Nyalakan agar customer bisa memesan sendiri.'
-                        : 'Lengkapi syarat di bawah dulu untuk bisa mengaktifkan.',
+                        ? 'Buka terima pesanan sekarang — bisnismu juga muncul di Jelajah.'
+                        : 'Lengkapi syarat di bawah dulu untuk bisa membuka.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),

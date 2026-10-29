@@ -20,8 +20,10 @@ class CreateBookingController extends ChangeNotifier {
     this._bookings,
     this._customers, {
     this.initialResourceId = '',
+    this.initialStartMin,
     required bool Function() pricingFeatureEnabled,
-  }) : _pricingFeatureEnabled = pricingFeatureEnabled;
+  }) : _pricingFeatureEnabled = pricingFeatureEnabled,
+       _prefillStartMin = initialStartMin;
   final CatalogRepository _catalog;
   final BookingRepository _bookings;
   final CustomersRepository _customers;
@@ -29,6 +31,11 @@ class CreateBookingController extends ChangeNotifier {
 
   /// Resource yang langsung dipilih (dari Ops "Mulai"). Kosong = pilih manual.
   final String initialResourceId;
+
+  /// Jam mulai (menit) yang di-tap dari Okupansi. Diterapkan sekali saat paket
+  /// pertama dipilih; kalau slot-nya tak tersedia, pilihan jam dibiarkan manual.
+  final int? initialStartMin;
+  int? _prefillStartMin;
 
   // Jam operasional (menit) — diisi dari profil tenant saat load(). Server tetap validasi.
   int _openMin = 8 * 60;
@@ -533,7 +540,19 @@ class CreateBookingController extends ChangeNotifier {
     duration = 1;
     _resetPromo();
     notifyListeners();
-    if (!p.isInterday) await _loadAvailability();
+    if (p.isInterday) return;
+    await _loadAvailability();
+    _applyPrefillStart();
+  }
+
+  /// Prefill jam dari Okupansi: pilih slot terjadwal kalau masih tersedia.
+  /// Slot yang bentrok tak diisi otomatis agar user tak tanpa sadar booking jam sibuk.
+  void _applyPrefillStart() {
+    final min = _prefillStartMin;
+    if (min == null) return;
+    _prefillStartMin = null;
+    final label = _fmt(min);
+    if (slots.any((s) => s.label == label && s.available)) selectSlot(label);
   }
 
   Future<void> setDate(DateTime d) async {

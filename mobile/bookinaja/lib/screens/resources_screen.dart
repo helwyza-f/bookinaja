@@ -285,15 +285,24 @@ class _ResourceCard extends StatelessWidget {
 
   Widget _thumb() => BkImage(
         item.imageUrl,
-        width: 46,
-        height: 46,
-        cdnWidth: 46,
+        width: 52,
+        height: 52,
+        cdnWidth: 52,
         radius: BK.rSm,
+        // Placeholder gradient tint aksen + ikon (biar tak polos saat belum
+        // ada foto) — selaras thumbnail list resource web.
         error: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-          child: const Icon(Icons.storefront_outlined, color: BK.ink3, size: 22),
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [BK.accentSoft, BK.card2],
+            ),
+            borderRadius: BorderRadius.circular(BK.rSm),
+          ),
+          child: Icon(Icons.storefront_outlined, color: BK.accent.withValues(alpha: .7), size: 24),
         ),
       );
 }

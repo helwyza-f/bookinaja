@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -28,6 +29,7 @@ export function AddResourceDialog({
   onRefresh,
   category,
 }: AddResourceDialogProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
@@ -95,11 +97,14 @@ export function AddResourceDialog({
     };
 
     try {
-      await api.post("/resources-all", payload);
-      toast.success("UNIT BERHASIL DITAMBAHKAN!");
+      const res = await api.post("/resources-all", payload);
+      toast.success("Resource dibuat — tambahkan opsi harga");
       setOpen(false);
       resetForm();
       onRefresh();
+      // Mirror flow mobile: langsung ke detail dgn dorongan menambah opsi harga.
+      const newId = res?.data?.id;
+      if (newId) router.push(`/admin/resources/${newId}?new=1`);
     } catch (error) {
       const message =
         typeof error === "object" &&
@@ -138,10 +143,11 @@ export function AddResourceDialog({
               <LayoutGrid className="h-4.5 w-4.5" />
             </div>
             <DialogTitle className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-[1.75rem]">
-              Tambah Unit Baru
+              Buat resource
             </DialogTitle>
             <DialogDescription className="text-sm leading-relaxed text-slate-500">
-              Daftarkan unit baru untuk operasional dan reservasi.
+              Unit/tempat yang dibooking. Cukup nama dulu — opsi harga ditambah
+              di langkah berikutnya.
             </DialogDescription>
           </DialogHeader>
 
@@ -206,7 +212,7 @@ export function AddResourceDialog({
                   </>
                 ) : (
                   <>
-                    <span>Tambah Unit</span>
+                    <span>Lanjut — tambah opsi harga</span>
                     <ChevronRight className="h-4 w-4" />
                   </>
                 )}

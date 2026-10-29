@@ -1,16 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gift } from "lucide-react";
+import { Gift, Info } from "lucide-react";
 
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  BogoExplainerContent,
+  bogoLabel,
+  type PublicBogo,
+} from "@/components/booking/bogo-explainer";
 
 // Badge promo BOGO (beli 1 gratis 1 di jam sama) yang sedang aktif untuk tenant.
 // Informasional di landing — detail & harga pastinya muncul di ringkasan booking.
 // Sumber: GET /public/bogo-promos?tenant_id=.
-type PublicBogo = { buy_qty?: number; get_qty?: number };
-
 export function ActiveBogoBadge({
   tenantId,
   className,
@@ -18,7 +26,7 @@ export function ActiveBogoBadge({
   tenantId?: string;
   className?: string;
 }) {
-  const [label, setLabel] = useState<string>("");
+  const [promo, setPromo] = useState<PublicBogo | null>(null);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -31,13 +39,7 @@ export function ActiveBogoBadge({
           ? res.data.items
           : [];
         if (items.length === 0) return;
-        const b = Number(items[0]?.buy_qty ?? 1);
-        const g = Number(items[0]?.get_qty ?? 1);
-        setLabel(
-          b === 1 && g === 1
-            ? "Beli 1 gratis 1 di jam sama"
-            : `Beli ${b} gratis ${g} di jam sama`,
-        );
+        setPromo(items[0]);
       } catch {
         /* diam-diam: badge opsional */
       }
@@ -47,19 +49,28 @@ export function ActiveBogoBadge({
     };
   }, [tenantId]);
 
-  if (!label) return null;
+  if (!promo) return null;
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-500/20 dark:bg-emerald-500/10",
-        className,
-      )}
-    >
-      <Gift className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-      <span className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
-        {label}
-      </span>
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center transition-colors hover:bg-emerald-100 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/15",
+            className,
+          )}
+        >
+          <Gift className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <span className="flex-1 text-center text-sm font-bold text-emerald-800 dark:text-emerald-200">
+            {bogoLabel(promo)}
+          </span>
+          <Info className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="center" className="w-80 text-sm">
+        <BogoExplainerContent promo={promo} />
+      </PopoverContent>
+    </Popover>
   );
 }

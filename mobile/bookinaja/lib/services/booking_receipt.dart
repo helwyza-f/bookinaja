@@ -10,7 +10,8 @@ import 'thermal_printer.dart';
 ///
 /// Mengembalikan true bila byte terkirim ke printer. Pemanggil menangani
 /// umpan balik & pengecekan koneksi.
-Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cashierName = ''}) {
+/// Baris body nota booking (monospace). Dipakai bersama cetak thermal & bagikan.
+List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cashierName = ''}) {
   final width = s.paperSize == '80' ? 48 : 32;
 
   String amountRow(String label, int value) {
@@ -27,7 +28,7 @@ Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cas
   final outstanding = (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal);
   final settled = d.isPaymentSettled;
 
-  final lines = <String>[
+  return <String>[
     'No. Booking : #${_shortCode(d.id)}',
     'Tanggal     : ${_fmtDate(DateTime.now())}',
     if (d.customerName.trim().isNotEmpty) 'Pelanggan   : ${_clip(d.customerName.trim(), width - 14)}',
@@ -48,12 +49,23 @@ Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cas
     if (!settled) amountRow('Sisa', outstanding),
     if (s.showPayment) 'Status     : ${settled ? 'Lunas' : 'Belum lunas'}',
   ];
+}
 
+/// Teks nota booking lengkap (header + body + footer) untuk dibagikan via WhatsApp.
+String bookingReceiptText(ReceiptSettings s, BookingDetail d,
+        {required String tenantName, String cashierName = ''}) =>
+    ReceiptSettings.composeReceiptText(
+      s: s,
+      tenantName: tenantName,
+      body: bookingReceiptBody(s, d, cashierName: cashierName),
+    );
+
+Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cashierName = ''}) {
   return ThermalPrinter.instance.printReceipt(
     title: s.showTitle ? s.title : '',
     subtitle: s.showSubtitle ? s.subtitle : '',
     address: s.showAddress ? s.address : '',
-    body: lines.join('\n'),
+    body: bookingReceiptBody(s, d, cashierName: cashierName).join('\n'),
     footer: s.showFooter ? s.footer : '',
     logoUrl: s.logoUrl,
     paperSize: s.paperSize,

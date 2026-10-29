@@ -354,6 +354,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.is_published, false) AS is_published,
 			COALESCE(owner.email, '') AS owner_email,
 			COALESCE(t.fnb_published, false) AS fnb_published,
+			COALESCE(t.menu_public, true) AS menu_public,
 			COALESCE(t.business_category, '') AS business_category,
 			COALESCE(t.business_type, '') AS business_type,
 			COALESCE(t.slogan, '') AS slogan,
@@ -2250,6 +2251,31 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 				// offers_dinein). Tanpa bust ini, tenant tak muncul di Jelajah
 				// setelah "Terima pesanan" dinyalakan sampai TTL cache habis.
 				r.getPublicTenantsCacheKey(),
+			)
+		}
+	}
+	return nil
+}
+
+// SetMenuPublic mengubah visibilitas section menu/produk di halaman publik.
+// Bust cache profil admin + publik + landing agar gate ikut berubah (mirror
+// SetFnbPublished).
+func (r *Repository) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, public bool) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET menu_public = $2, updated_at = NOW() WHERE id = $1`,
+		tenantID, public,
+	); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getProfileByIDCacheKey(tenantID.String()))
+		var slug string
+		if err := r.db.GetContext(ctx, &slug, `SELECT slug FROM tenants WHERE id = $1`, tenantID); err == nil && slug != "" {
+			slugKey := strings.ToLower(strings.TrimSpace(slug))
+			r.rdb.Del(ctx,
+				r.getProfileCacheKey(slugKey),
+				r.getPublicProfileCacheKey(slugKey),
+				r.getLandingCacheKey(slugKey),
 			)
 		}
 	}

@@ -27,6 +27,28 @@ func TestBogoFreeAt_Buy2Get1(t *testing.T) {
 	}
 }
 
+func TestBogoExcessFree(t *testing.T) {
+	cases := []struct {
+		name                       string
+		buyLegs, freeLegs, buy, get int
+		want                       int
+	}{
+		{"beli1gratis1: beli hangus, gratis yatim", 0, 1, 1, 1, 1},
+		{"beli1gratis1: pasangan utuh", 1, 1, 1, 1, 0},
+		{"beli1gratis1: dua pasang utuh", 2, 2, 1, 1, 0},
+		{"beli1gratis1: 1 beli hangus dari 2 pasang", 1, 2, 1, 1, 1},
+		{"beli2gratis1: 2 beli dukung 1 gratis", 2, 1, 2, 1, 0},
+		{"beli2gratis1: 1 beli tak cukup", 1, 1, 2, 1, 1},
+		{"tak ada gratis", 0, 0, 1, 1, 0},
+	}
+	for _, c := range cases {
+		if got := bogoExcessFree(c.buyLegs, c.freeLegs, c.buy, c.get); got != c.want {
+			t.Errorf("%s: bogoExcessFree(%d,%d,%d,%d)=%d, want %d",
+				c.name, c.buyLegs, c.freeLegs, c.buy, c.get, got, c.want)
+		}
+	}
+}
+
 func TestBogoFreeAt_InvalidArgs(t *testing.T) {
 	if bogoFreeAt(1, 0, 1) || bogoFreeAt(1, 1, 0) || bogoFreeAt(-1, 1, 1) {
 		t.Fatal("argumen tak valid harus false")

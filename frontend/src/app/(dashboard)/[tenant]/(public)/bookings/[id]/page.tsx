@@ -31,6 +31,8 @@ import {
   AlertCircle,
   Clock,
   Zap,
+  Gift,
+  Info,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -49,6 +51,10 @@ import {
 } from "@/components/tenant/public/landing/builder-renderer";
 import { useCustomerSessionPreview } from "@/lib/customer-session-preview";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
+import {
+  BogoExplainerContent,
+  type PublicBogo,
+} from "@/components/booking/bogo-explainer";
 
 function priceUnitLabel(value?: string) {
   switch (String(value || "").toLowerCase()) {
@@ -193,6 +199,8 @@ export default function ResourceBookingDetail() {
   const customerPrefilledRef = useRef(false);
   const userTouchedNameRef = useRef(false);
   const userTouchedPhoneRef = useRef(false);
+  // Promo BOGO aktif tenant (nama + waktu berlaku) untuk popover penjelasan.
+  const [bogoPromoInfo, setBogoPromoInfo] = useState<PublicBogo | null>(null);
   const { customer: sessionCustomer, isAuthenticated: hasCustomerSession } =
     useCustomerSessionPreview();
 
@@ -241,6 +249,28 @@ export default function ResourceBookingDetail() {
       cancelled = true;
     };
   }, [hasCustomerSession, resource?.tenant_id]);
+
+  // Promo BOGO aktif tenant (publik) → nama & waktu berlaku di popover.
+  useEffect(() => {
+    const tid = resource?.tenant_id;
+    if (!tid) return;
+    let cancelled = false;
+    api
+      .get(`/public/bogo-promos`, { params: { tenant_id: tid } })
+      .then((res) => {
+        if (cancelled) return;
+        const items: PublicBogo[] = Array.isArray(res.data?.items)
+          ? res.data.items
+          : [];
+        setBogoPromoInfo(items.length > 0 ? items[0] : null);
+      })
+      .catch(() => {
+        if (!cancelled) setBogoPromoInfo(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resource?.tenant_id]);
 
   // 1. Fetch Detail Resource
   useEffect(() => {
@@ -665,6 +695,11 @@ export default function ResourceBookingDetail() {
   const appliedRules: { name: string; delta: number }[] =
     rulePreview?.applied_pricing_rules || [];
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
+  // Promo BOGO (beli N gratis M lintas-booking). bogoFree = pilihan ini gratis;
+  // bogoNextFree = pilihan ini bayar, tapi 1 booking identik lagi → gratis (nudge).
+  const bogoFree = !!rulePreview?.bogo_free;
+  const bogoNextFree = !bogoFree && !!rulePreview?.bogo_next_free;
+  const bogoPromoName = String(rulePreview?.bogo_promo_name || "").trim();
 
   // Tukar poin (Fase 1b) — diskon client, dibatasi ke subtotal efektif. Server otentik.
   const maxRedeemablePoints =
@@ -720,6 +755,10 @@ export default function ResourceBookingDetail() {
           item_ids: [selectedMainId, ...selectedAddons],
           start_time: fullDate.toISOString(),
           duration: durationValue,
+          // Nomor HP valid → backend hitung pasangan BOGO akurat (gratis vs nudge).
+          ...(phoneStatus === "valid" && custPhone.trim()
+            ? { customer_phone: custPhone.trim() }
+            : {}),
         });
         if (!cancelled) setRulePreview(res.data);
       } catch {
@@ -729,7 +768,11 @@ export default function ResourceBookingDetail() {
     return () => {
       cancelled = true;
     };
-  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone]);
+    // custPhone sengaja TIDAK di deps: reset promo/poin di atas tak boleh jalan
+    // tiap ketikan nomor. phoneStatus flip ke "valid" sudah memicu re-preview
+    // dengan nomor terkini (cukup untuk hitung pasangan BOGO).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone, phoneStatus]);
 
   const buildCustomerAccessRedirect = (
     accessToken: string,
@@ -1743,6 +1786,30 @@ export default function ResourceBookingDetail() {
                   </span>
                 </div>
               </div>
+
+              {(bogoFree || bogoNextFree) && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left dark:border-emerald-500/20 dark:bg-emerald-500/10"
+                    >
+                      <Gift className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="flex-1 text-xs font-bold leading-5 text-emerald-800 dark:text-emerald-200">
+                        {bogoFree
+                          ? bogoPromoName
+                            ? `Lapangan ini GRATIS — ${bogoPromoName}`
+                            : "Lapangan ini GRATIS (promo beli 1 gratis 1)"
+                          : "Pesan 1 lapangan lagi di tanggal, jam & durasi yang sama → lapangan itu GRATIS 🎉"}
+                      </span>
+                      <Info className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 text-sm">
+                    <BogoExplainerContent promo={bogoPromoInfo} />
+                  </PopoverContent>
+                </Popover>
+              )}
 
               <div className="rounded-2xl bg-blue-50 p-3 text-xs font-medium leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
                 {depositAmount > 0

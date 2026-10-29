@@ -985,6 +985,32 @@ func (h *Handler) SetFnbPublished(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
 }
 
+// SetMenuPublic mengubah visibilitas section menu/produk di halaman publik.
+func (h *Handler) SetMenuPublic(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Public bool `json:"public"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	if err := h.service.SetMenuPublic(c.Request.Context(), tID, req.Public); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui visibilitas menu"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"menu_public": req.Public})
+}
+
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.
 func (h *Handler) GetSelfOrderPaymentTiming(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")

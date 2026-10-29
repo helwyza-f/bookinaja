@@ -206,7 +206,12 @@ export function LandingBuilderRenderer({
           }
         >
           {(() => {
-            const enabled = page.sections.filter((section) => section.enabled);
+            const enabled = page.sections.filter((section) => {
+              if (!section.enabled) return false;
+              // Section menu/produk hanya tayang publik bila menu_public (default true).
+              if (section.type === "menu" && normalizedProfile.menu_public === false) return false;
+              return true;
+            });
             const nodes: React.ReactNode[] = enabled.map((section) =>
               renderSection({
                 section,
@@ -554,7 +559,9 @@ function renderSection({
         ? "Pilih menu favoritmu."
         : `Lihat ${menuLabels.noun} & layanan kami.`;
       // Teks notice katalog-saja (editable; default adaptif).
-      const catalogNoticeDefault = `Katalog ${menuLabels.noun} kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.`;
+      const catalogNoticeDefault = menuLabels.isFnb
+        ? "Katalog menu kami. Untuk memesan, silakan datang langsung ke tempat kami."
+        : "Katalog produk kami. Untuk membeli, silakan kunjungi atau hubungi kami.";
       const catalogNoticeText = String(section.props?.catalog_notice || catalogNoticeDefault);
       // Perlakukan string legacy default ("Menu"/"Pilih menu favoritmu.") sebagai
       // BELUM di-set → pakai default adaptif. Tenant F&B tak terdampak (default

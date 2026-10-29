@@ -77,11 +77,21 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   @override
   void didUpdateWidget(covariant BkSlotPicker old) {
     super.didUpdateWidget(old);
-    // Hanya ikut geser bila slot TERPILIH pindah periode (mis. reset tanggal) —
-    // tak ada lagi auto-loncat saat ganti tanggal tanpa pilihan.
+    // Hanya ikut geser bila slot TERPILIH pindah periode (mis. reset tanggal,
+    // atau prefill ?time= dari tap slot di PDP yang di-set setelah slot termuat) —
+    // tak ada auto-loncat saat ganti tanggal tanpa pilihan.
     final p = _pageOfSelected();
-    if (p != null && p != _active && _page.hasClients) {
-      _page.animateToPage(p, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+    if (p != null && p != _active) {
+      if (_page.hasClients) {
+        _page.animateToPage(p, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+      } else {
+        // Page belum ter-attach (prefill datang lebih awal) → reflect tab aktif
+        // sekarang & loncat begitu controller siap.
+        setState(() => _active = p);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _page.hasClients) _page.jumpToPage(p);
+        });
+      }
     }
   }
 

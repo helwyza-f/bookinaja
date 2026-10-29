@@ -1,9 +1,11 @@
 "use client";
 
-import { Radio, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RealtimeStatus } from "@/lib/realtime/use-realtime";
 
+// Indikator status realtime ala mobile (_RealtimeDot, dashboard.dart): titik
+// kecil tanpa teks — hijau (dengan glow) = aktif, kuning = menyambung ulang,
+// abu = belum aktif. Label hanya di tooltip (title), bukan teks yang tampil.
 export function RealtimePill({
   connected,
   status,
@@ -14,28 +16,29 @@ export function RealtimePill({
   className?: string;
 }) {
   const isReconnecting = status === "reconnecting" || status === "connecting";
+  const label = connected
+    ? "Realtime aktif"
+    : isReconnecting
+      ? "Menyambung ulang…"
+      : "Realtime belum aktif";
+
   return (
-    <div
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold",
-        connected
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
-          : isReconnecting
-            ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
-          : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
-        className,
-      )}
+    <span
+      title={label}
+      aria-label={label}
+      role="status"
+      className={cn("inline-flex items-center justify-center p-2", className)}
     >
-      {connected ? (
-        <Radio className="h-3.5 w-3.5" />
-      ) : (
-        <WifiOff className="h-3.5 w-3.5" />
-      )}
-      {connected
-        ? "Realtime aktif"
-        : isReconnecting
-          ? "Realtime menyambung ulang"
-          : "Realtime belum aktif"}
-    </div>
+      <span
+        className={cn(
+          "h-2.5 w-2.5 rounded-full",
+          connected
+            ? "bg-emerald-500 shadow-[0_0_5px_1px_rgba(16,185,129,0.5)]"
+            : isReconnecting
+              ? "bg-amber-500"
+              : "bg-slate-300 dark:bg-slate-600",
+        )}
+      />
+    </span>
   );
 }

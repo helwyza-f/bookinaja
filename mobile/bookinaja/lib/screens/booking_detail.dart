@@ -232,17 +232,47 @@ class _DetailView extends StatelessWidget {
     final d = c.detail;
     if (d == null || !auth.can(Perm.receiptsSend)) return null;
     final canSend = d.canSendReceipt;
-    final printBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 28)),
+    // Cetak = sekunder outline aksen (rapi, tegas); Kirim WhatsApp = primer
+    // solid hijau (aksi kirim ke customer menonjol). Ganti gaya soft-tint lama
+    // yang tampak pudar.
+    final printBtn = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BK.accent,
+        backgroundColor: BK.card,
+        side: const BorderSide(color: BK.accent, width: 1.3),
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
       label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
     );
     final waBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.liveSoft, foregroundColor: BK.live, elevation: 0, minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(
+        backgroundColor: BK.live,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
       onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
-      icon: const Icon(Icons.chat_rounded, size: 18),
-      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: BK.live)),
+      icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
+      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
+    );
+    // Bagikan nota ke kontak APA SAJA (pilih sendiri di share sheet; teks/gambar)
+    // — beda dari "Kirim WhatsApp" yg auto ke nomor customer terdaftar via server.
+    final shareBtn = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BK.accent,
+        backgroundColor: BK.card,
+        side: const BorderSide(color: BK.line, width: 1.3),
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
+      onPressed: c.acting ? null : () => shareBookingReceiptWa(context, d),
+      child: const Icon(Icons.ios_share_rounded, size: 20),
     );
     return SafeArea(
       top: false,
@@ -253,15 +283,15 @@ class _DetailView extends StatelessWidget {
           children: [
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: canSend
-                  ? Row(children: [
-                      Expanded(child: printBtn),
-                      const SizedBox(width: 10),
-                      Expanded(child: waBtn),
-                    ])
-                  // Satu tombol: ukur selebar konten & taruh di tengah (bukan
-                  // full-width yang tampak melebar/tak rata di portrait).
-                  : printBtn,
+              child: Row(children: [
+                shareBtn,
+                const SizedBox(width: 10),
+                Expanded(child: printBtn),
+                if (canSend) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: waBtn),
+                ],
+              ]),
             ),
           ],
         ),
@@ -764,9 +794,33 @@ class _DetailView extends StatelessWidget {
             const SizedBox(height: 2),
             Text('Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+            // Batas auto-cancel (hold): lewat ini booking dilepas otomatis & slot
+            // kembali kosong. Tak berlaku bila bukti sudah diajukan (nunggu verifikasi).
+            if (d.holdUntil != null &&
+                d.holdUntil!.isAfter(DateTime.now()) &&
+                d.paymentStatus != 'awaiting_verification') ...[
+              const SizedBox(height: 6),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.timer_outlined, size: 14, color: BK.pend),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(
+                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)} — lewat itu slot kembali kosong.',
+                        style: BKText.small.copyWith(color: BK.pend))),
+              ]),
+            ],
           ])),
         ]),
       );
+
+  // Format batas hold (lokal) → "HH:mm", atau "d Mon HH:mm" bila beda hari.
+  static String _fmtHold(DateTime d) {
+    final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${mon[d.month - 1]} $hm';
+  }
 
   // Label grup aksi (tanpa divider) — memisahkan "Sesi" vs "Pembayaran".
   Widget _groupLabel(String t) => Padding(

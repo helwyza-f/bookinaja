@@ -1,6 +1,5 @@
 import {
   Banknote,
-  CalendarRange,
   ClipboardList,
   CreditCard,
   Grid2x2,
@@ -27,7 +26,6 @@ export type ShellUtilityItem = {
 
 export const primaryShellNavItems: ShellNavItem[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-  { key: "calendar", label: "Kalender", href: "/admin/bookings/calendar", icon: CalendarRange },
   { key: "bookings", label: "Bookings", href: "/admin/bookings", icon: ClipboardList },
   { key: "pos", label: "POS", href: "/admin/pos", icon: MonitorPlay },
   { key: "resources", label: "Resources", href: "/admin/resources", icon: Grid2x2 },

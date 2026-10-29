@@ -43,7 +43,7 @@ import {
 import api from "@/lib/api";
 import { PaymentPanel } from "@/components/customer/customer-payment-panel";
 import { cn } from "@/lib/utils";
-import { format, differenceInSeconds, parseISO } from "date-fns";
+import { format, differenceInSeconds, differenceInMinutes, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { setCookie } from "cookies-next";
 import { toast } from "sonner";
@@ -765,9 +765,16 @@ export default function CustomerBookingDetail() {
           ) : null}
         </div>
 
-        {!hasPaidDp && sessionStatus !== "cancelled" && balanceDue > 0 ? (
-          // Belum bayar → fokus pembayaran (mirror mobile): notice slot dikunci,
-          // tanpa countdown sesi & aktivasi.
+        {!hasPaidDp &&
+        sessionStatus !== "cancelled" &&
+        balanceDue > 0 &&
+        String(booking?.status) === "pending" &&
+        !booking?.deposit_override_active &&
+        booking?.hold_until &&
+        parseISO(booking.hold_until) > now &&
+        paymentStatus !== "awaiting_verification" ? (
+          // Belum bayar → fokus pembayaran (mirror mobile): notice slot dikunci.
+          // Batas = hold_until (dibuat+15mnt), BUKAN jam mulai sesi.
           <div className="rounded-[1.75rem] border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">
               <Lock className="h-3.5 w-3.5" />
@@ -776,15 +783,27 @@ export default function CustomerBookingDetail() {
             <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-100">
               Selesaikan pembayaran sebelum{" "}
               <span className="font-semibold">
-                {format(parseISO(booking.start_time), "HH:mm")}
+                {format(parseISO(booking.hold_until), "HH:mm")}
               </span>
               {(() => {
-                const mins = Math.round(
-                  (new Date(booking.start_time).getTime() - now.getTime()) / 60000,
-                );
+                const mins = differenceInMinutes(parseISO(booking.hold_until), now);
                 return mins > 0 ? ` (±${mins} menit lagi)` : "";
               })()}
               , atau slot dilepas otomatis untuk orang lain.
+            </p>
+          </div>
+        ) : null}
+
+        {String(booking?.status) === "cancelled" &&
+        String(booking?.cancellation_reason || "").trim() ? (
+          // Alasan pembatalan — paritas mobile (kartu "Alasan pembatalan").
+          <div className="rounded-[1.75rem] border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-700 dark:text-rose-300">
+              <Ban className="h-3.5 w-3.5" />
+              Alasan pembatalan
+            </div>
+            <p className="mt-2 text-sm leading-6 text-rose-800 dark:text-rose-100">
+              {String(booking.cancellation_reason)}
             </p>
           </div>
         ) : null}

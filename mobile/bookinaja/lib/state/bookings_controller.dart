@@ -72,6 +72,15 @@ class BookingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fokuskan tab List ke satu resource untuk hari ini (dipakai saat tap nama
+  /// room di grid Okupansi). Set langsung (bukan toggle) + bersihkan pencarian.
+  void focusResourceToday(String r) {
+    resourceFilter = r;
+    timeMode = BookingListTime.today;
+    query = '';
+    notifyListeners();
+  }
+
   void setTimeMode(BookingListTime m) {
     timeMode = timeMode == m ? BookingListTime.all : m;
     notifyListeners();

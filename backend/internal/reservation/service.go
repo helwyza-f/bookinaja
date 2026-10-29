@@ -420,10 +420,12 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	// nomor HP untuk menghitung pasangan di slot sama; gratis → nolkan harga
 	// lapangan (effBase), add-on tetap ditagih.
 	bogoFree := false
+	bogoNextFree := false
 	var bogoPromoName string
-	if custID, ok := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone); ok {
-		bogoFree, bogoPromoName = s.bogoFreeForBooking(ctx, tID, custID, start, end, localStart)
-	}
+	// Preview: custID nil (belum teridentifikasi) tetap dihitung dgn n=0 agar
+	// nudge "pesan 1 lagi" muncul untuk booking pertama.
+	custID, _ := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone)
+	bogoFree, bogoNextFree, bogoPromoName = s.bogoProgressForBooking(ctx, tID, custID, start, end, localStart)
 	if bogoFree {
 		grandTotal -= effBase
 		pricingRuleDiscount -= effBase
@@ -502,6 +504,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		PricingRuleDiscount: pricingRuleDiscount,
 		AppliedPricingRules: appliedRules,
 		BogoFree:            bogoFree,
+		BogoNextFree:        bogoNextFree,
 		BogoPromoName:       bogoPromoName,
 	}, nil
 }
@@ -974,7 +977,37 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 			"Booking dibatalkan", "Customer membatalkan reservasi. Slot kembali kosong.", data)
 	}
 
+	// Re-evaluasi BOGO: bila yang dibatalkan leg "beli" (berbayar), batalkan leg
+	// gratis pasangannya yang jadi yatim. Leg gratis grand<=0 → tak memicu rekursi.
+	if status == "cancelled" && booking.GrandTotal > 0 {
+		s.revokeOrphanedBogoFree(ctx, tID, booking.CustomerID, booking.StartTime, booking.EndTime)
+	}
+
 	return nil
+}
+
+// revokeOrphanedBogoFree membatalkan leg gratis BOGO yang kehilangan pasangan
+// "beli" di slot ini, lalu emit realtime + notif per leg yang dibatalkan.
+func (s *Service) revokeOrphanedBogoFree(ctx context.Context, tenantID, customerID uuid.UUID, start, end time.Time) {
+	orphans, err := s.repo.ReevaluateBogoFreeAtSlot(ctx, tenantID, customerID, start, end)
+	if err != nil || len(orphans) == 0 {
+		return
+	}
+	s.customerService.InvalidateTenantCache(ctx, tenantID)
+	for _, o := range orphans {
+		if detail, derr := s.repo.FindByID(ctx, o.ID, tenantID); derr == nil {
+			s.emitBookingRealtime(ctx, "booking.cancelled", detail, map[string]any{"actor_type": "system"})
+		}
+		if s.deviceService != nil {
+			_ = s.deviceService.EnqueueStandbyByResource(ctx, tenantID.String(), o.ResourceID.String())
+		}
+		if s.custNotifier != nil && customerID != uuid.Nil {
+			go s.custNotifier.NotifyCustomer(context.Background(), customerID, "booking_cancelled",
+				"Booking gratis dibatalkan",
+				"Booking gratis dibatalkan karena booking berbayar pasangannya tidak jadi. Slot kembali kosong.",
+				map[string]string{"booking_id": o.ID.String()})
+		}
+	}
 }
 
 // Reschedule memindahkan jam/tanggal booking (resource tetap sama) tanpa
@@ -2346,6 +2379,14 @@ func calculateDepositAmount(grandTotal float64, enabled bool, percentage float64
 }
 
 func resolveBookingLifecycle(grandTotal float64, paymentMode string, dpPercentage float64) (status string, depositAmount float64, paidAmount float64, balanceDue float64, paymentStatus string, paymentMethod string) {
+	// Booking gratis sepenuhnya (mis. BOGO beli 1 gratis 1, atau tertutup penuh
+	// promo/poin/hadiah): tak ada yang ditagih. Langsung confirmed & lunas TANPA
+	// hold — kalau dibiarkan 'pending' + hold, scheduler akan meng-auto-cancel-nya
+	// karena "belum dibayar", padahal memang nol. Berlaku lintas mode bayar.
+	if grandTotal <= 0 {
+		return "confirmed", 0, 0, 0, "paid", ""
+	}
+
 	// Semua booking melewati lifecycle normal (pending/confirmed → aktivasi
 	// manual). Tidak ada jalur "walk-in" yang melompati state penting; customer
 	// yang datang langsung tetap dibuat sebagai booking biasa lalu diaktifkan.

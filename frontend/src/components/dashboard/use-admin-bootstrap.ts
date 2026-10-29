@@ -68,6 +68,19 @@ function normalizeAppMode(value?: string): AppMode {
   return "booking_pos";
 }
 
+// Sisa hari trial dari period_end — floor ke hari penuh, clamp ≥0, hanya saat
+// status "trial". Mirror mobile (periodEnd.difference(now).inDays, d<0?0:d).
+function computeTrialDaysLeft(
+  status?: string | null,
+  periodEnd?: string | null,
+): number | null {
+  if (String(status || "").toLowerCase() !== "trial" || !periodEnd) return null;
+  const end = new Date(periodEnd).getTime();
+  if (Number.isNaN(end)) return null;
+  const diffDays = Math.floor((end - Date.now()) / 86_400_000);
+  return diffDays < 0 ? 0 : diffDays;
+}
+
 type AdminBootstrapState = {
   status: "loading" | "ready" | "error";
   errorType: "auth" | "unknown" | null;
@@ -194,7 +207,12 @@ export function useAdminBootstrap() {
         trialInfo: {
           plan: bootstrap.tenant?.plan || "",
           status: bootstrap.tenant?.status || "",
-          daysLeft: null,
+          // Sisa hari trial dari period_end (floor, ≥0), hanya saat status trial —
+          // mirror perhitungan mobile (periodEnd.difference(now).inDays).
+          daysLeft: computeTrialDaysLeft(
+            bootstrap.tenant?.status,
+            bootstrap.tenant?.period_end,
+          ),
           // Grace: langganan non-aktif → tak boleh buat item baru (selaras
           // middleware backend RequireActiveSubscription). Default aman:
           // canCreate true bila backend lama tak mengirim field.

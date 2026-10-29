@@ -1,15 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CalendarX,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Receipt,
+  Table as TableIcon,
+  ShoppingCart,
+  Trash2,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import {
+  exportReportCsv,
+  exportReportPdf,
+  exportReportXlsx,
+  type ReportExportMeta,
+} from "@/lib/report-export";
 
 export type ReportKind =
   | "revenue"
@@ -134,27 +160,15 @@ const formatDateTime = (value?: string) => {
   });
 };
 
-function exportCsv(filename: string, rows: Record<string, unknown>[], columns: string[]) {
-  if (rows.length === 0) {
-    toast.info("Belum ada data untuk diexport");
-    return;
-  }
-  const headers = columns;
-  const csv = [
-    headers.join(","),
-    ...rows.map((row) =>
-      headers
-        .map((header) => `"${String(row[header] ?? "").replaceAll('"', '""')}"`)
-        .join(","),
-    ),
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+// Meta export dari config laporan (judul, nama file, kolom + format).
+function exportMeta(config: ReportConfig): ReportExportMeta {
+  return {
+    title: config.title,
+    filenameBase: config.filename,
+    columns: config.columns,
+    moneyColumns: config.moneyColumns,
+    dateColumns: config.dateColumns,
+  };
 }
 
 export function ReportDetailClient({ kind }: { kind: ReportKind }) {
@@ -174,21 +188,26 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Tren harian (server-agregat) — hanya untuk laporan bernilai uang & berperiode.
+  const [series, setSeries] = useState<SeriesPoint[]>([]);
+  const hasTrend = kind === "revenue" || kind === "transactions";
 
   const load = useCallback(async () => {
     try {
       setRefreshing(true);
+      const trendPromise = hasTrend ? fetchTrend(kind, filters) : Promise.resolve<SeriesPoint[]>([]);
       const next = await fetchReportRows(kind, filters);
       setRows(next.rows);
       setSummary(next.summary || {});
       setTotal(next.total || next.rows.length);
+      setSeries(await trendPromise);
     } catch {
       toast.error("Gagal memuat laporan");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filters, kind]);
+  }, [filters, kind, hasTrend]);
 
   useEffect(() => {
     void load();
@@ -203,6 +222,22 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
 
   const updateFilter = (patch: Partial<ReportFilters>) => {
     setFilters((current) => ({ ...current, page: 1, ...patch }));
+  };
+
+  // Unduh laporan — CSV/Excel/PDF pakai baris termuat saat ini.
+  const handleExport = (format: "csv" | "xlsx" | "pdf") => {
+    if (rows.length === 0) {
+      toast.info("Belum ada data untuk diexport");
+      return;
+    }
+    const meta = exportMeta(config);
+    try {
+      if (format === "csv") exportReportCsv(rows, meta);
+      else if (format === "xlsx") exportReportXlsx(rows, meta);
+      else exportReportPdf(rows, meta);
+    } catch {
+      toast.error("Gagal mengekspor laporan");
+    }
   };
 
   return (
@@ -221,13 +256,28 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             <h1 className="text-xl font-extrabold tracking-tight text-white">{config.title}</h1>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{config.description}</p>
           </div>
-          <Button
-            onClick={() => exportCsv(config.filename, rows, config.columns)}
-            className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Unduh CSV</span>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25">
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">Unduh</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onClick={() => handleExport("pdf")} className="gap-2">
+                <FileText className="h-4 w-4 text-rose-500" />
+                PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Excel (.xlsx)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
+                <TableIcon className="h-4 w-4 text-slate-500" />
+                CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {metricCards.map((metric) => (
@@ -244,6 +294,8 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
           ))}
         </div>
       </div>
+
+      <ReportRichSection kind={kind} rows={rows} summary={summary} series={series} loading={loading} />
 
       <Card className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950 md:grid-cols-6">
         <Input
@@ -330,54 +382,37 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
         ) : null}
       </Card>
 
-      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
-          <span>
-            {total} data, halaman {filters.page} dari {totalPages}
-          </span>
-          <span>{rows.length} tampil</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.14em] text-slate-400 dark:bg-white/[0.03]">
-              <tr>
-                {config.columns.map((column) => (
-                  <th key={column} className="px-4 py-3 font-semibold">
-                    {column.replaceAll("_", " ")}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-              {loading ? (
-                Array.from({ length: 6 }).map((_, index) => (
-                  <tr key={index}>
-                    <td colSpan={config.columns.length} className="px-4 py-3">
-                      <Skeleton className="h-5 w-full" />
-                    </td>
-                  </tr>
-                ))
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td className="px-4 py-8 text-center text-slate-500" colSpan={config.columns.length}>
-                    Belum ada data untuk periode ini.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row, index) => (
-                  <tr key={index} className="text-slate-700 dark:text-slate-200">
-                    {config.columns.map((column) => (
-                      <td key={column} className="whitespace-nowrap px-4 py-3">
-                        {renderCell(config, column, row[column])}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-white/10 md:flex-row md:items-center md:justify-between">
+      <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        Menampilkan {rows.length} dari {total} data
+      </div>
+
+      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
+        {loading ? (
+          <div className="divide-y divide-slate-100 dark:divide-white/10">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="flex items-center gap-3 py-3.5">
+                <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="px-2 py-10 text-center text-sm text-slate-500">Belum ada data untuk periode ini.</p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-white/10">
+            {rows.map((row, index) => (
+              <ReportRowTile key={index} view={rowView(kind, row)} />
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
+        <div className="flex flex-col gap-3 text-sm md:flex-row md:items-center md:justify-between">
           <select
             value={filters.pageSize}
             onChange={(event) => updateFilter({ pageSize: Number(event.target.value) })}
@@ -412,10 +447,315 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
   );
 }
 
-function renderCell(config: ReportConfig, column: string, value: unknown) {
-  if (config.moneyColumns?.includes(column)) return formatIDR(Number(value || 0));
-  if (config.dateColumns?.includes(column)) return formatDateTime(String(value || ""));
-  return String(value ?? "-");
+type RowTone = "blue" | "amber" | "red" | "green" | "slate";
+type PillTone = "green" | "amber" | "slate" | "red";
+
+type RowView = {
+  icon: LucideIcon;
+  tone: RowTone;
+  title: string;
+  subtitle: string;
+  amount: string;
+  amountTone?: "default" | "red" | "amber";
+  pill?: { label: string; tone: PillTone };
+};
+
+const toneClasses: Record<RowTone, string> = {
+  blue: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300",
+  amber: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
+  red: "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300",
+  green: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
+  slate: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300",
+};
+
+const pillClasses: Record<PillTone, string> = {
+  green: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+  slate: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
+  red: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+};
+
+// Pil status bayar — paritas _payPill mobile.
+function payPill(status: unknown): { label: string; tone: PillTone } {
+  const s = String(status || "").trim().toLowerCase();
+  if (["settled", "paid", "lunas", "selesai", "dibayar"].includes(s)) return { label: "Lunas", tone: "green" };
+  if (["partial", "dp", "sebagian"].includes(s)) return { label: "DP", tone: "amber" };
+  if (!s || s === "-") return { label: "-", tone: "slate" };
+  if (["unpaid", "pending", "belum bayar", "menunggu"].includes(s)) return { label: "Belum bayar", tone: "slate" };
+  return { label: String(status), tone: "slate" };
+}
+
+function ReportRowTile({ view }: { view: RowView }) {
+  const Icon = view.icon;
+  const amountColor =
+    view.amountTone === "red"
+      ? "text-rose-600 dark:text-rose-400"
+      : view.amountTone === "amber"
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-slate-900 dark:text-white";
+  return (
+    <div className="flex items-center gap-3 py-3.5">
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", toneClasses[view.tone])}>
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{view.title}</p>
+        <p className="truncate text-xs text-slate-400 dark:text-slate-500">{view.subtitle}</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className={cn("text-sm font-bold", amountColor)}>{view.amount}</span>
+        {view.pill ? (
+          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", pillClasses[view.pill.tone])}>
+            {view.pill.label}
+          </span>
+        ) : null}
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
+    </div>
+  );
+}
+
+// ====================== RICH SECTIONS (paritas section mobile) ======================
+
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
+      {children}
+    </section>
+  );
+}
+
+function ChartEmpty({ children }: { children: ReactNode }) {
+  return (
+    <Card className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center text-xs text-slate-400 dark:border-white/10 dark:bg-white/5">
+      {children}
+    </Card>
+  );
+}
+
+// Baris label + bar proporsional + nilai + persen (paritas _barRow mobile).
+function BarRow({ label, value, total, suffix, color }: { label: string; value: number; total: number; suffix: string; color: string }) {
+  const frac = total > 0 ? Math.min(1, Math.max(0, value / total)) : 0;
+  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</span>
+        <span className="text-sm font-extrabold text-slate-950 dark:text-white">{suffix}</span>
+        <span className="w-9 text-right text-xs text-slate-400">{pct}%</span>
+      </div>
+      <div className="mt-1.5 h-[7px] w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+        <div className={cn("h-full rounded-full", color)} style={{ width: `${frac * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+// Bar chart kolom sederhana (tren harian) — paritas _TrendChart mobile.
+function ColumnChart({ bars, color }: { bars: { value: number; label: string; hint: string }[]; color: string }) {
+  if (bars.length === 0) return <ChartEmpty>Belum ada transaksi pada periode ini.</ChartEmpty>;
+  const max = Math.max(...bars.map((b) => b.value), 0);
+  const showLabels = bars.length <= 31;
+  return (
+    <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+      <div className="flex h-[120px] items-end gap-[3px]">
+        {bars.map((b, i) => {
+          const h = max > 0 ? Math.min(96, Math.max(2, (b.value / max) * 96)) : 2;
+          return (
+            <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1" title={b.hint}>
+              <div className={cn("w-full rounded-t", color)} style={{ height: `${h}px` }} />
+              {showLabels ? <span className="text-[9px] text-slate-400">{b.label}</span> : null}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// Strip ringkasan 2–3 kotak (paritas aging buckets / kartu ringkas mobile).
+function StatStrip({ cells }: { cells: { label: string; value: string; count?: string; color: string }[] }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {cells.map((c) => (
+        <Card key={c.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
+            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">{c.label}</p>
+          </div>
+          <p className="mt-1.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">{c.value}</p>
+          {c.count ? <p className="text-[11px] text-slate-400">{c.count}</p> : null}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function ReportRichSection({
+  kind,
+  rows,
+  summary,
+  series,
+  loading,
+}: {
+  kind: ReportKind;
+  rows: Record<string, unknown>[];
+  summary: Record<string, number>;
+  series: SeriesPoint[];
+  loading: boolean;
+}) {
+  if (loading) {
+    return <Skeleton className="h-[164px] w-full rounded-2xl" />;
+  }
+
+  // Tren harian omzet — Pendapatan & Transaksi.
+  if (kind === "revenue" || kind === "transactions") {
+    const bars = series.map((p) => ({
+      value: p.revenue,
+      label: labelDay(p.day),
+      hint: `${labelDay(p.day)} · ${formatIDR(p.revenue)} · ${p.txn} transaksi`,
+    }));
+    return (
+      <Section label="Tren harian">
+        <ColumnChart bars={bars} color="bg-[var(--bookinaja-500)]" />
+      </Section>
+    );
+  }
+
+  // Pengeluaran per kategori (dari baris termuat pada periode).
+  if (kind === "expenses") {
+    const byCat = new Map<string, number>();
+    for (const r of rows) {
+      const key = String(r.kategori || "-").trim() || "-";
+      byCat.set(key, (byCat.get(key) || 0) + Number(r.jumlah || 0));
+    }
+    const lines = [...byCat.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 8);
+    const grand = lines.reduce((s, l) => s + l.value, 0);
+    if (lines.length === 0) return null;
+    return (
+      <Section label="Per kategori">
+        <Card className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+          {lines.map((l) => (
+            <BarRow key={l.label} label={l.label} value={l.value} total={grand} suffix={formatIDR(l.value)} color="bg-rose-500" />
+          ))}
+        </Card>
+      </Section>
+    );
+  }
+
+  // Pembatalan per jenis (batal / no-show / refund) — dari baris termuat.
+  if (kind === "cancellations") {
+    const order: { key: string; label: string; color: string }[] = [
+      { key: "Dibatalkan", label: "Dibatalkan", color: "#F04438" },
+      { key: "No-show", label: "No-show", color: "#F79009" },
+      { key: "Refund", label: "Refund", color: "#6938EF" },
+    ];
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(String(r.jenis_batal || "-"), (counts.get(String(r.jenis_batal || "-")) || 0) + 1);
+    return (
+      <Section label="Ringkasan periode">
+        <StatStrip
+          cells={order.map((o) => ({ label: o.label, value: `${counts.get(o.key) || 0}`, count: "nota", color: o.color }))}
+        />
+      </Section>
+    );
+  }
+
+  // Transaksi dihapus — jumlah & nilai (dari ringkasan server).
+  if (kind === "deleted") {
+    const entries = Number(summary.entries || rows.length);
+    const nilai = Number(summary.total || rows.reduce((s, r) => s + Number(r.total || 0), 0));
+    const dibayar = Number(summary.paid || rows.reduce((s, r) => s + Number(r.dibayar || 0), 0));
+    return (
+      <Section label="Ringkasan audit">
+        <StatStrip
+          cells={[
+            { label: "Nota dihapus", value: `${entries}`, count: "nota", color: "#667085" },
+            { label: "Nilai", value: formatIDR(nilai), color: "#F04438" },
+            { label: "Sudah dibayar", value: formatIDR(dibayar), color: "#F79009" },
+          ]}
+        />
+      </Section>
+    );
+  }
+
+  return null;
+}
+
+// Label hari ringkas (DD/MM) dari string tanggal server.
+function labelDay(day: string): string {
+  const d = new Date(day);
+  if (Number.isNaN(d.getTime())) return day;
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+function rowView(kind: ReportKind, row: Record<string, unknown>): RowView {
+  const s = (v: unknown) => String(v ?? "").trim();
+  const date = formatDateTime(s(row.tanggal) || s(row.terakhir));
+
+  if (kind === "revenue" || kind === "transactions") {
+    const isPos = s(row.jenis).toLowerCase() === "pos";
+    const resource = s(row.resource);
+    const customer = s(row.pelanggan);
+    const title = !customer || customer === "-" ? (isPos ? "Order kasir" : "Booking") : customer;
+    const sub = `${resource && resource !== "-" ? `${resource} · ` : ""}${date}`;
+    return {
+      icon: isPos ? ShoppingCart : CalendarCheck,
+      tone: isPos ? "amber" : "blue",
+      title,
+      subtitle: sub,
+      amount: formatIDR(Number(row.total || 0)),
+      pill: payPill(row.status_bayar),
+    };
+  }
+
+  if (kind === "expenses") {
+    const kategori = s(row.kategori);
+    return {
+      icon: Receipt,
+      tone: "red",
+      title: s(row.judul) || "Biaya",
+      subtitle: `${kategori && kategori !== "-" ? `${kategori} · ` : ""}${date}`,
+      amount: `− ${formatIDR(Number(row.jumlah || 0))}`,
+      amountTone: "red",
+    };
+  }
+
+  if (kind === "customers") {
+    const phone = s(row.telepon);
+    const visits = Number(row.kunjungan || 0);
+    return {
+      icon: Users,
+      tone: "blue",
+      title: s(row.nama) || "-",
+      subtitle: `${phone && phone !== "-" ? `${phone} · ` : ""}${visits}× kunjungan`,
+      amount: formatIDR(Number(row.belanja || 0)),
+    };
+  }
+
+  if (kind === "cancellations") {
+    const batal = s(row.jenis_batal);
+    return {
+      icon: CalendarX,
+      tone: "red",
+      title: s(row.pelanggan) || "-",
+      subtitle: `${batal && batal !== "-" ? `${batal} · ` : ""}${date}`,
+      amount: formatIDR(Number(row.total || 0)),
+      pill: payPill(row.status),
+    };
+  }
+
+  // deleted
+  const jenis = s(row.jenis).toLowerCase() === "pos" ? "Order kasir" : "Booking";
+  return {
+    icon: Trash2,
+    tone: "slate",
+    title: s(row.pelanggan) || jenis,
+    subtitle: `${jenis} · ${date}`,
+    amount: formatIDR(Number(row.total || 0)),
+    pill: payPill(row.status),
+  };
 }
 
 function buildReportParams(kind: ReportKind, filters: ReportFilters) {
@@ -442,6 +782,26 @@ async function fetchReportRows(kind: ReportKind, filters: ReportFilters): Promis
   return { rows, summary: res.data?.summary || {}, total: Number(res.data?.total || 0) };
 }
 
+type SeriesPoint = { day: string; revenue: number; txn: number };
+
+// Tren harian server-agregat (/reports/timeseries) — ikut filter aktif.
+async function fetchTrend(kind: ReportKind, filters: ReportFilters): Promise<SeriesPoint[]> {
+  try {
+    const params = buildReportParams(kind, filters);
+    delete params.page;
+    delete params.page_size;
+    const res = await api.get(`/reports/timeseries`, { params });
+    const items = (Array.isArray(res.data?.items) ? res.data.items : []) as Record<string, unknown>[];
+    return items.map((it) => ({
+      day: String(it.day ?? ""),
+      revenue: Number(it.revenue || 0),
+      txn: Number(it.txn || 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 const cancellationKindLabels: Record<string, string> = {
   cancelled: "Dibatalkan",
   no_show: "No-show",
@@ -464,6 +824,7 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
   if (kind === "revenue" || kind === "transactions") {
     return {
       jenis: row.tipe || row.jenis || "-",
+      resource: row.resource || "-",
       nomor: row.ref || row.nomor || "-",
       pelanggan: row.customer || row.pelanggan || "-",
       status_booking: labelFromMap(row.status_booking || row.status, statusLabels),

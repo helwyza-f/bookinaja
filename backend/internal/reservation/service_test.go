@@ -93,6 +93,59 @@ func TestResolveBookingLifecycleUsesPendingAndDepositForScheduled(t *testing.T) 
 	}
 }
 
+func TestResolveBookingLifecycleFreeBookingConfirmedPaidNoHold(t *testing.T) {
+	// Booking gratis (total 0) harus langsung confirmed+lunas di SEMUA mode bayar,
+	// agar tak di-pending+hold lalu di-auto-cancel scheduler (BOGO beli 1 gratis 1).
+	for _, mode := range []string{"full", "partial", "none"} {
+		status, deposit, paid, balance, paymentStatus, _ := resolveBookingLifecycle(0, mode, 40)
+		if status != "confirmed" {
+			t.Fatalf("mode %s: status = %s, want confirmed", mode, status)
+		}
+		if paymentStatus != "paid" {
+			t.Fatalf("mode %s: paymentStatus = %s, want paid", mode, paymentStatus)
+		}
+		if deposit != 0 || paid != 0 || balance != 0 {
+			t.Fatalf("mode %s: deposit/paid/balance = %f/%f/%f, want 0/0/0", mode, deposit, paid, balance)
+		}
+	}
+}
+
+func TestNormalizeBookingFinancialsBogoFreeStaysZero(t *testing.T) {
+	// Booking gratis via aturan/BOGO: line dasar 30rb, diskon aturan -30rb.
+	// Rekompute harus hasil grand 0 & sisa 0 (bukan menggelembung balik ke 30rb).
+	b := Booking{
+		GrandTotal:          0,
+		BalanceDue:          0,
+		PaidAmount:          0,
+		DiscountAmount:      0,
+		PricingRuleDiscount: -30000,
+		PaymentStatus:       "paid",
+	}
+	normalizeBookingFinancials(&b, 30000, 0)
+	if b.GrandTotal != 0 {
+		t.Fatalf("grand = %f, want 0", b.GrandTotal)
+	}
+	if b.BalanceDue != 0 {
+		t.Fatalf("balance = %f, want 0", b.BalanceDue)
+	}
+}
+
+func TestNormalizeBookingFinancialsRuleDiscountComputesEffectiveTotal(t *testing.T) {
+	// Diskon aturan parsial (-10rb dari 30rb) → grand & sisa efektif 20rb.
+	b := Booking{
+		GrandTotal:          0,
+		PricingRuleDiscount: -10000,
+		PaymentStatus:       "pending",
+	}
+	normalizeBookingFinancials(&b, 30000, 0)
+	if b.GrandTotal != 20000 {
+		t.Fatalf("grand = %f, want 20000", b.GrandTotal)
+	}
+	if b.BalanceDue != 20000 {
+		t.Fatalf("balance = %f, want 20000", b.BalanceDue)
+	}
+}
+
 func TestReopenPaymentStatus(t *testing.T) {
 	cases := []struct {
 		name    string

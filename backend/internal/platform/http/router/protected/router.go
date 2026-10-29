@@ -370,6 +370,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.POST("/tenant/publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.PublishTenant)
 					delegAdmin.POST("/tenant/unpublish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UnpublishTenant)
 					delegAdmin.POST("/tenant/fnb-publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetFnbPublished)
+					delegAdmin.POST("/tenant/menu-public", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetMenuPublic)
 					delegAdmin.PUT("/tenant/self-order", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetSelfOrderEnabled)
 					delegAdmin.GET("/tenant/dinein-readiness", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DineInReadiness)
 					delegAdmin.GET("/growth/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetGrowthSettings)

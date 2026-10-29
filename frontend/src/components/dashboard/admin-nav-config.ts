@@ -2,7 +2,6 @@ import {
   BarChart3,
   Boxes,
   BriefcaseBusiness,
-  CalendarRange,
   ClipboardList,
   Clock3,
   CreditCard,
@@ -96,7 +95,8 @@ export const MAIN_NAV_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; la
 // (katalog, analitik, biaya) ditandai `secondary` → masuk seksi "Lainnya".
 export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
-  { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
+  // Kalender & Okupansi kini jadi tab di dalam layar Bookings (satu halaman,
+  // paritas mobile) — tak lagi entri nav terpisah.
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
   // "Pesanan" = papan order terbuka; "Kasir" = alur buat order. Keduanya nav
   // harian (tombol "Order baru" di board Pesanan tetap ada sbg shortcut).
@@ -115,7 +115,6 @@ export const operationalNavItems: AdminNavItem[] = [
 
 export const simpleOwnerOperationalNavHrefs = [
   "/admin/dashboard",
-  "/admin/bookings/calendar",
   "/admin/bookings",
   "/admin/pos",
   "/admin/kasir",
@@ -211,10 +210,10 @@ export const settingsNavItems: AdminNavItem[] = [
   {
     // Master switch fnb_published (mirror dinein_publish_screen mobile) — hanya
     // relevan saat mode jual F&B (kasir / hibrida).
-    label: "Terima pesanan",
+    label: "Halaman & pesanan online",
     href: "/admin/settings/terima-pesanan",
     icon: RadioTower,
-    hint: "Self-order customer & alur bayar",
+    hint: "Halaman publik, menu, & terima pesanan",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
     requiresSelfOrder: true,
@@ -310,6 +309,15 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/discord",
     icon: LifeBuoy,
     hint: "Komunitas & bantuan",
+    group: "system",
+  },
+  {
+    // Hub setelan jarang-dibuka (mirror advanced_settings_screen mobile):
+    // mode aplikasi, akun owner, log aktivitas.
+    label: "Pengaturan lanjutan",
+    href: "/admin/settings/lanjutan",
+    icon: Settings,
+    hint: "Mode aplikasi, akun owner, log aktivitas",
     group: "system",
   },
 ];

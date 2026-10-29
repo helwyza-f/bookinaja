@@ -7,22 +7,21 @@ import { Button } from "@/components/ui/button";
 import {
   MonitorPlay,
   ChevronRight,
-  User as UserIcon,
   Search,
   AlertTriangle,
   ChevronLeft,
   ShoppingCart,
   ClipboardList,
-  Wallet,
   Plus,
   History,
   ReceiptText,
+  CheckCircle2,
   Loader2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { hasPermission, isOwner } from "@/lib/admin-access";
+import { hasPermission } from "@/lib/admin-access";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import {
   tenantBookingsChannel,
@@ -323,35 +322,76 @@ function OrderRow({
   const isSales = isSalesOrderItem(item);
   const statusMeta = getStatusMeta(item, now);
   const total = getItemTotal(item);
-  const balance = Number(item.balance_due || 0);
   const timeLabel = item.scheduled_at
     ? formatTenantTime(item.scheduled_at, "Asia/Jakarta", "HH:mm")
     : "";
   const channelLabel = item.resource_name || (isSales ? "Counter POS" : "Unit");
-  const meta = [channelLabel, timeLabel].filter(Boolean).join(" · ");
+  const sub = [channelLabel, timeLabel].filter(Boolean).join(" · ");
+  const typeLabel = isSales ? "ORDER KASIR" : "BOOKING";
+
+  // Nominal mirror _PosActionCard mobile: "belum dibayar" dari kebenaran bayar
+  // (bukan balance_due yang di mode full = 0 walau belum bayar).
+  const pay = String(item.payment_status || "").toLowerCase();
+  const settled = pay === "settled" || pay === "paid";
+  const partial = pay === "partial_paid";
+  const balance = Number(item.balance_due || 0);
+  const owed = balance > 0 ? balance : settled ? 0 : total;
+  const showOwed = !settled && owed > 0;
+  const amount = showOwed ? owed : total;
+  const amountLabel = showOwed
+    ? partial
+      ? "Sisa tagihan"
+      : "Belum dibayar"
+    : "Nilai transaksi";
+  const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
+  const actionLabel = item.action_label || "Lihat";
 
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        "group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]",
-        isSelected &&
-          "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
+        "group relative w-full overflow-hidden rounded-2xl border border-slate-200 text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] dark:border-white/10",
+        isSales ? "bg-[#fafaff] dark:bg-[#111018]" : "bg-white dark:bg-[#0f0f17]",
+        isSelected && "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
       )}
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-        {isSales ? (
-          <ShoppingCart className="h-5 w-5" />
-        ) : (
-          <UserIcon className="h-5 w-5" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-            {item.customer_name || (isSales ? "Walk-in order" : "Customer")}
-          </p>
+      {/* Strip tipe di tepi kiri — penanda tercepat Booking vs Order kasir. */}
+      <span
+        className={cn("absolute inset-y-0 left-0 w-[5px]", isSales ? "bg-indigo-500" : "bg-[var(--bookinaja-500)]")}
+      />
+      <div className="py-3 pl-4 pr-3.5">
+        <div className="flex items-start gap-3">
+          <span
+            className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold",
+              isSales
+                ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+                : "bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]",
+            )}
+          >
+            {isSales ? (
+              <ShoppingCart className="h-5 w-5" />
+            ) : (
+              (item.customer_name || "?").trim().charAt(0).toUpperCase() || "?"
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p
+              className={cn(
+                "text-[9.5px] font-extrabold tracking-[0.06em]",
+                isSales ? "text-indigo-600 dark:text-indigo-300" : "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]",
+              )}
+            >
+              {typeLabel}
+            </p>
+            <p className="truncate text-sm font-bold text-slate-950 dark:text-white">
+              {item.customer_name || (isSales ? "Walk-in" : "Customer")}
+            </p>
+            {sub ? (
+              <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{sub}</p>
+            ) : null}
+          </div>
           <Badge
             className={cn(
               "shrink-0 rounded-full border-none text-[10px] font-semibold",
@@ -361,23 +401,27 @@ function OrderRow({
             {statusMeta.label}
           </Badge>
         </div>
-        {meta ? (
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {meta}
-          </p>
-        ) : null}
-        <div className="mt-1.5 flex items-center gap-2">
-          <span className="text-sm font-bold tabular-nums text-slate-950 dark:text-white">
-            Rp{new Intl.NumberFormat("id-ID").format(total)}
+
+        <div className="my-2.5 h-px bg-slate-100 dark:bg-white/10" />
+
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] font-medium text-slate-400 dark:text-slate-500">{amountLabel}</div>
+            <div
+              className={cn(
+                "text-base font-extrabold tabular-nums",
+                showOwed ? "text-rose-600 dark:text-rose-300" : "text-slate-950 dark:text-white",
+              )}
+            >
+              Rp{idr(Math.round(amount))}
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
+            {actionLabel}
+            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </span>
-          {balance > 0 ? (
-            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
-              Sisa Rp{new Intl.NumberFormat("id-ID").format(balance)}
-            </span>
-          ) : null}
         </div>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }
@@ -435,6 +479,11 @@ export default function POSPage() {
   // Board Pesanan: "active" = action desk (lanes), "history" = transaksi final.
   // Mirror tab Terbuka/Riwayat di kasir_open_orders mobile.
   const [board, setBoard] = useState<"active" | "history">("active");
+  // Lane terpilih di tab Aktif (paritas chip lane mobile). pos_only hanya punya
+  // Prioritas + Transaksi; booking_pos punya 4 (Prioritas/Live/Siap/Lainnya).
+  const [lane, setLane] = useState<"priority" | "active" | "upcoming" | "backlog">("priority");
+  // Filter rentang waktu untuk Riwayat (transaksi final → "kapan" yg relevan).
+  const [historyRange, setHistoryRange] = useState<"today" | "week" | "month" | "all">("week");
   const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const historyLoadedRef = useRef(false);
@@ -455,7 +504,6 @@ export default function POSPage() {
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canReadFnb = hasPermission(adminUser, "fnb.read");
   const canManageFnb = hasPermission(adminUser, ["fnb.create", "fnb.update", "fnb.delete"]);
-  const canUseReceiptActions = hasPermission(adminUser, ["receipts.send", "receipts.print"]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -752,13 +800,48 @@ export default function POSPage() {
     ],
     [operationalLanes],
   );
-  const outstandingTotal = useMemo(
-    () =>
-      orderedActions.reduce(
-        (sum, item) => sum + Math.max(0, Number(item.balance_due || 0)),
-        0,
-      ),
-    [orderedActions],
+  // Chip lane (paritas mobile). Live/Siap disembunyikan di pos_only.
+  const laneDefs = useMemo(
+    () => [
+      { key: "priority" as const, label: "Prioritas", items: operationalLanes.priority },
+      ...(isPosOnly
+        ? []
+        : [
+            { key: "active" as const, label: "Live", items: operationalLanes.active },
+            { key: "upcoming" as const, label: "Siap", items: operationalLanes.upcoming },
+          ]),
+      {
+        key: "backlog" as const,
+        label: isPosOnly ? "Transaksi" : "Lainnya",
+        items: operationalLanes.backlog,
+      },
+    ],
+    [operationalLanes, isPosOnly],
+  );
+  const currentLane = laneDefs.find((l) => l.key === lane) ?? laneDefs[0];
+
+  // Batas bawah rentang waktu Riwayat (null = semua).
+  const historyFrom = (range: typeof historyRange): number | null => {
+    const now = Date.now();
+    if (range === "today") return new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+    if (range === "week") return now - 7 * 86400000;
+    if (range === "month") return now - 30 * 86400000;
+    return null;
+  };
+  const historyInRange = (r: HistoryRow, from: number | null) => {
+    if (from == null) return true;
+    if (!r.created_at) return false;
+    const t = new Date(r.created_at).getTime();
+    return !Number.isNaN(t) && t >= from;
+  };
+  const filteredHistory = useMemo(
+    () => historyRows.filter((r) => historyInRange(r, historyFrom(historyRange))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [historyRows, historyRange],
+  );
+  const historyTotal = useMemo(
+    () => filteredHistory.reduce((s, r) => s + Math.round(Number(r.grand_total || 0)), 0),
+    [filteredHistory],
   );
 
   const closeDetail = () => {
@@ -780,7 +863,7 @@ export default function POSPage() {
           </Button>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              POS Action
+              Tindakan pesanan
             </p>
             <h1 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
               {isSheetLoading
@@ -810,7 +893,6 @@ export default function POSPage() {
               canCompleteSessions={canCompleteSessions}
               canSettleCash={canSettleCash}
               canManageFnb={canManageFnb}
-              canUseReceiptActions={canUseReceiptActions && isOwner(adminUser)}
             />
           ) : (
             <POSControlSkeleton />
@@ -821,79 +903,69 @@ export default function POSPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta sm:px-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0f0f17]">
-        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-            Pesanan
-          </Badge>
-          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            {!isPosOnly ? (
-              <Button
-                variant="ghost"
-                onClick={() => router.push("/admin/bookings")}
-                className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
+    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-4 font-plus-jakarta sm:px-4">
+      {/* Toggle Aktif | Riwayat full-width + pil meluncur (paritas mobile). */}
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex flex-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+          <span
+            className="absolute inset-y-1 left-1 rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out dark:bg-slate-950"
+            style={{
+              width: "calc((100% - 0.5rem) / 2)",
+              transform: `translateX(${board === "history" ? 100 : 0}%)`,
+            }}
+          />
+          {(
+            [
+              { v: "active", label: "Aktif", icon: MonitorPlay },
+              { v: "history", label: "Riwayat", icon: History },
+            ] as const
+          ).map((t) => {
+            const on = board === t.v;
+            return (
+              <button
+                key={t.v}
+                type="button"
+                onClick={() => setBoard(t.v)}
+                className={cn(
+                  "relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors",
+                  on
+                    ? "text-slate-900 dark:text-white"
+                    : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200",
+                )}
               >
-                Ledger booking
-              </Button>
-            ) : null}
+                <t.icon className={cn("h-4 w-4", on && "text-[var(--bookinaja-600)]")} />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
-
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-end">
-          <div className="relative min-w-0 lg:w-[320px] xl:w-[360px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={
-                isPosOnly
-                  ? "Cari customer, WA, atau no. order..."
-                  : "Cari customer, WA, atau unit..."
-              }
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            {/* IA F4: "Order baru" = alur buat order (Kasir), mirror tombol
-                tengah bottom-nav mobile. Board ini = daftar Pesanan. */}
-            {kasirEnabled ? (
-              <Button
-                onClick={() => router.push("/admin/kasir")}
-                className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Order baru
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+        <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
       </div>
 
-      {/* Segmented Aktif / Riwayat — mirror tab Terbuka/Riwayat mobile. */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
-        {(
-          [
-            { v: "active", label: "Aktif", icon: MonitorPlay },
-            { v: "history", label: "Riwayat", icon: History },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.v}
-            type="button"
-            onClick={() => setBoard(t.v)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition",
-              board === t.v
-                ? "bg-[var(--bookinaja-600)] text-white"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-white",
-            )}
+      {/* Baris pencarian + Order baru (paritas baris search mobile). */}
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={
+              isPosOnly
+                ? "Cari customer, WA, atau no. order..."
+                : "Cari customer, WA, atau unit..."
+            }
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+          />
+        </div>
+        {kasirEnabled ? (
+          <Button
+            onClick={() => router.push("/admin/kasir")}
+            className="h-11 shrink-0 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
           >
-            <t.icon className="h-3.5 w-3.5" />
-            {t.label}
-          </button>
-        ))}
+            <Plus className="mr-1.5 h-4 w-4" />
+            Order baru
+          </Button>
+        ) : null}
       </div>
 
       {board === "history" ? (
@@ -909,23 +981,95 @@ export default function POSPage() {
           </div>
         ) : (
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Transaksi kasir yang sudah final.
-              </p>
-            </div>
+            {historyRows.length > 0 ? (
+              <>
+                {/* Filter rentang waktu (Riwayat = transaksi final → "kapan"). */}
+                <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+                  {(
+                    [
+                      { v: "today", label: "Hari ini" },
+                      { v: "week", label: "7 hari" },
+                      { v: "month", label: "30 hari" },
+                      { v: "all", label: "Semua" },
+                    ] as const
+                  ).map((r) => {
+                    const count = historyRows.filter((h) => historyInRange(h, historyFrom(r.v))).length;
+                    const on = historyRange === r.v;
+                    return (
+                      <button
+                        key={r.v}
+                        type="button"
+                        onClick={() => setHistoryRange(r.v)}
+                        className={cn(
+                          "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                          on
+                            ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                            : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
+                        )}
+                      >
+                        {r.label}
+                        <span className={cn("ml-1.5", on ? "text-[var(--bookinaja-600)] dark:text-white" : "text-slate-400")}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* Ringkasan: jumlah transaksi + total (ikut filter). */}
+                <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/[0.03]">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    <ReceiptText className="h-4 w-4 text-slate-400" />
+                    {filteredHistory.length} transaksi
+                  </div>
+                  <div className="text-sm">
+                    <span className="text-xs text-slate-400">Total </span>
+                    <span className="font-extrabold tabular-nums text-slate-950 dark:text-white">
+                      Rp{new Intl.NumberFormat("id-ID").format(historyTotal)}
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : null}
             {historyLoading ? (
               <div className="flex justify-center py-16">
                 <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
               </div>
             ) : historyRows.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400 dark:border-white/10">
-                <ReceiptText className="mx-auto mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
-                Belum ada riwayat pesanan.
+              <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500">
+                  <ReceiptText className="h-7 w-7" />
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Belum ada riwayat pesanan
+                  </h3>
+                  <p className="mx-auto max-w-sm text-sm text-slate-500 dark:text-slate-400">
+                    Transaksi yang sudah final akan terkumpul di sini.
+                  </p>
+                </div>
+                {kasirEnabled ? (
+                  <Button
+                    onClick={() => router.push("/admin/kasir")}
+                    className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Order baru
+                  </Button>
+                ) : null}
+              </div>
+            ) : filteredHistory.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-10 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+                <ReceiptText className="h-6 w-6 text-slate-300 dark:text-slate-600" />
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  Tidak ada transaksi
+                </p>
+                <p className="max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                  Tak ada yang cocok dengan rentang waktu ini.
+                </p>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
-                {historyRows.map((r) => {
+                {filteredHistory.map((r) => {
                   const unpaid = r.status === "open" || r.payment_status === "unpaid";
                   return (
                     <button
@@ -973,27 +1117,6 @@ export default function POSPage() {
         )
       ) : (
       <>
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-            <ClipboardList className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu tindakan</div>
-            <div className="text-base font-bold leading-tight text-slate-950 dark:text-white">{operationalLanes.priority.length}</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-            <Wallet className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Belum tertagih</div>
-            <div className="truncate text-base font-bold leading-tight text-slate-950 dark:text-white">Rp{new Intl.NumberFormat("id-ID").format(outstandingTotal)}</div>
-          </div>
-        </div>
-      </div>
-
       {!canReadPos ? (
         <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-200 bg-amber-50 text-center shadow-sm dark:border-amber-500/20 dark:bg-amber-950/20">
           <AlertTriangle size={38} className="text-amber-500" />
@@ -1007,33 +1130,97 @@ export default function POSPage() {
       ) : loading ? (
         <div className="space-y-2.5">
           {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-[72px] w-full rounded-xl" />
+            <Skeleton key={i} className="h-24 w-full rounded-2xl" />
           ))}
         </div>
       ) : orderedActions.length === 0 ? (
-        <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <MonitorPlay size={34} className="text-slate-300" />
-          <h3 className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            Tidak ada pesanan aktif
-          </h3>
-          <p className="max-w-sm text-sm text-slate-500">
-            {isPosOnly
-              ? "Transaksi POS yang masih perlu ditindak akan muncul di sini."
-              : "Booking atau transaksi POS yang masih perlu ditindak akan muncul di sini."}
-          </p>
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]">
+            <CheckCircle2 className="h-7 w-7" />
+          </span>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              Semua pesanan beres
+            </h3>
+            <p className="mx-auto max-w-sm text-sm text-slate-500 dark:text-slate-400">
+              {isPosOnly
+                ? "Belum ada transaksi yang perlu ditindak. Mulai order baru atau cek riwayat transaksi."
+                : "Belum ada booking atau transaksi yang perlu ditindak sekarang. Mulai order baru atau cek riwayat."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {kasirEnabled ? (
+              <Button
+                onClick={() => router.push("/admin/kasir")}
+                className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Order baru
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              onClick={() => setBoard("history")}
+              className="h-10 rounded-xl px-4 text-sm font-semibold"
+            >
+              <History className="mr-1.5 h-4 w-4" />
+              Lihat riwayat
+            </Button>
+          </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {orderedActions.map((item) => (
-            <OrderRow
-              key={`${item.kind}:${item.id}`}
-              item={item}
-              now={now}
-              isSelected={selectedKey === `${item.kind}:${item.id}`}
-              onOpen={() => void openActionDetail(item)}
-            />
-          ))}
-        </div>
+        <>
+          {/* Chip lane (paritas mobile: Prioritas/Live/Siap/Lainnya). */}
+          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+            {laneDefs.map((l) => {
+              const on = currentLane.key === l.key;
+              return (
+                <button
+                  key={l.key}
+                  type="button"
+                  onClick={() => setLane(l.key)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                    on
+                      ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                      : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
+                  )}
+                >
+                  {l.label}
+                  {l.items.length > 0 ? (
+                    <span className={cn("ml-1.5", on ? "text-[var(--bookinaja-600)] dark:text-white" : "text-slate-400")}>
+                      {l.items.length}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {currentLane.items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-10 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+              <ClipboardList className="h-6 w-6 text-slate-300 dark:text-slate-600" />
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Tidak ada di &ldquo;{currentLane.label}&rdquo;
+              </p>
+              <p className="max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                Coba lane lain untuk melihat pesanan yang perlu ditindak.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {currentLane.items.map((item) => (
+                <OrderRow
+                  key={`${item.kind}:${item.id}`}
+                  item={item}
+                  now={now}
+                  isSelected={selectedKey === `${item.kind}:${item.id}`}
+                  onOpen={() => void openActionDetail(item)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
       </>
       )}
@@ -1052,7 +1239,6 @@ export default function POSPage() {
             canCompleteSessions={canCompleteSessions}
             canSettleCash={canSettleCash}
             canManageFnb={canManageFnb}
-            canUseReceiptActions={canUseReceiptActions && isOwner(adminUser)}
             onClose={closeDetail}
           />
         ) : (

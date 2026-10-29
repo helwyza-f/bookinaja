@@ -11,6 +11,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/qty_input_sheet.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
@@ -183,17 +184,32 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             children: [
               // Tombol tunggal: ukur selebar konten & taruh di tengah (bukan
               // full-width yg bikin label tampak mepet kanan di portrait).
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accentSoft,
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
                   foregroundColor: BK.accent,
-                  elevation: 0,
+                  backgroundColor: BK.card,
+                  side: const BorderSide(color: BK.accent, width: 1.3),
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 28),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                 ),
                 onPressed: _acting ? null : () => _reprint(order),
                 icon: const Icon(Icons.print_outlined, size: 18),
                 label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.live,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+                onPressed: _acting ? null : () => _shareWa(order),
+                icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
+                label: Text('Kirim via WA', style: BKText.titleSm.copyWith(color: Colors.white)),
               ),
             ],
           ),
@@ -700,6 +716,18 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       createdAt: order.createdAt,
     );
     await printReceiptManual(context, r);
+  }
+
+  /// Bagikan nota transaksi via WhatsApp (pilih kontak sendiri; teks/gambar).
+  Future<void> _shareWa(PosOrder order) async {
+    final r = PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      items: order.items,
+      paymentMethod: order.paymentMethodDisplay,
+      createdAt: order.createdAt,
+    );
+    await sharePosReceiptWa(context, r);
   }
 
   Future<void> _closeBon(PosOrder order) async {
@@ -1574,6 +1602,23 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         }
       });
 
+  // Set kuantitas absolut dari dialog input qty (0 = hapus pilihan).
+  void _setQty(MenuItem m, int qty) => setState(() {
+        if (qty <= 0) {
+          _picked.remove(m.id);
+          return;
+        }
+        _picked.update(m.id, (l) {
+          l.qty = qty;
+          return l;
+        }, ifAbsent: () => CartLine(m, qty));
+      });
+
+  Future<void> _editQty(MenuItem m, int current) async {
+    final qty = await showQtyInput(context, name: m.name, current: current);
+    if (qty != null && mounted) _setQty(m, qty);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<PosController>();
@@ -1704,9 +1749,13 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         else
           Row(children: [
             _qtyBtn(Icons.remove, () => _dec(m)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _editQty(m, qty),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+              ),
             ),
             _qtyBtn(Icons.add, () => _inc(m)),
           ]),

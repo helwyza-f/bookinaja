@@ -31,6 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -55,14 +57,20 @@ type ExpenseDialogProps = {
   onSuccess: () => void;
 };
 
+// Saran kategori (bebas diisi — mirror field kategori free-text di mobile).
 const categoryOptions = [
   "Operasional",
   "Gaji",
   "Marketing",
   "Maintenance",
   "Inventory",
+  "Sewa tempat",
+  "Listrik",
   "Lainnya",
 ];
+
+// Metode bayar — selaras daftar mobile.
+const paymentMethods = ["Cash", "Transfer", "QRIS", "Kartu", "Lainnya"];
 
 const formatMoneyInput = (value: string) => {
   const raw = value.replace(/\D/g, "");
@@ -84,6 +92,12 @@ export function ExpenseDialog({
   const [amount, setAmount] = useState("");
   const [expenseDate, setExpenseDate] = useState<Date | undefined>(new Date());
   const [receiptUrl, setReceiptUrl] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [vendor, setVendor] = useState("");
+  const [notes, setNotes] = useState("");
+  // Opsi: catat biaya ini juga sebagai Kas keluar di shift kas berjalan
+  // (best-effort, mirror alsoCashOut mobile). Hanya relevan untuk biaya tunai.
+  const [alsoCashOut, setAlsoCashOut] = useState(false);
 
   useEffect(() => {
     if (editingExpense) {
@@ -96,6 +110,10 @@ export function ExpenseDialog({
           : new Date(),
       );
       setReceiptUrl(editingExpense.receipt_url || "");
+      setPaymentMethod(editingExpense.payment_method || "Cash");
+      setVendor(editingExpense.vendor || "");
+      setNotes(editingExpense.notes || "");
+      setAlsoCashOut(false);
       return;
     }
 
@@ -108,6 +126,10 @@ export function ExpenseDialog({
     setAmount("");
     setExpenseDate(new Date());
     setReceiptUrl("");
+    setPaymentMethod("Cash");
+    setVendor("");
+    setNotes("");
+    setAlsoCashOut(false);
   };
 
   const handleReceiptUpload = async (file: File) => {
@@ -152,10 +174,12 @@ export function ExpenseDialog({
 
     const payload = {
       title: title.trim(),
-      category,
+      category: category.trim() || "Lainnya",
       amount: parsedAmount,
       expense_date: format(expenseDate, "yyyy-MM-dd"),
-      payment_method: "Cash",
+      payment_method: paymentMethod || "Cash",
+      vendor: vendor.trim(),
+      notes: notes.trim(),
       receipt_url: receiptUrl.trim(),
     };
 
@@ -165,7 +189,23 @@ export function ExpenseDialog({
         toast.success("Expense diperbarui");
       } else {
         await api.post("/expenses", payload);
-        toast.success("Expense disimpan");
+        // Mode-aware: bila dipilih, catat juga sebagai Kas keluar di shift
+        // berjalan. Best-effort — laci & biaya dua ledger terpisah, kegagalan
+        // tak membatalkan biaya yang sudah tersimpan (mirror mobile).
+        if (alsoCashOut && paymentMethod === "Cash" && parsedAmount > 0) {
+          try {
+            await api.post("/admin/cash/movement", {
+              kind: "cash_out",
+              amount: parsedAmount,
+              reason: `Biaya: ${title.trim()}`,
+            });
+            toast.success("Pengeluaran dicatat & kas laci dikurangi");
+          } catch {
+            toast.warning("Biaya tersimpan, tapi gagal catat Kas keluar (shift belum dibuka?)");
+          }
+        } else {
+          toast.success("Expense disimpan");
+        }
       }
 
       onSuccess();
@@ -247,20 +287,72 @@ export function ExpenseDialog({
                 </FieldGroup>
               </div>
 
-              <FieldGroup label="Kategori">
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold focus:ring-4 focus:ring-blue-600/10 dark:border-white/10 dark:bg-white/5">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl font-medium">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FieldGroup label="Kategori">
+                  <Input
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    list="expense-category-options"
+                    placeholder="mis. Sewa tempat, Listrik…"
+                    className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-white/5"
+                    autoComplete="off"
+                  />
+                  <datalist id="expense-category-options">
                     {categoryOptions.map((item) => (
-                      <SelectItem key={item} value={item} className="text-xs">
-                        {item}
-                      </SelectItem>
+                      <option key={item} value={item} />
                     ))}
-                  </SelectContent>
-                </Select>
+                  </datalist>
+                </FieldGroup>
+
+                <FieldGroup label="Metode bayar">
+                  <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                    <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold focus:ring-4 focus:ring-blue-600/10 dark:border-white/10 dark:bg-white/5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl font-medium">
+                      {paymentMethods.map((item) => (
+                        <SelectItem key={item} value={item} className="text-xs">
+                          {item}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FieldGroup>
+              </div>
+
+              <FieldGroup label="Vendor (opsional)">
+                <Input
+                  value={vendor}
+                  onChange={(e) => setVendor(e.target.value)}
+                  placeholder="mis. Toko Makmur, PLN…"
+                  className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 font-semibold focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-white/5"
+                  autoComplete="off"
+                />
               </FieldGroup>
+
+              <FieldGroup label="Catatan (opsional)">
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Nomor nota, keterangan tambahan…"
+                  className="resize-none rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 font-medium focus-visible:ring-4 focus-visible:ring-blue-600/10 dark:border-white/10 dark:bg-white/5"
+                />
+              </FieldGroup>
+
+              {!editingExpense && paymentMethod === "Cash" ? (
+                <label className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                      Catat juga sebagai Kas keluar
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Kurangi laci kas di shift berjalan sebesar nominal ini.
+                    </p>
+                  </div>
+                  <Switch checked={alsoCashOut} onCheckedChange={setAlsoCashOut} />
+                </label>
+              ) : null}
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
                 <div className="flex items-center justify-between gap-3">

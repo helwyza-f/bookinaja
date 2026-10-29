@@ -62,6 +62,8 @@ interface ManageItemDialogProps {
   resourceName: string;
   businessCategory: string;
   onSuccess: () => void;
+  // Tipe item default saat menambah (bukan edit): "main" paket, "addon" add-on.
+  defaultType?: "main" | "addon";
 }
 
 export type ResourceItemConfig = {
@@ -97,6 +99,7 @@ export function ManageItemDialog({
   resourceName,
   businessCategory,
   onSuccess,
+  defaultType = "main",
 }: ManageItemDialogProps) {
   // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) — item
   // sekarang cuma jual lewat Menu, bukan resource.
@@ -164,8 +167,9 @@ export function ManageItemDialog({
       setLockDays(Array.isArray(dayLock?.days) ? dayLock!.days! : []);
     } else {
       resetForm();
+      setItemType(defaultType === "addon" ? "addon" : "main");
     }
-  }, [editingItem, open, resetForm]);
+  }, [editingItem, open, resetForm, defaultType]);
 
   function selectPriceUnit(nextUnit: string) {
     setPriceUnit(nextUnit);

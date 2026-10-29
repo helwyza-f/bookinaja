@@ -171,6 +171,7 @@ func (s *Service) GetPublicLandingData(ctx context.Context, slug string) (map[st
 		// (booking / pesan makan / keduanya). Diturunkan, bukan kategori.
 		data["app_mode"] = NormalizeAppMode(AppModeFromBookingFormConfig(tenant.BookingFormConfig))
 		data["fnb_published"] = tenant.FnbPublished
+		data["menu_public"] = tenant.MenuPublic
 	}
 	return data, nil
 }
@@ -3291,6 +3292,11 @@ var errPublishNotReady = errors.New("belum siap tayang Makan di tempat")
 // IsFnbPublished melaporkan status tayang "Makan di tempat" tenant saat ini.
 func (s *Service) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	return s.repo.IsFnbPublished(ctx, tenantID)
+}
+
+// SetMenuPublic mengubah visibilitas section menu/produk di halaman publik.
+func (s *Service) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, public bool) error {
+	return s.repo.SetMenuPublic(ctx, tenantID, public)
 }
 
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.

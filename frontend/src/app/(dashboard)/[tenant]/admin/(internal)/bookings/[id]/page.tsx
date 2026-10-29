@@ -6,6 +6,7 @@ import { differenceInSeconds, format, parseISO } from "date-fns";
 import { id as localeID } from "date-fns/locale";
 import {
   ArrowLeft,
+  Ban,
   Calendar,
   CheckCircle2,
   Clock,
@@ -18,8 +19,6 @@ import {
   Zap,
   MoreVertical,
   Trash2,
-  MessageCircle,
-  Printer,
   ExternalLink,
   ImageIcon,
   Pencil,
@@ -48,14 +47,11 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
-import { hasPermission, isOwner } from "@/lib/admin-access";
+import { hasPermission } from "@/lib/admin-access";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import type { ReceiptBooking } from "@/lib/receipt";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import {
-  isReceiptProEnabled,
-  printReceiptBluetooth,
-  type ReceiptSettings,
-} from "@/lib/receipt";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { tenantBookingChannel } from "@/lib/realtime/channels";
 import {
@@ -176,6 +172,7 @@ type BookingDetail = {
   internal_note?: string;
   reschedule_count?: number;
   no_show_at?: string;
+  hold_until?: string;
   pricing_rule_discount?: number;
   pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
 };
@@ -341,7 +338,7 @@ type AdminControlCardProps = {
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
-  tone?: "neutral" | "primary" | "success" | "dark";
+  tone?: "neutral" | "primary" | "success" | "dark" | "danger";
   variant?: "tile" | "row";
   eyebrow?: string;
 };
@@ -364,7 +361,9 @@ function AdminControlCard({
         ? "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:shadow-md dark:border-emerald-400/20"
         : tone === "dark"
           ? "border-slate-900 bg-slate-950 text-white hover:border-slate-800 hover:bg-slate-800 hover:shadow-md dark:border-white/10"
-          : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
+          : tone === "danger"
+            ? "border-rose-200 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:shadow-md dark:border-rose-500/25 dark:bg-[#111827] dark:text-rose-300 dark:hover:bg-rose-500/10"
+            : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
 
   const iconToneClass =
     tone === "success"
@@ -373,12 +372,16 @@ function AdminControlCard({
         ? "bg-white/10 text-white ring-1 ring-white/10"
         : tone === "primary"
           ? "bg-blue-600 text-white ring-1 ring-blue-500/20"
-          : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white dark:ring-white/10";
+          : tone === "danger"
+            ? "bg-rose-100 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/20"
+            : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white dark:ring-white/10";
 
   const descriptionClass =
     tone === "success" || tone === "dark"
       ? "text-white/78"
-      : "text-slate-500 dark:text-slate-400";
+      : tone === "danger"
+        ? "text-rose-500/80 dark:text-rose-300/70"
+        : "text-slate-500 dark:text-slate-400";
 
   return (
     <Button
@@ -462,7 +465,6 @@ export default function BookingDetailPage() {
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [attemptNotes, setAttemptNotes] = useState<Record<string, string>>({});
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
@@ -567,14 +569,6 @@ export default function BookingDetailPage() {
     },
   });
 
-  useEffect(() => {
-    if (!isOwner(adminUser)) return;
-
-    api
-      .get("/admin/receipt-settings")
-      .then((res) => setReceiptSettings(res.data || null))
-      .catch(() => setReceiptSettings(null));
-  }, [adminUser]);
 
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
@@ -703,6 +697,9 @@ export default function BookingDetailPage() {
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+  // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile — tak buka tab baru.
+  const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [proofZoom, setProofZoom] = useState(false);
   const [depositCash, setDepositCash] = useState("");
   const [settleSheetOpen, setSettleSheetOpen] = useState(false);
   const [settleMethod, setSettleMethod] = useState("");
@@ -784,7 +781,6 @@ export default function BookingDetailPage() {
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
     Number(booking?.balance_due || 0) > 0;
-  const canUseReceipt = isReceiptProEnabled(receiptSettings);
   const canConfirmBooking = hasPermission(adminUser, "bookings.confirm");
   const canStartSession = hasPermission(adminUser, "sessions.start");
   const canCompleteSession = hasPermission(adminUser, "sessions.complete");
@@ -804,8 +800,6 @@ export default function BookingDetailPage() {
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canExtendSession = hasPermission(adminUser, "sessions.extend");
   const canManageLiveOrders = hasPermission(adminUser, "pos.order.add");
-  const canSendReceipt = hasPermission(adminUser, "receipts.send");
-  const canPrintReceipt = hasPermission(adminUser, "receipts.print");
   const canRecordDeposit =
     canSettleCash &&
     (status === "pending" || status === "confirmed") &&
@@ -832,7 +826,6 @@ export default function BookingDetailPage() {
     status === "confirmed" ||
     canComplete ||
     canSettle ||
-    (isPaymentSettled && (canSendReceipt || canPrintReceipt)) ||
     canCancel ||
     canDeleteBooking ||
     canReschedule ||
@@ -911,7 +904,7 @@ export default function BookingDetailPage() {
     icon: LucideIcon;
     onClick?: () => void;
     disabled?: boolean;
-    tone?: "neutral" | "primary" | "success" | "dark";
+    tone?: "neutral" | "primary" | "success" | "dark" | "danger";
     menuItems?: Array<{
       key: string;
       label: string;
@@ -990,110 +983,39 @@ export default function BookingDetailPage() {
       tone: "dark",
     });
   }
-  if (isPaymentSettled && (canSendReceipt || canPrintReceipt)) {
+  // Aksi koreksi — ditampilkan langsung (paritas mobile), bukan dibungkus menu.
+  // Catatan internal tak jadi aksi (sudah ada kartu "Catatan internal" sendiri).
+  // Hapus permanen dipindah ke menu titik-3 header (khusus booking final).
+  if (canReschedule) {
     adminActions.push({
-      key: "receipt",
-      title: "Nota",
-      description: "Kirim atau cetak nota.",
-      icon: Receipt,
-      menuItems: [
-        ...(!canUseReceipt
-          ? [
-              {
-                key: "upgrade",
-                label: "Upgrade Pro untuk pakai nota",
-                icon: CreditCard,
-                onClick: () => router.push("/admin/settings/billing/subscribe"),
-                className: "text-amber-700",
-              },
-            ]
-          : []),
-        {
-          key: "wa",
-          label: "Kirim nota WA",
-          icon: MessageCircle,
-          onClick: () => handleReceiptAction("whatsapp"),
-          disabled: !canUseReceipt || !canSendReceipt,
-        },
-        {
-          key: "print",
-          label: "Cetak nota fisik",
-          icon: Printer,
-          onClick: () => handleReceiptAction("print"),
-          disabled: !canUseReceipt || !canPrintReceipt,
-        },
-        {
-          key: "both",
-          label: "WA + cetak",
-          icon: Receipt,
-          onClick: () => handleReceiptAction("both"),
-          disabled: !canUseReceipt || !canSendReceipt || !canPrintReceipt,
-        },
-      ],
+      key: "reschedule",
+      title: "Jadwalkan ulang",
+      description: "Pindahkan jam atau tanggal booking.",
+      icon: Calendar,
+      onClick: () => openRescheduleDialog(),
+      disabled: updating,
     });
   }
-  if (canCancel || canDeleteBooking || canReschedule || canEditNote || canMarkNoShow) {
+  if (canMarkNoShow) {
+    adminActions.push({
+      key: "no-show",
+      title: "Tandai tidak hadir",
+      description: "Customer tidak datang di jadwal.",
+      icon: Clock,
+      onClick: () => handleMarkNoShow(),
+      disabled: updating,
+      tone: "danger",
+    });
+  }
+  if (canCancel) {
     adminActions.push({
       key: "cancel",
-      title: "Aksi lain",
-      description: "Koreksi data.",
-      icon: MoreVertical,
-      menuItems: [
-        ...(canReschedule
-          ? [
-              {
-                key: "reschedule-booking",
-                label: "Jadwalkan ulang",
-                icon: Calendar,
-                onClick: () => openRescheduleDialog(),
-              },
-            ]
-          : []),
-        ...(canEditNote
-          ? [
-              {
-                key: "edit-note",
-                label: "Catatan internal",
-                icon: Receipt,
-                onClick: () => openNoteDialog(),
-              },
-            ]
-          : []),
-        ...(canMarkNoShow
-          ? [
-              {
-                key: "no-show",
-                label: "Tandai tidak hadir",
-                icon: Clock,
-                onClick: () => handleMarkNoShow(),
-                className: "text-red-600",
-              },
-            ]
-          : []),
-        ...(canCancel
-          ? [
-              {
-                key: "cancel-booking",
-                label: "Batalkan booking",
-                icon: Trash2,
-                onClick: () => handleUpdateStatus("cancelled"),
-                className: "text-red-600",
-              },
-            ]
-          : []),
-        ...(canDeleteBooking
-          ? [
-              {
-                key: "delete-booking",
-                label: "Hapus permanen",
-                icon: Trash2,
-                onClick: handleDeleteBooking,
-                disabled: updating,
-                className: "text-red-700",
-              },
-            ]
-          : []),
-      ],
+      title: "Batalkan booking",
+      description: "Lepas slot & batalkan reservasi.",
+      icon: Ban,
+      onClick: () => handleUpdateStatus("cancelled"),
+      disabled: updating,
+      tone: "danger",
     });
   }
 
@@ -1111,11 +1033,7 @@ export default function BookingDetailPage() {
               ? "start"
               : canOverrideDeposit
                 ? "override"
-                : isPaymentSettled && (canSendReceipt || canPrintReceipt)
-                  ? "receipt"
-                  : canCancel
-                    ? "cancel"
-                    : null;
+                : null;
 
   const primaryAction = primaryActionKey
     ? adminActions.find((action) => action.key === primaryActionKey) || null
@@ -1233,23 +1151,31 @@ export default function BookingDetailPage() {
               </Badge>
             </div>
 
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/5">
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            {attempt.proof_url ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setProofZoom(false);
+                  setProofPreview(attempt.proof_url!);
+                }}
+                className="group mt-3 block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left dark:border-white/10 dark:bg-white/5"
+              >
+                <img
+                  src={attempt.proof_url}
+                  alt="Bukti pembayaran"
+                  className="h-40 w-full object-cover transition group-hover:opacity-90"
+                />
+                <span className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Ketuk untuk perbesar
+                </span>
+              </button>
+            ) : (
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-white/10 dark:bg-white/5">
                 <ImageIcon className="h-3.5 w-3.5" />
-                {attempt.proof_url ? "Bukti bayar tersedia" : "Tanpa bukti bayar"}
+                Tanpa bukti bayar
               </div>
-              {attempt.proof_url ? (
-                <a
-                  href={attempt.proof_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
-                >
-                  Buka
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              ) : null}
-            </div>
+            )}
 
             {attempt.payer_note ? (
               <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
@@ -1443,42 +1369,6 @@ export default function BookingDetailPage() {
     setNoteDialogOpen(true);
   };
 
-  const handleReceiptAction = async (mode: "whatsapp" | "print" | "both") => {
-    if (!booking) return;
-    if (!canUseReceipt) {
-      toast.message("Fitur nota belum aktif", {
-        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
-      });
-      router.push("/admin/settings/billing/subscribe");
-      return;
-    }
-
-    if (mode === "whatsapp" || mode === "both") {
-      try {
-        await api.post(`/bookings/${booking.id}/receipt/send`);
-        toast.success("Nota WhatsApp dikirim via Fonnte");
-      } catch (error) {
-        const err = error as { response?: { data?: { error?: string } } };
-        toast.error(err.response?.data?.error || "Gagal mengirim nota WhatsApp");
-        if (mode === "whatsapp") return;
-      }
-    }
-
-    if (mode === "print" || mode === "both") {
-      try {
-        await printReceiptBluetooth(receiptSettings, {
-          ...booking,
-          receipt_kind: "booking",
-          cashier_name: adminUser?.name || "Admin",
-        });
-        toast.success("Nota dikirim ke printer Bluetooth");
-      } catch (error) {
-        const err = error as Error;
-        toast.error(err.message || "Gagal cetak ke printer Bluetooth");
-      }
-    }
-  };
-
   if (loading) return <BookingDetailSkeleton />;
 
   if (!booking)
@@ -1496,6 +1386,22 @@ export default function BookingDetailPage() {
       </div>
     );
 
+  // Data nota untuk dibagikan via WhatsApp (teks/gambar, pilih kontak sendiri).
+  const receiptData: ReceiptBooking = {
+    id: booking.id,
+    receipt_kind: "booking",
+    customer_name: booking.customer_name,
+    resource_name: booking.resource_name,
+    start_time: booking.start_time,
+    end_time: booking.end_time,
+    grand_total: booking.grand_total,
+    paid_amount: booking.paid_amount,
+    balance_due: booking.balance_due,
+    payment_status: booking.payment_status,
+    options: booking.options,
+    orders: booking.orders,
+  };
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-24 pt-3 font-plus-jakarta md:px-4 animate-in fade-in duration-500">
       <div className="space-y-3">
@@ -1508,7 +1414,37 @@ export default function BookingDetailPage() {
             <ArrowLeft className="mr-2 h-3.5 w-3.5" />
             Kembali ke daftar
           </Button>
-          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+          <div className="flex items-center gap-2">
+            <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+            <ReceiptShareButton
+              booking={receiptData}
+              subject="Nota booking"
+              filenameBase={`nota-${booking.id.slice(0, 8)}`}
+              label="Kirim via WA"
+              className="h-8 rounded-full px-3 text-xs"
+            />
+            {canDeleteBooking ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-2 dark:bg-[#0f0f17]">
+                  <DropdownMenuItem
+                    onClick={handleDeleteBooking}
+                    disabled={updating}
+                    className="rounded-xl text-rose-600 focus:text-rose-600"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Hapus permanen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         </div>
 
         {/* Hero gradient biru brand — paritas DetailHero mobile: chip status,
@@ -1774,6 +1710,17 @@ export default function BookingDetailPage() {
                   <p className="mt-1 text-xs leading-5 text-slate-600">
                     DP dipakai sebagai syarat muka sebelum sesi mulai.
                   </p>
+                  {status === "pending" &&
+                  booking?.hold_until &&
+                  parseISO(booking.hold_until) > now &&
+                  paymentStatus !== "awaiting_verification" ? (
+                    <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-amber-700">
+                      <Clock className="mt-0.5 size-3.5 shrink-0" />
+                      Auto-batal bila belum dibayar sampai{" "}
+                      {format(parseISO(booking.hold_until), "HH:mm")} — lewat itu
+                      slot kembali kosong.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {hasDepositOverride ? (
@@ -2394,6 +2341,51 @@ export default function BookingDetailPage() {
                 <Button type="button" className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => void handleUpdateNote()} disabled={updating}>
                   {updating ? "Memproses..." : "Simpan"}
                 </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Lightbox bukti bayar — tampil in-place + zoom (paritas InteractiveViewer
+              mobile), tanpa pindah halaman/tab. */}
+          <Dialog
+            open={Boolean(proofPreview)}
+            onOpenChange={(open) => {
+              if (!open) {
+                setProofPreview(null);
+                setProofZoom(false);
+              }
+            }}
+          >
+            <DialogContent className="max-w-3xl overflow-hidden rounded-3xl p-0">
+              <DialogHeader className="border-b border-slate-200 px-6 py-4 text-left dark:border-white/10">
+                <DialogTitle>Bukti pembayaran</DialogTitle>
+                <DialogDescription>Ketuk gambar untuk {proofZoom ? "perkecil" : "perbesar"}.</DialogDescription>
+              </DialogHeader>
+              <div className="max-h-[75vh] overflow-auto bg-slate-900/95 p-3">
+                {proofPreview ? (
+                  <img
+                    src={proofPreview}
+                    alt="Bukti pembayaran"
+                    onClick={() => setProofZoom((z) => !z)}
+                    className={cn(
+                      "mx-auto rounded-lg",
+                      proofZoom
+                        ? "max-w-none cursor-zoom-out"
+                        : "max-h-[68vh] w-auto max-w-full cursor-zoom-in object-contain",
+                    )}
+                  />
+                ) : null}
+              </div>
+              <div className="flex justify-end border-t border-slate-200 px-6 py-3 dark:border-white/10">
+                <a
+                  href={proofPreview ?? "#"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
+                >
+                  Buka di tab baru
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
               </div>
             </DialogContent>
           </Dialog>

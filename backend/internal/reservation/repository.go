@@ -1203,7 +1203,11 @@ func normalizeBookingFinancials(booking *Booking, totalResource, totalFnb float6
 		booking.OriginalGrandTotal = &originalTotal
 	}
 
-	computedGrandTotal := math.Max(originalTotal-booking.DiscountAmount, 0)
+	// PricingRuleDiscount (negatif = turun) menampung diskon aturan harga &
+	// BOGO — HARUS ikut, kalau tidak rekompute menggelembungkan grand total
+	// booking yang digratiskan/didiskon via aturan balik ke harga dasar
+	// (mis. BOGO "beli 1 gratis 1" → grand 0 jadi tampil 30rb + sisa palsu).
+	computedGrandTotal := math.Max(originalTotal+booking.PricingRuleDiscount-booking.DiscountAmount, 0)
 	if booking.GrandTotal <= 0 || shouldFloatPromoDiscount(booking.PromoSnapshot) {
 		booking.GrandTotal = computedGrandTotal
 	}
@@ -1988,6 +1992,8 @@ type ExpiredHold struct {
 	TenantID   uuid.UUID  `db:"tenant_id"`
 	ResourceID uuid.UUID  `db:"resource_id"`
 	CustomerID *uuid.UUID `db:"customer_id"`
+	StartTime  time.Time  `db:"start_time"`
+	EndTime    time.Time  `db:"end_time"`
 }
 
 // ExpireHeldBookings membatalkan booking 'pending' yang masa hold-nya sudah
@@ -2007,7 +2013,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		  AND payment_status <> 'awaiting_verification'
 		  AND NOT COALESCE(deposit_override_active, false)
 		  AND resource_id IS NOT NULL
-		RETURNING id, tenant_id, resource_id, customer_id
+		RETURNING id, tenant_id, resource_id, customer_id, start_time, end_time
 	`)
 	return out, err
 }

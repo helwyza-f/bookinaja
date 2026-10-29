@@ -282,12 +282,14 @@ export default function ResourceDetailPage() {
 
     const slots: PeekSlot[] = [];
     for (let start = openMinutes; start + window <= closeMinutes; start += startStep) {
-      const end = start + window;
-      const overlapsBusy = peekBusy.some(
-        (b) => start < b.endMin && end > b.startMin,
+      // Samakan dgn flow booking: slot "terisi" = jam-mulai jatuh DI DALAM
+      // booking yang ada, bukan "sesi penuh dari sini bentrok". Fit durasi penuh
+      // divalidasi di langkah booking (slot di sini indikatif).
+      const startBusy = peekBusy.some(
+        (b) => start >= b.startMin && start < b.endMin,
       );
       const inPast = isToday && start < nowMinutes;
-      slots.push({ time: minutesToClock(start), available: !overlapsBusy && !inPast });
+      slots.push({ time: minutesToClock(start), available: !startBusy && !inPast });
     }
     return slots;
   }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekWindow, peekBusy, peekDate, peekIntervalMin]);
@@ -321,15 +323,15 @@ export default function ResourceDetailPage() {
       start + window <= closeMinutes;
       start += startStep
     ) {
-      const end = start + window;
-      const overlapsBusy = peekBusy.some(
-        (b) => start < b.endMin && end > b.startMin,
+      // Slot "terisi" = jam-mulai di dalam booking yang ada (selaras flow booking).
+      const startBusy = peekBusy.some(
+        (b) => start >= b.startMin && start < b.endMin,
       );
       const inPast = isToday && start < nowMinutes;
       out.push({
         time: minutesToClock(start),
         startMin: start,
-        available: !overlapsBusy && !inPast,
+        available: !startBusy && !inPast,
         past: inPast,
       });
     }

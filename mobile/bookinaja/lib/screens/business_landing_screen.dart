@@ -253,9 +253,10 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
                       style: BKText.bodyStrong.copyWith(color: s.enabled ? BK.ink : BK.ink3)),
                   const SizedBox(height: 1),
                   Text(
-                      _fieldsFor(s.type).isEmpty
-                          ? (s.variant.isNotEmpty ? 'Gaya: ${s.variant}' : 'Section')
-                          : 'Ketuk untuk edit teks',
+                      _roleHint(s.type) ??
+                          (_fieldsFor(s.type).isEmpty
+                              ? (s.variant.isNotEmpty ? 'Gaya: ${s.variant}' : 'Section')
+                              : 'Ketuk untuk edit teks'),
                       style: BKText.smallN.copyWith(color: BK.accent)),
                 ]),
               ),
@@ -278,6 +279,21 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         ]),
       ),
     );
+  }
+
+  /// Pembeda peran untuk section katalog vs menu — untuk bisnis non-F&B
+  /// keduanya berlabel "Katalog" sehingga tak bisa dibedakan. Hint ini
+  /// menjelaskan mana booking (room/unit) dan mana jualan kasir (snack/menu).
+  String? _roleHint(String type) {
+    switch (type.toLowerCase()) {
+      case 'catalog':
+      case 'resources':
+      case 'services':
+        return 'Yang bisa dibooking (room/unit)';
+      case 'menu':
+        return 'Produk jual di kasir (snack/menu)';
+    }
+    return null;
   }
 
   /// Skema field konten per tipe section (mirror editor web). Key = prop yang

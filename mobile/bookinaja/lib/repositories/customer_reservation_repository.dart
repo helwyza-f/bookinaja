@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/bogo_promo.dart';
 import '../models/catalog.dart';
 import '../models/pricing_preview.dart';
 
@@ -28,6 +29,8 @@ class BookingPreview {
   // Promo BOGO (beli 1 gratis 1): lapangan ini gratis karena melengkapi pasangan
   // di jam sama milik customer yang sama.
   final bool bogoFree;
+  // Lapangan ini bayar, tapi 1 booking identik berikutnya GRATIS (nudge).
+  final bool bogoNextFree;
   final String bogoPromoName;
 
   const BookingPreview({
@@ -43,6 +46,7 @@ class BookingPreview {
     this.ruleDiscount = 0,
     this.appliedRules = const [],
     this.bogoFree = false,
+    this.bogoNextFree = false,
     this.bogoPromoName = '',
   });
 
@@ -67,6 +71,7 @@ class BookingPreview {
         ruleDiscount: _money(j['pricing_rule_discount']),
         appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
         bogoFree: j['bogo_free'] == true,
+        bogoNextFree: j['bogo_next_free'] == true,
         bogoPromoName: '${j['bogo_promo_name'] ?? ''}',
       );
 }
@@ -188,6 +193,21 @@ class CustomerReservationRepository {
             ? 'Beli 1 gratis 1 di jam sama'
             : 'Beli $b gratis $g di jam sama';
       }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// GET /public/bogo-promos?tenant_id= — promo BOGO aktif lengkap (nama + window)
+  /// untuk explainer. Best-effort; kembalikan kosong bila gagal.
+  Future<List<BogoPromo>> activeBogoPromos(String tenantId) async {
+    try {
+      final res = await _api.get('/public/bogo-promos?tenant_id=$tenantId');
+      final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+      return items
+          .whereType<Map>()
+          .map((e) => BogoPromo.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     } catch (_) {
       return const [];
     }

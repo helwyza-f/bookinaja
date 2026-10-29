@@ -72,6 +72,28 @@ class ReceiptSettings {
 
   static const _divider = '--------------------------------';
 
+  /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) — header (nama tenant,
+  /// judul, subjudul, alamat sesuai toggle) + body + footer. Beda dari template
+  /// cetak thermal yang header/footer-nya dikirim terpisah ke printer.
+  static String composeReceiptText({
+    required ReceiptSettings s,
+    required String tenantName,
+    required List<String> body,
+  }) {
+    final out = <String>[];
+    if (tenantName.trim().isNotEmpty) out.add(tenantName.trim());
+    if (s.showTitle && s.title.trim().isNotEmpty) out.add(s.title.trim());
+    if (s.showSubtitle && s.subtitle.trim().isNotEmpty) out.add(s.subtitle.trim());
+    if (s.showAddress && s.address.trim().isNotEmpty) out.add(s.address.trim());
+    out.add('');
+    out.addAll(body);
+    if (s.showFooter && s.footer.trim().isNotEmpty) {
+      out.add('');
+      out.add(s.footer.trim());
+    }
+    return out.join('\n');
+  }
+
   /// Susun template baris struk dari pilihan toggle. Ini satu-satunya sumber
   /// tata letak sejak editor mentah dihapus.
   static String buildTemplate({

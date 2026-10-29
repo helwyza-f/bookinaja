@@ -446,7 +446,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             // offersDinein=true → bisa pesan; etalase (fnb OFF) →
                             // katalog read-only + notice jujur. CTA pesan ada di
                             // sticky bar bawah, bukan inline.
-                            if (p.appMode != 'booking_only') ...[
+                            if (p.appMode != 'booking_only' && p.menuPublic) ...[
                               if (!p.offersDinein && p.menuPreview.isNotEmpty) ...[
                                 const SizedBox(height: 16),
                                 _catalogNotice(p.businessCategory),
@@ -758,7 +758,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini, pesan langsung di tempat.',
+              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini. '
+              '${catalogLabels(businessCategory).isFnb ? 'Untuk memesan, datang langsung ke tempat kami.' : 'Untuk membeli, kunjungi atau hubungi kami.'}',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
           ),

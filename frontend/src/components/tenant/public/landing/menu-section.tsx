@@ -104,7 +104,7 @@ export function MenuSectionBody({
         ? `${tableName ? `${tableName} — ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
         : orderHint === "catalog"
           ? (catalogNoticeText?.trim() ||
-            "Katalog kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.")
+            "Katalog kami. Untuk memesan, silakan kunjungi atau hubungi kami.")
           : null;
   const orderBanner = bannerCopy ? (
     <div

@@ -5,19 +5,17 @@
 // (/admin/pos); daftar transaksi ke Pesanan (/admin/pos) & Laporan.
 // Istilah adaptif jenis bisnis via catalogLabels (Menu vs Produk/Katalog).
 import { useEffect, useMemo, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Plus,
-  Trash2,
-  Edit3,
   PackageSearch,
   Utensils,
   Coffee,
   Search,
-  BadgeCheck,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -102,8 +100,8 @@ export default function FnbManagementPage() {
     }
   };
 
+  // Konfirmasi hapus ada di dialog (mirror mobile); di sini cukup eksekusi.
   const handleDelete = async (id: string) => {
-    if (!confirm("Hapus item ini selamanya?")) return;
     try {
       await api.delete(`/fnb/${id}`);
       toast.success("Item removed");
@@ -117,16 +115,6 @@ export default function FnbManagementPage() {
 
   const categories = useMemo(
     () => ["all", ...Array.from(new Set(items.map((item) => item.category).filter(Boolean)))],
-    [items],
-  );
-
-  const stats = useMemo(
-    () => ({
-      total: items.length,
-      ready: items.filter((item) => item.is_available).length,
-      empty: items.filter((item) => !item.is_available).length,
-      categories: new Set(items.map((item) => item.category).filter(Boolean)).size,
-    }),
     [items],
   );
 
@@ -144,8 +132,20 @@ export default function FnbManagementPage() {
     });
   }, [items, searchQuery, categoryFilter]);
 
+  // Kelompokkan per kategori (urut sesuai kemunculan) — mirror grouped mobile.
+  const grouped = useMemo(() => {
+    const map = new Map<string, MenuItem[]>();
+    for (const item of filteredItems) {
+      const key = (item.category || "").trim() || "Lainnya";
+      const bucket = map.get(key);
+      if (bucket) bucket.push(item);
+      else map.set(key, [item]);
+    }
+    return Array.from(map.entries());
+  }, [filteredItems]);
+
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4 px-3 pb-32 pt-3 font-plus-jakarta animate-in fade-in duration-500 md:px-4">
+    <div className="mx-auto max-w-[820px] space-y-4 px-3 pb-32 pt-3 font-plus-jakarta animate-in fade-in duration-500 md:px-4">
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/15 dark:bg-[#0f0f17]">
         <div className="space-y-4 p-4">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -164,35 +164,6 @@ export default function FnbManagementPage() {
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Kelola katalog & stok siap jual. Penjualan lewat Kasir.
                   </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Item katalog</div>
-                    <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white">{stats.total}</div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-400/20 dark:bg-emerald-400/10">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-200">Siap jual</div>
-                    <div className="mt-1 flex items-center gap-1.5 text-base font-semibold text-emerald-700 dark:text-emerald-200">
-                      {stats.ready} <BadgeCheck className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/10">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-amber-700 dark:text-amber-200">Perlu restock</div>
-                    <div className="mt-1 text-base font-semibold text-amber-700 dark:text-amber-200">{stats.empty}</div>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Kategori</div>
-                    <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white">{stats.categories}</div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -243,97 +214,87 @@ export default function FnbManagementPage() {
       {loading ? (
         <FnbSkeleton />
       ) : filteredItems.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 animate-in slide-in-from-bottom-2 duration-500 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {filteredItems.map((item) => (
-            <Card
-              key={item.id}
-              className={cn(
-                "group relative grid min-h-[156px] grid-cols-[116px_minmax(0,1fr)] overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-[var(--bookinaja-200)] dark:border-white/15 dark:bg-[#0f0f17] sm:grid-cols-1",
-                !item.is_available && "opacity-60 grayscale-[0.5]",
-              )}
-            >
-              <div className="relative h-full min-h-[156px] overflow-hidden bg-slate-100 dark:bg-white/[0.05] sm:aspect-[4/3] sm:min-h-0">
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center opacity-10">
-                    <Utensils size={40} />
-                  </div>
-                )}
-
-                <div className="absolute left-2 top-2 rounded-md border border-black/5 bg-white/95 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600 shadow-sm dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-300">
-                  {item.category}
-                </div>
-                <div className="absolute bottom-2 left-2 flex items-center gap-2 rounded-md border border-black/5 bg-white/95 px-2 py-1 shadow-sm dark:border-white/10 dark:bg-slate-950/90">
-                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                    {item.is_available ? "Siap" : "Habis"}
-                  </span>
-                  <button
-                    onClick={() => handleToggleAvailable(item)}
+        <div className="space-y-4 animate-in slide-in-from-bottom-2 duration-500">
+          {grouped.map(([cat, group]) => (
+            <div key={cat}>
+              {/* Header grup kategori — mirror section mobile. */}
+              <div className="mb-2 flex items-center gap-2 px-1">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+                  {cat}
+                </span>
+                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                  {group.length}
+                </span>
+              </div>
+              <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white px-3 dark:border-white/15 dark:bg-[#0f0f17]">
+                {group.map((item, i) => (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setEditingItem(item);
+                      setOpen(true);
+                    }}
                     className={cn(
-                      "relative h-4 w-7 rounded-full transition-all",
-                      item.is_available ? "bg-emerald-500" : "bg-slate-500",
+                      "flex cursor-pointer items-center gap-3 py-2.5",
+                      i > 0 && "border-t border-slate-100 dark:border-white/10",
                     )}
                   >
-                    <div
-                      className={cn(
-                        "absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all shadow-sm",
-                        item.is_available
-                          ? "translate-x-3.5"
-                          : "translate-x-0.5",
+                    {/* Thumbnail */}
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-white/[0.05]">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-slate-300 dark:text-slate-600">
+                          <Utensils size={18} />
+                        </div>
                       )}
-                    />
-                  </button>
-                </div>
-              </div>
+                    </div>
 
-              <CardContent className="flex min-w-0 flex-1 flex-col p-3">
-                <div className="min-h-[52px] flex-1">
-                  <h3 className="line-clamp-2 text-sm font-semibold leading-tight text-slate-900 transition-colors group-hover:text-[var(--bookinaja-600)] dark:text-white dark:group-hover:text-[var(--bookinaja-200)]">
-                    {item.name}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
-                    {item.description || `Belum ada catatan ${labels.noun}.`}
-                  </p>
-                </div>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={cn(
+                          "truncate text-sm font-bold",
+                          item.is_available
+                            ? "text-slate-900 dark:text-white"
+                            : "text-slate-400 line-through dark:text-slate-500",
+                        )}
+                      >
+                        {item.name}
+                      </div>
+                      <div className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Rp{formatIDR(item.price)}
+                      </div>
+                    </div>
 
-                <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-3 dark:border-white/10">
-                  <div className="flex flex-col">
-                    <span className="mb-0.5 text-[11px] font-medium text-slate-500">
-                      Harga jual
-                    </span>
-                    <span className="text-base font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                      Rp{formatIDR(item.price)}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => {
-                        setEditingItem(item);
-                        setOpen(true);
-                      }}
-                      className="h-8 w-8 rounded-md bg-slate-50 text-slate-400 transition-colors hover:text-[var(--bookinaja-600)] dark:bg-white/[0.06] dark:hover:text-[var(--bookinaja-200)]"
+                    {/* Toggle Ready/Habis */}
+                    <div
+                      className="flex shrink-0 flex-col items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Edit3 size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(item.id)}
-                      className="h-8 w-8 rounded-md bg-slate-50 text-slate-400 transition-colors hover:text-red-500 dark:bg-slate-800"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
+                      <Switch
+                        checked={item.is_available}
+                        onCheckedChange={() => void handleToggleAvailable(item)}
+                        className="data-checked:!bg-emerald-500"
+                      />
+                      <span
+                        className={cn(
+                          "text-[10px] font-bold",
+                          item.is_available
+                            ? "text-emerald-600 dark:text-emerald-300"
+                            : "text-amber-600 dark:text-amber-300",
+                        )}
+                      >
+                        {item.is_available ? "Ready" : "Habis"}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                ))}
+              </Card>
+            </div>
           ))}
         </div>
       ) : (
@@ -367,6 +328,7 @@ export default function FnbManagementPage() {
         onOpenChange={setOpen}
         editingItem={editingItem}
         onSuccess={fetchMenu}
+        onDelete={handleDelete}
         isFnb={labels.isFnb}
         noun={labels.noun}
         addLabel={labels.addLabel}

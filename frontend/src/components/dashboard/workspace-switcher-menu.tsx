@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LogOut, Plus, Settings, ArrowLeftRight } from "lucide-react";
+import { Check, CreditCard, LogOut, Plus, Settings, ArrowLeftRight } from "lucide-react";
 import { getRootPortalUrl } from "@/lib/tenant";
 import {
   DropdownMenuGroup,
@@ -8,7 +8,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { UpgradeEntry } from "@/components/dashboard/upgrade-entry";
 import type {
   TrialInfo,
   WorkspaceSummary,
@@ -85,7 +84,17 @@ export function WorkspaceSwitcherMenu({
           <Plus className="mr-3 h-4 w-4" />
           <span className="text-sm font-semibold">Create New Workspace</span>
         </DropdownMenuItem>
-        <UpgradeEntry variant="menu" trialInfo={trialInfo} onClick={onOpenUpgrade} />
+        <DropdownMenuItem
+          onClick={onOpenUpgrade}
+          className="cursor-pointer rounded-lg px-3 py-2.5 text-slate-600 dark:text-slate-300"
+        >
+          <CreditCard className="mr-3 h-4 w-4" />
+          <span className="text-sm font-semibold">
+            {String(trialInfo?.status || "").toLowerCase() === "trialing"
+              ? "Free trial"
+              : "Upgrade"}
+          </span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={onOpenSettings}
           className="cursor-pointer rounded-lg px-3 py-2.5 text-slate-600 dark:text-slate-300"

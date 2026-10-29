@@ -190,6 +190,8 @@ class TenantProfile {
   // Mode bisnis (dari /landing top-level) → CTA profil universal.
   final String appMode; // booking_pos | booking_only | pos_only
   final bool fnbPublished;
+  // menuPublic = tampilkan section menu/produk di halaman publik (default true).
+  final bool menuPublic;
 
   // Bundel dari /public/landing agar buka profil = 1 request (tanpa call menu &
   // ulasan terpisah). menuPreview = teaser; menuTotal = jumlah menu tersedia.
@@ -219,6 +221,7 @@ class TenantProfile {
     this.resources = const [],
     this.appMode = 'booking_pos',
     this.fnbPublished = false,
+    this.menuPublic = true,
     this.menuPreview = const [],
     this.menuTotal = 0,
     this.reviews,
@@ -265,6 +268,7 @@ class TenantProfile {
       // app_mode & fnb_published dipaparkan di top-level respons /landing.
       appMode: '${j['app_mode'] ?? p['booking_form_config']?['app_mode'] ?? 'booking_pos'}',
       fnbPublished: (j['fnb_published'] ?? p['fnb_published']) == true,
+      menuPublic: (j['menu_public'] ?? p['menu_public']) != false,
       menuPreview: (j['menu_preview'] is List)
           ? (j['menu_preview'] as List)
               .whereType<Map>()

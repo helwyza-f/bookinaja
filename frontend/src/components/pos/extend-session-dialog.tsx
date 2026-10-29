@@ -482,7 +482,7 @@ export function ExtendSessionDialog({
               )}
 
               <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:gap-4 md:p-5 dark:border-white/10 dark:bg-slate-900">
-                <AlertTriangle className="text-amber-500 w-5 h-5 shrink-0 mt-0.5" />
+                <AlertTriangle className="text-blue-500 w-5 h-5 shrink-0 mt-0.5" />
                 <p className="pr-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
                   Opsi yang bentrok dengan jadwal pelanggan berikutnya akan otomatis dinonaktifkan.
                 </p>

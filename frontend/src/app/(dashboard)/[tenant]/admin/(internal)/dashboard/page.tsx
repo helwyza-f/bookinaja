@@ -8,12 +8,15 @@ import {
   AlertCircle,
   ArrowRight,
   Banknote,
+  BarChart3,
   Building2,
   CalendarClock,
   CheckCircle2,
   Clock3,
   ImagePlus,
   Monitor,
+  Plus,
+  ShoppingCart,
   Sparkles,
   Store,
   Timer,
@@ -30,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/admin-access";
 import { toast } from "sonner";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { CashSessionDialog, useCashSession } from "@/components/pos/cash-session-button";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
 import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
@@ -207,6 +211,15 @@ const isSameDay = (date: string | undefined, target: Date) => {
     : false;
 };
 
+// Warna ikon aksi cepat — selaras aksen mobile (_QuickAction).
+const QUICK_ACTION_TONES: Record<"blue" | "green" | "amber" | "indigo" | "red", string> = {
+  blue: "bg-blue-50 text-[var(--bookinaja-600)] dark:bg-blue-500/15 dark:text-blue-300",
+  green: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
+  indigo: "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300",
+  red: "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300",
+};
+
 export default function DashboardPage() {
   const searchParams = useSearchParams();
   const {
@@ -329,9 +342,14 @@ export default function DashboardPage() {
                 params: {
                   from: todayStr,
                   to: todayStr,
-                  status: "paid",
+                  // Hanya transaksi kasir (POS). JANGAN kirim status:"paid":
+                  // order POS yang lunas tersimpan payment_status='settled'
+                  // (bukan 'paid'), jadi filter 'paid' server-side membuang
+                  // semuanya → daftar kosong walau ada transaksi. Saring
+                  // "lunas" di klien (sisa<=0) spt home kasir mobile.
+                  source: "pos",
                   page: 1,
-                  page_size: 8,
+                  page_size: 30,
                 },
               })
             : Promise.resolve(null),
@@ -360,6 +378,16 @@ export default function DashboardPage() {
         setRecentTxns(
           recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
             ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+                // "Lunas" = tak ada sisa tagihan (paritas home kasir mobile:
+                // outstanding<=0 & status bayar paid/settled). Filter di klien
+                // karena status bayar POS bisa 'paid' maupun 'settled'.
+                .filter((row) => {
+                  const sisa = Number(row.sisa ?? row.balance_due ?? 0);
+                  const bayar = String(
+                    row.status_bayar ?? row.payment_status ?? "",
+                  ).toLowerCase();
+                  return sisa <= 0 || bayar === "paid" || bayar === "settled";
+                })
                 .map((row) => ({
                   ref: String(row.ref || row.nomor || "-"),
                   customer: String(row.customer || row.pelanggan || "Tanpa nama"),
@@ -804,25 +832,40 @@ export default function DashboardPage() {
     onboardingWelcome,
   ]);
 
-  const quickActions = ownerOnly
-    ? // Owner punya sidebar sbg nav utama → tombol hero yg menduplikasi menu
-      // dihilangkan agar hero lebih lega (kurangi overwhelm). Sisakan Refresh.
-      ([] as Array<{ href: string; label: string; icon: LucideIcon }>)
-    : ([
-        canReadBookings
-          ? { href: "/admin/bookings", label: "Bookings", icon: CalendarClock }
-          : null,
-        canManageExpenses
-          ? { href: "/admin/expenses", label: "Expenses", icon: Banknote }
-          : null,
-        canManagePos
-          ? { href: "/admin/pos", label: "Quick POS", icon: Sparkles }
-          : null,
-      ].filter(Boolean) as Array<{
-        href: string;
-        label: string;
-        icon: LucideIcon;
-      }>);
+  // Aksi cepat gaya mobile (_bookingQuick): Booking · Kasir · Kas · Laporan ·
+  // Biaya, masing-masing kartu ikon berwarna. Tampil utk semua peran (termasuk
+  // owner) & digerbang per izin/fitur — menggantikan tombol "Baru" di toolbar.
+  const scope = { role, permission_keys: permissions };
+  const canCreateBookings = ownerOnly || hasPermission(scope, "bookings.create");
+  const canReadReports = ownerOnly || hasPermission(scope, "reports.read");
+  // "Kas" buka dialog sesi kas in-place (paritas CashScreen mobile), bukan
+  // pindah halaman — hanya saat fitur sesi kas menyala untuk tenant ini.
+  const cash = useCashSession();
+  const quickActions = (
+    [
+      bookingEnabled && canCreateBookings
+        ? { href: "/admin/bookings/new", label: "Booking", icon: Plus, tone: "blue" as const }
+        : null,
+      canManagePos
+        ? { href: "/admin/kasir", label: "Kasir", icon: ShoppingCart, tone: "green" as const }
+        : null,
+      canManagePos && cash.sessionEnabled
+        ? { onClick: () => cash.setDialogOpen(true), label: "Kas", icon: Wallet, tone: "amber" as const }
+        : null,
+      canReadReports
+        ? { href: "/admin/reports", label: "Laporan", icon: BarChart3, tone: "indigo" as const }
+        : null,
+      canManageExpenses
+        ? { href: "/admin/expenses", label: "Biaya", icon: Banknote, tone: "red" as const }
+        : null,
+    ].filter(Boolean) as Array<{
+      href?: string;
+      onClick?: () => void;
+      label: string;
+      icon: LucideIcon;
+      tone: "blue" | "green" | "amber" | "indigo" | "red";
+    }>
+  );
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
@@ -971,30 +1014,54 @@ export default function DashboardPage() {
         ) : null}
       </section>
 
-      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) — hanya saat ada. */}
+      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) — kartu ikon berwarna. */}
       {quickActions.length ? (
         <section className="space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
             Aksi cepat
           </p>
-          <div className="flex flex-wrap gap-2">
-            {quickActions.map((action) => (
-              <Button
-                key={action.href}
-                asChild
-                variant="outline"
-                className="h-10 rounded-xl px-3.5 text-sm"
-              >
-                <Link href={action.href} prefetch={false}>
-                  <action.icon className="mr-2 h-4 w-4" />
-                  {action.label}
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+            {quickActions.map((action) => {
+              const tileClass =
+                "flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950 dark:hover:bg-white/5";
+              const inner = (
+                <>
+                  <span
+                    className={cn(
+                      "flex h-10 w-10 items-center justify-center rounded-xl",
+                      QUICK_ACTION_TONES[action.tone],
+                    )}
+                  >
+                    <action.icon className="h-5 w-5" />
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {action.label}
+                  </span>
+                </>
+              );
+              return action.href ? (
+                <Link key={action.label} href={action.href} prefetch={false} className={tileClass}>
+                  {inner}
                 </Link>
-              </Button>
-            ))}
+              ) : (
+                <button key={action.label} type="button" onClick={action.onClick} className={tileClass}>
+                  {inner}
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : null}
 
+      {/* Dialog sesi kas (buka/tutup shift & kas masuk/keluar) — dipicu tile "Kas". */}
+      {cash.sessionEnabled ? (
+        <CashSessionDialog
+          open={cash.dialogOpen}
+          onOpenChange={cash.setDialogOpen}
+          session={cash.session}
+          onReload={cash.reload}
+        />
+      ) : null}
 
       {ownerOnly && showOnboarding && onboardingSteps.length ? (
         <DashboardPanel

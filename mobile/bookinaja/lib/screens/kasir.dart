@@ -7,6 +7,7 @@ import '../utils/cdn_image.dart';
 import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/qty_input_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
@@ -22,6 +23,7 @@ import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import 'fnb_menu_screen.dart' show showAddFnbItemSheet;
 import 'kasir_open_orders.dart';
+import 'operations.dart';
 import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
@@ -30,6 +32,20 @@ import '../widgets/adaptive_page.dart';
 /// supaya border & shadow kartu baris pertama tak ke-clip di balik header.
 /// Tablet: header satu baris (lebih pendek). Mobile: dua baris.
 double _kGridTop(BuildContext context) => context.isTablet ? 64 : 108;
+
+/// Buka input jumlah (ketik manual / preset) lalu set kuantitas absolut — biar
+/// tak perlu tap "+" 50–100x. 0 → item dihapus dari keranjang. Fungsi top-level
+/// agar bisa dipakai kartu menu maupun baris keranjang (kelas widget berbeda).
+Future<void> _editCartQty(
+  BuildContext context,
+  PosController ctrl,
+  MenuItem item,
+  int current,
+) async {
+  final qty = await showQtyInput(context, name: item.name, current: current);
+  if (qty == null || !context.mounted) return;
+  ctrl.setQty(item, qty);
+}
 
 class KasirScreen extends StatefulWidget with FullWidthPage {
   const KasirScreen({super.key});
@@ -487,9 +503,18 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   Future<void> _openOpenOrders(BuildContext context) async {
-    await Navigator.of(
-      context,
-    ).push(adaptiveRoute(const KasirOpenOrdersScreen()));
+    // Buka hub "Pesanan" yang SAMA dengan destinasi nav bawah: OperationsScreen
+    // (Aktif/Riwayat + cari + filter lane) saat mode booking, atau
+    // KasirOpenOrdersScreen (Terbuka/Riwayat) saat pos_only. Push lewat
+    // MaterialPageRoute (lebar penuh di tablet) agar tampilannya sama dengan
+    // saat dibuka dari nav, bukan di-cap 820px oleh AdaptivePage.
+    final bookingEnabled = context.read<AuthController>().bookingEnabled;
+    final Widget dest = bookingEnabled
+        ? const OperationsScreen(showBackButton: true)
+        : const KasirOpenOrdersScreen();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => dest),
+    );
   }
 
   /// Tambah item menu baru langsung dari kasir (tanpa keluar layar). Dipakai saat
@@ -850,6 +875,7 @@ class _MenuCard extends StatelessWidget {
                                 qty,
                                 () => ctrl.remove(m),
                                 () => ctrl.add(m),
+                                () => _editCartQty(context, ctrl, m, qty),
                               ),
                       ),
                       // Badge stok (item dilacak atau ber-resep): sisa/menipis/habis.
@@ -936,7 +962,12 @@ class _MenuCard extends StatelessWidget {
   /// Stepper pil [− n +] mengambang saat item sudah di keranjang. Dibungkus
   /// GestureDetector opaque agar ketukan di sela tombol TIDAK tembus ke tap
   /// "tambah" kartu di belakangnya (dulu bikin pencet kurang malah nambah).
-  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) =>
+  Widget _qtyPill(
+    int qty,
+    VoidCallback onRemove,
+    VoidCallback onAdd,
+    VoidCallback onEditQty,
+  ) =>
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {},
@@ -957,12 +988,17 @@ class _MenuCard extends StatelessWidget {
                 qty > 1 ? Icons.remove : Icons.delete_outline_rounded,
                 onRemove,
               ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 30),
-                alignment: Alignment.center,
-                child: Text(
-                  '$qty',
-                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onEditQty,
+                child: Container(
+                  height: 40,
+                  constraints: const BoxConstraints(minWidth: 34),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$qty',
+                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
+                  ),
                 ),
               ),
               _stepBtn(Icons.add, onAdd),
@@ -1150,14 +1186,21 @@ class _CartBody extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     _miniStep(Icons.remove, () => ctrl.remove(l.item)),
-                    SizedBox(
-                      width: 24,
-                      child: Text(
-                        '${l.qty}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: BK.ink,
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _editCartQty(context, ctrl, l.item, l.qty),
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Center(
+                          child: Text(
+                            '${l.qty}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: BK.ink,
+                            ),
+                          ),
                         ),
                       ),
                     ),

@@ -765,6 +765,9 @@ type Tenant struct {
 	// GetByID memakai `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field
 	// tujuan menggagalkan seluruh scan.
 	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
+	// MenuPublic = tampilkan section menu/produk di halaman publik. Terpisah dari
+	// fnb_published (terima self-order) & is_published (tayang seluruh halaman).
+	MenuPublic bool `db:"menu_public" json:"menu_public"`
 
 	// Alur bayar self-order (migration 000088): 'pay_first' (default) | 'pay_later'.
 	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.
@@ -810,6 +813,8 @@ type PublicTenantProfile struct {
 	// FnbPublished = opt-in tayang "Makan di tempat". Jadi gate landing pos_only
 	// (spec landing-menu-section §6): pos_only & !fnb_published → landing diblok.
 	FnbPublished     bool           `db:"fnb_published" json:"fnb_published"`
+	// MenuPublic = gate tampil section menu/produk di landing publik.
+	MenuPublic       bool           `db:"menu_public" json:"menu_public"`
 	BusinessCategory string         `db:"business_category" json:"business_category"`
 	BusinessType     string         `db:"business_type" json:"business_type"`
 	Slogan           string         `db:"slogan" json:"slogan"`

@@ -480,6 +480,11 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// POST /admin/tenant/menu-public {public} → tampil/sembunyikan section
+  /// menu/produk di halaman publik (terpisah dari fnb_published & is_published).
+  Future<void> setMenuPublic(bool public) =>
+      _api.post('/admin/tenant/menu-public', body: {'public': public});
+
   /// GET /admin/tenant/self-order-timing → {self_order_payment_timing}.
   /// Alur bayar self-order: 'pay_first' (bayar dulu) | 'pay_later' (bayar nanti).
   Future<String> getSelfOrderTiming() async {

@@ -53,6 +53,8 @@ export type BuilderProfile = {
   owner_email?: string;
   business_category?: string;
   business_type?: string;
+  /** Gate tampil section menu/produk di halaman publik (default true). */
+  menu_public?: boolean;
   description?: string;
   slogan?: string;
   tagline?: string;

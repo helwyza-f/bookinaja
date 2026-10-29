@@ -1,134 +1,179 @@
-// Hub tunggal "Lainnya" (webapp-ia-redesign F2) — mirror more_hub.dart mobile.
-// SATU halaman berisi semua modul di luar nav harian, dikelompokkan per niat
-// (KELOLA / OPERASIONAL & JUALAN / KEUANGAN / TAMPILAN & HALAMAN / SISTEM &
-// AKUN / BANTUAN). Menggantikan 3 permukaan lama (collapsible "Lainnya" di
-// sidebar + index Settings ber-sidebar + area Growth). Tile gated mode +
-// permission + plan (badge Upgrade).
+// Hub "Lainnya" — mirror 1:1 more_hub.dart mobile: hero Langganan di atas
+// (owner), lalu seksi per niat dengan URUTAN & LABEL persis mobile:
+// KELOLA → OPERASIONAL → PERTUMBUHAN → KEUANGAN → PENGATURAN → BANTUAN.
+// Tiap tile di-gate mode (booking/pos), self-order, permission & plan.
 "use client";
 
 import Link from "next/link";
 import {
   ArrowRight,
+  Clock,
+  Award,
+  BarChart3,
+  Banknote,
+  Boxes,
   BriefcaseBusiness,
+  Clock3,
+  Coins,
+  CreditCard,
   Gift,
   LifeBuoy,
+  LineChart,
+  Megaphone,
+  MessageSquare,
+  Printer,
+  QrCode,
+  Radio,
+  RadioTower,
+  ReceiptText,
+  Share2,
+  SlidersHorizontal,
+  Store,
+  TicketPercent,
+  Users,
+  UsersRound,
+  Utensils,
+  Wallet,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
-  type AdminNavItem,
-  growthNavItems,
-  navItemAllowedForCategory,
-  navLabel,
-  operationalNavItems,
-  settingsNavItems,
-} from "@/components/dashboard/admin-nav-config";
-import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { getAdminRouteGate } from "@/lib/admin-access";
+  useAdminSession,
+  type TrialInfo,
+} from "@/components/dashboard/admin-session-context";
+import { getAdminRouteGate, isOwner } from "@/lib/admin-access";
+import {
+  catalogLabels,
+  selfOrderBoardLabel,
+  selfOrderSpotCap,
+} from "@/lib/category-taxonomy";
+import { cn } from "@/lib/utils";
 
-type HubItem = {
-  label: string;
+type Section =
+  | "manage"
+  | "operational"
+  | "growth"
+  | "finance"
+  | "settings"
+  | "help";
+
+// Batasan mode tile (mirror gating more_hub mobile).
+type ModeReq = "all" | "booking" | "pos";
+
+type TileDef = {
+  section: Section;
   href: string;
-  hint?: string;
+  label: string;
+  hint: string;
   icon: LucideIcon;
-  locked?: boolean;
-  requiredPlanLabel?: string;
-  group: NonNullable<AdminNavItem["group"]> | "help";
+  mode?: ModeReq; // default "all"
+  requiresSelfOrder?: boolean;
 };
 
-type HubBucket = { key: HubItem["group"]; title: string };
-
-// Urutan grup niat (mirror more_hub mobile).
-const HUB_BUCKETS: HubBucket[] = [
+const SECTION_ORDER: { key: Section; title: string }[] = [
   { key: "manage", title: "Kelola" },
-  { key: "sell", title: "Operasional & Jualan" },
+  { key: "operational", title: "Operasional" },
+  { key: "growth", title: "Pertumbuhan" },
   { key: "finance", title: "Keuangan" },
-  { key: "appearance", title: "Tampilan & Halaman" },
-  { key: "system", title: "Sistem & Akun" },
+  { key: "settings", title: "Pengaturan" },
   { key: "help", title: "Bantuan & Dukungan" },
 ];
 
-export default function AdminMoreHubPage() {
-  const { user, appMode, growthVisible, tenantCategory, offersSelfOrder } = useAdminSession();
+// Daftar tile berurutan PERSIS more_hub mobile (label & subjudul mobile).
+// Tile khusus web (Scan Loyalti, Refer & Earn, Page Builder, dll) ditaruh di
+// seksi yang paling pas, setelah tile mobile.
+function buildTiles(catalogTitle: string, selfOrderLabel: string): TileDef[] {
+  return [
+    // ── KELOLA ──
+    { section: "manage", href: "/admin/customers", label: "Customer", hint: "Profil & histori pelanggan", icon: Users },
+    { section: "manage", href: "/admin/resources", label: "Resource", hint: "Unit yang dibooking", icon: Store, mode: "booking" },
+    { section: "manage", href: "/admin/fnb", label: catalogTitle, hint: "Kelola item & stok", icon: Utensils, mode: "pos" },
+    { section: "manage", href: "/admin/inventory", label: "Stok & Inventory", hint: "Lacak stok, terima barang & opname", icon: Boxes, mode: "pos" },
+    { section: "manage", href: "/admin/loyalty/scan", label: "Scan Loyalti", hint: "Tambah stempel / tebus hadiah pelanggan", icon: QrCode },
 
-  // Sumber tile hub = item sekunder operasional (katalog/master data, analitik,
-  // biaya) + seluruh settingsNavItems + growth (bila aktif) + tile ekstra yang
-  // hidup di utility sidebar (profil bisnis, page builder, refer, bantuan).
-  const sources: AdminNavItem[] = [
-    ...operationalNavItems.filter((item) => item.secondary),
-    ...settingsNavItems,
-    ...(growthVisible ? growthNavItems : []),
-    {
-      label: "Profil bisnis",
-      href: "/admin/brand",
-      icon: BriefcaseBusiness,
-      hint: "Identitas, jam, branding, tema, landing",
-      group: "appearance",
-    },
-    {
-      label: "Page Builder",
-      href: "/admin/page-builder",
-      icon: Wand2,
-      hint: "Susun halaman bisnis",
-      group: "appearance",
-    },
-    {
-      label: "Refer & Earn",
-      href: "/admin/referral",
-      icon: Gift,
-      hint: "Ajak teman, dapat bonus",
-      group: "manage",
-    },
+    // ── OPERASIONAL ──
+    { section: "operational", href: "/admin/settings/meja", label: selfOrderLabel, hint: "QR self-order", icon: QrCode, mode: "pos", requiresSelfOrder: true },
+    { section: "operational", href: "/admin/settings/terima-pesanan", label: "Halaman & pesanan online", hint: "Halaman publik, menu, & terima pesanan", icon: RadioTower, mode: "pos" },
+
+    // ── PERTUMBUHAN ──
+    { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent, mode: "booking" },
+    { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan — pilih tipe (stempel dst.)", icon: Award },
+    { section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone },
+    { section: "growth", href: "/admin/settings/pricing-rules", label: "Aturan harga", hint: "Happy hour / peak per jam & hari", icon: Clock3, mode: "booking" },
+    { section: "growth", href: "/admin/settings/bogo-promos", label: "Promo BOGO", hint: "Beli 1 gratis 1 di jam sama", icon: Gift, mode: "booking" },
+    { section: "growth", href: "/admin/referral", label: "Refer & Earn", hint: "Ajak teman, dapat bonus", icon: Share2 },
+
+    // ── KEUANGAN ──
+    { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },
+    { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam & hari sibuk, retensi pelanggan", icon: LineChart },
+    { section: "finance", href: "/admin/expenses", label: "Biaya operasional", hint: "Catat pengeluaran", icon: Banknote },
+    { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: "Metode, gateway, QRIS, DP & pembatalan", icon: Wallet },
+
+    // ── PENGATURAN ── (mobile: profil bisnis, nota, cash drawer, staff, lanjutan)
+    { section: "settings", href: "/admin/brand", label: "Profil bisnis", hint: "Identitas, jam, branding, tema, landing", icon: Store },
+    { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
+    { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
+    { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
+    // Mode Aplikasi, Akun owner & Log aktivitas diciutkan ke "Pengaturan
+    // lanjutan" (mirror advanced_settings_screen mobile).
+    { section: "settings", href: "/admin/settings/lanjutan", label: "Pengaturan lanjutan", hint: "Mode aplikasi, akun owner, log aktivitas", icon: SlidersHorizontal },
+    { section: "settings", href: "/admin/settings/smart-point", label: "Smart Point", hint: "Alat & pairing", icon: Radio },
+    { section: "settings", href: "/admin/page-builder", label: "Page Builder", hint: "Susun halaman bisnis", icon: Wand2 },
+    { section: "settings", href: "/admin/settings/workspaces", label: "Workspaces", hint: "Ganti & tambah", icon: BriefcaseBusiness },
+    { section: "settings", href: "/admin/settings/billing", label: "Billing", hint: "Paket & langganan", icon: CreditCard },
+    { section: "settings", href: "/admin/settings/feedback", label: "Umpan balik", hint: "Masukan produk", icon: MessageSquare },
+    { section: "settings", href: "/admin/settings/discord", label: "Discord", hint: "Komunitas & bantuan", icon: LifeBuoy },
+
+    // ── BANTUAN ──
+    { section: "help", href: "/admin/help", label: "Bantuan & Dukungan", hint: "FAQ, kontak & panduan", icon: LifeBuoy },
   ];
+}
 
-  const items: HubItem[] = sources
-    .filter((item) => !item.modes || item.modes.includes(appMode))
-    .filter((item) => navItemAllowedForCategory(item, offersSelfOrder))
-    .map((item): HubItem | null => {
-      const gate = getAdminRouteGate(item.href, user);
+type ResolvedTile = TileDef & {
+  locked: boolean;
+  requiredPlanLabel?: string;
+};
+
+export default function AdminMoreHubPage() {
+  const { user, appMode, tenantCategory, offersSelfOrder, trialInfo } =
+    useAdminSession();
+
+  const isBooking = appMode === "booking_only" || appMode === "booking_pos";
+  const isPos = appMode === "pos_only" || appMode === "booking_pos";
+  const catalogTitle = catalogLabels(tenantCategory).title;
+  // Label self-order adaptif ke jenis bisnis (mirror more_hub mobile:
+  // "$spotCap / $boardLabel", mis. "Titik / Pesan Mandiri" / "Meja / Pesan di Meja").
+  const selfOrderLabel = `${selfOrderSpotCap(tenantCategory)} / ${selfOrderBoardLabel(tenantCategory)}`;
+
+  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel)
+    .filter((tile) => {
+      if (tile.mode === "booking" && !isBooking) return false;
+      if (tile.mode === "pos" && !isPos) return false;
+      if (tile.requiresSelfOrder && !offersSelfOrder) return false;
+      return true;
+    })
+    .map((tile): ResolvedTile | null => {
+      const gate = getAdminRouteGate(tile.href, user);
       if (!gate.visible) return null;
       return {
-        label: navLabel(item, tenantCategory),
-        href: item.href,
-        hint: item.hint,
-        icon: item.icon,
+        ...tile,
         locked: gate.lockedByPlan,
         requiredPlanLabel: gate.requiredPlanLabel,
-        group: item.group ?? "system",
       };
     })
-    .filter((item): item is HubItem => item !== null);
+    .filter((tile): tile is ResolvedTile => tile !== null);
 
-  // Bantuan tile (standalone, di luar settingsNavItems).
-  const bantuanGate = getAdminRouteGate("/admin/help", user);
-  if (bantuanGate.visible) {
-    items.push({
-      label: "Bantuan & Dukungan",
-      href: "/admin/help",
-      hint: "FAQ, kontak & panduan",
-      icon: LifeBuoy,
-      locked: bantuanGate.lockedByPlan,
-      requiredPlanLabel: bantuanGate.requiredPlanLabel,
-      group: "help",
-    });
-  }
-
-  const buckets = HUB_BUCKETS.map((bucket) => ({
+  const buckets = SECTION_ORDER.map((bucket) => ({
     ...bucket,
-    items: items.filter((item) => item.group === bucket.key),
+    items: resolved.filter((tile) => tile.section === bucket.key),
   })).filter((bucket) => bucket.items.length > 0);
 
+  const owner = isOwner(user);
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-3 pb-16 pt-1 md:px-4">
-      <section>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-          Lainnya
-        </h1>
-        <p className="mt-1.5 text-sm leading-6 text-slate-500 dark:text-slate-400">
-          Semua modul di luar kerja harian — dikelompokkan supaya gampang dicari.
-        </p>
-      </section>
+    <div className="mx-auto max-w-2xl space-y-5 px-3 pb-16 pt-2 md:px-4">
+      {owner ? <SubscriptionHero trial={trialInfo} plan={user?.plan} /> : null}
 
       {buckets.map((bucket) => (
         <section key={bucket.key} className="space-y-2.5">
@@ -157,7 +202,7 @@ export default function AdminMoreHubPage() {
                     ) : null}
                   </div>
                   <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                    {item.hint || "Buka modul ini"}
+                    {item.hint}
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-400" />
@@ -167,5 +212,156 @@ export default function AdminMoreHubPage() {
         </section>
       ))}
     </div>
+  );
+}
+
+// Kartu Langganan — aktif = kartu tenang; grace/non-aktif = hero berwarna
+// (soft amber, friksi oranye, lock merah). Mirror LanggananHero mobile.
+function SubscriptionHero({
+  trial,
+  plan,
+}: {
+  trial?: TrialInfo | null;
+  plan?: string;
+}) {
+  const planKey = (trial?.plan || plan || "free").toString();
+  const planName = planKey.charAt(0).toUpperCase() + planKey.slice(1);
+
+  const grace = Boolean(trial?.graceActive);
+  const phase = trial?.gracePhase ?? 0;
+  const lockDay = trial?.lockDay ?? 15;
+  const graceDays = trial?.graceDays ?? 0;
+  const daysToLock = Math.max(0, lockDay - graceDays);
+  const daysLeft = trial?.daysLeft;
+
+  const tone: "calm" | "soft" | "friction" | "locked" = grace
+    ? phase >= 3
+      ? "locked"
+      : phase === 2
+        ? "friction"
+        : "soft"
+    : "calm";
+
+  const colored = tone !== "calm"; // grace → bg peringatan flat
+  // Trial (belum grace) → hero gradient brand biru, mirror brandHero mobile.
+  const isTrial =
+    !grace &&
+    (String(trial?.status || "").toLowerCase() === "trial" || planKey === "trial");
+  const onDark = colored || isTrial; // teks putih di atas bg gelap/berwarna
+
+  const shell = grace
+    ? {
+        soft: "border-transparent bg-amber-500",
+        friction: "border-transparent bg-orange-500",
+        locked: "border-transparent bg-rose-600",
+      }[tone as "soft" | "friction" | "locked"]
+    : isTrial
+      ? "border-transparent bg-gradient-to-br from-[var(--bookinaja-600)] to-[#12224A]"
+      : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]";
+
+  const headline = grace
+    ? tone === "locked"
+      ? "Langganan tidak aktif"
+      : tone === "friction"
+        ? "Langganan berakhir"
+        : "Masa tenggang langganan"
+    : isTrial
+      ? "Coba Gratis Paket Pro"
+      : `Paket ${planName} aktif`;
+
+  // Baris hitung mundur (bold) — hanya saat trial, mirror countdown mobile.
+  const countdown =
+    isTrial && typeof daysLeft === "number" && daysLeft >= 0 ? `Sisa ${daysLeft} hari` : null;
+
+  const meaning = grace
+    ? tone === "locked"
+      ? "Transaksi, booking, dan order baru dikunci. Upgrade untuk melanjutkan operasi."
+      : `Fitur masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
+    : isTrial
+      ? "Semua fitur Pro terbuka selama masa coba."
+      : typeof daysLeft === "number" && daysLeft >= 0
+        ? `Sisa ${daysLeft} hari. Kelola paket & pembayaran.`
+        : "Kelola paket & pembayaran kapan saja.";
+
+  const cta = grace ? "Upgrade sekarang" : isTrial ? "Pilih paket" : "Kelola langganan";
+  // Label pill: aktif → "Aktif" (hijau); trial → "Trial" (+ jam); grace →
+  // status singkat sesuai fase.
+  const pillLabel = grace
+    ? tone === "locked"
+      ? "Nonaktif"
+      : tone === "friction"
+        ? "Segera dikunci"
+        : "Berakhir"
+    : isTrial
+      ? "Trial"
+      : "Aktif";
+
+  return (
+    <Link
+      href="/admin/billing"
+      className={cn(
+        "block rounded-2xl border p-4 shadow-sm transition active:scale-[0.99]",
+        shell,
+      )}
+    >
+      {/* Eyebrow + pill status — mirror LanggananHero mobile (tanpa crown). */}
+      <div className="flex items-center gap-2">
+        <span
+          className={cn(
+            "text-[11px] font-semibold uppercase tracking-[0.16em]",
+            onDark ? "text-white/80" : "text-slate-400 dark:text-slate-500",
+          )}
+        >
+          Langganan
+        </span>
+        <span
+          className={cn(
+            "ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+            onDark
+              ? "bg-white/20 text-white"
+              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+          )}
+        >
+          {isTrial ? <Clock className="h-3 w-3" /> : null}
+          {pillLabel}
+        </span>
+      </div>
+
+      <div
+        className={cn(
+          "mt-2 text-lg font-bold leading-tight",
+          onDark ? "text-white" : "text-slate-950 dark:text-white",
+        )}
+      >
+        {headline}
+      </div>
+      {countdown ? (
+        <div className="mt-0.5 text-sm font-bold text-white">{countdown}</div>
+      ) : null}
+      <p
+        className={cn(
+          "mt-1 text-sm leading-5",
+          onDark ? "text-white/90" : "text-slate-500 dark:text-slate-400",
+        )}
+      >
+        {meaning}
+      </p>
+
+      {/* CTA: tenang → outline (tanpa panah); trial/grace → tombol putih solid
+          + panah (teks biru saat trial, mirror brandHero mobile). */}
+      <div
+        className={cn(
+          "mt-3 flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-bold",
+          onDark
+            ? isTrial
+              ? "bg-white text-[var(--bookinaja-700)]"
+              : "bg-white text-slate-900"
+            : "border border-slate-200 bg-slate-50 text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white",
+        )}
+      >
+        {cta}
+        {onDark ? <ArrowRight className="h-4 w-4" /> : null}
+      </div>
+    </Link>
   );
 }

@@ -4,10 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../theme.dart';
 import '../models/booking.dart';
+import '../models/admin_resource.dart';
+import '../repositories/resource_admin_repository.dart';
+import '../repositories/catalog_repository.dart';
 import '../state/bookings_controller.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
 import '../ui/mascot.dart';
+import '../ui/toast.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -25,8 +29,33 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // transisi. Slider manual = geser mulus tanpa rebuild, tanpa gesture yang
   // bentrok dgn geser-bulan kalender.
   late final AnimationController _slide =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 300), upperBound: 2);
   int _index = 0;
+  // Okupansi: grid digeser otomatis ke jam sekarang sekali per buka view.
+  final _okScroll = ScrollController();
+  bool _okAutoScrolled = false;
+  // Daftar room di-fetch SEKALI & di-cache. Tanpa ini, future dibuat ulang tiap
+  // rebuild (mis. saat FAB overlay muncul) → FutureBuilder balik ke spinner →
+  // grid berkedip. Daftar room = konfigurasi (jarang berubah); status terisi
+  // tetap reaktif dari ctrl.state.data.
+  Future<(List<ResourceListItem>, ({int openMin, int closeMin}))>? _roomsFuture;
+
+  // Muat room + jam operasional tenant sekali (untuk rentang jam grid).
+  // Repo dibaca sinkron dulu agar tak memakai context lintas async gap.
+  Future<(List<ResourceListItem>, ({int openMin, int closeMin}))> _loadOkData() {
+    final roomsRepo = context.read<ResourceAdminRepository>();
+    final catalog = context.read<CatalogRepository>();
+    return Future(() async {
+      final rooms = await roomsRepo.list();
+      final oh = await catalog.operatingHours();
+      return (rooms, (openMin: oh.openMin, closeMin: oh.closeMin));
+    });
+  }
+  // Okupansi: 0 = Grid (peta room×jam), 1 = Per jam (anchor satu jam, baca tiap
+  // room terisi/kosong). _okHour = jam terpilih di mode Per jam (null = ikut now).
+  // Grid: jam yang di-expand (zoom sub-slot 15 menit). Di-seed sekali ke jam now.
+  final Set<int> _expandedHours = {};
+  bool _okInit = false;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
@@ -43,6 +72,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   @override
   void dispose() {
     _slide.dispose();
+    _okScroll.dispose();
     super.dispose();
   }
 
@@ -76,13 +106,15 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   final w = c.maxWidth;
                   final list = _listView(ctrl);
                   final cal = _calendarView(ctrl);
+                  final okupansi = _okupansiView(ctrl);
                   return AnimatedBuilder(
                     animation: _slide,
                     builder: (context, _) {
-                      final t = _slide.value; // 0 = Kalender, 1 = List
+                      final t = _slide.value; // 0 = Kalender, 1 = Okupansi, 2 = List
                       return Stack(children: [
-                        Positioned(top: 0, bottom: 0, left: -t * w, width: w, child: cal),
-                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: list),
+                        Positioned(top: 0, bottom: 0, left: (0 - t) * w, width: w, child: cal),
+                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: okupansi),
+                        Positioned(top: 0, bottom: 0, left: (2 - t) * w, width: w, child: list),
                       ]);
                     },
                   );
@@ -101,6 +133,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // seirama, bukan crossfade instan.
   static const _segs = [
     (label: 'Kalender', icon: Icons.calendar_month_rounded),
+    (label: 'Okupansi', icon: Icons.grid_view_rounded),
     (label: 'List', icon: Icons.view_list_rounded),
   ];
 
@@ -169,6 +202,496 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: Color.lerp(BK.ink3, BK.ink, on))),
     ]);
   }
+
+  // ── Mode Okupansi — anchor JAM, fokus HARI INI: room × jam, kosong vs penuh ──
+  // Jawab cepat "jam sekarang room mana yang bebas". Dihitung dari booking hari
+  // ini + daftar room (termasuk yang kosong). Tap sel kosong → buat booking di
+  // room itu; sel terisi → buka detail booking.
+  Widget _okupansiView(BookingsController ctrl) {
+    final freeColor = BK.card2; // kosong = abu netral (latar tenang, booking pop)
+    const pastColor = BK.line; // jam lewat = abu sedikit lebih tua
+    // Nada per-status untuk blok booking. Hijau DIPESAN untuk "kosong", jadi
+    // lunas memakai biru (bukan hijau) agar tak bentrok dengan sel kosong.
+    (Color, Color) tone(BookingStatus s) => switch (s) {
+      BookingStatus.dp => (BK.pendSoft, BK.pend),
+      BookingStatus.review => (BK.critSoft, BK.crit),
+      BookingStatus.pending => (BK.accentSoft, BK.accent), // baru/belum bayar = biru
+      _ => (BK.liveSoft, BK.live), // live / paid = hijau (lunas = beres)
+    };
+    _roomsFuture ??= _loadOkData();
+    return FutureBuilder<(List<ResourceListItem>, ({int openMin, int closeMin}))>(
+      future: _roomsFuture,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        }
+        final rooms = snap.data?.$1 ?? const <ResourceListItem>[];
+        final oh = snap.data?.$2 ?? (openMin: 10 * 60, closeMin: 23 * 60);
+        if (rooms.isEmpty) {
+          return Center(child: Text('Belum ada room.', style: BKText.bodyN.copyWith(color: BK.ink3)));
+        }
+        final now = DateTime.now();
+        final today = DateUtils.dateOnly(now);
+        // Booking hari ini yang memakai slot (batal & tidak hadir tak menghalangi).
+        final todays = (ctrl.state.data ?? const <Booking>[]).where((b) {
+          final s = b.startAt;
+          if (s == null || DateUtils.dateOnly(s) != today) return false;
+          return b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow;
+        }).toList();
+
+        int endHour(Booking b) {
+          final sh = b.startAt!.hour;
+          final eh = (b.endAt ?? b.startAt!.add(const Duration(hours: 1))).hour;
+          return eh <= sh ? sh + 1 : eh;
+        }
+
+        // Rentang jam dari setelan Jam Operasional tenant (open/close), lalu
+        // diperluas oleh booking & jam sekarang sebagai pengaman.
+        int minH = oh.openMin ~/ 60;
+        int maxH = (oh.closeMin / 60).ceil();
+        for (final b in todays) {
+          if (b.startAt!.hour < minH) minH = b.startAt!.hour;
+          if (endHour(b) > maxH) maxH = endHour(b);
+        }
+        if (now.hour < minH) minH = now.hour;
+        if (now.hour + 1 > maxH) maxH = now.hour + 1;
+        minH = minH.clamp(0, 23);
+        maxH = maxH.clamp(minH + 1, 24);
+        final hours = [for (var h = minH; h < maxH; h++) h];
+        final nowH = now.hour;
+
+        bool busyAt(String room, int hour) {
+          for (final b in todays) {
+            if (b.resource.trim() != room.trim()) continue;
+            if (hour >= b.startAt!.hour && hour < endHour(b)) return true;
+          }
+          return false;
+        }
+
+        final total = rooms.length;
+        final inRange = nowH >= minH && nowH < maxH;
+        int free = 0, occ = 0;
+        if (inRange) {
+          for (final r in rooms) {
+            busyAt(r.name, nowH) ? occ++ : free++;
+          }
+        }
+        final rate = (inRange && total > 0) ? (occ * 100 / total).round() : 0;
+        String two(int n) => n.toString().padLeft(2, '0');
+
+        // Kelompokkan room per kategori (urutan pertama-muncul). Header hanya
+        // ditampilkan bila ada >1 kategori — tak ada gunanya 1 header tunggal.
+        final cats = <String>[];
+        final byCat = <String, List<ResourceListItem>>{};
+        for (final r in rooms) {
+          final c = r.category.trim().isEmpty ? 'Lainnya' : r.category.trim();
+          byCat.putIfAbsent(c, () {
+            cats.add(c);
+            return <ResourceListItem>[];
+          }).add(r);
+        }
+        final grouped = cats.length > 1;
+
+        const cw = 46.0, cellH = 30.0, rowGap = 8.0, headH = 36.0, groupH = 24.0, lw = 92.0;
+        const subMin = 15; // granularitas sub-slot saat jam di-expand
+        final hourExpandedW = cw * 3.6; // lebar jam yang dibuka (~4 sub-slot)
+
+        // Jam ber-booking (untuk titik penanda) + jam "padat sub-jam" yang layak
+        // auto-expand: ada sesi <1 jam, batas start/end bukan di menit 00, atau
+        // >1 sesi di satu room pada jam itu. Booking ≥1 jam cukup terbaca collapsed.
+        final bookedHours = <int>{};
+        final crowdedHours = <int>{};
+        final roomHourCount = <String, int>{};
+        for (final b in todays) {
+          final s = b.startAt!;
+          final e = b.endAt ?? s.add(const Duration(hours: 1));
+          final sm = s.hour * 60 + s.minute;
+          var em = e.hour * 60 + e.minute;
+          if (em <= sm) em = sm + 60;
+          final dur = em - sm;
+          for (final h in hours) {
+            if (sm < (h + 1) * 60 && em > h * 60) {
+              bookedHours.add(h);
+              final key = '${b.resource.trim()}|$h';
+              roomHourCount[key] = (roomHourCount[key] ?? 0) + 1;
+              if (roomHourCount[key]! >= 2 ||
+                  dur < 60 ||
+                  (s.hour == h && s.minute != 0) ||
+                  (e.hour == h && e.minute != 0)) {
+                crowdedHours.add(h);
+              }
+            }
+          }
+        }
+
+        // Seed sekali: jam sekarang + jam padat sub-jam langsung ter-expand.
+        if (!_okInit) {
+          _okInit = true;
+          if (inRange) _expandedHours.add(nowH);
+          _expandedHours.addAll(crowdedHours);
+        }
+
+        double hw(int h) => _expandedHours.contains(h) ? hourExpandedW : cw;
+        // Offset-x awal tiap jam (prefix-sum; jam yang di-expand lebih lebar).
+        final hourX = <int, double>{};
+        var accX = 0.0;
+        for (final h in hours) {
+          hourX[h] = accX;
+          accX += hw(h);
+        }
+        final hoursW = accX;
+        final nowIdx = hours.indexOf(nowH);
+        // Tinggi badan grid (tanpa header jam) untuk garis "sekarang" & pembatas.
+        var bodyH = 0.0;
+        for (final c in cats) {
+          if (grouped) bodyH += groupH;
+          bodyH += byCat[c]!.length * (cellH + rowGap);
+        }
+        // x pada waktu tertentu (presisi menit) di penggaris jam, hormati expand.
+        double xAt(DateTime t) {
+          final m = t.hour * 60 + t.minute;
+          if (m <= minH * 60) return 0;
+          if (m >= maxH * 60) return hoursW;
+          return (hourX[t.hour] ?? 0) + (t.minute / 60.0) * hw(t.hour);
+        }
+        if (nowIdx >= 0 && !_okAutoScrolled) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_okAutoScrolled || !_okScroll.hasClients) return;
+            _okAutoScrolled = true;
+            final target = (hourX[nowH] ?? 0) - cw * 2;
+            _okScroll.jumpTo(target.clamp(0.0, _okScroll.position.maxScrollExtent));
+          });
+        }
+
+        List<Booking> bookingsFor(ResourceListItem r) => todays
+            .where((b) => b.resource.trim() == r.name.trim() && b.startAt != null)
+            .toList();
+
+
+        // Satu baris grid (sisi kanan, bisa di-scroll): latar sel per-jam +
+        // blok booking yang membentang startAt→endAt, diwarnai per status.
+        Widget gridRow(ResourceListItem r) {
+          final cells = <Widget>[
+            for (final h in hours)
+              Positioned(
+                left: hourX[h]! + 3,
+                top: 0,
+                width: hw(h) - 6,
+                height: cellH,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _okTap(r, h, false, todays),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: h < nowH ? pastColor : freeColor,
+                      borderRadius: BorderRadius.circular(BK.r6),
+                    ),
+                  ),
+                ),
+              ),
+          ];
+          final blocks = <Widget>[];
+          for (final b in bookingsFor(r)) {
+            // Posisi & lebar per MENIT (bukan per jam) → sesi sub-jam akurat,
+            // beberapa sesi dalam satu jam tersusun berdampingan, tak menumpuk.
+            final left = xAt(b.startAt!);
+            final right = xAt(b.endAt ?? b.startAt!.add(const Duration(hours: 1)));
+            final span = right - left;
+            if (span < 3) continue;
+            final (cbg, cfg) = tone(b.status);
+            final w = (span - 4).clamp(16.0, double.infinity);
+            blocks.add(Positioned(
+              left: left + 2,
+              top: 0,
+              width: w,
+              height: cellH,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => DetailScope.open(context, BookingDetailScreen(booking: b)),
+                child: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: cbg,
+                    borderRadius: BorderRadius.circular(BK.r6),
+                    border: Border(left: BorderSide(color: cfg, width: 2.5)),
+                  ),
+                  child: w > 42
+                      ? Text(b.customer,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.micro.copyWith(color: cfg, fontWeight: FontWeight.w800))
+                      : null,
+                ),
+              ),
+            ));
+          }
+          return SizedBox(
+            width: hoursW,
+            height: cellH + rowGap,
+            child: Stack(children: [...cells, ...blocks]),
+          );
+        }
+
+        // Header jam yang bisa di-tap untuk expand/collapse (zoom sub-slot).
+        Widget hourHead(int h) {
+          final exp = _expandedHours.contains(h);
+          final isNow = h == nowH;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => exp ? _expandedHours.remove(h) : _expandedHours.add(h)),
+            child: SizedBox(
+              width: hw(h),
+              height: headH,
+              child: exp
+                  ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      // Badge jam jadi penanda kuat kolom yang sedang dibuka.
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
+                        child: Text('${two(h)}:00', style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 3),
+                      // Tiap label menit di tengah sub-slot-nya → lurus dgn pembatas.
+                      SizedBox(
+                        height: 12,
+                        child: Row(children: [
+                          for (var k = 0; k < 60 ~/ subMin; k++)
+                            Expanded(
+                              child: Center(
+                                child: Text(two(k * subMin),
+                                    style: BKText.micro.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ])
+                  : Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(two(h),
+                            style: BKText.smallN.copyWith(
+                                color: isNow ? BK.accent : BK.ink3,
+                                fontWeight: isNow ? FontWeight.w800 : FontWeight.w400)),
+                        const SizedBox(height: 3),
+                        // Titik: jam ini punya booking (petunjuk untuk di-expand).
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: bookedHours.contains(h) ? BK.accent : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ]),
+                    ),
+            ),
+          );
+        }
+
+        // Kolom kiri (dibekukan) & badan grid (scroll) iterasi grup+room dalam
+        // urutan & tinggi yang sama supaya baris sejajar.
+        final labelChildren = <Widget>[SizedBox(height: headH)];
+        final gridChildren = <Widget>[
+          SizedBox(
+            height: headH,
+            child: Row(children: [for (final h in hours) hourHead(h)]),
+          ),
+        ];
+        for (final c in cats) {
+          if (grouped) {
+            labelChildren.add(SizedBox(
+              height: groupH,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Text(c.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.micro.copyWith(color: BK.ink3, letterSpacing: 0.4)),
+              ),
+            ));
+            gridChildren.add(const SizedBox(height: groupH));
+          }
+          for (final r in byCat[c]!) {
+            labelChildren.add(SizedBox(
+              height: cellH + rowGap,
+              // Tap nama room → lompat ke tab List, difilter room ini + hari ini.
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  ctrl.focusResourceToday(r.name);
+                  _goTab(2);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  // Nama room bergaya link (aksen) → petunjuk bisa di-tap, tanpa panah.
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(r.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.hint.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ));
+            gridChildren.add(gridRow(r));
+          }
+        }
+
+        // Ringkasan kartu: ikut jam sekarang.
+        final valid = inRange;
+        final tFree = free, tOcc = occ, tRate = rate;
+        final tSuffix = inRange ? ' sekarang' : '';
+
+        final gridCard = BKCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              _legend(freeColor, 'Kosong'),
+              _legend(BK.liveSoft, 'Lunas'),
+              _legend(BK.pendSoft, 'DP'),
+              _legend(BK.critSoft, 'Verifikasi'),
+              _legend(BK.accentSoft, 'Pending'),
+              if (inRange)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 3, height: 12, decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(2))),
+                  const SizedBox(width: 5),
+                  Text('Sekarang', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                ]),
+            ]),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: lw,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: labelChildren),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _okScroll,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: hoursW,
+                    child: Stack(children: [
+                      // Band latar untuk jam yang di-expand → terbaca sebagai satu grup.
+                      for (final h in hours)
+                        if (_expandedHours.contains(h))
+                          Positioned(
+                            left: hourX[h]!,
+                            top: 0,
+                            width: hw(h),
+                            height: headH + bodyH,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: BK.accent.withValues(alpha: 0.045),
+                                borderRadius: BorderRadius.circular(BK.r10),
+                                border: Border.all(color: BK.accent.withValues(alpha: 0.12)),
+                              ),
+                            ),
+                          ),
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: gridChildren),
+                      // Pembatas sub-slot (per 15 mnt) untuk tiap jam yang di-expand.
+                      for (final h in hours)
+                        if (_expandedHours.contains(h))
+                          for (var k = 1; k < 60 ~/ subMin; k++)
+                            Positioned(
+                              left: hourX[h]! + (k * subMin / 60.0) * hw(h),
+                              top: headH,
+                              height: bodyH,
+                              child: Container(width: 1, color: BK.line),
+                            ),
+                      if (inRange)
+                        Positioned(
+                          left: xAt(now) - 1,
+                          top: headH - 2,
+                          height: bodyH + 2,
+                          child: Container(width: 2, color: BK.accent.withValues(alpha: 0.65)),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
+          ]),
+        );
+
+        return RefreshIndicator(
+          color: BK.accent,
+          onRefresh: () async {
+            // Muat ulang room + jam operasional + booking tanpa kedip:
+            // tukar future setelah selesai.
+            final f = _loadOkData();
+            await Future.wait([f, ctrl.load()]);
+            if (!mounted) return;
+            setState(() {
+              _roomsFuture = f;
+              _okInit = false;
+              _okAutoScrolled = false;
+              _expandedHours.clear();
+            });
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Ruang bawah ekstra agar baris terakhir tak ketutup floating nav.
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 104),
+            children: [
+              Row(children: [
+                Expanded(child: _okCard('Kosong$tSuffix', valid ? '$tFree' : '–', BK.liveSoft, BK.live)),
+                const SizedBox(width: 12),
+                Expanded(child: _okCard('Terisi', valid ? '$tOcc' : '–', BK.card2, BK.ink)),
+                const SizedBox(width: 12),
+                Expanded(child: _okCard('Okupansi', valid ? '$tRate%' : '–', BK.accentSoft, BK.accent)),
+              ]),
+              const SizedBox(height: 14),
+              gridCard,
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _okTap(ResourceListItem room, int hour, bool busy, List<Booking> todays) {
+    if (busy) {
+      for (final b in todays) {
+        if (b.resource.trim() != room.name.trim() || b.startAt == null) continue;
+        final sh = b.startAt!.hour;
+        final eh = (b.endAt ?? b.startAt!.add(const Duration(hours: 1))).hour;
+        final end = eh <= sh ? sh + 1 : eh;
+        if (hour >= sh && hour < end) {
+          DetailScope.open(context, BookingDetailScreen(booking: b));
+          return;
+        }
+      }
+    } else {
+      if (hour < DateTime.now().hour) {
+        BkToast.info(context, 'Jam ${hour.toString().padLeft(2, '0')}:00 sudah lewat');
+        return;
+      }
+      Navigator.of(context).push(adaptiveRoute(CreateBookingScreen(
+        initialResourceId: room.id,
+        initialStartMin: hour * 60,
+      )));
+    }
+  }
+
+  Widget _okCard(String label, String value, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BKText.captionN.copyWith(color: fg == BK.ink ? BK.ink3 : fg, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
+          Text(value, style: BKText.title.copyWith(color: fg, fontSize: 22)),
+        ]),
+      );
+
+  Widget _legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 11, height: 11, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 5),
+        Text(label, style: BKText.smallN.copyWith(color: BK.ink3)),
+      ]);
 
   // ── Mode List — berorientasi RESOURCE (waktu + resource; status = pill info) ──
   Widget _listView(BookingsController ctrl) {
