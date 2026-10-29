@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Flame, Heart, MapPin } from "lucide-react";
+import { Flame, Heart, LayoutGrid, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/lib/favorites";
@@ -11,6 +11,7 @@ import {
   type DiscoveryTenant,
   discoveryTypeLabel,
   getDiscoveryItemImage,
+  getDiscoveryItemTags,
   getDiscoveryFallbackCover,
   isNextOptimizableImage,
   tenantLocationLabel,
@@ -21,6 +22,13 @@ import {
 // body (nama → kategori · buka/tutup → lokasi → "mulai Rp…" → chip kapabilitas).
 
 const rupiah = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+
+// "23:00" → "23.00" (format jam gaya Indonesia). null bila tak lengkap.
+function formatClock(value?: string): string | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec((value ?? "").trim());
+  if (!m) return null;
+  return `${m[1].padStart(2, "0")}.${m[2]}`;
+}
 
 function parseMinutes(value?: string): number | null {
   if (!value) return null;
@@ -108,13 +116,27 @@ export function DiscoveryTenantCard({
   const category = tenant.business_category || tenant.business_type || "";
   const price = tenant.starting_price && tenant.starting_price > 0 ? tenant.starting_price : 0;
 
+  // #3 Tag pembeda: pakai discovery_tags/feed_tags tenant (maks 3) bila ada —
+  // menggantikan chip kapabilitas generik yang bikin semua kartu terlihat sama.
+  const diffTags = getDiscoveryItemTags(tenant).filter((t) => t && t.trim()).slice(0, 3);
+  // #1 Social proof jujur (bukan rating palsu — sistem ulasan belum ada):
+  // jumlah unit yang bisa di-booking → sinyal skala/ketersediaan.
+  const unitCount = tenant.offers_booking && tenant.resource_count && tenant.resource_count > 0
+    ? tenant.resource_count
+    : 0;
+
   const subParts: { text: string; className?: string }[] = [];
   if (category) subParts.push({ text: categoryShortLabel(category) });
   if (open !== null) {
+    // #2 Status buka menonjol + jam tutup/buka → "buka sekarang" jadi actionable.
+    const close = formatClock(tenant.close_time);
+    const openAt = formatClock(tenant.open_time);
     subParts.push({
       text: open ? "Buka" : "Tutup",
       className: open ? "font-semibold text-emerald-600" : "font-semibold text-slate-400",
     });
+    if (open && close) subParts.push({ text: `tutup ${close}` });
+    else if (!open && openAt) subParts.push({ text: `buka ${openAt}` });
   }
 
   return (
@@ -203,12 +225,28 @@ export function DiscoveryTenantCard({
             <span className="truncate">{location}</span>
           </p>
         ) : null}
-        {price > 0 ? (
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            mulai <span className="font-bold text-slate-900 dark:text-white">Rp{rupiah(price)}</span>
-          </p>
-        ) : null}
-        {(tenant.offers_booking || tenant.offers_dinein || tenant.offers_catalog) ? (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {price > 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              mulai <span className="font-bold text-slate-900 dark:text-white">Rp{rupiah(price)}</span>
+            </p>
+          ) : <span />}
+          {/* #1 Social proof jujur: jumlah unit yang bisa di-booking. */}
+          {unitCount > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <LayoutGrid className="h-3.5 w-3.5 text-slate-400" />
+              {unitCount} unit
+            </span>
+          ) : null}
+        </div>
+        {diffTags.length > 0 ? (
+          // #3 Tag pembeda tenant (keunggulan nyata) — fallback ke kapabilitas.
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {diffTags.map((tag) => (
+              <CapabilityChip key={tag} label={tag} tone="blue" />
+            ))}
+          </div>
+        ) : (tenant.offers_booking || tenant.offers_dinein || tenant.offers_catalog) ? (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {tenant.offers_booking ? <CapabilityChip label="Booking" tone="blue" /> : null}
             {tenant.offers_dinein ? (
