@@ -41,7 +41,14 @@ echo ">> LIVE saat ini: $CURRENT (be:$CUR_BE_PORT) -> deploy ke slot: $NEW (be:$
 
 # --- 2. Build + start slot nganggur (slot lama tetap melayani) -----------------
 echo ">> Build image slot $NEW ..."
-$DC --profile "$NEW" build
+if ! $DC --profile "$NEW" build; then
+  echo "!! Build pertama gagal. Bersihkan cache BuildKit yang rusak lalu coba sekali lagi tanpa cache ..."
+  # BuildKit sesekali meninggalkan metadata snapshot tanpa layer aktif
+  # ("failed to stat active key ... snapshot ... does not exist"). Cache build
+  # aman dibuang karena image/container yang sedang LIVE tidak ikut terhapus.
+  sudo docker builder prune -af || true
+  $DC --profile "$NEW" build --no-cache
+fi
 
 echo ">> Start container slot $NEW ..."
 $DC --profile "$NEW" up -d --no-deps --force-recreate "backend_$NEW" "frontend_$NEW"
