@@ -378,6 +378,34 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Set kuantitas absolut (dipakai input ketik manual, mis. 50/100 tanpa
+  /// menekan "+" berkali-kali). qty <= 0 menghapus baris.
+  void setQty(MenuItem item, int qty) {
+    final current = _cart[item.id];
+    if (qty <= 0) {
+      if (current == null) return;
+      BkHaptic.selection();
+      _discardPendingOrder();
+      _cart.remove(item.id);
+      _schedulePricePreview();
+      notifyListeners();
+      return;
+    }
+    if (current != null && current.qty == qty) return;
+    BkHaptic.selection();
+    _discardPendingOrder();
+    _cart.update(
+      item.id,
+      (l) {
+        l.qty = qty;
+        return l;
+      },
+      ifAbsent: () => CartLine(item, qty),
+    );
+    _schedulePricePreview();
+    notifyListeners();
+  }
+
   void clearCart() {
     _priceVersion++;
     _cart.clear();
