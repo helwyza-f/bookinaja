@@ -10,6 +10,7 @@ import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
+import 'receipt_share.dart';
 import 'success_screen.dart';
 import 'toast.dart';
 
@@ -113,6 +114,29 @@ Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) as
   }
 }
 
+/// Bagikan nota kasir via WhatsApp (pilih kontak sendiri; teks/gambar). Tanpa
+/// printer — murni client-side share sheet.
+Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
+  final auth = context.read<AuthController>();
+  final tenantName = auth.workspace?.name ?? '';
+  final cashier = auth.account?.name ?? '';
+  final s = await loadReceiptSettings(context);
+  if (!context.mounted) return;
+  final text = posReceiptText(s, r, tenantName: tenantName, cashierName: cashier);
+  await shareReceiptViaWa(context, text: text, subject: 'Nota ${r.orderNumber}');
+}
+
+/// Bagikan nota booking via WhatsApp (pilih kontak sendiri; teks/gambar).
+Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async {
+  final auth = context.read<AuthController>();
+  final tenantName = auth.workspace?.name ?? '';
+  final cashier = auth.account?.name ?? '';
+  final s = await loadReceiptSettings(context);
+  if (!context.mounted) return;
+  final text = bookingReceiptText(s, d, tenantName: tenantName, cashierName: cashier);
+  await shareReceiptViaWa(context, text: text, subject: 'Nota booking');
+}
+
 /// "Momen menang" pembayaran lunas kasir + opsi cetak nota (auto saat muncul,
 /// manual lewat tombol). [onDone] dipanggil saat layar ditutup.
 void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}) {
@@ -145,6 +169,8 @@ void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}
       const BkSuccessAction('Selesai'),
       BkSuccessAction('Cetak nota',
           filled: false, icon: Icons.print_outlined, onTap: () => printReceiptManual(context, r)),
+      BkSuccessAction('Kirim via WA',
+          filled: false, icon: Icons.chat_rounded, onTap: () => sharePosReceiptWa(context, r)),
     ],
   ).whenComplete(() => onDone?.call());
 }

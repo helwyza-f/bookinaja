@@ -197,6 +197,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 icon: const Icon(Icons.print_outlined, size: 18),
                 label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
               ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.live,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+                onPressed: _acting ? null : () => _shareWa(order),
+                icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
+                label: Text('Kirim via WA', style: BKText.titleSm.copyWith(color: Colors.white)),
+              ),
             ],
           ),
         ),
@@ -702,6 +716,18 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       createdAt: order.createdAt,
     );
     await printReceiptManual(context, r);
+  }
+
+  /// Bagikan nota transaksi via WhatsApp (pilih kontak sendiri; teks/gambar).
+  Future<void> _shareWa(PosOrder order) async {
+    final r = PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      items: order.items,
+      paymentMethod: order.paymentMethodDisplay,
+      createdAt: order.createdAt,
+    );
+    await sharePosReceiptWa(context, r);
   }
 
   Future<void> _closeBon(PosOrder order) async {

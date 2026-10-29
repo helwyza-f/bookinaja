@@ -260,6 +260,20 @@ class _DetailView extends StatelessWidget {
       icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
       label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
     );
+    // Bagikan nota ke kontak APA SAJA (pilih sendiri di share sheet; teks/gambar)
+    // — beda dari "Kirim WhatsApp" yg auto ke nomor customer terdaftar via server.
+    final shareBtn = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BK.accent,
+        backgroundColor: BK.card,
+        side: const BorderSide(color: BK.line, width: 1.3),
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+      ),
+      onPressed: c.acting ? null : () => shareBookingReceiptWa(context, d),
+      child: const Icon(Icons.ios_share_rounded, size: 20),
+    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -269,15 +283,15 @@ class _DetailView extends StatelessWidget {
           children: [
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: canSend
-                  ? Row(children: [
-                      Expanded(child: printBtn),
-                      const SizedBox(width: 10),
-                      Expanded(child: waBtn),
-                    ])
-                  // Satu tombol: ukur selebar konten & taruh di tengah (bukan
-                  // full-width yang tampak melebar/tak rata di portrait).
-                  : printBtn,
+              child: Row(children: [
+                shareBtn,
+                const SizedBox(width: 10),
+                Expanded(child: printBtn),
+                if (canSend) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: waBtn),
+                ],
+              ]),
             ),
           ],
         ),
