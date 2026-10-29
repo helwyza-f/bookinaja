@@ -81,48 +81,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _slide(_OnboardingSlide s) {
     return Column(
       children: [
-        // Hero: panel gradient penuh-lebar dengan glow + ilustrasi melayang.
+        // Hero: panel tonal lembut (bukan biru pekat + glow) → kalem, maskot
+        // terkurung dengan ruang napas, bukan penuh-lebar yang ramai.
         Expanded(
           child: Stack(
             children: [
               Positioned.fill(
                 child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: BK.accentGradient,
-                    ),
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(40)),
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  decoration: BoxDecoration(
+                    color: BK.accentSoft,
+                    borderRadius: BorderRadius.circular(28),
                   ),
                 ),
               ),
-              // Glow lembut di belakang mascot.
-              Positioned.fill(
-                child: Center(
-                  child: Container(
-                    width: 300,
-                    height: 300,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
-                  ),
-                ),
-              ),
-              // Lewati — pojok kanan atas di atas hero.
+              // Lewati — pojok kanan atas, pil halus (tak shouty).
               Positioned(
-                top: 6,
-                right: 8,
+                top: 14,
+                right: 24,
                 child: TextButton(
                   onPressed: widget.onDone,
-                  style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.92)),
-                  child: const Text('Lewati', style: TextStyle(fontWeight: FontWeight.w800)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: BK.ink3,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Lewati', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                 ),
               ),
+              // Maskot terkurung (maks ~78% lebar, ruang napas atas-bawah).
               Positioned.fill(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 40, 24, 16),
+                  padding: const EdgeInsets.fromLTRB(44, 56, 44, 40),
                   child: Center(
                     child: Image.asset(s.asset, fit: BoxFit.contain),
                   ),
@@ -131,21 +122,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-        // Teks.
+        // Teks — tipografi lebih halus (bobot 800, bukan 900 "berteriak").
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
+          padding: const EdgeInsets.fromLTRB(32, 28, 32, 0),
           child: Column(
             children: [
               Text(
                 s.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: BK.ink, height: 1.18, letterSpacing: -0.4),
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: BK.ink, height: 1.22, letterSpacing: -0.3),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 s.body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14.5, color: BK.ink2, height: 1.5),
+                style: const TextStyle(fontSize: 14, color: BK.ink3, height: 1.55),
               ),
             ],
           ),
