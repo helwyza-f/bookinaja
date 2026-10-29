@@ -179,37 +179,46 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          // Dua tombol Expanded berbagi lebar rata + label satu baris (ellipsis)
+          // & padding dalam kecil → tak meluber di HP sempit (dulu Row(center)
+          // dgn lebar intrinsik + padding 28/22 overflow ~9px). Tablet di-cap
+          // 720 oleh _tabletBottomCenter di pemanggil.
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Tombol tunggal: ukur selebar konten & taruh di tengah (bukan
-              // full-width yg bikin label tampak mepet kanan di portrait).
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BK.accent,
-                  backgroundColor: BK.card,
-                  side: const BorderSide(color: BK.accent, width: 1.3),
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    backgroundColor: BK.card,
+                    side: const BorderSide(color: BK.accent, width: 1.3),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                  ),
+                  onPressed: _acting ? null : () => _reprint(order),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: Text('Cetak nota',
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+                      style: BKText.titleSm.copyWith(color: BK.accent)),
                 ),
-                onPressed: _acting ? null : () => _reprint(order),
-                icon: const Icon(Icons.print_outlined, size: 18),
-                label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
               ),
               const SizedBox(width: 10),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.live,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.live,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                  ),
+                  onPressed: _acting ? null : () => _shareWa(order),
+                  icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
+                  label: Text('Kirim WA',
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
+                      style: BKText.titleSm.copyWith(color: Colors.white)),
                 ),
-                onPressed: _acting ? null : () => _shareWa(order),
-                icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
-                label: Text('Kirim via WA', style: BKText.titleSm.copyWith(color: Colors.white)),
               ),
             ],
           ),
