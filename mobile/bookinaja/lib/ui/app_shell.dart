@@ -18,7 +18,6 @@ import '../screens/operations.dart';
 import '../screens/more_hub.dart';
 import '../screens/create_booking.dart';
 import '../screens/kasir.dart';
-import '../screens/kasir_open_orders.dart';
 import '../screens/reports_screen.dart';
 
 /// Jembatan navigasi shell untuk kode di luar pohon shell (mis. bottom sheet
@@ -181,14 +180,16 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           label: auth.hasPosActivity ? 'Pesanan' : 'Operasi',
           body: () => const OperationsScreen(),
         ),
-      // Mode POS-only: satu hub "Pesanan" (bon Terbuka + Riwayat) sebagai daftar
-      // transaksi tunggal — menggantikan papan aksi "Kasir" + daftar "Order".
+      // Mode POS-only: hub "Pesanan" pakai OperationsScreen yang sama dengan
+      // booking_pos — permukaan konsisten, panel lengkap (cari + scan + chip
+      // filter lane). OperationsScreen adaptif: di pos_only lane Live/Siap
+      // disembunyikan, hanya Prioritas & Transaksi yang tampil.
       if (!auth.bookingEnabled && showOps)
         _Dest(
           icon: Icons.receipt_long_outlined,
           activeIcon: Icons.receipt_long,
           label: 'Pesanan',
-          body: () => const KasirOpenOrdersScreen(),
+          body: () => const OperationsScreen(),
         ),
       // Mode POS-only: Laporan dinaikkan jadi destinasi (bukan aksi cepat) —
       // sekaligus menyeimbangkan nav jadi 2+2 mengapit tombol tengah. Selalu

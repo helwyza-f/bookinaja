@@ -32,7 +32,7 @@ import 'bookings.dart' show bookingPayBadge;
 import 'paywall_screen.dart';
 import 'create_booking.dart';
 import 'kasir.dart';
-import 'kasir_open_orders.dart';
+import 'operations.dart';
 import 'kasir_order_detail.dart';
 import 'reports_screen.dart';
 import 'expenses_screen.dart';
@@ -163,7 +163,7 @@ class DashboardScreen extends StatelessWidget {
             if (dash.posActionOrders.length > 3) ...[
               const Divider(height: 1, color: BK.line),
               InkWell(
-                onTap: () => _go(context, const KasirOpenOrdersScreen()),
+                onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
