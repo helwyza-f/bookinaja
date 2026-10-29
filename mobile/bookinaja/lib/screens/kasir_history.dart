@@ -47,7 +47,11 @@ class KasirHistoryScreen extends StatelessWidget {
 /// Daftar riwayat transaksi kasir (tanpa Scaffold) — bisa disematkan sebagai tab
 /// atau di dalam layar lain.
 class KasirHistoryList extends StatefulWidget {
-  const KasirHistoryList({super.key});
+  /// Padding kiri/kanan isi daftar. Default 16 untuk pemakaian berdiri sendiri
+  /// (KasirHistoryScreen). Saat di-embed dalam OperationsScreen yang sudah
+  /// memberi padding 16, lewati 0 agar tak dobel (kartu jadi terlalu menjorok).
+  final double horizontalPadding;
+  const KasirHistoryList({super.key, this.horizontalPadding = 16});
 
   @override
   State<KasirHistoryList> createState() => _KasirHistoryListState();
@@ -154,7 +158,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 14, widget.horizontalPadding, 0),
               child: Column(
                 children: [
                   _filterChips(all),
@@ -176,7 +180,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                   : RefreshIndicator(
                       onRefresh: () => c.loadHistory(silent: true),
                       child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                        padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
                         itemCount: orders.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (_, i) => _row(context, orders[i]),

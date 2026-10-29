@@ -104,7 +104,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                   child: (_showSales && _section == 1)
                       // Riwayat: transaksi kasir final (reuse daftar yg sama
                       // dengan tab Riwayat di hub Pesanan pos_only).
-                      ? const KasirHistoryList()
+                      ? const KasirHistoryList(horizontalPadding: 0)
                       : Column(
                           children: [
                             // Baris atas: pencarian + scan pesanan dalam satu row
@@ -608,6 +608,22 @@ class _PosActionCard extends StatelessWidget {
     // strip tepi kiri + overline + avatar berwarna sesuai tipe.
     final typeColor = isSales ? const Color(0xFF6366F1) : BK.accent; // design-ok: aksen varian one-off
     final typeLabel = isSales ? 'ORDER KASIR' : 'BOOKING';
+    // Judul kartu — identitas yang mudah diingat & bisa dicari. Nama customer
+    // bila ada; walk-in kasir pakai kode bon pendek (segmen akhir orderNumber,
+    // yang juga tercetak di struk) alih-alih "Walk-in" generik yang bikin semua
+    // bon terlihat sama.
+    final tail = item.orderNumber.contains('-')
+        ? item.orderNumber.split('-').last
+        : item.orderNumber;
+    final titleText = item.customerName.trim().isNotEmpty
+        ? item.customerName.trim()
+        : (isSales
+            ? (tail.isNotEmpty ? 'Bon #$tail' : 'Walk-in')
+            : 'Customer');
+    // Jam bon (jangkar "barusan/tadi") untuk order kasir walk-in yang tak punya
+    // meja/jadwal sebagai pembeda.
+    final c = item.createdAt;
+    final clock = c == null ? '' : '${c.hour.toString().padLeft(2, '0')}:${c.minute.toString().padLeft(2, '0')}';
 
     return InkWell(
       onTap: onTap,
@@ -656,9 +672,7 @@ class _PosActionCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        item.customerName.isNotEmpty
-                            ? item.customerName
-                            : (isSales ? 'Walk-in' : 'Customer'),
+                        titleText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
@@ -679,7 +693,7 @@ class _PosActionCard extends StatelessWidget {
                                         : 'Pesan di Meja')
                                     : item.isTakeaway
                                         ? 'App · Bawa pulang'
-                                        : 'Kasir')
+                                        : (clock.isEmpty ? 'Kasir' : 'Kasir · $clock'))
                                 : unit,
                             style: TextStyle(
                               fontSize: 12,

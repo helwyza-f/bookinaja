@@ -504,13 +504,11 @@ class _KasirScreenState extends State<KasirScreen> {
   Future<void> _openOpenOrders(BuildContext context) async {
     // Buka hub "Pesanan" yang SAMA dengan destinasi nav bawah: OperationsScreen
     // (Aktif/Riwayat + cari + filter lane) untuk semua mode — OperationsScreen
-    // adaptif ke pos_only. Push lewat MaterialPageRoute (lebar penuh di tablet)
-    // agar tampilannya sama dengan saat dibuka dari nav, bukan di-cap 820px oleh
-    // AdaptivePage.
+    // adaptif ke pos_only. Pakai adaptiveRoute (di-cap kContentMaxWidth &
+    // ditengahkan) agar lebarnya PERSIS sama dengan saat dibuka dari nav bawah
+    // (shell juga meng-cap konten ke kContentMaxWidth), bukan full-width.
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const OperationsScreen(showBackButton: true),
-      ),
+      adaptiveRoute(const OperationsScreen(showBackButton: true)),
     );
   }
 

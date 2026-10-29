@@ -83,20 +83,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Tanpa judul appbar — toggle List/Kalender langsung di paling atas,
-          // tombol Baru menempel di row yang sama.
+          // Tanpa judul appbar & tanpa CTA "Baru" di sini — toggle
+          // Kalender/Okupansi/List mengisi penuh lebar (3 segmen tak lagi
+          // berdesakan). Buat booking baru lewat tombol "+" tengah di floating
+          // nav, konsisten dengan web.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Row(children: [
-              Expanded(child: _viewToggle()),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-                onPressed: () => Navigator.of(context).push(adaptiveRoute(const CreateBookingScreen())),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Baru'),
-              ),
-            ]),
+            child: _viewToggle(),
           ),
           const SizedBox(height: 8),
           Expanded(
