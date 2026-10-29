@@ -11,6 +11,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/qty_input_sheet.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
@@ -1575,6 +1576,23 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         }
       });
 
+  // Set kuantitas absolut dari dialog input qty (0 = hapus pilihan).
+  void _setQty(MenuItem m, int qty) => setState(() {
+        if (qty <= 0) {
+          _picked.remove(m.id);
+          return;
+        }
+        _picked.update(m.id, (l) {
+          l.qty = qty;
+          return l;
+        }, ifAbsent: () => CartLine(m, qty));
+      });
+
+  Future<void> _editQty(MenuItem m, int current) async {
+    final qty = await showQtyInput(context, name: m.name, current: current);
+    if (qty != null && mounted) _setQty(m, qty);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<PosController>();
@@ -1705,9 +1723,13 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         else
           Row(children: [
             _qtyBtn(Icons.remove, () => _dec(m)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _editQty(m, qty),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+              ),
             ),
             _qtyBtn(Icons.add, () => _inc(m)),
           ]),
