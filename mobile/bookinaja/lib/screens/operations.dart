@@ -19,7 +19,11 @@ import '../ui/mascot.dart';
 /// ditindak. Beranchor per-transaksi: dua booking berbeda pada resource yang
 /// sama muncul sebagai dua kartu terpisah.
 class OperationsScreen extends StatefulWidget {
-  const OperationsScreen({super.key});
+  /// [showBackButton] true saat layar ini DI-PUSH (mis. dari ikon "Pesanan" di
+  /// Kasir) — tampilkan AppBar + panah kembali. Sebagai destinasi tab di
+  /// app_shell biarkan false (chrome disediakan shell, tanpa back).
+  const OperationsScreen({super.key, this.showBackButton = false});
+  final bool showBackButton;
   @override
   State<OperationsScreen> createState() => _OperationsScreenState();
 }
@@ -63,6 +67,15 @@ class _OperationsScreenState extends State<OperationsScreen> {
 
     return Scaffold(
       backgroundColor: BK.bg,
+      appBar: widget.showBackButton
+          ? AppBar(
+              backgroundColor: BK.bg,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              title: Text('Pesanan', style: BKText.title),
+            )
+          : null,
       body: SafeArea(
         child: ctrl.state.when(
           loading: () => const LoadingList(),

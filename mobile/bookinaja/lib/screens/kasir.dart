@@ -494,8 +494,9 @@ class _KasirScreenState extends State<KasirScreen> {
     // MaterialPageRoute (lebar penuh di tablet) agar tampilannya sama dengan
     // saat dibuka dari nav, bukan di-cap 820px oleh AdaptivePage.
     final bookingEnabled = context.read<AuthController>().bookingEnabled;
-    final Widget dest =
-        bookingEnabled ? const OperationsScreen() : const KasirOpenOrdersScreen();
+    final Widget dest = bookingEnabled
+        ? const OperationsScreen(showBackButton: true)
+        : const KasirOpenOrdersScreen();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => dest),
     );
