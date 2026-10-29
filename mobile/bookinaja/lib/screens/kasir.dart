@@ -22,6 +22,7 @@ import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import 'fnb_menu_screen.dart' show showAddFnbItemSheet;
 import 'kasir_open_orders.dart';
+import 'operations.dart';
 import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
@@ -487,9 +488,17 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   Future<void> _openOpenOrders(BuildContext context) async {
-    await Navigator.of(
-      context,
-    ).push(adaptiveRoute(const KasirOpenOrdersScreen()));
+    // Buka hub "Pesanan" yang SAMA dengan destinasi nav bawah: OperationsScreen
+    // (Aktif/Riwayat + cari + filter lane) saat mode booking, atau
+    // KasirOpenOrdersScreen (Terbuka/Riwayat) saat pos_only. Push lewat
+    // MaterialPageRoute (lebar penuh di tablet) agar tampilannya sama dengan
+    // saat dibuka dari nav, bukan di-cap 820px oleh AdaptivePage.
+    final bookingEnabled = context.read<AuthController>().bookingEnabled;
+    final Widget dest =
+        bookingEnabled ? const OperationsScreen() : const KasirOpenOrdersScreen();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => dest),
+    );
   }
 
   /// Tambah item menu baru langsung dari kasir (tanpa keluar layar). Dipakai saat
