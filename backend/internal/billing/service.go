@@ -125,15 +125,22 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		var meta struct {
 			SnapToken   string `json:"snap_token"`
 			RedirectURL string `json:"redirect_url"`
+			QRString    string `json:"qr_string"`
+			QRURL       string `json:"qr_url"`
+			ExpiryTime  string `json:"expiry_time"`
 		}
 		if len(reuse.MidtransRaw) > 0 {
 			_ = json.Unmarshal(reuse.MidtransRaw, &meta)
 		}
-		if meta.SnapToken != "" || meta.RedirectURL != "" {
+		// QRIS (Core API) diprioritaskan; Snap dipertahankan utk reuse order lama.
+		if meta.QRString != "" || meta.SnapToken != "" || meta.RedirectURL != "" {
 			return CheckoutRes{
 				OrderID:      reuse.OrderID,
 				SnapToken:    meta.SnapToken,
 				RedirectURL:  meta.RedirectURL,
+				QRString:     meta.QRString,
+				QRURL:        meta.QRURL,
+				ExpiryTime:   meta.ExpiryTime,
 				Amount:       amount,
 				Currency:     "IDR",
 				Plan:         plan,
@@ -145,15 +152,23 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 
 	orderID := fmt.Sprintf("sub-%s-%d", tenantSlug, time.Now().UnixNano())
 
-	snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
+	// === LANGGANAN: Core API QRIS (sekali bayar) menggantikan Snap sementara ===
+	// Balik ke Snap: comment blok QRIS, un-comment blok Snap di bawah.
+	qrString, qrURL, expiryTime, err := CreateGatewayQRISCharge(ctx, s.db, s.http, orderID, amount, display)
 	if err != nil {
 		return CheckoutRes{}, err
 	}
-
 	rawInit := map[string]any{
-		"snap_token":   snapToken,
-		"redirect_url": redirectURL,
+		"qr_string":   qrString,
+		"qr_url":      qrURL,
+		"expiry_time": expiryTime,
 	}
+	// --- SNAP (lama, dinonaktifkan sementara) ---
+	// snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
+	// if err != nil {
+	// 	return CheckoutRes{}, err
+	// }
+	// rawInit := map[string]any{"snap_token": snapToken, "redirect_url": redirectURL}
 	rawBytes, _ := json.Marshal(rawInit)
 
 	if err := s.repo.CreateOrder(ctx, s.db, BillingOrder{
@@ -171,8 +186,9 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 
 	return CheckoutRes{
 		OrderID:      orderID,
-		SnapToken:    snapToken,
-		RedirectURL:  redirectURL,
+		QRString:     qrString,
+		QRURL:        qrURL,
+		ExpiryTime:   expiryTime,
 		Amount:       amount,
 		Currency:     "IDR",
 		Plan:         plan,
@@ -1106,6 +1122,96 @@ func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, 
 	}
 
 	return out.Token, out.RedirectURL, nil
+}
+
+// CreateGatewayQRISCharge membuat tagihan langganan (SEKALI BAYAR, bukan
+// recurring) via Midtrans CORE API payment_type=qris memakai kredensial
+// PLATFORM. Mengembalikan qr_string (untuk dirender klien), qr_url (gambar QR
+// Midtrans), dan expiry_time. Settlement tetap lewat webhook Midtrans yang sama
+// (HandleNotification) → order langganan lunas.
+func CreateGatewayQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Client, orderID string, amount int64, itemName string) (qrString, qrURL, expiry string, err error) {
+	creds := platformGatewayCreds(ctx, db)
+	if creds.provider != "midtrans" {
+		return "", "", "", fmt.Errorf("QRIS Core API butuh gateway Midtrans aktif (sekarang: %s)", creds.provider)
+	}
+	return createQRISCharge(ctx, client, creds.serverKey, creds.environment, orderID, amount, itemName)
+}
+
+// createQRISCharge memanggil Core API /v2/charge (payment_type=qris). Beda dari
+// Snap: pakai subdomain api.* (bukan app.*), dan balasannya berisi qr_string +
+// actions[generate-qr-code].url, bukan token Snap.
+func createQRISCharge(ctx context.Context, client *http.Client, serverKey, environment, orderID string, amount int64, itemName string) (string, string, string, error) {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	serverKey = strings.TrimSpace(serverKey)
+	if serverKey == "" {
+		return "", "", "", errors.New("MIDTRANS server key is required")
+	}
+
+	baseURL := "https://api.sandbox.midtrans.com"
+	if strings.ToLower(strings.TrimSpace(environment)) == "production" {
+		baseURL = "https://api.midtrans.com"
+	}
+
+	body := map[string]any{
+		"payment_type": "qris",
+		"transaction_details": map[string]any{
+			"order_id":     orderID,
+			"gross_amount": amount,
+		},
+		"item_details": []map[string]any{
+			{"id": orderID, "price": amount, "quantity": 1, "name": itemName},
+		},
+		"customer_details": map[string]any{"first_name": "Bookinaja"},
+		"qris":             map[string]any{"acquirer": "gopay"},
+	}
+	b, _ := json.Marshal(body)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v2/charge", bytes.NewReader(b))
+	if err != nil {
+		return "", "", "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.SetBasicAuth(serverKey, "")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer resp.Body.Close()
+
+	rawResp, _ := io.ReadAll(resp.Body)
+	var out struct {
+		StatusCode string `json:"status_code"`
+		StatusMsg  string `json:"status_message"`
+		QRString   string `json:"qr_string"`
+		ExpiryTime string `json:"expiry_time"`
+		Actions    []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"actions"`
+	}
+	if err := json.Unmarshal(rawResp, &out); err != nil {
+		return "", "", "", err
+	}
+	// Core API sukses charge QRIS = 201 (transaksi dibuat, status pending).
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || out.QRString == "" {
+		if len(rawResp) > 0 {
+			return "", "", "", fmt.Errorf("midtrans qris error: http %d: %s", resp.StatusCode, strings.TrimSpace(string(rawResp)))
+		}
+		return "", "", "", fmt.Errorf("midtrans qris error: http %d", resp.StatusCode)
+	}
+
+	qrURL := ""
+	for _, a := range out.Actions {
+		if a.Name == "generate-qr-code" {
+			qrURL = a.URL
+			break
+		}
+	}
+	return out.QRString, qrURL, out.ExpiryTime, nil
 }
 
 func shouldNotifyBookingPayment(previousStatus, newStatus string) bool {
