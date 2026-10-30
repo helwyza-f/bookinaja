@@ -18,9 +18,14 @@ type BookingCheckoutReq struct {
 }
 
 type CheckoutRes struct {
-	OrderID      string `json:"order_id"`
-	SnapToken    string `json:"snap_token"`
-	RedirectURL  string `json:"redirect_url"`
+	OrderID     string `json:"order_id"`
+	SnapToken   string `json:"snap_token"`
+	RedirectURL string `json:"redirect_url"`
+	// QRIS (Core API): string QR mentah untuk dirender klien + URL gambar QR
+	// Midtrans + waktu kedaluwarsa. Dipakai menggantikan Snap untuk langganan.
+	QRString     string `json:"qr_string,omitempty"`
+	QRURL        string `json:"qr_url,omitempty"`
+	ExpiryTime   string `json:"expiry_time,omitempty"`
 	Amount       int64  `json:"amount"`
 	Currency     string `json:"currency"`
 	Plan         string `json:"plan"`
