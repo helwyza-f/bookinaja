@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/subscription.dart';
 import '../repositories/billing_repository.dart';
 import '../theme.dart';
+import '../ui/toast.dart';
 
 /// Layar pembayaran langganan via QRIS (Core API Midtrans). Me-render string QR
 /// langsung (bukan Snap/WebView) lalu polling status langganan tiap 4 detik;
@@ -99,6 +101,19 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen> {
                   if (r.expiryTime.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text('Berlaku s/d ${r.expiryTime}', style: BKText.small.copyWith(color: BK.ink3)),
+                  ],
+                  // Tes sandbox: simulator Midtrans minta URL gambar QR (bukan
+                  // scan). Tampil hanya bila URL-nya sandbox.
+                  if (r.qrUrl.contains('sandbox')) ...[
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: r.qrUrl));
+                        BkToast.success(context, 'URL gambar QR disalin (tes sandbox)');
+                      },
+                      child: Text('Salin URL gambar QR (tes sandbox)',
+                          style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                    ),
                   ],
                   const SizedBox(height: 18),
                   Row(
