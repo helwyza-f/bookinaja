@@ -38,10 +38,11 @@ func (s *Service) Upsert(ctx context.Context, tenantID uuid.UUID, promoID *uuid.
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.Upsert(ctx, *promo); err != nil {
+	savedID, err := s.repo.Upsert(ctx, *promo)
+	if err != nil {
 		return nil, err
 	}
-	return s.repo.GetByID(ctx, tenantID, promo.ID)
+	return s.repo.GetByID(ctx, tenantID, savedID)
 }
 
 func (s *Service) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID, isActive bool, actorID *uuid.UUID) error {

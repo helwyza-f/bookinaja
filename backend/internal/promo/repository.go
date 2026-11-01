@@ -119,10 +119,11 @@ func (r *Repository) GetTenantTimezone(ctx context.Context, tenantID uuid.UUID) 
 	return timezone, err
 }
 
-func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
+// Upsert menyimpan promo dan mengembalikan ID-nya (ID baru dibuat saat insert).
+func (r *Repository) Upsert(ctx context.Context, promo Promo) (uuid.UUID, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	defer tx.Rollback()
 
@@ -170,11 +171,11 @@ func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
 			WHERE id = :id AND tenant_id = :tenant_id AND deleted_at IS NULL`, promo)
 	}
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_promo_resources WHERE promo_id = $1`, promo.ID); err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	for _, resourceID := range promo.ResourceIDs {
 		if _, err := tx.ExecContext(ctx, `
@@ -182,11 +183,14 @@ func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
 			VALUES ($1, $2, $3, $4, NOW())`,
 			uuid.New(), promo.ID, promo.TenantID, resourceID,
 		); err != nil {
-			return err
+			return uuid.Nil, err
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return uuid.Nil, err
+	}
+	return promo.ID, nil
 }
 
 func (r *Repository) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID, isActive bool, actorID *uuid.UUID) error {
