@@ -301,20 +301,6 @@ export default function SettingsBillingCheckoutPage() {
                 {qr.expiry ? (
                   <p className="mt-1 text-xs text-slate-400">Berlaku s/d {qr.expiry}</p>
                 ) : null}
-                {/* Tes sandbox: simulator Midtrans minta URL gambar QR, bukan
-                    scan. Tombol ini hanya muncul di mode sandbox. */}
-                {qr.qrURL && (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || "").toLowerCase() !== "true" ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(qr.qrURL);
-                      toast.success("URL gambar QR disalin (untuk simulator sandbox).");
-                    }}
-                    className="mt-2 text-xs font-medium text-blue-600 underline-offset-4 hover:underline dark:text-blue-300"
-                  >
-                    Salin URL gambar QR (tes sandbox)
-                  </button>
-                ) : null}
                 <div className="mt-4 flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-300">
                   {paid ? (
                     <>

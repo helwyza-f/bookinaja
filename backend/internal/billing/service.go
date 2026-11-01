@@ -1149,12 +1149,11 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 
 	rawResp, _ := io.ReadAll(resp.Body)
 	var out struct {
-		StatusCode    string `json:"status_code"`
-		StatusMsg     string `json:"status_message"`
-		QRString      string `json:"qr_string"`
-		ExpiryTime    string `json:"expiry_time"`
-		TransactionID string `json:"transaction_id"`
-		Actions       []struct {
+		StatusCode string `json:"status_code"`
+		StatusMsg  string `json:"status_message"`
+		QRString   string `json:"qr_string"`
+		ExpiryTime string `json:"expiry_time"`
+		Actions    []struct {
 			Name string `json:"name"`
 			URL  string `json:"url"`
 		} `json:"actions"`
@@ -1176,11 +1175,6 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 			qrURL = a.URL
 			break
 		}
-	}
-	// Fallback: kalau action generate-qr-code tak ada, susun URL gambar QR dari
-	// transaction_id (format baku Midtrans) → qr_url selalu terisi.
-	if qrURL == "" && out.TransactionID != "" {
-		qrURL = fmt.Sprintf("%s/v2/qris/%s/qr-code", baseURL, out.TransactionID)
 	}
 	return out.QRString, qrURL, out.ExpiryTime, nil
 }
