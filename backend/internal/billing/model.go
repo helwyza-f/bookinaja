@@ -252,6 +252,8 @@ type ReportQuery struct {
 	// Discount (opsional) memfilter daftar transaksi: "promo" = hanya yang pakai
 	// promo; "any" = ada potongan apa pun (promo/reward/poin/lainnya).
 	Discount string
+	// Promo (opsional) = kode promo; hanya transaksi yang memakai kode itu.
+	Promo string
 	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
 	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
 	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut

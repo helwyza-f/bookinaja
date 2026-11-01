@@ -62,6 +62,7 @@ type ReportFilters = {
   method: string;
   source: string;
   discount: string; // all | promo | any — filter transaksi berdiskon
+  promo: string; // kode promo tertentu (kosong = semua)
   page: number;
   pageSize: number;
 };
@@ -172,15 +173,23 @@ function exportMeta(config: ReportConfig): ReportExportMeta {
   };
 }
 
-export function ReportDetailClient({ kind }: { kind: ReportKind }) {
+export function ReportDetailClient({
+  kind,
+  initial,
+}: {
+  kind: ReportKind;
+  /** Filter awal dari URL (mis. drill dari "Pemakaian promo"). */
+  initial?: { promo?: string; from?: string; to?: string };
+}) {
   const config = configs[kind];
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<ReportFilters>({
     search: "",
-    from: "",
-    to: "",
+    from: initial?.from || "",
+    to: initial?.to || "",
+    promo: initial?.promo || "",
     status: "all",
     method: "all",
     source: "all",
@@ -351,6 +360,16 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             <option value="bank_transfer">Bank transfer</option>
             <option value="credit_card">Kartu kredit</option>
           </select>
+        ) : null}
+        {hasDiscountFilter && filters.promo ? (
+          <button
+            type="button"
+            onClick={() => updateFilter({ promo: "" })}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+            title="Hapus filter promo"
+          >
+            Promo: {filters.promo} <span aria-hidden>×</span>
+          </button>
         ) : null}
         {hasDiscountFilter ? (
           <select
@@ -797,6 +816,7 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.discount = filters.discount;
   }
+  if (filters.promo && (kind === "revenue" || kind === "transactions")) params.promo = filters.promo;
   return params;
 }
 

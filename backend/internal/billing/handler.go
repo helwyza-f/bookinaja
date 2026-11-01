@@ -487,6 +487,7 @@ func parseReportQuery(c *gin.Context) ReportQuery {
 		Resource: c.Query("resource"),
 		Category: c.Query("category"),
 		Discount: c.Query("discount"),
+		Promo:    c.Query("promo"),
 	}
 }
 

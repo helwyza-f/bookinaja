@@ -163,6 +163,7 @@ class ReportsRepository {
     String? hour,
     String? resource,
     String? discount, // 'promo' | 'any' — hanya transaksi yang kena diskon
+    String? promo, // kode promo tertentu
     int limit = 100,
   }) async {
     final sb = StringBuffer('${_range(from, to)}&page=1&page_size=$limit');
@@ -174,6 +175,7 @@ class ReportsRepository {
     add('hour', hour);
     add('resource', resource);
     add('discount', discount);
+    add('promo', promo);
     final res = await _api.get('/reports/revenue?${sb.toString()}');
     return ReportBundle.parseTxns(res);
   }

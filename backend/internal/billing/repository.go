@@ -694,6 +694,7 @@ type reportFilterOptions struct {
 	ResourceColumn string
 	HourColumn     string
 	CategoryColumn string
+	PromoColumn    string // filter kode promo (?promo=KODE)
 }
 
 // defaultReportTZ — pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
@@ -769,6 +770,9 @@ func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...an
 	if q.Hour != "" && opts.HourColumn != "" {
 		args = append(args, tz, q.Hour)
 		where = append(where, fmt.Sprintf("EXTRACT(HOUR FROM (%s AT TIME ZONE $%d))::int = $%d::int", opts.HourColumn, len(args)-1, len(args)))
+	}
+	if q.Promo != "" && opts.PromoColumn != "" {
+		appendReportFilter(&where, &args, "LOWER(COALESCE("+opts.PromoColumn+",'')) = LOWER($%d)", strings.TrimSpace(q.Promo))
 	}
 	if q.Category != "" && opts.CategoryColumn != "" {
 		appendReportFilter(&where, &args, "COALESCE(NULLIF("+opts.CategoryColumn+",''),'Lainnya') = $%d", q.Category)
@@ -905,6 +909,7 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 		KasirColumn:    "kasir",
 		ResourceColumn: "resource",
 		HourColumn:     "tanggal",
+		PromoColumn:    "promo_code",
 	}, tenantID)
 
 	// Drill-down diskon: ?discount=promo (pakai promo) | any (ada potongan apa pun).

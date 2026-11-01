@@ -1691,8 +1691,8 @@ class _PromoUsageSectionState extends State<_PromoUsageSection> {
                 InkWell(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => _TxnDrillScreen(
-                      title: 'Transaksi pakai promo',
-                      fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, discount: 'promo'),
+                      title: 'Promo ${p.name}',
+                      fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, promo: p.code),
                     ),
                   )),
                   child: Padding(
