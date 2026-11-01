@@ -226,7 +226,7 @@ func (r *Repository) ListRedemptions(ctx context.Context, tenantID, promoID uuid
 		SELECT
 			r.id, r.promo_id, r.tenant_id, r.booking_id, r.customer_id, r.promo_code,
 			r.discount_amount, r.original_amount, r.final_amount, r.status, r.redeemed_at,
-			COALESCE(c.name, '-') AS customer_name,
+			COALESCE(NULLIF(c.name, ''), 'Tanpa pelanggan') AS customer_name,
 			COALESCE(res.name, CASE WHEN so.id IS NOT NULL THEN 'Kasir ' || so.order_number END, '-') AS resource_name,
 			COALESCE(b.status, so.status, '') AS booking_status
 		FROM tenant_promo_redemptions r
