@@ -153,7 +153,7 @@ type Redemption struct {
 	ID             uuid.UUID  `db:"id" json:"id"`
 	PromoID        uuid.UUID  `db:"promo_id" json:"promo_id"`
 	TenantID       uuid.UUID  `db:"tenant_id" json:"tenant_id"`
-	BookingID      uuid.UUID  `db:"booking_id" json:"booking_id"`
+	BookingID      *uuid.UUID `db:"booking_id" json:"booking_id,omitempty"`
 	CustomerID     *uuid.UUID `db:"customer_id" json:"customer_id,omitempty"`
 	PromoCode      string     `db:"promo_code" json:"promo_code"`
 	DiscountAmount float64    `db:"discount_amount" json:"discount_amount"`

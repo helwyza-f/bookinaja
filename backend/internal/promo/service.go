@@ -49,6 +49,13 @@ func (s *Service) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID,
 	return s.repo.UpdateStatus(ctx, tenantID, promoID, isActive, actorID)
 }
 
+// ErrPromoInUse: promo sudah pernah dipakai, tak boleh dihapus (hanya nonaktif).
+var ErrPromoInUse = errors.New("promo sudah pernah dipakai, tidak bisa dihapus — nonaktifkan saja")
+
+func (s *Service) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
+	return s.repo.Delete(ctx, tenantID, promoID, actorID)
+}
+
 func (s *Service) Preview(ctx context.Context, req PreviewReq) (PreviewRes, error) {
 	result, err := s.Apply(ctx, ApplyInput{
 		TenantID:   req.TenantID,

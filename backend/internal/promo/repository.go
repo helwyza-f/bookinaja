@@ -2,6 +2,7 @@ package promo
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -226,10 +227,11 @@ func (r *Repository) ListRedemptions(ctx context.Context, tenantID, promoID uuid
 			r.id, r.promo_id, r.tenant_id, r.booking_id, r.customer_id, r.promo_code,
 			r.discount_amount, r.original_amount, r.final_amount, r.status, r.redeemed_at,
 			COALESCE(c.name, '-') AS customer_name,
-			COALESCE(res.name, '-') AS resource_name,
-			COALESCE(b.status, '') AS booking_status
+			COALESCE(res.name, CASE WHEN so.id IS NOT NULL THEN 'Kasir ' || so.order_number END, '-') AS resource_name,
+			COALESCE(b.status, so.status, '') AS booking_status
 		FROM tenant_promo_redemptions r
 		LEFT JOIN bookings b ON b.id = r.booking_id
+		LEFT JOIN sales_orders so ON so.id = r.sales_order_id
 		LEFT JOIN customers c ON c.id = r.customer_id
 		LEFT JOIN resources res ON res.id = b.resource_id
 		WHERE r.tenant_id = $1 AND r.promo_id = $2
@@ -251,4 +253,31 @@ func (r *Repository) loadPromoStats(ctx context.Context, promoID uuid.UUID) ([]u
 		return nil, 0, err
 	}
 	return resourceIDs, count, nil
+}
+
+// Delete menghapus (soft delete) promo yang belum pernah dipakai. Promo yang
+// sudah punya redemption (status apa pun) ditolak dengan ErrPromoInUse —
+// cukup dinonaktifkan agar histori & laporan tetap utuh.
+func (r *Repository) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
+	var used bool
+	if err := r.db.GetContext(ctx, &used, `
+		SELECT EXISTS (SELECT 1 FROM tenant_promo_redemptions WHERE promo_id = $1)`, promoID); err != nil {
+		return err
+	}
+	if used {
+		return ErrPromoInUse
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE tenant_promo_codes
+		SET deleted_at = NOW(), is_active = FALSE, updated_by = $1, updated_at = NOW()
+		WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL`,
+		actorID, promoID, tenantID,
+	)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

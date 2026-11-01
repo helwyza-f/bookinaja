@@ -252,14 +252,14 @@ export const settingsNavItems: AdminNavItem[] = [
     group: "finance",
   },
   {
-    // Mirror more_hub mobile: promo cuma relevan saat booking aktif
-    // (`if (owner && auth.bookingEnabled)`), tak tampil di `pos_only`.
+    // Promo berlaku juga di kasir (apply-promo di order POS), jadi tampil di
+    // semua mode — mirror more_hub mobile (cukup izin promos.read).
     label: "Promo & voucher",
     href: "/admin/settings/promo",
     icon: TicketPercent,
     hint: "Voucher & diskon",
     group: "sell",
-    modes: ["booking_only", "booking_pos"],
+    modes: ["booking_only", "booking_pos", "pos_only"],
   },
   {
     // Aturan harga fleksibel (Pro) — mirror pricing_rules_screen mobile.

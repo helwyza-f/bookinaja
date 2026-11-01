@@ -1,6 +1,8 @@
 package promo
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -172,6 +174,29 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "status promo diperbarui"})
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	promoID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id promo tidak valid"})
+		return
+	}
+	switch err := h.service.Delete(c.Request.Context(), tenantID, promoID, userUUIDFromContext(c)); {
+	case err == nil:
+		c.JSON(http.StatusOK, gin.H{"message": "promo dihapus"})
+	case errors.Is(err, ErrPromoInUse):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "PROMO_IN_USE"})
+	case errors.Is(err, sql.ErrNoRows):
+		c.JSON(http.StatusNotFound, gin.H{"error": "promo tidak ditemukan"})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menghapus promo"})
+	}
 }
 
 func (h *Handler) Preview(c *gin.Context) {

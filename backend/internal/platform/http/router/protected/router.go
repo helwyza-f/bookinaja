@@ -281,6 +281,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegSettings.GET("/promos/:id/redemptions", middleware.RequirePermission(tenant.PermissionPromosRead), cfg.PromoHandler.ListRedemptions)
 					delegSettings.PUT("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosUpdate), cfg.PromoHandler.Update)
 					delegSettings.PATCH("/promos/:id/status", middleware.RequirePermission(tenant.PermissionPromosStatus), cfg.PromoHandler.UpdateStatus)
+					delegSettings.DELETE("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosDelete), cfg.PromoHandler.Delete)
 
 					// Kelola tim: peran & staff (safeguard anti-eskalasi di handler)
 					delegSettings.GET("/roles", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.ListStaffRoles)

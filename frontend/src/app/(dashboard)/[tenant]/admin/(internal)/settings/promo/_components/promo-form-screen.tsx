@@ -14,6 +14,7 @@ import {
   Percent,
   Save,
   TicketPercent,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -27,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
 
 type PromoItem = {
   id: string;
@@ -199,6 +201,10 @@ export function PromoFormScreen({
   promoId?: string;
 }) {
   const router = useRouter();
+  const { appMode } = useAdminSession();
+  // pos_only: tak ada booking/resource → sembunyikan opsi khusus booking.
+  const bookingEnabled = appMode !== "pos_only";
+  const [deleting, setDeleting] = useState(false);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
@@ -210,7 +216,7 @@ export function PromoFormScreen({
     const load = async () => {
       setLoading(true);
       try {
-        const requests = [api.get("/admin/resources/summary")];
+        const requests = [bookingEnabled ? api.get("/admin/resources/summary") : Promise.resolve({ data: { items: [] } })];
         if (promoId) {
           requests.push(api.get(`/admin/settings/promos/${promoId}`));
           requests.push(api.get(`/admin/settings/promos/${promoId}/redemptions`));
@@ -263,6 +269,24 @@ export function PromoFormScreen({
     form.code.trim() !== "" &&
     form.name.trim() !== "" &&
     form.discount_value.trim() !== "";
+
+  // Hanya promo yang belum pernah dipakai boleh dihapus (salah input); yang
+  // sudah dipakai cukup dinonaktifkan agar histori tetap utuh.
+  const removePromo = async () => {
+    if (!promoId) return;
+    if (!window.confirm(`Hapus promo ${form.code.toUpperCase()}? Belum pernah dipakai, jadi aman.`)) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/admin/settings/promos/${promoId}`);
+      toast.success("Promo dihapus");
+      router.push("/admin/settings/promo");
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menghapus promo");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const submit = async () => {
     if (!requiredReady) {
@@ -383,28 +407,30 @@ export function PromoFormScreen({
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Perilaku diskon" optional hint="Locked aman untuk booking awal. Floating ikut naik saat total booking bertambah.">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: "locked", label: "Locked" },
-                    { key: "floating", label: "Floating" },
-                  ].map((option) => (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, discount_behavior: option.key as PromoForm["discount_behavior"] }))}
-                      className={cn(
-                        "rounded-lg border px-3 py-2.5 text-sm font-semibold transition-all",
-                        form.discount_behavior === option.key
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "border-slate-200 dark:border-white/10",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </Field>
+              {bookingEnabled ? (
+                <Field label="Perilaku diskon" optional hint="Locked aman untuk booking awal. Floating ikut naik saat total booking bertambah.">
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: "locked", label: "Locked" },
+                      { key: "floating", label: "Floating" },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, discount_behavior: option.key as PromoForm["discount_behavior"] }))}
+                        className={cn(
+                          "rounded-lg border px-3 py-2.5 text-sm font-semibold transition-all",
+                          form.discount_behavior === option.key
+                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
+                            : "border-slate-200 dark:border-white/10",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              ) : null}
               <Field label="Tipe diskon" required hint="Pilih potongan persen atau nominal rupiah.">
                 <div className="grid grid-cols-2 gap-2">
                   {[
@@ -459,7 +485,11 @@ export function PromoFormScreen({
                   placeholder="Rp 20.000"
                 />
               </Field>
-              <Field label="Minimum booking (Rp)" optional hint="Promo baru berlaku kalau total booking minimal nilai ini.">
+              <Field
+                label={bookingEnabled ? "Minimum booking (Rp)" : "Minimum belanja (Rp)"}
+                optional
+                hint={bookingEnabled ? "Promo baru berlaku kalau total booking minimal nilai ini." : "Promo baru berlaku kalau total belanja minimal nilai ini."}
+              >
                 <Input
                   type="text"
                   inputMode="numeric"
@@ -596,35 +626,37 @@ export function PromoFormScreen({
                   </Field>
                 </div>
 
-                <Field label="Resource berlaku" optional hint="Kalau tidak dipilih, promo berlaku di semua resource.">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {resources.map((resource) => {
-                      const active = form.resource_ids.includes(resource.id);
-                      return (
-                        <button
-                          key={resource.id}
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              resource_ids: active
-                                ? prev.resource_ids.filter((item) => item !== resource.id)
-                                : [...prev.resource_ids, resource.id],
-                            }))
-                          }
-                          className={cn(
-                            "rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-all",
-                            active
-                              ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                              : "border-slate-200 dark:border-white/10",
-                          )}
-                        >
-                          {resource.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Field>
+                {bookingEnabled ? (
+                  <Field label="Resource berlaku" optional hint="Kalau tidak dipilih, promo berlaku di semua resource.">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {resources.map((resource) => {
+                        const active = form.resource_ids.includes(resource.id);
+                        return (
+                          <button
+                            key={resource.id}
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                resource_ids: active
+                                  ? prev.resource_ids.filter((item) => item !== resource.id)
+                                  : [...prev.resource_ids, resource.id],
+                              }))
+                            }
+                            className={cn(
+                              "rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-all",
+                              active
+                                ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
+                                : "border-slate-200 dark:border-white/10",
+                            )}
+                          >
+                            {resource.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Field>
+                ) : null}
               </div>
             ) : null}
 
@@ -637,6 +669,18 @@ export function PromoFormScreen({
               >
                 Batal
               </Button>
+              {promoId && !loading && redemptions.length === 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deleting || saving}
+                  onClick={() => void removePromo()}
+                  className="rounded-lg border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-500/30"
+                >
+                  {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                  Hapus
+                </Button>
+              ) : null}
               <Button
                 onClick={() => void submit()}
                 disabled={saving}
@@ -680,7 +724,7 @@ export function PromoFormScreen({
                 </div>
               ) : redemptions.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Belum ada booking yang memakai promo ini.
+                  {bookingEnabled ? "Belum ada booking yang memakai promo ini." : "Belum ada transaksi yang memakai promo ini."}
                 </div>
               ) : (
                 redemptions.map((item) => (
@@ -706,7 +750,7 @@ export function PromoFormScreen({
                         Total {formatIDR(item.final_amount)}
                       </span>
                       <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                        {item.booking_status || "booking"}
+                        {item.booking_status || (bookingEnabled ? "booking" : "kasir")}
                       </span>
                     </div>
                   </div>

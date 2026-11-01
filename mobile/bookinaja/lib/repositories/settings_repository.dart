@@ -84,6 +84,9 @@ class SettingsRepository {
     body: {'is_active': isActive},
   );
 
+  /// Hapus promo yang BELUM pernah dipakai (backend menolak 409 bila sudah dipakai).
+  Future<void> deletePromo(String id) => _api.delete('/admin/settings/promos/$id');
+
   /// Ringkasan resource untuk selektor promo (`/admin/resources/summary`).
   Future<List<ResourceOption>> getResourceOptions() async {
     final res = await _api.get('/admin/resources/summary');
