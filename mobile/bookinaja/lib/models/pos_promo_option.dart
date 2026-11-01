@@ -29,6 +29,19 @@ class PosPromoOption {
 
   bool get isPercentage => discountType == 'percentage';
 
+  /// Teks ringkas di lencana: "10%" atau "Rp5.000".
+  String get badge => isPercentage ? '$discountValue%' : 'Rp${_fmt(discountValue)}';
+
+  static String _fmt(int v) {
+    final s = v.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
   factory PosPromoOption.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     return PosPromoOption(

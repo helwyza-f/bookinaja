@@ -54,6 +54,7 @@ type Order = {
   balance_due: number;
   discount_amount?: number;
   promo_code?: string;
+  promo_name?: string;
   reward_redeemed_at?: string | null;
   loyalty_points_used?: number;
   channel: string;
@@ -407,7 +408,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
         </div>
         {(order.discount_amount || 0) > 0 ? (
           <div className="flex items-center justify-between border-t border-slate-100 px-4 pt-3 text-xs text-emerald-600 dark:border-white/5 dark:text-emerald-400">
-            <span>Diskon promo{order.promo_code ? ` · ${order.promo_code}` : ""}</span>
+            <span>Diskon promo{order.promo_name || order.promo_code ? ` · ${order.promo_name || order.promo_code}` : ""}</span>
             <span className="tabular-nums">−{formatIDR(order.discount_amount || 0)}</span>
           </div>
         ) : null}
@@ -446,7 +447,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             ) : order.promo_code ? (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Promo {order.promo_code} aktif
+                  Promo {order.promo_name || order.promo_code} aktif
                 </span>
                 <button
                   type="button"

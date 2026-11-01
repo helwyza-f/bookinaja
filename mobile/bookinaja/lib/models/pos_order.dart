@@ -136,6 +136,7 @@ class PosOrder {
   final int grandTotal;
   final int discountAmount; // potongan promo (positif = nilai diskon)
   final String promoCode; // kode promo terpakai (kosong = tanpa promo)
+  final String promoName; // nama promo untuk tampilan (kosong → pakai kode)
   final int loyaltyPointsUsed; // poin loyalti ditukar jadi diskon (Fase 1b)
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
@@ -165,6 +166,7 @@ class PosOrder {
     required this.grandTotal,
     this.discountAmount = 0,
     this.promoCode = '',
+    this.promoName = '',
     this.loyaltyPointsUsed = 0,
     this.ruleDiscount = 0,
     this.ruleNames = '',
@@ -246,6 +248,7 @@ class PosOrder {
       grandTotal: money(j['grand_total']),
       discountAmount: money(j['discount_amount']),
       promoCode: '${j['promo_code'] ?? ''}',
+      promoName: '${j['promo_name'] ?? ''}',
       loyaltyPointsUsed: money(j['loyalty_points_used']),
       ruleDiscount: money(j['pricing_rule_discount']),
       ruleNames: (j['pricing_rule_snapshot'] is List)

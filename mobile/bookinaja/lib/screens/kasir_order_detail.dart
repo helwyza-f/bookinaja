@@ -361,7 +361,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Bagian promo: bila terpasang → tampil kode + potongan + tombol lepas;
-  /// bila order masih bisa dibayar → tombol "Pakai kode promo".
+  /// bila order masih bisa dibayar → tombol "Pakai promo".
   List<Widget> _promoSection(PosOrder order) {
     final settled = order.paymentStatus.toLowerCase() == 'settled';
     if (order.promoCode.isNotEmpty) {
@@ -370,7 +370,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         BKCard(child: Row(children: [
           const Icon(Icons.local_offer_rounded, size: 18, color: BK.live),
           const SizedBox(width: 8),
-          Expanded(child: Text('Promo ${order.promoCode}', style: BKText.bodyMd)),
+          Expanded(child: Text(order.promoName.isNotEmpty ? order.promoName : 'Promo ${order.promoCode}', style: BKText.bodyMd)),
           Text('− Rp${rupiah(order.discountAmount)}',
               style: BKText.bodyMd.copyWith(color: BK.live)),
           if (_isOpen && !settled) ...[
@@ -396,7 +396,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
           onPressed: _acting ? null : () => _openPromoSheet(order),
           icon: const Icon(Icons.local_offer_outlined, size: 17),
-          label: const Text('Pakai kode promo', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: const Text('Pakai promo', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
       ];
     }

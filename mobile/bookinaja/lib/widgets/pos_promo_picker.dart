@@ -174,30 +174,25 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
             ),
             child: Row(children: [
               Container(
-                width: 56,
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                constraints: const BoxConstraints(minWidth: 56),
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                 decoration: BoxDecoration(
                   color: usable ? BK.accentSoft : BK.card2,
                   borderRadius: BorderRadius.circular(BK.r10),
                 ),
                 child: Text(
-                  o.label,
+                  o.badge,
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: o.label.length > 6 ? 12 : 15, fontWeight: FontWeight.w900, color: accent),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+                  Text(o.name, style: BKText.bodyStrong),
                   const SizedBox(height: 2),
                   Text(
                     o.eligible ? 'Kode ${o.code}' : (o.reason.isEmpty ? 'Belum memenuhi syarat' : o.reason),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: BKText.smallN,
                   ),
                 ]),

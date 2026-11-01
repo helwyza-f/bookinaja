@@ -280,11 +280,16 @@ class PosController extends ChangeNotifier {
   // sudah tercermin di `effectiveTotal`. Direset otomatis saat keranjang berubah
   // (lihat _discardPendingOrder) atau checkout selesai (_finalize).
   String? appliedPromoCode; // kode promo terpakai (null = tak ada)
+  String? appliedPromoName; // nama promo untuk tampilan
   int promoDiscount = 0; // nilai potongan promo (positif), untuk baris ringkasan
   String? promoError; // pesan validasi promo terakhir (untuk UI)
   bool promoBusy = false; // sedang apply/lepas promo
 
   bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
+
+  /// Teks tampilan promo terpasang: nama promo, fallback kode.
+  String get promoLabel =>
+      (appliedPromoName != null && appliedPromoName!.isNotEmpty) ? appliedPromoName! : (appliedPromoCode ?? '');
 
   // Reward membership di keranjang (Fase 2). Reward XOR promo — memasang salah
   // satu melepas yang lain (server-authoritative). Menempel pada order pending
@@ -492,6 +497,7 @@ class PosController extends ChangeNotifier {
       final id = await _ensureOrder();
       final order = await _repo.applyPromo(id, code);
       appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
+      appliedPromoName = order.promoName.isNotEmpty ? order.promoName : null;
       promoDiscount = order.discountAmount;
       _applyOrderPreview(order);
       return true;
@@ -510,6 +516,7 @@ class PosController extends ChangeNotifier {
   Future<void> clearCartPromo() async {
     final id = _pendingOrderId;
     appliedPromoCode = null;
+    appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
     if (id != null) {
@@ -545,6 +552,7 @@ class PosController extends ChangeNotifier {
       rewardDiscount = order.discountAmount;
       // Reward mengalahkan promo (server sudah melepas promo).
       appliedPromoCode = null;
+    appliedPromoName = null;
       promoDiscount = 0;
       _applyOrderPreview(order);
       return true;
@@ -600,6 +608,7 @@ class PosController extends ChangeNotifier {
       pointsDiscount = order.discountAmount;
       // Poin mengalahkan promo & reward (server sudah melepas keduanya).
       appliedPromoCode = null;
+    appliedPromoName = null;
       promoDiscount = 0;
       rewardApplied = false;
       rewardDiscount = 0;
@@ -667,6 +676,7 @@ class PosController extends ChangeNotifier {
   /// Reset state promo & reward (dipakai saat keranjang berubah / checkout selesai).
   void _resetPromo() {
     appliedPromoCode = null;
+    appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
     rewardApplied = false;

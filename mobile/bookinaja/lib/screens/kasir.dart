@@ -1301,7 +1301,7 @@ class _CartBody extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Promo ${ctrl.appliedPromoCode}',
+                      ctrl.promoLabel,
                       style: BKText.captionN.copyWith(color: BK.ink2),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1527,7 +1527,7 @@ class _CustomerRow extends StatelessWidget {
   }
 }
 
-/// Baris promo opsional di keranjang kasir. Kosong → tombol "Pakai kode promo";
+/// Baris promo opsional di keranjang kasir. Kosong → tombol "Pakai promo";
 /// terpasang → kode + potongan + tombol lepas. Ketuk untuk buka input kode.
 class _PromoRow extends StatelessWidget {
   const _PromoRow({required this.ctrl});
@@ -1556,8 +1556,8 @@ class _PromoRow extends StatelessWidget {
                 children: [
                   Text(
                     has
-                        ? 'Promo ${ctrl.appliedPromoCode}'
-                        : 'Pakai kode promo (opsional)',
+                        ? ctrl.promoLabel
+                        : 'Pakai promo',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: BKText.bodyStrong.copyWith(

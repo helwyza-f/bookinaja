@@ -375,7 +375,7 @@ export default function KasirPage() {
       const id = await ensureOrder();
       const res = await api.post(`/sales-orders/${id}/apply-promo`, { code });
       const o = res.data || {};
-      setPromoCode(String(o.promo_code || code).toUpperCase());
+      setPromoCode(String(o.promo_name || o.promo_code || code));
       setPromoDiscount(Number(o.discount_amount || 0));
       setServerTotal(Number(o.grand_total || 0) || null);
       setRewardApplied(false);
@@ -1090,7 +1090,7 @@ function CustomerPickerDialog({
                       {c.name || c.phone}
                     </span>
                     {c.name && c.phone ? (
-                      <span className="block truncate text-xs text-slate-400">{c.phone}</span>
+                      <span className="block text-xs text-slate-400">{c.phone}</span>
                     ) : null}
                   </span>
                 </button>
@@ -1137,13 +1137,15 @@ function CustomerPickerDialog({
   );
 }
 
-/** Dialog input kode promo — mirror `_PosPromoSheet` mobile. Validasi di server
+/** Dialog pilih promo — mirror `_PosPromoSheet` mobile. Validasi di server
  *  saat "Terapkan". */
 type PosPromoOption = {
   id: string;
   code: string;
   name: string;
   label: string;
+  discount_type: string;
+  discount_value: number;
   discount_amount: number;
   eligible: boolean;
   reason?: string;
@@ -1229,16 +1231,16 @@ function PromoDialog({
                 >
                   <span
                     className={
-                      "flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-black " +
+                      "flex h-11 min-w-14 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-black " +
                       (o.eligible && !blockedReason
                         ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10"
                         : "bg-slate-100 text-slate-400 dark:bg-white/5")
                     }
                   >
-                    {o.label}
+                    {o.discount_type === "percentage" ? `${o.discount_value}%` : formatIDR(o.discount_value)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{o.name}</span>
+                    <span className="block text-sm font-bold text-slate-900 dark:text-white">{o.name}</span>
                     <span className="block truncate text-xs text-slate-400">
                       {o.eligible ? `Kode ${o.code}` : o.reason || "Belum memenuhi syarat"}
                     </span>
@@ -1511,7 +1513,7 @@ function CartBody({
                 >
                   <Tag className="h-4 w-4 shrink-0 text-slate-400" />
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">
-                    Pakai kode promo (opsional)
+                    Pakai promo
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
                 </button>

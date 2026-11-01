@@ -40,6 +40,8 @@ type Order struct {
 	// penanda accrual CRM idempoten (lihat sales.LoyaltyHook).
 	PromoID          *uuid.UUID `db:"promo_id" json:"promo_id,omitempty"`
 	PromoCode        *string    `db:"promo_code" json:"promo_code,omitempty"`
+	// PromoName = nama promo utk tampilan (diisi service, bukan kolom).
+	PromoName *string `db:"-" json:"promo_name,omitempty"`
 	LoyaltyAppliedAt *time.Time `db:"loyalty_applied_at" json:"-"`
 	// Reward membership (kolom baru migrasi 000131; wajib dipetakan krn SELECT so.*).
 	// MembershipID terisi bila order memakai reward (diskon di DiscountAmount, XOR
