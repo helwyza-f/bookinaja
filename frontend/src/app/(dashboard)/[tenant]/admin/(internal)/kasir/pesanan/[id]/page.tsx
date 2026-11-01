@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { PromoPicker } from "@/components/pos/promo-picker";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 
@@ -95,7 +96,6 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [methodCode, setMethodCode] = useState("cash");
   const [note, setNote] = useState("");
-  const [promoInput, setPromoInput] = useState("");
   const [promoBusy, setPromoBusy] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
@@ -219,13 +219,12 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     }
   };
 
-  const applyPromo = async () => {
-    if (!order || !promoInput.trim()) return;
+  const applyPromo = async (code: string) => {
+    if (!order || !code.trim()) return;
     setPromoBusy(true);
     try {
-      await api.post(`/sales-orders/${order.id}/apply-promo`, { code: promoInput.trim() });
+      await api.post(`/sales-orders/${order.id}/apply-promo`, { code: code.trim() });
       toast.success("Promo diterapkan");
-      setPromoInput("");
       await load();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -460,22 +459,17 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
               </div>
             ) : (
               <>
-                <div className="flex gap-2">
-                  <input
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                    placeholder="Kode promo"
-                    className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void applyPromo()}
-                    disabled={promoBusy || !promoInput.trim()}
-                    className="h-10 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
-                  >
-                    {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
-                  </button>
-                </div>
+                <PromoPicker
+                  subtotal={Number(order.grand_total || 0) + Number(order.discount_amount || 0)}
+                  customerId={order.customer_id}
+                  busy={promoBusy}
+                  blockedReason={
+                    (order.loyalty_points_used || 0) > 0
+                      ? "Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo."
+                      : null
+                  }
+                  onApply={(code) => void applyPromo(code)}
+                />
                 {/* Loyalti type-aware: poin → tukar poin; stempel penuh → tebus hadiah */}
                 {order.customer_id && (order.loyalty_points_used || 0) > 0 ? (
                   <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm dark:border-blue-500/20 dark:bg-blue-500/10">

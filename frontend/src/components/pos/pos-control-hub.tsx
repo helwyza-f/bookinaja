@@ -48,6 +48,7 @@ import {
 } from "./addons-catalog-dialog";
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
 import api from "@/lib/api";
+import { PromoPicker } from "@/components/pos/promo-picker";
 import { cn } from "@/lib/utils";
 import { format, differenceInSeconds, parseISO } from "date-fns";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -219,6 +220,7 @@ export type POSSalesOrderDetail = {
   discount_amount?: number;
   pricing_rule_discount?: number;
   promo_code?: string | null;
+  promo_name?: string | null;
   membership_id?: string | null;
   reward_redeemed_at?: string | null;
   loyalty_points_used?: number;
@@ -2167,7 +2169,6 @@ function DirectSaleControlHub({
 }) {
   const [busy, setBusy] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
-  const [promoInput, setPromoInput] = useState("");
   // Tukar poin loyalti (Fase 1b): saldo poin pelanggan terpilih + input jumlah tukar.
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
   const [pointsInput, setPointsInput] = useState("");
@@ -2266,15 +2267,14 @@ function DirectSaleControlHub({
     }
   };
 
-  const handleApplyPromo = async () => {
-    const code = promoInput.trim();
+  const handleApplyPromo = async (rawCode: string) => {
+    const code = rawCode.trim();
     if (!code) return;
     try {
       setBusy(true);
       await api.post(`/sales-orders/${order.id}/apply-promo`, { code });
       await onRefresh("sales_order", order.id);
       toast.success("Promo diterapkan");
-      setPromoInput("");
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Kode promo tidak valid");
@@ -2520,7 +2520,7 @@ function DirectSaleControlHub({
             {promoCode ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {promoCode}</p>
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {order.promo_name || promoCode}</p>
                   <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
                 </div>
                 {canEditPromo ? (
@@ -2559,21 +2559,12 @@ function DirectSaleControlHub({
               </div>
             ) : canEditPromo ? (
               <div className="mt-3 space-y-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    value={promoInput}
-                    onChange={(event) => setPromoInput(event.target.value)}
-                    placeholder="Kode promo"
-                    className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                  <Button
-                    onClick={() => void handleApplyPromo()}
-                    disabled={busy || !promoInput.trim()}
-                    className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                  >
-                    Terapkan
-                  </Button>
-                </div>
+                <PromoPicker
+                  subtotal={Number(order.grand_total || 0) + discountAmount}
+                  customerId={customerId || null}
+                  busy={busy}
+                  onApply={(code) => void handleApplyPromo(code)}
+                />
                 {pointsInfo?.available ? (
                   <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.02]">
                     <p className="text-xs text-slate-500 dark:text-slate-400">

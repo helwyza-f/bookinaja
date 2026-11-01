@@ -54,7 +54,7 @@ func TestLegacyOrderRulesFreezeRecordedDelta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eff, applied := pricing.Apply(rules, uuid.Nil, time.Date(2024, 1, 1, 23, 0, 0, 0, time.UTC), 100)
+	eff, applied := pricing.Apply(rules, uuid.Nil, time.Date(2024, 1, 1, 23, 0, 0, 0, time.UTC), 100, false)
 	if eff != 80 || len(applied) != 1 || applied[0].Name != "Happy hour" {
 		t.Fatalf("effective=%v applied=%+v", eff, applied)
 	}
