@@ -534,6 +534,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.GET("", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.List)
 				salesOrders.GET("/open", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListOpen)
 				salesOrders.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListPaymentMethods)
+				// Pilihan promo di kasir (tanpa ketik kode): promo aktif + syarat terpenuhi.
+				salesOrders.GET("/available-promos", middleware.RequirePermission(tenant.PermissionPosRead), cfg.PromoHandler.POSAvailable)
 				salesOrders.GET("/:id", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.GetByID)
 				salesOrders.POST("/pricing-preview", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.PreviewPricingForStaff)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)

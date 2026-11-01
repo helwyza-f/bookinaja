@@ -927,7 +927,20 @@ export default function KasirPage() {
         <CustomerPickerDialog onClose={() => setCustomerOpen(false)} onPick={attachCustomer} />
       ) : null}
       {promoOpen ? (
-        <PromoDialog busy={promoBusy} onClose={() => setPromoOpen(false)} onApply={applyPromo} />
+        <PromoDialog
+          busy={promoBusy}
+          subtotal={total}
+          customerId={customer?.id ?? null}
+          blockedReason={
+            rewardApplied
+              ? "Reward membership sedang dipakai — lepas reward dulu untuk memakai promo."
+              : pointsApplied
+                ? "Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo."
+                : null
+          }
+          onClose={() => setPromoOpen(false)}
+          onApply={applyPromo}
+        />
       ) : null}
       {paySheetOpen ? (
         <PaymentSheet
@@ -1126,32 +1139,146 @@ function CustomerPickerDialog({
 
 /** Dialog input kode promo — mirror `_PosPromoSheet` mobile. Validasi di server
  *  saat "Terapkan". */
+type PosPromoOption = {
+  id: string;
+  code: string;
+  name: string;
+  label: string;
+  discount_amount: number;
+  eligible: boolean;
+  reason?: string;
+};
+
+// Pilih promo tanpa ketik kode: daftar promo aktif yang memenuhi syarat untuk
+// subtotal keranjang (GET /sales-orders/available-promos). Input kode manual
+// jadi opsi terakhir. Validasi final tetap di server saat dipasang.
 function PromoDialog({
   busy,
+  subtotal,
+  customerId,
+  blockedReason,
   onClose,
   onApply,
 }: {
   busy: boolean;
+  subtotal: number;
+  customerId: string | null;
+  blockedReason: string | null;
   onClose: () => void;
   onApply: (code: string) => void;
 }) {
   const [code, setCode] = useState("");
+  const [items, setItems] = useState<PosPromoOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [manual, setManual] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/sales-orders/available-promos", {
+        params: { subtotal: Math.round(subtotal), ...(customerId ? { customer_id: customerId } : {}) },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const list: PosPromoOption[] = Array.isArray(res.data?.items) ? res.data.items : [];
+        setItems(list);
+        if (list.length === 0) setManual(true);
+      })
+      .catch(() => {
+        if (!cancelled) setManual(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [subtotal, customerId]);
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
-      <div className="relative w-full rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-[#0f0f17] md:max-w-sm md:rounded-3xl">
-        <div className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Kode promo</div>
-        <p className="mb-3 text-xs text-slate-400">Masukkan kode promo tenant untuk memotong total order.</p>
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="KODE PROMO"
-          autoFocus
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && code.trim() && !busy) onApply(code);
-          }}
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
-        />
+      <div className="relative flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-[#0f0f17] md:max-w-sm md:rounded-3xl">
+        <div className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Pilih promo</div>
+        <p className="mb-3 text-xs text-slate-400">Ketuk promo untuk memotong total order.</p>
+        {blockedReason ? (
+          <div className="mb-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+            {blockedReason}
+          </div>
+        ) : null}
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+          {loading ? (
+            <div className="flex justify-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+            </div>
+          ) : items.length === 0 ? (
+            <p className="py-2 text-xs text-slate-400">Belum ada promo aktif untuk transaksi ini.</p>
+          ) : (
+            items.map((o) => {
+              const usable = o.eligible && !blockedReason && !busy;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  disabled={!usable}
+                  onClick={() => onApply(o.code)}
+                  className={
+                    "flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left dark:border-white/10 " +
+                    (usable ? "hover:border-blue-400" : "opacity-55")
+                  }
+                >
+                  <span
+                    className={
+                      "flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-black " +
+                      (o.eligible && !blockedReason
+                        ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10"
+                        : "bg-slate-100 text-slate-400 dark:bg-white/5")
+                    }
+                  >
+                    {o.label}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{o.name}</span>
+                    <span className="block truncate text-xs text-slate-400">
+                      {o.eligible ? `Kode ${o.code}` : o.reason || "Belum memenuhi syarat"}
+                    </span>
+                  </span>
+                  {o.eligible && o.discount_amount > 0 ? (
+                    <span className="shrink-0 text-sm font-bold text-emerald-600">
+                      −{formatIDR(o.discount_amount)}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })
+          )}
+          {!loading && !manual ? (
+            <button
+              type="button"
+              disabled={!!blockedReason}
+              onClick={() => setManual(true)}
+              className="py-1 text-xs font-semibold text-blue-600 disabled:opacity-50"
+            >
+              Punya kode? Ketik manual
+            </button>
+          ) : null}
+          {manual ? (
+            <div className="pt-1">
+              <div className="mb-1.5 text-xs text-slate-400">Atau ketik kode promo</div>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="KODE PROMO"
+                disabled={!!blockedReason}
+                autoFocus={items.length === 0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && code.trim() && !busy) onApply(code);
+                }}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+              />
+            </div>
+          ) : null}
+        </div>
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -1160,15 +1287,17 @@ function PromoDialog({
           >
             Batal
           </button>
-          <button
-            type="button"
-            onClick={() => onApply(code)}
-            disabled={busy || !code.trim()}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-sm font-bold text-white hover:bg-blue-600 disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Terapkan
-          </button>
+          {manual ? (
+            <button
+              type="button"
+              onClick={() => onApply(code)}
+              disabled={busy || !code.trim() || !!blockedReason}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-sm font-bold text-white hover:bg-blue-600 disabled:opacity-50"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Terapkan kode
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

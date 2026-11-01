@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,6 +49,71 @@ func (s *Service) Upsert(ctx context.Context, tenantID uuid.UUID, promoID *uuid.
 
 func (s *Service) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID, isActive bool, actorID *uuid.UUID) error {
 	return s.repo.UpdateStatus(ctx, tenantID, promoID, isActive, actorID)
+}
+
+// ListForPOS mengembalikan promo aktif yang relevan untuk transaksi kasir pada
+// subtotal tertentu: yang memenuhi syarat (urut potongan terbesar) lebih dulu,
+// lalu yang belum memenuhi syarat beserta alasannya. Promo yang dibatasi ke
+// resource tertentu (khusus booking) tidak ditawarkan. Apply tetap divalidasi
+// ulang server-side saat dipasang ke order.
+func (s *Service) ListForPOS(ctx context.Context, tenantID uuid.UUID, subtotal float64, customerID *uuid.UUID) ([]POSOption, error) {
+	promos, err := s.repo.List(ctx, tenantID, ListFilter{Status: "active"})
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	eligible := make([]POSOption, 0, len(promos))
+	blocked := make([]POSOption, 0)
+	for i := range promos {
+		p := &promos[i]
+		if len(p.ResourceIDs) > 0 {
+			continue
+		}
+		opt := POSOption{
+			ID:                p.ID,
+			Code:              p.Code,
+			Name:              p.Name,
+			Description:       p.Description,
+			DiscountType:      p.DiscountType,
+			DiscountValue:     p.DiscountValue,
+			MaxDiscountAmount: p.MaxDiscountAmount,
+			MinAmount:         p.MinBookingAmount,
+			Label:             promoLabel(p),
+		}
+		verr := s.validateApply(ctx, p, ApplyInput{
+			TenantID:   tenantID,
+			StartTime:  now,
+			Subtotal:   subtotal,
+			CustomerID: customerID,
+			Code:       p.Code,
+		})
+		if verr == nil {
+			opt.Eligible = true
+			opt.DiscountAmount = calculateDiscount(p, subtotal)
+			eligible = append(eligible, opt)
+			continue
+		}
+		var inv *InvalidPromoError
+		if !errors.As(verr, &inv) {
+			return nil, verr
+		}
+		opt.ReasonCode = inv.Code
+		opt.Reason = inv.Message
+		if inv.Code == "MIN_BOOKING_NOT_MET" && p.MinBookingAmount != nil {
+			opt.Reason = fmt.Sprintf("Belanja minimal Rp%s.", formatRupiah(*p.MinBookingAmount))
+		}
+		blocked = append(blocked, opt)
+	}
+	sort.SliceStable(eligible, func(a, b int) bool { return eligible[a].DiscountAmount > eligible[b].DiscountAmount })
+	return append(eligible, blocked...), nil
+}
+
+func formatRupiah(v int64) string {
+	s := strconv.FormatInt(v, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
 }
 
 // ErrPromoInUse: promo sudah pernah dipakai, tak boleh dihapus (hanya nonaktif).

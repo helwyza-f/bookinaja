@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../models/pos_promo_option.dart';
 import '../models/pricing_preview.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
@@ -1003,6 +1004,10 @@ class PosController extends ChangeNotifier {
 
   /// Detail satu order kasir.
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
+
+  /// Promo yang bisa dipilih kasir (tanpa ketik kode) untuk subtotal tertentu.
+  Future<List<PosPromoOption>> availablePromos(int subtotal, {String? customerId}) =>
+      _repo.availablePromos(subtotal: subtotal, customerId: customerId);
 
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).
   Future<PosOrder> applyPromo(String orderId, String code) => _repo.applyPromo(orderId, code);

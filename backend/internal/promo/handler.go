@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -174,6 +175,29 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "status promo diperbarui"})
+}
+
+// POSAvailable GET /sales-orders/available-promos?subtotal=&customer_id=
+// Daftar promo yang bisa dipilih kasir tanpa mengetik kode.
+func (h *Handler) POSAvailable(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	subtotal, _ := strconv.ParseFloat(strings.TrimSpace(c.Query("subtotal")), 64)
+	var customerID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("customer_id")); raw != "" {
+		if id, err := uuid.Parse(raw); err == nil {
+			customerID = &id
+		}
+	}
+	items, err := h.service.ListForPOS(c.Request.Context(), tenantID, subtotal, customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil promo kasir"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (h *Handler) Delete(c *gin.Context) {

@@ -3,6 +3,7 @@ import '../config.dart';
 import '../data/sample_data.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../models/pos_promo_option.dart';
 import '../models/pricing_preview.dart';
 
 /// Katalog + transaksi kasir (F&B walk-in).
@@ -88,6 +89,15 @@ class PosRepository {
   Future<PosOrder> getOrder(String orderId) async {
     final res = await _api.get('/sales-orders/$orderId');
     return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Promo aktif yang bisa dipilih kasir pada subtotal tertentu (tanpa ketik kode).
+  /// GET /sales-orders/available-promos. Yang memenuhi syarat dulu, lalu yang belum.
+  Future<List<PosPromoOption>> availablePromos({required int subtotal, String? customerId}) async {
+    final q = ['subtotal=$subtotal', if (customerId != null && customerId.isNotEmpty) 'customer_id=$customerId'];
+    final res = await _api.get('/sales-orders/available-promos?${q.join('&')}');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => PosPromoOption.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).

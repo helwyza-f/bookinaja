@@ -18,6 +18,7 @@ import '../state/auth_controller.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
 import '../widgets/fulfillment_stepper.dart';
+import '../widgets/pos_promo_picker.dart';
 import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
@@ -403,39 +404,29 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   Future<void> _openPromoSheet(PosOrder order) async {
-    final ctrl = TextEditingController();
-    final code = await showAdaptiveSheet<String>(
-      context: context, backgroundColor: BK.bg, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetCtx).viewInsets.bottom + 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Pakai kode promo', style: BKText.title),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(hintText: 'mis. HEMAT10'),
-            onSubmitted: (v) => Navigator.of(sheetCtx).pop(v.trim()),
-          ),
-          const SizedBox(height: 14),
-          BKButton('Terapkan', expand: true, onPressed: () => Navigator.of(sheetCtx).pop(ctrl.text.trim())),
-        ]),
+    final pos = context.read<PosController>();
+    final blocked = order.loyaltyPointsUsed > 0
+        ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.'
+        : null;
+    final applied = await showAdaptiveSheet<bool>(
+      context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
+      builder: (sheetCtx) => PosPromoPicker(
+        blockedReason: blocked,
+        // Belum ada promo terpasang di sini → total tagihan ≈ subtotal efektif.
+        load: () => pos.availablePromos(order.grandTotal + order.discountAmount),
+        onApply: (code) async {
+          try {
+            await pos.applyPromo(order.id, code);
+            return null;
+          } catch (e) {
+            return '$e'.replaceFirst('Exception: ', '');
+          }
+        },
       ),
     );
-    if (code == null || code.isEmpty || !mounted) return;
-    setState(() => _acting = true);
-    try {
-      await context.read<PosController>().applyPromo(order.id, code);
-      if (mounted) BkToast.success(context, 'Promo diterapkan');
-      await _load();
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Promo gagal', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+    if (applied != true || !mounted) return;
+    BkToast.success(context, 'Promo diterapkan');
+    await _load();
   }
 
   Future<void> _removePromo(PosOrder order) async {
