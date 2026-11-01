@@ -1127,9 +1127,6 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 		},
 		"customer_details": map[string]any{"first_name": "Bookinaja"},
 		"qris":             map[string]any{"acquirer": "gopay"},
-		// Selaraskan masa berlaku QR dengan TTL reuse order (30 mnt) → QR yang
-		// dipakai ulang tak basi lebih dulu daripada order-nya.
-		"custom_expiry": map[string]any{"expiry_duration": 30, "unit": "minute"},
 	}
 	b, _ := json.Marshal(body)
 
