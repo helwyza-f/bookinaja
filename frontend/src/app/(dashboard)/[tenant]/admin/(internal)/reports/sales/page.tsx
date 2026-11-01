@@ -109,7 +109,15 @@ type Summary = {
   entries: number;
   bookingTotal: number;
   posTotal: number;
+  grossTotal: number;
+  promoDiscount: number;
+  rewardDiscount: number;
+  pointsDiscount: number;
+  otherDiscount: number;
+  ruleAdjust: number;
+  promoOrders: number;
 };
+type PromoUsage = { code: string; name: string; orders: number; discountTotal: number };
 type SeriesPoint = { day: string; revenue: number };
 type MethodLine = { label: string; amount: number };
 type ProductLine = { name: string; qty: number; revenue: number; category: string };
@@ -122,6 +130,13 @@ const EMPTY_SUMMARY: Summary = {
   entries: 0,
   bookingTotal: 0,
   posTotal: 0,
+  grossTotal: 0,
+  promoDiscount: 0,
+  rewardDiscount: 0,
+  pointsDiscount: 0,
+  otherDiscount: 0,
+  ruleAdjust: 0,
+  promoOrders: 0,
 };
 
 function num(v: unknown): number {
@@ -150,6 +165,7 @@ export default function SalesInsightPage() {
   const [products, setProducts] = useState<ProductLine[]>([]);
   const [resources, setResources] = useState<ProductLine[]>([]);
   const [breakdown, setBreakdown] = useState<Breakdown>({ byStaff: [], byHour: [] });
+  const [promoUsage, setPromoUsage] = useState<PromoUsage[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,6 +196,13 @@ export default function SalesInsightPage() {
         entries: num(rs.entries),
         bookingTotal: num(rs.booking_total),
         posTotal: num(rs.pos_total),
+        grossTotal: num(rs.gross_total),
+        promoDiscount: num(rs.promo_discount),
+        rewardDiscount: num(rs.reward_discount),
+        pointsDiscount: num(rs.points_discount),
+        otherDiscount: num(rs.other_discount),
+        ruleAdjust: num(rs.rule_adjust),
+        promoOrders: num(rs.promo_orders),
       });
       const ps = rs.prev_summary;
       setPrev(
@@ -191,10 +214,35 @@ export default function SalesInsightPage() {
               entries: num(ps.entries),
               bookingTotal: num(ps.booking_total),
               posTotal: num(ps.pos_total),
+              grossTotal: num(ps.gross_total),
+              promoDiscount: num(ps.promo_discount),
+              rewardDiscount: num(ps.reward_discount),
+              pointsDiscount: num(ps.points_discount),
+              otherDiscount: num(ps.other_discount),
+              ruleAdjust: num(ps.rule_adjust),
+              promoOrders: num(ps.promo_orders),
             }
           : null,
       );
       setExpenseTotal(num(exp.data?.summary?.total));
+      // Pemakaian promo per kode — hanya bila ada transaksi berpromo (best-effort).
+      if (num(rs.promo_orders) > 0) {
+        try {
+          const pu = await api.get("/reports/promo-usage", { params: rangeParams });
+          setPromoUsage(
+            items(pu.data).map((e) => ({
+              code: String(e.code ?? ""),
+              name: String(e.name ?? ""),
+              orders: num(e.orders),
+              discountTotal: num(e.discount_total),
+            })),
+          );
+        } catch {
+          setPromoUsage([]);
+        }
+      } else {
+        setPromoUsage([]);
+      }
 
       const ins = insight.data || {};
       setSeries(
@@ -417,6 +465,59 @@ export default function SalesInsightPage() {
             </Section>
           )}
 
+          {/* REKONSILIASI OMZET — kenapa omzet beda dari total harga item terjual */}
+          {summary.grossTotal > 0 && (summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount > 0 || summary.ruleAdjust !== 0) && (
+            <Section label="Rekonsiliasi omzet">
+              <Card className="space-y-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
+                <p className="pb-2 text-xs text-slate-400">Kenapa omzet berbeda dari total harga item terjual</p>
+                <ReconRow label="Penjualan kotor" hint="Qty × harga item, sebelum diskon" value={summary.grossTotal} />
+                {summary.promoDiscount > 0 && (
+                  <ReconRow label="Diskon promo" hint={`${summary.promoOrders} transaksi`} value={summary.promoDiscount} minus />
+                )}
+                {summary.rewardDiscount > 0 && <ReconRow label="Diskon reward membership" value={summary.rewardDiscount} minus />}
+                {summary.pointsDiscount > 0 && <ReconRow label="Tukar poin loyalti" value={summary.pointsDiscount} minus />}
+                {summary.otherDiscount > 0 && <ReconRow label="Potongan lainnya" value={summary.otherDiscount} minus />}
+                {summary.ruleAdjust !== 0 && (
+                  <ReconRow
+                    label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
+                    value={summary.ruleAdjust}
+                  />
+                )}
+                <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+                <ReconRow label="Omzet bersih" value={summary.total} bold />
+                {summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount > 0 && (
+                  <div className="pt-2">
+                    <Link
+                      href="/admin/reports/transactions"
+                      className="text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+                    >
+                      Lihat transaksi berdiskon (filter “Ada diskon / potongan”)
+                    </Link>
+                  </div>
+                )}
+              </Card>
+            </Section>
+          )}
+
+          {/* PEMAKAIAN PROMO */}
+          {promoUsage.length > 0 && (
+            <Section label="Pemakaian promo">
+              <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
+                {promoUsage.map((p, i) => (
+                  <div key={`${p.code}-${i}`} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">{p.name}</div>
+                      <div className="text-xs text-slate-400">
+                        Kode {p.code} · {p.orders} transaksi
+                      </div>
+                    </div>
+                    <div className="text-sm font-bold text-emerald-600">− {formatIDR(p.discountTotal)}</div>
+                  </div>
+                ))}
+              </Card>
+            </Section>
+          )}
+
           {/* PENERIMAAN PER METODE */}
           <Section label="Penerimaan per metode">
             {methods.length === 0 ? (
@@ -476,6 +577,41 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
       </p>
       {children}
     </section>
+  );
+}
+
+function ReconRow({
+  label,
+  hint,
+  value,
+  minus,
+  bold,
+}: {
+  label: string;
+  hint?: string;
+  value: number;
+  minus?: boolean;
+  bold?: boolean;
+}) {
+  const neg = minus || value < 0;
+  return (
+    <div className="flex items-start gap-3 py-1.5">
+      <div className="min-w-0 flex-1">
+        <div className={cn("text-sm text-slate-700 dark:text-slate-200", bold && "font-bold text-slate-900 dark:text-white")}>
+          {label}
+        </div>
+        {hint ? <div className="text-xs text-slate-400">{hint}</div> : null}
+      </div>
+      <div
+        className={cn(
+          "shrink-0 text-sm font-extrabold",
+          neg && value !== 0 ? "text-emerald-600" : "text-slate-900 dark:text-white",
+        )}
+      >
+        {neg && value !== 0 ? "− " : ""}
+        {formatIDR(Math.abs(value))}
+      </div>
+    </div>
   );
 }
 

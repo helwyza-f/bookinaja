@@ -57,6 +57,13 @@ class ReportsRepository {
       posRevenue: base.posRevenue,
       customersCount: base.customersCount,
       avgOrderValue: base.avgOrderValue,
+      grossTotal: base.grossTotal,
+      promoDiscount: base.promoDiscount,
+      rewardDiscount: base.rewardDiscount,
+      pointsDiscount: base.pointsDiscount,
+      otherDiscount: base.otherDiscount,
+      ruleAdjust: base.ruleAdjust,
+      promoOrders: base.promoOrders,
       transactions: ReportBundle.parseTxns(revenue),
       expenses: ReportBundle.parseExpenses(expenses),
     );
@@ -155,6 +162,7 @@ class ReportsRepository {
     String? kasir,
     String? hour,
     String? resource,
+    String? discount, // 'promo' | 'any' — hanya transaksi yang kena diskon
     int limit = 100,
   }) async {
     final sb = StringBuffer('${_range(from, to)}&page=1&page_size=$limit');
@@ -165,6 +173,7 @@ class ReportsRepository {
     add('kasir', kasir);
     add('hour', hour);
     add('resource', resource);
+    add('discount', discount);
     final res = await _api.get('/reports/revenue?${sb.toString()}');
     return ReportBundle.parseTxns(res);
   }
@@ -198,6 +207,12 @@ class ReportsRepository {
   Future<SalesBreakdown> salesBreakdown({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/sales-breakdown?${_range(from, to)}');
     return SalesBreakdown.fromJson(res);
+  }
+
+  /// Pemakaian promo per kode pada periode (total potongan & jumlah transaksi).
+  Future<List<PromoUsageRow>> promoUsage({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/promo-usage?${_range(from, to)}');
+    return PromoUsageRow.parse(res);
   }
 
   /// Layanan/resource terlaris (sisi booking) — padanan product-mix. Memakai

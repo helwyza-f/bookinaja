@@ -61,6 +61,7 @@ type ReportFilters = {
   status: string;
   method: string;
   source: string;
+  discount: string; // all | promo | any — filter transaksi berdiskon
   page: number;
   pageSize: number;
 };
@@ -183,6 +184,7 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
     status: "all",
     method: "all",
     source: "all",
+    discount: "all",
     page: 1,
     pageSize: 50,
   });
@@ -218,6 +220,7 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
   const hasMethodFilter = kind !== "customers";
   // "Buku" — pemisahan pendapatan Booking vs Menu/POS untuk laporan transaksi.
   const hasBookFilter = kind === "transactions";
+  const hasDiscountFilter = kind === "revenue" || kind === "transactions";
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));
 
   const updateFilter = (patch: Partial<ReportFilters>) => {
@@ -349,6 +352,17 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             <option value="credit_card">Kartu kredit</option>
           </select>
         ) : null}
+        {hasDiscountFilter ? (
+          <select
+            value={filters.discount}
+            onChange={(event) => updateFilter({ discount: event.target.value })}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
+          >
+            <option value="all">Semua transaksi</option>
+            <option value="promo">Pakai promo</option>
+            <option value="any">Ada diskon / potongan</option>
+          </select>
+        ) : null}
         {hasBookFilter ? (
           <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
             {(
@@ -455,6 +469,7 @@ type RowView = {
   tone: RowTone;
   title: string;
   subtitle: string;
+  note?: string; // baris tambahan (mis. promo & potongan)
   amount: string;
   amountTone?: "default" | "red" | "amber";
   pill?: { label: string; tone: PillTone };
@@ -501,6 +516,9 @@ function ReportRowTile({ view }: { view: RowView }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{view.title}</p>
         <p className="truncate text-xs text-slate-400 dark:text-slate-500">{view.subtitle}</p>
+        {view.note ? (
+          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{view.note}</p>
+        ) : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className={cn("text-sm font-bold", amountColor)}>{view.amount}</span>
@@ -705,6 +723,12 @@ function rowView(kind: ReportKind, row: Record<string, unknown>): RowView {
       tone: isPos ? "amber" : "blue",
       title,
       subtitle: sub,
+      note:
+        Number(row.diskon || 0) > 0
+          ? Number(row.promo_diskon || 0) > 0 && s(row.promo)
+            ? `Promo ${s(row.promo)} · −${formatIDR(Number(row.diskon))}`
+            : `Diskon −${formatIDR(Number(row.diskon))}`
+          : undefined,
       amount: formatIDR(Number(row.total || 0)),
       pill: payPill(row.status_bayar),
     };
@@ -770,6 +794,9 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
     params.status = filters.status;
   }
   if (filters.method !== "all" && kind !== "customers") params.method = filters.method;
+  if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
+    params.discount = filters.discount;
+  }
   return params;
 }
 
@@ -834,6 +861,13 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
       dibayar: Number(row.paid || row.dibayar || 0),
       sisa: Number(row.sisa || 0),
       tanggal: row.tanggal || "",
+      promo_diskon: Number(row.promo_discount || 0),
+      diskon:
+        Number(row.promo_discount || 0) +
+        Number(row.reward_discount || 0) +
+        Number(row.points_discount || 0) +
+        Number(row.other_discount || 0),
+      promo: row.promo_name || row.promo_code || "",
     };
   }
   if (kind === "customers") {
@@ -869,6 +903,22 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
     { label: kind === "customers" ? "Total belanja" : "Total nilai", value: formatIDR(total) },
     { label: kind === "expenses" ? "Rata-rata" : "Dibayar / sisa", value: kind === "expenses" ? formatIDR(entries ? total / entries : 0) : `${formatIDR(paid)} / ${formatIDR(due)}` },
   ];
+  // Rekonsiliasi: omzet = kotor + aturan harga − diskon. Tampil hanya bila ada selisih.
+  const discountTotal = Number(summary.discount_total || 0);
+  const grossTotal = Number(summary.gross_total || 0);
+  if ((kind === "revenue" || kind === "transactions") && grossTotal > 0 && discountTotal > 0) {
+    metrics.push({ label: "Penjualan kotor", value: formatIDR(grossTotal) });
+    const parts = [
+      Number(summary.promo_discount || 0) > 0 ? `promo ${formatIDR(Number(summary.promo_discount))}` : "",
+      Number(summary.reward_discount || 0) > 0 ? `reward ${formatIDR(Number(summary.reward_discount))}` : "",
+      Number(summary.points_discount || 0) > 0 ? `poin ${formatIDR(Number(summary.points_discount))}` : "",
+      Number(summary.other_discount || 0) > 0 ? `lainnya ${formatIDR(Number(summary.other_discount))}` : "",
+    ].filter(Boolean);
+    metrics.push({
+      label: "Total diskon",
+      value: `− ${formatIDR(discountTotal)}${parts.length ? ` (${parts.join(", ")})` : ""}`,
+    });
+  }
   // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
   const loyaltyDiscount = Number(summary.loyalty_discount || 0);
   const loyaltyPoints = Number(summary.loyalty_points_redeemed || 0);

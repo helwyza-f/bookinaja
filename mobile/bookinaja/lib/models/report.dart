@@ -31,6 +31,10 @@ class TxnRow {
   final int paid;
   final int outstanding;
   final DateTime? date;
+  final int discount; // total potongan (promo/reward/poin/lainnya)
+  final int promoDiscount; // bagian potongan yang berasal dari promo
+  final String promoName; // nama promo terpakai (kosong = tanpa promo)
+  final String promoCode;
 
   const TxnRow({
     this.id = '',
@@ -46,6 +50,10 @@ class TxnRow {
     this.paid = 0,
     this.outstanding = 0,
     this.date,
+    this.discount = 0,
+    this.promoDiscount = 0,
+    this.promoName = '',
+    this.promoCode = '',
   });
 
   factory TxnRow.fromJson(Map<String, dynamic> j) => TxnRow(
@@ -62,9 +70,19 @@ class TxnRow {
         paid: _money(j['paid']),
         outstanding: _money(j['sisa']),
         date: _date(j['tanggal']),
+        discount: _money(j['promo_discount']) +
+            _money(j['reward_discount']) +
+            _money(j['points_discount']) +
+            _money(j['other_discount']),
+        promoDiscount: _money(j['promo_discount']),
+        promoName: '${j['promo_name'] ?? ''}',
+        promoCode: '${j['promo_code'] ?? ''}',
       );
 
   bool get isPos => type == 'pos';
+
+  /// Label promo untuk baris transaksi: nama promo, fallback kode.
+  String get promoLabel => promoName.isNotEmpty ? promoName : promoCode;
 
   /// Nama metode ramah: display_name tenant bila ada (mis. "QRIS EDC"), jika
   /// tidak kode mentah. Caller boleh memoles kode built-in (cash→Tunai).
@@ -571,6 +589,14 @@ class ReportBundle {
   final int posRevenue; // by_channel (Fase 2)
   final int customersCount; // pelanggan unik (Fase 2)
   final int avgOrderValue; // AOV dari server (Fase 2); 0 bila tak ada
+  // Rekonsiliasi omzet: kotor + penyesuaian aturan harga − diskon = omzet.
+  final int grossTotal; // penjualan kotor (sebelum diskon/aturan harga)
+  final int promoDiscount;
+  final int rewardDiscount;
+  final int pointsDiscount;
+  final int otherDiscount;
+  final int ruleAdjust; // aturan harga (happy hour = negatif, peak = positif)
+  final int promoOrders; // jumlah transaksi yang memakai promo
   final List<TxnRow> transactions;
   final List<ExpenseRow> expenses;
 
@@ -584,9 +610,22 @@ class ReportBundle {
     this.posRevenue = 0,
     this.customersCount = 0,
     this.avgOrderValue = 0,
+    this.grossTotal = 0,
+    this.promoDiscount = 0,
+    this.rewardDiscount = 0,
+    this.pointsDiscount = 0,
+    this.otherDiscount = 0,
+    this.ruleAdjust = 0,
+    this.promoOrders = 0,
     this.transactions = const [],
     this.expenses = const [],
   });
+
+  /// Total potongan harga (promo + reward + poin + lainnya).
+  int get discountTotal => promoDiscount + rewardDiscount + pointsDiscount + otherDiscount;
+
+  /// Ada selisih kotor→omzet yang perlu dijelaskan di laporan.
+  bool get hasReconciliation => grossTotal > 0 && (discountTotal > 0 || ruleAdjust != 0);
 
   /// Laba kotor = pendapatan diterima − biaya operasional.
   int get laba => diterima - biaya;
@@ -608,6 +647,13 @@ class ReportBundle {
         posRevenue: summaryInt(revSummary, 'pos_total'),
         customersCount: summaryInt(revSummary, 'customers_count'),
         avgOrderValue: summaryInt(revSummary, 'avg_order_value'),
+        grossTotal: summaryInt(revSummary, 'gross_total'),
+        promoDiscount: summaryInt(revSummary, 'promo_discount'),
+        rewardDiscount: summaryInt(revSummary, 'reward_discount'),
+        pointsDiscount: summaryInt(revSummary, 'points_discount'),
+        otherDiscount: summaryInt(revSummary, 'other_discount'),
+        ruleAdjust: summaryInt(revSummary, 'rule_adjust'),
+        promoOrders: summaryInt(revSummary, 'promo_orders'),
       );
 
   static int summaryInt(dynamic summary, String key) {
@@ -643,6 +689,42 @@ class ReportBundle {
     return items
         .whereType<Map>()
         .map((e) => ExpenseRow.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+}
+
+/// Satu baris pemakaian promo per kode (`/reports/promo-usage`).
+class PromoUsageRow {
+  final String code;
+  final String name;
+  final int orders;
+  final int discountTotal;
+  final int grossTotal;
+  final int netTotal;
+
+  const PromoUsageRow({
+    this.code = '',
+    this.name = '',
+    this.orders = 0,
+    this.discountTotal = 0,
+    this.grossTotal = 0,
+    this.netTotal = 0,
+  });
+
+  factory PromoUsageRow.fromJson(Map<String, dynamic> j) => PromoUsageRow(
+        code: '${j['code'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        orders: _money(j['orders']),
+        discountTotal: _money(j['discount_total']),
+        grossTotal: _money(j['gross_total']),
+        netTotal: _money(j['net_total']),
+      );
+
+  static List<PromoUsageRow> parse(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => PromoUsageRow.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
 }
