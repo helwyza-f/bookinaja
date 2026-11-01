@@ -6,7 +6,6 @@ import '../api/api_client.dart';
 import '../models/subscription.dart';
 import '../repositories/billing_repository.dart';
 import '../screens/payment_webview_screen.dart';
-import '../screens/subscription_qris_screen.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 
@@ -37,10 +36,10 @@ Future<bool> runSubscriptionCheckout(
 
   final billing = context.read<BillingRepository>();
   try {
-    // Langganan ditagih via Core API QRIS (akun platform) — render QR langsung.
+    // Langganan ditagih lewat payment gateway (Xendit) akun platform.
     final res = await billing.checkout(plan: planKey, interval: interval);
     if (!context.mounted) return false;
-    if (!res.hasQris && !res.hasPaymentPage) {
+    if (!res.hasPaymentPage) {
       BkToast.info(
         context,
         'Gagal menyiapkan pembayaran',
@@ -48,19 +47,11 @@ Future<bool> runSubscriptionCheckout(
       );
       return false;
     }
-    // QRIS (Core API): layar render QR + polling status. Fallback WebView utk
-    // gateway hosted (mis. Xendit) bila QR tak tersedia.
-    final paid = res.hasQris
-        ? await Navigator.of(context).push<bool>(
-            MaterialPageRoute(
-              builder: (_) => SubscriptionQrisScreen(result: res, planKey: planKey),
-            ),
-          )
-        : await Navigator.of(context).push<bool>(
-            MaterialPageRoute(
-              builder: (_) => PaymentWebViewScreen(url: res.redirectUrl),
-            ),
-          );
+    final paid = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PaymentWebViewScreen(url: res.redirectUrl),
+      ),
+    );
     // Apa pun hasilnya, muat ulang bootstrap: status final ditentukan callback
     // gateway → server, bukan UI.
     await auth.refreshAppMode();

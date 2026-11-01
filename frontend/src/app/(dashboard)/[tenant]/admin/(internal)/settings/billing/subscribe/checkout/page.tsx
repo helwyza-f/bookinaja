@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Script from "next/script";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, ArrowRight, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +23,13 @@ import {
   parsePlanPricing,
   type BillingPlanDefinition,
 } from "@/lib/pricing";
+
+type SnapWindow = Window & {
+  snap?: {
+    pay: (token: string, options?: Record<string, unknown>) => void;
+  };
+  __midtransSnapPromise?: Promise<SnapWindow["snap"] | null>;
+};
 
 type SubscriptionInfo = {
   plan?: string;
@@ -50,10 +57,7 @@ export default function SettingsBillingCheckoutPage() {
   const [sub, setSub] = useState<SubscriptionInfo | null>(null);
   const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [checkingMidtrans, setCheckingMidtrans] = useState(false);
-  // QRIS Core API: setelah checkout, tampilkan QR untuk discan (ganti Snap).
-  const [qr, setQr] = useState<{ qrString: string; qrURL: string; expiry: string } | null>(null);
-  const [paid, setPaid] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [midtransReady, setMidtransReady] = useState(false);
 
   useEffect(() => {
     api
@@ -68,29 +72,9 @@ export default function SettingsBillingCheckoutPage() {
       .catch(() => {});
   }, []);
 
-  // Poll status langganan setelah QR tampil → deteksi pembayaran (webhook
-  // Midtrans yang menandai order lunas), lalu arahkan balik.
   useEffect(() => {
-    if (!qr) return;
-    pollRef.current = setInterval(async () => {
-      try {
-        const res = await api.get("/billing/subscription");
-        const s = res.data as SubscriptionInfo | null;
-        const active = (s?.status || "").toLowerCase() === "active";
-        if (active && (s?.plan || "").toLowerCase() === selectedPlan) {
-          setPaid(true);
-          if (pollRef.current) clearInterval(pollRef.current);
-          toast.success("Pembayaran berhasil, langganan aktif.");
-          setTimeout(() => router.push("/admin/settings/billing"), 1200);
-        }
-      } catch {
-        /* diamkan — lanjut polling */
-      }
-    }, 4000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-  }, [qr, selectedPlan, router]);
+    setMidtransReady(Boolean(typeof window !== "undefined" && (window as SnapWindow).snap));
+  }, []);
 
   const planState = resolvePlanState({
     plan: sub?.plan,
@@ -135,33 +119,86 @@ export default function SettingsBillingCheckoutPage() {
         "Pembayaran diproses lewat gateway pembayaran.",
       ];
 
+  const loadMidtransSnap = async () => {
+    if (typeof window === "undefined") return null;
+
+    const snapWindow = window as SnapWindow;
+    if (snapWindow.snap) return snapWindow.snap;
+    if (snapWindow.__midtransSnapPromise) return snapWindow.__midtransSnapPromise;
+
+    snapWindow.__midtransSnapPromise = new Promise((resolve) => {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        'script[data-midtrans-snap="bookinaja"]',
+      );
+
+      const finish = () => resolve((window as SnapWindow).snap || null);
+
+      if (existingScript) {
+        existingScript.addEventListener("load", finish, { once: true });
+        existingScript.addEventListener("error", () => resolve(null), { once: true });
+        window.setTimeout(finish, 1500);
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src =
+        (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || "").toLowerCase() === "true"
+          ? "https://app.midtrans.com/snap/snap.js"
+          : "https://app.sandbox.midtrans.com/snap/snap.js";
+      script.setAttribute("data-client-key", process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "");
+      script.setAttribute("data-midtrans-snap", "bookinaja");
+      script.async = true;
+      script.onload = finish;
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+
+    return snapWindow.__midtransSnapPromise;
+  };
+
+  const waitForSnap = async () => {
+    if (typeof window === "undefined") return null;
+    const existingSnap = (window as SnapWindow).snap;
+    if (existingSnap) return existingSnap;
+
+    setCheckingMidtrans(true);
+    try {
+      const loadedSnap = await loadMidtransSnap();
+      if (loadedSnap) return loadedSnap;
+      toast.error("Checkout belum siap. Coba refresh sekali lagi.");
+      return null;
+    } finally {
+      setCheckingMidtrans(false);
+    }
+  };
+
   const checkout = async () => {
     if (!canManage) {
       toast.error("Hanya owner workspace yang bisa mengubah langganan.");
       return;
     }
-    setCheckingMidtrans(true);
     try {
-      // Langganan ditagih via Core API QRIS (akun platform) — render QR langsung.
+      // Langganan ditagih lewat payment gateway (Xendit) akun platform.
       const res = await api.post("/billing/checkout", {
         plan: selectedPlan,
         interval: isAnnual ? "annual" : "monthly",
       });
 
-      if (res.data?.qr_string) {
-        setQr({
-          qrString: res.data.qr_string,
-          qrURL: res.data.qr_url || "",
-          expiry: res.data.expiry_time || "",
-        });
-        return;
-      }
-      // Fallback gateway redirect (mis. Xendit invoice).
-      if (res.data?.redirect_url) {
+      // Gateway redirect (mis. Xendit): tak butuh Snap, langsung ke invoice.
+      if (!res.data?.snap_token && res.data?.redirect_url) {
         window.location.assign(res.data.redirect_url);
         return;
       }
-      toast.error("Gateway belum mengembalikan QR. Coba lagi.");
+      const snap = await waitForSnap();
+      if (!snap) return;
+      snap.pay(res.data.snap_token, {
+        onSuccess: () => {
+          toast.success("Pembayaran berhasil");
+          router.push("/admin/settings/billing");
+        },
+        onPending: () => toast.message("Pembayaran tertunda"),
+        onError: () => toast.error("Pembayaran gagal"),
+      });
     } catch (error) {
       const message =
         typeof error === "object" &&
@@ -171,13 +208,24 @@ export default function SettingsBillingCheckoutPage() {
           ? (error as { response?: { data?: { error?: string } } }).response?.data?.error
           : "Gagal checkout";
       toast.error(message);
-    } finally {
-      setCheckingMidtrans(false);
     }
   };
 
   return (
     <div className="space-y-5 p-4 pb-20 sm:space-y-6 sm:p-6">
+      <Script
+        src={
+          (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || "").toLowerCase() === "true"
+            ? "https://app.midtrans.com/snap/snap.js"
+            : "https://app.sandbox.midtrans.com/snap/snap.js"
+        }
+        data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
+        data-midtrans-snap="bookinaja"
+        strategy="afterInteractive"
+        onLoad={() => setMidtransReady(Boolean((window as SnapWindow).snap))}
+        onError={() => setMidtransReady(false)}
+      />
+
       <div className="flex items-center justify-between gap-3">
         <Button
           variant="ghost"
@@ -191,6 +239,12 @@ export default function SettingsBillingCheckoutPage() {
           Checkout
         </Badge>
       </div>
+
+      {!midtransReady ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          Checkout sedang disiapkan.
+        </div>
+      ) : null}
 
       <section className="space-y-3">
         <Badge
@@ -284,74 +338,34 @@ export default function SettingsBillingCheckoutPage() {
           </Card>
 
           <Card className="rounded-xl border-slate-200/80 bg-white/96 p-5 shadow-sm dark:border-white/10 dark:bg-[#0f1117]/96 sm:p-6">
-            {qr ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                  Scan QRIS untuk bayar
-                </div>
-                <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10">
-                  <QRCodeSVG value={qr.qrString} size={220} level="M" includeMargin />
-                </div>
-                <div className="mt-3 text-2xl font-black tracking-tight text-slate-950 dark:text-white">
-                  Rp {formatIDR(chargeToday)}
-                </div>
-                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Scan pakai aplikasi e-wallet / m-banking apa saja (GoPay, OVO, Dana, BCA, dll.).
-                </p>
-                {qr.expiry ? (
-                  <p className="mt-1 text-xs text-slate-400">Berlaku s/d {qr.expiry}</p>
-                ) : null}
-                <div className="mt-4 flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-300">
-                  {paid ? (
-                    <>
-                      <Check className="h-4 w-4" /> Pembayaran diterima
-                    </>
-                  ) : (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Menunggu pembayaran…
-                    </>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() => setQr(null)}
-                  className="mt-4 w-full rounded-lg bg-white dark:bg-transparent"
-                >
-                  Batalkan
-                </Button>
+            <div className="space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                Lanjutkan pembayaran
               </div>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                    Lanjutkan pembayaran
-                  </div>
-                  <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    Kalau paket dan tagihannya sudah sesuai, lanjutkan untuk menampilkan QRIS pembayaran.
-                  </p>
-                </div>
+              <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Kalau paket dan tagihannya sudah sesuai, lanjutkan ke halaman pembayaran untuk menyelesaikannya.
+              </p>
+            </div>
 
-                <Button
-                  onClick={checkout}
-                  disabled={checkingMidtrans || !canManage}
-                  className="mt-5 h-12 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
-                >
-                  {checkingMidtrans ? "Menyiapkan QRIS..." : "Lanjut ke pembayaran"}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
+            <Button
+              onClick={checkout}
+              disabled={checkingMidtrans || !canManage}
+              className="mt-5 h-12 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+            >
+              {checkingMidtrans ? "Menyiapkan checkout..." : "Lanjut ke pembayaran"}
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
 
-                {!canManage ? (
-                  <p className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
-                    Hanya owner workspace yang bisa menyelesaikan pembayaran langganan.
-                  </p>
-                ) : null}
+            {!canManage ? (
+              <p className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                Hanya owner workspace yang bisa menyelesaikan pembayaran langganan.
+              </p>
+            ) : null}
 
-                <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <ShieldCheck className="h-4 w-4" />
-                  Pembayaran QRIS diproses lewat gateway pembayaran aktif.
-                </div>
-              </>
-            )}
+            <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <ShieldCheck className="h-4 w-4" />
+              Pembayaran diproses lewat gateway pembayaran aktif.
+            </div>
 
             <div className="mt-4 grid gap-2">
               <Button asChild variant="outline" className="w-full rounded-lg bg-white dark:bg-transparent">
