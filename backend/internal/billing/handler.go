@@ -486,6 +486,7 @@ func parseReportQuery(c *gin.Context) ReportQuery {
 		Hour:     c.Query("hour"),
 		Resource: c.Query("resource"),
 		Category: c.Query("category"),
+		Discount: c.Query("discount"),
 	}
 }
 
@@ -508,6 +509,20 @@ func (h *Handler) GetTenantPaymentBreakdown(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.PaymentBreakdown(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GetTenantPromoUsage — ringkasan pemakaian promo per kode (laporan diskon).
+func (h *Handler) GetTenantPromoUsage(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.PromoUsage(c.Request.Context(), tenantID, parseReportQuery(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

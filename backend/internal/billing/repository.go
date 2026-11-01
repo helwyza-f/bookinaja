@@ -831,8 +831,19 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.balance_due, 0)::numeric AS sisa,
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
-				COALESCE(b.start_time, b.created_at) AS tanggal
+				COALESCE(b.start_time, b.created_at) AS tanggal,
+				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
+				COALESCE(NULLIF(b.base_subtotal, 0),
+					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0))::numeric AS gross,
+				COALESCE(b.pricing_rule_discount, 0)::numeric AS rule_adjust,
+				(CASE WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
+				0::numeric AS reward_discount,
+				(CASE WHEN b.promo_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
+				(CASE WHEN b.promo_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				COALESCE(b.promo_code, '') AS promo_code,
+				COALESCE(pcb.name, '') AS promo_name
 			FROM bookings b
+			LEFT JOIN tenant_promo_codes pcb ON pcb.id = b.promo_id
 			LEFT JOIN customers c ON c.id = b.customer_id
 			LEFT JOIN resources res ON res.id = b.resource_id
 			LEFT JOIN tenant_payment_methods pmb ON pmb.tenant_id = b.tenant_id AND pmb.code = b.payment_method
@@ -858,8 +869,18 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
 				COALESCE(so.loyalty_points_used, 0)::numeric AS loyalty_points,
-				COALESCE(so.completed_at, so.updated_at, so.created_at) AS tanggal
+				COALESCE(so.completed_at, so.updated_at, so.created_at) AS tanggal,
+				COALESCE(NULLIF(so.base_subtotal, 0),
+					COALESCE(so.grand_total, 0) + COALESCE(so.discount_amount, 0) - COALESCE(so.pricing_rule_discount, 0))::numeric AS gross,
+				COALESCE(so.pricing_rule_discount, 0)::numeric AS rule_adjust,
+				(CASE WHEN so.promo_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
+				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
+				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) > 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
+				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) = 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				COALESCE(so.promo_code, '') AS promo_code,
+				COALESCE(pcs.name, '') AS promo_name
 			FROM sales_orders so
+			LEFT JOIN tenant_promo_codes pcs ON pcs.id = so.promo_id
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN resources res ON res.id = so.resource_id
 			LEFT JOIN tenant_payment_methods pms ON pms.tenant_id = so.tenant_id AND pms.code = so.payment_method
@@ -885,6 +906,9 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 		ResourceColumn: "resource",
 		HourColumn:     "tanggal",
 	}, tenantID)
+
+	// Drill-down diskon: ?discount=promo (pakai promo) | any (ada potongan apa pun).
+	whereSQL = appendDiscountFilter(whereSQL, q.Discount)
 
 	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
 	if err != nil {
@@ -912,6 +936,58 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 	return res, nil
 }
 
+// appendDiscountFilter menambah syarat diskon ke WHERE laporan (whereSQL bisa
+// kosong atau diawali " WHERE ").
+func appendDiscountFilter(whereSQL, mode string) string {
+	cond := ""
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "promo":
+		cond = "promo_discount > 0"
+	case "any":
+		cond = "(promo_discount + reward_discount + points_discount + other_discount) > 0"
+	default:
+		return whereSQL
+	}
+	if whereSQL == "" {
+		return " WHERE " + cond
+	}
+	return whereSQL + " AND " + cond
+}
+
+// PromoUsage — ringkasan pemakaian promo per kode pada periode: jumlah transaksi,
+// total potongan, penjualan kotor & omzet bersih transaksi yang memakai promo.
+func (r *Repository) PromoUsage(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe",
+	}, tenantID)
+	whereSQL = appendDiscountFilter(whereSQL, "promo")
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			COALESCE(NULLIF(promo_code, ''), '-') AS code,
+			COALESCE(NULLIF(MAX(promo_name), ''), COALESCE(NULLIF(promo_code, ''), '-')) AS name,
+			COUNT(*) AS orders,
+			COALESCE(SUM(promo_discount), 0) AS discount_total,
+			COALESCE(SUM(gross), 0) AS gross_total,
+			COALESCE(SUM(total), 0) AS net_total
+		FROM report`+whereSQL+`
+		GROUP BY promo_code
+		ORDER BY discount_total DESC, orders DESC
+		LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 // revenueSummary menghitung ringkasan (total/paid/outstanding/entries) plus
 // by_channel (booking/pos), avg_order_value, dan customers_count untuk satu WHERE.
 func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, args []any) (map[string]any, error) {
@@ -925,6 +1001,15 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 			COALESCE(SUM(total) FILTER (WHERE tipe = 'pos'), 0) AS pos_total,
 			COALESCE(ROUND(SUM(total) / NULLIF(COUNT(*), 0)), 0) AS avg_order_value,
 			COUNT(DISTINCT customer_id) FILTER (WHERE customer_id IS NOT NULL) AS customers_count,
+			COALESCE(SUM(gross), 0) AS gross_total,
+			COALESCE(SUM(promo_discount), 0) AS promo_discount,
+			COALESCE(SUM(reward_discount), 0) AS reward_discount,
+			COALESCE(SUM(points_discount), 0) AS points_discount,
+			COALESCE(SUM(other_discount), 0) AS other_discount,
+			COALESCE(SUM(promo_discount + reward_discount + points_discount + other_discount), 0) AS discount_total,
+			COALESCE(SUM(rule_adjust), 0) AS rule_adjust,
+			COUNT(*) FILTER (WHERE promo_discount > 0) AS promo_orders,
+			COUNT(*) FILTER (WHERE promo_discount + reward_discount + points_discount + other_discount > 0) AS discounted_orders,
 			COALESCE(SUM(loyalty_points), 0) AS loyalty_points_redeemed,
 			COALESCE(SUM(loyalty_points), 0) * COALESCE(
 				(SELECT (config->>'rp_per_point')::numeric FROM loyalty_programs

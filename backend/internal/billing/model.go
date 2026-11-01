@@ -249,6 +249,9 @@ type ReportQuery struct {
 	Hour     string
 	Resource string
 	Category string // filter kategori biaya (drill Laba/Rugi & Biaya)
+	// Discount (opsional) memfilter daftar transaksi: "promo" = hanya yang pakai
+	// promo; "any" = ada potongan apa pun (promo/reward/poin/lainnya).
+	Discount string
 	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
 	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
 	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut

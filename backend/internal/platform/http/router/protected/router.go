@@ -671,6 +671,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
+				// Pemakaian promo per kode (total potongan, jumlah transaksi) — rekonsiliasi diskon.
+				reports.GET("/promo-usage", cfg.BillingHandler.GetTenantPromoUsage)
 				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
