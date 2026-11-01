@@ -1400,6 +1400,14 @@ export default function BookingDetailPage() {
     payment_status: booking.payment_status,
     options: booking.options,
     orders: booking.orders,
+    // Potongan promo booking → baris diskon di nota (subtotal = total + potongan).
+    ...(Number(booking.discount_amount || 0) > 0
+      ? {
+          items_subtotal: Number(booking.grand_total || 0) + Number(booking.discount_amount || 0),
+          discount_amount: Number(booking.discount_amount || 0),
+          discount_label: booking.promo_code ? `Promo ${booking.promo_code}` : "Diskon",
+        }
+      : {}),
   };
 
   return (

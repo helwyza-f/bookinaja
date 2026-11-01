@@ -586,6 +586,11 @@ export default function KasirPage() {
           balance_due: 0,
           payment_status: opts.isCash ? "Lunas" : "Menunggu verifikasi",
           payment_method: methodLabel,
+          items_subtotal: total,
+          discount_amount: promoDiscount,
+          discount_label: promoCode ? `Promo ${promoCode}` : "Diskon",
+          rule_adjust: effectiveTotal - total + promoDiscount,
+          rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
             quantity: l.qty,

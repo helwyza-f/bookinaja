@@ -49,7 +49,8 @@ List<String> posReceiptBody(ReceiptSettings s, PosResult r, {String cashierName 
     if (showBreakdown) ...[
       amountRow('Subtotal', r.itemsSubtotal),
       if (hasRule) signedRow(_clip(r.ruleNames.trim(), width - 14), r.ruleDiscount),
-      if (hasPromo) signedRow('Diskon', -r.promoDiscount),
+      if (hasPromo)
+        signedRow(_clip(r.discountLabel.trim().isEmpty ? 'Diskon' : r.discountLabel.trim(), width - 14), -r.promoDiscount),
     ],
     amountRow('Total', r.total),
     if (r.cashReceived != null) amountRow('Tunai', r.cashReceived!),

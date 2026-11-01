@@ -26,6 +26,7 @@ class PosResult {
   final int ruleDiscount; // delta aturan harga (negatif = turun)
   final String ruleNames; // nama aturan terpakai (untuk label baris)
   final int promoDiscount; // potongan promo (positif = nilai diskon)
+  final String discountLabel; // label baris potongan di nota (mis. "Promo DISKON 10%")
   const PosResult({
     required this.orderNumber,
     required this.total,
@@ -37,7 +38,34 @@ class PosResult {
     this.ruleDiscount = 0,
     this.ruleNames = '',
     this.promoDiscount = 0,
+    this.discountLabel = '',
   });
+
+  /// Bangun hasil/nota dari order kasir yang sudah termuat — SATU jalur agar
+  /// nota selalu memuat aturan harga & potongan (promo/poin) dan jumlah baris
+  /// sinkron dengan Total.
+  factory PosResult.fromOrder(
+    PosOrder order, {
+    required String paymentMethod,
+    int? cashReceived,
+  }) {
+    final name = order.promoName.isNotEmpty ? order.promoName : order.promoCode;
+    final label = order.promoCode.isNotEmpty
+        ? 'Promo $name'
+        : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon');
+    return PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      cashReceived: cashReceived,
+      items: order.items,
+      paymentMethod: paymentMethod,
+      createdAt: order.createdAt,
+      ruleDiscount: order.ruleDiscount,
+      ruleNames: order.ruleNames,
+      promoDiscount: order.discountAmount,
+      discountLabel: label,
+    );
+  }
 
   /// Jumlah subtotal baris (harga dasar, sebelum aturan & promo).
   int get itemsSubtotal => items.fold(0, (a, l) => a + l.subtotal);
@@ -784,6 +812,9 @@ class PosController extends ChangeNotifier {
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
           promoDiscount: order.discountAmount,
+          discountLabel: order.promoCode.isNotEmpty
+              ? 'Promo ${order.promoName.isNotEmpty ? order.promoName : order.promoCode}'
+              : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon'),
         ),
       );
     });
@@ -824,6 +855,9 @@ class PosController extends ChangeNotifier {
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
           promoDiscount: order.discountAmount,
+          discountLabel: order.promoCode.isNotEmpty
+              ? 'Promo ${order.promoName.isNotEmpty ? order.promoName : order.promoCode}'
+              : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon'),
         ),
       );
     });

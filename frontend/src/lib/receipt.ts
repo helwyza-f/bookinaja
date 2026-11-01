@@ -66,6 +66,13 @@ export type ReceiptBooking = {
   balance_due?: number;
   payment_status?: string;
   payment_method?: string;
+  // Rincian harga agar nota sinkron dengan Total: subtotal item + penyesuaian
+  // aturan harga − potongan (promo/poin) = grand_total.
+  items_subtotal?: number;
+  rule_adjust?: number; // negatif = turun (happy hour)
+  rule_label?: string;
+  discount_amount?: number; // positif = nilai potongan
+  discount_label?: string; // mis. "Promo DISKON 10%"
   options?: Array<{
     item_name?: string;
     item_type?: string;
@@ -208,6 +215,24 @@ const buildReceiptLineItems = (booking: ReceiptBooking) => {
   if (lines.length === 0) {
     lines.push("RINCIAN");
     lines.push(...formatReceiptItem(booking.resource_name || "Transaksi", 1, Number(booking.grand_total || 0), Number(booking.grand_total || 0)));
+  }
+
+  // Penyesuaian harga & potongan → Subtotal + baris penyesuaian, supaya jumlah
+  // baris item SINKRON dengan Total (bukan lompat item → Total).
+  const rule = Number(booking.rule_adjust || 0);
+  const discount = Number(booking.discount_amount || 0);
+  if ((rule !== 0 || discount > 0) && Number(booking.items_subtotal || 0) > 0) {
+    lines.push("--------------------------------");
+    lines.push(formatReceiptRow("Subtotal", formatReceiptIDR(booking.items_subtotal), 32));
+    if (rule !== 0) {
+      const sign = rule < 0 ? "-" : "+";
+      lines.push(
+        formatReceiptRow(booking.rule_label || "Aturan harga", `${sign} ${formatReceiptIDR(Math.abs(rule))}`, 32),
+      );
+    }
+    if (discount > 0) {
+      lines.push(formatReceiptRow(booking.discount_label || "Diskon", `- ${formatReceiptIDR(discount)}`, 32));
+    }
   }
 
   return lines.join("\n");

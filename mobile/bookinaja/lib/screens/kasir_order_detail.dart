@@ -708,25 +708,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   /// sudah termuat (pola sama dgn _closeBon) lalu pakai jalur cetak manual yang
   /// memberi umpan balik jelas bila printer belum terhubung.
   Future<void> _reprint(PosOrder order) async {
-    final r = PosResult(
-      orderNumber: order.orderNumber,
-      total: order.grandTotal,
-      items: order.items,
-      paymentMethod: order.paymentMethodDisplay,
-      createdAt: order.createdAt,
-    );
+    final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
     await printReceiptManual(context, r);
   }
 
   /// Bagikan nota transaksi via WhatsApp (pilih kontak sendiri; teks/gambar).
   Future<void> _shareWa(PosOrder order) async {
-    final r = PosResult(
-      orderNumber: order.orderNumber,
-      total: order.grandTotal,
-      items: order.items,
-      paymentMethod: order.paymentMethodDisplay,
-      createdAt: order.createdAt,
-    );
+    final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
     await sharePosReceiptWa(context, r);
   }
 
@@ -736,13 +724,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       await context.read<PosController>().closeOpenOrder(order.id);
       if (!mounted) return;
       // Bon prabayar (sudah lunas) ditutup → tawarkan cetak struk final.
-      final r = PosResult(
-        orderNumber: order.orderNumber,
-        total: order.grandTotal,
-        items: order.items,
-        paymentMethod: order.paymentMethodDisplay,
-        createdAt: order.createdAt,
-      );
+      final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
       presentPosSuccess(context, r, onDone: () {
         if (mounted) Navigator.of(context).pop();
       });
@@ -805,13 +787,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       await _load();
     } else {
       // Bayar & tutup → momen menang + opsi cetak nota (sama seperti kasir).
-      final r = PosResult(
-        orderNumber: order.orderNumber,
-        total: order.grandTotal,
+      final r = PosResult.fromOrder(
+        order,
         cashReceived: outcome.cashReceived,
-        items: order.items,
         paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethodDisplay : outcome.methodLabel,
-        createdAt: order.createdAt,
       );
       presentPosSuccess(context, r, onDone: () {
         if (mounted) Navigator.of(context).pop();
