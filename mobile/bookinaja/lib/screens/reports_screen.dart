@@ -358,6 +358,9 @@ class _DetailState extends State<_Detail> {
       case ReportKind.transaksi:
         c.ensureTxnFilterOptions(); // kasir & metode yang dipakai (filter dinamis)
         break;
+      case ReportKind.labarugi:
+        c.ensureProfitLoss();
+        break;
       case ReportKind.piutang:
         c.ensureAging(); // umur piutang server-side (akurat lintas halaman) + per pelanggan
         break;
@@ -458,7 +461,7 @@ class _DetailState extends State<_Detail> {
       case ReportKind.pembatalan:
         return [_PembatalanSection(controller: c)];
       case ReportKind.labarugi:
-        return [_LabaRugiSection(bundle: b)];
+        return [_LabaRugiSection(controller: c)];
       case ReportKind.okupansi:
         return [_OkupansiSection(controller: c, auth: auth)];
       case ReportKind.dihapus:
@@ -780,16 +783,38 @@ class _DetailState extends State<_Detail> {
           ),
         ]);
       case ReportKind.labarugi:
+        await c.ensureProfitLoss();
+        final pl = c.profitLoss.data ?? const ProfitLoss();
         return doc([
           ReportTable(
             title: 'Laba & Rugi',
             columns: const [ReportColumn('Pos'), ReportColumn('Nilai', numeric: true, money: true)],
             rows: [
-              ['Pendapatan diterima', b.diterima],
-              ['Biaya operasional', b.biaya],
-              ['Laba kotor', b.laba],
-              ['Piutang (belum diterima)', b.piutang],
+              ['Penjualan kotor', pl.grossSales],
+              ['Diskon & potongan', -pl.discounts],
+              ['Penjualan bersih', pl.netSales],
+              ['HPP', -pl.cogs],
+              ['Laba kotor', pl.grossProfit],
+              ['Biaya operasional', -pl.expenses],
+              ['Susut stok', -pl.shrinkage],
+              ['Laba bersih', pl.netProfit],
+              ['Sudah diterima', pl.received],
+              ['Piutang (belum diterima)', pl.outstanding],
             ],
+          ),
+          ReportTable(
+            title: 'Biaya per Kategori',
+            columns: const [ReportColumn('Kategori'), ReportColumn('Jumlah', numeric: true, money: true)],
+            rows: [for (final e in pl.expenseByCategory) [e.key, e.value]],
+          ),
+          ReportTable(
+            title: 'Tren 6 Bulan',
+            columns: const [
+              ReportColumn('Bulan'), ReportColumn('Penjualan bersih', numeric: true, money: true),
+              ReportColumn('HPP', numeric: true, money: true), ReportColumn('Biaya', numeric: true, money: true),
+              ReportColumn('Laba bersih', numeric: true, money: true),
+            ],
+            rows: [for (final t in pl.trend) [t.month, t.netSales, t.cogs, t.expenses, t.netProfit]],
           ),
         ]);
       case ReportKind.okupansi:
@@ -975,9 +1000,11 @@ class _DetailHero extends StatelessWidget {
         // Angka rinci (per jenis) ditampilkan di kartu ringkasan section.
         return _hero('Pembatalan & Refund', 'Ringkasan', 'Batal, no-show & perlu refund', null);
       case ReportKind.labarugi:
-        final margin = b.diterima > 0 ? (b.laba / b.diterima * 100).round() : 0;
-        return _hero('Laba kotor', 'Rp ${rupiah(b.laba)}',
-            'Diterima Rp ${rupiah(b.diterima)} · margin $margin%', null);
+        final pl = context.watch<ReportsController>().profitLoss.data;
+        if (pl == null) return _hero('Laba bersih', '…', 'Menghitung HPP & biaya', null);
+        return _hero(pl.netProfit >= 0 ? 'Laba bersih' : 'Rugi bersih',
+            '${pl.netProfit < 0 ? '−' : ''}Rp ${rupiah(pl.netProfit.abs())}',
+            'Penjualan bersih Rp ${rupiah(pl.netSales)} · margin ${pl.pctOf(pl.netProfit)}%', null);
       case ReportKind.okupansi:
         return _hero('Okupansi', 'Pemakaian', 'Resource & meja paling terpakai', null);
       case ReportKind.dihapus:
@@ -3232,86 +3259,143 @@ class _StokSectionState extends State<_StokSection> {
 /// biaya termuat). Catatan: laba berbasis kas DITERIMA, bukan akrual (piutang
 /// belum masuk). Per-kategori biaya lintas halaman menyusul (server-side).
 class _LabaRugiSection extends StatelessWidget {
-  final ReportBundle bundle;
-  const _LabaRugiSection({required this.bundle});
+  final ReportsController controller;
+  const _LabaRugiSection({required this.controller});
 
   @override
   Widget build(BuildContext context) {
-    final b = bundle;
-    final margin = b.diterima > 0 ? (b.laba / b.diterima * 100).round() : 0;
-    // Biaya per kategori dari expenses termuat.
-    final byCat = <String, int>{};
-    for (final e in b.expenses) {
-      final k = e.category.isEmpty ? 'Lainnya' : e.category;
-      byCat[k] = (byCat[k] ?? 0) + e.amount;
-    }
-    final cats = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-
-    Widget line(String label, int value, {Color? color, bool bold = false, bool minus = false}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(children: [
-            Expanded(child: Text(label, style: bold ? BKText.bodyStrong : BKText.bodyMdN)),
-            Text('${minus ? '− ' : ''}Rp ${rupiah(value)}',
-                style: (bold ? BKText.bodyStrong : BKText.bodyMd)
-                    .copyWith(fontWeight: FontWeight.w800, color: color ?? BK.ink)),
-          ]),
-        );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        BKCard(
-          child: Column(children: [
-            line('Pendapatan diterima', b.diterima, color: BK.live),
-            const Divider(height: 1, color: BK.line),
-            line('Biaya operasional', b.biaya, color: BK.crit, minus: true),
-            const Divider(height: 1, color: BK.line),
-            line('Laba kotor', b.laba, bold: true, color: b.laba >= 0 ? BK.ink : BK.crit),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(BK.r10),
-          ),
-          child: Row(children: [
-            const Icon(Icons.percent_rounded, size: 18, color: BK.accent),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Margin laba kotor', style: BKText.bodyMdN)),
-            Text('$margin%', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: BK.accent)),
-          ]),
-        ),
-        const SizedBox(height: 6),
-        Text('Berbasis kas diterima. Piutang Rp ${rupiah(b.piutang)} belum termasuk.',
-            style: BKText.hintN),
-        if (cats.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _sectionLabel('BIAYA PER KATEGORI'),
-          const SizedBox(height: 8),
-          Builder(builder: (context) {
-            final rng = context.read<ReportsController>().range;
-            return BKCard(
-              child: Column(children: [
-                for (final e in cats) ...[
-                  InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => _ExpenseDrillScreen(
-                        title: e.key,
-                        fetch: (repo) => repo.drillExpenses(from: rng.from, to: rng.to, category: e.key),
-                      ),
-                    )),
-                    child: _barRow(e.key, e.value, b.biaya, BK.crit),
-                  ),
-                  if (e != cats.last) const SizedBox(height: 12),
-                ],
+    return controller.profitLoss.when(
+      loading: () => const _CardLoading(lines: 6),
+      error: (e) => _sectionError('$e'),
+      data: (pl) {
+        Widget line(String label, int value, {bool bold = false, Color? color, String? hint}) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: bold ? BKText.bodyStrong : BKText.bodyMdN),
+                    if (hint != null) Text(hint, style: BKText.hintN),
+                  ]),
+                ),
+                Text('${value < 0 ? '− ' : ''}Rp ${rupiah(value.abs())}',
+                    style: (bold ? BKText.bodyStrong : BKText.bodyMd).copyWith(
+                        fontWeight: FontWeight.w800, color: color ?? (value < 0 ? BK.crit : BK.ink))),
               ]),
             );
-          }),
-        ],
-      ],
+        const div = Divider(height: 1, color: BK.line);
+        final rng = controller.range;
+        final maxTrend = pl.trend.fold<int>(1, (m, t) => [m, t.netSales, t.netProfit.abs()].reduce((a, b) => a > b ? a : b));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!pl.inventoryEnabled || pl.itemsWithoutCost > 0) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline_rounded, size: 18, color: BK.pend),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      !pl.inventoryEnabled
+                          ? 'Modul stok belum aktif, jadi HPP belum dihitung. Aktifkan stok & isi harga beli agar margin akurat.'
+                          : '${pl.itemsWithoutCost} item terjual belum punya harga beli — HPP-nya dihitung Rp 0.',
+                      style: BKText.hintN,
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+            ],
+            BKCard(
+              child: Column(children: [
+                line('Penjualan kotor', pl.grossSales),
+                div,
+                line('Diskon & potongan', -pl.discounts),
+                div,
+                line('Penjualan bersih', pl.netSales, bold: true),
+                div,
+                line('HPP (harga pokok)', -pl.cogs),
+                div,
+                line('Laba kotor', pl.grossProfit, bold: true, hint: 'margin ${pl.pctOf(pl.grossProfit)}%'),
+                div,
+                line('Biaya operasional', -pl.expenses),
+                if (pl.shrinkage != 0) ...[div, line('Susut stok', -pl.shrinkage)],
+                div,
+                line(pl.netProfit >= 0 ? 'Laba bersih' : 'Rugi bersih', pl.netProfit,
+                    bold: true,
+                    color: pl.netProfit >= 0 ? BK.live : BK.crit,
+                    hint: 'margin ${pl.pctOf(pl.netProfit)}%'),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Text('Sudah diterima Rp ${rupiah(pl.received)} · piutang Rp ${rupiah(pl.outstanding)}',
+                style: BKText.hintN),
+            if (pl.expenseByCategory.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _sectionLabel('BIAYA PER KATEGORI'),
+              const SizedBox(height: 8),
+              BKCard(
+                child: Column(children: [
+                  for (final e in pl.expenseByCategory) ...[
+                    InkWell(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => _ExpenseDrillScreen(
+                          title: e.key,
+                          fetch: (repo) => repo.drillExpenses(from: rng.from, to: rng.to, category: e.key),
+                        ),
+                      )),
+                      child: _barRow(e.key, e.value, pl.expenses, BK.crit),
+                    ),
+                    if (e != pl.expenseByCategory.last) const SizedBox(height: 12),
+                  ],
+                ]),
+              ),
+            ],
+            if (pl.trend.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _sectionLabel('TREN 6 BULAN'),
+              const SizedBox(height: 8),
+              BKCard(
+                child: Column(children: [
+                  SizedBox(
+                    height: 130,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      for (final t in pl.trend)
+                        Expanded(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                            Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Container(width: 10, height: 2 + 100 * t.netSales / maxTrend, color: BK.accent),
+                              const SizedBox(width: 3),
+                              Container(
+                                  width: 10,
+                                  height: 2 + 100 * t.netProfit.abs() / maxTrend,
+                                  color: t.netProfit >= 0 ? BK.live : BK.crit),
+                            ]),
+                            const SizedBox(height: 4),
+                            Text(_monShort(int.tryParse(t.month.length >= 7 ? t.month.substring(5, 7) : '') ?? 0),
+                                style: BKText.hintN),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Container(width: 8, height: 8, color: BK.accent),
+                    const SizedBox(width: 4),
+                    Text('Penjualan bersih', style: BKText.hintN),
+                    const SizedBox(width: 12),
+                    Container(width: 8, height: 8, color: BK.live),
+                    const SizedBox(width: 4),
+                    Text('Laba bersih', style: BKText.hintN),
+                  ]),
+                ]),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

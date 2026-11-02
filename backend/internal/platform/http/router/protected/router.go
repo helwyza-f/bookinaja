@@ -678,6 +678,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/promo-usage", cfg.BillingHandler.GetTenantPromoUsage)
 				// Pilihan filter dinamis (kasir & metode yang dipakai) untuk daftar transaksi.
 				reports.GET("/transaction-filters", cfg.BillingHandler.GetTenantTransactionFilters)
+				// Laba-Rugi: omzet − diskon − HPP (ledger stok) − biaya − susut + tren 6 bulan.
+				reports.GET("/profit-loss", cfg.BillingHandler.GetTenantProfitLoss)
 				// Piutang per pelanggan (+ nomor WA untuk tagih).
 				reports.GET("/receivables-customers", cfg.BillingHandler.GetTenantReceivablesByCustomer)
 				// Ringkasan alasan batal & pelanggan no-show.

@@ -60,6 +60,7 @@ class _RangeState {
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
   AsyncValue<DeletedTxnData>? deleted; // transaksi dihapus (audit soft-delete)
   TxnFilterOptions? txnFilterOptions; // kasir & metode yang dipakai (filter dinamis)
+  AsyncValue<ProfitLoss>? profitLoss; // laba-rugi + HPP
   List<InsightRow>? receivablesByCustomer; // piutang per pelanggan
   List<InsightRow>? cancelReasons; // alasan pembatalan
   List<InsightRow>? noShowCustomers; // pelanggan no-show
@@ -104,6 +105,21 @@ class ReportsController extends ChangeNotifier {
   bool get loadingMore => _cur.loadingMore;
   TxnFilter get txnFilter => _cur.txnFilter;
   TxnFilterOptions get txnFilterOptions => _cur.txnFilterOptions ?? const TxnFilterOptions();
+  AsyncValue<ProfitLoss> get profitLoss => _cur.profitLoss ?? const AsyncValue.loading();
+
+  Future<void> ensureProfitLoss() async {
+    final st = _cur;
+    if (st.profitLoss?.hasData == true) return;
+    final r = range;
+    st.profitLoss = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      _state(r).profitLoss = AsyncValue.data(await _repo.profitLoss(from: r.from, to: r.to));
+    } catch (e) {
+      _state(r).profitLoss = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
   List<InsightRow> get receivablesByCustomer => _cur.receivablesByCustomer ?? const [];
   List<InsightRow> get cancelReasons => _cur.cancelReasons ?? const [];
   List<InsightRow> get noShowCustomers => _cur.noShowCustomers ?? const [];
@@ -412,7 +428,10 @@ class ReportsController extends ChangeNotifier {
       st.resourceMix = null;
       st.deleted = null;
       st.txnFilterOptions = null;
+      final hadProfitLoss = st.profitLoss?.hasData == true;
+      st.profitLoss = null;
       refresh();
+      if (hadProfitLoss) ensureProfitLoss();
       if (hadSales) ensureSales();
       if (hadBreakdown) ensureBreakdown();
       if (hadAging) ensureAging();

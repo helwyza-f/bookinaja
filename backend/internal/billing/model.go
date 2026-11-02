@@ -112,14 +112,14 @@ type SubscriptionInfo struct {
 }
 
 type BillingOrder struct {
-	ID                    uuid.UUID `db:"id"`
-	TenantID              uuid.UUID `db:"tenant_id"`
-	OrderID               string    `db:"order_id"`
-	Plan                  string    `db:"plan"`
-	BillingInterval       string    `db:"billing_interval"`
-	Amount                int64     `db:"amount"`
-	Currency              string    `db:"currency"`
-	Status                string    `db:"status"`
+	ID                    uuid.UUID  `db:"id"`
+	TenantID              uuid.UUID  `db:"tenant_id"`
+	OrderID               string     `db:"order_id"`
+	Plan                  string     `db:"plan"`
+	BillingInterval       string     `db:"billing_interval"`
+	Amount                int64      `db:"amount"`
+	Currency              string     `db:"currency"`
+	Status                string     `db:"status"`
 	MidtransTransactionID *string    `db:"midtrans_transaction_id"`
 	MidtransPaymentType   *string    `db:"midtrans_payment_type"`
 	MidtransRaw           []byte     `db:"midtrans_raw"`
@@ -268,6 +268,26 @@ type ReportQuery struct {
 // product-mix, payment-breakdown). Items berisi seluruh baris.
 type TenantSeriesRes struct {
 	Items []map[string]any `json:"items"`
+}
+
+// ProfitLossRes — laporan Laba-Rugi (basis omzet/akrual) satu periode:
+// penjualan kotor − diskon = penjualan bersih; − HPP = laba kotor;
+// − biaya operasional − susut stok = laba bersih. Trend = 6 bulan terakhir.
+type ProfitLossRes struct {
+	GrossSales        float64          `json:"gross_sales"`
+	Discounts         float64          `json:"discounts"`
+	NetSales          float64          `json:"net_sales"`
+	Received          float64          `json:"received"`
+	Outstanding       float64          `json:"outstanding"`
+	COGS              float64          `json:"cogs"`
+	GrossProfit       float64          `json:"gross_profit"`
+	Expenses          float64          `json:"expenses"`
+	Shrinkage         float64          `json:"shrinkage"` // susut: waste + selisih opname
+	NetProfit         float64          `json:"net_profit"`
+	InventoryEnabled  bool             `json:"inventory_enabled"`
+	ItemsWithoutCost  int              `json:"items_without_cost"` // item terjual tanpa harga beli
+	ExpenseByCategory []map[string]any `json:"expense_by_category"`
+	Trend             []map[string]any `json:"trend,omitempty"`
 }
 
 // TransactionFilterOptionsRes — pilihan filter dinamis daftar transaksi.

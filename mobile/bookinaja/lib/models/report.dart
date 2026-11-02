@@ -781,3 +781,73 @@ class TxnFilterOptions {
   final Map<String, String> methods; // code → label
   const TxnFilterOptions({this.kasir = const [], this.methods = const {}});
 }
+
+/// Laba-Rugi (basis omzet) dari /reports/profit-loss:
+/// kotor − diskon = bersih; − HPP = laba kotor; − biaya − susut = laba bersih.
+class ProfitLoss {
+  final int grossSales, discounts, netSales, received, outstanding;
+  final int cogs, grossProfit, expenses, shrinkage, netProfit;
+  final bool inventoryEnabled;
+  final int itemsWithoutCost;
+  final List<MapEntry<String, int>> expenseByCategory;
+  final List<ProfitLossMonth> trend;
+
+  const ProfitLoss({
+    this.grossSales = 0,
+    this.discounts = 0,
+    this.netSales = 0,
+    this.received = 0,
+    this.outstanding = 0,
+    this.cogs = 0,
+    this.grossProfit = 0,
+    this.expenses = 0,
+    this.shrinkage = 0,
+    this.netProfit = 0,
+    this.inventoryEnabled = false,
+    this.itemsWithoutCost = 0,
+    this.expenseByCategory = const [],
+    this.trend = const [],
+  });
+
+  int pctOf(int part) => netSales > 0 ? (part / netSales * 100).round() : 0;
+
+  factory ProfitLoss.fromJson(dynamic res) {
+    final j = res is Map ? res : const {};
+    final cats = (j['expense_by_category'] is List ? j['expense_by_category'] as List : const [])
+        .whereType<Map>()
+        .map((e) => MapEntry('${e['category'] ?? 'Lainnya'}', _money(e['amount'])))
+        .toList();
+    final trend = (j['trend'] is List ? j['trend'] as List : const [])
+        .whereType<Map>()
+        .map((e) => ProfitLossMonth(
+              month: '${e['month'] ?? ''}',
+              netSales: _money(e['net_sales']),
+              cogs: _money(e['cogs']),
+              expenses: _money(e['expenses']),
+              netProfit: _money(e['net_profit']),
+            ))
+        .toList();
+    return ProfitLoss(
+      grossSales: _money(j['gross_sales']),
+      discounts: _money(j['discounts']),
+      netSales: _money(j['net_sales']),
+      received: _money(j['received']),
+      outstanding: _money(j['outstanding']),
+      cogs: _money(j['cogs']),
+      grossProfit: _money(j['gross_profit']),
+      expenses: _money(j['expenses']),
+      shrinkage: _money(j['shrinkage']),
+      netProfit: _money(j['net_profit']),
+      inventoryEnabled: j['inventory_enabled'] == true,
+      itemsWithoutCost: _money(j['items_without_cost']),
+      expenseByCategory: cats,
+      trend: trend,
+    );
+  }
+}
+
+class ProfitLossMonth {
+  final String month; // YYYY-MM
+  final int netSales, cogs, expenses, netProfit;
+  const ProfitLossMonth({required this.month, this.netSales = 0, this.cogs = 0, this.expenses = 0, this.netProfit = 0});
+}

@@ -134,6 +134,12 @@ class ReportsRepository {
     );
   }
 
+  /// Laba-Rugi periode (HPP dari ledger stok) + tren 6 bulan.
+  Future<ProfitLoss> profitLoss({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/profit-loss?${_range(from, to)}');
+    return ProfitLoss.fromJson(res);
+  }
+
   /// Kasir & metode bayar yang benar-benar dipakai pada periode (filter dinamis).
   Future<TxnFilterOptions> transactionFilters({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/transaction-filters?${_range(from, to)}');

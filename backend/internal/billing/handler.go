@@ -532,6 +532,13 @@ func (h *Handler) reportJSON(c *gin.Context, fn func(tenantID uuid.UUID, q Repor
 	c.JSON(http.StatusOK, res)
 }
 
+// GetTenantProfitLoss — Laba-Rugi (omzet − diskon − HPP − biaya − susut) + tren 6 bulan.
+func (h *Handler) GetTenantProfitLoss(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
+		return h.svc.ProfitLoss(c.Request.Context(), id, q)
+	})
+}
+
 // GetTenantTransactionFilters — kasir & metode bayar yang dipakai pada periode.
 func (h *Handler) GetTenantTransactionFilters(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {

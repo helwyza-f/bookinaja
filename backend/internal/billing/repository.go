@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1458,6 +1459,138 @@ func appendWhere(whereSQL, cond string) string {
 		return " WHERE " + cond
 	}
 	return whereSQL + " AND " + cond
+}
+
+// profitLossCore menghitung satu periode Laba-Rugi (tanpa tren).
+func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (ProfitLossRes, error) {
+	var out ProfitLossRes
+	// Nilai MapScan: numeric Postgres → string (lihat normalizeReportRow), COUNT → int64.
+	f := func(m map[string]any, k string) float64 {
+		switch v := m[k].(type) {
+		case float64:
+			return v
+		case int64:
+			return float64(v)
+		case int:
+			return float64(v)
+		case string:
+			n, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
+			return n
+		case []byte:
+			n, _ := strconv.ParseFloat(strings.TrimSpace(string(v)), 64)
+			return n
+		}
+		return 0
+	}
+
+	// Omzet (akrual): kotor, diskon, bersih, diterima, piutang.
+	base := r.revenueReportBaseSQL()
+	where, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	rev, err := r.revenueSummary(ctx, base, where, args)
+	if err != nil {
+		return out, err
+	}
+	out.NetSales = f(rev, "total")
+	out.Discounts = f(rev, "discount_total")
+	out.GrossSales = out.NetSales + out.Discounts
+	out.Received = f(rev, "paid")
+	out.Outstanding = f(rev, "outstanding")
+
+	// Biaya operasional per kategori.
+	expBase := `
+		WITH report AS (
+			SELECT e.expense_date AS tanggal,
+				COALESCE(NULLIF(e.category, ''), 'Lainnya') AS kategori,
+				COALESCE(e.amount, 0)::numeric AS jumlah
+			FROM expenses e WHERE e.tenant_id = $1
+		)`
+	ew, eargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, expBase+` SELECT kategori AS category, COALESCE(SUM(jumlah), 0) AS amount
+		FROM report`+ew+` GROUP BY 1 ORDER BY amount DESC`, eargs...)
+	if err != nil {
+		return out, err
+	}
+	if out.ExpenseByCategory, err = scanReportRows(rows); err != nil {
+		return out, err
+	}
+	for _, c := range out.ExpenseByCategory {
+		out.Expenses += f(c, "amount")
+	}
+
+	// HPP & susut dari ledger stok. unit_cost = snapshot saat mutasi; mutasi lama
+	// (sebelum snapshot) memakai harga beli item saat ini.
+	if err := r.db.GetContext(ctx, &out.InventoryEnabled,
+		`SELECT COALESCE(inventory_enabled, false) FROM tenants WHERE id = $1`, tenantID); err != nil {
+		return out, err
+	}
+	invBase := `
+		WITH report AS (
+			SELECT sm.created_at AS tanggal, sm.reason, sm.delta, sm.item_id,
+				COALESCE(NULLIF(sm.unit_cost, 0), fi.cost_price, 0)::numeric AS cost
+			FROM stock_movements sm
+			JOIN fnb_items fi ON fi.id = sm.item_id
+			WHERE sm.tenant_id = $1
+		)`
+	iw, iargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	inv := map[string]any{}
+	if err := r.db.QueryRowxContext(ctx, invBase+` SELECT
+			COALESCE(SUM(-delta * cost) FILTER (WHERE reason IN ('sale', 'void_return')), 0) AS cogs,
+			COALESCE(SUM(-delta * cost) FILTER (WHERE reason IN ('waste', 'opname_adjust')), 0) AS shrink,
+			COUNT(DISTINCT item_id) FILTER (WHERE reason = 'sale' AND cost = 0) AS no_cost
+		FROM report`+iw, iargs...).MapScan(inv); err != nil {
+		return out, err
+	}
+	inv = normalizeReportRow(inv)
+	out.COGS = f(inv, "cogs")
+	out.Shrinkage = f(inv, "shrink")
+	out.ItemsWithoutCost = int(f(inv, "no_cost"))
+
+	out.GrossProfit = out.NetSales - out.COGS
+	out.NetProfit = out.GrossProfit - out.Expenses - out.Shrinkage
+	return out, nil
+}
+
+// ProfitLoss — Laba-Rugi periode + tren 6 bulan terakhir (bulan berjalan s/d hari ini).
+func (r *Repository) ProfitLoss(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (ProfitLossRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	loc, err := time.LoadLocation(reportTZ(q))
+	if err != nil {
+		loc = time.UTC
+	}
+	now := time.Now().In(loc)
+	if q.From == "" || q.To == "" {
+		q.From = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc).Format("2006-01-02")
+		q.To = now.Format("2006-01-02")
+	}
+	out, err := r.profitLossCore(ctx, tenantID, q)
+	if err != nil {
+		return out, err
+	}
+	trend := make([]map[string]any, 0, 6)
+	for i := 5; i >= 0; i-- {
+		start := time.Date(now.Year(), now.Month()-time.Month(i), 1, 0, 0, 0, 0, loc)
+		end := start.AddDate(0, 1, -1)
+		if end.After(now) {
+			end = now
+		}
+		mq := q
+		mq.From, mq.To = start.Format("2006-01-02"), end.Format("2006-01-02")
+		m, err := r.profitLossCore(ctx, tenantID, mq)
+		if err != nil {
+			return out, err
+		}
+		trend = append(trend, map[string]any{
+			"month":        start.Format("2006-01"),
+			"net_sales":    m.NetSales,
+			"cogs":         m.COGS,
+			"expenses":     m.Expenses + m.Shrinkage,
+			"gross_profit": m.GrossProfit,
+			"net_profit":   m.NetProfit,
+		})
+	}
+	out.Trend = trend
+	return out, nil
 }
 
 // AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &

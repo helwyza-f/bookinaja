@@ -660,6 +660,10 @@ func (s *Service) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQu
 	return s.repo.ProductMix(ctx, tenantID, q)
 }
 
+func (s *Service) ProfitLoss(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (ProfitLossRes, error) {
+	return s.repo.ProfitLoss(ctx, tenantID, q)
+}
+
 func (s *Service) TransactionFilterOptions(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TransactionFilterOptionsRes, error) {
 	return s.repo.TransactionFilterOptions(ctx, tenantID, q)
 }
