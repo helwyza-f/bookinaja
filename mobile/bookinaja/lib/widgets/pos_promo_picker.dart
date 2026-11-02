@@ -129,10 +129,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
             ),
           Flexible(
             child: _loading
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  )
+                ? _skeleton()
                 : ListView(
                     shrinkWrap: true,
                     children: [
@@ -172,6 +169,40 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
         ],
       ),
     );
+  }
+
+  /// Placeholder saat memuat — sebentuk dgn baris promo (badge + 2 garis +
+  /// nominal) supaya sheet buka langsung seukuran kontennya & tak "loncat"
+  /// mengecil setelah data datang.
+  Widget _skeleton() {
+    Widget bar(double w, double h) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r4)),
+        );
+    Widget tile() => Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            bar(48, 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                bar(120, 12),
+                const SizedBox(height: 7),
+                bar(80, 10),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            bar(56, 12),
+          ]),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [tile(), tile()]);
   }
 
   Widget _tile(PosPromoOption o, bool blocked) {

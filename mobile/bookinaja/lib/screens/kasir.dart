@@ -1294,72 +1294,9 @@ class _CartBody extends StatelessWidget {
                 ],
               ),
             ),
-          if (ctrl.hasPromo && ctrl.promoDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      ctrl.promoLabel,
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.promoDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (ctrl.hasReward && ctrl.rewardDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Reward member',
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.rewardDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (ctrl.hasPoints && ctrl.pointsDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tukar ${ctrl.pointsUsed} poin',
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.pointsDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          // Baris ringkasan promo/reward/poin dihapus: nominalnya sudah tampil di
+          // baris kontrolnya masing-masing (_PromoRow/_RewardRow/_PointsRow) +
+          // Total mencoret harga asal → tak perlu diulang di sini.
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(
