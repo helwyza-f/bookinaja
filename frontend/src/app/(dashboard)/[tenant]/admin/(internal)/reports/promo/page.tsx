@@ -7,13 +7,14 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Tag } from "lucide-react";
+import { ArrowLeft, CalendarDays, FileText, Sheet as SheetIcon, Tag } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { exportSectionsPdf, exportSectionsXlsx, type ReportDoc } from "@/lib/report-export";
 
 const formatIDR = (value?: number) => `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 const num = (v: unknown): number => Number(v || 0);
@@ -147,6 +148,35 @@ export default function PromoReportPage() {
   const drillHref = (p: PromoUsage) =>
     `/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`;
 
+  const periodLabel = range.from === range.to ? range.from : `${range.from} – ${range.to}`;
+  const buildDoc = (): ReportDoc => ({
+    sectionLabel: "Promo & Voucher",
+    periodLabel,
+    filenameBase: `laporan-promo-${range.from}`,
+    tables: [
+      {
+        title: "Ringkasan Promo",
+        columns: [{ label: "Metrik" }, { label: "Nilai", numeric: true }],
+        rows: [
+          ["Total potongan promo", formatIDR(promoDiscount)],
+          ["Transaksi berpromo", String(promoOrders)],
+          ["Jumlah promo terpakai", String(usage.length)],
+        ],
+      },
+      {
+        title: "Pemakaian Promo per Kode",
+        columns: [
+          { label: "Kode" },
+          { label: "Nama" },
+          { label: "Transaksi", numeric: true },
+          { label: "Potongan", numeric: true, money: true },
+          { label: "Omzet bersih", numeric: true, money: true },
+        ],
+        rows: usage.map((p) => [p.code, p.name, p.orders, p.discountTotal, p.netTotal]),
+      },
+    ],
+  });
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
@@ -157,7 +187,31 @@ export default function PromoReportPage() {
       </Button>
 
       <header className="space-y-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Promo &amp; Voucher</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Promo &amp; Voucher</h1>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading || usage.length === 0}
+              onClick={() => exportSectionsPdf(buildDoc())}
+              className="h-8 gap-1.5 rounded-lg text-xs"
+            >
+              <FileText className="h-3.5 w-3.5" /> PDF
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading || usage.length === 0}
+              onClick={() => exportSectionsXlsx(buildDoc())}
+              className="h-8 gap-1.5 rounded-lg text-xs"
+            >
+              <SheetIcon className="h-3.5 w-3.5" /> Excel
+            </Button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (
             <button

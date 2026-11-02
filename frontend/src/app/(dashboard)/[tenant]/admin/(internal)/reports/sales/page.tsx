@@ -12,8 +12,10 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
+  FileText,
   Hourglass,
   ReceiptText,
+  Sheet as SheetIcon,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -24,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { exportSectionsPdf, exportSectionsXlsx, type ReportDoc } from "@/lib/report-export";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -319,6 +322,73 @@ export default function SalesInsightPage() {
     { label: "Transaksi", value: String(summary.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200", delta: prev ? deltaPct(summary.entries, prev.entries) : null },
   ];
 
+  const periodLabel = range.from === range.to ? range.from : `${range.from} – ${range.to}`;
+  const buildDoc = (): ReportDoc => {
+    const avg = summary.entries > 0 ? Math.round(summary.total / summary.entries) : 0;
+    const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
+    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0);
+    const tables: ReportDoc["tables"] = [
+      {
+        title: "Ringkasan",
+        columns: [{ label: "Metrik" }, { label: "Nilai", numeric: true }],
+        rows: [
+          ["Omzet bersih", formatIDR(summary.total)],
+          ["Diterima", formatIDR(summary.paid)],
+          ["Jumlah transaksi", String(summary.entries)],
+          ["Rata-rata per nota", formatIDR(avg)],
+          ...(showChannels
+            ? [
+                ["Omzet Booking", formatIDR(summary.bookingTotal)],
+                ["Omzet Kasir", formatIDR(summary.posTotal)],
+              ]
+            : []),
+        ],
+      },
+    ];
+    if (hasRecon) {
+      const r: (string | number | null)[][] = [["Penjualan kotor (sebelum diskon)", summary.grossTotal]];
+      if (summary.promoDiscount > 0) r.push(["Diskon promo", -summary.promoDiscount]);
+      if (summary.rewardDiscount > 0) r.push(["Diskon reward membership", -summary.rewardDiscount]);
+      if (summary.pointsDiscount > 0) r.push(["Tukar poin loyalti", -summary.pointsDiscount]);
+      if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
+      if (summary.ruleAdjust !== 0)
+        r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
+      r.push(["Omzet bersih", summary.total]);
+      tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
+    }
+    if (promoUsage.length)
+      tables.push({
+        title: "Pemakaian Promo",
+        columns: [{ label: "Kode" }, { label: "Nama" }, { label: "Transaksi", numeric: true }, { label: "Potongan", numeric: true, money: true }],
+        rows: promoUsage.map((p) => [p.code, p.name, p.orders, p.discountTotal]),
+      });
+    if (methods.length)
+      tables.push({
+        title: "Penerimaan per Metode",
+        columns: [{ label: "Metode" }, { label: "Jumlah", numeric: true, money: true }],
+        rows: methods.map((m) => [m.label, m.amount]),
+      });
+    if (products.length)
+      tables.push({
+        title: "Produk Terlaris (omzet sebelum diskon)",
+        columns: [{ label: "Produk" }, { label: "Kategori" }, { label: "Qty", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+        rows: [...products].sort((a, b) => b.qty - a.qty).map((p) => [p.name, p.category, p.qty, p.revenue]),
+      });
+    if (resources.length)
+      tables.push({
+        title: "Layanan Terbooking",
+        columns: [{ label: "Layanan" }, { label: "Booking", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+        rows: [...resources].sort((a, b) => b.qty - a.qty).map((p) => [p.name, p.qty, p.revenue]),
+      });
+    if (series.length > 1)
+      tables.push({
+        title: "Tren Harian",
+        columns: [{ label: "Tanggal" }, { label: "Omzet", numeric: true, money: true }],
+        rows: series.map((s) => [s.day, s.revenue]),
+      });
+    return { sectionLabel: "Penjualan", periodLabel, filenameBase: `laporan-penjualan-${range.from}`, tables };
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
@@ -328,11 +398,35 @@ export default function SalesInsightPage() {
         </Link>
       </Button>
 
-      {/* Judul + pemilih periode */}
+      {/* Judul + export + pemilih periode */}
       <header className="space-y-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-          Laporan Penjualan
-        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+            Laporan Penjualan
+          </h1>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={() => exportSectionsPdf(buildDoc())}
+              className="h-8 gap-1.5 rounded-lg text-xs"
+            >
+              <FileText className="h-3.5 w-3.5" /> PDF
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={() => exportSectionsXlsx(buildDoc())}
+              className="h-8 gap-1.5 rounded-lg text-xs"
+            >
+              <SheetIcon className="h-3.5 w-3.5" /> Excel
+            </Button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (
             <button
