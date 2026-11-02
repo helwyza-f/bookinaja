@@ -165,6 +165,18 @@ const formatDateTime = (value?: string) => {
   });
 };
 
+// Label periode export dari filter tanggal (YYYY-MM-DD) → "1 Okt 2026 – 31 Okt 2026".
+function periodText(from: string, to: string): string {
+  const fmt = (v: string) => {
+    const d = new Date(`${v}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  };
+  if (from && to) return from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
+  if (from) return `Sejak ${fmt(from)}`;
+  if (to) return `Sampai ${fmt(to)}`;
+  return "Semua periode";
+}
+
 // Meta export dari config laporan (judul, nama file, kolom + format).
 function exportMeta(config: ReportConfig): ReportExportMeta {
   return {
@@ -272,7 +284,7 @@ export function ReportDetailClient({
       toast.info("Belum ada data untuk diexport");
       return;
     }
-    const meta = exportMeta(config);
+    const meta = { ...exportMeta(config), periodLabel: periodText(filters.from, filters.to) };
     try {
       if (format === "csv") exportReportCsv(rows, meta);
       else if (format === "xlsx") exportReportXlsx(rows, meta);

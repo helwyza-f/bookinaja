@@ -14,7 +14,21 @@ export type ReportExportMeta = {
   columns: string[];
   moneyColumns?: string[];
   dateColumns?: string[];
+  // Label periode data, mis. "1 Okt 2026 – 31 Okt 2026" (tampil di PDF & Excel).
+  periodLabel?: string;
 };
+
+// Waktu ekspor, mis. "02 Nov 2026 21.45".
+const exportedAt = () =>
+  new Date().toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Baris identitas di atas tabel Excel (judul, periode, waktu ekspor) + baris kosong.
+const xlsxInfoRows = (title: string, periodLabel: string | undefined, businessName?: string) => [
+  [`${businessName?.trim() ? `${businessName.trim()} — ` : ""}${title}`],
+  [`Periode: ${periodLabel || "Semua periode"}`],
+  [`Diekspor: ${exportedAt()}`],
+  [],
+];
 
 const formatIDR = (value: unknown) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -78,7 +92,10 @@ export function exportReportXlsx(
 ) {
   const money = new Set(meta.moneyColumns || []);
   const dates = new Set(meta.dateColumns || []);
-  const aoa: (string | number)[][] = [meta.columns.map(headerLabel)];
+  const aoa: (string | number)[][] = [
+    ...xlsxInfoRows(meta.title, meta.periodLabel),
+    meta.columns.map(headerLabel),
+  ];
   for (const row of rows) {
     aoa.push(
       meta.columns.map((col) => {
@@ -111,7 +128,7 @@ export function exportReportPdf(
   doc.setFontSize(9);
   doc.setTextColor(138, 147, 168);
   doc.text(
-    pdfSafe(`${rows.length} baris · diekspor ${formatDate(new Date().toISOString())}`),
+    pdfSafe(`Periode: ${meta.periodLabel || "Semua periode"} · ${rows.length} baris · diekspor ${exportedAt()}`),
     40,
     56,
   );
@@ -185,7 +202,11 @@ export function exportSectionsPdf(docData: ReportDoc) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(47, 107, 255);
-  doc.text(pdfSafe(docData.periodLabel), M, y);
+  doc.text(pdfSafe(`Periode: ${docData.periodLabel}`), M, y);
+  y += 12;
+  doc.setFontSize(8.5);
+  doc.setTextColor(138, 147, 168);
+  doc.text(pdfSafe(`Diekspor ${exportedAt()}`), M, y);
   y += 12;
   // Garis pemisah tipis di bawah header.
   doc.setDrawColor(226, 232, 240);
@@ -220,7 +241,7 @@ export function exportSectionsPdf(docData: ReportDoc) {
   }
 
   // --- Footer tiap halaman: tanggal ekspor (kiri) + "Halaman n/N" (kanan). ---
-  const exported = pdfSafe(`Diekspor ${formatDate(new Date().toISOString())}`);
+  const exported = pdfSafe(`Diekspor ${exportedAt()}`);
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
@@ -238,7 +259,10 @@ export function exportSectionsXlsx(docData: ReportDoc) {
   const book = utils.book_new();
   const used = new Set<string>();
   for (const t of docData.tables) {
-    const aoa: (string | number)[][] = [t.columns.map((c) => c.label)];
+    const aoa: (string | number)[][] = [
+      ...xlsxInfoRows(`Laporan ${docData.sectionLabel} · ${t.title}`, docData.periodLabel, docData.businessName),
+      t.columns.map((c) => c.label),
+    ];
     for (const row of t.rows) {
       aoa.push(
         t.columns.map((c, i) => {

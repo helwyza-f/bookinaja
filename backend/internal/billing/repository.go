@@ -1776,11 +1776,14 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 				COALESCE(i.fnb_item_id::text, i.resource_item_id::text,
 					'name:' || LOWER(TRIM(i.item_name))) AS grp,
 				i.item_name AS item_name,
-				COALESCE(NULLIF(i.item_type, ''), 'lainnya') AS category,
+				-- Kategori = kategori menu di katalog (mis. "Kopi", "Pastry"), bukan
+				-- item_type teknis ('fnb'). Item tanpa katalog/kategori → "Lainnya".
+				COALESCE(NULLIF(BTRIM(fi.category), ''), 'Lainnya') AS category,
 				i.quantity AS quantity,
 				i.subtotal AS subtotal
 			FROM sales_order_items i
 			JOIN sales_orders o ON o.id = i.sales_order_id
+			LEFT JOIN fnb_items fi ON fi.id = i.fnb_item_id
 			WHERE `+strings.Join(where, " AND ")+`
 		),
 		agg AS (

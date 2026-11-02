@@ -49,6 +49,14 @@ class ReportExportDoc {
   bool get hasData => tables.any((t) => !t.isEmpty);
 }
 
+/// Waktu ekspor ringkas, mis. "02 Nov 2026 21:45" (dicetak di PDF & Excel).
+String _exportedAt() {
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  final d = DateTime.now().toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)} ${mon[d.month - 1]} ${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
 String _slug(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
 String _stamp() => DateTime.now().toLocal().toString().substring(0, 10);
 String _fileBase(ReportExportDoc d) => 'laporan-${_slug(d.sectionLabel)}-${_slug(d.periodLabel)}-${_stamp()}';
@@ -68,6 +76,7 @@ Future<void> exportSectionPdf(BuildContext context, ReportExportDoc doc) async {
 }
 
 Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
+  final exportedAt = _exportedAt();
   final pdf = pw.Document();
   const accent = PdfColor.fromInt(0xFF2F6BFF);
   const ink = PdfColor.fromInt(0xFF0D1526);
@@ -86,11 +95,10 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
               child: pw.Text(_pdfSafe('${doc.sectionLabel} · ${doc.periodLabel}'),
                   style: const pw.TextStyle(fontSize: 8, color: ink3)),
             ),
-      footer: (ctx) => pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: pw.Text('Halaman ${ctx.pageNumber}/${ctx.pagesCount}',
-            style: const pw.TextStyle(fontSize: 8, color: ink3)),
-      ),
+      footer: (ctx) => pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+        pw.Text('Diekspor $exportedAt', style: const pw.TextStyle(fontSize: 8, color: ink3)),
+        pw.Text('Halaman ${ctx.pageNumber}/${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: ink3)),
+      ]),
       build: (ctx) => [
         // Kepala dokumen.
         if (doc.businessName.trim().isNotEmpty)
@@ -100,7 +108,9 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
         pw.Text(_pdfSafe('Laporan ${doc.sectionLabel}'),
             style: pw.TextStyle(fontSize: 20, color: ink, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 2),
-        pw.Text(_pdfSafe(doc.periodLabel), style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.Text(_pdfSafe('Periode: ${doc.periodLabel}'), style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.SizedBox(height: 2),
+        pw.Text('Diekspor $exportedAt', style: const pw.TextStyle(fontSize: 9, color: ink3)),
         pw.SizedBox(height: 8),
         pw.Divider(color: line, thickness: 1, height: 1),
         pw.SizedBox(height: 16),
@@ -209,6 +219,7 @@ Future<void> exportSectionXlsx(BuildContext context, ReportExportDoc doc) async 
 }
 
 Uint8List _buildXlsx(ReportExportDoc doc) {
+  final exportedAt = _exportedAt();
   // Tabel non-kosong; bila semua kosong, tetap buat satu sheet ringkas.
   final tables = doc.tables.where((t) => !t.isEmpty).toList();
   if (tables.isEmpty) {
@@ -249,7 +260,7 @@ Uint8List _buildXlsx(ReportExportDoc doc) {
   add('xl/_rels/workbook.xml.rels', _workbookRels(tables.length));
   add('xl/styles.xml', _styles());
   for (var i = 0; i < tables.length; i++) {
-    add('xl/worksheets/sheet${i + 1}.xml', _sheet(tables[i]));
+    add('xl/worksheets/sheet${i + 1}.xml', _sheet(tables[i], doc, exportedAt));
   }
 
   final bytes = ZipEncoder().encode(archive);
@@ -348,16 +359,27 @@ String _styles() =>
     '</cellXfs>'
     '</styleSheet>';
 
-String _sheet(ReportTable t) {
+String _sheet(ReportTable t, ReportExportDoc doc, String exportedAt) {
   final cols = t.columns;
   final sb = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
     ..write('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
 
-  // Baris 1: header (style 1).
-  sb.write('<row r="1">');
+  // Baris 1-3: identitas laporan (bisnis + judul, periode, waktu ekspor); baris 4 kosong.
+  final info = [
+    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()} — '}Laporan ${doc.sectionLabel} · ${t.title}',
+    'Periode: ${doc.periodLabel}',
+    'Diekspor: $exportedAt',
+  ];
+  for (var i = 0; i < info.length; i++) {
+    sb.write('<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t xml:space="preserve">${_xml(info[i])}</t></is></c></row>');
+  }
+  const headerRow = 5;
+
+  // Header tabel (style 1).
+  sb.write('<row r="$headerRow">');
   for (var c = 0; c < cols.length; c++) {
-    final ref = '${_colLetter(c)}1';
+    final ref = '${_colLetter(c)}$headerRow';
     sb.write('<c r="$ref" s="1" t="inlineStr"><is><t xml:space="preserve">${_xml(cols[c].label)}</t></is></c>');
   }
   sb.write('</row>');
@@ -365,7 +387,7 @@ String _sheet(ReportTable t) {
   // Baris data.
   for (var r = 0; r < t.rows.length; r++) {
     final row = t.rows[r];
-    final rowNum = r + 2;
+    final rowNum = r + headerRow + 1;
     sb.write('<row r="$rowNum">');
     for (var c = 0; c < cols.length; c++) {
       final ref = '${_colLetter(c)}$rowNum';
