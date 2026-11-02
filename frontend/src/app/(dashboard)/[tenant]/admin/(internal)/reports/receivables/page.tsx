@@ -12,6 +12,8 @@ import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { reportAsOfLabel, reportDateCell, reportPayLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 type AgingRow = { bucket?: string; count?: number; amount?: number };
 type CustomerDebt = {
@@ -97,7 +99,10 @@ export default function ReceivablesReportPage() {
 
       {/* Hero gradient biru brand dengan total piutang sebagai angka utama */}
       <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-white">Piutang (belum lunas)</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-xl font-extrabold tracking-tight text-white">Piutang (belum lunas)</h1>
+          <ReportExportButtons tone="dark" disabled={loading} buildDoc={() => receivablesDoc(byBucket, debts)} />
+        </div>
         <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
           Umur sisa tagihan saat ini, dikelompokkan per rentang hari sejak nota dibuat.
           Semakin tua, semakin berisiko.
@@ -189,4 +194,47 @@ export default function ReceivablesReportPage() {
       ) : null}
     </div>
   );
+}
+
+// Dokumen export Piutang — posisi saat ini (bukan per periode); tabel sama dgn
+// export mobile: umur piutang, per pelanggan, daftar nota belum lunas.
+async function receivablesDoc(byBucket: Map<string, AgingRow>, debts: CustomerDebt[]): Promise<ReportDoc> {
+  const money = { numeric: true, money: true };
+  const unpaid: Record<string, unknown>[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await api.get("/reports/revenue", { params: { page, page_size: 500 } });
+    const items = (Array.isArray(res.data?.items) ? res.data.items : []) as Record<string, unknown>[];
+    unpaid.push(...items.filter((r) => Number(r.sisa || 0) > 0));
+    if (items.length < 500) break;
+  }
+  return {
+    sectionLabel: "Piutang",
+    periodLabel: reportAsOfLabel(),
+    tables: [
+      {
+        title: "Umur Piutang",
+        columns: [{ label: "Umur" }, { label: "Nota", numeric: true }, { label: "Sisa", ...money }],
+        rows: BUCKETS.map((b) => [b.label, Number(byBucket.get(b.key)?.count || 0), Number(byBucket.get(b.key)?.amount || 0)]),
+      },
+      {
+        title: "Per Pelanggan",
+        columns: [
+          { label: "Pelanggan" }, { label: "Telepon" }, { label: "Nota", numeric: true },
+          { label: "Sisa", ...money }, { label: "Sisa DP", ...money }, { label: "Nota tertua" },
+        ],
+        rows: debts.map((d) => [d.customer || "-", d.phone || "", Number(d.count || 0), Number(d.amount || 0), Number(d.dp_amount || 0), reportDateCell(d.oldest)]),
+      },
+      {
+        title: "Nota Belum Lunas",
+        columns: [
+          { label: "Tanggal" }, { label: "Kanal" }, { label: "Ref" }, { label: "Pelanggan" }, { label: "Status" },
+          { label: "Total", ...money }, { label: "Dibayar", ...money }, { label: "Sisa", ...money },
+        ],
+        rows: unpaid.map((r) => [
+          reportDateCell(r.tanggal), String(r.tipe) === "pos" ? "Kasir" : "Booking", String(r.ref ?? ""), String(r.customer ?? ""),
+          reportPayLabel(r.status_bayar), Number(r.total || 0), Number(r.paid || 0), Number(r.sisa || 0),
+        ]),
+      },
+    ],
+  };
 }

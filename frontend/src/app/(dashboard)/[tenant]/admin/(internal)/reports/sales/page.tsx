@@ -12,10 +12,8 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
-  FileText,
   Hourglass,
   ReceiptText,
-  Sheet as SheetIcon,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -26,7 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { exportSectionsPdf, exportSectionsXlsx, type ReportDoc } from "@/lib/report-export";
+import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -121,8 +120,8 @@ type Summary = {
   promoOrders: number;
 };
 type PromoUsage = { id: string; code: string; name: string; orders: number; discountTotal: number };
-type SeriesPoint = { day: string; revenue: number };
-type MethodLine = { label: string; amount: number };
+type SeriesPoint = { day: string; revenue: number; received: number; txn: number };
+type MethodLine = { label: string; amount: number; count: number };
 type ProductLine = { name: string; qty: number; revenue: number; category: string };
 type Breakdown = { byStaff: { label: string; revenue: number }[]; byHour: { hour: number; revenue: number }[] };
 
@@ -250,14 +249,14 @@ export default function SalesInsightPage() {
 
       const ins = insight.data || {};
       setSeries(
-        items(ins.series).map((e) => ({ day: String(e.day ?? ""), revenue: num(e.revenue) })),
+        items(ins.series).map((e) => ({ day: String(e.day ?? ""), revenue: num(e.revenue), received: num(e.received), txn: num(e.txn) })),
       );
       setMethods(
         items(ins.payment_breakdown).map((e) => {
           const code = String(e.method ?? e.method_code ?? "");
           const raw = String(e.label ?? "").trim();
           const label = raw && raw.toLowerCase() !== code.toLowerCase() ? raw : methodLabel(code);
-          return { label, amount: num(e.amount) };
+          return { label, amount: num(e.amount), count: num(e.count) };
         }),
       );
       setProducts(
@@ -322,7 +321,7 @@ export default function SalesInsightPage() {
     { label: "Transaksi", value: String(summary.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200", delta: prev ? deltaPct(summary.entries, prev.entries) : null },
   ];
 
-  const periodLabel = range.from === range.to ? range.from : `${range.from} – ${range.to}`;
+  const periodLabel = reportPeriodLabel(range.from, range.to);
   const buildDoc = (): ReportDoc => {
     const avg = summary.entries > 0 ? Math.round(summary.total / summary.entries) : 0;
     const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
@@ -365,8 +364,8 @@ export default function SalesInsightPage() {
     if (methods.length)
       tables.push({
         title: "Penerimaan per Metode",
-        columns: [{ label: "Metode" }, { label: "Jumlah", numeric: true, money: true }],
-        rows: methods.map((m) => [m.label, m.amount]),
+        columns: [{ label: "Metode" }, { label: "Transaksi", numeric: true }, { label: "Jumlah", numeric: true, money: true }],
+        rows: methods.map((m) => [m.label, m.count, m.amount]),
       });
     if (products.length)
       tables.push({
@@ -383,8 +382,13 @@ export default function SalesInsightPage() {
     if (series.length > 1)
       tables.push({
         title: "Tren Harian",
-        columns: [{ label: "Tanggal" }, { label: "Omzet", numeric: true, money: true }],
-        rows: series.map((s) => [s.day, s.revenue]),
+        columns: [
+          { label: "Tanggal" },
+          { label: "Omzet", numeric: true, money: true },
+          { label: "Diterima", numeric: true, money: true },
+          { label: "Transaksi", numeric: true },
+        ],
+        rows: series.map((s) => [reportDateCell(s.day).slice(0, 10), s.revenue, s.received, s.txn]),
       });
     return { sectionLabel: "Penjualan", periodLabel, filenameBase: `laporan-penjualan-${range.from}`, tables };
   };
@@ -404,28 +408,7 @@ export default function SalesInsightPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
             Laporan Penjualan
           </h1>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={() => exportSectionsPdf(buildDoc())}
-              className="h-8 gap-1.5 rounded-lg text-xs"
-            >
-              <FileText className="h-3.5 w-3.5" /> PDF
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={() => exportSectionsXlsx(buildDoc())}
-              className="h-8 gap-1.5 rounded-lg text-xs"
-            >
-              <SheetIcon className="h-3.5 w-3.5" /> Excel
-            </Button>
-          </div>
+          <ReportExportButtons buildDoc={buildDoc} disabled={loading} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (

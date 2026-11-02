@@ -168,9 +168,69 @@ export type ReportDoc = {
   businessName?: string;
   sectionLabel: string; // mis. "Penjualan" → judul "Laporan Penjualan"
   periodLabel: string;
-  filenameBase: string;
+  filenameBase?: string; // diabaikan — nama file seragam dari section + periode + tanggal
   tables: ReportDocTable[];
 };
+
+// Nama file seragam (paritas mobile): laporan-<section>-<periode>-<YYYY-MM-DD>.
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const sectionFileBase = (d: ReportDoc) => {
+  const t = new Date();
+  const stamp = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  return `laporan-${slug(d.sectionLabel)}-${slug(d.periodLabel)}-${stamp}`;
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const ymd = (v: string) => {
+  const d = new Date(`${v}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+/**
+ * Label periode export — format sama dgn ReportRange.exportLabel mobile:
+ * "2 Nov 2026", "1–7 Nov 2026", "28 Okt – 2 Nov 2026", "30 Des 2025 – 2 Jan 2026".
+ * from/to = YYYY-MM-DD; kosong → "Semua periode".
+ */
+export function reportPeriodLabel(from?: string, to?: string): string {
+  const f = from ? ymd(from) : null;
+  const t = to ? ymd(to) : null;
+  const one = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  if (f && t) {
+    if (f.getTime() === t.getTime()) return one(f);
+    if (f.getFullYear() === t.getFullYear() && f.getMonth() === t.getMonth())
+      return `${f.getDate()}–${t.getDate()} ${MONTHS[t.getMonth()]} ${t.getFullYear()}`;
+    if (f.getFullYear() === t.getFullYear())
+      return `${f.getDate()} ${MONTHS[f.getMonth()]} – ${t.getDate()} ${MONTHS[t.getMonth()]} ${t.getFullYear()}`;
+    return `${one(f)} – ${one(t)}`;
+  }
+  if (f) return `Sejak ${one(f)}`;
+  if (t) return `Sampai ${one(t)}`;
+  return "Semua periode";
+}
+
+/** Label posisi saat ini (laporan tanpa rentang, mis. Piutang): "Per 2 Nov 2026". */
+export function reportAsOfLabel(): string {
+  const d = new Date();
+  return `Per ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Sel tanggal export — format sama dgn mobile: "2026-11-02 14:42". */
+export function reportDateCell(v: unknown): string {
+  const d = new Date(String(v ?? ""));
+  if (!v || Number.isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** Label status bayar export — sama dgn pill mobile (Lunas / DP / Belum bayar). */
+export function reportPayLabel(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (["settled", "paid", "lunas", "completed"].includes(s)) return "Lunas";
+  if (["partial", "dp", "sebagian"].includes(s)) return "DP";
+  if (!s || s === "-") return "-";
+  if (["unpaid", "pending", "belum bayar", "menunggu"].includes(s)) return "Belum bayar";
+  return String(v);
+}
 
 const fmtMoney = (v: unknown) => {
   const n = Math.round(Number(v || 0));
@@ -252,7 +312,7 @@ export function exportSectionsPdf(docData: ReportDoc) {
     doc.text(`Halaman ${i}/${pages}`, pageW - M, pageH - 22, { align: "right" });
   }
 
-  doc.save(`${fileBase(docData.filenameBase)}.pdf`);
+  doc.save(`${sectionFileBase(docData)}.pdf`);
 }
 
 export function exportSectionsXlsx(docData: ReportDoc) {
@@ -282,7 +342,7 @@ export function exportSectionsXlsx(docData: ReportDoc) {
     used.add(name.toLowerCase());
     utils.book_append_sheet(book, utils.aoa_to_sheet(aoa), name);
   }
-  writeFile(book, `${fileBase(docData.filenameBase)}.xlsx`, { compression: true });
+  writeFile(book, `${sectionFileBase(docData)}.xlsx`, { compression: true });
 }
 
 // Nama sheet XLSX valid (≤31 char, tanpa karakter terlarang).

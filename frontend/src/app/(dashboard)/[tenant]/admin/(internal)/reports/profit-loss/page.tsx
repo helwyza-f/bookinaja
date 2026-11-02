@@ -16,6 +16,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Math.round(Number(value || 0)))}`;
@@ -121,10 +123,15 @@ export default function ProfitLossReportPage() {
         </Link>
       </Button>
       <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-white">Laba rugi</h1>
-        <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
-          Penjualan bersih dikurangi harga pokok (HPP), biaya operasional, dan susut stok.
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-white">Laba rugi</h1>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
+              Penjualan bersih dikurangi harga pokok (HPP), biaya operasional, dan susut stok.
+            </p>
+          </div>
+          <ReportExportButtons tone="dark" disabled={loading || !d} buildDoc={() => plDoc(d!, range.from, range.to)} />
+        </div>
         {loading || !d ? (
           <Skeleton className="mt-4 h-9 w-56 bg-white/20" />
         ) : (
@@ -346,4 +353,44 @@ function TrendCard({ trend }: { trend: TrendPoint[] }) {
       </div>
     </Card>
   );
+}
+
+// Dokumen export Laba-Rugi — tabel & urutan sama dgn export mobile.
+function plDoc(d: PL, from: string, to: string): ReportDoc {
+  const money = { numeric: true, money: true };
+  return {
+    sectionLabel: "Laba & Rugi",
+    periodLabel: reportPeriodLabel(from, to),
+    tables: [
+      {
+        title: "Laba & Rugi",
+        columns: [{ label: "Pos" }, { label: "Nilai", ...money }],
+        rows: [
+          ["Penjualan kotor", d.gross_sales],
+          ["Diskon & potongan", -d.discounts],
+          ["Penjualan bersih", d.net_sales],
+          ["HPP", -d.cogs],
+          ["Laba kotor", d.gross_profit],
+          ["Biaya operasional", -d.expenses],
+          ["Susut stok", -d.shrinkage],
+          ["Laba bersih", d.net_profit],
+          ["Sudah diterima", d.received],
+          ["Piutang (belum diterima)", d.outstanding],
+        ],
+      },
+      {
+        title: "Biaya per Kategori",
+        columns: [{ label: "Kategori" }, { label: "Jumlah", ...money }],
+        rows: d.expense_by_category.map((c) => [c.category, c.amount]),
+      },
+      {
+        title: "Tren 6 Bulan",
+        columns: [
+          { label: "Bulan" }, { label: "Penjualan bersih", ...money }, { label: "HPP", ...money },
+          { label: "Biaya", ...money }, { label: "Laba bersih", ...money },
+        ],
+        rows: d.trend.map((t) => [t.month, t.net_sales, t.cogs, t.expenses, t.net_profit]),
+      },
+    ],
+  };
 }

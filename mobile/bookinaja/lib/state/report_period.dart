@@ -103,6 +103,12 @@ class ReportRange {
   String get label {
     if (preset == ReportPeriod.today) return 'Hari ini';
     if (preset == ReportPeriod.yesterday) return 'Kemarin';
+    return exportLabel;
+  }
+
+  /// Label tanggal ABSOLUT untuk file export (tanpa "Hari ini"/"Kemarin") —
+  /// sama dgn reportPeriodLabel web: "2 Nov 2026", "1–7 Nov 2026", dst.
+  String get exportLabel {
     if (isSingleDay) return '${from.day} ${_kMonths[from.month]} ${from.year}';
     final sameMonth = from.month == to.month && from.year == to.year;
     final sameYear = from.year == to.year;

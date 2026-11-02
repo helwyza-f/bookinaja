@@ -7,14 +7,15 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, FileText, Sheet as SheetIcon, Tag } from "lucide-react";
+import { ArrowLeft, CalendarDays, Tag } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { exportSectionsPdf, exportSectionsXlsx, type ReportDoc } from "@/lib/report-export";
+import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 const formatIDR = (value?: number) => `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 const num = (v: unknown): number => Number(v || 0);
@@ -148,7 +149,7 @@ export default function PromoReportPage() {
   const drillHref = (p: PromoUsage) =>
     `/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`;
 
-  const periodLabel = range.from === range.to ? range.from : `${range.from} – ${range.to}`;
+  const periodLabel = reportPeriodLabel(range.from, range.to);
   const buildDoc = (): ReportDoc => ({
     sectionLabel: "Promo & Voucher",
     periodLabel,
@@ -189,28 +190,7 @@ export default function PromoReportPage() {
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Promo &amp; Voucher</h1>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading || usage.length === 0}
-              onClick={() => exportSectionsPdf(buildDoc())}
-              className="h-8 gap-1.5 rounded-lg text-xs"
-            >
-              <FileText className="h-3.5 w-3.5" /> PDF
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading || usage.length === 0}
-              onClick={() => exportSectionsXlsx(buildDoc())}
-              className="h-8 gap-1.5 rounded-lg text-xs"
-            >
-              <SheetIcon className="h-3.5 w-3.5" /> Excel
-            </Button>
-          </div>
+          <ReportExportButtons buildDoc={buildDoc} disabled={loading || usage.length === 0} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (

@@ -590,7 +590,8 @@ class _DetailState extends State<_Detail> {
     ReportExportDoc doc(List<ReportTable> tables) => ReportExportDoc(
           businessName: biz,
           sectionLabel: s.label,
-          periodLabel: c.range.label,
+          // Label absolut; laporan posisi-kini (piutang/stok) = "Per <tanggal>".
+          periodLabel: s.periodMode == _PeriodMode.now ? 'Per ${_todayLabel()}' : c.range.exportLabel,
           tables: tables,
         );
 
@@ -709,13 +710,47 @@ class _DetailState extends State<_Detail> {
             rows: [for (final p in pu) [p.code, p.name, p.orders, p.discountTotal, p.netTotal]],
           ),
         ]);
-      case ReportKind.transaksi:
       case ReportKind.piutang:
-        final all = await repo.allTransactions(from: c.range.from, to: c.range.to);
-        final rows = s == ReportKind.piutang ? all.where((t) => t.outstanding > 0).toList() : all;
+        // Posisi saat ini (sama dgn web): umur piutang, per pelanggan, nota belum lunas.
+        await c.ensureAging();
+        final ag = c.aging.data;
+        final allOpen = await repo.allTransactions(from: DateTime(2000), to: DateTime.now());
+        final unpaid = allOpen.where((t) => t.outstanding > 0).toList();
         return doc([
           ReportTable(
-            title: s == ReportKind.piutang ? 'Piutang (belum lunas)' : 'Transaksi',
+            title: 'Umur Piutang',
+            columns: const [ReportColumn('Umur'), ReportColumn('Nota', numeric: true), ReportColumn('Sisa', numeric: true, money: true)],
+            rows: [
+              ['0–7 hari', ag?.count0 ?? 0, ag?.amt0 ?? 0],
+              ['8–30 hari', ag?.count1 ?? 0, ag?.amt1 ?? 0],
+              ['>30 hari', ag?.count2 ?? 0, ag?.amt2 ?? 0],
+            ],
+          ),
+          ReportTable(
+            title: 'Per Pelanggan',
+            columns: const [
+              ReportColumn('Pelanggan'), ReportColumn('Telepon'), ReportColumn('Nota', numeric: true),
+              ReportColumn('Sisa', numeric: true, money: true), ReportColumn('Sisa DP', numeric: true, money: true), ReportColumn('Nota tertua'),
+            ],
+            rows: [for (final r in c.receivablesByCustomer) [r.label, r.phone, r.count, r.value, r.extra, d(r.date)]],
+          ),
+          ReportTable(
+            title: 'Nota Belum Lunas',
+            columns: const [
+              ReportColumn('Tanggal'), ReportColumn('Kanal'), ReportColumn('Ref'), ReportColumn('Pelanggan'), ReportColumn('Status'),
+              ReportColumn('Total', numeric: true, money: true), ReportColumn('Dibayar', numeric: true, money: true), ReportColumn('Sisa', numeric: true, money: true),
+            ],
+            rows: [
+              for (final t in unpaid)
+                [d(t.date), t.channel, t.ref, t.customer, _payLabel(t.paymentStatus), t.total, t.paid, t.outstanding],
+            ],
+          ),
+        ]);
+      case ReportKind.transaksi:
+        final rows = await repo.allTransactions(from: c.range.from, to: c.range.to);
+        return doc([
+          ReportTable(
+            title: 'Transaksi',
             columns: const [
               ReportColumn('Tanggal'), ReportColumn('Kanal'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
               ReportColumn('Resource'), ReportColumn('Kasir'), ReportColumn('Item', numeric: true), ReportColumn('Metode'), ReportColumn('Status'),
@@ -723,7 +758,7 @@ class _DetailState extends State<_Detail> {
             ],
             rows: [
               for (final t in rows)
-                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.kasir, t.itemCount, t.methodLabelOrCode, t.paymentStatus, t.total, t.paid, t.outstanding],
+                [d(t.date), t.channel, t.ref, t.customer, t.resource == '-' ? '' : t.resource, t.kasir, t.itemCount, t.methodLabelOrCode, _payLabel(t.paymentStatus), t.total, t.paid, t.outstanding],
             ],
           ),
         ]);
@@ -4067,4 +4102,20 @@ class _DebtorTile extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Label status bayar export — sama dgn reportPayLabel web (Lunas / DP / Belum bayar).
+String _payLabel(String status) {
+  final s = status.trim().toLowerCase();
+  if (const ['settled', 'paid', 'lunas', 'completed'].contains(s)) return 'Lunas';
+  if (const ['partial', 'dp', 'sebagian'].contains(s)) return 'DP';
+  if (s.isEmpty || s == '-') return '-';
+  if (const ['unpaid', 'pending', 'belum bayar', 'menunggu'].contains(s)) return 'Belum bayar';
+  return status;
+}
+
+/// "2 Nov 2026" (tanggal hari ini) untuk label laporan posisi-kini.
+String _todayLabel() {
+  final n = DateTime.now();
+  return '${n.day} ${_monShort(n.month)} ${n.year}';
 }

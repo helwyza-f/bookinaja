@@ -7,11 +7,7 @@ import {
   CalendarCheck,
   CalendarX,
   ChevronRight,
-  Download,
-  FileSpreadsheet,
-  FileText,
   Receipt,
-  Table as TableIcon,
   ShoppingCart,
   Trash2,
   Users,
@@ -23,19 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
-  exportReportCsv,
-  exportReportPdf,
-  exportReportXlsx,
-  type ReportExportMeta,
+  reportDateCell,
+  reportPayLabel,
+  reportPeriodLabel,
+  type ReportDoc,
 } from "@/lib/report-export";
+import { ReportExportButtons } from "./report-export-buttons";
 
 export type ReportKind =
   | "revenue"
@@ -165,29 +156,6 @@ const formatDateTime = (value?: string) => {
   });
 };
 
-// Label periode export dari filter tanggal (YYYY-MM-DD) → "1 Okt 2026 – 31 Okt 2026".
-function periodText(from: string, to: string): string {
-  const fmt = (v: string) => {
-    const d = new Date(`${v}T00:00:00`);
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-  };
-  if (from && to) return from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
-  if (from) return `Sejak ${fmt(from)}`;
-  if (to) return `Sampai ${fmt(to)}`;
-  return "Semua periode";
-}
-
-// Meta export dari config laporan (judul, nama file, kolom + format).
-function exportMeta(config: ReportConfig): ReportExportMeta {
-  return {
-    title: config.title,
-    filenameBase: config.filename,
-    columns: config.columns,
-    moneyColumns: config.moneyColumns,
-    dateColumns: config.dateColumns,
-  };
-}
-
 export function ReportDetailClient({
   kind,
   initial,
@@ -278,20 +246,16 @@ export function ReportDetailClient({
     setFilters((current) => ({ ...current, page: 1, ...patch }));
   };
 
-  // Unduh laporan — CSV/Excel/PDF pakai baris termuat saat ini.
-  const handleExport = (format: "csv" | "xlsx" | "pdf") => {
-    if (rows.length === 0) {
-      toast.info("Belum ada data untuk diexport");
-      return;
+  // Unduh laporan — SEMUA baris sesuai filter (bukan cuma halaman termuat), format
+  // dokumen sama dgn laporan lain & mobile (lihat buildExportDoc).
+  const buildDoc = async (): Promise<ReportDoc> => {
+    const all: Record<string, unknown>[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const res = await fetchReportRows(kind, { ...filters, page, pageSize: 500 });
+      all.push(...res.rows);
+      if (res.rows.length < 500 || all.length >= (res.total || 0)) break;
     }
-    const meta = { ...exportMeta(config), periodLabel: periodText(filters.from, filters.to) };
-    try {
-      if (format === "csv") exportReportCsv(rows, meta);
-      else if (format === "xlsx") exportReportXlsx(rows, meta);
-      else exportReportPdf(rows, meta);
-    } catch {
-      toast.error("Gagal mengekspor laporan");
-    }
+    return buildExportDoc(kind, all, filters);
   };
 
   return (
@@ -310,28 +274,7 @@ export function ReportDetailClient({
             <h1 className="text-xl font-extrabold tracking-tight text-white">{config.title}</h1>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{config.description}</p>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="shrink-0 gap-2 rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25">
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">Unduh</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onClick={() => handleExport("pdf")} className="gap-2">
-                <FileText className="h-4 w-4 text-rose-500" />
-                PDF
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleExport("xlsx")} className="gap-2">
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Excel (.xlsx)
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleExport("csv")} className="gap-2">
-                <TableIcon className="h-4 w-4 text-slate-500" />
-                CSV
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ReportExportButtons buildDoc={buildDoc} tone="dark" />
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {metricCards.map((metric) => (
@@ -997,6 +940,8 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
       nomor: row.ref || row.nomor || "-",
       pelanggan: row.customer || row.pelanggan || "-",
       jenis_batal: labelFromMap(row.kind, cancellationKindLabels),
+      alasan: row.reason || row.deleted_reason || "",
+      dihapus_oleh: row.deleted_by || "",
       status: labelFromMap(row.status_bayar || row.status, statusLabels),
       total: Number(row.total || 0),
       dibayar: Number(row.paid || row.dibayar || 0),
@@ -1010,6 +955,7 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
       nomor: row.ref || row.nomor || "-",
       pelanggan: row.customer || row.pelanggan || "-",
       kasir: row.kasir || "-",
+      metode: row.payment_method_label || row.payment_method || "-",
       item: Number(row.item_count || 0),
       status_booking: labelFromMap(row.status_booking || row.status, statusLabels),
       status_bayar: labelFromMap(row.status_bayar || row.payment_status, statusLabels),
@@ -1040,6 +986,7 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
   if (kind === "expenses") {
     return {
       tanggal: row.tanggal || "",
+      nomor: row.ref || "",
       judul: row.judul || row.title || "-",
       kategori: row.kategori || row.category || "-",
       supplier: row.vendor || row.supplier || "-",
@@ -1190,4 +1137,92 @@ function AuditInsight({
       ) : null}
     </div>
   );
+}
+
+// Dokumen export per jenis — kolom & judul sama persis dgn export mobile
+// (reports_screen.dart _buildDoc), tanggal "YYYY-MM-DD HH:mm", status bayar
+// Lunas/DP/Belum bayar, kanal Booking/Kasir.
+function buildExportDoc(kind: ReportKind, rows: Record<string, unknown>[], filters: ReportFilters): ReportDoc {
+  const s = (v: unknown) => String(v ?? "").trim();
+  const n = (v: unknown) => Number(v || 0);
+  const kanal = (r: Record<string, unknown>) => (s(r.jenis).toLowerCase() === "pos" ? "Kasir" : "Booking");
+  const periodLabel = reportPeriodLabel(filters.from, filters.to);
+  const money = { numeric: true, money: true };
+  switch (kind) {
+    case "expenses":
+      return {
+        sectionLabel: "Biaya",
+        periodLabel,
+        tables: [
+          {
+            title: "Biaya Operasional",
+            columns: [{ label: "Tanggal" }, { label: "Ref" }, { label: "Judul" }, { label: "Kategori" }, { label: "Vendor" }, { label: "Jumlah", ...money }],
+            rows: rows.map((r) => [reportDateCell(r.tanggal), s(r.nomor), s(r.judul), s(r.kategori), s(r.supplier), n(r.jumlah)]),
+          },
+        ],
+      };
+    case "customers":
+      return {
+        sectionLabel: "Pelanggan",
+        periodLabel,
+        tables: [
+          {
+            title: "Pelanggan",
+            columns: [{ label: "Nama" }, { label: "Telepon" }, { label: "Kunjungan", numeric: true }, { label: "Belanja", ...money }, { label: "Terakhir" }],
+            rows: rows.map((r) => [s(r.nama), s(r.telepon), n(r.kunjungan), n(r.belanja), reportDateCell(r.terakhir)]),
+          },
+        ],
+      };
+    case "cancellations":
+      return {
+        sectionLabel: "Pembatalan & Refund",
+        periodLabel,
+        tables: [
+          {
+            title: "Pembatalan & Refund",
+            columns: [{ label: "Tanggal" }, { label: "Jenis" }, { label: "Ref" }, { label: "Pelanggan" }, { label: "Alasan" }, { label: "Total", ...money }, { label: "Dibayar", ...money }],
+            rows: rows.map((r) => [reportDateCell(r.tanggal), s(r.jenis_batal), s(r.nomor), s(r.pelanggan), s(r.alasan), n(r.total), n(r.dibayar)]),
+          },
+        ],
+      };
+    case "deleted":
+      return {
+        sectionLabel: "Transaksi Dihapus",
+        periodLabel,
+        tables: [
+          {
+            title: "Transaksi Dihapus",
+            columns: [
+              { label: "Dihapus" }, { label: "Kanal" }, { label: "Ref" }, { label: "Pelanggan" }, { label: "Status" },
+              { label: "Dihapus oleh" }, { label: "Alasan" }, { label: "Total", ...money }, { label: "Dibayar", ...money },
+            ],
+            rows: rows.map((r) => [
+              reportDateCell(r.tanggal), kanal(r), s(r.nomor), s(r.pelanggan), s(r.status),
+              s(r.dihapus_oleh), s(r.alasan), n(r.total), n(r.dibayar),
+            ]),
+          },
+        ],
+      };
+    default:
+      // revenue & transactions
+      return {
+        sectionLabel: "Transaksi",
+        periodLabel,
+        tables: [
+          {
+            title: "Transaksi",
+            columns: [
+              { label: "Tanggal" }, { label: "Kanal" }, { label: "Ref" }, { label: "Pelanggan" }, { label: "Resource" },
+              { label: "Kasir" }, { label: "Item", numeric: true }, { label: "Metode" }, { label: "Status" },
+              { label: "Total", ...money }, { label: "Dibayar", ...money }, { label: "Sisa", ...money },
+            ],
+            rows: rows.map((r) => [
+              reportDateCell(r.tanggal), kanal(r), s(r.nomor), s(r.pelanggan), s(r.resource) === "-" ? "" : s(r.resource),
+              s(r.kasir), n(r.item), s(r.metode), reportPayLabel(r.status_bayar),
+              n(r.total), n(r.dibayar), n(r.sisa),
+            ]),
+          },
+        ],
+      };
+  }
 }

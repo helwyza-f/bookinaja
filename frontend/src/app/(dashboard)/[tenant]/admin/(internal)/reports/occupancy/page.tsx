@@ -16,6 +16,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 type Row = Record<string, unknown>;
 
@@ -140,8 +142,32 @@ export default function OccupancyReportPage() {
         </Link>
       </Button>
       <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-white">Okupansi</h1>
-        <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{subtitle}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-white">Okupansi</h1>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{subtitle}</p>
+          </div>
+          <ReportExportButtons
+            tone="dark"
+            disabled={loading}
+            buildDoc={(): ReportDoc => ({
+              sectionLabel: "Okupansi",
+              periodLabel: reportPeriodLabel(range.from, range.to),
+              tables: [
+                {
+                  title: "Okupansi Resource",
+                  columns: [{ label: "Resource" }, { label: "Booking", numeric: true }, { label: "Jam", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+                  rows: byResource.map((r) => [String(r.name ?? ""), Number(r.bookings || 0), Number(r.hours || 0), Number(r.revenue || 0)]),
+                },
+                {
+                  title: "Okupansi Meja",
+                  columns: [{ label: "Meja" }, { label: "Order", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+                  rows: byTable.map((r) => [String(r.label ?? ""), Number(r.orders || 0), Number(r.revenue || 0)]),
+                },
+              ],
+            })}
+          />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Input
