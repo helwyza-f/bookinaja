@@ -26,6 +26,13 @@ class ReceiptSettings {
   final bool showAddress; // Alamat
   final bool showFooter; // Footer penutup
   final bool showTenantName; // Nama tenant (dari profil, read-only) di header
+  /// Pilihan tenant menyembunyikan wordmark (berefek hanya untuk paket Pro).
+  final bool hideWordmark;
+  /// Nilai EFEKTIF dari server: wordmark tampil kecuali hide && Pro.
+  final bool showWordmark;
+
+  /// Baris "powered by" di bawah nota (hilang hanya untuk paket Pro).
+  static const wordmark = 'Dibuat dengan Bookinaja · bookinaja.com';
 
   final bool printerEnabled;
   final String printerName;
@@ -58,6 +65,8 @@ class ReceiptSettings {
     this.showAddress = true,
     this.showFooter = true,
     this.showTenantName = true,
+    this.hideWordmark = false,
+    this.showWordmark = true,
     this.printerEnabled = false,
     this.printerName = '',
     this.printerMode = 'bluetooth',
@@ -94,6 +103,10 @@ class ReceiptSettings {
     if (s.showFooter && s.footer.trim().isNotEmpty) {
       out.add('');
       out.add(s.footer.trim());
+    }
+    if (s.showWordmark) {
+      out.add('');
+      out.add(wordmark);
     }
     return out.join('\n');
   }
@@ -164,6 +177,8 @@ class ReceiptSettings {
       showAddress: j['receipt_show_address'] == null ? true : j['receipt_show_address'] == true,
       showFooter: j['receipt_show_footer'] == null ? true : j['receipt_show_footer'] == true,
       showTenantName: j['receipt_show_tenant_name'] == null ? true : j['receipt_show_tenant_name'] == true,
+      hideWordmark: j['receipt_hide_wordmark'] == true,
+      showWordmark: j['receipt_show_wordmark'] != false,
       printerEnabled: j['printer_enabled'] == true,
       printerName: s('printer_name'),
       printerMode: s('printer_mode').isEmpty ? 'bluetooth' : s('printer_mode'),
@@ -203,6 +218,7 @@ class ReceiptSettings {
         'receipt_show_address': showAddress,
         'receipt_show_footer': showFooter,
         'receipt_show_tenant_name': showTenantName,
+        'receipt_hide_wordmark': hideWordmark,
         'receipt_channel': printerEnabled ? 'printer' : 'whatsapp',
         'printer_enabled': printerEnabled,
         'printer_name': printerName,
@@ -232,6 +248,8 @@ class ReceiptSettings {
     bool? showAddress,
     bool? showFooter,
     bool? showTenantName,
+    bool? hideWordmark,
+    bool? showWordmark,
     bool? printerEnabled,
     String? printerName,
     bool? printerAutoPrint,
@@ -258,6 +276,8 @@ class ReceiptSettings {
         showAddress: showAddress ?? this.showAddress,
         showFooter: showFooter ?? this.showFooter,
         showTenantName: showTenantName ?? this.showTenantName,
+        hideWordmark: hideWordmark ?? this.hideWordmark,
+        showWordmark: showWordmark ?? this.showWordmark,
         printerEnabled: printerEnabled ?? this.printerEnabled,
         printerName: printerName ?? this.printerName,
         printerMode: printerMode,

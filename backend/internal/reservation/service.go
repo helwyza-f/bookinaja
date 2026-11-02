@@ -111,9 +111,6 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 	if err != nil {
 		return nil, errors.New("booking tidak ditemukan")
 	}
-	if !access.HasFeature(receipt.TenantPlan, receipt.TenantStatus, access.FeatureAdvancedReceiptBranding, nil) {
-		return nil, errors.New("fitur nota belum aktif di plan tenant ini")
-	}
 	if strings.TrimSpace(receipt.CustomerPhone) == "" {
 		return nil, errors.New("nomor whatsapp customer belum tersedia")
 	}
@@ -150,8 +147,16 @@ func receiptPaymentMethodLabel(receipt *ReceiptContext) string {
 
 func buildReceiptMessage(receipt *ReceiptContext) string {
 	intro := "Berikut struk transaksi Anda dari Bookinaja."
-	return intro + "\n\n" + renderReceiptTemplate(receipt)
+	msg := intro + "\n\n" + renderReceiptTemplate(receipt)
+	// Wordmark: tampil kecuali tenant Pro memilih menyembunyikannya.
+	if !(receipt.ReceiptHideWordmark && access.HasFeature(receipt.TenantPlan, receipt.TenantStatus, access.FeatureAdvancedReceiptBranding, nil)) {
+		msg += "\n\n" + ReceiptWordmark
+	}
+	return msg
 }
+
+// ReceiptWordmark — baris "powered by" di bawah nota paket non-Pro.
+const ReceiptWordmark = "Dibuat dengan Bookinaja · bookinaja.com"
 
 func renderReceiptTemplate(receipt *ReceiptContext) string {
 	template := strings.TrimSpace(receipt.ReceiptTemplate)

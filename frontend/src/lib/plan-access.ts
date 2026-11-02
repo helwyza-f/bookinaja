@@ -82,9 +82,9 @@ const PLAN_ORDER: BillingPlanKey[] = ["free", "trial", "starter", "pro", "scale"
 
 const FEATURE_META: Record<TenantFeatureKey, FeatureMeta> = {
   advanced_receipt_branding: {
-    label: "Receipt Branding",
+    label: "Nota tanpa wordmark",
     shortLabel: "Nota",
-    description: "Template nota, branding struk, dan kontrol printer lanjutan.",
+    description: "Hapus wordmark \"Dibuat dengan Bookinaja\" di bawah nota/struk.",
   },
   staff_accounts: {
     label: "Staff Accounts",

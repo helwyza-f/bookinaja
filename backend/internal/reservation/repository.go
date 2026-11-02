@@ -2354,6 +2354,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			t.name AS tenant_name,
 			t.plan AS tenant_plan,
 			t.subscription_status AS tenant_status,
+			COALESCE(t.receipt_hide_wordmark, false) AS receipt_hide_wordmark,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') AS timezone,
 			COALESCE((
 				SELECT NULLIF(BTRIM(be.actor_name), '')

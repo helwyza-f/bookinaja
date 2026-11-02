@@ -20,6 +20,7 @@ class ReceiptShareDoc {
   final String headerAlign; // left | center | right
   final String footerAlign;
   final String paperSize; // 58 | 80
+  final String wordmark; // '' = disembunyikan (Pro)
 
   const ReceiptShareDoc({
     required this.header,
@@ -29,6 +30,7 @@ class ReceiptShareDoc {
     this.headerAlign = 'center',
     this.footerAlign = 'center',
     this.paperSize = '58',
+    this.wordmark = '',
   });
 }
 
@@ -142,6 +144,9 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
   final footerTps = doc.footer.map((l) => tp(l, footStyle, align: fAlign)).toList();
   final dividerTp = tp(divider, dividerStyle);
   final hasHeader = logo != null || headerTps.isNotEmpty;
+  final wordmarkTp = doc.wordmark.isEmpty
+      ? null
+      : tp(doc.wordmark, const TextStyle(fontSize: 12, color: faint, height: 1.3), align: TextAlign.center);
 
   double h = padY;
   if (logo != null) h += logoH + 10;
@@ -156,6 +161,7 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
       h += p.height;
     }
   }
+  if (wordmarkTp != null) h += 14 + wordmarkTp.height;
   h += padY;
 
   final w = contentW + padX * 2;
@@ -206,6 +212,10 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
       p.paint(canvas, Offset(padX, y));
       y += p.height;
     }
+  }
+  if (wordmarkTp != null) {
+    y += 14;
+    wordmarkTp.paint(canvas, Offset(padX, y));
   }
 
   final img = await recorder.endRecording().toImage((w * scale).ceil(), (h * scale).ceil());

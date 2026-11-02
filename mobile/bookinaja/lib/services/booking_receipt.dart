@@ -72,6 +72,7 @@ Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cas
     paperSize: s.paperSize,
     headerAlign: s.headerAlign,
     footerAlign: s.footerAlign,
+    wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
   );
 }
 

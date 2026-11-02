@@ -1313,6 +1313,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             receipt_show_title=:receipt_show_title, receipt_show_subtitle=:receipt_show_subtitle,
             receipt_show_address=:receipt_show_address, receipt_show_footer=:receipt_show_footer,
             receipt_show_tenant_name=:receipt_show_tenant_name,
+            receipt_hide_wordmark=:receipt_hide_wordmark,
             receipt_channel=:receipt_channel,
             receipt_logo_url=:receipt_logo_url, receipt_address=:receipt_address,
             receipt_paper_size=:receipt_paper_size, receipt_header_align=:receipt_header_align,

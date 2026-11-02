@@ -91,6 +91,7 @@ async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
     h += 20;
     h += doc.footer.length * Math.round(footSize * 1.5);
   }
+  if (doc.wordmark) h += 14 + Math.round(footSize * 1.4);
   h += padY;
 
   const w = contentW + padX * 2;
@@ -162,6 +163,15 @@ async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
       ctx.fillText(line, fa.x, y);
       y += Math.round(footSize * 1.5);
     });
+  }
+
+  // Wordmark Bookinaja (kecil, abu-abu, tengah) — hilang hanya untuk paket Pro.
+  if (doc.wordmark) {
+    y += 14;
+    ctx.fillStyle = "#9aa0a6";
+    ctx.textAlign = "center";
+    ctx.font = sans(Math.max(10, footSize - 3), false);
+    ctx.fillText(doc.wordmark, padX + contentW / 2, y);
   }
 
   return await new Promise<Blob>((resolve, reject) =>

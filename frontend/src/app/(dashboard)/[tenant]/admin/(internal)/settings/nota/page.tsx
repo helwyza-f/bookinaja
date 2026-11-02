@@ -9,11 +9,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AxiosError } from "axios";
+import Link from "next/link";
 import { Bluetooth, Info, Lock, Printer, ReceiptText, Store, Unplug } from "lucide-react";
 import api from "@/lib/api";
 import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
 import { cn } from "@/lib/utils";
-import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
+import { printReceiptBluetooth, RECEIPT_WORDMARK, type ReceiptBooking } from "@/lib/receipt";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
 import { toast } from "sonner";
 
 type Align = "left" | "center" | "right";
@@ -44,6 +44,8 @@ type ReceiptSettings = {
   receipt_show_footer?: boolean;
   receipt_show_addons?: boolean;
   receipt_show_tenant_name?: boolean;
+  receipt_hide_wordmark?: boolean;
+  receipt_show_wordmark?: boolean;
   printer_enabled?: boolean;
   printer_name?: string;
   printer_mode?: string;
@@ -127,6 +129,7 @@ function normalizeSettings(data: ReceiptSettings): ReceiptSettings {
     receipt_show_footer: data.receipt_show_footer ?? true,
     receipt_show_addons: data.receipt_show_addons ?? true,
     receipt_show_tenant_name: data.receipt_show_tenant_name ?? true,
+    receipt_hide_wordmark: data.receipt_hide_wordmark ?? false,
     printer_mode: "bluetooth",
     printer_endpoint: "",
     printer_status: data.printer_status || "disconnected",
@@ -166,7 +169,9 @@ export default function ReceiptSettingsPage() {
     () => analyzeTenantFeatureAccess(user || {}, { feature: "advanced_receipt_branding" }),
     [user],
   );
-  const brandingLocked = planGate.state !== "available"; // branding tak bisa disimpan; printer tetap bisa
+  // Setelan nota gratis untuk semua paket; hanya "sembunyikan wordmark" yang Pro.
+  const wordmarkLocked = planGate.state !== "available";
+  const showWordmark = !(draft.receipt_hide_wordmark && !wordmarkLocked);
 
   const bluetoothAvailable = useMemo(
     () => typeof navigator !== "undefined" && typeof window !== "undefined" && window.isSecureContext && "bluetooth" in navigator,
@@ -289,13 +294,6 @@ export default function ReceiptSettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 sm:px-6">
-      <PlanFeatureCallout
-        input={user || {}}
-        title="Branding nota & printer"
-        description="Atur tampilan struk, branding, tata letak, dan printer Bluetooth."
-        requirement={{ feature: "advanced_receipt_branding" }}
-      />
-
       <div>
         <h1 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">Nota / Struk</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -303,16 +301,10 @@ export default function ReceiptSettingsPage() {
         </p>
       </div>
 
-      {brandingLocked && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Branding nota termasuk fitur paket lanjutan. Kamu tetap bisa atur & pakai printer; perubahan branding belum tersimpan sampai upgrade.</span>
-        </div>
-      )}
 
       {/* TAMPILAN STRUK */}
       <Section label="Tampilan struk">
-        <ReceiptPreview draft={draft} rows={rows} posOnly={posOnly} />
+        <ReceiptPreview draft={draft} rows={rows} posOnly={posOnly} showWordmark={showWordmark} />
       </Section>
 
       {/* CETAK OTOMATIS */}
@@ -383,6 +375,37 @@ export default function ReceiptSettingsPage() {
           <FieldRow label="Footer" show={draft.receipt_show_footer} onToggle={(v) => set({ receipt_show_footer: v })}>
             <Textarea value={draft.receipt_footer || ""} onChange={(e) => set({ receipt_footer: e.target.value })} placeholder="Terima kasih sudah berkunjung" className="min-h-16" />
           </FieldRow>
+          {/* Wordmark Bookinaja — menyembunyikan = fitur Pro. */}
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-white/10">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                Sembunyikan wordmark Bookinaja
+                <span className="rounded-md bg-[var(--bookinaja-50)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white">
+                  PRO
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Baris &quot;{RECEIPT_WORDMARK}&quot; di bawah nota.
+                {wordmarkLocked ? (
+                  <>
+                    {" "}
+                    <Link href="/admin/settings/billing/subscribe" className="font-semibold text-[var(--bookinaja-600)] hover:underline">
+                      Upgrade ke Pro
+                    </Link>{" "}
+                    untuk menghapusnya.
+                  </>
+                ) : null}
+              </p>
+            </div>
+            {wordmarkLocked ? (
+              <Lock className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
+            ) : (
+              <Switch
+                checked={!!draft.receipt_hide_wordmark}
+                onCheckedChange={(v) => persistPatch({ receipt_hide_wordmark: v })}
+              />
+            )}
+          </div>
           <FieldRow label="Teks WhatsApp">
             <Textarea value={draft.receipt_whatsapp_text || ""} onChange={(e) => set({ receipt_whatsapp_text: e.target.value })} placeholder="Pesan pengiring saat struk dikirim via WhatsApp" className="min-h-16" />
           </FieldRow>
@@ -494,7 +517,7 @@ export default function ReceiptSettingsPage() {
           type="button"
           className="h-12 w-full rounded-2xl text-base font-bold shadow-lg"
           onClick={() => persist(undefined, undefined, "Setelan nota disimpan")}
-          disabled={saving || brandingLocked}
+          disabled={saving}
         >
           {saving ? "Menyimpan..." : "Simpan"}
         </Button>
@@ -611,7 +634,17 @@ function Segment<T extends string>({
 
 // Preview WYSIWYG struktural (mirror mobile _preview): header mengikuti perataan,
 // logo grayscale, body monospace rata kiri, footer dgn perataan sendiri.
-function ReceiptPreview({ draft, rows, posOnly }: { draft: ReceiptSettings; rows: { cashier: boolean; deposit: boolean; payment: boolean }; posOnly: boolean }) {
+function ReceiptPreview({
+  draft,
+  rows,
+  posOnly,
+  showWordmark,
+}: {
+  draft: ReceiptSettings;
+  rows: { cashier: boolean; deposit: boolean; payment: boolean };
+  posOnly: boolean;
+  showWordmark: boolean;
+}) {
   const width = draft.receipt_paper_size === "80" ? 300 : 220;
   const headerAlign = normAlign(draft.receipt_header_align);
   const footerAlign = normAlign(draft.receipt_footer_align);
@@ -664,6 +697,7 @@ function ReceiptPreview({ draft, rows, posOnly }: { draft: ReceiptSettings; rows
             <div className={cn("text-[10px] font-bold leading-snug text-[#1a1a1a]", footerText)}>{draft.receipt_footer}</div>
           </>
         ) : null}
+        {showWordmark ? <div className="mt-3 text-center text-[8.5px] text-[#9aa0a6]">{RECEIPT_WORDMARK}</div> : null}
       </div>
     </div>
   );

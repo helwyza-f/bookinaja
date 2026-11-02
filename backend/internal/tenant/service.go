@@ -3450,7 +3450,14 @@ func (s *Service) GetReceiptSettings(ctx context.Context, id uuid.UUID) (*Tenant
 		return nil, err
 	}
 	tenant.PlanFeatures = access.ResolvePlanFeaturesWithMatrix(tenant.Plan, matrix)
+	tenant.ReceiptShowWordmark = ReceiptShowsWordmark(tenant.ReceiptHideWordmark, tenant.Plan, tenant.SubscriptionStatus, tenant.SubscriptionCurrentPeriodEnd)
 	return tenant, nil
+}
+
+// ReceiptShowsWordmark — wordmark Bookinaja tampil di nota kecuali tenant
+// memilih menyembunyikan DAN paketnya punya fitur branding nota (Pro).
+func ReceiptShowsWordmark(hide bool, plan, status string, periodEnd *time.Time) bool {
+	return !(hide && access.HasFeature(plan, status, access.FeatureAdvancedReceiptBranding, periodEnd))
 }
 
 func defaultTenantPaymentMethods() []TenantPaymentMethod {
@@ -3849,6 +3856,7 @@ func keepReceiptToggles(req *Tenant, curr *Tenant) {
 	req.ReceiptShowAddress = curr.ReceiptShowAddress
 	req.ReceiptShowFooter = curr.ReceiptShowFooter
 	req.ReceiptShowTenantName = curr.ReceiptShowTenantName
+	req.ReceiptHideWordmark = curr.ReceiptHideWordmark
 }
 
 func (s *Service) UpdateReferralPayout(ctx context.Context, actorUserID uuid.UUID, id uuid.UUID, req Tenant) (*Tenant, error) {
@@ -4095,6 +4103,7 @@ func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UU
 		CreatedAt:    time.Now().UTC(),
 	})
 
+	req.ReceiptShowWordmark = ReceiptShowsWordmark(req.ReceiptHideWordmark, req.Plan, req.SubscriptionStatus, req.SubscriptionCurrentPeriodEnd)
 	return &req, nil
 }
 

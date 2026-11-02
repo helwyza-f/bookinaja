@@ -1265,6 +1265,7 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 		ReceiptShowAddress    *bool `json:"receipt_show_address"`
 		ReceiptShowFooter     *bool `json:"receipt_show_footer"`
 		ReceiptShowTenantName *bool `json:"receipt_show_tenant_name"`
+		ReceiptHideWordmark   *bool `json:"receipt_hide_wordmark"`
 	}
 	_ = c.ShouldBindBodyWith(&probe, binding.JSON)
 	req.ReceiptShowAddons = probe.ReceiptShowAddons == nil || *probe.ReceiptShowAddons
@@ -1274,6 +1275,12 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	req.ReceiptShowFooter = probe.ReceiptShowFooter == nil || *probe.ReceiptShowFooter
 	// Absen (client lama) → true: nama tenant tampil (perilaku lama).
 	req.ReceiptShowTenantName = probe.ReceiptShowTenantName == nil || *probe.ReceiptShowTenantName
+	// Absen (client lama) → pertahankan nilai tersimpan (bukan reset ke false).
+	if probe.ReceiptHideWordmark == nil {
+		if cur, err := h.service.GetReceiptSettings(c.Request.Context(), tID); err == nil && cur != nil {
+			req.ReceiptHideWordmark = cur.ReceiptHideWordmark
+		}
+	}
 
 	updated, err := h.service.UpdateReceiptSettings(c.Request.Context(), actorID, tID, req)
 	if err != nil {

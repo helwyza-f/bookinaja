@@ -141,6 +141,7 @@ ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body, {String tenantNa
       ],
       body: body.join('\n'),
       footer: s.showFooter && s.footer.trim().isNotEmpty ? s.footer.trim().split('\n') : const [],
+      wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
       logoUrl: s.logoUrl,
       headerAlign: s.headerAlign,
       footerAlign: s.footerAlign,

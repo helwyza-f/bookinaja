@@ -62,7 +62,7 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/payment-policy", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-setup", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/pricing-rules", permissions: ["settings.content"], anyFeatures: ["pricing_rules_flexible"] },
-  { prefix: "/admin/settings/nota", permissions: ["settings.receipts"], feature: "advanced_receipt_branding" },
+  { prefix: "/admin/settings/nota", permissions: ["settings.receipts"] },
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"] },

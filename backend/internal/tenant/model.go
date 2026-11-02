@@ -725,6 +725,11 @@ type Tenant struct {
 	// Nama tenant (dari tenants.name, read-only) tampil di header nota. Toggle
 	// on/off saja — nilainya tak bisa diubah dari setelan nota (migration 000151).
 	ReceiptShowTenantName bool     `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
+	// Sembunyikan wordmark Bookinaja di bawah nota (migration 000152). Hanya
+	// berefek untuk paket Pro — lihat ReceiptShowWordmark (nilai efektif).
+	ReceiptHideWordmark bool `db:"receipt_hide_wordmark" json:"receipt_hide_wordmark"`
+	// ReceiptShowWordmark = efektif (dihitung server): tampil kecuali hide && Pro.
+	ReceiptShowWordmark bool `db:"-" json:"receipt_show_wordmark"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
 	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`

@@ -27,7 +27,18 @@ export type ReceiptSettings = {
   receipt_show_addons?: boolean;
   // Nama tenant (dari profil, field `name`, read-only) di baris pertama header.
   receipt_show_tenant_name?: boolean;
+  // Wordmark Bookinaja di bawah nota. receipt_show_wordmark = nilai EFEKTIF dari
+  // server (false hanya bila hide && paket Pro); hide = pilihan tenant.
+  receipt_show_wordmark?: boolean;
+  receipt_hide_wordmark?: boolean;
 };
+
+/** Baris "powered by" di bawah nota (disembunyikan hanya untuk paket Pro). */
+export const RECEIPT_WORDMARK = "Dibuat dengan Bookinaja · bookinaja.com";
+
+/** Wordmark tampil? Default tampil bila server belum mengirim nilai efektif. */
+export const receiptShowsWordmark = (settings?: ReceiptSettings | null) =>
+  settings?.receipt_show_wordmark !== false;
 
 export type ReceiptAlign = "left" | "center" | "right";
 const normReceiptAlign = (v?: string): ReceiptAlign => (v === "left" || v === "right" ? v : "center");
@@ -59,6 +70,7 @@ export type ReceiptDoc = {
   header: string[]; // judul/subjudul/alamat (sudah di-gate toggle)
   body: string; // detail transaksi + item + total
   footer: string[]; // footer (sudah di-gate)
+  wordmark: string; // "" bila disembunyikan (Pro)
 };
 
 export function buildReceiptDoc(
@@ -93,6 +105,7 @@ export function buildReceiptDoc(
     header,
     body: buildReceiptBody(settings, booking, chars),
     footer: showFooter && footerText ? footerText.split("\n") : [],
+    wordmark: receiptShowsWordmark(settings) ? RECEIPT_WORDMARK : "",
   };
 }
 // Lebar karakter Font A: 58mm ≈ 32, 80mm ≈ 48 kolom.
@@ -220,6 +233,7 @@ export const renderReceiptText = (
     out.push("-".repeat(doc.chars));
     out.push(...doc.footer);
   }
+  if (doc.wordmark) out.push("", doc.wordmark);
   return out.join("\n");
 };
 
@@ -643,6 +657,11 @@ async function buildEscPosReceipt(
   if (showFooter && footer) {
     parts.push(_textLine("-".repeat(chars)));
     for (const line of footer.split("\n")) parts.push(_textLine(line, { align: fAlign, bold: true }));
+  }
+  if (receiptShowsWordmark(settings)) {
+    // Wordmark: tengah, teks biasa (polos — bukan gambar, aman lebar kertas 58/80).
+    parts.push(_textLine(""));
+    parts.push(_textLine(RECEIPT_WORDMARK.slice(0, chars), { align: "center" }));
   }
 
   // Feed pendek agar baris terakhir lewat garis sobek \u2014 tanpa cut (printer BT

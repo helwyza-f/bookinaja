@@ -81,6 +81,7 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName
     paperSize: s.paperSize,
     headerAlign: s.headerAlign,
     footerAlign: s.footerAlign,
+    wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
   );
 }
 

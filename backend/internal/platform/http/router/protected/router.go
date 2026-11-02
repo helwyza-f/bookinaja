@@ -348,8 +348,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					}
 
 					// Setelan nota
-					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.GetReceiptSettings)
-					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.UpdateReceiptSettings)
+					// Setelan nota gratis untuk semua paket; hanya "sembunyikan wordmark" yang
+					// Pro (diberlakukan saat render via receipt_show_wordmark).
+					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.GetReceiptSettings)
+					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.UpdateReceiptSettings)
 
 					// Setelan konten & profil
 					delegAdmin.GET("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetProfile)
