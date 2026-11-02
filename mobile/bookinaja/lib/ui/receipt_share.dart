@@ -145,12 +145,16 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
 
   double h = padY;
   if (logo != null) h += logoH + 10;
-  for (final p in headerTps) h += p.height;
+  for (final p in headerTps) {
+    h += p.height;
+  }
   if (hasHeader) h += 6 + dividerTp.height + 6;
   h += bodyTp.height;
   if (footerTps.isNotEmpty) {
     h += 6 + dividerTp.height + 6;
-    for (final p in footerTps) h += p.height;
+    for (final p in footerTps) {
+      h += p.height;
+    }
   }
   h += padY;
 
