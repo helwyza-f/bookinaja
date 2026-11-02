@@ -1355,7 +1355,7 @@ export default function DashboardPage() {
                       return (
                         <Link
                           key={txn.id || txn.ref || title}
-                          href="/admin/pos"
+                          href={txn.id ? `/admin/pos?active=${txn.id}` : "/admin/pos"}
                           prefetch={false}
                           className="block"
                         >
@@ -1436,11 +1436,8 @@ export default function DashboardPage() {
                     ]
                       .filter(Boolean)
                       .join(" · ");
-                    return (
-                      <div
-                        key={txn.ref || title}
-                        className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5"
-                      >
+                    const inner = (
+                      <>
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300">
                           <Banknote className="h-4 w-4" />
                         </div>
@@ -1464,6 +1461,22 @@ export default function DashboardPage() {
                             </div>
                           ) : null}
                         </div>
+                      </>
+                    );
+                    const rowClass =
+                      "flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5";
+                    return txn.id ? (
+                      <Link
+                        key={txn.id}
+                        href={`/admin/pos?active=${txn.id}`}
+                        prefetch={false}
+                        className={cn(rowClass, "transition hover:border-slate-300 dark:hover:border-white/20")}
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <div key={txn.ref || title} className={rowClass}>
+                        {inner}
                       </div>
                     );
                   })}
