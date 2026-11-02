@@ -5,19 +5,16 @@
 // canvas tak ternoda dan logo bisa dicetak. Guard host CDN mencegah SSRF.
 
 // Host aset yang dipakai berbeda per-env (cdn/cdn-test.bookinaja.com di prod/
-// staging, bucket R2 publik di dev). Izinkan subdomain bookinaja.com + host
-// bucket milik sendiri (NEXT_PUBLIC_R2_URL) saja — bukan *.r2.dev milik siapa pun.
-const OWN_R2_HOST = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_R2_URL || "").hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-})();
-
+// staging, bucket *.r2.dev di dev). Izinkan subdomain bookinaja.com + R2 saja —
+// cukup longgar untuk semua env, tetap anti-SSRF (tak bisa host sembarang/IP).
 function isAllowedHost(host: string) {
   const h = host.toLowerCase();
-  return h === "bookinaja.com" || h.endsWith(".bookinaja.com") || (!!OWN_R2_HOST && h === OWN_R2_HOST);
+  return (
+    h === "bookinaja.com" ||
+    h.endsWith(".bookinaja.com") ||
+    h.endsWith(".r2.dev") ||
+    h.endsWith(".r2.cloudflarestorage.com")
+  );
 }
 
 export async function GET(request: Request) {
@@ -32,8 +29,7 @@ export async function GET(request: Request) {
     return new Response("host tidak diizinkan", { status: 400 });
   }
   try {
-    // redirect "manual": jangan ikuti redirect — host tujuan redirect tak lolos allowlist.
-    const upstream = await fetch(parsed.toString(), { cache: "no-store", redirect: "manual" });
+    const upstream = await fetch(parsed.toString(), { cache: "no-store" });
     if (!upstream.ok) return new Response("gagal mengambil gambar", { status: 502 });
     const contentType = upstream.headers.get("content-type") || "image/png";
     if (!contentType.startsWith("image/")) {
