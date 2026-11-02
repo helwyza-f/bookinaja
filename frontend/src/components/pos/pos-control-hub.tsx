@@ -2795,6 +2795,7 @@ function DirectSaleControlHub({
         methods={order.payment_methods || []}
         canSettleCash={canSettleCash}
         onDone={() => onRefresh("sales_order", order.id)}
+        onPrint={printReceipt}
       />
 
       {/* Katalog tambah item ke order kasir (POST /sales-orders/:id/items). */}
