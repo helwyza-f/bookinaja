@@ -1262,8 +1262,9 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 		ReceiptShowAddons   *bool `json:"receipt_show_addons"`
 		ReceiptShowTitle    *bool `json:"receipt_show_title"`
 		ReceiptShowSubtitle *bool `json:"receipt_show_subtitle"`
-		ReceiptShowAddress  *bool `json:"receipt_show_address"`
-		ReceiptShowFooter   *bool `json:"receipt_show_footer"`
+		ReceiptShowAddress    *bool `json:"receipt_show_address"`
+		ReceiptShowFooter     *bool `json:"receipt_show_footer"`
+		ReceiptShowTenantName *bool `json:"receipt_show_tenant_name"`
 	}
 	_ = c.ShouldBindBodyWith(&probe, binding.JSON)
 	req.ReceiptShowAddons = probe.ReceiptShowAddons == nil || *probe.ReceiptShowAddons
@@ -1271,6 +1272,8 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	req.ReceiptShowSubtitle = probe.ReceiptShowSubtitle == nil || *probe.ReceiptShowSubtitle
 	req.ReceiptShowAddress = probe.ReceiptShowAddress == nil || *probe.ReceiptShowAddress
 	req.ReceiptShowFooter = probe.ReceiptShowFooter == nil || *probe.ReceiptShowFooter
+	// Absen (client lama) → true: nama tenant tampil (perilaku lama).
+	req.ReceiptShowTenantName = probe.ReceiptShowTenantName == nil || *probe.ReceiptShowTenantName
 
 	updated, err := h.service.UpdateReceiptSettings(c.Request.Context(), actorID, tID, req)
 	if err != nil {

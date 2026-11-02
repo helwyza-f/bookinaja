@@ -722,6 +722,9 @@ type Tenant struct {
 	ReceiptShowSubtitle bool       `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
 	ReceiptShowAddress  bool       `db:"receipt_show_address" json:"receipt_show_address"`
 	ReceiptShowFooter   bool       `db:"receipt_show_footer" json:"receipt_show_footer"`
+	// Nama tenant (dari tenants.name, read-only) tampil di header nota. Toggle
+	// on/off saja — nilainya tak bisa diubah dari setelan nota (migration 000151).
+	ReceiptShowTenantName bool     `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
 	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`

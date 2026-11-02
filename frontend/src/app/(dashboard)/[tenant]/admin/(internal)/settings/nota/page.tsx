@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AxiosError } from "axios";
-import { Bluetooth, Info, Lock, Printer, ReceiptText, Unplug } from "lucide-react";
+import { Bluetooth, Info, Lock, Printer, ReceiptText, Store, Unplug } from "lucide-react";
 import api from "@/lib/api";
 import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,7 @@ type ReceiptSettings = {
   receipt_show_address?: boolean;
   receipt_show_footer?: boolean;
   receipt_show_addons?: boolean;
+  receipt_show_tenant_name?: boolean;
   printer_enabled?: boolean;
   printer_name?: string;
   printer_mode?: string;
@@ -125,6 +126,7 @@ function normalizeSettings(data: ReceiptSettings): ReceiptSettings {
     receipt_show_address: data.receipt_show_address ?? true,
     receipt_show_footer: data.receipt_show_footer ?? true,
     receipt_show_addons: data.receipt_show_addons ?? true,
+    receipt_show_tenant_name: data.receipt_show_tenant_name ?? true,
     printer_mode: "bluetooth",
     printer_endpoint: "",
     printer_status: data.printer_status || "disconnected",
@@ -355,6 +357,20 @@ export default function ReceiptSettingsPage() {
       {/* BRANDING */}
       <Section label="Branding">
         <Card className="space-y-4 rounded-2xl p-4">
+          <FieldRow
+            label="Nama tenant"
+            show={draft.receipt_show_tenant_name}
+            onToggle={(v) => set({ receipt_show_tenant_name: v })}
+          >
+            <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+              <Store className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="flex-1 truncate">{draft.name?.trim() || "Nama bisnis dari profil"}</span>
+              <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.
+            </p>
+          </FieldRow>
           <FieldRow label="Judul nota" show={draft.receipt_show_title} onToggle={(v) => set({ receipt_show_title: v })}>
             <Input value={draft.receipt_title || ""} onChange={(e) => set({ receipt_title: e.target.value })} placeholder="Struk Bookinaja" />
           </FieldRow>
@@ -626,6 +642,9 @@ function ReceiptPreview({ draft, rows, posOnly }: { draft: ReceiptSettings; rows
           {draft.receipt_logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={draft.receipt_logo_url} alt="Logo" className="mb-1 h-16 object-contain [filter:grayscale(1)_contrast(1.05)]" />
+          ) : null}
+          {draft.receipt_show_tenant_name && draft.name?.trim() ? (
+            <div className={cn("text-sm font-black text-[#1a1a1a]", textAlign)}>{draft.name.trim()}</div>
           ) : null}
           {draft.receipt_show_title && draft.receipt_title ? (
             <div className={cn("text-sm font-black text-[#1a1a1a]", textAlign)}>{draft.receipt_title}</div>

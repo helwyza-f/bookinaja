@@ -245,6 +245,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       }
       final s = _collect();
       final ok = await _printer.printReceipt(
+        tenantName: s.showTenantName ? s.tenantName : '',
         title: s.showTitle ? s.title : '',
         subtitle: s.showSubtitle ? s.subtitle : '',
         address: s.showAddress ? s.address : '',
@@ -315,6 +316,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _logoCard(),
                     const SizedBox(height: 18),
                     _label('BRANDING'),
+                    _tenantNameRow(),
+                    const SizedBox(height: 10),
                     _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch,
                         show: _s.showTitle, onToggle: (v) => setState(() => _s = _s.copyWith(showTitle: v))),
                     const SizedBox(height: 10),
@@ -800,6 +803,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
               ),
               const SizedBox(height: 6),
             ],
+            if (s.showTenantName && s.tenantName.trim().isNotEmpty)
+              Text(s.tenantName.trim(), textAlign: headerText,
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
             if (s.showTitle && s.title.isNotEmpty)
               Text(s.title, textAlign: headerText,
                   style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
@@ -830,6 +836,57 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         child: Text(t,
             style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
+
+  /// Baris "Nama tenant" — nilai dari profil (read-only), hanya on/off. Bila
+  /// nota tak punya logo, aktifkan agar nama bisnis tampil di header.
+  Widget _tenantNameRow() {
+    final name = _s.tenantName.trim();
+    final hidden = !_s.showTenantName;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+          child: Text('Nama tenant', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+        ),
+        Text(hidden ? 'Disembunyikan' : 'Tampil',
+            style: BKText.micro.copyWith(fontWeight: FontWeight.w600, color: hidden ? BK.ink3 : BK.live)),
+        const SizedBox(width: 4),
+        Transform.scale(
+          scale: 0.8,
+          child: Switch(
+            value: _s.showTenantName,
+            activeThumbColor: BK.accent,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: (v) => setState(() => _s = _s.copyWith(showTenantName: v)),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 5),
+      Opacity(
+        opacity: hidden ? 0.5 : 1,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: BK.card2,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            const Icon(Icons.storefront_outlined, size: 17, color: BK.ink3),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(name.isEmpty ? 'Nama bisnis dari profil' : name,
+                  style: BKText.bodyN.copyWith(color: name.isEmpty ? BK.ink3 : BK.ink)),
+            ),
+            const Icon(Icons.lock_outline_rounded, size: 15, color: BK.ink3),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text('Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.',
+          style: BKText.micro.copyWith(color: BK.ink3)),
+    ]);
+  }
 
   Widget _field(String label, TextEditingController controller,
       {String? hint, int maxLines = 1, VoidCallback? onChanged, bool? show, ValueChanged<bool>? onToggle}) {

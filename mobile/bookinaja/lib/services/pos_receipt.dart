@@ -71,6 +71,7 @@ String posReceiptText(ReceiptSettings s, PosResult r,
 
 Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName = ''}) {
   return ThermalPrinter.instance.printReceipt(
+    tenantName: s.showTenantName ? s.tenantName : '',
     title: s.showTitle ? s.title : '',
     subtitle: s.showSubtitle ? s.subtitle : '',
     address: s.showAddress ? s.address : '',

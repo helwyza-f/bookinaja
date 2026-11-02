@@ -126,13 +126,15 @@ Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
   await shareReceiptViaWa(context,
       text: text,
       subject: 'Nota ${r.orderNumber}',
-      doc: _shareDoc(s, posReceiptBody(s, r, cashierName: cashier)));
+      doc: _shareDoc(s, posReceiptBody(s, r, cashierName: cashier), tenantName: tenantName));
 }
 
 /// Rakit ReceiptShareDoc dari setelan + body (header/footer sudah di-gate toggle)
-/// untuk gambar WA WYSIWYG — paritas dgn cetak & preview.
-ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body) => ReceiptShareDoc(
+/// untuk gambar WA WYSIWYG — paritas dgn cetak & preview. [tenantName] (profil)
+/// jadi baris pertama header bila toggle showTenantName aktif.
+ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body, {String tenantName = ''}) => ReceiptShareDoc(
       header: [
+        if (s.showTenantName && tenantName.trim().isNotEmpty) tenantName.trim(),
         if (s.showTitle && s.title.trim().isNotEmpty) s.title.trim(),
         if (s.showSubtitle && s.subtitle.trim().isNotEmpty) s.subtitle.trim(),
         if (s.showAddress && s.address.trim().isNotEmpty) ...s.address.trim().split('\n'),
@@ -156,7 +158,7 @@ Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async 
   await shareReceiptViaWa(context,
       text: text,
       subject: 'Nota booking',
-      doc: _shareDoc(s, bookingReceiptBody(s, d, cashierName: cashier)));
+      doc: _shareDoc(s, bookingReceiptBody(s, d, cashierName: cashier), tenantName: tenantName));
 }
 
 /// "Momen menang" pembayaran lunas kasir + opsi cetak nota (auto saat muncul,

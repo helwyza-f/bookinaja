@@ -25,6 +25,7 @@ class ReceiptSettings {
   final bool showSubtitle; // Subjudul
   final bool showAddress; // Alamat
   final bool showFooter; // Footer penutup
+  final bool showTenantName; // Nama tenant (dari profil, read-only) di header
 
   final bool printerEnabled;
   final String printerName;
@@ -56,6 +57,7 @@ class ReceiptSettings {
     this.showSubtitle = true,
     this.showAddress = true,
     this.showFooter = true,
+    this.showTenantName = true,
     this.printerEnabled = false,
     this.printerName = '',
     this.printerMode = 'bluetooth',
@@ -75,13 +77,15 @@ class ReceiptSettings {
   /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) — header (judul,
   /// subjudul, alamat sesuai toggle) + body + footer. Nama tenant TIDAK dicetak
   /// baris sendiri (identitas via logo/judul) agar paritas dgn cetak & preview.
-  /// [tenantName] disimpan untuk kompat pemanggil, tak dipakai di output.
+  /// [tenantName] (dari profil) dicetak sebagai baris pertama HANYA bila toggle
+  /// [showTenantName] aktif — berguna untuk teks WA yang tak punya logo.
   static String composeReceiptText({
     required ReceiptSettings s,
     required String tenantName,
     required List<String> body,
   }) {
     final out = <String>[];
+    if (s.showTenantName && tenantName.trim().isNotEmpty) out.add(tenantName.trim());
     if (s.showTitle && s.title.trim().isNotEmpty) out.add(s.title.trim());
     if (s.showSubtitle && s.subtitle.trim().isNotEmpty) out.add(s.subtitle.trim());
     if (s.showAddress && s.address.trim().isNotEmpty) out.add(s.address.trim());
@@ -159,6 +163,7 @@ class ReceiptSettings {
       showSubtitle: j['receipt_show_subtitle'] == null ? true : j['receipt_show_subtitle'] == true,
       showAddress: j['receipt_show_address'] == null ? true : j['receipt_show_address'] == true,
       showFooter: j['receipt_show_footer'] == null ? true : j['receipt_show_footer'] == true,
+      showTenantName: j['receipt_show_tenant_name'] == null ? true : j['receipt_show_tenant_name'] == true,
       printerEnabled: j['printer_enabled'] == true,
       printerName: s('printer_name'),
       printerMode: s('printer_mode').isEmpty ? 'bluetooth' : s('printer_mode'),
@@ -197,6 +202,7 @@ class ReceiptSettings {
         'receipt_show_subtitle': showSubtitle,
         'receipt_show_address': showAddress,
         'receipt_show_footer': showFooter,
+        'receipt_show_tenant_name': showTenantName,
         'receipt_channel': printerEnabled ? 'printer' : 'whatsapp',
         'printer_enabled': printerEnabled,
         'printer_name': printerName,
@@ -225,6 +231,7 @@ class ReceiptSettings {
     bool? showSubtitle,
     bool? showAddress,
     bool? showFooter,
+    bool? showTenantName,
     bool? printerEnabled,
     String? printerName,
     bool? printerAutoPrint,
@@ -250,6 +257,7 @@ class ReceiptSettings {
         showSubtitle: showSubtitle ?? this.showSubtitle,
         showAddress: showAddress ?? this.showAddress,
         showFooter: showFooter ?? this.showFooter,
+        showTenantName: showTenantName ?? this.showTenantName,
         printerEnabled: printerEnabled ?? this.printerEnabled,
         printerName: printerName ?? this.printerName,
         printerMode: printerMode,

@@ -25,6 +25,8 @@ export type ReceiptSettings = {
   receipt_show_address?: boolean;
   receipt_show_footer?: boolean;
   receipt_show_addons?: boolean;
+  // Nama tenant (dari profil, field `name`, read-only) di baris pertama header.
+  receipt_show_tenant_name?: boolean;
 };
 
 export type ReceiptAlign = "left" | "center" | "right";
@@ -69,12 +71,15 @@ export function buildReceiptDoc(
   const showSubtitle = settings?.receipt_show_subtitle ?? true;
   const showAddress = settings?.receipt_show_address ?? true;
   const showFooter = settings?.receipt_show_footer ?? true;
+  const showTenantName = settings?.receipt_show_tenant_name ?? true;
+  const tenantName = (settings?.name || "").trim();
   const title = (settings?.receipt_title || "").trim();
   const subtitle = (settings?.receipt_subtitle || "").trim();
   const address = (settings?.receipt_address || "").trim();
   const footerText = (settings?.receipt_footer || "").trim();
 
   const header: string[] = [];
+  if (showTenantName && tenantName) header.push(tenantName);
   if (showTitle && title) header.push(title);
   if (showSubtitle && subtitle) header.push(subtitle);
   if (showAddress && address) header.push(...address.split("\n"));
@@ -592,7 +597,9 @@ async function buildEscPosReceipt(
   const showSubtitle = settings?.receipt_show_subtitle ?? true;
   const showAddress = settings?.receipt_show_address ?? true;
   const showFooter = settings?.receipt_show_footer ?? true;
+  const showTenantName = settings?.receipt_show_tenant_name ?? true;
 
+  const tenantName = (settings?.name || "").trim();
   const title = (settings?.receipt_title || "").trim();
   const subtitle = (settings?.receipt_subtitle || "").trim();
   const address = (settings?.receipt_address || "").trim();
@@ -600,13 +607,17 @@ async function buildEscPosReceipt(
 
   const parts: Uint8Array[] = [Uint8Array.from([ESC, 0x40])]; // ESC @ init
 
-  // Header = logo + judul + subjudul + alamat (sama persis preview & mobile).
-  // Nama tenant TIDAK dicetak baris sendiri — identitas lewat logo/judul; dulu
-  // sempat ditambah di web → tak paritas dgn preview (yang tak punya baris itu).
+  // Header = logo + nama tenant (bila toggle on) + judul + subjudul + alamat
+  // (sama persis preview & mobile). Nama tenant dari profil, hanya tampil saat
+  // receipt_show_tenant_name aktif — berguna bila tak ada logo (teks WA).
   const logo = await rasterizeLogoBytes(settings?.receipt_logo_url || "", dotsForPaper(paper));
   let hasHeader = false;
   if (logo) {
     parts.push(Uint8Array.from([ESC, 0x61, _alignByte(hAlign)]), logo);
+    hasHeader = true;
+  }
+  if (showTenantName && tenantName) {
+    parts.push(_textLine(tenantName, { align: hAlign, bold: true, big: true }));
     hasHeader = true;
   }
   if (showTitle && title) {
