@@ -16,6 +16,7 @@ import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/money_input.dart';
 import '../utils/print_prefs.dart';
 import '../utils/z_report_print.dart';
+import 'cash_pin_sheet.dart';
 import 'reports_screen.dart';
 import 'z_report_screen.dart';
 
@@ -82,6 +83,12 @@ class _CashBody extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                   foregroundColor: BK.accent, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),
               onPressed: () async {
+                // PIN aktif → verifikasi dulu sebelum buka laci manual.
+                if (ctrl.pinEnabled) {
+                  final ok = await promptCashPin(context,
+                      subtitle: 'Masukkan PIN untuk membuka laci kas.');
+                  if (ok != true || !context.mounted) return;
+                }
                 final ok = await ctrl.openDrawerManual();
                 if (!context.mounted) return;
                 ok

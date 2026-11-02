@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'report.dart' show MethodLine;
 
 /// Setelan cash drawer & sesi kas (opt-in; default MATI). Cermin kolom tenant
@@ -12,6 +16,10 @@ class CashSettings {
   /// Owner mewajibkan tutup buku (tutup sesi kas) tiap hari buka.
   final bool requireDailyClose;
 
+  /// PIN laci ter-hash "saltHex:sha256Hex(salt||pin)" dari server. '' = tanpa PIN.
+  /// Verifikasi di perangkat ([verifyPin]) agar buka laci tetap jalan saat offline.
+  final String pinCode;
+
   const CashSettings({
     this.drawerEnabled = false,
     this.drawerPin = 2,
@@ -19,7 +27,20 @@ class CashSettings {
     this.drawerOpenOnPrint = false,
     this.sessionEnabled = false,
     this.requireDailyClose = false,
+    this.pinCode = '',
   });
+
+  /// PIN aktif = ada hash tersimpan.
+  bool get hasPin => pinCode.trim().isNotEmpty;
+
+  /// Cocokkan [pin] (angka) dengan hash tersimpan. false bila tak ada PIN/format rusak.
+  bool verifyPin(String pin) {
+    final parts = pinCode.split(':');
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) return false;
+    final want = parts[1].toLowerCase();
+    final got = sha256.convert(utf8.encode(parts[0] + pin.trim())).toString();
+    return got == want;
+  }
 
   factory CashSettings.fromJson(Map<String, dynamic> j) => CashSettings(
         drawerEnabled: j['cash_drawer_enabled'] == true,
@@ -28,6 +49,7 @@ class CashSettings {
         drawerOpenOnPrint: j['cash_drawer_open_on_print'] == true,
         sessionEnabled: j['cash_session_enabled'] == true,
         requireDailyClose: j['cash_session_require_daily_close'] == true,
+        pinCode: (j['cash_drawer_pin_code'] is String) ? j['cash_drawer_pin_code'] as String : '',
       );
 
   Map<String, dynamic> toJson() => {
@@ -46,6 +68,7 @@ class CashSettings {
     bool? drawerOpenOnPrint,
     bool? sessionEnabled,
     bool? requireDailyClose,
+    String? pinCode,
   }) =>
       CashSettings(
         drawerEnabled: drawerEnabled ?? this.drawerEnabled,
@@ -54,6 +77,7 @@ class CashSettings {
         drawerOpenOnPrint: drawerOpenOnPrint ?? this.drawerOpenOnPrint,
         sessionEnabled: sessionEnabled ?? this.sessionEnabled,
         requireDailyClose: requireDailyClose ?? this.requireDailyClose,
+        pinCode: pinCode ?? this.pinCode,
       );
 }
 

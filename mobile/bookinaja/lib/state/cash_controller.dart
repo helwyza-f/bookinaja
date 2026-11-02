@@ -33,6 +33,9 @@ class CashController extends ChangeNotifier {
   }
 
   bool get drawerEnabled => settingsLoaded && settings.drawerEnabled;
+  // PIN laci aktif → buka laci manual, tes, & ubah setelan wajib verifikasi.
+  bool get pinEnabled => settingsLoaded && settings.hasPin;
+  bool verifyPin(String pin) => settings.verifyPin(pin);
   bool get sessionEnabled => settingsLoaded && settings.sessionEnabled;
   // Hanya true bila setelan SUDAH termuat dari server — supaya UI (menu Kas,
   // tombol kasir) tak pernah dirender dari default pra-load lalu berkedip.
@@ -86,6 +89,14 @@ class CashController extends ChangeNotifier {
     }
     notifyListeners();
     return settings;
+  }
+
+  /// Set/ubah/hapus PIN laci ([pin] kosong = hapus), lalu tarik ulang setelan
+  /// agar hash baru termuat untuk verifikasi berikutnya.
+  Future<void> setDrawerPin(String pin) async {
+    await _repo.setDrawerPin(pin);
+    settings = await _repo.getSettings();
+    notifyListeners();
   }
 
   Future<void> refreshSession() async {

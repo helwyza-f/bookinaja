@@ -2,6 +2,9 @@ package cash
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -43,7 +46,49 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 		"session_enabled":     in.SessionEnabled,
 		"require_daily_close": in.RequireDailyClose,
 	})
+	// PinCode TIDAK ditulis di sini (dikelola lewat SetDrawerPin). Kembalikan nilai
+	// tersimpan agar klien tak salah mengira PIN terhapus oleh PUT setelan biasa.
+	cur, err := s.repo.GetSettings(ctx, tenantID)
+	if err == nil {
+		in.PinCode = cur.PinCode
+	}
 	return in, nil
+}
+
+var ErrInvalidPin = errors.New("PIN harus 4–6 digit angka")
+
+// SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
+// PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka
+// laci tetap jalan saat offline. PIN hanya angka 4–6 digit.
+func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, pin string) error {
+	pin = strings.TrimSpace(pin)
+	if pin == "" {
+		if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {
+			return err
+		}
+		s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_cleared", "cash_settings", nil, nil)
+		return nil
+	}
+	if len(pin) < 4 || len(pin) > 6 {
+		return ErrInvalidPin
+	}
+	for _, c := range pin {
+		if c < '0' || c > '9' {
+			return ErrInvalidPin
+		}
+	}
+	saltBytes := make([]byte, 8)
+	if _, err := rand.Read(saltBytes); err != nil {
+		return err
+	}
+	salt := hex.EncodeToString(saltBytes)
+	sum := sha256.Sum256([]byte(salt + pin))
+	code := salt + ":" + hex.EncodeToString(sum[:])
+	if err := s.repo.SetDrawerPin(ctx, tenantID, code); err != nil {
+		return err
+	}
+	s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_set", "cash_settings", nil, nil)
+	return nil
 }
 
 // --- Daily report ---

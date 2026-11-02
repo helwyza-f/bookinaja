@@ -85,6 +85,36 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, saved)
 }
 
+// PUT /admin/cash/drawer/pin — set/ubah/hapus PIN laci kas. Body {"pin":"1234"}
+// ("" = hapus). Verifikasi PIN lama dilakukan di perangkat sebelum sampai sini.
+func (h *Handler) SetDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req struct {
+		Pin string `json:"pin"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+	}
+	if err := h.service.SetDrawerPin(c.Request.Context(), tenantID, actor, req.Pin); err != nil {
+		if errors.Is(err, ErrInvalidPin) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 // GET /admin/cash/session/current  (body null bila tak ada shift terbuka)
 func (h *Handler) CurrentSession(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

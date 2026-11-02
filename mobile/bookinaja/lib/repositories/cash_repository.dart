@@ -17,6 +17,12 @@ class CashRepository {
     return CashSettings.fromJson(res is Map ? Map<String, dynamic>.from(res) : s.toJson());
   }
 
+  /// Set/ubah/hapus PIN laci kas. [pin] kosong = hapus PIN. Server menyimpan
+  /// ter-hash; verifikasi PIN lama dilakukan di perangkat sebelum memanggil ini.
+  Future<void> setDrawerPin(String pin) async {
+    await _api.put('/admin/cash/drawer/pin', body: {'pin': pin});
+  }
+
   /// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
   /// [date] format YYYY-MM-DD; kosong = hari ini (timezone tenant).
   Future<DailyReport> dailyReport({String date = ''}) async {

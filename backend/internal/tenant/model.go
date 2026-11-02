@@ -755,6 +755,9 @@ type Tenant struct {
 	CashSessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
 	// Wajib tutup buku (tutup sesi kas) tiap hari — migration 000080.
 	CashSessionRequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
+	// PIN laci kas ter-hash "saltHex:sha256Hex" (migration 000150); '' = tanpa PIN.
+	// WAJIB dipetakan (sqlx safe-mode, lihat catatan cash_drawer_enabled di atas).
+	CashDrawerPinCode string `db:"cash_drawer_pin_code" json:"-"`
 
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field

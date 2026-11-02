@@ -32,9 +32,16 @@ func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Setti
 	err := r.db.GetContext(ctx, &s, `
 		SELECT cash_drawer_enabled, cash_drawer_pin, cash_drawer_open_on_cash,
 		       cash_drawer_open_on_print, cash_session_enabled,
-		       cash_session_require_daily_close
+		       cash_session_require_daily_close, cash_drawer_pin_code
 		FROM tenants WHERE id = $1`, tenantID)
 	return s, err
+}
+
+// SetDrawerPin menyimpan (atau menghapus bila code kosong) hash PIN laci kas.
+func (r *Repository) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, code string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET cash_drawer_pin_code = $2 WHERE id = $1`, tenantID, code)
+	return err
 }
 
 func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s Settings) error {
