@@ -501,12 +501,23 @@ function _textLine(s: string, opts?: { align?: ReceiptAlign; bold?: boolean; big
 // dibatasi dots kertas. Gagal muat / canvas ternoda CORS \u2192 null (dilewati).
 async function rasterizeLogoBytes(url: string, maxDots: number): Promise<Uint8Array | null> {
   if (!url.trim() || typeof document === "undefined") return null;
+  // Logo CDN lintas-origin menodai canvas (CDN tak kirim CORS) → getImageData
+  // throw. Muat lewat proxy same-origin agar canvas bisa dibaca & logo tercetak.
+  let src = url;
+  try {
+    const u = new URL(url, window.location.origin);
+    if (u.origin !== window.location.origin && /^https?:$/.test(u.protocol)) {
+      src = `/api/receipt-logo?url=${encodeURIComponent(u.toString())}`;
+    }
+  } catch {
+    /* URL relatif/aneh — pakai apa adanya */
+  }
   const image = await new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = url;
+    img.src = src;
   });
   if (!image || !image.width || !image.height) return null;
   try {

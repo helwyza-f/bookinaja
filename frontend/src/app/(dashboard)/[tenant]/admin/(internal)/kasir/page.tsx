@@ -34,7 +34,6 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
-import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -1051,23 +1050,14 @@ export default function KasirPage() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
-                {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
-                Cetak struk
-              </Button>
-              <ReceiptShareButton
-                booking={lastSale}
-                subject={`Nota ${String(lastSale.id).slice(0, 8).toUpperCase()}`}
-                filenameBase={`nota-${String(lastSale.id).slice(0, 8)}`}
-                variant="filled"
-                label="Kirim WA"
-                className="w-full justify-center"
-              />
-            </div>
+            {/* Kirim nota via WA pindah ke Detail Pesanan — success screen fokus
+                ke konfirmasi + cetak struk. */}
+            <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
+              {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+              Cetak struk
+            </Button>
             <Button
               type="button"
-              variant="ghost"
               className="w-full"
               onClick={() => setLastSale(null)}
             >

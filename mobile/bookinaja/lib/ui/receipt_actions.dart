@@ -164,13 +164,12 @@ void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}
     heroLabel: isCash ? 'Kembalian' : 'Total dibayar',
     heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
     content: detail,
-    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default).
+    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default). Kirim
+    // nota via WA pindah ke Detail Pesanan — success screen fokus konfirmasi+cetak.
     actions: [
       const BkSuccessAction('Selesai'),
       BkSuccessAction('Cetak nota',
           filled: false, icon: Icons.print_outlined, onTap: () => printReceiptManual(context, r)),
-      BkSuccessAction('Kirim via WA',
-          filled: false, icon: Icons.chat_rounded, onTap: () => sharePosReceiptWa(context, r)),
     ],
   ).whenComplete(() => onDone?.call());
 }

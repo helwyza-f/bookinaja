@@ -2,12 +2,14 @@
 
 // Detail satu bon kasir — mirror `kasir_order_detail.dart` mobile. Bon terbuka
 // bisa dibayar tunai atau dibatalkan di sini. GET/POST /sales-orders/:id/*.
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { PromoPicker } from "@/components/pos/promo-picker";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 
@@ -99,6 +101,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [promoBusy, setPromoBusy] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
+  const [printingReceipt, setPrintingReceipt] = useState(false);
   // Loyalti pelanggan di order ini — type-aware: poin (tukar poin) / stempel penuh
   // (tebus hadiah). Backend tahu program tenant; UI ikut. Gantikan blok reward legacy.
   const [loyalty, setLoyalty] = useState<{
@@ -333,6 +336,45 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     }
   };
 
+  // Nota untuk cetak/kirim (mirror snapshot kasir). Bon = item kasir → orders.
+  const receiptBooking = useMemo<ReceiptBooking | null>(() => {
+    if (!order) return null;
+    const discount = Number(order.discount_amount || 0);
+    return {
+      id: order.id,
+      receipt_kind: "pos",
+      customer_name: order.customer_name,
+      grand_total: order.grand_total,
+      paid_amount: order.paid_amount,
+      balance_due: order.balance_due,
+      payment_status: order.payment_status === "unpaid" || order.status === "open" ? "Belum dibayar" : "Lunas",
+      payment_method: order.payment_method_label,
+      items_subtotal: Number(order.grand_total || 0) + discount,
+      discount_amount: discount,
+      discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
+      orders: order.items.map((it) => ({
+        item_name: it.item_name,
+        quantity: it.quantity,
+        subtotal: it.subtotal,
+        price_at_purchase: it.unit_price,
+      })),
+    };
+  }, [order]);
+
+  const printReceipt = async () => {
+    if (!receiptBooking) return;
+    setPrintingReceipt(true);
+    try {
+      const { data } = await api.get("/admin/receipt-settings");
+      await printReceiptBluetooth(data || {}, receiptBooking);
+      toast.success("Struk terkirim ke printer");
+    } catch (e) {
+      toast.error((e as Error).message || "Gagal mencetak struk");
+    } finally {
+      setPrintingReceipt(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-24">
@@ -385,6 +427,30 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           </div>
         ) : null}
       </div>
+
+      {/* Nota: cetak struk (printer BLE) + kirim via WA. Tampil begitu ada
+          pembayaran masuk. Web Bluetooth: Chrome/Edge desktop & Android. */}
+      {order.paid_amount > 0 && receiptBooking ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={printReceipt}
+            disabled={printingReceipt}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+          >
+            {printingReceipt ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+            Cetak struk
+          </button>
+          <ReceiptShareButton
+            booking={receiptBooking}
+            subject={`Nota ${order.order_number}`}
+            filenameBase={`nota-${String(order.id).slice(0, 8)}`}
+            variant="filled"
+            label="Kirim nota via WA"
+            className="w-full justify-center"
+          />
+        </div>
+      ) : null}
 
       <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:border-white/5">
