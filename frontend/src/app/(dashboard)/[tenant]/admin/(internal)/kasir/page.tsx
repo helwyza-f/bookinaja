@@ -391,6 +391,15 @@ export default function KasirPage() {
     // Reward butuh pelanggan — lepas bila pelanggan dicabut (sudah via discardPending).
   };
 
+  // Buka picker promo + pra-buat pending order di latar belakang. Tanpa ini,
+  // apply-promo harus create-order DULU lalu apply (2 round-trip berurutan →
+  // terasa lambat). Dengan prefetch, saat user memilih promo order sudah siap →
+  // apply-promo cukup 1 request.
+  const openPromo = () => {
+    setPromoOpen(true);
+    if (!pendingOrderId.current && cartLines.length > 0) void ensureOrder().catch(() => {});
+  };
+
   // Terapkan kode promo pada keranjang (order pending dibuat dulu). Reward dilepas
   // server (promo XOR reward). Mirror PosController.applyCartPromo mobile.
   const applyPromo = async (code: string) => {
@@ -881,7 +890,7 @@ export default function KasirPage() {
               rewardApplied={rewardApplied}
               rewardDiscount={rewardDiscount}
               promoBusy={promoBusy}
-              onOpenPromo={() => setPromoOpen(true)}
+              onOpenPromo={openPromo}
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
@@ -955,7 +964,7 @@ export default function KasirPage() {
               rewardApplied={rewardApplied}
               rewardDiscount={rewardDiscount}
               promoBusy={promoBusy}
-              onOpenPromo={() => setPromoOpen(true)}
+              onOpenPromo={openPromo}
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
