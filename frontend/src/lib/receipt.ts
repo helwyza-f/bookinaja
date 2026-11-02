@@ -27,8 +27,69 @@ export type ReceiptSettings = {
   receipt_show_addons?: boolean;
 };
 
-type ReceiptAlign = "left" | "center" | "right";
+export type ReceiptAlign = "left" | "center" | "right";
 const normReceiptAlign = (v?: string): ReceiptAlign => (v === "left" || v === "right" ? v : "center");
+
+// Logo CDN lintas-origin menodai canvas (CDN tak selalu kirim CORS). Muat lewat
+// proxy same-origin agar canvas (cetak ESC/POS & gambar WA) bisa dibaca.
+export function receiptLogoSrc(url: string): string {
+  if (!url.trim() || typeof window === "undefined") return url;
+  try {
+    const u = new URL(url, window.location.origin);
+    if (u.origin !== window.location.origin && /^https?:$/.test(u.protocol)) {
+      return `/api/receipt-logo?url=${encodeURIComponent(u.toString())}`;
+    }
+  } catch {
+    /* URL relatif/aneh — pakai apa adanya */
+  }
+  return url;
+}
+
+// Dokumen nota terstruktur (dipakai teks WA & gambar WA WYSIWYG). Menghormati
+// toggle tampil/sembunyi + alamat + ukuran kertas + perataan — satu sumber agar
+// teks, gambar, dan cetak thermal konsisten.
+export type ReceiptDoc = {
+  logoUrl: string;
+  headerAlign: ReceiptAlign;
+  footerAlign: ReceiptAlign;
+  paper: "58" | "80";
+  chars: number;
+  header: string[]; // judul/subjudul/alamat (sudah di-gate toggle)
+  body: string; // detail transaksi + item + total
+  footer: string[]; // footer (sudah di-gate)
+};
+
+export function buildReceiptDoc(
+  settings: ReceiptSettings | null | undefined,
+  booking: ReceiptBooking,
+): ReceiptDoc {
+  const paper: "58" | "80" = settings?.receipt_paper_size === "80" ? "80" : "58";
+  const chars = charsForPaper(paper);
+  const showTitle = settings?.receipt_show_title ?? true;
+  const showSubtitle = settings?.receipt_show_subtitle ?? true;
+  const showAddress = settings?.receipt_show_address ?? true;
+  const showFooter = settings?.receipt_show_footer ?? true;
+  const title = (settings?.receipt_title || "").trim();
+  const subtitle = (settings?.receipt_subtitle || "").trim();
+  const address = (settings?.receipt_address || "").trim();
+  const footerText = (settings?.receipt_footer || "").trim();
+
+  const header: string[] = [];
+  if (showTitle && title) header.push(title);
+  if (showSubtitle && subtitle) header.push(subtitle);
+  if (showAddress && address) header.push(...address.split("\n"));
+
+  return {
+    logoUrl: (settings?.receipt_logo_url || "").trim(),
+    headerAlign: normReceiptAlign(settings?.receipt_header_align),
+    footerAlign: normReceiptAlign(settings?.receipt_footer_align),
+    paper,
+    chars,
+    header,
+    body: buildReceiptBody(settings, booking, chars),
+    footer: showFooter && footerText ? footerText.split("\n") : [],
+  };
+}
 // Lebar karakter Font A: 58mm ≈ 32, 80mm ≈ 48 kolom.
 const charsForPaper = (paper?: string) => (paper === "80" ? 48 : 32);
 // Lebar titik cetak (dots) untuk raster logo.
@@ -138,51 +199,23 @@ export const isReceiptProEnabled = (settings?: ReceiptSettings | null) => {
 export const formatReceiptIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
+// Teks nota (untuk WA teks). Dirakit dari ReceiptDoc → menghormati toggle
+// tampil/sembunyi judul/subjudul/alamat/footer + alamat + lebar kertas, sama
+// seperti cetak thermal & preview (bukan lagi substitusi template datar). Logo
+// & perataan tak relevan di teks; identitas ikut setelan (judul/logo di gambar).
 export const renderReceiptText = (
   settings: ReceiptSettings | null | undefined,
   booking: ReceiptBooking,
 ) => {
-  const start = booking.start_time ? new Date(booking.start_time) : null;
-  const end = booking.end_time ? new Date(booking.end_time) : null;
-  const bookingTime =
-    start && end
-      ? `${start.toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })} ${start.toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}-${end.toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`
-      : "-";
-
-  const values: Record<string, string> = {
-    receipt_title: settings?.receipt_title || "Struk Bookinaja",
-    receipt_subtitle: settings?.receipt_subtitle || "Bukti transaksi resmi",
-    receipt_footer: settings?.receipt_footer || "Terima kasih sudah berkunjung",
-    tenant_name: settings?.name || "Bookinaja",
-    customer_name: booking.customer_name || "Customer",
-    customer_phone: booking.customer_phone || "-",
-    cashier_name: booking.cashier_name || "Admin",
-    booking_id: booking.id.slice(0, 8).toUpperCase(),
-    resource_name: booking.resource_name || "Unit",
-    booking_time: bookingTime,
-    line_items: buildReceiptLineItems(booking),
-    grand_total: formatReceiptIDR(booking.grand_total),
-    deposit_amount: formatReceiptIDR(booking.deposit_amount),
-    paid_amount: formatReceiptIDR(booking.paid_amount),
-    balance_due: formatReceiptIDR(booking.balance_due),
-    payment_status: booking.payment_status || "-",
-    payment_method: booking.payment_method || "Tunai",
-  };
-
-  return Object.entries(values).reduce(
-    (text, [key, value]) => text.replaceAll(`{${key}}`, value),
-    settings?.receipt_template || defaultReceiptTemplate,
-  );
+  const doc = buildReceiptDoc(settings, booking);
+  const out: string[] = [...doc.header];
+  if (doc.header.length) out.push("-".repeat(doc.chars));
+  out.push(doc.body);
+  if (doc.footer.length) {
+    out.push("-".repeat(doc.chars));
+    out.push(...doc.footer);
+  }
+  return out.join("\n");
 };
 
 const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons = true) => {
@@ -501,17 +534,7 @@ function _textLine(s: string, opts?: { align?: ReceiptAlign; bold?: boolean; big
 // dibatasi dots kertas. Gagal muat / canvas ternoda CORS \u2192 null (dilewati).
 async function rasterizeLogoBytes(url: string, maxDots: number): Promise<Uint8Array | null> {
   if (!url.trim() || typeof document === "undefined") return null;
-  // Logo CDN lintas-origin menodai canvas (CDN tak kirim CORS) → getImageData
-  // throw. Muat lewat proxy same-origin agar canvas bisa dibaca & logo tercetak.
-  let src = url;
-  try {
-    const u = new URL(url, window.location.origin);
-    if (u.origin !== window.location.origin && /^https?:$/.test(u.protocol)) {
-      src = `/api/receipt-logo?url=${encodeURIComponent(u.toString())}`;
-    }
-  } catch {
-    /* URL relatif/aneh — pakai apa adanya */
-  }
+  const src = receiptLogoSrc(url);
   const image = await new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";

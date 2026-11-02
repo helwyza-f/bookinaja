@@ -123,8 +123,27 @@ Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
   final s = await loadReceiptSettings(context);
   if (!context.mounted) return;
   final text = posReceiptText(s, r, tenantName: tenantName, cashierName: cashier);
-  await shareReceiptViaWa(context, text: text, subject: 'Nota ${r.orderNumber}');
+  await shareReceiptViaWa(context,
+      text: text,
+      subject: 'Nota ${r.orderNumber}',
+      doc: _shareDoc(s, posReceiptBody(s, r, cashierName: cashier)));
 }
+
+/// Rakit ReceiptShareDoc dari setelan + body (header/footer sudah di-gate toggle)
+/// untuk gambar WA WYSIWYG — paritas dgn cetak & preview.
+ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body) => ReceiptShareDoc(
+      header: [
+        if (s.showTitle && s.title.trim().isNotEmpty) s.title.trim(),
+        if (s.showSubtitle && s.subtitle.trim().isNotEmpty) s.subtitle.trim(),
+        if (s.showAddress && s.address.trim().isNotEmpty) ...s.address.trim().split('\n'),
+      ],
+      body: body.join('\n'),
+      footer: s.showFooter && s.footer.trim().isNotEmpty ? s.footer.trim().split('\n') : const [],
+      logoUrl: s.logoUrl,
+      headerAlign: s.headerAlign,
+      footerAlign: s.footerAlign,
+      paperSize: s.paperSize,
+    );
 
 /// Bagikan nota booking via WhatsApp (pilih kontak sendiri; teks/gambar).
 Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async {
@@ -134,7 +153,10 @@ Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async 
   final s = await loadReceiptSettings(context);
   if (!context.mounted) return;
   final text = bookingReceiptText(s, d, tenantName: tenantName, cashierName: cashier);
-  await shareReceiptViaWa(context, text: text, subject: 'Nota booking');
+  await shareReceiptViaWa(context,
+      text: text,
+      subject: 'Nota booking',
+      doc: _shareDoc(s, bookingReceiptBody(s, d, cashierName: cashier)));
 }
 
 /// "Momen menang" pembayaran lunas kasir + opsi cetak nota (auto saat muncul,
