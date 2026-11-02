@@ -1,35 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+// Setelan Nota / Struk — mirror mobile `receipt_settings_screen.dart`.
+// Satu layar berkartu per-seksi: Tampilan struk (preview), Cetak otomatis,
+// Logo, Branding (field + toggle tampil/sembunyi), Tata letak (ukuran kertas +
+// perataan), Yang ditampilkan (toggle baris), dan Printer Bluetooth (Web
+// Bluetooth; cetak tes nyata lewat lib/receipt). Web menggerakkan printer BLE
+// yang sama dengan POS web.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AxiosError } from "axios";
-import {
-  Bluetooth,
-  CheckCircle2,
-  Edit3,
-  Printer,
-  Save,
-  Unplug,
-  X,
-} from "lucide-react";
+import { Bluetooth, Info, Lock, Printer, ReceiptText, Unplug } from "lucide-react";
 import api from "@/lib/api";
-import { analyzeTenantFeatureAccess, formatPlanLabel, hasTenantFeature } from "@/lib/plan-access";
+import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
 import { cn } from "@/lib/utils";
+import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { toast } from "sonner";
+
+type Align = "left" | "center" | "right";
 
 type ReceiptSettings = {
   receipt_title?: string;
   receipt_subtitle?: string;
   receipt_footer?: string;
   receipt_whatsapp_text?: string;
+  receipt_address?: string;
   receipt_template?: string;
   receipt_channel?: string;
+  receipt_logo_url?: string;
+  receipt_paper_size?: string; // "58" | "80"
+  receipt_header_align?: string;
+  receipt_footer_align?: string;
+  receipt_show_title?: boolean;
+  receipt_show_subtitle?: boolean;
+  receipt_show_address?: boolean;
+  receipt_show_footer?: boolean;
+  receipt_show_addons?: boolean;
   printer_enabled?: boolean;
   printer_name?: string;
   printer_mode?: string;
@@ -48,492 +61,51 @@ type BluetoothNavigator = Navigator & {
     requestDevice: (options: { acceptAllDevices: boolean; optionalServices?: string[] }) => Promise<{
       id: string;
       name?: string | null;
-      gatt?: {
-        connect: () => Promise<unknown>;
-        disconnect?: () => void;
-      } | null;
+      gatt?: { connect: () => Promise<unknown>; disconnect?: () => void } | null;
     }>;
   };
 };
 
-type BluetoothDeviceSession = {
-  id: string;
-  name: string;
-  connect: () => Promise<boolean>;
-  disconnect: () => void;
-};
+const DIVIDER = "--------------------------------";
 
-const defaultTemplate = [
-  "{tenant_name}",
-  "{receipt_title}",
-  "{receipt_subtitle}",
-  "--------------------------------",
-  "No. Booking : {booking_id}",
-  "Tanggal     : {booking_time}",
-  "Pelanggan   : {customer_name}",
-  "Unit        : {resource_name}",
-  "Kasir       : {cashier_name}",
-  "",
-  "{line_items}",
-  "--------------------------------",
-  "Total      : {grand_total}",
-  "DP         : {deposit_amount}",
-  "Dibayar    : {paid_amount}",
-  "Sisa       : {balance_due}",
-  "Metode     : {payment_method}",
-  "Status     : {payment_status}",
-  "",
-  "--------------------------------",
-  "{receipt_footer}",
-].join("\n");
-
-const sampleReceipt = {
-  tenant_name: "Bookinaja Futsal Arena",
-  receipt_title: "Struk Pembayaran",
-  receipt_subtitle: "Bukti transaksi resmi",
-  cashier_name: "Admin",
-  customer_name: "Helwiza",
-  booking_id: "BK-1024",
-  resource_name: "Lapangan Futsal",
-  booking_time: "15 Mei 2026 19:00-20:00",
-  line_items: [
-    "RINCIAN",
-    "Lapangan Futsal        Rp 120.000",
-    "  1 x Rp 120.000",
+// Template efektif dirakit dari toggle baris (satu sumber tata letak, sama
+// seperti mobile buildTemplate) — dikirim ke backend sebagai receipt_template.
+function composeTemplate(opts: { cashier: boolean; deposit: boolean; payment: boolean }) {
+  return [
+    "{tenant_name}",
+    "{receipt_title}",
+    "{receipt_subtitle}",
+    DIVIDER,
+    "No. Booking : {booking_id}",
+    "Tanggal     : {booking_time}",
+    "Pelanggan   : {customer_name}",
+    "Unit        : {resource_name}",
+    ...(opts.cashier ? ["Kasir       : {cashier_name}"] : []),
     "",
-    "ADD-ON",
-    "Sewa Bola               Rp 30.000",
-    "  1 x Rp 30.000",
-  ].join("\n"),
-  grand_total: "Rp 150.000",
-  deposit_amount: "Rp 50.000",
-  paid_amount: "Rp 150.000",
-  balance_due: "Rp 0",
-  payment_method: "QRIS",
-  payment_status: "Lunas",
-  receipt_footer: "Terima kasih sudah berkunjung",
-};
+    "{line_items}",
+    DIVIDER,
+    "Total      : {grand_total}",
+    ...(opts.deposit ? ["DP         : {deposit_amount}", "Dibayar    : {paid_amount}", "Sisa       : {balance_due}"] : []),
+    ...(opts.payment ? ["Metode     : {payment_method}", "Status     : {payment_status}"] : []),
+    "",
+    DIVIDER,
+    "{receipt_footer}",
+  ].join("\n");
+}
 
-export default function ReceiptPrinterSettingsPage() {
-  const { user } = useAdminSession();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [disconnecting, setDisconnecting] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [isEditingReceipt, setIsEditingReceipt] = useState(false);
-  const [savedData, setSavedData] = useState<ReceiptSettings>({ receipt_template: defaultTemplate });
-  const [draft, setDraft] = useState<ReceiptSettings>({ receipt_template: defaultTemplate });
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
-  const [selectedDeviceName, setSelectedDeviceName] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState<"idle" | "selected" | "connected" | "disconnected">("idle");
-  const bluetoothSessionRef = useRef<BluetoothDeviceSession | null>(null);
-  const planGate = useMemo(
-    () => analyzeTenantFeatureAccess(user || {}, { feature: "advanced_receipt_branding" }),
-    [user],
-  );
-  const featureLocked = planGate.state !== "available";
+const defaultTemplate = composeTemplate({ cashier: true, deposit: true, payment: true });
 
-  useEffect(() => {
-    let active = true;
-    if (featureLocked) {
-      const nextData = normalizeSettings({
-        receipt_template: defaultTemplate,
-        plan: user?.plan,
-        subscription_status: user?.subscription_status,
-        plan_features: user?.plan_features || [],
-      });
-      setSavedData(nextData);
-      setDraft(nextData);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
-    }
-    api
-      .get("/admin/receipt-settings")
-      .then((res) => {
-        if (!active) return;
-        const nextData = normalizeSettings(res.data || {});
-        setSavedData(nextData);
-        setDraft(nextData);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (active) {
-          setLoading(false);
-          setMessage("Gagal memuat pengaturan nota.");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [featureLocked, user?.plan, user?.plan_features, user?.subscription_status]);
+const normAlign = (v?: string): Align => (v === "left" || v === "right" ? v : "center");
 
-  const bluetoothAvailable = useMemo(() => {
-    if (typeof window === "undefined") return false;
-    return window.isSecureContext && "bluetooth" in navigator;
-  }, []);
-
-  const printerStatus = useMemo(() => {
-    if (connectionState === "connected") return "Terhubung";
-    if (connectionState === "selected") return "Printer dipilih";
-    if (connectionState === "disconnected") return "Terputus";
-    if (savedData.printer_enabled) return "Siap dipakai";
-    return "Nonaktif";
-  }, [connectionState, savedData.printer_enabled]);
-
-  const previewText = useMemo(() => renderTemplate(draft.receipt_template || defaultTemplate, draft), [draft]);
-  const isProActive = useMemo(() => {
-    return hasTenantFeature(savedData, "advanced_receipt_branding");
-  }, [savedData]);
-
-  const setField = (key: keyof ReceiptSettings, value: string | boolean) => {
-    setDraft((prev) => ({ ...prev, [key]: value }));
+// Turunkan toggle baris dari template tersimpan (kompat data lama tanpa flag).
+function rowsFromTemplate(tmpl?: string) {
+  const t = tmpl || "";
+  const has = (token: string) => t.length === 0 || t.includes(token);
+  return {
+    cashier: has("{cashier_name}"),
+    deposit: has("{deposit_amount}"),
+    payment: has("{payment_method}"),
   };
-
-  const persistSettings = async (nextData: ReceiptSettings, note: string) => {
-    setSaving(true);
-    setMessage(null);
-    try {
-      const payload = normalizeSettings({
-        ...nextData,
-        printer_mode: "bluetooth",
-        printer_endpoint: "",
-        receipt_channel: nextData.printer_enabled ? "printer" : "whatsapp",
-      });
-      const res = await api.put("/admin/receipt-settings", payload);
-      const updated = normalizeSettings(res.data?.data || payload);
-      setSavedData(updated);
-      setDraft(updated);
-      setIsEditingReceipt(false);
-      setMessage(note);
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      setMessage(err.response?.data?.error || "Gagal menyimpan pengaturan.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveReceiptTemplate = async () => {
-    await persistSettings(draft, "Template nota berhasil disimpan.");
-  };
-
-  const savePrinterSettings = async (nextData: ReceiptSettings) => {
-    await persistSettings(nextData, "Pengaturan printer berhasil disimpan.");
-  };
-
-  const cancelReceiptEdit = () => {
-    setDraft(savedData);
-    setIsEditingReceipt(false);
-    setMessage(null);
-  };
-
-  const openBluetoothPicker = async () => {
-    if (!isProActive) {
-      setMessage("Printer dan penggunaan nota belum aktif di plan tenant ini.");
-      return;
-    }
-    setScanning(true);
-    setMessage(null);
-    try {
-      const nav = navigator as BluetoothNavigator;
-      if (!nav.bluetooth) {
-        setMessage("Bluetooth belum tersedia di browser ini. Gunakan Chrome/Edge lewat HTTPS atau localhost.");
-        return;
-      }
-
-      const device = await nav.bluetooth.requestDevice({ acceptAllDevices: true });
-      const name = device.name || "Bluetooth Printer";
-      setSelectedDeviceId(device.id);
-      setSelectedDeviceName(name);
-      setConnectionState("selected");
-      bluetoothSessionRef.current = {
-        id: device.id,
-        name,
-        connect: async () => Boolean(await device.gatt?.connect()),
-        disconnect: () => device.gatt?.disconnect?.(),
-      };
-
-      const nextData = normalizeSettings({
-        ...draft,
-        printer_enabled: true,
-        printer_mode: "bluetooth",
-        printer_name: name,
-        printer_status: "selected",
-      });
-      setDraft(nextData);
-      await savePrinterSettings(nextData);
-    } catch (error) {
-      const err = error as Error;
-      if (err.name !== "NotFoundError" && err.name !== "AbortError") {
-        setMessage("Gagal membuka pilihan printer Bluetooth.");
-      }
-    } finally {
-      setScanning(false);
-    }
-  };
-
-  const connectSelectedBluetooth = async () => {
-    if (!isProActive) {
-      setMessage("Printer dan penggunaan nota belum aktif di plan tenant ini.");
-      return;
-    }
-    setConnecting(true);
-    setMessage(null);
-    try {
-      const session = bluetoothSessionRef.current;
-      if (!session) {
-        setMessage("Pilih printer Bluetooth dulu.");
-        return;
-      }
-
-      const connected = await session.connect();
-      if (!connected) {
-        setMessage("Printer tidak merespons saat koneksi dicoba.");
-        return;
-      }
-
-      setConnectionState("connected");
-      const nextData = normalizeSettings({
-        ...draft,
-        printer_enabled: true,
-        printer_mode: "bluetooth",
-        printer_name: session.name,
-        printer_status: "connected",
-      });
-      setDraft(nextData);
-      await savePrinterSettings(nextData);
-    } catch (error) {
-      const err = error as Error;
-      if (err.name !== "NotFoundError" && err.name !== "AbortError") {
-        setMessage("Gagal menghubungkan printer Bluetooth.");
-      }
-    } finally {
-      setConnecting(false);
-    }
-  };
-
-  const disconnectBluetooth = async () => {
-    setDisconnecting(true);
-    setMessage(null);
-    try {
-      bluetoothSessionRef.current?.disconnect();
-      bluetoothSessionRef.current = null;
-      setSelectedDeviceId(null);
-      setSelectedDeviceName(null);
-      setConnectionState("disconnected");
-      const nextData = normalizeSettings({
-        ...draft,
-        printer_enabled: false,
-        printer_mode: "bluetooth",
-        printer_status: "disconnected",
-      });
-      setDraft(nextData);
-      await savePrinterSettings(nextData);
-    } finally {
-      setDisconnecting(false);
-    }
-  };
-
-  const toggleAutoPrint = async (enabled: boolean) => {
-    if (!isProActive) {
-      setMessage("Auto print belum aktif di plan tenant ini.");
-      return;
-    }
-    const nextData = normalizeSettings({
-      ...draft,
-      printer_auto_print: enabled,
-    });
-    setDraft(nextData);
-    await savePrinterSettings(nextData);
-  };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500">
-        Memuat pengaturan nota...
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:px-6 lg:px-8">
-      <PlanFeatureCallout
-        input={user || {}}
-        title="Receipt branding dan printer"
-        description="Atur template nota, branding struk, dan workflow printer untuk output transaksi."
-        requirement={{ feature: "advanced_receipt_branding" }}
-      />
-      <Card className="overflow-hidden rounded-[1.75rem] border-slate-200/80 bg-white/98 p-0 shadow-sm dark:border-white/10 dark:bg-[#0f1117]/96">
-        <div className="grid gap-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <div className="p-5 sm:p-6">
-            <div className="text-[11px] font-black uppercase tracking-[0.22em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              Nota
-            </div>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-              Pengaturan Nota
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-              Atur template struk, pesan WhatsApp, dan printer Bluetooth dalam satu surface.
-            </p>
-          </div>
-
-          <div className="border-t border-slate-200/80 bg-slate-50/80 p-5 dark:border-white/10 dark:bg-white/[0.03] lg:border-l lg:border-t-0 sm:p-6">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              Snapshot
-            </div>
-            <div className="mt-4 grid gap-3">
-              <StatusPill label="Printer" value={printerStatus} active={!!savedData.printer_enabled} />
-              <StatusPill label="Paket" value={formatPlanLabel(savedData.plan)} active={isProActive} />
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {message && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-          {message}
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="space-y-4">
-          <Card className="rounded-[1.5rem] border-slate-200 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-            <CardHeader className="space-y-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Printer className="h-4 w-4 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]" />
-                Printer Bluetooth
-              </CardTitle>
-              <CardDescription>
-                Pilih printer, lalu tes koneksi kalau perlu.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Printer terpilih</div>
-                <div className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                  {selectedDeviceName || draft.printer_name || "Belum ada printer"}
-                </div>
-                <div className="mt-1 break-all text-xs text-slate-500">
-                  {selectedDeviceId || (draft.printer_enabled ? "Tersimpan dari sesi sebelumnya" : "Klik Pilih Printer untuk mulai")}
-                </div>
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button type="button" className="h-10 rounded-xl" onClick={openBluetoothPicker} disabled={scanning || saving || !bluetoothAvailable || !isProActive}>
-                  <Bluetooth className="mr-2 h-4 w-4" />
-                  {scanning ? "Membuka..." : "Pilih Printer"}
-                </Button>
-                <Button type="button" variant="outline" className="h-10 rounded-xl" onClick={connectSelectedBluetooth} disabled={connecting || saving || !bluetoothAvailable || !isProActive}>
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  {connecting ? "Connect..." : "Test Connect"}
-                </Button>
-                <Button type="button" variant="outline" onClick={disconnectBluetooth} disabled={disconnecting || saving || !isProActive} className="h-10 rounded-xl sm:col-span-2">
-                  <Unplug className="mr-2 h-4 w-4" />
-                  {disconnecting ? "Memutus..." : "Matikan Printer"}
-                </Button>
-              </div>
-
-              {!bluetoothAvailable && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                  Web Bluetooth hanya aktif di Chrome/Edge lewat HTTPS atau localhost.
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-white/10">
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Auto print saat lunas</div>
-                  <div className="text-xs text-slate-500">Kalau aktif, nota siap dicetak setelah pembayaran lunas.</div>
-                </div>
-                <Switch checked={!!draft.printer_auto_print} onCheckedChange={toggleAutoPrint} disabled={saving || !isProActive} />
-              </div>
-            </CardContent>
-          </Card>
-
-        </div>
-
-        <div className="space-y-4">
-          <Card className="rounded-[1.5rem] border-slate-200 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-            <CardHeader className="space-y-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <CardTitle className="text-base">Template Nota</CardTitle>
-                  <CardDescription>View dulu. Edit hanya kalau memang perlu.</CardDescription>
-                </div>
-                {isEditingReceipt ? (
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={cancelReceiptEdit} disabled={saving}>
-                      <X className="mr-2 h-4 w-4" />
-                      Batal
-                    </Button>
-                    <Button type="button" size="sm" className="rounded-xl" onClick={saveReceiptTemplate} disabled={saving}>
-                      <Save className="mr-2 h-4 w-4" />
-                      {saving ? "Menyimpan..." : "Simpan"}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => setIsEditingReceipt(true)}>
-                    <Edit3 className="mr-2 h-4 w-4" />
-                    Edit Template
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isEditingReceipt ? (
-                <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Judul nota">
-                      <Input value={draft.receipt_title || ""} onChange={(event) => setField("receipt_title", event.target.value)} />
-                    </Field>
-                    <Field label="Subjudul">
-                      <Input value={draft.receipt_subtitle || ""} onChange={(event) => setField("receipt_subtitle", event.target.value)} />
-                    </Field>
-                  </div>
-                  <Field label="Footer">
-                    <Input value={draft.receipt_footer || ""} onChange={(event) => setField("receipt_footer", event.target.value)} />
-                  </Field>
-                  <Field label="Template cetak">
-                    <Textarea
-                      value={draft.receipt_template || ""}
-                      onChange={(event) => setField("receipt_template", event.target.value)}
-                      className="min-h-56 font-mono text-xs"
-                    />
-                  </Field>
-                  <div className="rounded-xl border border-slate-200 px-3 py-2 text-xs leading-5 text-slate-500 dark:border-white/10 dark:text-slate-300">
-                    Placeholder yang tersedia: {"{tenant_name}"}, {"{receipt_title}"}, {"{receipt_subtitle}"}, {"{cashier_name}"}, {"{customer_name}"}, {"{booking_id}"}, {"{booking_time}"}, {"{resource_name}"}, {"{line_items}"}, {"{grand_total}"}, {"{deposit_amount}"}, {"{paid_amount}"}, {"{balance_due}"}, {"{payment_method}"}, {"{payment_status}"}, {"{receipt_footer}"}.
-                  </div>
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <ReadField label="Judul" value={draft.receipt_title || "Struk Bookinaja"} />
-                  <ReadField label="Subjudul" value={draft.receipt_subtitle || "Bukti transaksi resmi"} />
-                  <ReadField label="Footer" value={draft.receipt_footer || "Terima kasih sudah berkunjung"} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-[1.5rem] border-slate-200 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-            <CardHeader className="space-y-2">
-              <CardTitle className="text-base">Preview Nota</CardTitle>
-              <CardDescription>Pakai contoh transaksi supaya format mudah dicek.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="mx-auto max-w-sm rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
-                <pre className="whitespace-pre-wrap font-mono text-xs leading-6 text-slate-800 dark:text-slate-100">
-                  {previewText}
-                </pre>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 function normalizeSettings(data: ReceiptSettings): ReceiptSettings {
@@ -545,51 +117,544 @@ function normalizeSettings(data: ReceiptSettings): ReceiptSettings {
     receipt_whatsapp_text: data.receipt_whatsapp_text || "Berikut struk transaksi Anda dari Bookinaja.",
     receipt_template: data.receipt_template || defaultTemplate,
     receipt_channel: data.receipt_channel || "whatsapp",
+    receipt_paper_size: data.receipt_paper_size === "80" ? "80" : "58",
+    receipt_header_align: normAlign(data.receipt_header_align),
+    receipt_footer_align: normAlign(data.receipt_footer_align),
+    receipt_show_title: data.receipt_show_title ?? true,
+    receipt_show_subtitle: data.receipt_show_subtitle ?? true,
+    receipt_show_address: data.receipt_show_address ?? true,
+    receipt_show_footer: data.receipt_show_footer ?? true,
+    receipt_show_addons: data.receipt_show_addons ?? true,
     printer_mode: "bluetooth",
     printer_endpoint: "",
     printer_status: data.printer_status || "disconnected",
   };
 }
 
-function renderTemplate(template: string, data: ReceiptSettings) {
-  const values = {
-    ...sampleReceipt,
-    receipt_title: data.receipt_title || sampleReceipt.receipt_title,
-    receipt_subtitle: data.receipt_subtitle || sampleReceipt.receipt_subtitle,
-    receipt_footer: data.receipt_footer || sampleReceipt.receipt_footer,
+// Booking contoh untuk cetak tes (dipakai printReceiptBluetooth).
+const sampleBooking: ReceiptBooking = {
+  id: "BK-1024",
+  customer_name: "Helwiza",
+  resource_name: "Lapangan Futsal",
+  cashier_name: "Admin",
+  start_time: "2026-05-15T19:00:00",
+  end_time: "2026-05-15T20:00:00",
+  grand_total: 150000,
+  deposit_amount: 50000,
+  paid_amount: 150000,
+  balance_due: 0,
+  payment_status: "Lunas",
+  payment_method: "QRIS",
+  options: [{ item_name: "Sewa Bola", item_type: "addon", quantity: 1, unit_price: 30000 }],
+};
+
+export default function ReceiptSettingsPage() {
+  const { user, appMode } = useAdminSession();
+  const posOnly = appMode === "pos_only";
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [draft, setDraft] = useState<ReceiptSettings>(() => normalizeSettings({}));
+  const [rows, setRows] = useState({ cashier: true, deposit: true, payment: true });
+  const sessionRef = useRef<{ disconnect: () => void } | null>(null);
+
+  const planGate = useMemo(
+    () => analyzeTenantFeatureAccess(user || {}, { feature: "advanced_receipt_branding" }),
+    [user],
+  );
+  const brandingLocked = planGate.state !== "available"; // branding tak bisa disimpan; printer tetap bisa
+
+  const bluetoothAvailable = useMemo(
+    () => typeof navigator !== "undefined" && typeof window !== "undefined" && window.isSecureContext && "bluetooth" in navigator,
+    [],
+  );
+  const connected = !!draft.printer_enabled && draft.printer_status === "connected";
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await api.get("/admin/receipt-settings");
+        if (!alive) return;
+        const next = normalizeSettings(res.data || {});
+        setDraft(next);
+        setRows(rowsFromTemplate(next.receipt_template));
+      } catch {
+        if (alive) toast.error("Gagal memuat setelan nota");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Simpan seluruh draft (template dirakit dari toggle baris). nextRows/override
+  // memungkinkan auto-save segera dengan nilai terbaru tanpa menunggu re-render.
+  const persist = useCallback(
+    async (override?: Partial<ReceiptSettings>, nextRows?: typeof rows, note?: string) => {
+      const base = { ...draft, ...override };
+      const r = nextRows || rows;
+      const payload = normalizeSettings({
+        ...base,
+        receipt_template: composeTemplate(r),
+        receipt_channel: base.printer_enabled ? "printer" : "whatsapp",
+      });
+      setSaving(true);
+      try {
+        const res = await api.put("/admin/receipt-settings", payload);
+        const updated = normalizeSettings(res.data?.data || payload);
+        setDraft(updated);
+        if (note) toast.success(note);
+      } catch (error) {
+        const err = error as AxiosError<{ error?: string }>;
+        toast.error(err.response?.data?.error || "Gagal menyimpan setelan");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [draft, rows],
+  );
+
+  const set = (patch: Partial<ReceiptSettings>) => setDraft((c) => ({ ...c, ...patch }));
+
+  // Toggle/pilihan yang langsung tersimpan (mirror auto-save mobile).
+  const persistPatch = (patch: Partial<ReceiptSettings>) => {
+    set(patch);
+    void persist(patch);
+  };
+  const persistRows = (next: typeof rows) => {
+    setRows(next);
+    void persist(undefined, next);
   };
 
-  return Object.entries(values).reduce(
-    (text, [key, value]) => text.replaceAll(`{${key}}`, String(value)),
-    template || defaultTemplate,
-  );
-}
+  const connectPrinter = async () => {
+    if (!bluetoothAvailable) {
+      toast.error("Bluetooth hanya di Chrome/Edge via HTTPS/localhost");
+      return;
+    }
+    setConnecting(true);
+    try {
+      const nav = navigator as BluetoothNavigator;
+      const device = await nav.bluetooth!.requestDevice({ acceptAllDevices: true });
+      const ok = await device.gatt?.connect();
+      const name = device.name || "Bluetooth Printer";
+      sessionRef.current = { disconnect: () => device.gatt?.disconnect?.() };
+      // Ingat device id supaya lib/receipt bisa sambung-ulang senyap saat cetak.
+      try {
+        window.localStorage.setItem("receipt_printer_device_id", device.id);
+      } catch {
+        /* localStorage diblokir — abaikan */
+      }
+      await persist({ printer_enabled: true, printer_name: name, printer_status: ok ? "connected" : "selected" }, undefined, "Printer terhubung");
+    } catch (error) {
+      const err = error as Error;
+      if (err.name !== "NotFoundError" && err.name !== "AbortError") toast.error("Gagal menghubungkan printer");
+    } finally {
+      setConnecting(false);
+    }
+  };
 
-function StatusPill({ label, value, active }: { label: string; value: string; active?: boolean }) {
+  const disconnectPrinter = async () => {
+    sessionRef.current?.disconnect();
+    sessionRef.current = null;
+    try {
+      window.localStorage.removeItem("receipt_printer_device_id");
+    } catch {
+      /* abaikan */
+    }
+    await persist({ printer_enabled: false, printer_status: "disconnected" }, undefined, "Printer diputus");
+  };
+
+  const printTest = async () => {
+    setPrinting(true);
+    try {
+      await printReceiptBluetooth(
+        {
+          receipt_title: draft.receipt_title,
+          receipt_subtitle: draft.receipt_subtitle,
+          receipt_footer: draft.receipt_footer,
+          receipt_template: composeTemplate(rows),
+          name: draft.name,
+        },
+        sampleBooking,
+      );
+      toast.success("Struk tes terkirim ke printer");
+    } catch (error) {
+      toast.error((error as Error).message || "Gagal mencetak tes");
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500">Memuat setelan nota...</div>;
+  }
+
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</div>
-      <div className={cn("mt-1 text-sm font-semibold", active ? "text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]" : "text-slate-950 dark:text-white")}>
-        {value}
+    <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-5 sm:px-6">
+      <PlanFeatureCallout
+        input={user || {}}
+        title="Branding nota & printer"
+        description="Atur tampilan struk, branding, tata letak, dan printer Bluetooth."
+        requirement={{ feature: "advanced_receipt_branding" }}
+      />
+
+      <div>
+        <h1 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">Nota / Struk</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Atur branding, tata letak, dan printer dalam satu halaman. Buka laci & cetak bekerja dari printer Bluetooth yang sama dengan POS.
+        </p>
+      </div>
+
+      {brandingLocked && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Branding nota termasuk fitur paket lanjutan. Kamu tetap bisa atur & pakai printer; perubahan branding belum tersimpan sampai upgrade.</span>
+        </div>
+      )}
+
+      {/* TAMPILAN STRUK */}
+      <Section label="Tampilan struk">
+        <ReceiptPreview draft={draft} rows={rows} posOnly={posOnly} />
+      </Section>
+
+      {/* CETAK OTOMATIS */}
+      <Section label="Cetak otomatis">
+        <Card className="rounded-2xl p-4">
+          <ToggleRow
+            icon={<Printer className="h-5 w-5" />}
+            title="Auto-print saat lunas"
+            subtitle="Cetak struk otomatis setelah pembayaran lunas."
+            checked={!!draft.printer_auto_print}
+            onCheckedChange={(v) => persistPatch({ printer_auto_print: v })}
+          />
+          {draft.printer_auto_print && !connected && (
+            <p className="mt-2 flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+              <Info className="h-3.5 w-3.5" /> Aktif setelah printer terhubung (atur di bawah).
+            </p>
+          )}
+        </Card>
+      </Section>
+
+      {/* LOGO NOTA */}
+      <Section label="Logo nota">
+        <Card className="rounded-2xl p-4">
+          <div className="grid gap-4 sm:grid-cols-[132px_minmax(0,1fr)]">
+            <SingleImageUpload
+              value={draft.receipt_logo_url || ""}
+              onChange={(url) => persistPatch({ receipt_logo_url: url })}
+              label=""
+              aspect="square"
+              uploadPreset="logo"
+              emptyTitle="Unggah logo"
+              emptyHint="PNG/JPG • maks 5MB"
+            />
+            <div className="text-sm text-slate-500 dark:text-slate-400">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">Logo di struk</div>
+              <p className="mt-1 leading-6">Tampil di bagian atas struk. Di printer thermal dicetak hitam-putih agar tajam.</p>
+            </div>
+          </div>
+        </Card>
+      </Section>
+
+      {/* BRANDING */}
+      <Section label="Branding">
+        <Card className="space-y-4 rounded-2xl p-4">
+          <FieldRow label="Judul nota" show={draft.receipt_show_title} onToggle={(v) => set({ receipt_show_title: v })}>
+            <Input value={draft.receipt_title || ""} onChange={(e) => set({ receipt_title: e.target.value })} placeholder="Struk Bookinaja" />
+          </FieldRow>
+          <FieldRow label="Subjudul" show={draft.receipt_show_subtitle} onToggle={(v) => set({ receipt_show_subtitle: v })}>
+            <Input value={draft.receipt_subtitle || ""} onChange={(e) => set({ receipt_subtitle: e.target.value })} placeholder="Bukti transaksi resmi" />
+          </FieldRow>
+          <FieldRow label="Alamat" show={draft.receipt_show_address} onToggle={(v) => set({ receipt_show_address: v })}>
+            <Textarea value={draft.receipt_address || ""} onChange={(e) => set({ receipt_address: e.target.value })} placeholder="Alamat yang tampil di struk" className="min-h-16" />
+          </FieldRow>
+          <FieldRow label="Footer" show={draft.receipt_show_footer} onToggle={(v) => set({ receipt_show_footer: v })}>
+            <Textarea value={draft.receipt_footer || ""} onChange={(e) => set({ receipt_footer: e.target.value })} placeholder="Terima kasih sudah berkunjung" className="min-h-16" />
+          </FieldRow>
+          <FieldRow label="Teks WhatsApp">
+            <Textarea value={draft.receipt_whatsapp_text || ""} onChange={(e) => set({ receipt_whatsapp_text: e.target.value })} placeholder="Pesan pengiring saat struk dikirim via WhatsApp" className="min-h-16" />
+          </FieldRow>
+        </Card>
+      </Section>
+
+      {/* TATA LETAK */}
+      <Section label="Tata letak">
+        <Card className="space-y-4 rounded-2xl p-4">
+          <div>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">Ukuran kertas</div>
+            <Segment
+              className="mt-2"
+              value={draft.receipt_paper_size === "80" ? "80" : "58"}
+              options={[["58", "58 mm"], ["80", "80 mm"]]}
+              onChange={(v) => persistPatch({ receipt_paper_size: v })}
+            />
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">Perataan header</div>
+            <p className="text-xs text-slate-500">Logo, judul, subjudul & alamat.</p>
+            <Segment
+              className="mt-2"
+              value={normAlign(draft.receipt_header_align)}
+              options={[["left", "Kiri"], ["center", "Tengah"], ["right", "Kanan"]]}
+              onChange={(v) => persistPatch({ receipt_header_align: v })}
+            />
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">Perataan footer</div>
+            <Segment
+              className="mt-2"
+              value={normAlign(draft.receipt_footer_align)}
+              options={[["left", "Kiri"], ["center", "Tengah"], ["right", "Kanan"]]}
+              onChange={(v) => persistPatch({ receipt_footer_align: v })}
+            />
+            <p className="mt-2 text-xs text-slate-500">Rincian transaksi selalu rata kiri agar kolom angka rapi.</p>
+          </div>
+        </Card>
+      </Section>
+
+      {/* YANG DITAMPILKAN */}
+      <Section label="Yang ditampilkan" hint="otomatis tersimpan">
+        <Card className="divide-y divide-slate-100 rounded-2xl p-0 dark:divide-white/10">
+          <div className="p-4">
+            <ToggleRow title="Nama kasir" subtitle="Tampilkan siapa yang melayani transaksi." checked={rows.cashier} onCheckedChange={(v) => persistRows({ ...rows, cashier: v })} />
+          </div>
+          {!posOnly && (
+            <div className="p-4">
+              <ToggleRow title="Rincian DP & sisa" subtitle="Baris DP, sudah dibayar, dan sisa tagihan." checked={rows.deposit} onCheckedChange={(v) => persistRows({ ...rows, deposit: v })} />
+            </div>
+          )}
+          {!posOnly && (
+            <div className="p-4">
+              <ToggleRow title="Detail add-on" subtitle="Rincian item tambahan (mis. sewa bola)." checked={!!draft.receipt_show_addons} onCheckedChange={(v) => persistPatch({ receipt_show_addons: v })} />
+            </div>
+          )}
+          <div className="p-4">
+            <ToggleRow title="Metode & status bayar" subtitle="Baris metode pembayaran dan status lunas." checked={rows.payment} onCheckedChange={(v) => persistRows({ ...rows, payment: v })} />
+          </div>
+        </Card>
+      </Section>
+
+      {/* PRINTER */}
+      <Section label="Printer">
+        <Card className="space-y-3 rounded-2xl p-4">
+          <div className="flex items-center gap-3">
+            <div className={cn("flex h-11 w-11 items-center justify-center rounded-xl", connected ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15" : "bg-slate-100 text-slate-400 dark:bg-white/5")}>
+              <Printer className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">{connected ? "Printer terhubung" : "Printer thermal"}</div>
+              <div className="truncate text-xs text-slate-500">
+                {connected ? draft.printer_name || "Siap mencetak" : "Hubungkan printer Bluetooth untuk cetak struk."}
+              </div>
+            </div>
+            <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", connected ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-white/5")}>
+              {connected ? "Aktif" : "Nonaktif"}
+            </span>
+          </div>
+
+          {!bluetoothAvailable && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              Web Bluetooth hanya aktif di Chrome/Edge lewat HTTPS atau localhost (tak tersedia di Safari/iOS).
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-10 rounded-xl" onClick={connectPrinter} disabled={connecting || !bluetoothAvailable}>
+              <Bluetooth className="mr-2 h-4 w-4" />
+              {connecting ? "Menghubungkan..." : connected ? "Ganti" : "Hubungkan"}
+            </Button>
+            <Button type="button" className="h-10 rounded-xl" onClick={printTest} disabled={printing || !bluetoothAvailable}>
+              <ReceiptText className="mr-2 h-4 w-4" />
+              {printing ? "Mencetak..." : "Cetak tes"}
+            </Button>
+          </div>
+          {connected && (
+            <Button type="button" variant="ghost" className="h-9 rounded-xl text-rose-600 hover:text-rose-700" onClick={disconnectPrinter}>
+              <Unplug className="mr-2 h-4 w-4" /> Putuskan printer
+            </Button>
+          )}
+        </Card>
+      </Section>
+
+      {/* Simpan branding (field teks + toggle tampil/sembunyi) */}
+      <div className="sticky bottom-3 z-10">
+        <Button
+          type="button"
+          className="h-12 w-full rounded-2xl text-base font-bold shadow-lg"
+          onClick={() => persist(undefined, undefined, "Setelan nota disimpan")}
+          disabled={saving || brandingLocked}
+        >
+          {saving ? "Menyimpan..." : "Simpan"}
+        </Button>
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+// ---- Sub-komponen ----
+
+function Section({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
+    <section className="space-y-2">
+      <div className="flex items-center gap-2 pl-1">
+        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{label}</span>
+        {hint && <span className="text-[11px] font-medium text-slate-400">· {hint}</span>}
+      </div>
       {children}
+    </section>
+  );
+}
+
+function ToggleRow({
+  icon,
+  title,
+  subtitle,
+  checked,
+  onCheckedChange,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  subtitle: string;
+  checked: boolean;
+  onCheckedChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      {icon && (
+        <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl", checked ? "bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15" : "bg-slate-100 text-slate-400 dark:bg-white/5")}>
+          {icon}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold text-slate-900 dark:text-white">{title}</div>
+        <div className="text-xs text-slate-500">{subtitle}</div>
+      </div>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
     </div>
   );
 }
 
-function ReadField({ label, value }: { label: string; value: string }) {
+function FieldRow({
+  label,
+  show,
+  onToggle,
+  children,
+}: {
+  label: string;
+  show?: boolean;
+  onToggle?: (v: boolean) => void;
+  children: React.ReactNode;
+}) {
+  const hidden = show === false;
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</div>
-      <div className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">{value}</div>
+    <div>
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+        {onToggle && (
+          <div className="flex items-center gap-1.5">
+            <span className={cn("text-[11px] font-medium", hidden ? "text-slate-400" : "text-emerald-600 dark:text-emerald-400")}>
+              {hidden ? "Disembunyikan" : "Tampil"}
+            </span>
+            <Switch checked={!!show} onCheckedChange={onToggle} className="scale-90" />
+          </div>
+        )}
+      </div>
+      <div className={cn(hidden && "opacity-50")}>{children}</div>
+    </div>
+  );
+}
+
+function Segment<T extends string>({
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5", className)}>
+      {options.map(([val, labelText]) => {
+        const active = value === val;
+        return (
+          <button
+            key={val}
+            type="button"
+            onClick={() => onChange(val)}
+            className={cn(
+              "flex-1 rounded-lg py-2 text-sm font-semibold transition",
+              active ? "bg-[var(--bookinaja-600)] text-white shadow-sm" : "text-slate-600 hover:text-slate-900 dark:text-slate-300",
+            )}
+          >
+            {labelText}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Preview WYSIWYG struktural (mirror mobile _preview): header mengikuti perataan,
+// logo grayscale, body monospace rata kiri, footer dgn perataan sendiri.
+function ReceiptPreview({ draft, rows, posOnly }: { draft: ReceiptSettings; rows: { cashier: boolean; deposit: boolean; payment: boolean }; posOnly: boolean }) {
+  const width = draft.receipt_paper_size === "80" ? 300 : 220;
+  const headerAlign = normAlign(draft.receipt_header_align);
+  const footerAlign = normAlign(draft.receipt_footer_align);
+  const alignItems = headerAlign === "left" ? "items-start" : headerAlign === "right" ? "items-end" : "items-center";
+  const textAlign = headerAlign === "left" ? "text-left" : headerAlign === "right" ? "text-right" : "text-center";
+  const footerText = footerAlign === "left" ? "text-left" : footerAlign === "right" ? "text-right" : "text-center";
+
+  const body: string[] = [];
+  if (!posOnly) {
+    body.push("No. Booking : BK-1024", "Tanggal     : 15 Mei 2026 19:00-20:00", "Pelanggan   : Helwiza", "Unit        : Lapangan Futsal");
+  } else {
+    body.push("No. Order   : POS-1024", "Pelanggan   : Helwiza");
+  }
+  if (rows.cashier) body.push("Kasir       : Admin");
+  body.push("", "RINCIAN", "Lapangan Futsal        Rp 120.000", "  1 x Rp 120.000");
+  if (!posOnly && draft.receipt_show_addons) body.push("", "ADD-ON", "Sewa Bola               Rp 30.000");
+  body.push(DIVIDER, "Total      : Rp 150.000");
+  if (!posOnly && rows.deposit) body.push("DP         : Rp 50.000", "Dibayar    : Rp 150.000", "Sisa       : Rp 0");
+  if (rows.payment) body.push("Metode     : QRIS", "Status     : Lunas");
+
+  return (
+    <div className="flex justify-center">
+      <div
+        className="rounded-md border border-slate-200 bg-white px-4 py-5 shadow-sm dark:border-white/10"
+        style={{ width }}
+      >
+        <div className={cn("flex flex-col gap-1", alignItems)}>
+          {draft.receipt_logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={draft.receipt_logo_url} alt="Logo" className="mb-1 h-16 object-contain [filter:grayscale(1)_contrast(1.05)]" />
+          ) : null}
+          {draft.receipt_show_title && draft.receipt_title ? (
+            <div className={cn("text-sm font-black text-[#1a1a1a]", textAlign)}>{draft.receipt_title}</div>
+          ) : null}
+          {draft.receipt_show_subtitle && draft.receipt_subtitle ? (
+            <div className={cn("text-[10px] text-[#1a1a1a]", textAlign)}>{draft.receipt_subtitle}</div>
+          ) : null}
+          {draft.receipt_show_address && draft.receipt_address ? (
+            <div className={cn("whitespace-pre-line text-[9.5px] leading-snug text-[#1a1a1a]", textAlign)}>{draft.receipt_address}</div>
+          ) : null}
+        </div>
+        <div className="my-2 text-[9px] text-[#9aa0a6]">{DIVIDER}</div>
+        <pre className="whitespace-pre-wrap font-mono text-[9.5px] leading-[1.5] text-[#1a1a1a]">{body.join("\n")}</pre>
+        {draft.receipt_show_footer && draft.receipt_footer ? (
+          <>
+            <div className="my-2 text-[9px] text-[#9aa0a6]">{DIVIDER}</div>
+            <div className={cn("text-[10px] font-bold leading-snug text-[#1a1a1a]", footerText)}>{draft.receipt_footer}</div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
