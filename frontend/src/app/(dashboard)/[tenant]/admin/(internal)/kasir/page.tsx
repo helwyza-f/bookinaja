@@ -18,6 +18,12 @@ import {
   Gift,
   Sparkles,
   ChevronRight,
+  Banknote,
+  QrCode,
+  Landmark,
+  ReceiptText,
+  Printer,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -29,7 +35,7 @@ import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
-import type { ReceiptBooking } from "@/lib/receipt";
+import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
@@ -56,6 +62,8 @@ type PaymentMethod = {
   verification_type: string;
   channel: string;
   provider: string;
+  category: string;
+  instructions: string;
 };
 const CASH_METHOD: PaymentMethod = {
   code: "cash",
@@ -63,7 +71,18 @@ const CASH_METHOD: PaymentMethod = {
   verification_type: "cash",
   channel: "offline",
   provider: "",
+  category: "cash",
+  instructions: "",
 };
+
+// Ikon metode berdasar kategori/kode (mirror _iconFor mobile).
+function methodIcon(m: Pick<PaymentMethod, "code" | "category" | "verification_type">) {
+  if (isCashMethod(m)) return Banknote;
+  const key = `${m.category}${m.code}`.toLowerCase();
+  if (key.includes("qris") || key.includes("qr")) return QrCode;
+  if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
+  return ReceiptText;
+}
 function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
   return m.code.toLowerCase() === "cash" || m.verification_type.toLowerCase() === "cash";
 }
@@ -90,6 +109,9 @@ export default function KasirPage() {
   const [qtyEdit, setQtyEdit] = useState<{ id: string; name: string; qty: number } | null>(null);
   // Nota transaksi terakhir yang lunas → layar sukses + opsi kirim via WA.
   const [lastSale, setLastSale] = useState<ReceiptBooking | null>(null);
+  // Rincian tunai untuk layar sukses (kembalian). null = non-tunai / tak dilacak.
+  const [successCash, setSuccessCash] = useState<number | null>(null);
+  const [printingReceipt, setPrintingReceipt] = useState(false);
   const [category, setCategory] = useState("Semua");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -177,10 +199,14 @@ export default function KasirPage() {
         const list = raw
           .map((m) => ({
             code: String(m.code || ""),
-            label: String(m.label || m.name || m.code || ""),
+            // display_name = nama metode kustom yang diset tenant (mirror mobile);
+            // fallback label/name/code agar tak pernah tampil kosong.
+            label: String(m.display_name || m.label || m.name || m.code || ""),
             verification_type: String(m.verification_type || ""),
             channel: String(m.channel || ""),
             provider: String(m.provider || ""),
+            category: String(m.category || ""),
+            instructions: String(m.instructions || ""),
           }))
           .filter((m) => {
             if (!m.code) return false;
@@ -552,7 +578,7 @@ export default function KasirPage() {
 
   // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
   // (tak dikirim — settle-cash tak butuh). Mirror PosController.pay* mobile.
-  const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean }) => {
+  const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean; cashReceived: number }) => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
@@ -579,6 +605,7 @@ export default function KasirPage() {
       if (!opts.keepOpen) {
         const methodLabel =
           methods.find((m) => m.code === opts.methodCode)?.label ?? opts.methodCode;
+        setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
         setLastSale({
           id: orderId,
           receipt_kind: "pos",
@@ -606,6 +633,22 @@ export default function KasirPage() {
       toast.error(msg || "Gagal memproses order");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Cetak struk transaksi terakhir ke printer Bluetooth (layar sukses). Web
+  // Bluetooth: Chrome/Edge desktop & Android Chrome; iOS tak didukung.
+  const printLastSale = async () => {
+    if (!lastSale) return;
+    setPrintingReceipt(true);
+    try {
+      const { data } = await api.get("/admin/receipt-settings");
+      await printReceiptBluetooth(data || {}, lastSale);
+      toast.success("Struk terkirim ke printer");
+    } catch (e) {
+      toast.error((e as Error).message || "Gagal mencetak struk");
+    } finally {
+      setPrintingReceipt(false);
     }
   };
 
@@ -970,23 +1013,52 @@ export default function KasirPage() {
       {lastSale ? (
         <Dialog open onOpenChange={(o) => !o && setLastSale(null)}>
           <DialogContent className="sm:max-w-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/15">
+              <Check className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            </div>
             <DialogTitle className="text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-              Pembayaran diterima
+              {lastSale.payment_status === "Lunas" ? "Pembayaran diterima" : "Pembayaran dicatat"}
             </DialogTitle>
-            <p className="-mt-1 text-center text-sm text-slate-400">
-              Total {formatIDR(lastSale.grand_total ?? 0)}
-            </p>
-            <ReceiptShareButton
-              booking={lastSale}
-              subject={`Nota ${String(lastSale.id).slice(0, 8).toUpperCase()}`}
-              filenameBase={`nota-${String(lastSale.id).slice(0, 8)}`}
-              variant="filled"
-              label="Kirim nota via WA"
-              className="w-full justify-center"
-            />
+
+            {/* Rincian: total + (tunai → uang diterima & kembalian) — mirror mobile. */}
+            <div className="rounded-xl border border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-between px-4 py-2.5 text-sm">
+                <span className="text-slate-500">Total belanja</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{formatIDR(lastSale.grand_total ?? 0)}</span>
+              </div>
+              {successCash != null ? (
+                <>
+                  <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-sm dark:border-white/10">
+                    <span className="text-slate-500">Tunai diterima</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{formatIDR(successCash)}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 dark:border-white/10">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Kembalian</span>
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                      {formatIDR(Math.max(successCash - (lastSale.grand_total ?? 0), 0))}
+                    </span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
+                {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                Cetak struk
+              </Button>
+              <ReceiptShareButton
+                booking={lastSale}
+                subject={`Nota ${String(lastSale.id).slice(0, 8).toUpperCase()}`}
+                filenameBase={`nota-${String(lastSale.id).slice(0, 8)}`}
+                variant="filled"
+                label="Kirim WA"
+                className="w-full justify-center"
+              />
+            </div>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="w-full"
               onClick={() => setLastSale(null)}
             >
@@ -1536,6 +1608,7 @@ function PaymentSheet({
     note: string;
     proofUrl: string;
     keepOpen: boolean;
+    cashReceived: number;
   }) => void;
 }) {
   const [methodCode, setMethodCode] = useState(methods[0]?.code || "cash");
@@ -1595,6 +1668,7 @@ function PaymentSheet({
             {methods.map((m) => {
               const on = m.code === methodCode;
               const cash = isCashMethod(m);
+              const Icon = methodIcon(m);
               return (
                 <button
                   key={m.code}
@@ -1607,6 +1681,15 @@ function PaymentSheet({
                       : "border-slate-200 dark:border-white/10",
                   )}
                 >
+                  <Icon className={cn("h-5 w-5 shrink-0", on ? "text-blue-600 dark:text-blue-400" : "text-slate-400")} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {m.label}
+                    </span>
+                    {!cash ? (
+                      <span className="block text-[11px] text-slate-400">Bukti opsional · langsung lunas</span>
+                    ) : null}
+                  </span>
                   <span
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
@@ -1615,18 +1698,17 @@ function PaymentSheet({
                   >
                     {on ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
-                      {m.label}
-                    </span>
-                    {!cash ? (
-                      <span className="block text-[11px] text-slate-400">Bukti opsional · menunggu verifikasi</span>
-                    ) : null}
-                  </span>
                 </button>
               );
             })}
           </div>
+
+          {/* Instruksi metode (transfer/QRIS) saat dipilih — mirror mobile. */}
+          {!isCash && method.instructions.trim() ? (
+            <div className="mt-2 whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+              {method.instructions.trim()}
+            </div>
+          ) : null}
 
           {/* Tunai bayar-tutup: nominal cepat + custom + kembalian. */}
           {isCash && !keepOpen ? (
@@ -1750,7 +1832,7 @@ function PaymentSheet({
         <div className="border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
           <button
             type="button"
-            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen })}
+            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen, cashReceived: isCash ? cashReceived : 0 })}
             disabled={!canConfirm || saving}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >
