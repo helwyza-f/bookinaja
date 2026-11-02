@@ -19,6 +19,18 @@ export type ReportExportMeta = {
 const formatIDR = (value: unknown) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
+// Font standar jsPDF (Helvetica) hanya mendukung Latin-1 — karakter seperti
+// en/em-dash, tanda minus matematis (−), bullet, kutip pintar & elipsis muncul
+// sebagai kotak "tofu" di PDF. Petakan ke ASCII sebelum ditulis.
+const pdfSafe = (s: unknown): string =>
+  String(s ?? "")
+    .replace(/[‒–—―−]/g, "-")
+    .replace(/[‘’‛′]/g, "'")
+    .replace(/[“”″]/g, '"')
+    .replace(/…/g, "...")
+    .replace(/[•●]/g, "-")
+    .replace(/ /g, " ");
+
 const formatDate = (value: unknown) => {
   const raw = String(value ?? "").trim();
   if (!raw || raw === "-") return "-";
@@ -95,24 +107,24 @@ export function exportReportPdf(
 
   doc.setFontSize(14);
   doc.setTextColor(13, 21, 38);
-  doc.text(meta.title, 40, 40);
+  doc.text(pdfSafe(meta.title), 40, 40);
   doc.setFontSize(9);
   doc.setTextColor(138, 147, 168);
   doc.text(
-    `${rows.length} baris · diekspor ${formatDate(new Date().toISOString())}`,
+    pdfSafe(`${rows.length} baris · diekspor ${formatDate(new Date().toISOString())}`),
     40,
     56,
   );
 
   autoTable(doc, {
     startY: 72,
-    head: [meta.columns.map(headerLabel)],
+    head: [meta.columns.map((c) => pdfSafe(headerLabel(c)))],
     body: rows.map((row) =>
       meta.columns.map((col) => {
         const raw = row[col];
-        if (money.has(col)) return formatIDR(raw);
-        if (dates.has(col)) return formatDate(raw);
-        return String(raw ?? "");
+        if (money.has(col)) return pdfSafe(formatIDR(raw));
+        if (dates.has(col)) return pdfSafe(formatDate(raw));
+        return pdfSafe(raw);
       }),
     ),
     styles: { fontSize: 8, cellPadding: 4, textColor: [13, 21, 38] },
@@ -145,47 +157,80 @@ export type ReportDoc = {
 
 const fmtMoney = (v: unknown) => {
   const n = Math.round(Number(v || 0));
-  return n < 0 ? `− Rp ${new Intl.NumberFormat("id-ID").format(-n)}` : `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
+  const num = new Intl.NumberFormat("id-ID").format(Math.abs(n));
+  return n < 0 ? `-Rp ${num}` : `Rp ${num}`; // ASCII '-' (bukan U+2212) agar tak tofu
 };
-const cellText = (v: unknown, col: ReportDocColumn) => (v == null ? "" : col.money ? fmtMoney(v) : String(v));
+const cellText = (v: unknown, col: ReportDocColumn) => (v == null ? "" : col.money ? fmtMoney(v) : pdfSafe(v));
 
 export function exportSectionsPdf(docData: ReportDoc) {
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-  let y = 40;
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const M = 40; // margin kiri/kanan
+
+  // --- Header dokumen ---
+  let y = 44;
   if (docData.businessName?.trim()) {
-    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
     doc.setTextColor(138, 147, 168);
-    doc.text(docData.businessName.trim(), 40, y);
-    y += 16;
+    doc.text(pdfSafe(docData.businessName.trim().toUpperCase()), M, y);
+    y += 17;
   }
-  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(19);
   doc.setTextColor(13, 21, 38);
-  doc.text(`Laporan ${docData.sectionLabel}`, 40, y);
-  y += 16;
+  doc.text(pdfSafe(`Laporan ${docData.sectionLabel}`), M, y);
+  y += 15;
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(47, 107, 255);
-  doc.text(docData.periodLabel, 40, y);
-  y += 18;
+  doc.text(pdfSafe(docData.periodLabel), M, y);
+  y += 12;
+  // Garis pemisah tipis di bawah header.
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(1);
+  doc.line(M, y, pageW - M, y);
+  y += 20;
 
   for (const t of docData.tables) {
     if (!t.rows.length) continue;
+    // Jaga agar judul tabel tak terdampar di dasar halaman tanpa isinya.
+    if (y > pageH - 90) {
+      doc.addPage();
+      y = 48;
+    }
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(13, 21, 38);
-    doc.text(t.title, 40, y + 14);
+    doc.text(pdfSafe(t.title), M, y + 12);
     autoTable(doc, {
-      startY: y + 22,
-      head: [t.columns.map((c) => c.label)],
+      startY: y + 20,
+      head: [t.columns.map((c) => pdfSafe(c.label))],
       body: t.rows.map((row) => t.columns.map((c, i) => cellText(row[i], c))),
-      styles: { fontSize: 8, cellPadding: 4, textColor: [13, 21, 38] },
-      headStyles: { fillColor: [47, 107, 255], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [250, 251, 253] },
+      styles: { fontSize: 8.5, cellPadding: 5, textColor: [13, 21, 38], lineColor: [237, 240, 245], lineWidth: 0.5 },
+      headStyles: { fillColor: [47, 107, 255], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: Object.fromEntries(
         t.columns.map((c, i) => [i, c.numeric || c.money ? { halign: "right" as const } : null]).filter(([, v]) => v),
       ),
-      margin: { left: 40, right: 40 },
+      margin: { left: M, right: M },
     });
-    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 22;
+    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 24;
   }
+
+  // --- Footer tiap halaman: tanggal ekspor (kiri) + "Halaman n/N" (kanan). ---
+  const exported = pdfSafe(`Diekspor ${formatDate(new Date().toISOString())}`);
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(148, 157, 178);
+    doc.text(exported, M, pageH - 22);
+    doc.text(`Halaman ${i}/${pages}`, pageW - M, pageH - 22, { align: "right" });
+  }
+
   doc.save(`${fileBase(docData.filenameBase)}.pdf`);
 }
 

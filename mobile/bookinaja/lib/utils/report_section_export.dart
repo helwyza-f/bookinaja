@@ -83,7 +83,7 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
           ? pw.SizedBox()
           : pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 8),
-              child: pw.Text('${doc.sectionLabel} · ${doc.periodLabel}',
+              child: pw.Text(_pdfSafe('${doc.sectionLabel} · ${doc.periodLabel}'),
                   style: const pw.TextStyle(fontSize: 8, color: ink3)),
             ),
       footer: (ctx) => pw.Align(
@@ -94,16 +94,18 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
       build: (ctx) => [
         // Kepala dokumen.
         if (doc.businessName.trim().isNotEmpty)
-          pw.Text(doc.businessName.trim(),
-              style: pw.TextStyle(fontSize: 11, color: ink3, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 2),
-        pw.Text('Laporan ${doc.sectionLabel}',
+          pw.Text(_pdfSafe(doc.businessName.trim().toUpperCase()),
+              style: pw.TextStyle(fontSize: 10, color: ink3, fontWeight: pw.FontWeight.bold, letterSpacing: .5)),
+        pw.SizedBox(height: 3),
+        pw.Text(_pdfSafe('Laporan ${doc.sectionLabel}'),
             style: pw.TextStyle(fontSize: 20, color: ink, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 2),
-        pw.Text(doc.periodLabel, style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.Text(_pdfSafe(doc.periodLabel), style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.SizedBox(height: 8),
+        pw.Divider(color: line, thickness: 1, height: 1),
         pw.SizedBox(height: 16),
         for (final t in doc.tables) ...[
-          pw.Text(t.title, style: pw.TextStyle(fontSize: 13, color: ink, fontWeight: pw.FontWeight.bold)),
+          pw.Text(_pdfSafe(t.title), style: pw.TextStyle(fontSize: 13, color: ink, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 6),
           if (t.isEmpty)
             pw.Text('(tidak ada data)', style: const pw.TextStyle(fontSize: 10, color: ink3))
@@ -120,7 +122,7 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
 pw.Widget _pdfTable(ReportTable t, PdfColor headBg, PdfColor line, PdfColor ink, PdfColor accent) {
   final cols = t.columns;
   pw.Widget cell(Object? v, ReportColumn col, {bool head = false}) {
-    final text = head ? col.label : _fmtCell(v, col);
+    final text = _pdfSafe(head ? col.label : _fmtCell(v, col));
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: pw.Text(
@@ -164,11 +166,22 @@ String _fmtCell(Object? v, ReportColumn col) {
   if (v == null) return '';
   if (col.money) {
     final n = v is num ? v.round() : int.tryParse('$v') ?? 0;
-    // Nilai negatif (mis. baris potongan di Rincian Omzet) → tampil "− Rp".
-    return n < 0 ? '− Rp${rupiah(-n)}' : 'Rp${rupiah(n)}';
+    // Nilai negatif (mis. baris potongan di Rincian Omzet). Pakai '-' ASCII
+    // (bukan U+2212) agar tak jadi kotak "tofu" di font PDF bawaan.
+    return n < 0 ? '-Rp${rupiah(-n)}' : 'Rp${rupiah(n)}';
   }
   return '$v';
 }
+
+// Font PDF bawaan (Helvetica) hanya Latin-1 — dash/minus matematis/bullet/kutip
+// pintar/elipsis jadi kotak "tofu". Petakan ke ASCII sebelum digambar.
+String _pdfSafe(String s) => s
+    .replaceAll(RegExp(r'[‒–—―−]'), '-')
+    .replaceAll(RegExp(r'[‘’‛′]'), "'")
+    .replaceAll(RegExp(r'[“”″]'), '"')
+    .replaceAll('…', '...')
+    .replaceAll(RegExp(r'[•●]'), '-')
+    .replaceAll(' ', ' ');
 
 // ============================== XLSX ==============================
 // Penulis XLSX minimal (OOXML) di atas `archive` — menghindari paket `excel`
