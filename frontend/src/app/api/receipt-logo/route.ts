@@ -4,7 +4,18 @@
 // getImageData throw → logo hilang. Dengan memuat lewat origin aplikasi sendiri,
 // canvas tak ternoda dan logo bisa dicetak. Guard host CDN mencegah SSRF.
 
-const ALLOWED_HOSTS = new Set(["cdn.bookinaja.com", "cdn-test.bookinaja.com"]);
+// Host aset yang dipakai berbeda per-env (cdn/cdn-test.bookinaja.com di prod/
+// staging, bucket *.r2.dev di dev). Izinkan subdomain bookinaja.com + R2 saja —
+// cukup longgar untuk semua env, tetap anti-SSRF (tak bisa host sembarang/IP).
+function isAllowedHost(host: string) {
+  const h = host.toLowerCase();
+  return (
+    h === "bookinaja.com" ||
+    h.endsWith(".bookinaja.com") ||
+    h.endsWith(".r2.dev") ||
+    h.endsWith(".r2.cloudflarestorage.com")
+  );
+}
 
 export async function GET(request: Request) {
   const target = new URL(request.url).searchParams.get("url") || "";
@@ -14,7 +25,7 @@ export async function GET(request: Request) {
   } catch {
     return new Response("url tidak valid", { status: 400 });
   }
-  if (parsed.protocol !== "https:" || !ALLOWED_HOSTS.has(parsed.hostname)) {
+  if (parsed.protocol !== "https:" || !isAllowedHost(parsed.hostname)) {
     return new Response("host tidak diizinkan", { status: 400 });
   }
   try {

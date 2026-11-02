@@ -34,7 +34,7 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
-import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
+import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
@@ -126,6 +126,8 @@ export default function KasirPage() {
   const [customer, setCustomer] = useState<CartCustomer | null>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const pendingOrderId = useRef<string | null>(null);
+  // Setelan nota (di-cache sekali) untuk auto-print saat lunas tanpa fetch ulang.
+  const receiptSettingsRef = useRef<ReceiptSettings | null>(null);
   const [promoCode, setPromoCode] = useState<string | null>(null);
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [rewardApplied, setRewardApplied] = useState(false);
@@ -219,6 +221,16 @@ export default function KasirPage() {
         setMethods(list);
       })
       .catch(() => setMethods([CASH_METHOD]));
+  }, []);
+
+  // Cache setelan nota di latar (untuk auto-print saat lunas). Best-effort.
+  useEffect(() => {
+    api
+      .get("/admin/receipt-settings")
+      .then((res) => {
+        receiptSettingsRef.current = (res.data || {}) as ReceiptSettings;
+      })
+      .catch(() => {});
   }, []);
 
   const catalogById = useMemo(() => {
@@ -613,8 +625,7 @@ export default function KasirPage() {
       if (!opts.keepOpen) {
         const methodLabel =
           methods.find((m) => m.code === opts.methodCode)?.label ?? opts.methodCode;
-        setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
-        setLastSale({
+        const saleBooking: ReceiptBooking = {
           id: orderId,
           receipt_kind: "pos",
           grand_total: effectiveTotal,
@@ -633,7 +644,14 @@ export default function KasirPage() {
             subtotal: l.lineTotal,
             price_at_purchase: l.item.price,
           })),
-        });
+        };
+        setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
+        setLastSale(saleBooking);
+        // Auto-print saat lunas bila diaktifkan di setelan nota (best-effort,
+        // senyap — kegagalan printer tak mengganggu alur checkout).
+        if (receiptSettingsRef.current?.printer_auto_print) {
+          void printReceiptBluetooth(receiptSettingsRef.current, saleBooking).catch(() => {});
+        }
       }
       afterCheckout();
     } catch (error) {

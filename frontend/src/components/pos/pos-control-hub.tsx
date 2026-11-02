@@ -21,6 +21,8 @@ import {
   Plus,
   CalendarDays,
   Pencil,
+  Printer,
+  Loader2,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +51,8 @@ import {
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
 import api from "@/lib/api";
 import { PromoPicker } from "@/components/pos/promo-picker";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { format, differenceInSeconds, parseISO } from "date-fns";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -2175,6 +2179,7 @@ function DirectSaleControlHub({
   // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
   const [payOpen, setPayOpen] = useState(false);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
+  const [printingReceipt, setPrintingReceipt] = useState(false);
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
@@ -2208,6 +2213,43 @@ function DirectSaleControlHub({
   );
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+
+  // Nota untuk cetak/kirim (mirror snapshot kasir). Bon kasir → orders.
+  const receiptBooking = useMemo<ReceiptBooking>(() => {
+    const discount = Number(order.discount_amount || 0);
+    return {
+      id: order.id,
+      receipt_kind: "pos",
+      customer_name: order.customer_name,
+      grand_total: grandTotal,
+      paid_amount: paidAmount,
+      balance_due: balanceDue,
+      payment_status: balanceDue > 0 ? "Belum lunas" : "Lunas",
+      payment_method: methodLabel,
+      items_subtotal: grandTotal + discount,
+      discount_amount: discount,
+      discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
+      orders: resolvedOrderItems.map((it) => ({
+        item_name: it.item_name,
+        quantity: it.quantity,
+        subtotal: it.subtotal,
+        price_at_purchase: it.unit_price,
+      })),
+    };
+  }, [order.id, order.customer_name, order.discount_amount, order.promo_name, order.promo_code, grandTotal, paidAmount, balanceDue, methodLabel, resolvedOrderItems]);
+
+  const printReceipt = async () => {
+    setPrintingReceipt(true);
+    try {
+      const { data } = await api.get("/admin/receipt-settings");
+      await printReceiptBluetooth(data || {}, receiptBooking);
+      toast.success("Struk terkirim ke printer");
+    } catch (e) {
+      toast.error((e as Error).message || "Gagal mencetak struk");
+    } finally {
+      setPrintingReceipt(false);
+    }
+  };
   const pendingPaymentAttempts = (order.payment_attempts || []).filter(
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
@@ -2469,6 +2511,30 @@ function DirectSaleControlHub({
             </div>
           </div>
         </div>
+
+        {/* Nota: cetak struk (printer BLE) + kirim WA — tampil begitu ada
+            pembayaran masuk. Web Bluetooth: Chrome/Edge desktop & Android. */}
+        {paidAmount > 0 ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={printReceipt}
+              disabled={printingReceipt}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              {printingReceipt ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+              Cetak struk
+            </button>
+            <ReceiptShareButton
+              booking={receiptBooking}
+              subject={`Nota ${order.order_number || String(order.id).slice(0, 8).toUpperCase()}`}
+              filenameBase={`nota-${String(order.id).slice(0, 8)}`}
+              variant="filled"
+              label="Kirim nota via WA"
+              className="w-full justify-center"
+            />
+          </div>
+        ) : null}
 
         <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
