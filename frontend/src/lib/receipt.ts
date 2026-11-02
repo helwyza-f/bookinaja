@@ -34,7 +34,7 @@ export type ReceiptSettings = {
 };
 
 /** Baris "powered by" di bawah nota (disembunyikan hanya untuk paket Pro). */
-export const RECEIPT_WORDMARK = "Dibuat dengan Bookinaja · bookinaja.com";
+export const RECEIPT_WORDMARK = "Dibuat di bookinaja.com";
 
 /** Wordmark tampil? Default tampil bila server belum mengirim nilai efektif. */
 export const receiptShowsWordmark = (settings?: ReceiptSettings | null) =>

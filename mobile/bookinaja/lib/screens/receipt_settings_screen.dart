@@ -37,7 +37,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   ReceiptSettings _s = const ReceiptSettings();
   bool _loading = true;
   bool _saving = false;
-  bool _locked = false; // plan tenant belum mendukung branding nota
   String? _error;
   bool _connecting = false;
   bool _printing = false;
@@ -85,7 +84,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _locked = false;
     });
     try {
       final s = await _repo.getReceiptSettings();
@@ -96,24 +94,10 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      // 403 = fitur branding nota belum aktif di plan tenant. Tetap tampilkan
-      // default agar bisa lihat preview & atur printer secara lokal.
-      if (e.statusCode == 403) {
-        setState(() {
-          _bind(const ReceiptSettings(
-            title: 'Struk Bookinaja',
-            subtitle: 'Bukti transaksi resmi',
-            footer: 'Terima kasih sudah berkunjung',
-          ));
-          _locked = true;
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = e.message;
-          _loading = false;
-        });
-      }
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -124,11 +108,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   }
 
   Future<void> _save() async {
-    if (_locked) {
-      BkToast.warning(context, 'Belum tersedia di plan ini',
-          subtitle: 'Upgrade untuk menyimpan branding nota. Printer tetap bisa dipakai.');
-      return;
-    }
     setState(() => _saving = true);
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
@@ -150,7 +129,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   /// sukses). Tidak me-rebind controller teks agar edit branding yang belum
   /// disimpan tak hilang. Saat plan terkunci → cukup update lokal utk preview.
   Future<void> _autoSaveToggle() async {
-    if (_locked) return;
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
       clearReceiptSettingsCache(); // setelan berubah → cache auto-print basi
@@ -201,7 +179,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         setState(() => _s = _s.copyWith(
             printerEnabled: true, printerName: picked.name, printerStatus: 'connected'));
         BkToast.success(context, 'Printer terhubung', subtitle: picked.name);
-        if (!_locked) await _save();
+        await _save();
       } else {
         BkToast.error(context, 'Gagal menghubungkan', subtitle: picked.name);
       }
@@ -276,7 +254,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     await _printer.forgetPrinter();
     if (!mounted) return;
     setState(() => _s = _s.copyWith(printerEnabled: false, printerStatus: 'disconnected'));
-    if (!_locked) await _save();
+    await _save();
     if (mounted) BkToast.info(context, 'Printer diputus');
   }
 
@@ -309,7 +287,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    if (_locked) _lockedBanner(),
                     _label('TAMPILAN STRUK'),
                     _preview(),
                     const SizedBox(height: 18),
@@ -377,21 +354,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   void _touch() => setState(() {}); // refresh preview live
 
-  Widget _lockedBanner() => Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.radius)),
-        child: Row(children: [
-          const Icon(Icons.lock_outline_rounded, size: 18, color: BK.pend),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-                'Branding nota termasuk fitur plan lanjutan. Kamu tetap bisa atur & pakai printer; perubahan branding belum bisa disimpan sampai upgrade.',
-                style: BKText.hint.copyWith(color: BK.pend, height: 1.35)),
-          ),
-        ]),
-      );
-
   /// Toggle auto-print — preferensi tersimpan, tampil di atas (mudah ditemukan)
   /// & tak lagi bergantung printer sudah terhubung. Berlaku begitu ada printer.
   Widget _autoPrintCard() {
@@ -404,7 +366,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           value: _s.printerAutoPrint,
           onChanged: (v) {
             setState(() => _s = _s.copyWith(printerAutoPrint: v));
-            if (!_locked) _save();
+            _save();
           },
           secondary: Container(
             width: 44, height: 44,

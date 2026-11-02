@@ -156,7 +156,7 @@ func buildReceiptMessage(receipt *ReceiptContext) string {
 }
 
 // ReceiptWordmark — baris "powered by" di bawah nota paket non-Pro.
-const ReceiptWordmark = "Dibuat dengan Bookinaja · bookinaja.com"
+const ReceiptWordmark = "Dibuat di bookinaja.com"
 
 func renderReceiptTemplate(receipt *ReceiptContext) string {
 	template := strings.TrimSpace(receipt.ReceiptTemplate)
