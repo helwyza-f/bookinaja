@@ -318,7 +318,9 @@ export function CashSessionDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Saat keypad PIN (portal di atas) terbuka, klik di keypad = "di luar" dialog
+          → jangan sampai menutup panel Kas. */}
+      <Dialog open={open} onOpenChange={(v) => (!v && pinOpen ? undefined : onOpenChange(v))}>
         <DialogContent className="max-w-md">
           {step === "body" ? (
             <>
@@ -372,6 +374,10 @@ export function CashSessionDialog({
                         <Row label="Penjualan tunai" value={formatIDR(session.totals.sales)} />
                         <Row label="Kas masuk" value={formatIDR(session.totals.cash_in)} />
                         <Row label="Kas keluar" value={`-${formatIDR(session.totals.cash_out)}`} />
+                        {/* Tunai sebelum shift dibuka ikut masuk "kas seharusnya" (paritas Z-report mobile). */}
+                        {session.unrecorded_cash_sales > 0 ? (
+                          <Row label="Tunai di luar sesi" value={formatIDR(session.unrecorded_cash_sales)} />
+                        ) : null}
                       </div>
                       <div className="my-3 border-t border-slate-200 dark:border-white/10" />
                       <Row label="Kas seharusnya" value={formatIDR(session.expected)} bold />

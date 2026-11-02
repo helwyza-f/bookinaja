@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LockKeyhole, X, Delete } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 /**
@@ -146,8 +147,11 @@ export function CashPinDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, press, backspace, onCancel]);
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-0 sm:p-6">
+  // Portal ke <body> + z di atas Dialog (overlay z-120 / konten z-130): keypad
+  // sering dibuka DARI dalam dialog lain (mis. panel Kas) — tanpa ini tertimpa.
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="pointer-events-auto fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/70 p-0 sm:p-6">
       <div className="flex h-full w-full flex-col items-center justify-center bg-white px-6 py-8 dark:bg-[#0f0f17] sm:h-auto sm:max-w-sm sm:rounded-3xl sm:py-10 sm:shadow-2xl">
         <div className="rounded-full bg-blue-50 p-3 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
           <LockKeyhole className="h-6 w-6" />
@@ -236,7 +240,8 @@ export function CashPinDialog({
         )}
       </div>
       <style>{`@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}`}</style>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
