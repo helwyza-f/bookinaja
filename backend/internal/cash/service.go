@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Service struct {
@@ -56,7 +57,36 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 	return in, nil
 }
 
-var ErrInvalidPin = errors.New("PIN harus 4 atau 6 digit angka")
+var (
+	ErrInvalidPin    = errors.New("PIN harus 4 atau 6 digit angka")
+	ErrWrongPassword = errors.New("password salah")
+	ErrNoPassword    = errors.New("akun ini tak punya password untuk verifikasi")
+)
+
+// ResetDrawerPin menghapus PIN laci setelah verifikasi password pemilik — jalur
+// "lupa PIN". Hanya dipanggil untuk role owner (gerbang di handler). [accountID]
+// (login akun) diprioritaskan; fallback [userID] (login staf/owner per-tenant).
+func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor, accountID, userID *uuid.UUID, password string) error {
+	password = strings.TrimSpace(password)
+	if password == "" {
+		return ErrWrongPassword
+	}
+	hash, err := s.repo.OwnerPasswordHash(ctx, accountID, userID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(hash) == "" {
+		return ErrNoPassword
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		return ErrWrongPassword
+	}
+	if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {
+		return err
+	}
+	s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_reset", "cash_settings", nil, nil)
+	return nil
+}
 
 // SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
 // PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka

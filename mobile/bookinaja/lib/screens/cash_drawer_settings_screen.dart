@@ -56,10 +56,57 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
     final ok = await promptCashPin(context,
         title: 'PIN laci kas', subtitle: 'Masukkan PIN untuk membuka setelan.');
     if (!mounted) return;
-    if (ok == true) {
-      setState(() => _locked = false);
-    } else {
-      Navigator.of(context).maybePop();
+    if (ok == true) setState(() => _locked = false);
+    // Batal → tetap di layar terkunci (ada opsi coba lagi / lupa PIN). Keluar
+    // lewat tombol kembali di AppBar.
+  }
+
+  /// Lupa PIN (owner): verifikasi password akun → hapus PIN → buka kunci.
+  Future<void> _forgotPin() async {
+    final ctrl = TextEditingController();
+    final pw = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Reset PIN laci', style: BKText.title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Masukkan password akun pemilik untuk menghapus PIN laci. '
+              'Setelah direset, buka laci & setelan tak lagi minta PIN.',
+              style: BKText.bodySmN.copyWith(height: 1.4)),
+          const SizedBox(height: 14),
+          TextField(
+            controller: ctrl,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Password akun', border: OutlineInputBorder()),
+            onSubmitted: (v) => Navigator.pop(dctx, v),
+          ),
+        ]),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            style: TextButton.styleFrom(foregroundColor: BK.ink3),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, ctrl.text),
+            child: const Text('Reset PIN'),
+          ),
+        ],
+      ),
+    );
+    if (pw == null || pw.trim().isEmpty || !mounted) return;
+    try {
+      await _ctrl.forgotDrawerPin(pw.trim());
+      if (!mounted) return;
+      setState(() {
+        _draft = _ctrl.settings;
+        _locked = false;
+      });
+      BkToast.success(context, 'PIN direset');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal reset', subtitle: 'Password salah atau tak diizinkan.');
     }
   }
 
@@ -219,6 +266,14 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
               icon: const Icon(Icons.lock_open_rounded, size: 18),
               label: const Text('Masukkan PIN'),
             ),
+            if (context.read<AuthController>().isOwner) ...[
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _forgotPin,
+                style: TextButton.styleFrom(foregroundColor: BK.ink3),
+                child: const Text('Lupa PIN?'),
+              ),
+            ],
           ]),
         ),
       );

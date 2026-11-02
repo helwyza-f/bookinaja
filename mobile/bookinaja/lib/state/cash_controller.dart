@@ -99,6 +99,13 @@ class CashController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reset PIN via password pemilik (lupa PIN), lalu tarik ulang setelan.
+  Future<void> forgotDrawerPin(String password) async {
+    await _repo.forgotDrawerPin(password);
+    settings = await _repo.getSettings();
+    notifyListeners();
+  }
+
   Future<void> refreshSession() async {
     if (!settings.sessionEnabled) return;
     session = await _repo.currentSession();

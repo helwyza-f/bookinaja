@@ -115,6 +115,48 @@ func (h *Handler) SetDrawerPin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// POST /admin/cash/drawer/pin/forgot — reset PIN via password pemilik ("lupa
+// PIN"). Owner-only. Body {"password":"..."}.
+func (h *Handler) ForgotDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	// Hanya pemilik yang boleh reset — mencegah staf berizin kas membypass PIN.
+	if strings.ToLower(strings.TrimSpace(c.GetString("userRole"))) != "owner" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "hanya pemilik yang bisa reset PIN"})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor, accountID, userID *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+		userID = &id
+	}
+	if raw := strings.TrimSpace(c.GetString("accountID")); raw != "" {
+		if id, err := uuid.Parse(raw); err == nil {
+			accountID = &id
+		}
+	}
+	if err := h.service.ResetDrawerPin(c.Request.Context(), tenantID, actor, accountID, userID, req.Password); err != nil {
+		switch {
+		case errors.Is(err, ErrWrongPassword), errors.Is(err, ErrNoPassword):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 // GET /admin/cash/session/current  (body null bila tak ada shift terbuka)
 func (h *Handler) CurrentSession(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

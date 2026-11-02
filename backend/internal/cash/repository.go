@@ -44,6 +44,30 @@ func (r *Repository) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, code 
 	return err
 }
 
+// OwnerPasswordHash mengambil hash password pemilik untuk verifikasi reset PIN.
+// Prioritas accountID (login akun bisnis); fallback userID (users per-tenant).
+// Return "" (tanpa error) bila tak ada baris/hash — ditangani pemanggil.
+func (r *Repository) OwnerPasswordHash(ctx context.Context, accountID, userID *uuid.UUID) (string, error) {
+	var hash string
+	if accountID != nil {
+		err := r.db.GetContext(ctx, &hash,
+			`SELECT COALESCE(password_hash, '') FROM accounts WHERE id = $1`, *accountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return hash, err
+	}
+	if userID != nil {
+		err := r.db.GetContext(ctx, &hash,
+			`SELECT COALESCE(password, '') FROM users WHERE id = $1`, *userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return hash, err
+	}
+	return "", nil
+}
+
 func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s Settings) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE tenants SET

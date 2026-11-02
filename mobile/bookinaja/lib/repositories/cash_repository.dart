@@ -23,6 +23,11 @@ class CashRepository {
     await _api.put('/admin/cash/drawer/pin', body: {'pin': pin});
   }
 
+  /// Reset PIN via password pemilik ("lupa PIN"). Owner-only di server.
+  Future<void> forgotDrawerPin(String password) async {
+    await _api.post('/admin/cash/drawer/pin/forgot', body: {'password': password});
+  }
+
   /// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
   /// [date] format YYYY-MM-DD; kosong = hari ini (timezone tenant).
   Future<DailyReport> dailyReport({String date = ''}) async {
