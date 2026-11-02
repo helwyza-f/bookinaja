@@ -849,7 +849,7 @@ export default function DashboardPage() {
       canManagePos
         ? { href: "/admin/kasir", label: "Kasir", icon: ShoppingCart, tone: "green" as const }
         : null,
-      canManagePos && cash.sessionEnabled
+      canManagePos && (cash.sessionEnabled || cash.drawerEnabled)
         ? { onClick: () => cash.setDialogOpen(true), label: "Kas", icon: Wallet, tone: "amber" as const }
         : null,
       canReadReports
@@ -1054,12 +1054,11 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Dialog sesi kas (buka/tutup shift & kas masuk/keluar) — dipicu tile "Kas". */}
-      {cash.sessionEnabled ? (
+      {cash.sessionEnabled || cash.drawerEnabled ? (
         <CashSessionDialog
           open={cash.dialogOpen}
           onOpenChange={cash.setDialogOpen}
-          session={cash.session}
-          onReload={cash.reload}
+          cash={cash}
         />
       ) : null}
 
