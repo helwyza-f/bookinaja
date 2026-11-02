@@ -47,6 +47,11 @@ func (s *Service) Upsert(ctx context.Context, tenantID uuid.UUID, promoID *uuid.
 	return s.repo.GetByID(ctx, tenantID, savedID)
 }
 
+// NameByID = nama promo untuk tampilan (ringan, tanpa statistik).
+func (s *Service) NameByID(ctx context.Context, tenantID, promoID uuid.UUID) (string, error) {
+	return s.repo.NameByID(ctx, tenantID, promoID)
+}
+
 func (s *Service) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID, isActive bool, actorID *uuid.UUID) error {
 	return s.repo.UpdateStatus(ctx, tenantID, promoID, isActive, actorID)
 }

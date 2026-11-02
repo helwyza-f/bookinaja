@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../api/api_client.dart' show ApiException;
 import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../services/thermal_printer.dart';
@@ -29,13 +30,30 @@ class CashController extends ChangeNotifier {
     settingsLoaded = false;
     session = null;
     error = null;
+    _knownPin = '';
     notifyListeners();
   }
 
   bool get drawerEnabled => settingsLoaded && settings.drawerEnabled;
   // PIN laci aktif → buka laci manual, tes, & ubah setelan wajib verifikasi.
   bool get pinEnabled => settingsLoaded && settings.hasPin;
-  bool verifyPin(String pin) => settings.verifyPin(pin);
+  // PIN terakhir yang lolos verifikasi/diset — dikirim sbg current_pin saat ubah/hapus.
+  String _knownPin = '';
+
+  /// Verifikasi PIN di server. Return null bila benar, atau pesan error
+  /// ('PIN salah' / terkunci / gagal jaringan).
+  Future<String?> verifyPin(String pin) async {
+    try {
+      await _repo.verifyDrawerPin(pin);
+      _knownPin = pin;
+      return null;
+    } on ApiException catch (e) {
+      if (e.statusCode == 400) return 'PIN salah';
+      return e.message;
+    } catch (_) {
+      return 'Gagal memverifikasi PIN';
+    }
+  }
   bool get sessionEnabled => settingsLoaded && settings.sessionEnabled;
   // Hanya true bila setelan SUDAH termuat dari server — supaya UI (menu Kas,
   // tombol kasir) tak pernah dirender dari default pra-load lalu berkedip.
@@ -94,7 +112,8 @@ class CashController extends ChangeNotifier {
   /// Set/ubah/hapus PIN laci ([pin] kosong = hapus), lalu tarik ulang setelan
   /// agar hash baru termuat untuk verifikasi berikutnya.
   Future<void> setDrawerPin(String pin) async {
-    await _repo.setDrawerPin(pin);
+    await _repo.setDrawerPin(pin, currentPin: _knownPin);
+    _knownPin = pin;
     settings = await _repo.getSettings();
     notifyListeners();
   }
@@ -102,6 +121,7 @@ class CashController extends ChangeNotifier {
   /// Reset PIN via password pemilik (lupa PIN), lalu tarik ulang setelan.
   Future<void> forgotDrawerPin(String password) async {
     await _repo.forgotDrawerPin(password);
+    _knownPin = '';
     settings = await _repo.getSettings();
     notifyListeners();
   }

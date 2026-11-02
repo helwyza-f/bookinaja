@@ -32,7 +32,8 @@ import {
   CashPinDialog,
   hasPin,
   pinLengthOf,
-  verifyPinHash,
+  pinMarkerFrom,
+  verifyDrawerPin,
 } from "@/components/pos/cash-pin-dialog";
 
 // Setelan Cash Drawer & Sesi Kas — mirror mobile `cash_drawer_settings_screen.dart`.
@@ -41,7 +42,8 @@ import {
 // jadi tombol "tes buka laci" tak ada di sini — cukup konfigurasi kebijakan + kelola PIN.
 //
 // PIN laci (KEAMANAN): bila aktif, setelan ini terkunci sampai PIN benar (verifikasi
-// di perangkat via hash "len:salt:sha256"). Owner punya jalur "Lupa PIN" (password akun).
+// di server; hash tak pernah dikirim ke klien). Ubah/hapus PIN mengirim PIN yang
+// dipakai membuka kunci sebagai current_pin. Owner punya "Lupa PIN" (password akun).
 
 type CashSettings = {
   cash_drawer_enabled: boolean;
@@ -50,7 +52,7 @@ type CashSettings = {
   cash_drawer_open_on_print: boolean;
   cash_session_enabled: boolean;
   cash_session_require_daily_close: boolean;
-  cash_drawer_pin_code: string; // hash tersimpan ("" = tanpa PIN); read-only di sini
+  cash_drawer_pin_code: string; // penanda PIN ("4"/"6"; "" = tanpa PIN); read-only di sini
 };
 
 const DEFAULTS: CashSettings = {
@@ -82,9 +84,16 @@ export default function CashDrawerSettingsPage() {
   const [forgotBusy, setForgotBusy] = useState(false);
   // Nilai sesi kas tersimpan terakhir — dipakai mendeteksi "mematikan sesi" saat Simpan.
   const savedSessionEnabled = useRef(false);
+  // PIN yang terakhir terverifikasi/diset — dikirim sbg current_pin saat ubah/hapus.
+  const knownPin = useRef("");
+  const verifyAndRemember = async (pin: string) => {
+    const ok = await verifyDrawerPin(pin);
+    if (ok) knownPin.current = pin;
+    return ok;
+  };
 
   const applyFromServer = (d: Record<string, unknown>) => {
-    const pinCode = typeof d.cash_drawer_pin_code === "string" ? d.cash_drawer_pin_code : "";
+    const pinCode = pinMarkerFrom(d);
     savedSessionEnabled.current = Boolean(d.cash_session_enabled);
     return {
       cash_drawer_enabled: Boolean(d.cash_drawer_enabled),
@@ -124,7 +133,7 @@ export default function CashDrawerSettingsPage() {
 
   const refetchPinCode = async () => {
     const res = await api.get("/admin/cash/settings");
-    const code = typeof res.data?.cash_drawer_pin_code === "string" ? res.data.cash_drawer_pin_code : "";
+    const code = pinMarkerFrom(res.data);
     setSettings((c) => ({ ...c, cash_drawer_pin_code: code }));
     return code;
   };
@@ -132,7 +141,8 @@ export default function CashDrawerSettingsPage() {
   // Set/ubah/hapus PIN ('' = hapus), lalu tarik ulang hash untuk verifikasi berikutnya.
   const persistPin = async (pin: string) => {
     try {
-      await api.put("/admin/cash/drawer/pin", { pin });
+      await api.put("/admin/cash/drawer/pin", { pin, current_pin: knownPin.current });
+      knownPin.current = pin;
       await refetchPinCode();
       toast.success(pin ? "PIN disimpan" : "PIN dihapus");
     } catch (error) {
@@ -163,6 +173,7 @@ export default function CashDrawerSettingsPage() {
     setForgotBusy(true);
     try {
       await api.post("/admin/cash/drawer/pin/forgot", { password: pw });
+      knownPin.current = "";
       await refetchPinCode();
       setForgotOpen(false);
       setForgotPw("");
@@ -285,7 +296,7 @@ export default function CashDrawerSettingsPage() {
             pinLength={pinLengthOf(settings.cash_drawer_pin_code)}
             title="PIN laci kas"
             subtitle="Masukkan PIN untuk membuka setelan."
-            verify={(pin) => verifyPinHash(settings.cash_drawer_pin_code, pin)}
+            verify={verifyAndRemember}
             onDone={onPinDone}
             onCancel={() => setPinDialog(null)}
           />
@@ -485,7 +496,7 @@ export default function CashDrawerSettingsPage() {
         <CashPinDialog
           mode={pinDialog.mode}
           pinLength={pinLengthOf(settings.cash_drawer_pin_code)}
-          verify={(pin) => verifyPinHash(settings.cash_drawer_pin_code, pin)}
+          verify={verifyAndRemember}
           onDone={onPinDone}
           onCancel={() => setPinDialog(null)}
         />

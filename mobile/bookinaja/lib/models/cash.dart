@@ -1,7 +1,3 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-
 import 'report.dart' show MethodLine;
 
 /// Setelan cash drawer & sesi kas (opt-in; default MATI). Cermin kolom tenant
@@ -16,9 +12,9 @@ class CashSettings {
   /// Owner mewajibkan tutup buku (tutup sesi kas) tiap hari buka.
   final bool requireDailyClose;
 
-  /// PIN laci ter-hash "len:saltHex:sha256Hex(salt||pin)" dari server (len = 4/6).
-  /// '' = tanpa PIN. Verifikasi di perangkat ([verifyPin]) agar buka laci tetap
-  /// jalan saat offline; [pinLength] dipakai keypad untuk auto-submit saat penuh.
+  /// Penanda PIN laci: "4"/"6" (panjang PIN) bila aktif, '' = tanpa PIN. Hash
+  /// PIN rahasia & tak dikirim server — verifikasi lewat
+  /// POST /admin/cash/drawer/pin/verify ([CashController.verifyPin]).
   final String pinCode;
 
   const CashSettings({
@@ -31,27 +27,11 @@ class CashSettings {
     this.pinCode = '',
   });
 
-  /// PIN aktif = ada hash tersimpan.
+  /// PIN aktif.
   bool get hasPin => pinCode.trim().isNotEmpty;
 
   /// Panjang PIN tersimpan (4 atau 6); default 6 bila tak diketahui.
-  int get pinLength {
-    final parts = pinCode.split(':');
-    if (parts.length == 3) {
-      final n = int.tryParse(parts[0]) ?? 6;
-      return (n == 4 || n == 6) ? n : 6;
-    }
-    return 6;
-  }
-
-  /// Cocokkan [pin] (angka) dengan hash tersimpan. false bila tak ada PIN/format rusak.
-  bool verifyPin(String pin) {
-    final parts = pinCode.split(':');
-    if (parts.length != 3 || parts[1].isEmpty || parts[2].isEmpty) return false;
-    final want = parts[2].toLowerCase();
-    final got = sha256.convert(utf8.encode(parts[1] + pin.trim())).toString();
-    return got == want;
-  }
+  int get pinLength => pinCode == '4' ? 4 : 6;
 
   factory CashSettings.fromJson(Map<String, dynamic> j) => CashSettings(
         drawerEnabled: j['cash_drawer_enabled'] == true,
@@ -60,7 +40,9 @@ class CashSettings {
         drawerOpenOnPrint: j['cash_drawer_open_on_print'] == true,
         sessionEnabled: j['cash_session_enabled'] == true,
         requireDailyClose: j['cash_session_require_daily_close'] == true,
-        pinCode: (j['cash_drawer_pin_code'] is String) ? j['cash_drawer_pin_code'] as String : '',
+        pinCode: j['cash_drawer_pin_set'] == true
+            ? ((j['cash_drawer_pin_length'] is num && (j['cash_drawer_pin_length'] as num).toInt() == 4) ? '4' : '6')
+            : '',
       );
 
   Map<String, dynamic> toJson() => {

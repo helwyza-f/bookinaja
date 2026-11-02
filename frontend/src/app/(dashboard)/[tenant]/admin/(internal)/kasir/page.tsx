@@ -332,29 +332,52 @@ export default function KasirPage() {
 
   // Buang pending order (best-effort cancel) + reset promo/reward. Dipanggil saat
   // isi keranjang / pelanggan berubah supaya diskon tak nyangkut ke order lama.
+  // Pembuatan order yang sedang berjalan (single-flight) + generasi keranjang.
+  // Generasi naik tiap keranjang/pelanggan berubah → respons create yang datang
+  // setelahnya (isi keranjang lama) dibatalkan, bukan dipakai untuk pelunasan.
+  const orderInflight = useRef<Promise<string> | null>(null);
+  const cartGen = useRef(0);
+
   const discardPending = useCallback(() => {
     const id = pendingOrderId.current;
+    cartGen.current += 1;
+    orderInflight.current = null;
     resetOrderState();
     if (id) api.post(`/sales-orders/${id}/cancel`).catch(() => {});
   }, [resetOrderState]);
 
   // Pastikan ada order pending untuk cart sekarang (promo/reward/pelunasan butuh
-  // id). Dipakai ulang bila sudah ada. Mirror PosController._ensureOrder mobile.
+  // id). Dipakai ulang bila sudah ada / sedang dibuat. Mirror PosController._ensureOrder mobile.
   const ensureOrder = useCallback(async (): Promise<string> => {
     if (pendingOrderId.current) return pendingOrderId.current;
+    if (orderInflight.current) return orderInflight.current;
+    const gen = cartGen.current;
     const items = Object.keys(cart)
       .filter((id) => cart[id] > 0)
       .map((id) => ({ fnb_item_id: id, quantity: cart[id] }));
-    const res = await api.post("/sales-orders/menu", {
-      items,
-      ...(customer?.id ? { customer_id: customer.id } : {}),
-      ...(customer?.name ? { customer_name: customer.name } : {}),
-      ...(customer?.phone ? { customer_phone: customer.phone } : {}),
-    });
-    const id = String(res.data?.id || "");
-    if (!id) throw new Error("Order gagal dibuat");
-    pendingOrderId.current = id;
-    return id;
+    const p = (async () => {
+      const res = await api.post("/sales-orders/menu", {
+        items,
+        ...(customer?.id ? { customer_id: customer.id } : {}),
+        ...(customer?.name ? { customer_name: customer.name } : {}),
+        ...(customer?.phone ? { customer_phone: customer.phone } : {}),
+      });
+      const id = String(res.data?.id || "");
+      if (!id) throw new Error("Order gagal dibuat");
+      if (gen !== cartGen.current) {
+        // Keranjang berubah selama order dibuat → order ini basi, buang.
+        api.post(`/sales-orders/${id}/cancel`).catch(() => {});
+        throw new Error("Keranjang berubah, coba lagi");
+      }
+      pendingOrderId.current = id;
+      return id;
+    })();
+    orderInflight.current = p;
+    try {
+      return await p;
+    } finally {
+      if (orderInflight.current === p) orderInflight.current = null;
+    }
   }, [cart, customer]);
 
   const add = (id: string) => {

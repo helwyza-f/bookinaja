@@ -16,10 +16,13 @@ type Settings struct {
 	SessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
 	// RequireDailyClose = owner mewajibkan tutup buku (tutup sesi) tiap hari buka.
 	RequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
-	// PinCode = PIN laci ter-hash "saltHex:sha256Hex" (migration 000150). Verifikasi
-	// di perangkat (offline-ready). Hanya dibaca saat GET; UpdateSettings tak
-	// menulisnya (kelola PIN lewat endpoint khusus). '' = tanpa PIN.
-	PinCode string `db:"cash_drawer_pin_code" json:"cash_drawer_pin_code"`
+	// PinCode = PIN laci ter-hash "len:saltHex:sha256Hex" (migration 000150).
+	// RAHASIA: tak pernah dikirim ke klien (PIN 4/6 digit mudah di-brute-force
+	// offline dari hash). Verifikasi lewat POST /drawer/pin/verify. '' = tanpa PIN.
+	PinCode string `db:"cash_drawer_pin_code" json:"-"`
+	// PinSet & PinLength = info non-rahasia untuk UI (keypad auto-submit).
+	PinSet    bool `db:"-" json:"cash_drawer_pin_set"`
+	PinLength int  `db:"-" json:"cash_drawer_pin_length"`
 }
 
 // Session = satu shift kas. Hanya satu yang berstatus 'open' per tenant.

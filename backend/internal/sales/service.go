@@ -567,8 +567,7 @@ func (s *Service) fillPromoName(ctx context.Context, tenantID uuid.UUID, order *
 	if s.promoSvc == nil || order == nil || order.PromoID == nil || *order.PromoID == uuid.Nil {
 		return
 	}
-	if p, err := s.promoSvc.GetByID(ctx, tenantID, *order.PromoID); err == nil && p != nil && strings.TrimSpace(p.Name) != "" {
-		name := p.Name
+	if name, err := s.promoSvc.NameByID(ctx, tenantID, *order.PromoID); err == nil && strings.TrimSpace(name) != "" {
 		order.PromoName = &name
 	}
 }

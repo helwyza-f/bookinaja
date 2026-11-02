@@ -578,6 +578,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetSettings)
 				cashGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.UpdateSettings)
 				cashGroup.PUT("/drawer/pin", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetDrawerPin)
+				cashGroup.POST("/drawer/pin/verify", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.VerifyDrawerPin)
 				cashGroup.POST("/drawer/pin/forgot", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.ForgotDrawerPin)
 				cashGroup.GET("/session/current", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.CurrentSession)
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)

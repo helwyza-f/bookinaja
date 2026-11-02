@@ -85,9 +85,55 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, saved)
 }
 
-// PUT /admin/cash/drawer/pin — set/ubah/hapus PIN laci kas. Body {"pin":"1234"}
-// ("" = hapus). Verifikasi PIN lama dilakukan di perangkat sebelum sampai sini.
+// PUT /admin/cash/drawer/pin — set/ubah/hapus PIN laci kas.
+// Body {"pin":"1234","current_pin":"0000"} (pin "" = hapus). Bila PIN sudah ada,
+// current_pin wajib benar (diverifikasi server).
 func (h *Handler) SetDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req struct {
+		Pin        string `json:"pin"`
+		CurrentPin string `json:"current_pin"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+	}
+	if err := h.service.SetDrawerPin(c.Request.Context(), tenantID, actor, req.Pin, req.CurrentPin); err != nil {
+		if writePinError(c, err) {
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// writePinError memetakan error PIN ke status HTTP; false bila bukan error PIN.
+func writePinError(c *gin.Context, err error) bool {
+	switch {
+	case errors.Is(err, ErrInvalidPin):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "INVALID_PIN"})
+	case errors.Is(err, ErrWrongPin):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "WRONG_PIN"})
+	case errors.Is(err, ErrPinLocked):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error(), "code": "PIN_LOCKED"})
+	default:
+		return false
+	}
+	return true
+}
+
+// POST /admin/cash/drawer/pin/verify — cocokkan PIN laci di server. Body {"pin"}.
+// 200 {"ok":true} bila benar (atau tak ada PIN); 400 salah; 429 terkunci.
+func (h *Handler) VerifyDrawerPin(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
@@ -100,13 +146,8 @@ func (h *Handler) SetDrawerPin(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	var actor *uuid.UUID
-	if id, ok := actorID(c); ok {
-		actor = &id
-	}
-	if err := h.service.SetDrawerPin(c.Request.Context(), tenantID, actor, req.Pin); err != nil {
-		if errors.Is(err, ErrInvalidPin) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := h.service.VerifyDrawerPin(c.Request.Context(), tenantID, req.Pin); err != nil {
+		if writePinError(c, err) {
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

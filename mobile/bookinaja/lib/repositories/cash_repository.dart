@@ -17,10 +17,15 @@ class CashRepository {
     return CashSettings.fromJson(res is Map ? Map<String, dynamic>.from(res) : s.toJson());
   }
 
-  /// Set/ubah/hapus PIN laci kas. [pin] kosong = hapus PIN. Server menyimpan
-  /// ter-hash; verifikasi PIN lama dilakukan di perangkat sebelum memanggil ini.
-  Future<void> setDrawerPin(String pin) async {
-    await _api.put('/admin/cash/drawer/pin', body: {'pin': pin});
+  /// Set/ubah/hapus PIN laci kas. [pin] kosong = hapus PIN. Bila PIN sudah ada,
+  /// [currentPin] wajib benar (diverifikasi server).
+  Future<void> setDrawerPin(String pin, {String currentPin = ''}) async {
+    await _api.put('/admin/cash/drawer/pin', body: {'pin': pin, 'current_pin': currentPin});
+  }
+
+  /// Verifikasi PIN laci di server. Lempar [ApiException] (400 salah, 429 terkunci).
+  Future<void> verifyDrawerPin(String pin) async {
+    await _api.post('/admin/cash/drawer/pin/verify', body: {'pin': pin});
   }
 
   /// Reset PIN via password pemilik ("lupa PIN"). Owner-only di server.

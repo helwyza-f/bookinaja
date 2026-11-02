@@ -33,7 +33,7 @@ Future<T?> _showPin<T>(BuildContext context, Widget child) {
   );
 }
 
-/// Minta PIN yang COCOK dgn setelan tersimpan (verifikasi di perangkat).
+/// Minta PIN yang COCOK dgn setelan tersimpan (verifikasi di server).
 Future<bool?> promptCashPin(
   BuildContext context, {
   String title = 'Masukkan PIN',
@@ -77,7 +77,8 @@ class _PinView extends StatefulWidget {
   final String title;
   final String subtitle;
   final int length; // mode verifikasi: panjang PIN tersimpan
-  final bool Function(String pin)? verify; // mode verifikasi
+  /// Mode verifikasi: null = benar, selain itu pesan error untuk ditampilkan.
+  final Future<String?> Function(String pin)? verify;
   final bool setMode; // mode buat PIN (pilih panjang + ketik + konfirmasi)
 
   @override
@@ -144,10 +145,12 @@ class _PinViewState extends State<_PinView> with SingleTickerProviderStateMixin 
     if (!mounted) return;
 
     if (!widget.setMode) {
-      if (widget.verify!(_pin)) {
+      final err = await widget.verify!(_pin);
+      if (!mounted) return;
+      if (err == null) {
         Navigator.of(context).pop(true);
       } else {
-        _wrong('PIN salah');
+        _wrong(err);
       }
       return;
     }

@@ -3,35 +3,42 @@
 // Keypad PIN laci kas — mirror mobile `cash_pin_sheet.dart`. Keypad angka sendiri
 // (bukan keyboard device); begitu digit penuh (4/6) langsung diproses — kasir cepat,
 // orang lain sulit mengintip. Dua mode:
-//  - verify : cocokkan PIN dgn hash tersimpan (verifikasi di perangkat) → onDone(true).
+//  - verify : cocokkan PIN lewat server (POST /admin/cash/drawer/pin/verify) → onDone(true).
 //  - create : pilih panjang (4/6) → ketik → konfirmasi → onDone(pin).
 // Batal lewat ikon ✕ di kiri tombol 0 (atau tombol Batal di layar pilih panjang).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LockKeyhole, X, Delete } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-/** Verifikasi PIN terhadap hash "len:saltHex:sha256Hex(salt+pin)" (paritas mobile). */
-export async function verifyPinHash(pinCode: string, pin: string): Promise<boolean> {
-  const parts = pinCode.split(":");
-  if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
-  const want = parts[2].toLowerCase();
-  const buf = new TextEncoder().encode(parts[1] + pin.trim());
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  const got = Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return got === want;
+/**
+ * Penanda PIN dari respons /admin/cash/settings. Hash PIN tak pernah dikirim ke
+ * klien (rahasia); server hanya memberi cash_drawer_pin_set + _length. Penanda =
+ * panjang PIN ("4"/"6") bila aktif, "" bila tanpa PIN.
+ */
+export function pinMarkerFrom(d: Record<string, unknown> | null | undefined): string {
+  if (!d || d.cash_drawer_pin_set !== true) return "";
+  return Number(d.cash_drawer_pin_length) === 4 ? "4" : "6";
 }
 
-/** Panjang PIN tersimpan (4/6); default 6 bila tak diketahui. */
-export function pinLengthOf(pinCode: string): number {
-  const parts = pinCode.split(":");
-  if (parts.length === 3) {
-    const n = parseInt(parts[0], 10);
-    return n === 4 || n === 6 ? n : 6;
+/** Verifikasi PIN di server. 400 = salah; 429 = terkunci (toast). */
+export async function verifyDrawerPin(pin: string): Promise<boolean> {
+  try {
+    await api.post("/admin/cash/drawer/pin/verify", { pin });
+    return true;
+  } catch (error) {
+    const res = (error as { response?: { status?: number; data?: { error?: string } } })?.response;
+    if (res?.status === 429) toast.error(res.data?.error || "Terlalu banyak percobaan PIN salah");
+    else if (res?.status !== 400) toast.error("Gagal memverifikasi PIN");
+    return false;
   }
-  return 6;
+}
+
+/** Panjang PIN tersimpan (4/6) dari penanda; default 6. */
+export function pinLengthOf(marker: string): number {
+  return marker === "4" ? 4 : 6;
 }
 
 export function hasPin(pinCode: string | undefined | null): boolean {

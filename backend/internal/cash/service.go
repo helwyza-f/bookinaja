@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,7 +34,24 @@ var (
 // --- Settings ---
 
 func (s *Service) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings, error) {
-	return s.repo.GetSettings(ctx, tenantID)
+	st, err := s.repo.GetSettings(ctx, tenantID)
+	if err != nil {
+		return st, err
+	}
+	fillPinInfo(&st)
+	return st, nil
+}
+
+// fillPinInfo mengisi PinSet/PinLength dari hash tersimpan (hash tetap json:"-").
+func fillPinInfo(st *Settings) {
+	st.PinSet = strings.TrimSpace(st.PinCode) != ""
+	st.PinLength = 0
+	if st.PinSet {
+		st.PinLength = 6
+		if parts := strings.Split(st.PinCode, ":"); len(parts) == 3 && parts[0] == "4" {
+			st.PinLength = 4
+		}
+	}
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, in Settings) (Settings, error) {
@@ -54,6 +73,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 	if err == nil {
 		in.PinCode = cur.PinCode
 	}
+	fillPinInfo(&in)
 	return in, nil
 }
 
@@ -61,7 +81,69 @@ var (
 	ErrInvalidPin    = errors.New("PIN harus 4 atau 6 digit angka")
 	ErrWrongPassword = errors.New("password salah")
 	ErrNoPassword    = errors.New("akun ini tak punya password untuk verifikasi")
+	ErrWrongPin      = errors.New("PIN salah")
+	ErrPinLocked     = errors.New("terlalu banyak percobaan PIN salah, coba lagi beberapa menit lagi")
 )
+
+// Pembatas percobaan PIN per tenant (in-memory): 5 salah → kunci 5 menit.
+// Mencegah tebak 10^4/10^6 kombinasi lewat endpoint verify.
+const (
+	pinMaxFails   = 5
+	pinLockWindow = 5 * time.Minute
+)
+
+type pinAttempt struct {
+	fails       int
+	lockedUntil time.Time
+}
+
+var (
+	pinAttemptsMu sync.Mutex
+	pinAttempts   = map[uuid.UUID]*pinAttempt{}
+)
+
+func clearPinAttempts(tenantID uuid.UUID) {
+	pinAttemptsMu.Lock()
+	delete(pinAttempts, tenantID)
+	pinAttemptsMu.Unlock()
+}
+
+// VerifyDrawerPin mencocokkan pin dgn hash tersimpan. Tanpa PIN tersimpan selalu
+// lolos. Salah berturut-turut dibatasi (ErrPinLocked).
+func (s *Service) VerifyDrawerPin(ctx context.Context, tenantID uuid.UUID, pin string) error {
+	cur, err := s.repo.GetSettings(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	code := strings.TrimSpace(cur.PinCode)
+	if code == "" {
+		return nil
+	}
+	pinAttemptsMu.Lock()
+	defer pinAttemptsMu.Unlock()
+	a := pinAttempts[tenantID]
+	if a != nil && time.Now().Before(a.lockedUntil) {
+		return ErrPinLocked
+	}
+	if parts := strings.Split(code, ":"); len(parts) == 3 && parts[1] != "" {
+		sum := sha256.Sum256([]byte(parts[1] + strings.TrimSpace(pin)))
+		if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(strings.ToLower(parts[2]))) == 1 {
+			delete(pinAttempts, tenantID)
+			return nil
+		}
+	}
+	if a == nil {
+		a = &pinAttempt{}
+		pinAttempts[tenantID] = a
+	}
+	a.fails++
+	if a.fails >= pinMaxFails {
+		a.fails = 0
+		a.lockedUntil = time.Now().Add(pinLockWindow)
+		return ErrPinLocked
+	}
+	return ErrWrongPin
+}
 
 // ResetDrawerPin menghapus PIN laci setelah verifikasi password pemilik — jalur
 // "lupa PIN". Hanya dipanggil untuk role owner (gerbang di handler). [accountID]
@@ -84,6 +166,7 @@ func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor,
 	if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {
 		return err
 	}
+	clearPinAttempts(tenantID)
 	s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_reset", "cash_settings", nil, nil)
 	return nil
 }
@@ -91,7 +174,12 @@ func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor,
 // SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
 // PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka
 // laci tetap jalan saat offline. PIN hanya angka 4–6 digit.
-func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, pin string) error {
+func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, pin, currentPin string) error {
+	// Bila PIN sudah ada, ubah/hapus WAJIB menyertakan PIN lama yang benar —
+	// diverifikasi di server (bukan di perangkat) agar tak bisa dibypass via API.
+	if err := s.VerifyDrawerPin(ctx, tenantID, currentPin); err != nil {
+		return err
+	}
 	pin = strings.TrimSpace(pin)
 	if pin == "" {
 		if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {

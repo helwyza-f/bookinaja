@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -55,15 +56,52 @@ func (r *Repository) List(ctx context.Context, tenantID uuid.UUID, filter ListFi
 	if err := r.db.SelectContext(ctx, &items, query, args...); err != nil {
 		return nil, err
 	}
-	for i := range items {
-		resourceIDs, count, err := r.loadPromoStats(ctx, items[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		items[i].ResourceIDs = resourceIDs
-		items[i].UsageCount = count
+	if err := r.loadPromoStatsBatch(ctx, items); err != nil {
+		return nil, err
 	}
 	return items, nil
+}
+
+// loadPromoStatsBatch = loadPromoStats untuk banyak promo dalam 2 query (bukan
+// 2 query per promo) — List dipanggil tiap picker promo kasir dibuka.
+func (r *Repository) loadPromoStatsBatch(ctx context.Context, items []Promo) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(items))
+	idx := make(map[uuid.UUID]int, len(items))
+	for i := range items {
+		ids[i] = items[i].ID
+		idx[items[i].ID] = i
+	}
+	var res []struct {
+		PromoID    uuid.UUID `db:"promo_id"`
+		ResourceID uuid.UUID `db:"resource_id"`
+	}
+	if err := r.db.SelectContext(ctx, &res, `
+		SELECT promo_id, resource_id FROM tenant_promo_resources
+		WHERE promo_id = ANY($1)
+		ORDER BY created_at ASC`, pq.Array(ids)); err != nil {
+		return err
+	}
+	for _, row := range res {
+		i := idx[row.PromoID]
+		items[i].ResourceIDs = append(items[i].ResourceIDs, row.ResourceID)
+	}
+	var counts []struct {
+		PromoID uuid.UUID `db:"promo_id"`
+		Count   int       `db:"count"`
+	}
+	if err := r.db.SelectContext(ctx, &counts, `
+		SELECT promo_id, COUNT(*) AS count FROM tenant_promo_redemptions
+		WHERE promo_id = ANY($1) AND status = 'redeemed'
+		GROUP BY promo_id`, pq.Array(ids)); err != nil {
+		return err
+	}
+	for _, c := range counts {
+		items[idx[c.PromoID]].UsageCount = c.Count
+	}
+	return nil
 }
 
 func (r *Repository) GetByID(ctx context.Context, tenantID, promoID uuid.UUID) (*Promo, error) {
@@ -86,6 +124,16 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, promoID uuid.UUID) (
 	item.ResourceIDs = resourceIDs
 	item.UsageCount = count
 	return &item, nil
+}
+
+// NameByID mengambil nama promo saja (1 query, tanpa statistik) — untuk label
+// tampilan di order. Termasuk promo yang sudah dihapus (histori tetap bernama).
+func (r *Repository) NameByID(ctx context.Context, tenantID, promoID uuid.UUID) (string, error) {
+	var name string
+	err := r.db.GetContext(ctx, &name, `
+		SELECT COALESCE(name, '') FROM tenant_promo_codes
+		WHERE id = $1 AND tenant_id = $2 LIMIT 1`, promoID, tenantID)
+	return name, err
 }
 
 func (r *Repository) GetByCode(ctx context.Context, tenantID uuid.UUID, code string) (*Promo, error) {
@@ -256,12 +304,15 @@ func (r *Repository) loadPromoStats(ctx context.Context, promoID uuid.UUID) ([]u
 }
 
 // Delete menghapus (soft delete) promo yang belum pernah dipakai. Promo yang
-// sudah punya redemption (status apa pun) ditolak dengan ErrPromoInUse —
+// sudah punya redemption, atau masih terpasang di order/booking (termasuk order
+// kasir pending yang belum di-redeem), ditolak dengan ErrPromoInUse —
 // cukup dinonaktifkan agar histori & laporan tetap utuh.
 func (r *Repository) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
 	var used bool
 	if err := r.db.GetContext(ctx, &used, `
-		SELECT EXISTS (SELECT 1 FROM tenant_promo_redemptions WHERE promo_id = $1)`, promoID); err != nil {
+		SELECT EXISTS (SELECT 1 FROM tenant_promo_redemptions WHERE promo_id = $1)
+		    OR EXISTS (SELECT 1 FROM sales_orders WHERE promo_id = $1)
+		    OR EXISTS (SELECT 1 FROM bookings WHERE promo_id = $1)`, promoID); err != nil {
 		return err
 	}
 	if used {

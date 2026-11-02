@@ -35,7 +35,8 @@ import {
   CashPinDialog,
   hasPin,
   pinLengthOf,
-  verifyPinHash,
+  pinMarkerFrom,
+  verifyDrawerPin,
 } from "@/components/pos/cash-pin-dialog";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -107,7 +108,7 @@ export function useCashSession() {
         const d = settingsRes.value.data || {};
         setSessionEnabled(Boolean(d.cash_session_enabled));
         setDrawerEnabled(Boolean(d.cash_drawer_enabled));
-        setPinCode(typeof d.cash_drawer_pin_code === "string" ? d.cash_drawer_pin_code : "");
+        setPinCode(pinMarkerFrom(d));
       } else {
         setSessionEnabled(false);
         setDrawerEnabled(false);
@@ -609,7 +610,7 @@ export function CashSessionDialog({
           mode="verify"
           pinLength={pinLengthOf(pinCode)}
           subtitle="Masukkan PIN untuk membuka laci kas."
-          verify={(pin) => verifyPinHash(pinCode, pin)}
+          verify={verifyDrawerPin}
           onDone={() => {
             setPinOpen(false);
             void doBukaLaci();
