@@ -35,7 +35,17 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
   String? _applyingCode; // kode yang sedang diterapkan
   String? _error;
   bool _manual = false;
+  String _query = ''; // filter cari (muncul saat promo banyak)
   final _codeCtrl = TextEditingController();
+
+  /// Promo yang tampil setelah difilter kotak cari (nama/kode).
+  List<PosPromoOption> get _visible {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _items;
+    return _items
+        .where((o) => o.name.toLowerCase().contains(q) || o.code.toLowerCase().contains(q))
+        .toList();
+  }
 
   @override
   void initState() {
@@ -137,7 +147,18 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
                           child: Text('Gagal memuat promo: $_loadError',
                               style: BKText.captionN.copyWith(color: BK.crit)),
                         ),
-                      for (final o in _items) _tile(o, blocked != null),
+                      // Kotak cari hanya saat promonya banyak — biar nggak perlu
+                      // scroll panjang mencari satu kode.
+                      if (_items.length > 6) ...[
+                        _searchField(),
+                        const SizedBox(height: 10),
+                      ],
+                      if (_items.isNotEmpty && _visible.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text('Tidak ada promo cocok "${_query.trim()}".', style: BKText.bodySmN),
+                        ),
+                      for (final o in _visible) _tile(o, blocked != null),
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 4, bottom: 4),
@@ -205,6 +226,26 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
             ]),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      onChanged: (v) => setState(() => _query = v),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Cari promo (nama / kode)',
+        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+        isDense: true,
+        filled: true,
+        fillColor: BK.card2,
+        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: BK.ink3),
+        contentPadding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
       ),
     );
   }

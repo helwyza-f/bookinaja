@@ -4,7 +4,8 @@ type SearchParams = { [key: string]: string | string[] | undefined };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || "";
 
-// ?promo=KODE&from=YYYY-MM-DD&to=YYYY-MM-DD — drill dari "Pemakaian promo" (Penjualan).
+// ?promo_id=UUID&promo_label=NAMA&from=YYYY-MM-DD&to=YYYY-MM-DD — drill dari
+// "Pemakaian promo" (Penjualan). promo=KODE tetap didukung (tautan lama).
 export default async function TransactionsReportPage({
   searchParams,
 }: {
@@ -14,7 +15,13 @@ export default async function TransactionsReportPage({
   return (
     <ReportDetailClient
       kind="transactions"
-      initial={{ promo: first(sp.promo), from: first(sp.from), to: first(sp.to) }}
+      initial={{
+        promo: first(sp.promo),
+        promoId: first(sp.promo_id),
+        promoLabel: first(sp.promo_label),
+        from: first(sp.from),
+        to: first(sp.to),
+      }}
     />
   );
 }

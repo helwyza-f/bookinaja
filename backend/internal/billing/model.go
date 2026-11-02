@@ -253,7 +253,10 @@ type ReportQuery struct {
 	// promo; "any" = ada potongan apa pun (promo/reward/poin/lainnya).
 	Discount string
 	// Promo (opsional) = kode promo; hanya transaksi yang memakai kode itu.
+	// Legacy/rapuh thd rename — utamakan PromoID.
 	Promo string
+	// PromoID (opsional) = id promo (kunci stabil); hanya transaksi promo itu.
+	PromoID string
 	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
 	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
 	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut

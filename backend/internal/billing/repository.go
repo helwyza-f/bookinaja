@@ -694,7 +694,8 @@ type reportFilterOptions struct {
 	ResourceColumn string
 	HourColumn     string
 	CategoryColumn string
-	PromoColumn    string // filter kode promo (?promo=KODE)
+	PromoColumn    string // filter kode promo (?promo=KODE) — legacy, rapuh thd rename
+	PromoIDColumn  string // filter promo_id (?promo_id=UUID) — kunci stabil, utamakan ini
 }
 
 // defaultReportTZ — pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
@@ -771,7 +772,11 @@ func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...an
 		args = append(args, tz, q.Hour)
 		where = append(where, fmt.Sprintf("EXTRACT(HOUR FROM (%s AT TIME ZONE $%d))::int = $%d::int", opts.HourColumn, len(args)-1, len(args)))
 	}
-	if q.Promo != "" && opts.PromoColumn != "" {
+	// Kunci promo yang stabil: promo_id (tak berubah walau nama/kode promo diedit).
+	if q.PromoID != "" && opts.PromoIDColumn != "" {
+		appendReportFilter(&where, &args, opts.PromoIDColumn+" = $%d::uuid", strings.TrimSpace(q.PromoID))
+	} else if q.Promo != "" && opts.PromoColumn != "" {
+		// Fallback legacy: filter kode (snapshot di order) bila id tak dikirim.
 		appendReportFilter(&where, &args, "LOWER(COALESCE("+opts.PromoColumn+",'')) = LOWER($%d)", strings.TrimSpace(q.Promo))
 	}
 	if q.Category != "" && opts.CategoryColumn != "" {
@@ -844,6 +849,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				0::numeric AS reward_discount,
 				(CASE WHEN b.promo_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN b.promo_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				b.promo_id::text AS promo_id,
 				COALESCE(b.promo_code, '') AS promo_code,
 				COALESCE(pcb.name, '') AS promo_name
 			FROM bookings b
@@ -881,6 +887,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) > 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) = 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				so.promo_id::text AS promo_id,
 				COALESCE(so.promo_code, '') AS promo_code,
 				COALESCE(pcs.name, '') AS promo_name
 			FROM sales_orders so
@@ -910,6 +917,7 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 		ResourceColumn: "resource",
 		HourColumn:     "tanggal",
 		PromoColumn:    "promo_code",
+		PromoIDColumn:  "promo_id",
 	}, tenantID)
 
 	// Drill-down diskon: ?discount=promo (pakai promo) | any (ada potongan apa pun).
@@ -972,15 +980,19 @@ func (r *Repository) PromoUsage(ctx context.Context, tenantID uuid.UUID, q Repor
 		SourceColumn:  "tipe",
 	}, tenantID)
 	whereSQL = appendDiscountFilter(whereSQL, "promo")
+	// Dikelompokkan per promo_id (kunci stabil) — bukan kode/nama — agar promo
+	// yang diubah nama/kodenya lalu dipakai lagi tetap tergabung sebagai satu.
+	// Kode & nama untuk tampilan diambil nilai kanonis (MAX) dalam grup.
 	rows, err := r.db.QueryxContext(ctx, base+` SELECT
-			COALESCE(NULLIF(promo_code, ''), '-') AS code,
-			COALESCE(NULLIF(MAX(promo_name), ''), COALESCE(NULLIF(promo_code, ''), '-')) AS name,
+			promo_id::text AS id,
+			COALESCE(NULLIF(MAX(promo_code), ''), '-') AS code,
+			COALESCE(NULLIF(MAX(promo_name), ''), COALESCE(NULLIF(MAX(promo_code), ''), '-')) AS name,
 			COUNT(*) AS orders,
 			COALESCE(SUM(promo_discount), 0) AS discount_total,
 			COALESCE(SUM(gross), 0) AS gross_total,
 			COALESCE(SUM(total), 0) AS net_total
 		FROM report`+whereSQL+`
-		GROUP BY promo_code
+		GROUP BY promo_id
 		ORDER BY discount_total DESC, orders DESC
 		LIMIT 100`, args...)
 	if err != nil {

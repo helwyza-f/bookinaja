@@ -695,6 +695,7 @@ class ReportBundle {
 
 /// Satu baris pemakaian promo per kode (`/reports/promo-usage`).
 class PromoUsageRow {
+  final String id; // promo_id — kunci stabil utk drill (bukan kode/nama)
   final String code;
   final String name;
   final int orders;
@@ -703,6 +704,7 @@ class PromoUsageRow {
   final int netTotal;
 
   const PromoUsageRow({
+    this.id = '',
     this.code = '',
     this.name = '',
     this.orders = 0,
@@ -712,6 +714,7 @@ class PromoUsageRow {
   });
 
   factory PromoUsageRow.fromJson(Map<String, dynamic> j) => PromoUsageRow(
+        id: '${j['id'] ?? ''}',
         code: '${j['code'] ?? ''}',
         name: '${j['name'] ?? ''}',
         orders: _money(j['orders']),

@@ -43,6 +43,7 @@ export function PromoPicker({
   const [loading, setLoading] = useState(true);
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState("");
+  const [query, setQuery] = useState(""); // filter cari (muncul saat promo banyak)
 
   useEffect(() => {
     let cancelled = false;
@@ -68,6 +69,11 @@ export function PromoPicker({
   }, [subtotal, customerId]);
 
   const blocked = Boolean(blockedReason);
+  // Filter cari nama/kode (kunci stabil tetap id saat apply; ini hanya tampilan).
+  const q = query.trim().toLowerCase();
+  const visible = q
+    ? items.filter((o) => o.name.toLowerCase().includes(q) || o.code.toLowerCase().includes(q))
+    : items;
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -83,7 +89,20 @@ export function PromoPicker({
       ) : items.length === 0 ? (
         <p className="text-xs text-slate-400">Belum ada promo aktif untuk transaksi ini.</p>
       ) : (
-        items.map((o) => {
+        <>
+          {items.length > 6 ? (
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari promo (nama / kode)"
+              className="mb-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+            />
+          ) : null}
+          {visible.length === 0 ? (
+            <p className="text-xs text-slate-400">Tidak ada promo cocok &ldquo;{query.trim()}&rdquo;.</p>
+          ) : null}
+          <div className="max-h-[48vh] space-y-2 overflow-y-auto">
+            {visible.map((o) => {
           const usable = o.eligible && !blocked && !busy;
           return (
             <button
@@ -117,7 +136,9 @@ export function PromoPicker({
               ) : null}
             </button>
           );
-        })
+            })}
+          </div>
+        </>
       )}
       {!loading && !manual ? (
         <button

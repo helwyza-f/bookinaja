@@ -62,7 +62,9 @@ type ReportFilters = {
   method: string;
   source: string;
   discount: string; // all | promo | any — filter transaksi berdiskon
-  promo: string; // kode promo tertentu (kosong = semua)
+  promo: string; // kode promo (legacy) — dipakai hanya bila promoId kosong
+  promoId: string; // id promo (kunci stabil, tahan rename) — utamakan ini
+  promoLabel: string; // nama promo utk ditampilkan di chip (id tak ramah dibaca)
   page: number;
   pageSize: number;
 };
@@ -179,7 +181,7 @@ export function ReportDetailClient({
 }: {
   kind: ReportKind;
   /** Filter awal dari URL (mis. drill dari "Pemakaian promo"). */
-  initial?: { promo?: string; from?: string; to?: string };
+  initial?: { promo?: string; promoId?: string; promoLabel?: string; from?: string; to?: string };
 }) {
   const config = configs[kind];
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
@@ -190,6 +192,8 @@ export function ReportDetailClient({
     from: initial?.from || "",
     to: initial?.to || "",
     promo: initial?.promo || "",
+    promoId: initial?.promoId || "",
+    promoLabel: initial?.promoLabel || "",
     status: "all",
     method: "all",
     source: "all",
@@ -361,14 +365,14 @@ export function ReportDetailClient({
             <option value="credit_card">Kartu kredit</option>
           </select>
         ) : null}
-        {hasDiscountFilter && filters.promo ? (
+        {hasDiscountFilter && (filters.promoId || filters.promo) ? (
           <button
             type="button"
-            onClick={() => updateFilter({ promo: "" })}
+            onClick={() => updateFilter({ promoId: "", promo: "", promoLabel: "" })}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
             title="Hapus filter promo"
           >
-            Promo: {filters.promo} <span aria-hidden>×</span>
+            Promo: {filters.promoLabel || filters.promo} <span aria-hidden>×</span>
           </button>
         ) : null}
         {hasDiscountFilter ? (
@@ -816,7 +820,11 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.discount = filters.discount;
   }
-  if (filters.promo && (kind === "revenue" || kind === "transactions")) params.promo = filters.promo;
+  // Kunci stabil promo_id (tahan rename); fallback ke kode promo bila id kosong.
+  if (kind === "revenue" || kind === "transactions") {
+    if (filters.promoId) params.promo_id = filters.promoId;
+    else if (filters.promo) params.promo = filters.promo;
+  }
   return params;
 }
 

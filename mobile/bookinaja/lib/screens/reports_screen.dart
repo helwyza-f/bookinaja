@@ -105,7 +105,7 @@ enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pe
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
-    ReportKind.sales => 'Ringkasan Penjualan',
+    ReportKind.sales => 'Laporan Penjualan',
     ReportKind.terlaris => 'Terlaris',
     ReportKind.kas => 'Rekap Kas & Shift',
     ReportKind.transaksi => 'Transaksi',
@@ -119,7 +119,7 @@ extension _KindMeta on ReportKind {
     ReportKind.stok => 'Stok',
   };
   String get subtitle => switch (this) {
-    ReportKind.sales => 'Omzet, penerimaan & per metode',
+    ReportKind.sales => 'Omzet, metode, tren & terlaris',
     ReportKind.terlaris => 'Produk & layanan paling laku',
     ReportKind.kas => 'Riwayat tutup buku per sesi & selisih',
     ReportKind.transaksi => 'Semua nota & status bayar',
@@ -177,7 +177,7 @@ class _Home extends StatelessWidget {
     // yang mengaktifkan kas).
     final cash = context.watch<CashController>();
     final kinds = <ReportKind>[
-      // Terlaris disatukan ke dalam Ringkasan Penjualan (section Produk/Layanan).
+      // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
       if (auth.hasPosActivity || cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
@@ -1136,7 +1136,6 @@ class _TerlarisSection extends StatefulWidget {
 
 class _TerlarisSectionState extends State<_TerlarisSection> {
   int _tab = 0; // 0 = produk, 1 = layanan
-  bool _byRevenue = false;
 
   @override
   void initState() {
@@ -1156,10 +1155,7 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         _segTabs(),
         const SizedBox(height: 14),
       ],
-      Row(children: [
-        Expanded(child: _sectionLabel(tab == 0 ? 'PRODUK TERLARIS' : 'LAYANAN TERLARIS')),
-        _miniToggle(),
-      ]),
+      _sectionLabel(tab == 0 ? 'PRODUK TERLARIS' : 'LAYANAN TERLARIS'),
       const SizedBox(height: 8),
       if (tab == 0) _produk() else _layanan(),
     ]);
@@ -1188,36 +1184,16 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
     );
   }
 
-  Widget _miniToggle() {
-    Widget seg(String label, bool active, VoidCallback onTap) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? BK.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(BK.r6),
-            ),
-            child: Text(label,
-                style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink3)),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
-      child: Row(children: [
-        seg('Qty', !_byRevenue, () => setState(() => _byRevenue = false)),
-        seg('Omzet', _byRevenue, () => setState(() => _byRevenue = true)),
-      ]),
-    );
-  }
+  // Urut "terlaris" = jumlah terjual terbanyak; omzet jadi pemecah seri.
+  int _byQtyThenRevenue(ProductLine a, ProductLine b) =>
+      a.qty != b.qty ? b.qty.compareTo(a.qty) : b.revenue.compareTo(a.revenue);
 
   Widget _produk() {
     return widget.controller.sales.when(
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        final items = List<ProductLine>.from(d.products);
-        items.sort((a, b) => _byRevenue ? b.revenue.compareTo(a.revenue) : b.qty.compareTo(a.qty));
+        final items = List<ProductLine>.from(d.products)..sort(_byQtyThenRevenue);
         final top = items.take(50).toList();
         if (top.isEmpty) return _empty('Belum ada produk terjual pada periode ini.');
         return _rankCard(top, 'pcs');
@@ -1230,8 +1206,7 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (list) {
-        final items = List<ProductLine>.from(list);
-        items.sort((a, b) => _byRevenue ? b.revenue.compareTo(a.revenue) : b.qty.compareTo(a.qty));
+        final items = List<ProductLine>.from(list)..sort(_byQtyThenRevenue);
         final top = items.take(50).toList();
         if (top.isEmpty) return _empty('Belum ada booking layanan pada periode ini.');
         return _rankCard(top, 'booking');
@@ -1251,9 +1226,11 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
     );
   }
 
+  // Satu baris menampilkan qty terjual (angka utama) + omzet (penyerta), tanpa
+  // toggle — pembaca langsung lihat laku berapa & hasil berapa sekaligus.
   Widget _row(int rank, ProductLine p, String unit) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           SizedBox(
             width: 22,
             child: Text('$rank', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.ink3)),
@@ -1266,9 +1243,18 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
                 Text(p.category, style: BKText.smallN),
             ]),
           ),
-          Text(_byRevenue ? 'Rp ${rupiah(p.revenue)}' : '${p.qty}',
-              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-          if (!_byRevenue) Text(' $unit', style: BKText.smallN),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            RichText(
+              text: TextSpan(children: [
+                TextSpan(text: '${p.qty}',
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                TextSpan(text: ' $unit', style: BKText.smallN),
+              ]),
+            ),
+            const SizedBox(height: 2),
+            Text('Rp ${rupiah(p.revenue)}', style: BKText.smallN),
+          ]),
         ]),
       );
 }
@@ -1522,14 +1508,16 @@ class _SalesSectionState extends State<_SalesSection> {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
+        // Laporan Penjualan (satu layar). Alur baca atas→bawah: berapa omzet
+        // (hero) → kenapa segitu (Rincian omzet) → dari mana (kanal/metode) →
+        // kapan (tren) → siapa yang jual (per kasir/jam) → apa yang laku
+        // (terlaris). Section seragam: label + kartu, jeda 20.
         final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (d.series.length > 1) ...[
-              _sectionLabel('TREN HARIAN'),
-              const SizedBox(height: 8),
-              BKCard(child: _TrendChart(series: d.series)),
+            if (widget.bundle.hasReconciliation) ...[
+              _SalesBreakdownCard(bundle: widget.bundle),
               const SizedBox(height: 20),
             ],
             if (showChannels && (widget.bundle.bookingRevenue + widget.bundle.posRevenue) > 0) ...[
@@ -1549,14 +1537,6 @@ class _SalesSectionState extends State<_SalesSection> {
               }),
               const SizedBox(height: 20),
             ],
-            if (widget.bundle.hasReconciliation) ...[
-              _ReconciliationCard(bundle: widget.bundle),
-              const SizedBox(height: 20),
-            ],
-            if (widget.bundle.promoOrders > 0) ...[
-              const _PromoUsageSection(),
-              const SizedBox(height: 20),
-            ],
             _sectionLabel('PENERIMAAN PER METODE'),
             const SizedBox(height: 8),
             if (d.methods.isEmpty)
@@ -1571,11 +1551,15 @@ class _SalesSectionState extends State<_SalesSection> {
                 ]),
               ),
             const SizedBox(height: 20),
-            // Drill-down Fase 2: omzet per kasir & per jam (server-side, akurat
-            // seluruh periode).
+            if (d.series.length > 1) ...[
+              _sectionLabel('TREN HARIAN'),
+              const SizedBox(height: 8),
+              BKCard(child: _TrendChart(series: d.series)),
+              const SizedBox(height: 20),
+            ],
+            // Omzet per kasir & per jam (server-side, akurat seluruh periode).
             _BreakdownSection(breakdown: context.watch<ReportsController>().breakdown),
-            // Terlaris mode-aware (Produk kasir + Layanan/resource booking) —
-            // sama komponen dgn menu Terlaris, biar Ringkasan lengkap.
+            // Terlaris mode-aware (Produk kasir + Layanan/resource booking).
             _TerlarisSection(
               controller: context.watch<ReportsController>(),
               auth: widget.auth,
@@ -1585,30 +1569,41 @@ class _SalesSectionState extends State<_SalesSection> {
       },
     );
   }
-
 }
 
-/// Rekonsiliasi omzet: penjualan kotor → potongan (promo/reward/poin/lainnya) →
-/// penyesuaian aturan harga → omzet bersih. Menjelaskan kenapa qty × harga item
-/// tak sama dengan omzet. Ketuk "Transaksi berdiskon" untuk menelusuri ordernya.
-class _ReconciliationCard extends StatelessWidget {
+/// Rincian omzet: satu kartu yang menurunkan **penjualan kotor → potongan →
+/// penyesuaian aturan harga → omzet bersih** (omzet bersih ditonjolkan). Baris
+/// "Diskon promo" bisa dibuka untuk melihat rincian per kode (dari
+/// `/reports/promo-usage`); tiap kode & "transaksi berdiskon" dapat ditelusuri.
+/// Menggabungkan bekas kartu Rekonsiliasi + section Pemakaian Promo agar tak
+/// ada angka diskon yang muncul dua kali.
+class _SalesBreakdownCard extends StatefulWidget {
   final ReportBundle bundle;
-  const _ReconciliationCard({required this.bundle});
+  const _SalesBreakdownCard({required this.bundle});
+  @override
+  State<_SalesBreakdownCard> createState() => _SalesBreakdownCardState();
+}
 
-  Widget _row(String label, int value, {bool minus = false, bool bold = false, Color? color, String? hint}) {
-    final sign = value == 0 ? '' : (minus ? '− ' : (value < 0 ? '− ' : ''));
-    final shown = value.abs();
+class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
+  Future<List<PromoUsageRow>>? _promoFuture;
+  String? _key;
+  bool _promoOpen = false;
+
+  /// Baris nilai: label (+ hint opsional) di kiri, nominal di kanan.
+  Widget _row(String label, int value,
+      {bool minus = false, Color? color, String? hint, bool indent = false}) {
+    final sign = value == 0 ? '' : (minus || value < 0 ? '− ' : '');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.fromLTRB(indent ? 14 : 0, 5, 0, 5),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: bold ? BKText.bodyStrong : BKText.bodyMd),
+            Text(label, style: (indent ? BKText.bodySm : BKText.bodyMd).copyWith(color: indent ? BK.ink2 : BK.ink)),
             if (hint != null) Text(hint, style: BKText.hintN),
           ]),
         ),
-        Text('${sign}Rp ${rupiah(shown)}',
-            style: (bold ? BKText.bodyStrong : BKText.bodyMd)
+        Text('${sign}Rp ${rupiah(value.abs())}',
+            style: (indent ? BKText.bodySm : BKText.bodyMd)
                 .copyWith(fontWeight: FontWeight.w800, color: color ?? BK.ink)),
       ]),
     );
@@ -1616,105 +1611,174 @@ class _ReconciliationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final b = bundle;
-    final r = context.read<ReportsController>().range;
+    final b = widget.bundle;
+    final r = context.watch<ReportsController>().range;
+    if (b.promoOrders > 0 && _key != r.key) {
+      _key = r.key;
+      _promoFuture = context.read<ReportsRepository>().promoUsage(from: r.from, to: r.to);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _sectionLabel('REKONSILIASI OMZET'),
+      _sectionLabel('RINCIAN OMZET'),
       const SizedBox(height: 4),
-      Text('Kenapa omzet berbeda dari total harga item terjual', style: BKText.hintN),
+      Text('Dari penjualan kotor ke omzet bersih', style: BKText.hintN),
       const SizedBox(height: 8),
       BKCard(
-        child: Column(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _row('Penjualan kotor', b.grossTotal, hint: 'Qty × harga item, sebelum diskon'),
-          if (b.promoDiscount > 0) _row('Diskon promo', b.promoDiscount, minus: true, color: BK.live, hint: '${b.promoOrders} transaksi'),
+          if (b.discountTotal > 0 || b.ruleAdjust != 0) const Divider(height: 14, color: BK.line),
+          if (b.promoDiscount > 0) _promoLine(b, r),
           if (b.rewardDiscount > 0) _row('Diskon reward membership', b.rewardDiscount, minus: true, color: BK.live),
           if (b.pointsDiscount > 0) _row('Tukar poin loyalti', b.pointsDiscount, minus: true, color: BK.live),
           if (b.otherDiscount > 0) _row('Potongan lainnya', b.otherDiscount, minus: true, color: BK.live),
           if (b.ruleAdjust != 0)
             _row(b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust,
                 color: b.ruleAdjust < 0 ? BK.live : BK.ink),
-          const Divider(height: 14, color: BK.line),
-          _row('Omzet bersih', b.omzet, bold: true),
-          if (b.discountTotal > 0) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => _TxnDrillScreen(
-                    title: 'Transaksi berdiskon',
-                    fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, discount: 'any'),
-                  ),
-                )),
-                icon: const Icon(Icons.search_rounded, size: 16),
-                label: const Text('Lihat transaksi berdiskon'),
-              ),
-            ),
-          ],
+          // Omzet bersih = angka hero di atas. Ditampilkan sebagai baris total
+          // biasa (bukan bilah tersorot) agar tak menduakan hero.
+          const Divider(height: 16, color: BK.line),
+          Row(children: [
+            Expanded(child: Text('Omzet bersih', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+            Text('Rp ${rupiah(b.omzet)}',
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          ]),
         ]),
       ),
     ]);
   }
-}
 
-/// Pemakaian promo per kode pada periode (dari `/reports/promo-usage`).
-class _PromoUsageSection extends StatefulWidget {
-  const _PromoUsageSection();
-  @override
-  State<_PromoUsageSection> createState() => _PromoUsageSectionState();
-}
-
-class _PromoUsageSectionState extends State<_PromoUsageSection> {
-  Future<List<PromoUsageRow>>? _future;
-  String? _key;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = context.watch<ReportsController>().range;
-    if (_key != r.key) {
-      _key = r.key;
-      _future = context.read<ReportsRepository>().promoUsage(from: r.from, to: r.to);
-    }
-    return FutureBuilder<List<PromoUsageRow>>(
-      future: _future,
-      builder: (context, snap) {
-        final rows = snap.data ?? const <PromoUsageRow>[];
-        if (snap.connectionState != ConnectionState.done) return const _CardLoading(lines: 2);
-        if (rows.isEmpty) return const SizedBox.shrink();
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _sectionLabel('PEMAKAIAN PROMO', count: rows.length),
-          const SizedBox(height: 8),
-          BKCard(
-            child: Column(children: [
-              for (final p in rows) ...[
+  /// Baris "Diskon promo" yang bisa dibuka → rincian per kode (inline).
+  Widget _promoLine(ReportBundle b, dynamic r) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+        borderRadius: BorderRadius.circular(BK.r8),
+        onTap: () => setState(() => _promoOpen = !_promoOpen),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text('Diskon promo', style: BKText.bodyMd),
+                  const SizedBox(width: 4),
+                  Icon(_promoOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: BK.ink3),
+                ]),
+                Text('${b.promoOrders} transaksi · ketuk untuk rincian', style: BKText.hintN),
+              ]),
+            ),
+            Text('− Rp ${rupiah(b.promoDiscount)}',
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.live)),
+          ]),
+        ),
+      ),
+      if (_promoOpen)
+        FutureBuilder<List<PromoUsageRow>>(
+          future: _promoFuture,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.only(left: 14, top: 2, bottom: 6), child: _CardLoading(lines: 1));
+            }
+            final rows = snap.data ?? const <PromoUsageRow>[];
+            if (rows.isEmpty) return const SizedBox.shrink();
+            // Batasi inline ke beberapa teratas (sudah terurut potongan terbesar
+            // dari server) agar kartu tak membengkak saat promonya banyak;
+            // selebihnya dibuka di layar daftar lengkap.
+            const maxInline = 5;
+            final shown = rows.take(maxInline).toList();
+            final rest = rows.length - shown.length;
+            return Column(children: [
+              for (final p in shown)
                 InkWell(
+                  borderRadius: BorderRadius.circular(BK.r8),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => _TxnDrillScreen(
                       title: 'Promo ${p.name}',
-                      fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, promo: p.code),
+                      fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, promoId: p.id, promo: p.code),
                     ),
                   )),
+                  child: _row('${p.name}  ·  ${p.orders} transaksi', p.discountTotal,
+                      minus: true, color: BK.live, indent: true),
+                ),
+              if (rest > 0)
+                InkWell(
+                  borderRadius: BorderRadius.circular(BK.r8),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => _PromoUsageListScreen(rows: rows, from: r.from, to: r.to),
+                  )),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.fromLTRB(14, 7, 0, 5),
                     child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(p.name, style: BKText.bodyStrong),
-                          Text('Kode ${p.code} · ${p.orders} transaksi', style: BKText.hintN),
-                        ]),
-                      ),
-                      Text('− Rp ${rupiah(p.discountTotal)}',
-                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.live)),
+                      Text('+$rest promo lainnya',
+                          style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.chevron_right_rounded, size: 16, color: BK.accent),
                     ]),
                   ),
                 ),
-                if (p != rows.last) const Divider(height: 1, color: BK.line),
-              ],
-            ]),
-          ),
-        ]);
-      },
+            ]);
+          },
+        ),
+    ]);
+  }
+}
+
+/// Daftar lengkap pemakaian promo per kode (dibuka dari "+N promo lainnya" di
+/// Rincian Omzet). Tiap baris → transaksi yang memakai kode itu.
+class _PromoUsageListScreen extends StatelessWidget {
+  final List<PromoUsageRow> rows;
+  final DateTime from;
+  final DateTime to;
+  const _PromoUsageListScreen({required this.rows, required this.from, required this.to});
+
+  @override
+  Widget build(BuildContext context) {
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text('Pemakaian Promo', style: BKText.title),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            _sectionLabel('PER KODE', count: rows.length),
+            const SizedBox(height: 8),
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              child: Column(children: [
+                for (int i = 0; i < rows.length; i++) ...[
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => _TxnDrillScreen(
+                        title: 'Promo ${rows[i].name}',
+                        fetch: (repo) => repo.drillTransactions(from: from, to: to, promoId: rows[i].id, promo: rows[i].code),
+                      ),
+                    )),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(rows[i].name, style: BKText.bodyStrong),
+                            Text('Kode ${rows[i].code} · ${rows[i].orders} transaksi', style: BKText.hintN),
+                          ]),
+                        ),
+                        Text('− Rp ${rupiah(rows[i].discountTotal)}',
+                            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.live)),
+                      ]),
+                    ),
+                  ),
+                  if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+                ],
+              ]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1850,7 +1914,7 @@ class _ExpenseDrillScreenState extends State<_ExpenseDrillScreen> {
   }
 }
 
-/// Drill-down Ringkasan Penjualan: omzet per kasir & jam ramai (Fase 2).
+/// Drill-down Laporan Penjualan: omzet per kasir & jam ramai (Fase 2).
 /// Sumber: /reports/sales-breakdown (server-side). Section otomatis sembunyi
 /// bila data tak relevan (mis. per-kasir hanya '—' pada tenant booking_only).
 class _BreakdownSection extends StatelessWidget {

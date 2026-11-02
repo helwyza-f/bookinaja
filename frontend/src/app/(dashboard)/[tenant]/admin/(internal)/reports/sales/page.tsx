@@ -117,7 +117,7 @@ type Summary = {
   ruleAdjust: number;
   promoOrders: number;
 };
-type PromoUsage = { code: string; name: string; orders: number; discountTotal: number };
+type PromoUsage = { id: string; code: string; name: string; orders: number; discountTotal: number };
 type SeriesPoint = { day: string; revenue: number };
 type MethodLine = { label: string; amount: number };
 type ProductLine = { name: string; qty: number; revenue: number; category: string };
@@ -231,6 +231,7 @@ export default function SalesInsightPage() {
           const pu = await api.get("/reports/promo-usage", { params: rangeParams });
           setPromoUsage(
             items(pu.data).map((e) => ({
+              id: String(e.id ?? ""),
               code: String(e.code ?? ""),
               name: String(e.name ?? ""),
               orders: num(e.orders),
@@ -505,8 +506,8 @@ export default function SalesInsightPage() {
               <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
                 {promoUsage.map((p, i) => (
                   <Link
-                    key={`${p.code}-${i}`}
-                    href={`/admin/reports/transactions?promo=${encodeURIComponent(p.code)}&from=${range.from}&to=${range.to}`}
+                    key={`${p.id || p.code}-${i}`}
+                    href={`/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`}
                     className="flex items-center gap-3 py-3 hover:opacity-80"
                   >
                     <div className="min-w-0 flex-1">
