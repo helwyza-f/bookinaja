@@ -157,3 +157,24 @@ type SessionSaleLine struct {
 	Qty    int64  `db:"qty" json:"qty"`
 	Amount int64  `db:"amount" json:"amount"`
 }
+
+// OpenBill = order kasir yang belum ditutup saat shift akan ditutup.
+type OpenBill struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	OrderNumber string    `db:"order_number" json:"order_number"`
+	Label       string    `db:"label" json:"label"` // meja/resource atau nama pelanggan
+	Status      string    `db:"status" json:"status"`
+	Total       int64     `db:"total" json:"total"`
+	BalanceDue  int64     `db:"balance_due" json:"balance_due"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+}
+
+// OpenBillsSummary = peringatan sebelum tutup shift: bon terbuka & pembayaran
+// yang masih menunggu verifikasi. Hanya peringatan — shift tetap boleh ditutup.
+type OpenBillsSummary struct {
+	Count               int        `json:"count"`
+	Total               int64      `json:"total"`
+	Outstanding         int64      `json:"outstanding"`
+	PendingVerification int        `json:"pending_verification"`
+	Items               []OpenBill `json:"items"`
+}

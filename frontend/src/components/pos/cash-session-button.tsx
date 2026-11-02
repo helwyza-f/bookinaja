@@ -198,7 +198,10 @@ export function CashSessionDialog({
   cash: CashSessionState;
 }) {
   const { session, pinCode, drawerEnabled, sessionEnabled, reload } = cash;
-  const [step, setStep] = useState<"body" | "open" | "movement" | "close" | "result">("body");
+  const [step, setStep] = useState<"body" | "open" | "movement" | "openbills" | "close" | "result">("body");
+  // Peringatan pra-tutup shift: bon terbuka & pembayaran menunggu verifikasi.
+  const [openBills, setOpenBills] = useState<OpenBillsSummary | null>(null);
+  const [checkingBills, setCheckingBills] = useState(false);
   const [movementKind, setMovementKind] = useState<"cash_in" | "cash_out">("cash_in");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -416,12 +419,25 @@ export function CashSessionDialog({
                         </div>
                         <Button
                           className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-white/10 dark:hover:bg-white/15"
-                          onClick={() => {
+                          disabled={checkingBills}
+                          onClick={async () => {
                             setAmount("");
                             setReason("");
-                            setStep("close");
+                            // Cek bon yang belum ditutup dulu; gagal cek = lanjut tanpa peringatan.
+                            setCheckingBills(true);
+                            try {
+                              const res = await api.get("/admin/cash/session/open-bills");
+                              const ob = parseOpenBills(res.data);
+                              setOpenBills(ob);
+                              setStep(ob.count > 0 || ob.pending_verification > 0 ? "openbills" : "close");
+                            } catch {
+                              setStep("close");
+                            } finally {
+                              setCheckingBills(false);
+                            }
                           }}
                         >
+                          {checkingBills ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                           Tutup shift
                         </Button>
                       </>
@@ -528,6 +544,79 @@ export function CashSessionDialog({
                 <Button onClick={() => void submitMovement()} disabled={saving}>
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   Simpan
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+
+          {step === "openbills" && openBills ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-amber-500" />
+                  Masih ada transaksi terbuka
+                </DialogTitle>
+                <DialogDescription>
+                  Sebaiknya selesaikan dulu sebelum tutup shift supaya rekap kas & tagihan rapi.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3">
+                {openBills.count > 0 ? (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                      {openBills.count} bon terbuka · {formatIDR(openBills.total)}
+                    </p>
+                    {openBills.outstanding > 0 ? (
+                      <p className="text-xs text-amber-800 dark:text-amber-300">
+                        Belum dibayar {formatIDR(openBills.outstanding)}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {openBills.pending_verification > 0 ? (
+                  <p className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 dark:border-white/10 dark:text-slate-200">
+                    {openBills.pending_verification} pembayaran menunggu verifikasi
+                  </p>
+                ) : null}
+                {openBills.items.length > 0 ? (
+                  <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
+                    {openBills.items.map((b) => (
+                      <Link
+                        key={b.id}
+                        href={`/admin/pos?active=${b.id}`}
+                        prefetch={false}
+                        onClick={() => onOpenChange(false)}
+                        className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-white/5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900 dark:text-white">
+                            {b.label || b.order_number}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {b.order_number} · {sinceLabel(b.created_at)}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-semibold text-slate-900 dark:text-white">{formatIDR(b.total)}</p>
+                          {b.balance_due > 0 ? (
+                            <p className="text-xs text-rose-600">sisa {formatIDR(b.balance_due)}</p>
+                          ) : (
+                            <p className="text-xs text-emerald-600">lunas, belum ditutup</p>
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button variant="ghost" onClick={() => setStep("close")}>
+                  Tetap tutup shift
+                </Button>
+                <Button asChild>
+                  <Link href="/admin/pos" prefetch={false} onClick={() => onOpenChange(false)}>
+                    Selesaikan dulu
+                  </Link>
                 </Button>
               </DialogFooter>
             </>
@@ -720,4 +809,41 @@ function Row({
       </span>
     </div>
   );
+}
+
+type OpenBillsSummary = {
+  count: number;
+  total: number;
+  outstanding: number;
+  pending_verification: number;
+  items: { id: string; order_number: string; label: string; total: number; balance_due: number; created_at: string }[];
+};
+
+function parseOpenBills(d: unknown): OpenBillsSummary {
+  const o = (d || {}) as Record<string, unknown>;
+  const items = (Array.isArray(o.items) ? o.items : []) as Record<string, unknown>[];
+  return {
+    count: Number(o.count || 0),
+    total: Number(o.total || 0),
+    outstanding: Number(o.outstanding || 0),
+    pending_verification: Number(o.pending_verification || 0),
+    items: items.map((b) => ({
+      id: String(b.id || ""),
+      order_number: String(b.order_number || ""),
+      label: String(b.label || ""),
+      total: Number(b.total || 0),
+      balance_due: Number(b.balance_due || 0),
+      created_at: String(b.created_at || ""),
+    })),
+  };
+}
+
+// "15 mnt" / "3 jam" / "2 hari" sejak bon dibuat.
+function sinceLabel(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  if (m < 60) return `${m} mnt`;
+  if (m < 1440) return `${Math.floor(m / 60)} jam`;
+  return `${Math.floor(m / 1440)} hari`;
 }

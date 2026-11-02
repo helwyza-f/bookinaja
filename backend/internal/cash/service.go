@@ -447,13 +447,24 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
 		return nil, err
 	}
-	s.repo.LogAudit(ctx, tenantID, &closedBy, "cash_session_closed", "cash_session", &sess.ID,
-		map[string]any{"expected": expected, "counted": countedAmount, "variance": variance})
+	// Catat bon yang masih terbuka saat shift ditutup (jejak audit; tak memblokir).
+	meta := map[string]any{"expected": expected, "counted": countedAmount, "variance": variance}
+	if ob, err := s.repo.OpenBills(ctx, tenantID); err == nil && (ob.Count > 0 || ob.PendingVerification > 0) {
+		meta["open_bills"] = ob.Count
+		meta["open_bills_outstanding"] = ob.Outstanding
+		meta["pending_verification"] = ob.PendingVerification
+	}
+	s.repo.LogAudit(ctx, tenantID, &closedBy, "cash_session_closed", "cash_session", &sess.ID, meta)
 	closed, err := s.repo.GetSession(ctx, tenantID, sess.ID)
 	if err != nil {
 		return nil, err
 	}
 	return s.buildView(ctx, closed)
+}
+
+// OpenBills — peringatan pra-tutup shift (bon terbuka & pembayaran menunggu verifikasi).
+func (s *Service) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
+	return s.repo.OpenBills(ctx, tenantID)
 }
 
 // AdjustClosedCount membetulkan hitung fisik (counted) sebuah shift yang SUDAH

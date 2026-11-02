@@ -198,6 +198,22 @@ func (h *Handler) ForgotDrawerPin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// GET /admin/cash/session/open-bills — bon terbuka & pembayaran menunggu
+// verifikasi, ditampilkan sebagai peringatan sebelum tutup shift.
+func (h *Handler) OpenBills(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	res, err := h.service.OpenBills(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/cash/session/current  (body null bila tak ada shift terbuka)
 func (h *Handler) CurrentSession(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

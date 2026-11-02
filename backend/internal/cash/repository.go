@@ -553,3 +553,37 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 
 	return rep, nil
 }
+
+// OpenBills — order kasir yang masih terbuka (open / menunggu bayar / sudah
+// dibayar tapi belum ditutup) + jumlah pembayaran yang menunggu verifikasi.
+func (r *Repository) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
+	out := OpenBillsSummary{Items: []OpenBill{}}
+	if err := r.db.SelectContext(ctx, &out.Items, `
+		SELECT so.id, so.order_number, so.status, so.created_at,
+			COALESCE(NULLIF(res.name, ''), NULLIF(c.name, ''), '') AS label,
+			COALESCE(so.grand_total, 0)::bigint AS total,
+			COALESCE(so.balance_due, 0)::bigint AS balance_due
+		FROM sales_orders so
+		LEFT JOIN resources res ON res.id = so.resource_id
+		LEFT JOIN customers c ON c.id = so.customer_id
+		WHERE so.tenant_id = $1
+		  AND so.deleted_at IS NULL
+		  AND so.status IN ('open', 'pending_payment', 'paid')
+		ORDER BY so.created_at ASC
+		LIMIT 50`, tenantID); err != nil {
+		return out, err
+	}
+	for _, b := range out.Items {
+		out.Count++
+		out.Total += b.Total
+		out.Outstanding += b.BalanceDue
+	}
+	if err := r.db.GetContext(ctx, &out.PendingVerification, `
+		SELECT COUNT(*) FROM sales_order_payment_attempts pa
+		JOIN sales_orders so ON so.id = pa.sales_order_id
+		WHERE so.tenant_id = $1 AND so.deleted_at IS NULL
+		  AND pa.status IN ('submitted', 'awaiting_verification')`, tenantID); err != nil {
+		return out, err
+	}
+	return out, nil
+}

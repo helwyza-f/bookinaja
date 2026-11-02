@@ -16,7 +16,9 @@ import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/money_input.dart';
 import '../utils/print_prefs.dart';
 import '../utils/z_report_print.dart';
+import '../widgets/adaptive_page.dart';
 import 'cash_pin_sheet.dart';
+import 'kasir_order_detail.dart';
 import 'reports_screen.dart';
 import 'z_report_screen.dart';
 
@@ -265,7 +267,99 @@ class _CashBody extends StatelessWidget {
     }
   }
 
+  /// Dialog peringatan: true = tetap tutup shift; false/null = selesaikan dulu.
+  Future<bool?> _confirmOpenBills(BuildContext context, OpenBillsSummary ob) {
+    String since(DateTime? t) {
+      if (t == null) return '';
+      final m = DateTime.now().difference(t).inMinutes;
+      if (m < 60) return '$m mnt';
+      if (m < 1440) return '${m ~/ 60} jam';
+      return '${m ~/ 1440} hari';
+    }
+
+    return showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Row(children: [
+          Icon(Icons.warning_amber_rounded, color: BK.pend),
+          SizedBox(width: 8),
+          Expanded(child: Text('Masih ada transaksi terbuka', style: BKText.title)),
+        ]),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Sebaiknya selesaikan dulu sebelum tutup shift supaya rekap kas & tagihan rapi.',
+                  style: BKText.bodyMdN.copyWith(height: 1.4)),
+              const SizedBox(height: 12),
+              if (ob.count > 0)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${ob.count} bon terbuka · Rp ${rupiah(ob.total)}', style: BKText.bodyStrong),
+                    if (ob.outstanding > 0) Text('Belum dibayar Rp ${rupiah(ob.outstanding)}', style: BKText.hintN),
+                  ]),
+                ),
+              if (ob.pendingVerification > 0) ...[
+                const SizedBox(height: 8),
+                Text('${ob.pendingVerification} pembayaran menunggu verifikasi', style: BKText.bodyMdN),
+              ],
+              if (ob.items.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final b in ob.items)
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(dctx).pop(false);
+                      Navigator.of(context, rootNavigator: true).push(adaptiveRoute(KasirOrderDetailScreen(orderId: b.id)));
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(b.label.isEmpty ? b.orderNumber : b.label,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+                            Text('${b.orderNumber} · ${since(b.createdAt)}', style: BKText.hintN),
+                          ]),
+                        ),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('Rp ${rupiah(b.total)}', style: BKText.bodyStrong),
+                          Text(b.balanceDue > 0 ? 'sisa Rp ${rupiah(b.balanceDue)}' : 'lunas, belum ditutup',
+                              style: BKText.hintN.copyWith(color: b.balanceDue > 0 ? BK.crit : BK.live)),
+                        ]),
+                      ]),
+                    ),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            style: TextButton.styleFrom(foregroundColor: BK.ink3),
+            child: const Text('Tetap tutup shift'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: const Text('Selesaikan dulu'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _closeShift(BuildContext context, CashController ctrl, CashSession s) async {
+    // Peringatan bon terbuka / pembayaran menunggu verifikasi (tidak memblokir).
+    final ob = await ctrl.openBills();
+    if (!context.mounted) return;
+    if (ob.hasWarning) {
+      final proceed = await _confirmOpenBills(context, ob);
+      if (proceed != true || !context.mounted) return;
+    }
     final counted = await _askAmount(context, title: 'Tutup shift', label: 'Kas fisik terhitung', allowZero: true);
     if (counted == null || !context.mounted) return;
     final ws = context.read<AuthController>().workspace;

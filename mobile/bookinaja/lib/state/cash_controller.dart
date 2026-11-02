@@ -142,6 +142,15 @@ class CashController extends ChangeNotifier {
     }
   }
 
+  /// Bon terbuka sebelum tutup shift. Gagal (offline/endpoint lama) = tanpa peringatan.
+  Future<OpenBillsSummary> openBills() async {
+    try {
+      return await _repo.openBills();
+    } catch (_) {
+      return const OpenBillsSummary();
+    }
+  }
+
   Future<CashSession> closeSession({required int countedAmount, String note = ''}) async {
     _setBusy(true);
     try {

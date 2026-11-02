@@ -364,3 +364,49 @@ List<SessionSaleLine> _saleLines(dynamic v) => (v is List)
     ? v.whereType<Map>().map((e) => SessionSaleLine.fromJson(Map<String, dynamic>.from(e))).toList()
     : const [];
 DateTime? _date(dynamic v) => (v == null || '$v'.isEmpty) ? null : DateTime.tryParse('$v');
+
+/// Bon kasir yang belum ditutup (peringatan sebelum tutup shift).
+class OpenBill {
+  final String id;
+  final String orderNumber;
+  final String label;
+  final int total;
+  final int balanceDue;
+  final DateTime? createdAt;
+  const OpenBill({required this.id, this.orderNumber = '', this.label = '', this.total = 0, this.balanceDue = 0, this.createdAt});
+}
+
+/// Ringkasan /admin/cash/session/open-bills: bon terbuka + pembayaran menunggu verifikasi.
+class OpenBillsSummary {
+  final int count;
+  final int total;
+  final int outstanding;
+  final int pendingVerification;
+  final List<OpenBill> items;
+  const OpenBillsSummary({this.count = 0, this.total = 0, this.outstanding = 0, this.pendingVerification = 0, this.items = const []});
+
+  bool get hasWarning => count > 0 || pendingVerification > 0;
+
+  factory OpenBillsSummary.fromJson(dynamic res) {
+    final j = res is Map ? res : const {};
+    int n(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+    final items = (j['items'] is List ? j['items'] as List : const [])
+        .whereType<Map>()
+        .map((e) => OpenBill(
+              id: '${e['id'] ?? ''}',
+              orderNumber: '${e['order_number'] ?? ''}',
+              label: '${e['label'] ?? ''}',
+              total: n(e['total']),
+              balanceDue: n(e['balance_due']),
+              createdAt: DateTime.tryParse('${e['created_at'] ?? ''}')?.toLocal(),
+            ))
+        .toList();
+    return OpenBillsSummary(
+      count: n(j['count']),
+      total: n(j['total']),
+      outstanding: n(j['outstanding']),
+      pendingVerification: n(j['pending_verification']),
+      items: items,
+    );
+  }
+}
