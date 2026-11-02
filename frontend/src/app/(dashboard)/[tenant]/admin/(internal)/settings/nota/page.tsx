@@ -363,18 +363,6 @@ export default function ReceiptSettingsPage() {
               Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.
             </p>
           </FieldRow>
-          <FieldRow label="Judul nota" show={draft.receipt_show_title} onToggle={(v) => set({ receipt_show_title: v })}>
-            <Input value={draft.receipt_title || ""} onChange={(e) => set({ receipt_title: e.target.value })} placeholder="Struk Bookinaja" />
-          </FieldRow>
-          <FieldRow label="Subjudul" show={draft.receipt_show_subtitle} onToggle={(v) => set({ receipt_show_subtitle: v })}>
-            <Input value={draft.receipt_subtitle || ""} onChange={(e) => set({ receipt_subtitle: e.target.value })} placeholder="Bukti transaksi resmi" />
-          </FieldRow>
-          <FieldRow label="Alamat" show={draft.receipt_show_address} onToggle={(v) => set({ receipt_show_address: v })}>
-            <Textarea value={draft.receipt_address || ""} onChange={(e) => set({ receipt_address: e.target.value })} placeholder="Alamat yang tampil di struk" className="min-h-16" />
-          </FieldRow>
-          <FieldRow label="Footer" show={draft.receipt_show_footer} onToggle={(v) => set({ receipt_show_footer: v })}>
-            <Textarea value={draft.receipt_footer || ""} onChange={(e) => set({ receipt_footer: e.target.value })} placeholder="Terima kasih sudah berkunjung" className="min-h-16" />
-          </FieldRow>
           {/* Wordmark Bookinaja — menyembunyikan = fitur Pro. */}
           <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-white/10">
             <div className="min-w-0">
@@ -406,6 +394,18 @@ export default function ReceiptSettingsPage() {
               />
             )}
           </div>
+          <FieldRow label="Judul nota" show={draft.receipt_show_title} onToggle={(v) => set({ receipt_show_title: v })}>
+            <Input value={draft.receipt_title || ""} onChange={(e) => set({ receipt_title: e.target.value })} placeholder="Struk Bookinaja" />
+          </FieldRow>
+          <FieldRow label="Subjudul" show={draft.receipt_show_subtitle} onToggle={(v) => set({ receipt_show_subtitle: v })}>
+            <Input value={draft.receipt_subtitle || ""} onChange={(e) => set({ receipt_subtitle: e.target.value })} placeholder="Bukti transaksi resmi" />
+          </FieldRow>
+          <FieldRow label="Alamat" show={draft.receipt_show_address} onToggle={(v) => set({ receipt_show_address: v })}>
+            <Textarea value={draft.receipt_address || ""} onChange={(e) => set({ receipt_address: e.target.value })} placeholder="Alamat yang tampil di struk" className="min-h-16" />
+          </FieldRow>
+          <FieldRow label="Footer" show={draft.receipt_show_footer} onToggle={(v) => set({ receipt_show_footer: v })}>
+            <Textarea value={draft.receipt_footer || ""} onChange={(e) => set({ receipt_footer: e.target.value })} placeholder="Terima kasih sudah berkunjung" className="min-h-16" />
+          </FieldRow>
           <FieldRow label="Teks WhatsApp">
             <Textarea value={draft.receipt_whatsapp_text || ""} onChange={(e) => set({ receipt_whatsapp_text: e.target.value })} placeholder="Pesan pengiring saat struk dikirim via WhatsApp" className="min-h-16" />
           </FieldRow>

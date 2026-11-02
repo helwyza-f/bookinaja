@@ -237,6 +237,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         paperSize: s.paperSize,
         headerAlign: s.headerAlign,
         footerAlign: s.footerAlign,
+        // Sama dgn preview: wordmark hilang hanya bila disembunyikan & paket Pro.
+        wordmark: (s.hideWordmark && _isPro) ? '' : ReceiptSettings.wordmark,
       );
       if (!mounted) return;
       ok
