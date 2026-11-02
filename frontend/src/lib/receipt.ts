@@ -570,22 +570,20 @@ async function buildEscPosReceipt(
   const showAddress = settings?.receipt_show_address ?? true;
   const showFooter = settings?.receipt_show_footer ?? true;
 
-  const title = (settings?.receipt_title || "Struk Bookinaja").trim();
+  const title = (settings?.receipt_title || "").trim();
   const subtitle = (settings?.receipt_subtitle || "").trim();
   const address = (settings?.receipt_address || "").trim();
   const footer = (settings?.receipt_footer || "").trim();
-  const tenant = (settings?.name || "").trim();
 
   const parts: Uint8Array[] = [Uint8Array.from([ESC, 0x40])]; // ESC @ init
 
+  // Header = logo + judul + subjudul + alamat (sama persis preview & mobile).
+  // Nama tenant TIDAK dicetak baris sendiri — identitas lewat logo/judul; dulu
+  // sempat ditambah di web → tak paritas dgn preview (yang tak punya baris itu).
   const logo = await rasterizeLogoBytes(settings?.receipt_logo_url || "", dotsForPaper(paper));
   let hasHeader = false;
   if (logo) {
     parts.push(Uint8Array.from([ESC, 0x61, _alignByte(hAlign)]), logo);
-    hasHeader = true;
-  }
-  if (tenant) {
-    parts.push(_textLine(tenant, { align: hAlign, bold: true }));
     hasHeader = true;
   }
   if (showTitle && title) {
