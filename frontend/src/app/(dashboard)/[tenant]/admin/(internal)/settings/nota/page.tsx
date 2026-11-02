@@ -272,16 +272,7 @@ export default function ReceiptSettingsPage() {
   const printTest = async () => {
     setPrinting(true);
     try {
-      await printReceiptBluetooth(
-        {
-          receipt_title: draft.receipt_title,
-          receipt_subtitle: draft.receipt_subtitle,
-          receipt_footer: draft.receipt_footer,
-          receipt_template: composeTemplate(rows),
-          name: draft.name,
-        },
-        sampleBooking,
-      );
+      await printReceiptBluetooth({ ...draft, receipt_template: composeTemplate(rows) }, sampleBooking);
       toast.success("Struk tes terkirim ke printer");
     } catch (error) {
       toast.error((error as Error).message || "Gagal mencetak tes");
