@@ -331,7 +331,7 @@ export default function SalesInsightPage() {
       {/* Judul + pemilih periode */}
       <header className="space-y-3">
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-          Ringkasan Penjualan
+          Laporan Penjualan
         </h1>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((p) => (
@@ -466,62 +466,8 @@ export default function SalesInsightPage() {
             </Section>
           )}
 
-          {/* REKONSILIASI OMZET — kenapa omzet beda dari total harga item terjual */}
-          {summary.grossTotal > 0 && (summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount > 0 || summary.ruleAdjust !== 0) && (
-            <Section label="Rekonsiliasi omzet">
-              <Card className="space-y-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
-                <p className="pb-2 text-xs text-slate-400">Kenapa omzet berbeda dari total harga item terjual</p>
-                <ReconRow label="Penjualan kotor" hint="Qty × harga item, sebelum diskon" value={summary.grossTotal} />
-                {summary.promoDiscount > 0 && (
-                  <ReconRow label="Diskon promo" hint={`${summary.promoOrders} transaksi`} value={summary.promoDiscount} minus />
-                )}
-                {summary.rewardDiscount > 0 && <ReconRow label="Diskon reward membership" value={summary.rewardDiscount} minus />}
-                {summary.pointsDiscount > 0 && <ReconRow label="Tukar poin loyalti" value={summary.pointsDiscount} minus />}
-                {summary.otherDiscount > 0 && <ReconRow label="Potongan lainnya" value={summary.otherDiscount} minus />}
-                {summary.ruleAdjust !== 0 && (
-                  <ReconRow
-                    label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
-                    value={summary.ruleAdjust}
-                  />
-                )}
-                <div className="my-1 border-t border-slate-100 dark:border-white/10" />
-                <ReconRow label="Omzet bersih" value={summary.total} bold />
-                {summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount > 0 && (
-                  <div className="pt-2">
-                    <Link
-                      href="/admin/reports/transactions"
-                      className="text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
-                    >
-                      Lihat transaksi berdiskon (filter “Ada diskon / potongan”)
-                    </Link>
-                  </div>
-                )}
-              </Card>
-            </Section>
-          )}
-
-          {/* PEMAKAIAN PROMO */}
-          {promoUsage.length > 0 && (
-            <Section label="Pemakaian promo">
-              <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
-                {promoUsage.map((p, i) => (
-                  <Link
-                    key={`${p.id || p.code}-${i}`}
-                    href={`/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`}
-                    className="flex items-center gap-3 py-3 hover:opacity-80"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold text-slate-900 dark:text-white">{p.name}</div>
-                      <div className="text-xs text-slate-400">
-                        Kode {p.code} · {p.orders} transaksi · ketuk untuk lihat transaksinya
-                      </div>
-                    </div>
-                    <div className="text-sm font-bold text-emerald-600">− {formatIDR(p.discountTotal)}</div>
-                  </Link>
-                ))}
-              </Card>
-            </Section>
-          )}
+          {/* RINCIAN OMZET — kotor → potongan (promo expandable) → bersih */}
+          <RincianSection summary={summary} promoUsage={promoUsage} range={range} />
 
           {/* PENERIMAAN PER METODE */}
           <Section label="Penerimaan per metode">
@@ -620,6 +566,86 @@ function ReconRow({
   );
 }
 
+// Rincian omzet: kotor → potongan → bersih. Baris "Diskon promo" bisa dibuka
+// untuk rincian per kode (inline, cap 5 → laporan Promo). Omzet bersih = angka
+// hero → ditampilkan baris total biasa, tak menduakan. Paritas _SalesBreakdownCard.
+function RincianSection({
+  summary,
+  promoUsage,
+  range,
+}: {
+  summary: {
+    grossTotal: number;
+    promoDiscount: number;
+    promoOrders: number;
+    rewardDiscount: number;
+    pointsDiscount: number;
+    otherDiscount: number;
+    ruleAdjust: number;
+    total: number;
+  };
+  promoUsage: PromoUsage[];
+  range: { from: string; to: string };
+}) {
+  const [open, setOpen] = useState(false);
+  const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
+  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0))) return null;
+  const shown = promoUsage.slice(0, 5);
+  const rest = promoUsage.length - shown.length;
+  return (
+    <Section label="Rincian omzet">
+      <Card className="space-y-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
+        <p className="pb-2 text-xs text-slate-400">Dari penjualan kotor ke omzet bersih</p>
+        <ReconRow label="Penjualan kotor" hint="Qty × harga item, sebelum diskon" value={summary.grossTotal} />
+        {summary.promoDiscount > 0 && (
+          <>
+            <button type="button" onClick={() => setOpen((o) => !o)} className="w-full text-left">
+              <ReconRow
+                label={`Diskon promo ${open ? "▴" : "▾"}`}
+                hint={`${summary.promoOrders} transaksi · ketuk untuk rincian`}
+                value={summary.promoDiscount}
+                minus
+              />
+            </button>
+            {open && promoUsage.length > 0 && (
+              <div className="space-y-0.5 pl-3">
+                {shown.map((p, i) => (
+                  <Link
+                    key={`${p.id || p.code}-${i}`}
+                    href={`/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`}
+                    className="block hover:opacity-80"
+                  >
+                    <ReconRow label={`${p.name} · ${p.orders} transaksi`} value={p.discountTotal} minus />
+                  </Link>
+                ))}
+                {rest > 0 && (
+                  <Link
+                    href={`/admin/reports/promo?from=${range.from}&to=${range.to}`}
+                    className="inline-block pt-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+                  >
+                    +{rest} promo lainnya →
+                  </Link>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {summary.rewardDiscount > 0 && <ReconRow label="Diskon reward membership" value={summary.rewardDiscount} minus />}
+        {summary.pointsDiscount > 0 && <ReconRow label="Tukar poin loyalti" value={summary.pointsDiscount} minus />}
+        {summary.otherDiscount > 0 && <ReconRow label="Potongan lainnya" value={summary.otherDiscount} minus />}
+        {summary.ruleAdjust !== 0 && (
+          <ReconRow
+            label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
+            value={summary.ruleAdjust}
+          />
+        )}
+        <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+        <ReconRow label="Omzet bersih" value={summary.total} bold />
+      </Card>
+    </Section>
+  );
+}
+
 function Empty({ children }: { children: ReactNode }) {
   return (
     <Card className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center text-xs text-slate-400 dark:border-white/10 dark:bg-white/5">
@@ -692,13 +718,14 @@ function TerlarisSection({
 }) {
   const both = showProduk && showLayanan;
   const [tab, setTab] = useState<0 | 1>(showProduk ? 0 : 1);
-  const [byRevenue, setByRevenue] = useState(false);
   const active = both ? tab : showProduk ? 0 : 1;
 
   const list = active === 0 ? products : resources;
   const unit = active === 0 ? "pcs" : "booking";
+  // "Terlaris" = jumlah terjual terbanyak; omzet jadi pemecah seri. Qty & omzet
+  // ditampilkan sekaligus (tanpa toggle) — paritas mobile.
   const sorted = [...list]
-    .sort((a, b) => (byRevenue ? b.revenue - a.revenue : b.qty - a.qty))
+    .sort((a, b) => (b.qty !== a.qty ? b.qty - a.qty : b.revenue - a.revenue))
     .slice(0, 50);
 
   return (
@@ -722,26 +749,11 @@ function TerlarisSection({
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between px-1">
+      <div className="px-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
           {active === 0 ? "Produk terlaris" : "Layanan terlaris"}
         </p>
-        <div className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
-          <button
-            type="button"
-            onClick={() => setByRevenue(false)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-bold", !byRevenue ? "bg-[var(--bookinaja-500)] text-white" : "text-slate-500")}
-          >
-            Qty
-          </button>
-          <button
-            type="button"
-            onClick={() => setByRevenue(true)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-bold", byRevenue ? "bg-[var(--bookinaja-500)] text-white" : "text-slate-500")}
-          >
-            Omzet
-          </button>
-        </div>
+        <p className="text-xs text-slate-400">Jumlah terjual &amp; omzet (sebelum diskon)</p>
       </div>
       {sorted.length === 0 ? (
         <Empty>{active === 0 ? "Belum ada produk terjual pada periode ini." : "Belum ada booking layanan pada periode ini."}</Empty>
@@ -756,10 +768,12 @@ function TerlarisSection({
                   <p className="text-xs text-slate-400">{p.category}</p>
                 )}
               </div>
-              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {byRevenue ? `Rp ${new Intl.NumberFormat("id-ID").format(p.revenue)}` : `${p.qty}`}
-              </span>
-              {!byRevenue && <span className="text-xs text-slate-400">{unit}</span>}
+              <div className="text-right">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {p.qty} <span className="text-xs font-normal text-slate-400">{unit}</span>
+                </div>
+                <div className="text-xs text-slate-400">Rp {new Intl.NumberFormat("id-ID").format(p.revenue)}</div>
+              </div>
             </div>
           ))}
         </Card>

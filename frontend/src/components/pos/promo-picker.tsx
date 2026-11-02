@@ -83,8 +83,22 @@ export function PromoPicker({
         </div>
       ) : null}
       {loading ? (
-        <div className="flex justify-center py-4">
-          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+        // Skeleton seukuran baris promo → sheet buka langsung sebesar kontennya
+        // & tak "loncat" mengecil setelah data datang (paritas mobile).
+        <div className="space-y-2">
+          {[0, 1].map((i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-white/10"
+            >
+              <div className="h-9 w-14 shrink-0 animate-pulse rounded-lg bg-slate-100 dark:bg-white/10" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3 w-28 animate-pulse rounded bg-slate-100 dark:bg-white/10" />
+                <div className="h-2.5 w-20 animate-pulse rounded bg-slate-100 dark:bg-white/10" />
+              </div>
+              <div className="h-3 w-14 animate-pulse rounded bg-slate-100 dark:bg-white/10" />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <p className="text-xs text-slate-400">Belum ada promo aktif untuk transaksi ini.</p>

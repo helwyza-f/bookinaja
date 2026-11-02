@@ -13,6 +13,7 @@ import {
   Hourglass,
   ReceiptText,
   Scale,
+  Tag,
   Trash2,
   TrendingUp,
   Users,
@@ -153,10 +154,16 @@ export default function ReportsIndexPage() {
   // Terlaris tidak jadi tile tersendiri — digabung ke dalam Ringkasan Penjualan.
   const reportMenus: ReportMenu[] = [
     {
-      title: "Ringkasan Penjualan",
+      title: "Laporan Penjualan",
       description: `Omzet, penerimaan per metode, tren harian & produk/layanan terlaris dari ${incomeSource}.`,
       href: "/admin/reports/sales",
       icon: TrendingUp,
+    },
+    {
+      title: "Promo & Voucher",
+      description: "Potongan promo, pemakaian per kode & transaksi berpromo.",
+      href: "/admin/reports/promo",
+      icon: Tag,
     },
     ...(showCash
       ? [
