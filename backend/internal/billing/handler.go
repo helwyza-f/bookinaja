@@ -518,6 +518,48 @@ func (h *Handler) GetTenantPaymentBreakdown(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// reportJSON menjalankan fn lalu menulis hasilnya (500 bila error).
+func (h *Handler) reportJSON(c *gin.Context, fn func(tenantID uuid.UUID, q ReportQuery) (any, error)) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := fn(tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GetTenantTransactionFilters — kasir & metode bayar yang dipakai pada periode.
+func (h *Handler) GetTenantTransactionFilters(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
+		return h.svc.TransactionFilterOptions(c.Request.Context(), id, q)
+	})
+}
+
+// GetTenantReceivablesByCustomer — piutang per pelanggan (posisi saat ini).
+func (h *Handler) GetTenantReceivablesByCustomer(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
+		return h.svc.ReceivablesByCustomer(c.Request.Context(), id)
+	})
+}
+
+// GetTenantCancellationInsight — alasan batal & pelanggan no-show.
+func (h *Handler) GetTenantCancellationInsight(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
+		return h.svc.CancellationInsight(c.Request.Context(), id, q)
+	})
+}
+
+// GetTenantDeletedByStaff — transaksi dihapus per staf penghapus.
+func (h *Handler) GetTenantDeletedByStaff(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
+		return h.svc.DeletedByStaff(c.Request.Context(), id, q)
+	})
+}
+
 // GetTenantPromoUsage — ringkasan pemakaian promo per kode (laporan diskon).
 func (h *Handler) GetTenantPromoUsage(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)

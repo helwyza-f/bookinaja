@@ -1,6 +1,7 @@
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/booking.dart';
 import '../models/permissions.dart';
@@ -354,8 +355,11 @@ class _DetailState extends State<_Detail> {
       case ReportKind.pelanggan:
         c.ensureCustomers();
         break;
+      case ReportKind.transaksi:
+        c.ensureTxnFilterOptions(); // kasir & metode yang dipakai (filter dinamis)
+        break;
       case ReportKind.piutang:
-        c.ensureAging(); // umur piutang server-side (akurat lintas halaman)
+        c.ensureAging(); // umur piutang server-side (akurat lintas halaman) + per pelanggan
         break;
       case ReportKind.pembatalan:
         c.ensureCancellations();
@@ -711,12 +715,12 @@ class _DetailState extends State<_Detail> {
             title: s == ReportKind.piutang ? 'Piutang (belum lunas)' : 'Transaksi',
             columns: const [
               ReportColumn('Tanggal'), ReportColumn('Kanal'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
-              ReportColumn('Resource'), ReportColumn('Metode'), ReportColumn('Status'),
+              ReportColumn('Resource'), ReportColumn('Kasir'), ReportColumn('Item', numeric: true), ReportColumn('Metode'), ReportColumn('Status'),
               ReportColumn('Total', numeric: true, money: true), ReportColumn('Dibayar', numeric: true, money: true), ReportColumn('Sisa', numeric: true, money: true),
             ],
             rows: [
               for (final t in rows)
-                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.methodLabelOrCode, t.paymentStatus, t.total, t.paid, t.outstanding],
+                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.kasir, t.itemCount, t.methodLabelOrCode, t.paymentStatus, t.total, t.paid, t.outstanding],
             ],
           ),
         ]);
@@ -2380,6 +2384,38 @@ class _TxnSection extends StatelessWidget {
 
   Widget _filterBar(BuildContext context, ReportsController c) {
     final f = c.txnFilter;
+    final opts = c.txnFilterOptions;
+    final hasExtra = opts.kasir.isNotEmpty || opts.methods.isNotEmpty;
+    return Column(children: [
+      _filterRow1(c, f),
+      if (hasExtra) ...[
+        const SizedBox(height: 8),
+        Row(children: [
+          if (opts.kasir.isNotEmpty)
+            Expanded(
+              child: _filterMenu<String?>(
+                label: f.kasir ?? 'Semua kasir',
+                value: f.kasir,
+                items: {null: 'Semua kasir', for (final k in opts.kasir) k: k},
+                onSelected: (v) => c.setTxnFilter(f.copyWith(kasir: v)),
+              ),
+            ),
+          if (opts.kasir.isNotEmpty && opts.methods.isNotEmpty) const SizedBox(width: 8),
+          if (opts.methods.isNotEmpty)
+            Expanded(
+              child: _filterMenu<String?>(
+                label: f.method == null ? 'Semua metode' : (opts.methods[f.method] ?? f.method!),
+                value: f.method,
+                items: {null: 'Semua metode', ...opts.methods},
+                onSelected: (v) => c.setTxnFilter(f.copyWith(method: v)),
+              ),
+            ),
+        ]),
+      ],
+    ]);
+  }
+
+  Widget _filterRow1(ReportsController c, TxnFilter f) {
     return Row(children: [
       Expanded(
         child: _filterMenu<String?>(
@@ -2547,6 +2583,20 @@ class _PiutangSection extends StatelessWidget {
               const SizedBox(height: 12),
               _AgingBuckets(aging: aging),
             ],
+            if (controller.receivablesByCustomer.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _sectionLabel('PER PELANGGAN', count: controller.receivablesByCustomer.length),
+              const SizedBox(height: 8),
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < controller.receivablesByCustomer.length; i++) ...[
+                    _DebtorTile(controller.receivablesByCustomer[i]),
+                    if (i < controller.receivablesByCustomer.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+            ],
             const SizedBox(height: 16),
             _sectionLabel('BELUM LUNAS', count: unpaid.length),
             const SizedBox(height: 8),
@@ -2635,6 +2685,48 @@ class _PembatalanSection extends StatelessWidget {
               const SizedBox(width: 8),
               stat('Perlu refund', d.refundCount, d.refundValue, BK.accent),
             ]),
+            if (controller.cancelReasons.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _sectionLabel('ALASAN'),
+              const SizedBox(height: 8),
+              _InsightBars(
+                rows: controller.cancelReasons,
+                color: BK.crit,
+                suffix: (r) => '${r.count}× · Rp ${rupiah(r.value)}',
+              ),
+            ],
+            if (controller.noShowCustomers.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _sectionLabel('PELANGGAN NO-SHOW', count: controller.noShowCustomers.length),
+              const SizedBox(height: 8),
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < controller.noShowCustomers.length; i++) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(controller.noShowCustomers[i].label,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+                            const SizedBox(height: 2),
+                            Text(
+                                '${controller.noShowCustomers[i].count}× no-show · terakhir ${_fmtDate(controller.noShowCustomers[i].date)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BKText.hintN),
+                          ]),
+                        ),
+                        if (controller.noShowCustomers[i].phone.isNotEmpty)
+                          Text(controller.noShowCustomers[i].phone, style: BKText.hintN),
+                      ]),
+                    ),
+                    if (i < controller.noShowCustomers.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+            ],
             const SizedBox(height: 18),
             _sectionLabel('DAFTAR', count: d.rows.length),
             const SizedBox(height: 8),
@@ -2790,6 +2882,17 @@ class _DihapusSection extends StatelessWidget {
                     ),
                   ),
                 ]),
+              ),
+            ],
+            if (controller.deletedByStaff.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _sectionLabel('PER STAF'),
+              const SizedBox(height: 8),
+              _InsightBars(
+                rows: controller.deletedByStaff,
+                color: BK.ink3,
+                suffix: (r) =>
+                    '${r.count} nota · Rp ${rupiah(r.value)}${r.extra > 0 ? ' · dibayar Rp ${rupiah(r.extra)}' : ''}',
               ),
             ],
             const SizedBox(height: 18),
@@ -3575,7 +3678,13 @@ class _TxnRowTile extends StatelessWidget {
                 style: BKText.bodyStrong,
               ),
               const SizedBox(height: 2),
-              Text('${t.resource.isEmpty || t.resource == '-' ? '' : '${t.resource} · '}${_fmtDate(t.date)}',
+              Text(
+                  [
+                    if (t.resource.isNotEmpty && t.resource != '-') t.resource,
+                    if (isPos && t.itemCount > 0) '${t.itemCount} item',
+                    if (t.kasir.isNotEmpty && t.kasir != '-' && t.kasir != '—') t.kasir,
+                    _fmtDate(t.date),
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: BKText.hintN),
@@ -3780,6 +3889,98 @@ class _CardSkeleton extends StatelessWidget {
           BKSkeleton(width: 100, height: 16),
         ],
       ),
+    );
+  }
+}
+
+/// Batang horizontal insight (alasan batal / dihapus per staf): lebar ∝ jumlah.
+class _InsightBars extends StatelessWidget {
+  final List<InsightRow> rows;
+  final Color color;
+  final String Function(InsightRow r) suffix;
+  const _InsightBars({required this.rows, required this.color, required this.suffix});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxCount = rows.fold<int>(0, (m, r) => r.count > m ? r.count : m);
+    return BKCard(
+      child: Column(children: [
+        for (int i = 0; i < rows.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: Text(rows[i].label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            ),
+            const SizedBox(width: 8),
+            Text(suffix(rows[i]), style: BKText.hintN),
+          ]),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: maxCount == 0 ? 0 : rows[i].count / maxCount,
+              minHeight: 6,
+              backgroundColor: BK.card2,
+              valueColor: AlwaysStoppedAnimation(color),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Satu pelanggan berpiutang + tombol tagih via WhatsApp.
+class _DebtorTile extends StatelessWidget {
+  final InsightRow r;
+  const _DebtorTile(this.r);
+
+  static String _wa(String raw) {
+    var d = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.startsWith('0')) d = '62${d.substring(1)}';
+    if (d.startsWith('8')) d = '62$d';
+    return d.length >= 10 ? d : '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final age = r.date == null ? 0 : DateTime.now().difference(r.date!).inDays;
+    final wa = _wa(r.phone);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text(
+              '${r.count} nota · tertua $age hari${r.extra > 0 ? ' · sisa DP Rp ${rupiah(r.extra)}' : ''}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BKText.hintN,
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text('Rp ${rupiah(r.value)}',
+            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: age > 30 ? BK.crit : BK.ink)),
+        if (wa.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Tagih via WhatsApp',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.chat_outlined, size: 20, color: BK.live),
+            onPressed: () async {
+              final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(r.value)}'
+                  '${r.count > 1 ? ' (${r.count} nota)' : ''}. Terima kasih.';
+              final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
+              if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && context.mounted) {
+                BkToast.error(context, 'Tak bisa membuka WhatsApp');
+              }
+            },
+          ),
+        ],
+      ]),
     );
   }
 }

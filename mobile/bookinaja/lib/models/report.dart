@@ -35,6 +35,8 @@ class TxnRow {
   final int promoDiscount; // bagian potongan yang berasal dari promo
   final String promoName; // nama promo terpakai (kosong = tanpa promo)
   final String promoCode;
+  final String kasir; // staf pembuat (booking: 'Online' bila dari pelanggan)
+  final int itemCount; // jumlah item (order kasir)
 
   const TxnRow({
     this.id = '',
@@ -54,6 +56,8 @@ class TxnRow {
     this.promoDiscount = 0,
     this.promoName = '',
     this.promoCode = '',
+    this.kasir = '',
+    this.itemCount = 0,
   });
 
   factory TxnRow.fromJson(Map<String, dynamic> j) => TxnRow(
@@ -77,6 +81,8 @@ class TxnRow {
         promoDiscount: _money(j['promo_discount']),
         promoName: '${j['promo_name'] ?? ''}',
         promoCode: '${j['promo_code'] ?? ''}',
+        kasir: '${j['kasir'] ?? ''}',
+        itemCount: _money(j['item_count']),
       );
 
   bool get isPos => type == 'pos';
@@ -730,4 +736,48 @@ class PromoUsageRow {
         .map((e) => PromoUsageRow.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
+}
+
+/// Baris agregat insight laporan (piutang per pelanggan, alasan batal, pelanggan
+/// no-show, dihapus per staf) — bentuk umum: label + jumlah + nilai.
+class InsightRow {
+  final String id;
+  final String label;
+  final String phone;
+  final int count;
+  final int value;
+  final int extra; // piutang: sisa DP; dihapus: sudah dibayar
+  final DateTime? date; // piutang: nota tertua; no-show: terakhir
+  const InsightRow({
+    this.id = '',
+    required this.label,
+    this.phone = '',
+    this.count = 0,
+    this.value = 0,
+    this.extra = 0,
+    this.date,
+  });
+
+  static List<InsightRow> parse(dynamic list, {required String label, String value = 'value', String extra = '', String date = ''}) {
+    if (list is! List) return const [];
+    return [
+      for (final e in list.whereType<Map>())
+        InsightRow(
+          id: '${e['customer_id'] ?? ''}',
+          label: '${e[label] ?? '-'}',
+          phone: '${e['phone'] ?? ''}',
+          count: _money(e['count']),
+          value: _money(e[value]),
+          extra: extra.isEmpty ? 0 : _money(e[extra]),
+          date: date.isEmpty ? null : _date(e[date]),
+        ),
+    ];
+  }
+}
+
+/// Pilihan filter dinamis daftar transaksi (kasir & metode yang dipakai).
+class TxnFilterOptions {
+  final List<String> kasir;
+  final Map<String, String> methods; // code → label
+  const TxnFilterOptions({this.kasir = const [], this.methods = const {}});
 }

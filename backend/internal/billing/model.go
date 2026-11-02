@@ -270,6 +270,18 @@ type TenantSeriesRes struct {
 	Items []map[string]any `json:"items"`
 }
 
+// TransactionFilterOptionsRes — pilihan filter dinamis daftar transaksi.
+type TransactionFilterOptionsRes struct {
+	Kasir   []string         `json:"kasir"`
+	Methods []map[string]any `json:"methods"`
+}
+
+// CancellationInsightRes — ringkasan alasan batal & pelanggan no-show.
+type CancellationInsightRes struct {
+	Reasons         []map[string]any `json:"reasons"`
+	NoShowCustomers []map[string]any `json:"noshow_customers"`
+}
+
 // SalesInsightRes — gabungan tiga agregat section Penjualan dalam satu respons
 // (dulu 3 request terpisah dari mobile: timeseries + payment-breakdown +
 // product-mix). Dijalankan paralel di server → satu round-trip untuk klien.

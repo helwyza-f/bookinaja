@@ -676,6 +676,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
 				// Pemakaian promo per kode (total potongan, jumlah transaksi) — rekonsiliasi diskon.
 				reports.GET("/promo-usage", cfg.BillingHandler.GetTenantPromoUsage)
+				// Pilihan filter dinamis (kasir & metode yang dipakai) untuk daftar transaksi.
+				reports.GET("/transaction-filters", cfg.BillingHandler.GetTenantTransactionFilters)
+				// Piutang per pelanggan (+ nomor WA untuk tagih).
+				reports.GET("/receivables-customers", cfg.BillingHandler.GetTenantReceivablesByCustomer)
+				// Ringkasan alasan batal & pelanggan no-show.
+				reports.GET("/cancellation-insight", cfg.BillingHandler.GetTenantCancellationInsight)
 				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
@@ -692,6 +698,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.
 				reports.GET("/deleted", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
+				reports.GET("/deleted-by-staff", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedByStaff)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

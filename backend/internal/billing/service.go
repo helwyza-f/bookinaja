@@ -660,6 +660,22 @@ func (s *Service) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQu
 	return s.repo.ProductMix(ctx, tenantID, q)
 }
 
+func (s *Service) TransactionFilterOptions(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TransactionFilterOptionsRes, error) {
+	return s.repo.TransactionFilterOptions(ctx, tenantID, q)
+}
+
+func (s *Service) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UUID) (TenantSeriesRes, error) {
+	return s.repo.ReceivablesByCustomer(ctx, tenantID)
+}
+
+func (s *Service) CancellationInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (CancellationInsightRes, error) {
+	return s.repo.CancellationInsight(ctx, tenantID, q)
+}
+
+func (s *Service) DeletedByStaff(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.DeletedByStaff(ctx, tenantID, q)
+}
+
 func (s *Service) PromoUsage(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	return s.repo.PromoUsage(ctx, tenantID, q)
 }

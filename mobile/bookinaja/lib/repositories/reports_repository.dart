@@ -96,10 +96,14 @@ class ReportsRepository {
     int pageSize = 50,
     String? status,
     String? type,
+    String? kasir,
+    String? method,
   }) async {
     final sb = StringBuffer('${_range(from, to)}&page=$page&page_size=$pageSize');
     if (status != null && status.isNotEmpty) sb.write('&status=$status');
     if (type != null && type.isNotEmpty) sb.write('&source=$type');
+    if (kasir != null && kasir.isNotEmpty) sb.write('&kasir=${Uri.encodeComponent(kasir)}');
+    if (method != null && method.isNotEmpty) sb.write('&method=${Uri.encodeComponent(method)}');
     final res = await _api.get('/reports/revenue?${sb.toString()}');
     final rows = ReportBundle.parseTxns(res);
     final total = res is Map ? ReportBundle.summaryInt(res, 'total') : rows.length;
@@ -128,6 +132,41 @@ class ReportsRepository {
       methods: SalesData.parseMethods(map['payment_breakdown']),
       products: SalesData.parseProducts(map['product_mix']),
     );
+  }
+
+  /// Kasir & metode bayar yang benar-benar dipakai pada periode (filter dinamis).
+  Future<TxnFilterOptions> transactionFilters({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/transaction-filters?${_range(from, to)}');
+    final map = res is Map ? res : const {};
+    final kasir = (map['kasir'] is List ? map['kasir'] as List : const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
+    final methods = <String, String>{};
+    for (final m in (map['methods'] is List ? map['methods'] as List : const []).whereType<Map>()) {
+      final code = '${m['code'] ?? ''}';
+      if (code.isNotEmpty) methods[code] = '${m['label'] ?? code}';
+    }
+    return TxnFilterOptions(kasir: kasir, methods: methods);
+  }
+
+  /// Piutang per pelanggan (posisi saat ini) — untuk tagih via WA.
+  Future<List<InsightRow>> receivablesByCustomer() async {
+    final res = await _api.get('/reports/receivables-customers');
+    return InsightRow.parse(res is Map ? res['items'] : null, label: 'customer', value: 'amount', extra: 'dp_amount', date: 'oldest');
+  }
+
+  /// Ringkasan alasan batal + pelanggan no-show pada periode.
+  Future<(List<InsightRow>, List<InsightRow>)> cancellationInsight({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/cancellation-insight?${_range(from, to)}');
+    final map = res is Map ? res : const {};
+    return (
+      InsightRow.parse(map['reasons'], label: 'reason'),
+      InsightRow.parse(map['noshow_customers'], label: 'customer', date: 'last'),
+    );
+  }
+
+  /// Transaksi dihapus per staf penghapus pada periode.
+  Future<List<InsightRow>> deletedByStaff({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/deleted-by-staff?${_range(from, to)}');
+    return InsightRow.parse(res is Map ? res['items'] : null, label: 'deleted_by', value: 'total', extra: 'paid');
   }
 
   /// Laporan Pembatalan — nota batal/no-show/perlu-refund + ringkasan (Fase 3).

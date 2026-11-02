@@ -60,6 +60,7 @@ type ReportFilters = {
   to: string;
   status: string;
   method: string;
+  kasir: string; // nama kasir/staf ("all" = semua) — Pendapatan & Transaksi
   source: string;
   discount: string; // all | promo | any — filter transaksi berdiskon
   promo: string; // kode promo (legacy) — dipakai hanya bila promoId kosong
@@ -96,7 +97,7 @@ const configs: Record<ReportKind, ReportConfig> = {
     title: "Semua transaksi",
     description: "Gabungan booking dan penjualan langsung untuk memantau arus transaksi harian.",
     filename: "bookinaja-semua-transaksi.csv",
-    columns: ["jenis", "nomor", "pelanggan", "status_booking", "status_bayar", "total", "dibayar", "sisa", "tanggal"],
+    columns: ["jenis", "nomor", "pelanggan", "kasir", "item", "status_booking", "status_bayar", "total", "dibayar", "sisa", "tanggal"],
     moneyColumns: ["total", "dibayar", "sisa"],
     dateColumns: ["tanggal"],
   },
@@ -196,6 +197,7 @@ export function ReportDetailClient({
     promoLabel: initial?.promoLabel || "",
     status: "all",
     method: "all",
+    kasir: "all",
     source: "all",
     discount: "all",
     page: 1,
@@ -206,6 +208,30 @@ export function ReportDetailClient({
   // Tren harian (server-agregat) — hanya untuk laporan bernilai uang & berperiode.
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const hasTrend = kind === "revenue" || kind === "transactions";
+  // Pilihan filter dinamis (kasir & metode yang benar-benar dipakai pada periode).
+  const [filterOpts, setFilterOpts] = useState<{ kasir: string[]; methods: { code: string; label: string }[] }>({
+    kasir: [],
+    methods: [],
+  });
+  useEffect(() => {
+    if (!hasTrend) return;
+    const params: Record<string, string> = {};
+    if (filters.from) params.from = filters.from;
+    if (filters.to) params.to = filters.to;
+    api
+      .get("/reports/transaction-filters", { params })
+      .then((res) => {
+        const kasir = (Array.isArray(res.data?.kasir) ? res.data.kasir : []) as string[];
+        const methods = (Array.isArray(res.data?.methods) ? res.data.methods : []) as Record<string, unknown>[];
+        setFilterOpts({
+          kasir: kasir.filter(Boolean),
+          methods: methods
+            .map((m) => ({ code: String(m.code || ""), label: String(m.label || m.code || "") }))
+            .filter((m) => m.code),
+        });
+      })
+      .catch(() => {});
+  }, [hasTrend, filters.from, filters.to]);
 
   const load = useCallback(async () => {
     try {
@@ -311,7 +337,18 @@ export function ReportDetailClient({
         </div>
       </div>
 
-      <ReportRichSection kind={kind} rows={rows} summary={summary} series={series} loading={loading} />
+      <ReportRichSection
+        kind={kind}
+        rows={rows}
+        summary={summary}
+        series={series}
+        loading={loading}
+        from={filters.from}
+        to={filters.to}
+      />
+      {kind === "cancellations" || kind === "deleted" ? (
+        <AuditInsight kind={kind} from={filters.from} to={filters.to} source={filters.source} />
+      ) : null}
 
       <Card className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950 md:grid-cols-6">
         <Input
@@ -357,12 +394,36 @@ export function ReportDetailClient({
             className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
           >
             <option value="all">Semua metode</option>
-            <option value="midtrans">Midtrans</option>
-            <option value="qris">QRIS</option>
-            <option value="cash">Tunai</option>
-            <option value="transfer">Transfer</option>
-            <option value="bank_transfer">Bank transfer</option>
-            <option value="credit_card">Kartu kredit</option>
+            {filterOpts.methods.length > 0 ? (
+              filterOpts.methods.map((m) => (
+                <option key={m.code} value={m.code}>
+                  {m.label}
+                </option>
+              ))
+            ) : (
+              <>
+                <option value="midtrans">Midtrans</option>
+                <option value="qris">QRIS</option>
+                <option value="cash">Tunai</option>
+                <option value="transfer">Transfer</option>
+                <option value="bank_transfer">Bank transfer</option>
+                <option value="credit_card">Kartu kredit</option>
+              </>
+            )}
+          </select>
+        ) : null}
+        {hasTrend && filterOpts.kasir.length > 0 ? (
+          <select
+            value={filters.kasir}
+            onChange={(event) => updateFilter({ kasir: event.target.value })}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
+          >
+            <option value="all">Semua kasir</option>
+            {filterOpts.kasir.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
           </select>
         ) : null}
         {hasDiscountFilter && (filters.promoId || filters.promo) ? (
@@ -598,14 +659,22 @@ function ColumnChart({ bars, color }: { bars: { value: number; label: string; hi
   if (bars.length === 0) return <ChartEmpty>Belum ada transaksi pada periode ini.</ChartEmpty>;
   const max = Math.max(...bars.map((b) => b.value), 0);
   const showLabels = bars.length <= 31;
+  // Nilai di atas batang bila batang sedikit (selain itu cukup tooltip).
+  const showValues = bars.length <= 14;
   return (
     <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
-      <div className="flex h-[120px] items-end gap-[3px]">
+      <div className="flex h-[136px] items-end gap-[3px]">
         {bars.map((b, i) => {
-          const h = max > 0 ? Math.min(96, Math.max(2, (b.value / max) * 96)) : 2;
+          const h = max > 0 ? Math.min(96, Math.max(b.value > 0 ? 3 : 1, (b.value / max) * 96)) : 1;
           return (
-            <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1" title={b.hint}>
-              <div className={cn("w-full rounded-t", color)} style={{ height: `${h}px` }} />
+            <div key={i} className="group relative flex flex-1 flex-col items-center justify-end gap-1" title={b.hint}>
+              {showValues && b.value > 0 ? (
+                <span className="text-[9px] font-semibold text-slate-500 dark:text-slate-400">{compactIDR(b.value)}</span>
+              ) : null}
+              <div
+                className={cn("w-full rounded-t transition group-hover:opacity-80", b.value > 0 ? color : "bg-slate-200 dark:bg-white/10")}
+                style={{ height: `${h}px` }}
+              />
               {showLabels ? <span className="text-[9px] text-slate-400">{b.label}</span> : null}
             </div>
           );
@@ -639,12 +708,16 @@ function ReportRichSection({
   summary,
   series,
   loading,
+  from,
+  to,
 }: {
   kind: ReportKind;
   rows: Record<string, unknown>[];
   summary: Record<string, number>;
   series: SeriesPoint[];
   loading: boolean;
+  from: string;
+  to: string;
 }) {
   if (loading) {
     return <Skeleton className="h-[164px] w-full rounded-2xl" />;
@@ -652,7 +725,9 @@ function ReportRichSection({
 
   // Tren harian omzet — Pendapatan & Transaksi.
   if (kind === "revenue" || kind === "transactions") {
-    const bars = series.map((p) => ({
+    // Isi hari tanpa transaksi (server hanya kirim hari yang ada datanya) supaya
+    // jarak antar batang mencerminkan waktu sebenarnya.
+    const bars = fillDays(series, from, to).map((p) => ({
       value: p.revenue,
       label: labelDay(p.day),
       hint: `${labelDay(p.day)} · ${formatIDR(p.revenue)} · ${p.txn} transaksi`,
@@ -724,6 +799,36 @@ function ReportRichSection({
   return null;
 }
 
+// Rupiah ringkas untuk label batang: 1,2jt / 850rb.
+function compactIDR(v: number): string {
+  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}jt`;
+  if (v >= 1_000) return `${Math.round(v / 1_000)}rb`;
+  return String(Math.round(v));
+}
+
+// Lengkapi deret harian dgn hari kosong (0) dari from..to (atau rentang data),
+// maksimal 92 hari agar grafik tetap terbaca.
+function fillDays(series: SeriesPoint[], from: string, to: string): SeriesPoint[] {
+  if (series.length === 0) return series;
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const byDay = new Map<string, SeriesPoint>();
+  for (const p of series) {
+    const d = new Date(p.day);
+    if (!Number.isNaN(d.getTime())) byDay.set(key(d), p);
+  }
+  const days = [...byDay.keys()].sort();
+  const start = new Date(`${from || days[0]}T00:00:00`);
+  const end = new Date(`${to || days[days.length - 1]}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return series;
+  if ((end.getTime() - start.getTime()) / 86_400_000 > 92) return series;
+  const out: SeriesPoint[] = [];
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const k = key(d);
+    out.push(byDay.get(k) || { day: k, revenue: 0, txn: 0 });
+  }
+  return out;
+}
+
 // Label hari ringkas (DD/MM) dari string tanggal server.
 function labelDay(day: string): string {
   const d = new Date(day);
@@ -740,7 +845,16 @@ function rowView(kind: ReportKind, row: Record<string, unknown>): RowView {
     const resource = s(row.resource);
     const customer = s(row.pelanggan);
     const title = !customer || customer === "-" ? (isPos ? "Order kasir" : "Booking") : customer;
-    const sub = `${resource && resource !== "-" ? `${resource} · ` : ""}${date}`;
+    const items = Number(row.item || 0);
+    const kasir = s(row.kasir);
+    const sub = [
+      resource && resource !== "-" ? resource : "",
+      isPos && items > 0 ? `${items} item` : "",
+      kasir && kasir !== "-" && kasir !== "—" ? kasir : "",
+      date,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return {
       icon: isPos ? ShoppingCart : CalendarCheck,
       tone: isPos ? "amber" : "blue",
@@ -817,6 +931,7 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
     params.status = filters.status;
   }
   if (filters.method !== "all" && kind !== "customers") params.method = filters.method;
+  if (filters.kasir !== "all" && (kind === "revenue" || kind === "transactions")) params.kasir = filters.kasir;
   if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.discount = filters.discount;
   }
@@ -882,6 +997,8 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
       resource: row.resource || "-",
       nomor: row.ref || row.nomor || "-",
       pelanggan: row.customer || row.pelanggan || "-",
+      kasir: row.kasir || "-",
+      item: Number(row.item_count || 0),
       status_booking: labelFromMap(row.status_booking || row.status, statusLabels),
       status_bayar: labelFromMap(row.status_bayar || row.payment_status, statusLabels),
       status: labelFromMap(row.status, statusLabels),
@@ -927,7 +1044,11 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
   const due = Number(summary.outstanding || rows.reduce((sum, row) => sum + Number(row.sisa || 0), 0));
   const entries = Number(summary.entries || rows.length);
   const metrics = [
-    { label: "Jumlah data", value: String(entries) },
+    {
+      label:
+        kind === "customers" ? "Jumlah pelanggan" : kind === "expenses" ? "Jumlah biaya" : kind === "deleted" || kind === "cancellations" ? "Jumlah nota" : "Jumlah transaksi",
+      value: String(entries),
+    },
     { label: kind === "customers" ? "Total belanja" : "Total nilai", value: formatIDR(total) },
     { label: kind === "expenses" ? "Rata-rata" : "Dibayar / sisa", value: kind === "expenses" ? formatIDR(entries ? total / entries : 0) : `${formatIDR(paid)} / ${formatIDR(due)}` },
   ];
@@ -957,4 +1078,104 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
     });
   }
   return metrics;
+}
+
+// Insight audit (server-agregat, ikut periode & kanal):
+//  - cancellations: ringkas alasan batal + pelanggan yang no-show (calon wajib DP).
+//  - deleted: penghapusan per staf (deteksi pola mencurigakan).
+function AuditInsight({
+  kind,
+  from,
+  to,
+  source,
+}: {
+  kind: "cancellations" | "deleted";
+  from: string;
+  to: string;
+  source: string;
+}) {
+  const [data, setData] = useState<{ a: Record<string, unknown>[]; b: Record<string, unknown>[] } | null>(null);
+  useEffect(() => {
+    const params: Record<string, string> = {};
+    if (from) params.from = from;
+    if (to) params.to = to;
+    if (source && source !== "all") params.source = source;
+    const url = kind === "cancellations" ? "/reports/cancellation-insight" : "/reports/deleted-by-staff";
+    api
+      .get(url, { params })
+      .then((res) => {
+        const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+        setData(
+          kind === "cancellations"
+            ? { a: arr(res.data?.reasons), b: arr(res.data?.noshow_customers) }
+            : { a: arr(res.data?.items), b: [] },
+        );
+      })
+      .catch(() => setData({ a: [], b: [] }));
+  }, [kind, from, to, source]);
+
+  if (!data || (data.a.length === 0 && data.b.length === 0)) return null;
+  const card = "space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950";
+
+  if (kind === "deleted") {
+    const grand = data.a.reduce((s, r) => s + Number(r.count || 0), 0);
+    return (
+      <Section label="Dihapus per staf">
+        <Card className={card}>
+          {data.a.map((r) => (
+            <BarRow
+              key={String(r.deleted_by)}
+              label={String(r.deleted_by || "-")}
+              value={Number(r.count || 0)}
+              total={grand}
+              suffix={`${Number(r.count || 0)} nota · ${formatIDR(Number(r.total || 0))}${Number(r.paid || 0) > 0 ? ` · dibayar ${formatIDR(Number(r.paid))}` : ""}`}
+              color="bg-slate-500"
+            />
+          ))}
+        </Card>
+      </Section>
+    );
+  }
+
+  const grand = data.a.reduce((s, r) => s + Number(r.count || 0), 0);
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {data.a.length > 0 ? (
+        <Section label="Alasan pembatalan">
+          <Card className={card}>
+            {data.a.map((r) => (
+              <BarRow
+                key={String(r.reason)}
+                label={String(r.reason || "-")}
+                value={Number(r.count || 0)}
+                total={grand}
+                suffix={`${Number(r.count || 0)}× · ${formatIDR(Number(r.value || 0))}`}
+                color="bg-rose-500"
+              />
+            ))}
+          </Card>
+        </Section>
+      ) : null}
+      {data.b.length > 0 ? (
+        <Section label="Pelanggan no-show">
+          <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
+            {data.b.map((r) => {
+              const phone = String(r.phone || "");
+              return (
+                <div key={String(r.customer_id)} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{String(r.customer || "-")}</p>
+                    <p className="text-xs text-slate-500">
+                      {Number(r.count || 0)}× no-show · terakhir {formatDateTime(String(r.last || ""))}
+                    </p>
+                  </div>
+                  {phone ? <span className="shrink-0 text-xs text-slate-400">{phone}</span> : null}
+                </div>
+              );
+            })}
+          </Card>
+        </Section>
+      ) : null}
+    </div>
+  );
 }

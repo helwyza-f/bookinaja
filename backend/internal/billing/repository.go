@@ -836,7 +836,17 @@ func (r *Repository) revenueReportBaseSQL() string {
 				b.payment_method,
 				COALESCE(NULLIF(pmb.display_name, ''), b.payment_method) AS payment_method_label,
 				'booking'::text AS channel,
-				'—'::text AS kasir,
+				-- Kasir booking = staf yang membuat booking (event booking.created oleh
+				-- admin/staf); booking dari pelanggan sendiri = 'Online'.
+				COALESCE((
+					SELECT NULLIF(BTRIM(be.actor_name), '')
+					FROM booking_events be
+					WHERE be.booking_id = b.id AND be.event_type = 'booking.created'
+					  AND be.actor_type NOT IN ('customer', 'system', 'payment')
+					ORDER BY be.created_at ASC LIMIT 1
+				), 'Online') AS kasir,
+				COALESCE(c.phone, '') AS customer_phone,
+				1 AS item_count,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.balance_due, 0)::numeric AS sisa,
@@ -877,6 +887,8 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(NULLIF(pms.display_name, ''), so.payment_method) AS payment_method_label,
 				COALESCE(NULLIF(so.channel, ''), 'kasir') AS channel,
 				COALESCE(NULLIF(u.name, ''), 'Kasir') AS kasir,
+				COALESCE(c.phone, '') AS customer_phone,
+				COALESCE((SELECT SUM(soi.quantity) FROM sales_order_items soi WHERE soi.sales_order_id = so.id), 0)::int AS item_count,
 				COALESCE(so.grand_total, 0)::numeric AS total,
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
@@ -910,7 +922,7 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 	base := r.revenueReportBaseSQL()
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
 		DateColumn:     "tanggal",
-		SearchColumns:  []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method"},
+		SearchColumns:  []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method", "kasir"},
 		StatusColumns:  []string{"status", "status_bayar"},
 		MethodColumn:   "payment_method",
 		SourceColumn:   "tipe", // filter kanal: ?source=booking|pos
@@ -1049,7 +1061,12 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 		StatusColumns: []string{"status", "status_bayar"},
 		MethodColumn:  "payment_method",
 		SourceColumn:  "tipe",
+		// Ikut filter daftar transaksi (kasir/promo/diskon) agar grafik = daftar.
+		KasirColumn:   "kasir",
+		PromoColumn:   "promo_code",
+		PromoIDColumn: "promo_id",
 	}, tenantID)
+	whereSQL = appendDiscountFilter(whereSQL, q.Discount)
 	// Bucket hari mengikuti zona tenant (bukan UTC) agar transaksi larut malam
 	// tak lompat ke hari berikutnya di grafik.
 	args = append(args, reportTZ(q))
@@ -1163,6 +1180,9 @@ func (r *Repository) cancellationBaseSQL() string {
 					ELSE 'other'
 				END AS kind,
 				COALESCE(NULLIF(b.cancellation_reason, ''), NULLIF(b.needs_refund_reason, ''), '') AS reason,
+				b.customer_id::text AS customer_id,
+				COALESCE(c.phone, '') AS customer_phone,
+				COALESCE(NULLIF(b.cancelled_by, ''), '') AS cancelled_by,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.cancelled_at, b.no_show_at, b.last_status_changed_at, b.created_at) AS tanggal
@@ -1185,6 +1205,9 @@ func (r *Repository) cancellationBaseSQL() string {
 				COALESCE(res.name, '-') AS resource,
 				'cancelled'::text AS kind,
 				''::text AS reason,
+				so.customer_id::text AS customer_id,
+				COALESCE(c.phone, '') AS customer_phone,
+				''::text AS cancelled_by,
 				COALESCE(so.grand_total, 0)::numeric AS total,
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.updated_at, so.created_at) AS tanggal
@@ -1313,6 +1336,130 @@ func (r *Repository) DeletedTransactionsReport(ctx context.Context, tenantID uui
 	return res, nil
 }
 
+// TransactionFilterOptions — pilihan filter dinamis daftar transaksi pada periode:
+// nama kasir yang ada transaksinya & metode bayar yang benar-benar dipakai (bukan
+// daftar statis), agar filter selalu relevan per tenant.
+func (r *Repository) TransactionFilterOptions(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TransactionFilterOptionsRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	out := TransactionFilterOptionsRes{Kasir: []string{}, Methods: []map[string]any{}}
+	if err := r.db.SelectContext(ctx, &out.Kasir, base+` SELECT kasir FROM report`+whereSQL+`
+		GROUP BY kasir ORDER BY COUNT(*) DESC, kasir`, args...); err != nil {
+		return out, err
+	}
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			payment_method AS code,
+			MAX(payment_method_label) AS label,
+			COUNT(*) AS txn
+		FROM report`+appendWhere(whereSQL, "COALESCE(payment_method, '') <> ''")+`
+		GROUP BY payment_method ORDER BY txn DESC`, args...)
+	if err != nil {
+		return out, err
+	}
+	if out.Methods, err = scanReportRows(rows); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+// ReceivablesByCustomer — piutang (sisa > 0) dikelompokkan per pelanggan: jumlah
+// nota, total sisa, sisa nota yang sudah DP (paid > 0) & nota tertua. Posisi saat
+// ini (tanpa rentang periode), konsisten dengan AgingSummary.
+func (r *Repository) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UUID) (TenantSeriesRes, error) {
+	rows, err := r.db.QueryxContext(ctx, r.revenueReportBaseSQL()+` SELECT
+			COALESCE(customer_id, '') AS customer_id,
+			CASE WHEN customer_id IS NULL THEN 'Tanpa pelanggan' ELSE MAX(customer) END AS customer,
+			MAX(customer_phone) AS phone,
+			COUNT(*) AS count,
+			COALESCE(SUM(sisa), 0) AS amount,
+			COALESCE(SUM(sisa) FILTER (WHERE paid > 0), 0) AS dp_amount,
+			MIN(tanggal) AS oldest
+		FROM report WHERE sisa > 0
+		GROUP BY customer_id
+		ORDER BY amount DESC
+		LIMIT 200`, tenantID)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// CancellationInsight — ringkasan alasan batal/refund & pelanggan yang no-show
+// pada periode (bahan keputusan: wajib DP / daftar hitam).
+func (r *Repository) CancellationInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (CancellationInsightRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.cancellationBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal", SourceColumn: "tipe"}, tenantID)
+	out := CancellationInsightRes{Reasons: []map[string]any{}, NoShowCustomers: []map[string]any{}}
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			COALESCE(NULLIF(BTRIM(reason), ''), 'Tanpa alasan') AS reason,
+			COUNT(*) AS count,
+			COALESCE(SUM(total), 0) AS value
+		FROM report`+whereSQL+`
+		GROUP BY 1 ORDER BY count DESC, value DESC LIMIT 20`, args...)
+	if err != nil {
+		return out, err
+	}
+	if out.Reasons, err = scanReportRows(rows); err != nil {
+		return out, err
+	}
+	rows, err = r.db.QueryxContext(ctx, base+` SELECT
+			customer_id,
+			MAX(customer) AS customer,
+			MAX(customer_phone) AS phone,
+			COUNT(*) AS count,
+			COALESCE(SUM(total), 0) AS value,
+			MAX(tanggal) AS last
+		FROM report`+appendWhere(whereSQL, "kind = 'no_show' AND customer_id IS NOT NULL")+`
+		GROUP BY customer_id ORDER BY count DESC, last DESC LIMIT 50`, args...)
+	if err != nil {
+		return out, err
+	}
+	if out.NoShowCustomers, err = scanReportRows(rows); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+// DeletedByStaff — transaksi terhapus pada periode dikelompokkan per penghapus
+// (jumlah nota, nilai, & yang sudah dibayar) — deteksi pola mencurigakan.
+func (r *Repository) DeletedByStaff(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.deletedBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal", SourceColumn: "tipe"}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			deleted_by,
+			COUNT(*) AS count,
+			COALESCE(SUM(total), 0) AS total,
+			COALESCE(SUM(paid), 0) AS paid
+		FROM report`+whereSQL+`
+		GROUP BY deleted_by ORDER BY count DESC, total DESC`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// appendWhere menambah syarat ke WHERE laporan (whereSQL kosong atau " WHERE ...").
+func appendWhere(whereSQL, cond string) string {
+	if whereSQL == "" {
+		return " WHERE " + cond
+	}
+	return whereSQL + " AND " + cond
+}
+
 // AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &
 // total sisa per bucket 0–7 / 8–30 / >30 hari, dihitung dari selisih NOW dan
 // tanggal nota yang masih punya sisa (sisa > 0). Status batal sudah tereksklusi
@@ -1374,7 +1521,7 @@ func (r *Repository) ChannelBreakdown(ctx context.Context, tenantID uuid.UUID, q
 }
 
 // StaffBreakdown — omzet & jumlah transaksi per kasir (created_by_user_id → nama
-// user). Booking dikelompokkan sebagai '—' (tak punya kasir).
+// user). Booking: staf pembuat (event booking.created) atau "Online".
 func (r *Repository) StaffBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
