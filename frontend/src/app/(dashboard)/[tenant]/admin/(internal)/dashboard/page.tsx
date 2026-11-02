@@ -163,6 +163,7 @@ type ActionFeedRow = {
 };
 
 type RecentTxnRow = {
+  id: string;
   ref: string;
   customer: string;
   method: string;
@@ -282,6 +283,9 @@ export default function DashboardPage() {
   // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
   // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
   const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
+  // Transaksi/bon yang butuh perhatian (piutang / belum lunas) — paritas
+  // section "BUTUH PERHATIAN" home kasir mobile.
+  const [attentionTxns, setAttentionTxns] = useState<RecentTxnRow[]>([]);
   // Sembunyikan omzet (ikon mata) — paritas _HeroShell mobile. Disimpan di
   // localStorage (key sama 'home_omzet_hidden') agar konsisten antar kunjungan.
   const [omzetHidden, setOmzetHidden] = useState(false);
@@ -437,33 +441,50 @@ export default function DashboardPage() {
             ? actionFeedRes.value?.data?.items || []
             : [],
         );
-        setRecentTxns(
-          recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
-            ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
-                // "Lunas" = tak ada sisa tagihan (paritas home kasir mobile:
-                // outstanding<=0 & status bayar paid/settled). Filter di klien
-                // karena status bayar POS bisa 'paid' maupun 'settled'.
-                .filter((row) => {
-                  const sisa = Number(row.sisa ?? row.balance_due ?? 0);
-                  const bayar = String(
-                    row.status_bayar ?? row.payment_status ?? "",
-                  ).toLowerCase();
-                  return sisa <= 0 || bayar === "paid" || bayar === "settled";
-                })
-                .map((row) => ({
-                  ref: cleanLabel(row.ref || row.nomor),
-                  customer: cleanLabel(row.customer || row.pelanggan),
-                  method: cleanLabel(
-                    row.metode_label ?? row.payment_method_label ?? row.metode ?? row.payment_method,
-                  ),
-                  status: cleanLabel(row.status_bayar ?? row.payment_status),
-                  total: Number(row.total || 0),
-                  outstanding: Number(row.sisa ?? row.balance_due ?? 0),
-                  tanggal: humanClock(row.tanggal ?? row.created_at),
-                }))
-                .slice(0, 8)
-            : [],
-        );
+        {
+          const rawTxns: Record<string, unknown>[] =
+            recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
+              ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+              : [];
+          const mapTxn = (row: Record<string, unknown>): RecentTxnRow => ({
+            id: cleanLabel(row.id ?? row.order_id ?? row.sales_order_id),
+            ref: cleanLabel(row.ref || row.nomor),
+            customer: cleanLabel(row.customer || row.pelanggan),
+            method: cleanLabel(
+              row.metode_label ?? row.payment_method_label ?? row.metode ?? row.payment_method,
+            ),
+            status: cleanLabel(row.status_bayar ?? row.payment_status),
+            total: Number(row.total || 0),
+            outstanding: Number(row.sisa ?? row.balance_due ?? 0),
+            tanggal: humanClock(row.tanggal ?? row.created_at),
+          });
+          const sisaOf = (row: Record<string, unknown>) => Number(row.sisa ?? row.balance_due ?? 0);
+          const bayarOf = (row: Record<string, unknown>) =>
+            String(row.status_bayar ?? row.payment_status ?? "").toLowerCase();
+          const isCancelled = (row: Record<string, unknown>) => {
+            const s = `${String(row.status ?? "")} ${bayarOf(row)}`.toLowerCase();
+            return s.includes("cancel") || s.includes("void") || s.includes("batal");
+          };
+          // Lunas = tak ada sisa (paritas home kasir mobile: outstanding<=0 &
+          // status paid/settled). Status POS bisa 'paid' maupun 'settled'.
+          setRecentTxns(
+            rawTxns
+              .filter((row) => sisaOf(row) <= 0 || bayarOf(row) === "paid" || bayarOf(row) === "settled")
+              .map(mapTxn)
+              .slice(0, 8),
+          );
+          // Butuh perhatian = piutang (sisa>0) atau belum lunas, non-batal.
+          setAttentionTxns(
+            rawTxns
+              .filter((row) => {
+                if (isCancelled(row)) return false;
+                const bayar = bayarOf(row);
+                return sisaOf(row) > 0 || (bayar !== "" && bayar !== "paid" && bayar !== "settled");
+              })
+              .map(mapTxn)
+              .slice(0, 4),
+          );
+        }
         if (
           revenueSummaryRes.status === "fulfilled" &&
           revenueSummaryRes.value?.data?.revenue
@@ -1288,10 +1309,68 @@ export default function DashboardPage() {
           {(bookingEnabled && canReadBookings) || canManagePos ? (
             <DashboardPanel
               eyebrow="Prioritas"
-              title="Perlu ditindak"
+              title={appMode === "pos_only" ? "Butuh perhatian" : "Perlu ditindak"}
               description="Yang sebaiknya dituntaskan lebih dulu."
             >
-              {actionQueue.length ? (
+              {appMode === "pos_only" && canManagePos ? (
+                attentionTxns.length ? (
+                  <div className="space-y-2">
+                    {attentionTxns.map((txn) => {
+                      const title = txn.customer || txn.ref || "Transaksi";
+                      const meta = [
+                        txn.ref && txn.ref !== title ? txn.ref : "",
+                        txn.method,
+                        humanTxnStatus(txn.status),
+                        txn.tanggal,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const row = (
+                        <div className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/12 dark:text-amber-300">
+                            <AlertCircle className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                              {title}
+                            </div>
+                            {meta ? (
+                              <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                {meta}
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(txn.total)}
+                            </div>
+                            {txn.outstanding > 0 ? (
+                              <div className="mt-0.5 text-[11px] font-semibold text-rose-500">
+                                Sisa Rp {formatIDR(txn.outstanding)}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                      return (
+                        <Link
+                          key={txn.id || txn.ref || title}
+                          href="/admin/pos"
+                          prefetch={false}
+                          className="block"
+                        >
+                          {row}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    Tidak ada item yang perlu perhatian khusus.
+                  </div>
+                )
+              ) : actionQueue.length ? (
                 <div className="space-y-2.5">
                   {actionQueue.map((item) => (
                     <ActionQueueItem key={item.label} item={item} />
