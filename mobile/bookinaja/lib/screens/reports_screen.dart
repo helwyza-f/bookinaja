@@ -8,6 +8,7 @@ import '../models/permissions.dart';
 import '../models/report.dart';
 import '../models/inventory.dart';
 import '../repositories/reports_repository.dart';
+import '../repositories/cash_repository.dart';
 import '../repositories/inventory_repository.dart';
 import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
@@ -787,20 +788,11 @@ class _DetailState extends State<_Detail> {
           ),
         ]);
       case ReportKind.kas:
-        await c.ensureSales();
-        final sd = c.sales.data;
-        return doc([
-          ReportTable(
-            title: 'Penerimaan (Kas)',
-            columns: const [ReportColumn('Metode'), ReportColumn('Jumlah', numeric: true, money: true)],
-            rows: [for (final m in (sd?.methods ?? const [])) [m.label, m.amount]],
-          ),
-          ReportTable(
-            title: 'Produk Terjual',
-            columns: const [ReportColumn('Produk'), ReportColumn('Qty', numeric: true)],
-            rows: [for (final p in (sd?.products ?? const [])) [p.name, p.qty]],
-          ),
-        ]);
+        // Sama dgn export di layar Rekap Kas & web: sesi kas bulan berjalan.
+        final month = DateTime(c.range.to.year, c.range.to.month, 1);
+        final sessions = await context.read<CashRepository>().sessions(
+            month: '${month.year}-${month.month.toString().padLeft(2, '0')}');
+        return cashSessionsDoc(businessName: biz, month: month, rows: sessions);
       case ReportKind.pembatalan:
         await c.ensureCancellations();
         final cd = c.cancellations.data;

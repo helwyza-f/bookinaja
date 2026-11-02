@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
+import '../state/auth_controller.dart';
+import '../utils/report_section_export.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
@@ -155,6 +157,26 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
         elevation: 0,
         centerTitle: false,
         title: const Text('Rekap Kas & Shift', style: BKText.title),
+        actions: [
+          // Pilih format → dokumen sama dgn export Rekap Kas web.
+          PopupMenuButton<String>(
+            tooltip: 'Export Rekap Kas (PDF/Excel)',
+            enabled: _rows.isNotEmpty,
+            icon: const Icon(Icons.ios_share_rounded, color: BK.ink2, size: 20),
+            onSelected: (fmt) {
+              final doc = cashSessionsDoc(
+                businessName: context.read<AuthController>().workspace?.name ?? '',
+                month: _month,
+                rows: _rows,
+              );
+              fmt == 'pdf' ? exportSectionPdf(context, doc) : exportSectionXlsx(context, doc);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'pdf', child: Text('PDF')),
+              PopupMenuItem(value: 'xlsx', child: Text('Excel (.xlsx)')),
+            ],
+          ),
+        ],
         bottom: _MonthBar(
           label: '${_kMon[_month.month]} ${_month.year}',
           onPrev: () => _shiftMonth(-1),

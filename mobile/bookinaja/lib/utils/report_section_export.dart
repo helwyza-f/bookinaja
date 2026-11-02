@@ -10,6 +10,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/cash.dart';
+
 import '../theme.dart' show rupiah;
 import '../ui/toast.dart';
 
@@ -408,4 +410,60 @@ String _cellXml(String ref, Object? value, ReportColumn col) {
     if (n != null) return '<c r="$ref"><v>$n</v></c>';
   }
   return '<c r="$ref" t="inlineStr"><is><t xml:space="preserve">${_xml('$value')}</t></is></c>';
+}
+
+// ============================== REKAP KAS ==============================
+
+/// Dokumen export Rekap Kas & Shift satu bulan — sama persis dgn web
+/// (cash-sessions/page.tsx cashSessionsDoc): satu baris per sesi.
+ReportExportDoc cashSessionsDoc({
+  required String businessName,
+  required DateTime month,
+  required List<CashSessionRow> rows,
+}) {
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  final now = DateTime.now();
+  var last = DateTime(month.year, month.month + 1, 0);
+  if (last.isAfter(now)) last = DateTime(now.year, now.month, now.day);
+  final period = last.day == 1
+      ? '1 ${mon[month.month - 1]} ${month.year}'
+      : '1–${last.day} ${mon[month.month - 1]} ${month.year}';
+  String d(DateTime? x) {
+    if (x == null) return '';
+    final l = x.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+  }
+
+  return ReportExportDoc(
+    businessName: businessName,
+    sectionLabel: 'Rekap Kas & Shift',
+    periodLabel: period,
+    tables: [
+      ReportTable(
+        title: 'Sesi Kas',
+        columns: const [
+          ReportColumn('Dibuka'), ReportColumn('Ditutup'), ReportColumn('Kasir'), ReportColumn('Status'),
+          ReportColumn('Transaksi', numeric: true),
+          ReportColumn('Modal awal', numeric: true, money: true),
+          ReportColumn('Penjualan tunai', numeric: true, money: true),
+          ReportColumn('Kas masuk', numeric: true, money: true),
+          ReportColumn('Kas keluar', numeric: true, money: true),
+          ReportColumn('Kas seharusnya', numeric: true, money: true),
+          ReportColumn('Kas dihitung', numeric: true, money: true),
+          ReportColumn('Selisih', numeric: true, money: true),
+        ],
+        rows: [
+          for (final r in rows)
+            [
+              d(r.openedAt), d(r.closedAt),
+              r.openedByName.isNotEmpty ? r.openedByName : r.closedByName,
+              r.isOpen ? 'Berjalan' : 'Ditutup',
+              r.txnCount, r.openingFloat, r.sales, r.cashIn, r.cashOut, r.amount,
+              r.counted, r.variance,
+            ],
+        ],
+      ),
+    ],
+  );
 }

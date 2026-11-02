@@ -7,6 +7,8 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -124,10 +126,15 @@ export default function CashSessionsPage() {
         Laporan
       </Link>
       <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-white">Rekap Kas &amp; Shift</h1>
-        <p className="mt-1 text-xs leading-5 text-white/70">
-          Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-white">Rekap Kas &amp; Shift</h1>
+            <p className="mt-1 text-xs leading-5 text-white/70">
+              Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
+            </p>
+          </div>
+          <ReportExportButtons tone="dark" disabled={rows.length === 0} buildDoc={() => cashSessionsDoc(month, rows)} />
+        </div>
       </div>
 
       {/* Bar bulan */}
@@ -241,4 +248,35 @@ export default function CashSessionsPage() {
       )}
     </div>
   );
+}
+
+// Dokumen export Rekap Kas — sama persis dgn mobile (cashSessionsDoc di
+// report_section_export.dart): satu baris per sesi pada bulan terpilih.
+function cashSessionsDoc(month: Date, rows: SessionRow[]): ReportDoc {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const now = new Date();
+  let last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  if (last > now) last = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const money = { numeric: true, money: true };
+  return {
+    sectionLabel: "Rekap Kas & Shift",
+    periodLabel: reportPeriodLabel(iso(month), iso(last)),
+    tables: [
+      {
+        title: "Sesi Kas",
+        columns: [
+          { label: "Dibuka" }, { label: "Ditutup" }, { label: "Kasir" }, { label: "Status" },
+          { label: "Transaksi", numeric: true },
+          { label: "Modal awal", ...money }, { label: "Penjualan tunai", ...money },
+          { label: "Kas masuk", ...money }, { label: "Kas keluar", ...money },
+          { label: "Kas seharusnya", ...money }, { label: "Kas dihitung", ...money }, { label: "Selisih", ...money },
+        ],
+        rows: rows.map((r) => [
+          reportDateCell(r.opened_at), reportDateCell(r.closed_at), kasirOf(r), isOpen(r) ? "Berjalan" : "Ditutup",
+          r.txn_count, r.opening_float, r.sales, r.cash_in, r.cash_out, amountOf(r),
+          r.counted_amount ?? null, r.variance ?? null,
+        ]),
+      },
+    ],
+  };
 }
