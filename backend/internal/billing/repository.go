@@ -773,8 +773,9 @@ func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...an
 		where = append(where, fmt.Sprintf("EXTRACT(HOUR FROM (%s AT TIME ZONE $%d))::int = $%d::int", opts.HourColumn, len(args)-1, len(args)))
 	}
 	// Kunci promo yang stabil: promo_id (tak berubah walau nama/kode promo diedit).
+	// Kolom promo_id di CTE sudah di-cast ke text → bandingkan sebagai text.
 	if q.PromoID != "" && opts.PromoIDColumn != "" {
-		appendReportFilter(&where, &args, opts.PromoIDColumn+" = $%d::uuid", strings.TrimSpace(q.PromoID))
+		appendReportFilter(&where, &args, opts.PromoIDColumn+" = $%d", strings.TrimSpace(q.PromoID))
 	} else if q.Promo != "" && opts.PromoColumn != "" {
 		// Fallback legacy: filter kode (snapshot di order) bila id tak dikirim.
 		appendReportFilter(&where, &args, "LOWER(COALESCE("+opts.PromoColumn+",'')) = LOWER($%d)", strings.TrimSpace(q.Promo))

@@ -146,10 +146,14 @@ pw.Widget _pdfTable(ReportTable t, PdfColor headBg, PdfColor line, PdfColor ink,
         decoration: pw.BoxDecoration(color: headBg),
         children: [for (final c in cols) cell(null, c, head: true)],
       ),
-      for (final row in t.rows)
+      for (var ri = 0; ri < t.rows.length; ri++)
         pw.TableRow(
+          // Zebra-striping tipis supaya baris mudah ditelusuri mata.
+          decoration: ri.isOdd
+              ? const pw.BoxDecoration(color: PdfColor.fromInt(0xFFFAFBFD))
+              : null,
           children: [
-            for (var i = 0; i < cols.length; i++) cell(i < row.length ? row[i] : null, cols[i]),
+            for (var i = 0; i < cols.length; i++) cell(i < t.rows[ri].length ? t.rows[ri][i] : null, cols[i]),
           ],
         ),
     ],
@@ -160,7 +164,8 @@ String _fmtCell(Object? v, ReportColumn col) {
   if (v == null) return '';
   if (col.money) {
     final n = v is num ? v.round() : int.tryParse('$v') ?? 0;
-    return 'Rp${rupiah(n)}';
+    // Nilai negatif (mis. baris potongan di Rincian Omzet) → tampil "− Rp".
+    return n < 0 ? '− Rp${rupiah(-n)}' : 'Rp${rupiah(n)}';
   }
   return '$v';
 }

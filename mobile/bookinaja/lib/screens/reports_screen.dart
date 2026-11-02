@@ -101,11 +101,12 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus, stok }
+enum ReportKind { sales, promo, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus, stok }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
     ReportKind.sales => 'Laporan Penjualan',
+    ReportKind.promo => 'Promo & Voucher',
     ReportKind.terlaris => 'Terlaris',
     ReportKind.kas => 'Rekap Kas & Shift',
     ReportKind.transaksi => 'Transaksi',
@@ -120,6 +121,7 @@ extension _KindMeta on ReportKind {
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, metode, tren & terlaris',
+    ReportKind.promo => 'Potongan, pemakaian & promo teratas',
     ReportKind.terlaris => 'Produk & layanan paling laku',
     ReportKind.kas => 'Riwayat tutup buku per sesi & selisih',
     ReportKind.transaksi => 'Semua nota & status bayar',
@@ -134,6 +136,7 @@ extension _KindMeta on ReportKind {
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
+    ReportKind.promo => Icons.sell_rounded,
     ReportKind.terlaris => Icons.local_fire_department_rounded,
     ReportKind.kas => Icons.point_of_sale_rounded,
     ReportKind.transaksi => Icons.receipt_long_rounded,
@@ -179,6 +182,7 @@ class _Home extends StatelessWidget {
     final kinds = <ReportKind>[
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
+      ReportKind.promo,
       if (auth.hasPosActivity || cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
@@ -435,6 +439,8 @@ class _DetailState extends State<_Detail> {
     switch (kind) {
       case ReportKind.sales:
         return [_SalesSection(sales: c.sales, auth: auth, bundle: b)];
+      case ReportKind.promo:
+        return [_PromoReportSection(bundle: b)];
       case ReportKind.terlaris:
         return [_TerlarisSection(controller: c, auth: auth)];
       case ReportKind.transaksi:
@@ -592,39 +598,109 @@ class _DetailState extends State<_Detail> {
       case ReportKind.sales:
       case ReportKind.terlaris:
         await c.ensureSales();
+        if (auth.bookingEnabled) await c.ensureResourceMix();
         final sd = c.sales.data;
+        final hybrid = b.bookingRevenue > 0 || b.posRevenue > 0;
+        // Produk terlaris (POS) & layanan terbooking, urut jumlah terbanyak.
+        final produk = List<ProductLine>.from(sd?.products ?? const [])
+          ..sort((x, y) => x.qty != y.qty ? y.qty.compareTo(x.qty) : y.revenue.compareTo(x.revenue));
+        final layanan = List<ProductLine>.from(c.resourceMix.data ?? const [])
+          ..sort((x, y) => x.qty != y.qty ? y.qty.compareTo(x.qty) : y.revenue.compareTo(x.revenue));
+        // Pemakaian promo per kode (potongan & jumlah transaksi) — best-effort.
+        List<PromoUsageRow> promo = const [];
+        if (b.promoOrders > 0) {
+          try {
+            promo = await repo.promoUsage(from: c.range.from, to: c.range.to);
+          } catch (_) {}
+        }
         return doc([
+          // Ringkasan: nilai pra-format (campur Rp & jumlah) → kolom teks kanan.
           ReportTable(
             title: 'Ringkasan',
-            columns: const [ReportColumn('Metrik'), ReportColumn('Nilai', numeric: true, money: true)],
+            columns: const [ReportColumn('Metrik'), ReportColumn('Nilai', numeric: true)],
             rows: [
-              ['Omzet', b.omzet],
-              ['Diterima', b.diterima],
-              ['Piutang', b.piutang],
-              ['Biaya', b.biaya],
-              ['Laba kotor', b.laba],
-              ['Omzet Booking', b.bookingRevenue],
-              ['Omzet Kasir', b.posRevenue],
+              ['Omzet bersih', 'Rp ${rupiah(b.omzet)}'],
+              ['Diterima', 'Rp ${rupiah(b.diterima)}'],
+              ['Jumlah transaksi', '${b.transaksi}'],
+              if (b.aov != null) ['Rata-rata per nota', 'Rp ${rupiah(b.aov!)}'],
+              if (hybrid) ['Omzet Booking', 'Rp ${rupiah(b.bookingRevenue)}'],
+              if (hybrid) ['Omzet Kasir', 'Rp ${rupiah(b.posRevenue)}'],
             ],
           ),
-          if (sd != null)
+          // Rincian omzet: penjualan kotor → potongan (negatif) → omzet bersih.
+          if (b.hasReconciliation)
+            ReportTable(
+              title: 'Rincian Omzet',
+              columns: const [ReportColumn('Pos'), ReportColumn('Nilai', numeric: true, money: true)],
+              rows: [
+                ['Penjualan kotor (sebelum diskon)', b.grossTotal],
+                if (b.promoDiscount > 0) ['Diskon promo', -b.promoDiscount],
+                if (b.rewardDiscount > 0) ['Diskon reward membership', -b.rewardDiscount],
+                if (b.pointsDiscount > 0) ['Tukar poin loyalti', -b.pointsDiscount],
+                if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
+                if (b.ruleAdjust != 0)
+                  [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
+                ['Omzet bersih', b.omzet],
+              ],
+            ),
+          if (promo.isNotEmpty)
+            ReportTable(
+              title: 'Pemakaian Promo',
+              columns: const [
+                ReportColumn('Kode'), ReportColumn('Nama'),
+                ReportColumn('Transaksi', numeric: true), ReportColumn('Potongan', numeric: true, money: true),
+              ],
+              rows: [for (final p in promo) [p.code, p.name, p.orders, p.discountTotal]],
+            ),
+          if (sd != null && sd.methods.isNotEmpty)
             ReportTable(
               title: 'Penerimaan per Metode',
               columns: const [ReportColumn('Metode'), ReportColumn('Transaksi', numeric: true), ReportColumn('Jumlah', numeric: true, money: true)],
               rows: [for (final m in sd.methods) [m.label, m.count, m.amount]],
             ),
-          if (sd != null)
+          if (produk.isNotEmpty)
             ReportTable(
-              title: 'Produk Terjual',
-              columns: const [ReportColumn('Produk'), ReportColumn('Qty', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
-              rows: [for (final p in sd.products) [p.name, p.qty, p.revenue]],
+              title: 'Produk Terlaris (omzet sebelum diskon)',
+              columns: const [ReportColumn('Produk'), ReportColumn('Kategori'), ReportColumn('Qty', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
+              rows: [for (final p in produk) [p.name, p.category, p.qty, p.revenue]],
             ),
-          if (sd != null)
+          if (layanan.isNotEmpty)
             ReportTable(
-              title: 'Harian',
+              title: 'Layanan Terbooking',
+              columns: const [ReportColumn('Layanan'), ReportColumn('Booking', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
+              rows: [for (final p in layanan) [p.name, p.qty, p.revenue]],
+            ),
+          if (sd != null && sd.series.length > 1)
+            ReportTable(
+              title: 'Tren Harian',
               columns: const [ReportColumn('Tanggal'), ReportColumn('Omzet', numeric: true, money: true), ReportColumn('Diterima', numeric: true, money: true), ReportColumn('Transaksi', numeric: true)],
               rows: [for (final t in sd.series) [d(t.day).substring(0, 10), t.revenue, t.received, t.txn]],
             ),
+        ]);
+      case ReportKind.promo:
+        List<PromoUsageRow> pu = const [];
+        try {
+          pu = await repo.promoUsage(from: c.range.from, to: c.range.to);
+        } catch (_) {}
+        return doc([
+          ReportTable(
+            title: 'Ringkasan Promo',
+            columns: const [ReportColumn('Metrik'), ReportColumn('Nilai', numeric: true)],
+            rows: [
+              ['Total potongan promo', 'Rp ${rupiah(b.promoDiscount)}'],
+              ['Transaksi berpromo', '${b.promoOrders}'],
+              ['Jumlah promo terpakai', '${pu.length}'],
+            ],
+          ),
+          ReportTable(
+            title: 'Pemakaian Promo per Kode',
+            columns: const [
+              ReportColumn('Kode'), ReportColumn('Nama'),
+              ReportColumn('Transaksi', numeric: true), ReportColumn('Potongan', numeric: true, money: true),
+              ReportColumn('Omzet bersih', numeric: true, money: true),
+            ],
+            rows: [for (final p in pu) [p.code, p.name, p.orders, p.discountTotal, p.netTotal]],
+          ),
         ]);
       case ReportKind.transaksi:
       case ReportKind.piutang:
@@ -871,6 +947,10 @@ class _DetailHero extends StatelessWidget {
         return _hero('Omzet', 'Rp ${rupiah(b.omzet)}',
             'Diterima Rp ${rupiah(b.diterima)} · ${b.transaksi} transaksi',
             ReportBundle.deltaPct(b.omzet, prev?.omzet ?? 0));
+      case ReportKind.promo:
+        return _hero('Potongan promo', 'Rp ${rupiah(b.promoDiscount)}',
+            '${b.promoOrders} transaksi berpromo periode ini',
+            ReportBundle.deltaPct(b.promoDiscount, prev?.promoDiscount ?? 0));
       case ReportKind.terlaris:
         final items = sales.data?.totalItems;
         return _hero('Item terjual', items == null ? '—' : '$items item',
@@ -1156,6 +1236,8 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         const SizedBox(height: 14),
       ],
       _sectionLabel(tab == 0 ? 'PRODUK TERLARIS' : 'LAYANAN TERLARIS'),
+      const SizedBox(height: 4),
+      Text('Jumlah terjual & omzet (sebelum diskon)', style: BKText.hintN),
       const SizedBox(height: 8),
       if (tab == 0) _produk() else _layanan(),
     ]);
@@ -1253,7 +1335,8 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
               ]),
             ),
             const SizedBox(height: 2),
-            Text('Rp ${rupiah(p.revenue)}', style: BKText.smallN),
+            Text('Rp ${rupiah(p.revenue)}',
+                style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600)),
           ]),
         ]),
       );
@@ -1778,6 +1861,149 @@ class _PromoUsageListScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Isi laporan "Promo & Voucher": daftar pemakaian promo per kode pada periode
+/// (dari `/reports/promo-usage`) + bar proporsi potongan. Hero menampilkan total
+/// potongan & transaksi berpromo. Ketuk baris → transaksi promo itu (kunci id).
+class _PromoReportSection extends StatefulWidget {
+  final ReportBundle bundle;
+  const _PromoReportSection({required this.bundle});
+  @override
+  State<_PromoReportSection> createState() => _PromoReportSectionState();
+}
+
+class _PromoReportSectionState extends State<_PromoReportSection> {
+  Future<List<PromoUsageRow>>? _future;
+  Future<List<TxnRow>>? _txnFuture;
+  String? _key;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.watch<ReportsController>().range;
+    if (_key != r.key) {
+      _key = r.key;
+      final repo = context.read<ReportsRepository>();
+      _future = repo.promoUsage(from: r.from, to: r.to);
+      _txnFuture = repo.drillTransactions(from: r.from, to: r.to, discount: 'promo');
+    }
+    return FutureBuilder<List<PromoUsageRow>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const _CardLoading(lines: 4);
+        if (snap.hasError) return _sectionError('${snap.error}');
+        final rows = snap.data ?? const <PromoUsageRow>[];
+        if (rows.isEmpty) {
+          return _empty('Belum ada pemakaian promo pada periode ini.');
+        }
+        final maxD = rows.fold<int>(0, (m, e) => e.discountTotal > m ? e.discountTotal : m);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _sectionLabel('PEMAKAIAN PROMO', count: rows.length),
+          const SizedBox(height: 4),
+          Text('Ketuk promo untuk lihat transaksinya', style: BKText.hintN),
+          const SizedBox(height: 8),
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(children: [
+              for (int i = 0; i < rows.length; i++) ...[
+                _row(context, rows[i], maxD, r),
+                if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 20),
+          _txnList(context, r),
+        ]);
+      },
+    );
+  }
+
+  /// Daftar transaksi yang memakai promo (inline, cap 15 → layar penuh).
+  Widget _txnList(BuildContext context, dynamic r) {
+    return FutureBuilder<List<TxnRow>>(
+      future: _txnFuture,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const _CardLoading(lines: 3);
+        final rows = snap.data ?? const <TxnRow>[];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        const maxInline = 15;
+        final shown = rows.take(maxInline).toList();
+        final more = rows.length > shown.length;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _sectionLabel('TRANSAKSI BERPROMO', count: rows.length),
+          const SizedBox(height: 8),
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Column(children: [
+              for (int i = 0; i < shown.length; i++) ...[
+                _TxnRowTile(shown[i]),
+                if (i < shown.length - 1) const Divider(height: 1, color: BK.line),
+              ],
+            ]),
+          ),
+          if (more)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => _TxnDrillScreen(
+                    title: 'Transaksi berpromo',
+                    fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, discount: 'promo'),
+                  ),
+                )),
+                icon: const Icon(Icons.receipt_long_rounded, size: 16),
+                label: Text('Lihat semua ${rows.length} transaksi'),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, PromoUsageRow p, int maxD, dynamic r) {
+    final frac = maxD > 0 ? (p.discountTotal / maxD).clamp(0.0, 1.0) : 0.0;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.r8),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => _TxnDrillScreen(
+          title: 'Promo ${p.name}',
+          fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, promoId: p.id, promo: p.code),
+        ),
+      )),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w700)),
+                Text('Kode ${p.code} · ${p.orders} transaksi', style: BKText.hintN),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('− Rp ${rupiah(p.discountTotal)}',
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.live)),
+              const SizedBox(height: 2),
+              Text('omzet Rp ${rupiah(p.netTotal)}', style: BKText.smallN),
+            ]),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(BK.r4),
+            child: LinearProgressIndicator(
+              value: frac,
+              minHeight: 5,
+              backgroundColor: BK.card2,
+              valueColor: const AlwaysStoppedAnimation<Color>(BK.live),
+            ),
+          ),
+        ]),
       ),
     );
   }
