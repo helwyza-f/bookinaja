@@ -4,73 +4,101 @@ import 'package:provider/provider.dart';
 
 import '../state/cash_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 
 /// Modal PIN laci kas dengan keypad angka sendiri (bukan keyboard device).
-/// Dua fungsi pakai:
+/// Tanpa tombol OK: begitu digit penuh (4 atau 6) langsung diproses — kasir
+/// cepat, orang lain sulit mengintip. Batal = ikon kecil di kiri tombol 0.
 ///  - [promptCashPin] : verifikasi PIN tersimpan → true bila benar, null bila batal.
-///  - [inputCashPin]  : ketik PIN baru (+ konfirmasi) → string PIN, null bila batal.
+///  - [inputCashPin]  : pilih panjang (4/6) + ketik + konfirmasi → PIN, null batal.
+///
+/// Tampilan: HP potrait = full-screen; tablet = dialog center.
 
-const int _minPin = 4;
-const int _maxPin = 6;
+Future<T?> _showPin<T>(BuildContext context, Widget child) {
+  final tablet = context.isTabletDevice;
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: BK.scrimStrong,
+    builder: (_) => Dialog(
+      backgroundColor: BK.card,
+      insetPadding: tablet ? const EdgeInsets.all(40) : EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tablet ? BK.rLg : 0)),
+      child: tablet
+          ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: child)
+          : SizedBox.expand(child: child),
+    ),
+  );
+}
 
 /// Minta PIN yang COCOK dgn setelan tersimpan (verifikasi di perangkat).
-/// Return true bila benar; null bila dibatalkan.
 Future<bool?> promptCashPin(
   BuildContext context, {
   String title = 'Masukkan PIN',
   String subtitle = 'Masukkan PIN laci kas untuk melanjutkan.',
 }) {
   final ctrl = context.read<CashController>();
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _PinSheet(
+  return _showPin<bool>(
+    context,
+    _PinView(
       title: title,
       subtitle: subtitle,
-      onSubmit: (pin) => ctrl.verifyPin(pin), // true = cocok → tutup dgn true
+      length: ctrl.settings.pinLength,
+      verify: ctrl.verifyPin,
     ),
   );
 }
 
-/// Ketik PIN baru + konfirmasi. Return PIN (string) bila cocok & selesai; null batal.
+/// Pilih panjang PIN (4/6), ketik + konfirmasi. Return PIN bila cocok; null batal.
 Future<String?> inputCashPin(
   BuildContext context, {
   String title = 'Buat PIN',
-  String subtitle = 'Pakai 4–6 angka. PIN ini mengunci buka laci & setelan.',
+  String subtitle = 'PIN ini mengunci buka laci & setelan.',
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _PinSheet(title: title, subtitle: subtitle, setMode: true),
+  return _showPin<String>(
+    context,
+    _PinView(title: title, subtitle: subtitle, setMode: true),
   );
 }
 
-class _PinSheet extends StatefulWidget {
-  const _PinSheet({
+enum _Phase { choose, enter, confirm }
+
+class _PinView extends StatefulWidget {
+  const _PinView({
     required this.title,
     required this.subtitle,
-    this.onSubmit,
+    this.length = 6,
+    this.verify,
     this.setMode = false,
   });
 
   final String title;
   final String subtitle;
-  final bool Function(String pin)? onSubmit; // mode verifikasi
-  final bool setMode; // mode buat PIN (ketik + konfirmasi)
+  final int length; // mode verifikasi: panjang PIN tersimpan
+  final bool Function(String pin)? verify; // mode verifikasi
+  final bool setMode; // mode buat PIN (pilih panjang + ketik + konfirmasi)
 
   @override
-  State<_PinSheet> createState() => _PinSheetState();
+  State<_PinView> createState() => _PinViewState();
 }
 
-class _PinSheetState extends State<_PinSheet> with SingleTickerProviderStateMixin {
+class _PinViewState extends State<_PinView> with SingleTickerProviderStateMixin {
+  late _Phase _phase = widget.setMode ? _Phase.choose : _Phase.enter;
+  int _length = 6; // dipilih di mode set; di-set dari widget.length untuk verifikasi
   String _pin = '';
-  String _firstEntry = ''; // setMode: PIN langkah pertama
-  bool _confirming = false; // setMode: sedang konfirmasi
+  String _firstEntry = '';
   bool _error = false;
+  bool _busy = false; // jeda singkat agar titik terakhir terlihat terisi
   late final AnimationController _shake =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.setMode) _length = widget.length;
+  }
 
   @override
   void dispose() {
@@ -79,156 +107,164 @@ class _PinSheetState extends State<_PinSheet> with SingleTickerProviderStateMixi
   }
 
   String get _effSubtitle {
-    if (!widget.setMode) return widget.subtitle;
-    return _confirming ? 'Ulangi PIN untuk konfirmasi.' : widget.subtitle;
+    if (_phase == _Phase.confirm) return 'Ulangi PIN untuk konfirmasi.';
+    if (_phase == _Phase.choose) return 'Pilih panjang PIN yang dipakai kasir.';
+    return widget.subtitle;
   }
 
   void _press(String d) {
-    if (_pin.length >= _maxPin) return;
+    if (_busy || _pin.length >= _length) return;
     HapticFeedback.selectionClick();
     setState(() {
       _pin += d;
       _error = false;
     });
+    if (_pin.length == _length) _submit();
   }
 
   void _backspace() {
-    if (_pin.isEmpty) return;
+    if (_busy || _pin.isEmpty) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }
 
-  void _wrong() {
+  void _wrong(String? msg) {
     HapticFeedback.heavyImpact();
     setState(() {
       _error = true;
       _pin = '';
+      _busy = false;
     });
     _shake.forward(from: 0);
   }
 
-  void _submit() {
-    if (_pin.length < _minPin) return;
-    if (widget.setMode) {
-      if (!_confirming) {
-        setState(() {
-          _firstEntry = _pin;
-          _pin = '';
-          _confirming = true;
-          _error = false;
-        });
-        return;
-      }
-      if (_pin == _firstEntry) {
-        Navigator.of(context).pop(_pin);
+  Future<void> _submit() async {
+    // Jeda singkat: titik ke-terakhir sempat terlihat terisi sebelum transisi.
+    setState(() => _busy = true);
+    await Future.delayed(const Duration(milliseconds: 140));
+    if (!mounted) return;
+
+    if (!widget.setMode) {
+      if (widget.verify!(_pin)) {
+        Navigator.of(context).pop(true);
       } else {
-        // konfirmasi tak cocok → ulang dari awal
-        setState(() {
-          _firstEntry = '';
-          _confirming = false;
-        });
-        _wrong();
+        _wrong('PIN salah');
       }
       return;
     }
-    // Mode verifikasi
-    if (widget.onSubmit!(_pin)) {
-      Navigator.of(context).pop(true);
+    // Mode set
+    if (_phase == _Phase.enter) {
+      setState(() {
+        _firstEntry = _pin;
+        _pin = '';
+        _phase = _Phase.confirm;
+        _busy = false;
+        _error = false;
+      });
+      return;
+    }
+    if (_pin == _firstEntry) {
+      Navigator.of(context).pop(_pin);
     } else {
-      _wrong();
+      setState(() {
+        _firstEntry = '';
+        _phase = _Phase.enter;
+      });
+      _wrong('tak cocok');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final canSubmit = _pin.length >= _minPin;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-        child: SafeArea(
-          top: false,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Spacer(flex: 2),
+          Icon(Icons.lock_outline_rounded, size: 30, color: BK.accent),
+          const SizedBox(height: 12),
+          Text(_phase == _Phase.choose ? 'Panjang PIN' : widget.title,
+              style: BKText.title, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text(_effSubtitle, style: BKText.bodySmN, textAlign: TextAlign.center),
+          const SizedBox(height: 22),
+          if (_phase == _Phase.choose)
+            _chooser()
+          else ...[
+            _dots(),
+            SizedBox(
+              height: 22,
+              child: _error
+                  ? Center(
+                      child: Text(
+                        widget.setMode ? 'PIN tidak cocok, ulangi.' : 'PIN salah, coba lagi.',
+                        style: BKText.smallN.copyWith(color: BK.crit),
+                      ),
+                    )
+                  : null,
             ),
-            Icon(Icons.lock_outline_rounded, size: 26, color: BK.accent),
-            const SizedBox(height: 10),
-            Text(widget.title, style: BKText.title),
             const SizedBox(height: 6),
-            Text(_effSubtitle, style: BKText.bodySmN, textAlign: TextAlign.center),
-            const SizedBox(height: 18),
-            AnimatedBuilder(
-              animation: _shake,
-              builder: (_, child) {
-                final dx = _error ? (1 - _shake.value) * 12 * _sinish(_shake.value) : 0.0;
-                return Transform.translate(offset: Offset(dx, 0), child: child);
-              },
-              child: _dots(),
-            ),
-            if (_error) ...[
-              const SizedBox(height: 10),
-              Text(widget.setMode ? 'PIN tidak cocok, ulangi.' : 'PIN salah, coba lagi.',
-                  style: BKText.smallN.copyWith(color: BK.crit)),
-            ],
-            const SizedBox(height: 20),
             _keypad(),
-            const SizedBox(height: 14),
-            Row(children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                      foregroundColor: BK.ink3, minimumSize: const Size.fromHeight(48)),
-                  child: const Text('Batal'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
-                  onPressed: canSubmit ? _submit : null,
-                  child: Text(widget.setMode && !_confirming ? 'Lanjut' : 'OK',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ]),
-          ]),
-        ),
+          ],
+          const Spacer(flex: 3),
+        ]),
       ),
     );
   }
 
-  // Ayun kecil utk efek getar (-1..1 beberapa kali).
-  double _sinish(double t) => (t * 20).remainder(2) < 1 ? 1 : -1;
-
-  Widget _dots() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(_maxPin, (i) {
-        final filled = i < _pin.length;
-        final active = i < _minPin || filled; // 4 wajib + hingga 6
-        return Container(
-          width: 13,
-          height: 13,
-          margin: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: filled ? (_error ? BK.crit : BK.accent) : Colors.transparent,
-            border: Border.all(
-              color: _error ? BK.crit : (active ? BK.accent : BK.line),
-              width: 1.6,
+  Widget _chooser() {
+    Widget opt(int n) => Expanded(
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BK.accent,
+              side: const BorderSide(color: BK.line),
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
+            onPressed: () => setState(() {
+              _length = n;
+              _phase = _Phase.enter;
+            }),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('$n', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 2),
+              const Text('angka', style: BKText.smallN),
+            ]),
           ),
         );
-      }),
+    return Column(children: [
+      Row(children: [opt(4), const SizedBox(width: 14), opt(6)]),
+      const SizedBox(height: 16),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        style: TextButton.styleFrom(foregroundColor: BK.ink3),
+        child: const Text('Batal'),
+      ),
+    ]);
+  }
+
+  Widget _dots() {
+    return AnimatedBuilder(
+      animation: _shake,
+      builder: (_, child) {
+        final dx = _error ? (1 - _shake.value) * 12 * _sinish(_shake.value) : 0.0;
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(_length, (i) {
+          final filled = i < _pin.length;
+          return Container(
+            width: 14,
+            height: 14,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: filled ? (_error ? BK.crit : BK.accent) : Colors.transparent,
+              border: Border.all(color: _error ? BK.crit : BK.accent, width: 1.6),
+            ),
+          );
+        }),
+      ),
     );
   }
 
@@ -237,45 +273,51 @@ class _PinSheetState extends State<_PinSheet> with SingleTickerProviderStateMixi
       ['1', '2', '3'],
       ['4', '5', '6'],
       ['7', '8', '9'],
-      ['', '0', 'back'],
+      ['cancel', '0', 'back'],
     ];
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: rows
           .map((r) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: r.map(_key).toList(),
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: r.map(_key).toList()),
               ))
           .toList(),
     );
   }
 
   Widget _key(String v) {
-    if (v.isEmpty) return const SizedBox(width: 74, height: 56);
     final isBack = v == 'back';
+    final isCancel = v == 'cancel';
+    final isDigit = !isBack && !isCancel;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Material(
-        color: isBack ? Colors.transparent : BK.card2,
+        color: isDigit ? BK.card2 : Colors.transparent,
         borderRadius: BorderRadius.circular(BK.rSm),
         child: InkWell(
           borderRadius: BorderRadius.circular(BK.rSm),
-          onTap: isBack ? _backspace : () => _press(v),
+          onTap: isBack
+              ? _backspace
+              : isCancel
+                  ? () => Navigator.of(context).pop()
+                  : () => _press(v),
           child: SizedBox(
-            width: 74,
-            height: 56,
+            width: 78,
+            height: 60,
             child: Center(
               child: isBack
-                  ? const Icon(Icons.backspace_outlined, size: 22, color: BK.ink2)
-                  : Text(v,
-                      style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.w700, color: BK.ink)),
+                  ? const Icon(Icons.backspace_outlined, size: 23, color: BK.ink2)
+                  : isCancel
+                      ? const Icon(Icons.close_rounded, size: 24, color: BK.ink3)
+                      : Text(v, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: BK.ink)),
             ),
           ),
         ),
       ),
     );
   }
+
+  // Ayun kecil utk efek getar (-1..1 beberapa kali).
+  double _sinish(double t) => (t * 20).remainder(2) < 1 ? 1 : -1;
 }

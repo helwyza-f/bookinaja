@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,7 +56,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 	return in, nil
 }
 
-var ErrInvalidPin = errors.New("PIN harus 4–6 digit angka")
+var ErrInvalidPin = errors.New("PIN harus 4 atau 6 digit angka")
 
 // SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
 // PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka
@@ -69,7 +70,7 @@ func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *u
 		s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_cleared", "cash_settings", nil, nil)
 		return nil
 	}
-	if len(pin) < 4 || len(pin) > 6 {
+	if len(pin) != 4 && len(pin) != 6 {
 		return ErrInvalidPin
 	}
 	for _, c := range pin {
@@ -83,7 +84,9 @@ func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *u
 	}
 	salt := hex.EncodeToString(saltBytes)
 	sum := sha256.Sum256([]byte(salt + pin))
-	code := salt + ":" + hex.EncodeToString(sum[:])
+	// Format "len:salt:hash" — len (4/6) dipakai klien untuk auto-submit saat
+	// digit penuh (tanpa tombol OK).
+	code := strconv.Itoa(len(pin)) + ":" + salt + ":" + hex.EncodeToString(sum[:])
 	if err := s.repo.SetDrawerPin(ctx, tenantID, code); err != nil {
 		return err
 	}

@@ -16,8 +16,9 @@ class CashSettings {
   /// Owner mewajibkan tutup buku (tutup sesi kas) tiap hari buka.
   final bool requireDailyClose;
 
-  /// PIN laci ter-hash "saltHex:sha256Hex(salt||pin)" dari server. '' = tanpa PIN.
-  /// Verifikasi di perangkat ([verifyPin]) agar buka laci tetap jalan saat offline.
+  /// PIN laci ter-hash "len:saltHex:sha256Hex(salt||pin)" dari server (len = 4/6).
+  /// '' = tanpa PIN. Verifikasi di perangkat ([verifyPin]) agar buka laci tetap
+  /// jalan saat offline; [pinLength] dipakai keypad untuk auto-submit saat penuh.
   final String pinCode;
 
   const CashSettings({
@@ -33,12 +34,22 @@ class CashSettings {
   /// PIN aktif = ada hash tersimpan.
   bool get hasPin => pinCode.trim().isNotEmpty;
 
+  /// Panjang PIN tersimpan (4 atau 6); default 6 bila tak diketahui.
+  int get pinLength {
+    final parts = pinCode.split(':');
+    if (parts.length == 3) {
+      final n = int.tryParse(parts[0]) ?? 6;
+      return (n == 4 || n == 6) ? n : 6;
+    }
+    return 6;
+  }
+
   /// Cocokkan [pin] (angka) dengan hash tersimpan. false bila tak ada PIN/format rusak.
   bool verifyPin(String pin) {
     final parts = pinCode.split(':');
-    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) return false;
-    final want = parts[1].toLowerCase();
-    final got = sha256.convert(utf8.encode(parts[0] + pin.trim())).toString();
+    if (parts.length != 3 || parts[1].isEmpty || parts[2].isEmpty) return false;
+    final want = parts[2].toLowerCase();
+    final got = sha256.convert(utf8.encode(parts[1] + pin.trim())).toString();
     return got == want;
   }
 
