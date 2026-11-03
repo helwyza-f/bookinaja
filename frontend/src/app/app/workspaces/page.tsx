@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, LogOut, Plus } from "lucide-react";
+import { ArrowRight, Building2, Infinity as InfinityIcon, LogOut, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { getAccountMe, type AuthMeResponse } from "@/lib/auth-client";
 import { clearTenantSession } from "@/lib/tenant-session";
@@ -127,7 +128,10 @@ export default function WorkspacesPage() {
                 className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-[#174ea6] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <div className="text-base font-semibold">{item.name}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-semibold">{item.name}</span>
+                    <SubBadge item={item} />
+                  </div>
                   <div className="mt-1 text-sm text-slate-500">
                     {item.slug}.bookinaja.com / {item.role || "member"} /{" "}
                     {item.onboarding_state?.is_completed ? "live" : "onboarding"}
@@ -143,5 +147,38 @@ export default function WorkspacesPage() {
         )}
       </section>
     </main>
+  );
+}
+
+// Badge langganan — mirror _subPill mobile (SubView.of): grace didahulukan,
+// lalu trial, lalu Lifetime (aktif tanpa tanggal akhir), lalu aktif.
+function SubBadge({ item }: { item: AuthMeResponse["workspaces"][number] }) {
+  const status = String(item.subscription_status || "").toLowerCase();
+  const phase = item.grace_phase ?? 0;
+  const badge =
+    phase >= 3
+      ? { label: "Terkunci", cls: "bg-rose-500/10 text-rose-600" }
+      : phase === 2
+        ? { label: "Dibatasi", cls: "bg-orange-500/10 text-orange-600" }
+        : phase === 1
+          ? { label: "Berakhir", cls: "bg-amber-500/10 text-amber-600" }
+          : status === "trial"
+            ? { label: "Trial", cls: "bg-blue-500/10 text-blue-600" }
+            : status === "active" && !item.subscription_period_end
+              ? { label: "Lifetime", cls: "bg-amber-100 text-amber-700", lifetime: true }
+              : status === "active"
+                ? { label: "Aktif", cls: "bg-emerald-500/10 text-emerald-600" }
+                : null;
+  if (!badge) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
+        badge.cls,
+      )}
+    >
+      {"lifetime" in badge ? <InfinityIcon className="h-3 w-3" /> : null}
+      {badge.label}
+    </span>
   );
 }
