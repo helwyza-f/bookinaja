@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import api from "@/lib/api";
 import {
   BookOpen,
   ChevronDown,
@@ -9,6 +11,7 @@ import {
   Mail,
   MessageCircle,
   ShieldCheck,
+  Star,
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -16,9 +19,11 @@ import { Card } from "@/components/ui/card";
 // Pusat Bantuan & Dukungan (mirror help_support_screen mobile): kontak
 // (WhatsApp/email), panduan & kebijakan, FAQ ringkas.
 const SUPPORT_EMAIL = "support@bookinaja.com";
-// Nomor WA support (format internasional tanpa +). Kosong = baris disembunyikan
-// (selaras default mobile). Isi via NEXT_PUBLIC_SUPPORT_WHATSAPP saat siap.
-const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").trim();
+// Nomor WA support: dari /public/app-config (diatur admin platform, sama dgn
+// mobile); env NEXT_PUBLIC_SUPPORT_WHATSAPP hanya fallback. Kosong = disembunyikan.
+const SUPPORT_WHATSAPP_FALLBACK = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").trim();
+// Beri Rating di web → halaman Bookinaja di Google Play (mirror openStoreListing mobile).
+const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=id.bookinaja.app";
 
 type ContactRow = {
   icon: LucideIcon;
@@ -82,14 +87,25 @@ function ContactTile({ icon: Icon, title, sub, href, external }: ContactRow) {
 }
 
 export default function AdminHelpPage() {
+  const [supportWa, setSupportWa] = useState(SUPPORT_WHATSAPP_FALLBACK);
+  useEffect(() => {
+    api
+      .get("/public/app-config")
+      .then((res) => {
+        const wa = String(res.data?.support_whatsapp || "").trim();
+        if (wa) setSupportWa(wa);
+      })
+      .catch(() => {});
+  }, []);
+
   const contacts: ContactRow[] = [
-    ...(SUPPORT_WHATSAPP
+    ...(supportWa
       ? [
           {
             icon: MessageCircle,
             title: "WhatsApp",
             sub: "Chat tim dukungan",
-            href: `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Halo, saya butuh bantuan Bookinaja.")}`,
+            href: `https://wa.me/${supportWa}?text=${encodeURIComponent("Halo, saya butuh bantuan Bookinaja.")}`,
             external: true,
           } as ContactRow,
         ]
@@ -140,6 +156,15 @@ export default function AdminHelpPage() {
           {GUIDES.map((g) => (
             <ContactTile key={g.title} {...g} />
           ))}
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+          Beri dukungan
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ContactTile icon={Star} title="Beri Rating" sub="Nilai Bookinaja di Google Play" href={PLAY_STORE_URL} external />
         </div>
       </section>
 
