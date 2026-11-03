@@ -1018,15 +1018,22 @@ class _DetailHero extends StatelessWidget {
             aov == null ? 'Total Rp ${rupiah(b.omzet)}' : 'Rp ${rupiah(b.omzet)} · rata Rp ${rupiah(aov)}',
             ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
-        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}', 'Nota belum lunas', null);
+        final aging = context.watch<ReportsController>().aging.data;
+        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}',
+            aging == null ? 'Nota belum lunas' : '${aging.totalCount} nota belum lunas', null);
       case ReportKind.biaya:
         return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran',
             ReportBundle.deltaPct(b.biaya, prev?.biaya ?? 0));
       case ReportKind.pelanggan:
-        return _hero('Pelanggan', '${b.customersCount}', 'Pembeli tercatat periode ini', null);
+        final list = context.watch<ReportsController>().customers.data;
+        final spent = list?.fold<int>(0, (t, c) => t + c.spent);
+        return _hero('Pelanggan', '${b.customersCount}',
+            spent == null ? 'Pembeli tercatat periode ini' : 'Total belanja Rp ${rupiah(spent)}', null);
       case ReportKind.pembatalan:
-        // Angka rinci (per jenis) ditampilkan di kartu ringkasan section.
-        return _hero('Pembatalan & Refund', 'Ringkasan', 'Batal, no-show & perlu refund', null);
+        final cd = context.watch<ReportsController>().cancellations.data;
+        if (cd == null) return _hero('Pembatalan & Refund', '…', 'Batal, no-show & perlu refund', null);
+        return _hero('Pembatalan & Refund', '${cd.cancelledCount + cd.noshowCount} nota',
+            '${cd.cancelledCount} batal · ${cd.noshowCount} no-show · perlu refund Rp ${rupiah(cd.refundValue)}', null);
       case ReportKind.labarugi:
         final pl = context.watch<ReportsController>().profitLoss.data;
         if (pl == null) return _hero('Laba bersih', '…', 'Menghitung HPP & biaya', null);
@@ -1034,10 +1041,20 @@ class _DetailHero extends StatelessWidget {
             '${pl.netProfit < 0 ? '−' : ''}Rp ${rupiah(pl.netProfit.abs())}',
             'Penjualan bersih Rp ${rupiah(pl.netSales)} · margin ${pl.pctOf(pl.netProfit)}%', null);
       case ReportKind.okupansi:
-        return _hero('Okupansi', 'Pemakaian', 'Resource & meja paling terpakai', null);
+        final u = context.watch<ReportsController>().utilization.data;
+        if (u == null) return _hero('Okupansi', '…', 'Resource & meja paling terpakai', null);
+        final hours = u.byResource.fold<double>(0, (t, r) => t + r.hours);
+        final bookings = u.byResource.fold<int>(0, (t, r) => t + r.bookings);
+        final orders = u.byTable.fold<int>(0, (t, r) => t + r.orders);
+        return u.byResource.isNotEmpty
+            ? _hero('Okupansi', '${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} jam',
+                '$bookings booking di ${u.byResource.length} resource', null)
+            : _hero('Okupansi', '$orders order', '${u.byTable.length} meja terpakai', null);
       case ReportKind.dihapus:
-        // Angka rinci (jumlah/nilai/perlu-refund) ditampilkan di kartu section.
-        return _hero('Transaksi Dihapus', 'Audit', 'Siapa menghapus, kapan & alasannya', null);
+        final dd = context.watch<ReportsController>().deleted.data;
+        if (dd == null) return _hero('Transaksi Dihapus', '…', 'Siapa menghapus, kapan & alasannya', null);
+        return _hero('Transaksi Dihapus', '${dd.entries} nota',
+            'Nilai Rp ${rupiah(dd.totalValue)} · siapa menghapus, kapan & alasannya', null);
       case ReportKind.stok:
         return _hero('Stok', 'Posisi kini', 'Sisa, status & nilai stok', null);
       case ReportKind.kas:
