@@ -303,7 +303,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(BK.rSm),
                 ),
-                child: BrandedQr(data: url, size: 220),
+                child: BrandedQr(data: url, size: 220, wordmark: true),
               ),
               const SizedBox(height: 14),
               Text(

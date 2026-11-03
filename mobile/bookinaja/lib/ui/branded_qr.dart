@@ -1,31 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-/// Aset mark Bookinaja (B biru di atas putih) untuk tengah QR.
-const kQrBrandMark = AssetImage('assets/branding/splash_mark.png');
+import '../theme.dart';
+import '../utils/table_qr_poster.dart' show kPoweredBy;
 
-/// QR ber-branding: mark Bookinaja di tengah (~22% sisi). Error correction H
-/// (tahan ~30% modul tertutup) supaya tetap mudah di-scan. Ukuran mengikuti
-/// ruang yang tersedia bila [size] null.
+/// QR meja polos (hitam-putih, tanpa logo di tengah → paling andal di-scan).
+/// [wordmark] menambah baris kecil "powered by Bookinaja" di bawahnya — sama
+/// spt nota. Ukuran mengikuti ruang tersedia bila [size] null.
 class BrandedQr extends StatelessWidget {
   final String data;
   final double? size;
-  const BrandedQr({super.key, required this.data, this.size});
+  final bool wordmark;
+  const BrandedQr({super.key, required this.data, this.size, this.wordmark = false});
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final s = size ?? (c.maxWidth.isFinite ? c.maxWidth : 200).clamp(0, c.maxHeight.isFinite ? c.maxHeight : 9999).toDouble();
-      final mark = s * 0.22;
-      return QrImageView(
-        data: data,
-        size: s,
-        padding: EdgeInsets.zero,
-        version: QrVersions.auto,
-        errorCorrectionLevel: QrErrorCorrectLevel.H,
-        embeddedImage: kQrBrandMark,
-        embeddedImageStyle: QrEmbeddedImageStyle(size: Size(mark, mark)),
-      );
-    });
+    final qr = QrImageView(
+      data: data,
+      size: size,
+      padding: EdgeInsets.zero,
+      version: QrVersions.auto,
+    );
+    if (!wordmark) return qr;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      qr,
+      const SizedBox(height: BK.s2),
+      Text(kPoweredBy, style: BKText.hint.copyWith(color: BK.ink3)),
+    ]);
   }
 }

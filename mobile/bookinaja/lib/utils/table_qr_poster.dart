@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -37,12 +36,12 @@ Future<Uint8List> buildTablesQrPdf({
   return doc.save();
 }
 
-/// Render sebuah poster QR meja ber-branding Bookinaja ke PNG (byte) siap
-/// unduh/cetak. Isi: header brand (mark + wordmark), QR besar hitam-putih agar
-/// gampang di-scan, label meja, nama bisnis, instruksi, dan footer domain.
-///
-/// QR hitam pekat di atas putih dengan mark Bookinaja kecil di tengah; error
-/// correction H menjaga keandalan pemindaian.
+/// Wordmark kecil Bookinaja — sama spt baris "powered by" di nota.
+const kPoweredBy = 'powered by Bookinaja';
+
+/// Render poster QR meja ke PNG (byte) siap unduh/cetak. Brand tenant di atas,
+/// QR polos hitam-putih (paling andal di-scan), label meja, instruksi, dan
+/// wordmark kecil "powered by Bookinaja" di bawah.
 Future<Uint8List> buildTableQrPoster({
   required String url,
   required String tableLabel,
@@ -53,7 +52,6 @@ Future<Uint8List> buildTableQrPoster({
   const double h = 1500;
   const double margin = 72;
 
-  const Color brandDark = Color(0xFF1A181D); // sama dgn splash/ikon // design-ok: aksen varian one-off
   const Color qrInk = Color(0xFF141414); // design-ok: aksen varian one-off
 
   final recorder = ui.PictureRecorder();
@@ -62,39 +60,25 @@ Future<Uint8List> buildTableQrPoster({
   // Latar putih penuh.
   canvas.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..color = Colors.white);
 
-  // --- Header brand (pita gelap) ---
-  const double headerH = 210;
-  canvas.drawRect(const Rect.fromLTWH(0, 0, w, headerH), Paint()..color = brandDark);
-
-  ui.Image? mark;
-  try {
-    mark = await _loadAsset('assets/branding/splash_mark.png');
-  } catch (_) {
-    mark = null;
+  // --- Nama bisnis (brand tenant di atas) ---
+  double y = 110;
+  final name = tenantName.trim();
+  if (name.isNotEmpty) {
+    final nameTp = _text(name, 44, FontWeight.w800, BK.accent, maxWidth: w - margin * 2, align: TextAlign.center);
+    nameTp.paint(canvas, Offset((w - nameTp.width) / 2, y));
+    y += nameTp.height + 48;
   }
 
-  final wordmark = _text('Bookinaja', 62, FontWeight.w900, Colors.white, letterSpacing: -0.5);
-  const double markSize = 108;
-  final double groupW = (mark != null ? markSize + 24 : 0) + wordmark.width;
-  double gx = (w - groupW) / 2;
-  final double groupCy = headerH / 2;
-  if (mark != null) {
-    _drawImageFit(canvas, mark, Rect.fromLTWH(gx, groupCy - markSize / 2, markSize, markSize));
-    gx += markSize + 24;
-  }
-  wordmark.paint(canvas, Offset(gx, groupCy - wordmark.height / 2));
-
-  // --- Kartu QR ---
+  // --- Kartu QR (polos hitam-putih → paling andal di-scan) ---
   const double qrSize = 720;
   const double cardPad = 40;
   const double cardW = qrSize + cardPad * 2;
   final double cardLeft = (w - cardW) / 2;
-  const double cardTop = headerH + 70;
+  final double cardTop = y;
   final cardRect = RRect.fromRectAndRadius(
     Rect.fromLTWH(cardLeft, cardTop, cardW, cardW),
     const Radius.circular(28),
   );
-  canvas.drawRRect(cardRect, Paint()..color = Colors.white);
   canvas.drawRRect(
     cardRect,
     Paint()
@@ -102,14 +86,9 @@ Future<Uint8List> buildTableQrPoster({
       ..strokeWidth = 2
       ..color = BK.line,
   );
-
-  // Mark Bookinaja di tengah QR (EC level H) — sama dgn tampilan di layar.
   final qrPainter = QrPainter(
     data: url,
     version: QrVersions.auto,
-    errorCorrectionLevel: QrErrorCorrectLevel.H,
-    embeddedImage: mark,
-    embeddedImageStyle: const QrEmbeddedImageStyle(size: Size(qrSize * 0.22, qrSize * 0.22)),
     gapless: true,
     eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: qrInk),
     dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: qrInk),
@@ -118,21 +97,11 @@ Future<Uint8List> buildTableQrPoster({
   canvas.drawImage(qrImage, Offset(cardLeft + cardPad, cardTop + cardPad), Paint());
 
   // --- Label meja ---
-  double y = cardTop + cardW + 56;
+  y = cardTop + cardW + 56;
   final mejaLabel = tableLabel.trim().isEmpty ? 'Meja' : 'Meja ${tableLabel.trim()}';
   final mejaTp = _text(mejaLabel, 76, FontWeight.w900, BK.ink, letterSpacing: -1);
   mejaTp.paint(canvas, Offset((w - mejaTp.width) / 2, y));
-  y += mejaTp.height + 10;
-
-  // --- Nama bisnis ---
-  final name = tenantName.trim();
-  if (name.isNotEmpty) {
-    final nameTp = _text(name, 36, FontWeight.w700, BK.accent, maxWidth: w - margin * 2, align: TextAlign.center);
-    nameTp.paint(canvas, Offset((w - nameTp.width) / 2, y));
-    y += nameTp.height + 18;
-  } else {
-    y += 8;
-  }
+  y += mejaTp.height + 22;
 
   // --- Instruksi ---
   final instrTp = _text(
@@ -146,9 +115,9 @@ Future<Uint8List> buildTableQrPoster({
   );
   instrTp.paint(canvas, Offset((w - instrTp.width) / 2, y));
 
-  // --- Footer domain ---
-  final footTp = _text('bookinaja.com', 28, FontWeight.w800, BK.ink2, letterSpacing: 0.5);
-  footTp.paint(canvas, Offset((w - footTp.width) / 2, h - footTp.height - 44));
+  // --- Wordmark kecil (sama spt nota): "powered by Bookinaja" ---
+  final footTp = _text(kPoweredBy, 26, FontWeight.w600, BK.ink3, letterSpacing: 0.3);
+  footTp.paint(canvas, Offset((w - footTp.width) / 2, h - footTp.height - 48));
 
   final picture = recorder.endRecording();
   final img = await picture.toImage(w.toInt(), h.toInt());
@@ -180,26 +149,4 @@ TextPainter _text(
   return tp;
 }
 
-/// Muat aset gambar → ui.Image untuk digambar ke kanvas.
-Future<ui.Image> _loadAsset(String path) async {
-  final data = await rootBundle.load(path);
-  final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-  final frame = await codec.getNextFrame();
-  return frame.image;
-}
 
-/// Gambar [img] ke dalam [dst] dengan menjaga rasio (contain, ter-center).
-void _drawImageFit(Canvas canvas, ui.Image img, Rect dst) {
-  final iw = img.width.toDouble();
-  final ih = img.height.toDouble();
-  final double scale = (dst.width / iw) < (dst.height / ih) ? dst.width / iw : dst.height / ih;
-  final dw = iw * scale;
-  final dh = ih * scale;
-  final off = Offset(dst.left + (dst.width - dw) / 2, dst.top + (dst.height - dh) / 2);
-  canvas.drawImageRect(
-    img,
-    Rect.fromLTWH(0, 0, iw, ih),
-    Rect.fromLTWH(off.dx, off.dy, dw, dh),
-    Paint()..filterQuality = FilterQuality.high,
-  );
-}
