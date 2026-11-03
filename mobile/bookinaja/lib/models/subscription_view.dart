@@ -7,7 +7,7 @@ enum SubKind { trial, active, inactive, unknown }
 
 /// Nada visual kartu langganan — menaik seiring fase grace agar tekanan terasa
 /// tanpa memindah UI ke tab lain. soft=amber, friksi=orange, lock=merah.
-enum SubTone { active, trial, soft, friction, locked, unknown }
+enum SubTone { active, lifetime, trial, soft, friction, locked, unknown }
 
 class SubView {
   final SubKind kind;
@@ -103,7 +103,7 @@ class SubView {
     if (s == 'active' && periodEnd == null) {
       return const SubView(
         kind: SubKind.active,
-        tone: SubTone.active,
+        tone: SubTone.lifetime,
         pill: 'Lifetime',
         headline: 'Lifetime Deal · Pro',
         meaning: 'Semua fitur Pro aktif selamanya — tanpa perpanjangan.',

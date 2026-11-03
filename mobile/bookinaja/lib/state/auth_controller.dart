@@ -429,13 +429,16 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Langkah 2: muat daftar workspace untuk dipilih.
-  Future<void> loadWorkspaces() async {
-    _workspaces = const AsyncValue.loading();
-    notifyListeners();
+  /// [silent]: data lama tetap tampil selama memuat; gagal → data lama dipertahankan.
+  Future<void> loadWorkspaces({bool silent = false}) async {
+    if (!silent) {
+      _workspaces = const AsyncValue.loading();
+      notifyListeners();
+    }
     try {
       _workspaces = AsyncValue.data(await _repo.workspaces());
     } catch (e) {
-      _workspaces = AsyncValue.error(e);
+      if (!silent) _workspaces = AsyncValue.error(e);
     }
     notifyListeners();
   }

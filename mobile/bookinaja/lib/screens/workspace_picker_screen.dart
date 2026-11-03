@@ -54,8 +54,10 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Selalu segarkan (diam-diam bila sudah ada cache) — status langganan
+      // bisa berubah dari luar app (mis. diset Lifetime oleh admin platform).
       final auth = context.read<AuthController>();
-      if (!auth.workspaces.hasData) auth.loadWorkspaces();
+      auth.loadWorkspaces(silent: auth.workspaces.hasData);
     });
   }
 
@@ -359,16 +361,27 @@ class _WorkspaceCard extends StatelessWidget {
     final v = w.subView;
     final color = switch (v.tone) {
       SubTone.active => BK.live,
+      SubTone.lifetime => BK.gold,
       SubTone.trial => BK.accent,
       SubTone.soft => BK.pend,
       SubTone.friction => BK.friction,
       SubTone.locked => BK.crit,
       SubTone.unknown => BK.ink3,
     };
+    final lifetime = v.tone == SubTone.lifetime;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(BK.r20)),
-      child: Text(v.pill, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: color)),
+      decoration: BoxDecoration(
+        color: lifetime ? BK.goldSoft : color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(BK.r20),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (lifetime) ...[
+          Icon(Icons.all_inclusive, size: 12, color: color),
+          const SizedBox(width: 4),
+        ],
+        Text(v.pill, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: color)),
+      ]),
     );
   }
 }
