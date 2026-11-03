@@ -12,6 +12,7 @@ import {
   Hourglass,
   ReceiptText,
   Scale,
+  Flame,
   Tag,
   Trash2,
   TrendingUp,
@@ -119,7 +120,7 @@ export default function ReportsIndexPage() {
   // Urutan & isi mengikuti daftar _Home mobile (reports_screen.dart):
   // Ringkasan Penjualan → Rekap Kas → Transaksi → Piutang → Pengeluaran →
   // Pelanggan → Pembatalan → Laba rugi → Okupansi → Transaksi dihapus → Stok.
-  // Terlaris tidak jadi tile tersendiri — digabung ke dalam Ringkasan Penjualan.
+  // Terlaris jadi tile tersendiri (paritas ReportKind.terlaris mobile).
   const reportMenus: ReportMenu[] = [
     {
       title: "Laporan Penjualan",
@@ -132,6 +133,12 @@ export default function ReportsIndexPage() {
       description: "Potongan promo, pemakaian per kode & transaksi berpromo.",
       href: "/admin/reports/promo",
       icon: Tag,
+    },
+    {
+      title: "Terlaris",
+      description: "Produk & layanan paling laku.",
+      href: "/admin/reports/terlaris",
+      icon: Flame,
     },
     ...(showCash
       ? [

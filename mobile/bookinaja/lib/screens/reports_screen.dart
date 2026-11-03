@@ -433,7 +433,7 @@ class _DetailState extends State<_Detail> {
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
                 _DetailHero(kind: kind, bundle: b, prev: c.prevSummary, sales: c.sales),
-                const SizedBox(height: 16),
+                if (kind != ReportKind.stok) const SizedBox(height: 16),
                 ..._sectionFor(context, c, auth, b),
               ],
             ),
@@ -1056,43 +1056,14 @@ class _DetailHero extends StatelessWidget {
         return _hero('Transaksi Dihapus', '${dd.entries} nota',
             'Nilai Rp ${rupiah(dd.totalValue)} · siapa menghapus, kapan & alasannya', null);
       case ReportKind.stok:
-        return _hero('Stok', 'Posisi kini', 'Sisa, status & nilai stok', null);
+        // Data stok dimuat di _StokSection → hero dirender di sana (angka nyata).
+        return const SizedBox.shrink();
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
   }
 
-  Widget _hero(String cap, String big, String sub, double? delta) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: BK.heroGradient,
-        ),
-        borderRadius: BorderRadius.circular(BK.radius),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text(cap, style: BKText.bodySm.copyWith(color: Colors.white70)),
-          const Spacer(),
-          if (delta != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(BK.r20)),
-              child: Text('${delta >= 0 ? '▲' : '▼'} ${delta.abs().toStringAsFixed(0)}%',
-                  style: BKText.small.copyWith(color: Colors.white)),
-            ),
-        ]),
-        const SizedBox(height: 8),
-        Text(big, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(sub, style: BKText.hintN.copyWith(color: Colors.white70)),
-      ]),
-    );
-  }
+  Widget _hero(String cap, String big, String sub, double? delta) => reportHeroCard(cap, big, sub, delta);
 }
 
 /// Header waktu untuk laporan tanpa periode (Piutang) — posisi saat ini.
@@ -3133,12 +3104,13 @@ class _StokSectionState extends State<_StokSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            reportHeroCard('Nilai stok', 'Rp ${rupiah(value)}',
+                '${items.length} item dilacak · $low menipis · $out habis', null),
+            const SizedBox(height: 16),
             Row(children: [
               stat('Item dilacak', '${items.length}', BK.accent),
               const SizedBox(width: 8),
               stat('Menipis / Habis', '$low / $out', out > 0 ? BK.crit : BK.pend),
-              const SizedBox(width: 8),
-              stat('Nilai stok', 'Rp ${rupiah(value)}', BK.live),
             ]),
             const SizedBox(height: 18),
             _sectionLabel('DAFTAR', count: items.length),
@@ -4124,4 +4096,38 @@ String _payLabel(String status) {
 String _todayLabel() {
   final n = DateTime.now();
   return '${n.day} ${_monShort(n.month)} ${n.year}';
+}
+
+/// Kartu hero laporan (gradasi brand, 1 angka utama) — dipakai _DetailHero &
+/// section yang memuat datanya sendiri (Stok).
+Widget reportHeroCard(String cap, String big, String sub, double? delta) {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: BK.heroGradient,
+      ),
+      borderRadius: BorderRadius.circular(BK.radius),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(cap, style: BKText.bodySm.copyWith(color: Colors.white70)),
+        const Spacer(),
+        if (delta != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(BK.r20)),
+            child: Text('${delta >= 0 ? '▲' : '▼'} ${delta.abs().toStringAsFixed(0)}%',
+                style: BKText.small.copyWith(color: Colors.white)),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      Text(big, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text(sub, style: BKText.hintN.copyWith(color: Colors.white70)),
+    ]),
+  );
 }

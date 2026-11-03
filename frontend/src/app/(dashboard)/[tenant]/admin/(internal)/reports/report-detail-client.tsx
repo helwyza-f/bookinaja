@@ -490,8 +490,17 @@ function heroFor(
       return { caption: "Total biaya", value: formatIDR(amount), sub: `${entries} pengeluaran`, delta: deltaPct(amount, prevAmount) };
     case "customers":
       return { caption: "Pelanggan", value: `${entries}`, sub: `Total belanja ${formatIDR(amount)}` };
-    case "cancellations":
-      return { caption: "Pembatalan & refund", value: `${entries} nota`, sub: `Nilai ${formatIDR(amount)} · batal, no-show & perlu refund` };
+    case "cancellations": {
+      // Sama dgn hero mobile: batal + no-show, dirinci per jenis + perlu refund.
+      const cancelled = Number(summary.cancelled_count ?? 0);
+      const noshow = Number(summary.noshow_count ?? 0);
+      const refund = Number(summary.refund_value ?? 0);
+      return {
+        caption: "Pembatalan & refund",
+        value: `${cancelled + noshow || entries} nota`,
+        sub: `${cancelled} batal · ${noshow} no-show · perlu refund ${formatIDR(refund)}`,
+      };
+    }
     case "deleted":
       return { caption: "Transaksi dihapus", value: `${entries} nota`, sub: `Nilai ${formatIDR(amount)} · siapa menghapus, kapan & alasannya` };
     default:
