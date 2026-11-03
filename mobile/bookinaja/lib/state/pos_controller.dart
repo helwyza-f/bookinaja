@@ -170,6 +170,25 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bersihkan semua cache per-tenant saat masuk workspace. PosController hidup
+  /// di level app (tak dibuat ulang saat ganti workspace) — tanpa ini Riwayat /
+  /// bon terbuka / menu tenant SEBELUMNYA tetap tampil, dan membukanya memicu
+  /// "sales order not found" (order milik tenant lain).
+  void resetForWorkspace() {
+    _openEnsured = false;
+    _historyEnsured = false;
+    _openOrders = const AsyncValue.loading();
+    _history = const AsyncValue.loading();
+    _menu = const AsyncValue.loading();
+    paymentMethods = const [];
+    _cart.clear();
+    _pendingOrderId = null;
+    lastResult = null;
+    _resetPromo();
+    _resetCustomer();
+    notifyListeners();
+  }
+
   // Guard "muat sekali": ensure*() hanya memicu fetch pertama kali. Buka layar
   // berikutnya di-serve dari cache; reload nyata lewat event realtime / paksa.
   bool _openEnsured = false;
