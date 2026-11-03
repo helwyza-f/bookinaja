@@ -1,24 +1,38 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+// Metode pembayaran — mirror payment_methods_settings.dart mobile:
+// grup TUNAI / TRANSFER MANUAL / PEMBAYARAN ONLINE, form langsung di kartu,
+// tambah metode manual (transfer / QRIS / e-wallet / custom), metode online
+// terkunci sampai gateway siap, satu tombol Simpan yg sadar kelengkapan.
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
 import {
-  CheckCircle2,
-  Edit3,
+  AlertCircle,
+  BadgeCheck,
+  ChevronRight,
+  Info,
+  KeyRound,
   Landmark,
-  Link2,
+  Loader2,
+  Lock,
   Plus,
   QrCode,
-  Save,
+  SlidersHorizontal,
+  Smartphone,
+  Store,
   Trash2,
   Wallet,
-  X,
+  type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import api from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -27,872 +41,502 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
 
-type PaymentMethodItem = {
+type Meta = {
+  bank_name?: string;
+  account_name?: string;
+  account_number?: string;
+  qr_image_url?: string;
+  footer_note?: string;
+};
+type Method = {
   code: string;
   display_name: string;
   category: string;
   verification_type: string;
-  channel?: string; // 'online' | 'offline'
+  channel?: string;
   provider: string;
   instructions: string;
   is_active: boolean;
   sort_order: number;
-  metadata?: {
-    bank_name?: string;
-    account_name?: string;
-    account_number?: string;
-    qr_image_url?: string;
-    footer_note?: string;
-  };
+  metadata?: Meta;
 };
+type ManualKind = "transfer" | "ewallet" | "qris" | "custom";
 
-
-const defaults: PaymentMethodItem[] = [
-  {
-    code: "midtrans",
-    display_name: "Pembayaran Online (QRIS, VA, E-wallet)",
-    category: "gateway",
-    verification_type: "auto",
-    channel: "online",
-    provider: "midtrans",
-    instructions: "Pembayaran diverifikasi otomatis oleh gateway pembayaran.",
-    is_active: true,
-    sort_order: 1,
-    metadata: {},
-  },
-  {
-    code: "bank_transfer",
-    display_name: "Transfer Bank",
-    category: "manual",
-    verification_type: "manual",
-    channel: "online",
-    provider: "bank_transfer",
-    instructions:
-      "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-    is_active: false,
-    sort_order: 2,
-    metadata: {},
-  },
-  {
-    code: "qris_static",
-    display_name: "QRIS Static",
-    category: "manual",
-    verification_type: "manual",
-    channel: "online",
-    provider: "qris_static",
-    instructions:
-      "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-    is_active: false,
-    sort_order: 3,
-    metadata: {},
-  },
-  {
-    code: "cash",
-    display_name: "Cash / Bayar di Tempat",
-    category: "manual",
-    verification_type: "manual",
-    channel: "offline",
-    provider: "cash",
-    instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.",
-    is_active: true,
-    sort_order: 4,
-    metadata: {},
-  },
-];
-
-// Jenis metode diturunkan dari kategori/code/provider — bukan dari code tetap —
-// agar tenant bisa punya lebih dari satu rekening/QRIS (code unik arbitrer).
-// Selaras dengan PaymentMethod.manualKind di mobile.
-type MethodKind = "gateway" | "cash" | "transfer" | "ewallet" | "qris";
-
-const methodKind = (item: PaymentMethodItem): MethodKind => {
-  const cat = item.category.toLowerCase();
-  const code = item.code.toLowerCase();
-  const prov = item.provider.toLowerCase();
-  const vt = item.verification_type.toLowerCase();
-  if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
-  if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
-  const k = `${cat} ${code} ${prov}`;
+// Deteksi jenis — identik dgn PaymentMethod (mobile).
+const isCash = (m: Method) => [m.code, m.provider, m.verification_type].some((v) => v.toLowerCase() === "cash");
+const isGateway = (m: Method) =>
+  m.category.toLowerCase() === "gateway" || ["gateway", "auto"].includes(m.verification_type.toLowerCase());
+const isManual = (m: Method) => m.verification_type.toLowerCase() === "manual" && !isCash(m) && !isGateway(m);
+const manualKind = (m: Method): ManualKind => {
+  const k = `${m.category} ${m.code} ${m.provider}`.toLowerCase();
+  if (k.includes("custom") || k.includes("lainnya") || k.includes("edc")) return "custom";
   if (k.includes("qris")) return "qris";
   if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
   return "transfer";
 };
+const t = (v?: string) => (v || "").trim();
 
-// Code unik untuk metode manual baru; prefix = jenis agar methodKind mendeteksi.
-const newManualCode = (kind: "transfer" | "ewallet" | "qris") =>
-  `${kind}_${Date.now().toString(36)}`;
-
-const kindDefaults: Record<
-  "transfer" | "ewallet" | "qris",
-  { name: string; provider: string; instructions: string }
-> = {
-  transfer: {
-    name: "Transfer Bank",
-    provider: "bank_transfer",
-    instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-  },
-  ewallet: {
-    name: "E-wallet",
-    provider: "ewallet",
-    instructions: "Transfer ke e-wallet tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-  },
-  qris: {
-    name: "QRIS",
-    provider: "qris_static",
-    instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-  },
-};
-
-const methodTone = (item: PaymentMethodItem): string => {
-  switch (methodKind(item)) {
-    case "gateway":
-      return "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200";
+/** Alasan metode manual AKTIF belum lengkap (null = lengkap) — sama dgn mobile. */
+const incompleteReason = (m: Method): string | null => {
+  if (!m.is_active || !isManual(m)) return null;
+  const meta = m.metadata || {};
+  switch (manualKind(m)) {
+    case "qris":
+      return t(meta.qr_image_url) ? null : "unggah gambar QR";
     case "transfer":
+      return t(meta.bank_name) && t(meta.account_name) && t(meta.account_number)
+        ? null
+        : "lengkapi nama bank, nama pemilik, dan nomor rekening";
     case "ewallet":
-      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200";
-    case "qris":
-      return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200";
-    default:
-      return "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200";
+      return t(meta.bank_name) && t(meta.account_number) ? null : "lengkapi penyedia dan nomor HP";
+    case "custom":
+      return t(m.display_name) ? null : "beri nama metode";
   }
 };
 
-const methodLabel = (item: PaymentMethodItem): string =>
-  methodKind(item) === "gateway" ? "Otomatis" : "Manual";
-
-const methodSummary = (item: PaymentMethodItem) => {
-  switch (methodKind(item)) {
-    case "transfer":
-    case "ewallet":
-      return (
-        [item.metadata?.bank_name, item.metadata?.account_number, item.metadata?.account_name]
-          .filter(Boolean)
-          .join(" / ") || "Rekening belum diatur"
-      );
-    case "qris":
-      return item.metadata?.qr_image_url ? "QRIS siap dipakai customer" : "QRIS belum diatur";
-    case "cash":
-      return "Konfirmasi langsung ke kasir atau admin";
-    default:
-      return "Pembayaran online otomatis untuk DP dan pelunasan";
-  }
-};
-
-const methodGuide = (item: PaymentMethodItem) => {
-  switch (methodKind(item)) {
-    case "transfer":
-      return "Isi rekening tujuan dan instruksi singkat.";
-    case "ewallet":
-      return "Isi penyedia & nomor tujuan, lalu instruksi singkat.";
-    case "qris":
-      return "Upload QRIS lalu cek preview sebelum diaktifkan.";
-    case "cash":
-      return "Cocok untuk bayar di venue atau kasir.";
-    default:
-      return "Metode otomatis untuk pembayaran online.";
-  }
-};
-
-const methodIcon = (item: PaymentMethodItem) => {
-  switch (methodKind(item)) {
-    case "qris":
-      return QrCode;
-    case "cash":
-      return Wallet;
-    case "ewallet":
-      return Wallet;
-    default:
-      return Landmark;
-  }
-};
+const ADD_OPTIONS: { kind: ManualKind; icon: LucideIcon; title: string; sub: string }[] = [
+  { kind: "transfer", icon: Landmark, title: "Transfer bank", sub: "Rekening bank tujuan transfer" },
+  { kind: "qris", icon: QrCode, title: "QRIS", sub: "QR statis untuk di-scan customer" },
+  { kind: "ewallet", icon: Wallet, title: "E-wallet", sub: "DANA / GoPay / OVO / ShopeePay" },
+  { kind: "custom", icon: SlidersHorizontal, title: "Custom / Lainnya", sub: "Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib." },
+];
 
 export default function PaymentMethodsSettingsPage() {
   const { user } = useAdminSession();
-  const [items, setItems] = useState<PaymentMethodItem[]>(defaults);
-  const [editingCode, setEditingCode] = useState<string | null>(null);
-  const [draftItem, setDraftItem] = useState<PaymentMethodItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [savingMethodCode, setSavingMethodCode] = useState<string | null>(null);
-  const planGate = useMemo(
+  const locked = useMemo(
     () =>
       analyzeTenantFeatureAccess(user || {}, {
         anyFeatures: ["payment_method_management", "manual_payment_verification"],
-      }),
+      }).state !== "available",
     [user],
   );
-  const featureLocked = planGate.state !== "available";
+
+  const [items, setItems] = useState<Method[]>([]);
+  const [gatewayReady, setGatewayReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<number | null>(null);
+
+  // Metode online tak boleh aktif tanpa gateway siap (mirror _gated mobile).
+  const gated = useCallback(
+    (list: Method[], ready: boolean) => (ready ? list : list.map((m) => (isGateway(m) && m.is_active ? { ...m, is_active: false } : m))),
+    [],
+  );
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
+    if (locked) {
+      setLoading(false);
+      return;
+    }
+    void (async () => {
       try {
-        if (featureLocked) {
-          setItems(defaults);
-          return;
-        }
-
-        const paymentRes = await api.get("/admin/payment-methods");
-        setItems(paymentRes.data?.items?.length ? paymentRes.data.items : defaults);
+        const [mRes, gRes] = await Promise.allSettled([api.get("/admin/payment-methods"), api.get("/admin/payment-gateway")]);
+        const g = gRes.status === "fulfilled" ? gRes.value.data?.data ?? gRes.value.data : null;
+        const ready = Boolean(g?.provider && g?.server_key_set && String(g?.status || "").toLowerCase() !== "disabled");
+        setGatewayReady(ready);
+        const list: Method[] = mRes.status === "fulfilled" && Array.isArray(mRes.value.data?.items) ? mRes.value.data.items : [];
+        setItems(gated(list, ready));
       } catch {
-        toast.error("Gagal memuat pengaturan pembayaran");
+        toast.error("Gagal memuat metode pembayaran");
       } finally {
         setLoading(false);
       }
-    };
+    })();
+  }, [locked, gated]);
 
-    void load();
-  }, [featureLocked]);
+  const editAt = (i: number, patch: Partial<Method> & { metadata?: Meta }) =>
+    setItems((cur) =>
+      cur.map((m, idx) => (idx === i ? { ...m, ...patch, metadata: { ...(m.metadata || {}), ...(patch.metadata || {}) } } : m)),
+    );
 
-  const activeCount = useMemo(
-    () => items.filter((item) => item.is_active).length,
-    [items],
-  );
-
-  const getMethodValidationErrors = (item: PaymentMethodItem) => {
-    const errors: string[] = [];
-    const kind = methodKind(item);
-    if (!item.display_name.trim()) errors.push("Nama tampil wajib diisi.");
-    if (!item.instructions.trim()) errors.push("Instruksi pembayaran wajib diisi.");
-    if (kind === "transfer") {
-      if (!item.metadata?.bank_name?.trim()) errors.push("Nama bank wajib diisi.");
-      if (!item.metadata?.account_name?.trim()) errors.push("Nama pemilik rekening wajib diisi.");
-      if (!item.metadata?.account_number?.trim()) errors.push("Nomor rekening wajib diisi.");
-    }
-    if (kind === "ewallet") {
-      if (!item.metadata?.bank_name?.trim()) errors.push("Penyedia e-wallet wajib diisi.");
-      if (!item.metadata?.account_number?.trim()) errors.push("Nomor / ID e-wallet wajib diisi.");
-    }
-    if (kind === "qris" && !item.metadata?.qr_image_url?.trim()) {
-      errors.push("Gambar QRIS wajib diisi.");
-    }
-    return errors;
+  const addManual = (kind: ManualKind) => {
+    const suffix = Date.now().toString(36);
+    const [code, name, provider] = {
+      qris: [`qris_${suffix}`, "QRIS", "qris_static"],
+      ewallet: [`ewallet_${suffix}`, "E-wallet", "ewallet"],
+      transfer: [`transfer_${suffix}`, "Transfer Bank", "bank_transfer"],
+      custom: [`custom_${suffix}`, "Metode Lainnya", "custom"],
+    }[kind];
+    setItems((cur) => [
+      ...cur,
+      {
+        code,
+        display_name: name,
+        category: "manual",
+        verification_type: "manual",
+        channel: kind === "custom" ? "offline" : "online",
+        provider,
+        instructions: "",
+        is_active: true,
+        sort_order: cur.length + 1,
+        metadata: {},
+      },
+    ]);
+    setAdding(false);
   };
 
-  // Tambah metode manual baru (rekening/e-wallet/QRIS ke-N) dan langsung buka
-  // editor-nya. Belum tersimpan sampai editor di-Simpan.
-  const addManualMethod = (kind: "transfer" | "ewallet" | "qris") => {
-    const d = kindDefaults[kind];
-    const item: PaymentMethodItem = {
-      code: newManualCode(kind),
-      display_name: d.name,
-      category: "manual",
-      verification_type: "manual",
-      provider: d.provider,
-      instructions: d.instructions,
-      is_active: false,
-      sort_order: items.length + 1,
-      metadata: {},
-    };
-    setItems((current) => [...current, item]);
-    startEditing(item);
-  };
+  const incomplete = items.filter((m) => incompleteReason(m) !== null);
+  const blocked = incomplete.length > 0;
 
-  const removeMethod = async (item: PaymentMethodItem) => {
-    const nextItems = items.filter((entry) => entry.code !== item.code);
-    await saveItems(nextItems, `${item.display_name} dihapus`, item.code);
-  };
-
-  const startEditing = (item: PaymentMethodItem) => {
-    setEditingCode(item.code);
-    setDraftItem({ ...item, metadata: { ...(item.metadata || {}) } });
-  };
-
-  const cancelEditing = () => {
-    setEditingCode(null);
-    setDraftItem(null);
-  };
-
-  const updateDraft = (patch: Partial<PaymentMethodItem>) => {
-    setDraftItem((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        ...patch,
-        metadata: {
-          ...(current.metadata || {}),
-          ...(patch.metadata || {}),
-        },
-      };
-    });
-  };
-
-  const saveItems = async (
-    nextItems: PaymentMethodItem[],
-    successMessage: string,
-    code?: string,
-  ) => {
-    setSavingMethodCode(code || "all");
+  const save = async () => {
+    setSaving(true);
     try {
-      await api.put("/admin/payment-methods", { items: nextItems });
-      setItems(nextItems);
-      toast.success(successMessage);
-      return true;
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Gagal menyimpan metode pembayaran");
-      return false;
+      const res = await api.put("/admin/payment-methods", { items: gated(items, gatewayReady) });
+      const list: Method[] = Array.isArray(res.data?.items) && res.data.items.length ? res.data.items : items;
+      setItems(gated(list, gatewayReady));
+      toast.success("Metode pembayaran disimpan");
+    } catch (e) {
+      toast.error((e as AxiosError<{ error?: string }>).response?.data?.error || "Gagal menyimpan");
     } finally {
-      setSavingMethodCode(null);
+      setSaving(false);
     }
   };
 
-  const saveDraft = async () => {
-    if (!draftItem) return;
-    const errors = draftItem.is_active ? getMethodValidationErrors(draftItem) : [];
-    if (errors.length > 0) {
-      toast.error("Lengkapi data metode ini dulu.");
-      return;
-    }
-    const nextItems = items.map((item) =>
-      item.code === draftItem.code ? draftItem : item,
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-xl space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+        ))}
+      </div>
     );
-    const ok = await saveItems(nextItems, "Metode pembayaran diperbarui", draftItem.code);
-    if (ok) cancelEditing();
-  };
+  }
 
-  const toggleMethod = async (item: PaymentMethodItem, checked: boolean) => {
-    if (checked) {
-      const errors = getMethodValidationErrors({ ...item, is_active: true });
-      if (errors.length > 0) {
-        startEditing(item);
-        toast.error(`Lengkapi ${item.display_name} sebelum diaktifkan.`);
-        return;
-      }
-    }
-    const nextItems = items.map((entry) =>
-      entry.code === item.code ? { ...entry, is_active: checked } : entry,
-    );
-    await saveItems(
-      nextItems,
-      checked ? `${item.display_name} diaktifkan` : `${item.display_name} dinonaktifkan`,
-      item.code,
-    );
-  };
-
-  const draftErrors =
-    draftItem && draftItem.is_active ? getMethodValidationErrors(draftItem) : [];
+  const indexed = items.map((m, i) => [i, m] as const);
+  const cash = indexed.filter(([, m]) => !isGateway(m) && !isManual(m));
+  const manual = indexed.filter(([, m]) => isManual(m));
+  const gateway = indexed.filter(([, m]) => isGateway(m));
+  const activeCount = items.filter((m) => m.is_active).length;
+  const card = ([i, m]: readonly [number, Method]) => (
+    <MethodCard
+      key={m.code}
+      method={m}
+      gatewayReady={gatewayReady}
+      onChange={(p) => editAt(i, p)}
+      onDelete={isManual(m) ? () => setDeleting(i) : undefined}
+    />
+  );
+  const firstName = blocked ? incomplete[0].display_name || incomplete[0].code : "";
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="mx-auto max-w-xl space-y-3">
+      <h1 className="text-lg font-bold text-slate-950 dark:text-white">Metode Pembayaran</h1>
       <PlanFeatureCallout
         input={user || {}}
-        title="Metode bayar dan verifikasi manual"
-        description="Atur metode yang tampil ke customer dan cara verifikasi pembayaran."
+        title="Metode bayar"
+        description="Atur cara customer membayar booking & pesanan."
         requirement={{ anyFeatures: ["payment_method_management", "manual_payment_verification"] }}
       />
-      <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              Payments
-            </p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">
-              Metode Bayar
-            </h1>
-            <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Pilih metode/channel pembayaran dan cara verifikasinya. Kebijakan{" "}
-              <span className="font-medium">kapan &amp; berapa</span> customer bayar
-              diatur di{" "}
+      {locked ? null : (
+        <>
+          <div className="flex items-start gap-2.5 rounded-2xl bg-blue-50 p-3.5 text-sm leading-snug text-slate-600 dark:bg-blue-500/10 dark:text-slate-300">
+            <Info className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-600" />
+            {activeCount === 0
+              ? "Belum ada metode aktif. Aktifkan minimal satu agar customer bisa membayar."
+              : `${activeCount} metode aktif. Aktifkan/nonaktifkan lewat toggle; isi detail untuk metode transfer.`}
+          </div>
+
+          {cash.length ? (
+            <>
+              <Section label="Tunai" sub="Bayar langsung di kasir" />
+              {cash.map(card)}
+            </>
+          ) : null}
+
+          <Section label="Transfer manual" sub="Customer transfer & unggah bukti; kamu verifikasi" />
+          {manual.map(card)}
+          <Button variant="outline" onClick={() => setAdding(true)} className="h-12 w-full gap-2 rounded-2xl font-extrabold text-blue-600">
+            <Plus className="h-4 w-4" />
+            Tambah rekening / QRIS
+          </Button>
+
+          {gateway.length ? (
+            <>
+              <Section label="Pembayaran online" sub="Otomatis via payment gateway" />
               <Link
-                href="/admin/settings/payment-policy"
-                className="font-medium text-[var(--bookinaja-600)] underline underline-offset-2 dark:text-[var(--bookinaja-200)]"
+                href="/admin/settings/payment-gateway"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-2xl border p-3.5",
+                  gatewayReady
+                    ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10"
+                    : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
+                )}
               >
-                Kebijakan Pembayaran
+                {gatewayReady ? <BadgeCheck className="h-5 w-5 text-emerald-600" /> : <KeyRound className="h-5 w-5 text-blue-600" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-slate-950 dark:text-white">{gatewayReady ? "Gateway aktif" : "Setup payment gateway"}</span>
+                  <span className="block text-xs text-slate-500">
+                    {gatewayReady ? "Metode online di bawah bisa diaktifkan." : "Midtrans / Xendit — perlu untuk metode online."}
+                  </span>
+                </span>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
               </Link>
-              .
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-2 lg:min-w-[160px]">
-            <SummaryStat label="Metode aktif" value={String(activeCount)} />
-          </div>
-        </div>
-      </Card>
+              {gateway.map(card)}
+            </>
+          ) : null}
 
-      <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-        <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-          <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-            Metode Bayar
-          </p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Aktifkan yang tersedia untuk customer.
-          </p>
-        </div>
-
-        <div className="grid gap-3 p-4 sm:p-5 xl:grid-cols-2">
-          {items.map((item) => {
-            const Icon = methodIcon(item);
-            const kind = methodKind(item);
-            const busy = savingMethodCode === item.code || savingMethodCode === "all";
-            const ready = getMethodValidationErrors(item).length === 0;
-
-            return (
-              <div
-                key={item.code}
-                className="rounded-[1.35rem] border border-slate-200 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.92))] p-4 shadow-sm dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))]"
-              >
-                <div className="flex items-start gap-3">
-                  <div className={cn("rounded-2xl p-3", methodTone(item))}>
-                    <Icon className="h-4 w-4" />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                            {item.display_name}
-                          </h2>
-                          <span
-                            className={cn(
-                              "rounded-md px-2.5 py-1 text-[11px] font-medium",
-                              item.is_active
-                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                                : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300",
-                            )}
-                          >
-                            {item.is_active ? "Aktif" : "Nonaktif"}
-                          </span>
-                          <span className="rounded-md bg-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                            {methodLabel(item)}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                          {methodSummary(item)}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                          {methodGuide(item)}
-                        </p>
-                      </div>
-
-                      <Switch
-                        checked={item.is_active}
-                        disabled={busy || loading}
-                        onCheckedChange={(checked) => void toggleMethod(item, checked)}
-                      />
-                    </div>
-
-                    <div className="mt-4 space-y-3">
-                      <div className="flex flex-wrap gap-2">
-                        {kind === "transfer" || kind === "ewallet" ? (
-                          <MiniChip label={item.metadata?.bank_name || (kind === "ewallet" ? "Penyedia belum diatur" : "Bank belum diatur")} />
-                        ) : null}
-                        {kind === "qris" ? (
-                          <MiniChip label={item.metadata?.qr_image_url ? "QRIS siap" : "QRIS kosong"} />
-                        ) : null}
-                        {kind === "gateway" ? <MiniChip label="DP & settlement auto" /> : null}
-                        {kind === "cash" ? <MiniChip label="Tanpa bukti upload" /> : null}
-                        <MiniChip
-                          label={ready ? "Siap dipakai" : "Perlu dilengkapi"}
-                          tone={ready ? "emerald" : "amber"}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                        <div>
-                          <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                            Detail metode
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Nama tampil, instruksi, dan data verifikasi.
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => startEditing(item)}
-                            disabled={busy}
-                            className="h-10 rounded-xl px-3 text-xs"
-                          >
-                            <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                            Edit
-                          </Button>
-                          {kind === "transfer" || kind === "ewallet" || kind === "qris" ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => void removeMethod(item)}
-                              disabled={busy}
-                              className="h-10 rounded-xl px-2 text-xs text-rose-600 hover:text-rose-700"
-                              title="Hapus metode"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          <div className="sticky bottom-0 -mx-4 space-y-2.5 bg-gradient-to-t from-[var(--background,#fff)] via-[var(--background,#fff)] to-transparent px-4 pb-4 pt-6">
+            {blocked ? (
+              <div className="flex items-start gap-2 text-xs font-semibold text-red-600">
+                <AlertCircle className="mt-px h-4 w-4 shrink-0" />
+                {incomplete.length === 1
+                  ? `${firstName} belum lengkap — ${incompleteReason(incomplete[0])}.`
+                  : `${incomplete.length} metode aktif belum lengkap.`}
               </div>
-            );
-          })}
-        </div>
-
-        {/* Tambah metode manual — tenant boleh punya banyak rekening/QRIS. */}
-        <div className="flex flex-col gap-2 border-t border-slate-100 px-4 py-4 dark:border-white/5 sm:flex-row sm:items-center sm:px-5">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Tambah rekening / QRIS lain:
-          </span>
-          <div className="flex flex-wrap gap-2">
+            ) : null}
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => addManualMethod("transfer")}
-              disabled={featureLocked}
-              className="h-9 rounded-lg px-3 text-xs"
+              onClick={() => void save()}
+              disabled={saving || blocked}
+              className={cn("h-12 w-full rounded-xl text-[15px] font-bold", blocked && "bg-slate-400")}
             >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              <Landmark className="mr-1.5 h-3.5 w-3.5" />
-              Transfer bank
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => addManualMethod("qris")}
-              disabled={featureLocked}
-              className="h-9 rounded-lg px-3 text-xs"
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              <QrCode className="mr-1.5 h-3.5 w-3.5" />
-              QRIS
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => addManualMethod("ewallet")}
-              disabled={featureLocked}
-              className="h-9 rounded-lg px-3 text-xs"
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              <Wallet className="mr-1.5 h-3.5 w-3.5" />
-              E-wallet
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : blocked ? "Lengkapi metode dulu" : "Simpan"}
             </Button>
           </div>
-        </div>
-      </Card>
+        </>
+      )}
 
-      <PaymentMethodEditorDialog
-        open={Boolean(editingCode && draftItem)}
-        item={draftItem}
-        errors={draftErrors}
-        busy={Boolean(
-          draftItem && (savingMethodCode === draftItem.code || savingMethodCode === "all"),
-        )}
-        onOpenChange={(open) => {
-          if (!open) cancelEditing();
-        }}
-        onChange={updateDraft}
-        onCancel={cancelEditing}
-        onSave={() => void saveDraft()}
-      />
+      {/* Tambah metode manual */}
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah metode manual</DialogTitle>
+            <DialogDescription>Customer bayar manual lalu unggah bukti — kamu verifikasi.</DialogDescription>
+          </DialogHeader>
+          <div className="-mx-2 space-y-0.5">
+            {ADD_OPTIONS.map((o) => (
+              <button
+                key={o.kind}
+                type="button"
+                onClick={() => addManual(o.kind)}
+                className="flex w-full items-center gap-3.5 rounded-xl px-2 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-blue-50 text-blue-600 dark:bg-blue-500/10">
+                  <o.icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-slate-950 dark:text-white">{o.title}</span>
+                  <span className="block text-xs text-slate-500">{o.sub}</span>
+                </span>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Konfirmasi hapus */}
+      <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Hapus metode?</DialogTitle>
+            <DialogDescription>
+              &ldquo;{deleting !== null ? items[deleting]?.display_name || items[deleting]?.code : ""}&rdquo; akan dihapus. Perubahan berlaku
+              setelah Simpan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleting(null)}>
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (deleting !== null) setItems((cur) => cur.filter((_, i) => i !== deleting));
+                setDeleting(null);
+              }}
+            >
+              Hapus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function SummaryStat({ label, value }: { label: string; value: string }) {
+function Section({ label, sub }: { label: string; sub: string }) {
   return (
-    <div className="rounded-[1.1rem] border border-slate-200/80 bg-white/80 px-3 py-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/[0.04]">
-      <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
-        {label}
-      </p>
-      <p className="mt-1 text-lg font-black tracking-tight text-slate-950 dark:text-white">
-        {value}
-      </p>
+    <div className="px-0.5 pt-2">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-xs text-slate-500">{sub}</div>
     </div>
   );
 }
 
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      <Label>{label}</Label>
-      {children}
-    </div>
-  );
+function iconFor(m: Method): LucideIcon {
+  if (isGateway(m)) return KeyRound;
+  if (isCash(m)) return Wallet;
+  return { qris: QrCode, ewallet: Wallet, transfer: Landmark, custom: SlidersHorizontal }[manualKind(m)];
 }
 
-function MiniChip({
-  label,
-  tone = "slate",
-}: {
-  label: string;
-  tone?: "slate" | "emerald" | "amber";
-}) {
-  const tones = {
-    slate:
-      "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300",
-    emerald:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200",
-    amber:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200",
-  };
-
-  return (
-    <span className={cn("rounded-md border px-2.5 py-1 text-[11px] font-medium", tones[tone])}>
-      {label}
-    </span>
-  );
+function StatusPill({ m, locked }: { m: Method; locked: boolean }) {
+  const meta = m.metadata || {};
+  let tone: "pend" | "mut" | "crit" | "live" = "live";
+  let text = "Aktif";
+  if (locked) [tone, text] = ["pend", "Terkunci · perlu gateway"];
+  else if (!m.is_active) [tone, text] = ["mut", "Nonaktif"];
+  else if (isManual(m)) {
+    const kind = manualKind(m);
+    const reason = incompleteReason(m);
+    if (kind === "qris" && reason) [tone, text] = ["crit", "Aktif · unggah QR"];
+    else if (reason && kind !== "custom") [tone, text] = ["crit", "Aktif · lengkapi rekening"];
+    else if (kind === "qris") text = "Aktif · QR terpasang";
+    else if (kind === "custom") text = t(meta.qr_image_url) ? "Aktif · QR terpasang" : "Aktif · dicatat di kasir";
+    else text = [t(meta.bank_name), t(meta.account_number)].filter(Boolean).join(" · ") || "Aktif";
+  }
+  const cls = {
+    live: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+    mut: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400",
+    crit: "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300",
+    pend: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
+  }[tone];
+  return <span className={cn("inline-block rounded-full px-2 py-0.5 text-[11px] font-bold", cls)}>{text}</span>;
 }
 
-function PaymentMethodEditorDialog({
-  open,
-  item,
-  errors,
-  busy,
-  onOpenChange,
+function MethodCard({
+  method: m,
+  gatewayReady,
   onChange,
-  onCancel,
-  onSave,
+  onDelete,
 }: {
-  open: boolean;
-  item: PaymentMethodItem | null;
-  errors: string[];
-  busy: boolean;
-  onOpenChange: (open: boolean) => void;
-  onChange: (patch: Partial<PaymentMethodItem>) => void;
-  onCancel: () => void;
-  onSave: () => void;
+  method: Method;
+  gatewayReady: boolean;
+  onChange: (p: Partial<Method> & { metadata?: Meta }) => void;
+  onDelete?: () => void;
 }) {
-  if (!item) return null;
-  const kind = methodKind(item);
+  const locked = isGateway(m) && !gatewayReady;
+  const active = m.is_active && !locked;
+  const meta = m.metadata || {};
+  const kind = manualKind(m);
+  const f = (label: string, value: string, set: (v: string) => void, placeholder: string, opts?: { area?: boolean; inputMode?: "numeric" | "tel" }) => (
+    <div className="space-y-1">
+      <div className="text-xs font-semibold text-slate-500">{label}</div>
+      {opts?.area ? (
+        <Textarea rows={2} value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} />
+      ) : (
+        <Input inputMode={opts?.inputMode} value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} />
+      )}
+    </div>
+  );
+  const metaSet = (k: keyof Meta) => (v: string) => onChange({ metadata: { [k]: v } });
+  const qr = (optional: boolean) => (
+    <div className="space-y-1">
+      <div className="text-xs font-semibold text-slate-500">{optional ? "Gambar QR (opsional)" : "Gambar QR"}</div>
+      <div className="max-w-[200px]">
+        <SingleImageUpload
+          value={meta.qr_image_url || ""}
+          onChange={(url) => onChange({ metadata: { qr_image_url: url } })}
+          endpoint="/admin/upload-media"
+          label=""
+          aspect="square"
+          uploadPreset="qris"
+        />
+      </div>
+    </div>
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-dvh !w-screen !max-w-none flex-col overflow-hidden rounded-none border-0 bg-background p-0 sm:h-auto sm:!w-[760px] sm:!max-w-[calc(100vw-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:border sm:p-0">
-        <DialogHeader className="shrink-0 border-b px-4 py-4 sm:px-6 sm:py-5">
-          <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white sm:text-xl">
-            Edit {item.display_name}
-          </DialogTitle>
-          <DialogDescription className="text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Rapikan data yang memang dipakai customer saat checkout atau saat diminta bayar manual.
-          </DialogDescription>
-        </DialogHeader>
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
+      <div className="flex items-center gap-3">
+        <span
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            active ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10" : "bg-slate-100 text-slate-400 dark:bg-white/5",
+          )}
+        >
+          {createElement(iconFor(m), { className: "h-5 w-5" })}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-extrabold text-slate-950 dark:text-white">{m.display_name || m.code}</div>
+          <div className="mt-0.5">
+            <StatusPill m={m} locked={locked} />
+          </div>
+        </div>
+        <Switch checked={active} disabled={locked} onCheckedChange={(v) => onChange({ is_active: v })} />
+        {onDelete ? (
+          <button type="button" aria-label="Hapus metode" onClick={onDelete} className="p-1 text-slate-400 hover:text-red-600">
+            <Trash2 className="h-5 w-5" />
+          </button>
+        ) : null}
+      </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-          <div className="space-y-4">
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_240px]">
-              <Field label="Nama tampil">
-                <Input
-                  value={item.display_name}
-                  onChange={(e) => onChange({ display_name: e.target.value })}
-                  disabled={busy}
-                />
-              </Field>
+      {locked ? (
+        <Link
+          href="/admin/settings/payment-gateway"
+          className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <Lock className="h-4 w-4" />
+          <span className="flex-1">Setup payment gateway dulu untuk memakai metode ini.</span>
+          <ChevronRight className="h-4 w-4" />
+        </Link>
+      ) : null}
 
-              <Field label="Status">
-                <div className="flex min-h-11 items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
-                  <div>
-                    <div className="text-sm font-medium text-slate-900 dark:text-white">
-                      {item.is_active ? "Aktif" : "Nonaktif"}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {item.is_active ? "Metode ini tampil ke customer" : "Metode ini disembunyikan"}
-                    </div>
-                  </div>
-                  <Switch
-                    checked={item.is_active}
-                    onCheckedChange={(checked) => onChange({ is_active: checked })}
-                    disabled={busy}
-                  />
-                </div>
-              </Field>
-            </div>
-
-            {kind !== "gateway" && kind !== "cash" ? (
-              <Field label="Diterima di mana">
+      {isManual(m) && m.is_active ? (
+        <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3 dark:border-white/5">
+          {kind === "qris" ? (
+            <>
+              {qr(false)}
+              {f("Nama merchant (opsional)", meta.account_name || "", metaSet("account_name"), "Nama yang tertera di QR")}
+              {f("Instruksi (opsional)", m.instructions, (v) => onChange({ instructions: v }), "mis. Scan pakai aplikasi apa pun", { area: true })}
+            </>
+          ) : kind === "ewallet" ? (
+            <>
+              {f("Penyedia", meta.bank_name || "", metaSet("bank_name"), "mis. DANA, GoPay, OVO, ShopeePay")}
+              {f("Nama pemilik", meta.account_name || "", metaSet("account_name"), "Nama sesuai akun e-wallet")}
+              {f("Nomor HP terdaftar", meta.account_number || "", metaSet("account_number"), "08xxxxxxxxxx", { inputMode: "tel" })}
+              {f("Instruksi (opsional)", m.instructions, (v) => onChange({ instructions: v }), "Catatan untuk customer", { area: true })}
+            </>
+          ) : kind === "transfer" ? (
+            <>
+              {f("Nama bank", meta.bank_name || "", metaSet("bank_name"), "mis. BCA, Mandiri, BNI")}
+              {f("Nama pemilik rekening", meta.account_name || "", metaSet("account_name"), "Nama sesuai rekening")}
+              {f("Nomor rekening", meta.account_number || "", metaSet("account_number"), "Nomor tujuan transfer", { inputMode: "numeric" })}
+              {f("Instruksi (opsional)", m.instructions, (v) => onChange({ instructions: v }), "Catatan untuk customer", { area: true })}
+            </>
+          ) : (
+            <>
+              {f("Nama metode", m.display_name, (v) => onChange({ display_name: v }), "mis. QRIS EDC, Debit EDC, Kartu Kredit")}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Diterima di mana</div>
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { value: "online", title: "Online", sub: "Customer bayar dari HP" },
-                      { value: "offline", title: "Offline", sub: "Bayar langsung di lokasi" },
+                      ["online", "Online", "Dibayar dari HP", Smartphone],
+                      ["offline", "Offline", "Bayar di lokasi", Store],
                     ] as const
-                  ).map((opt) => {
-                    const current = String(item.channel || "online").toLowerCase();
-                    const selected = current === opt.value;
+                  ).map(([v, l, s, I]) => {
+                    const selected = v === "offline" ? (m.channel || "").toLowerCase() === "offline" : (m.channel || "").toLowerCase() !== "offline";
                     return (
                       <button
-                        key={opt.value}
+                        key={v}
                         type="button"
-                        disabled={busy}
-                        onClick={() => onChange({ channel: opt.value })}
+                        onClick={() => onChange({ channel: v })}
                         className={cn(
-                          "rounded-lg border px-3 py-2 text-left transition",
-                          selected
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
-                            : "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]",
+                          "rounded-xl border px-3 py-2.5 text-left",
+                          selected ? "border-blue-600 bg-blue-50 dark:bg-blue-500/10" : "border-slate-200 bg-white dark:border-white/10 dark:bg-transparent",
                         )}
                       >
-                        <div className="text-sm font-medium text-slate-900 dark:text-white">
-                          {opt.title}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">{opt.sub}</div>
+                        <span className={cn("flex items-center gap-1.5 text-sm font-bold", selected ? "text-blue-600" : "text-slate-900 dark:text-white")}>
+                          <I className="h-4 w-4" />
+                          {l}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">{s}</span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Metode offline (mis. QRIS/Debit EDC di mesin counter) hanya diterima di lokasi dan
-                  tidak muncul di halaman bayar online customer.
-                </p>
-              </Field>
-            ) : null}
-
-            {kind === "transfer" || kind === "ewallet" ? (
-              <div className="grid gap-3 md:grid-cols-2">
-                <Field label={kind === "ewallet" ? "Penyedia (DANA/GoPay/OVO)" : "Nama bank"}>
-                  <Input
-                    value={item.metadata?.bank_name || ""}
-                    onChange={(e) =>
-                      onChange({ metadata: { bank_name: e.target.value } })
-                    }
-                    disabled={busy}
-                  />
-                </Field>
-                <Field label="Atas nama">
-                  <Input
-                    value={item.metadata?.account_name || ""}
-                    onChange={(e) =>
-                      onChange({ metadata: { account_name: e.target.value } })
-                    }
-                    disabled={busy}
-                  />
-                </Field>
-                <Field label={kind === "ewallet" ? "Nomor HP / ID e-wallet" : "Nomor rekening"} className="md:col-span-2">
-                  <Input
-                    value={item.metadata?.account_number || ""}
-                    onChange={(e) =>
-                      onChange({ metadata: { account_number: e.target.value } })
-                    }
-                    disabled={busy}
-                  />
-                </Field>
               </div>
-            ) : null}
-
-            {kind === "qris" ? (
-              <Field label="QRIS">
-                <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                  <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
-                    <div className="flex justify-center">
-                      <div className="w-full max-w-[240px]">
-                        <SingleImageUpload
-                          value={item.metadata?.qr_image_url || ""}
-                          onChange={(url) => onChange({ metadata: { qr_image_url: url } })}
-                          endpoint="/admin/upload-media"
-                          label=""
-                          aspect="square"
-                          className="max-w-[240px]"
-                          uploadPreset="qris"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div>
-                        <div className="text-sm font-medium text-slate-900 dark:text-white">
-                          Upload QRIS final
-                        </div>
-                        <div className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                          Pakai gambar QRIS yang jelas dan final. Customer cukup scan dari halaman checkout atau bukti bayar.
-                        </div>
-                      </div>
-
-                      <Input
-                        value={item.metadata?.qr_image_url || ""}
-                        onChange={(e) =>
-                          onChange({ metadata: { qr_image_url: e.target.value } })
-                        }
-                        disabled={busy}
-                        placeholder="Atau isi URL gambar QRIS"
-                      />
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <MiniChip
-                          label={item.metadata?.qr_image_url ? "QRIS terpasang" : "Belum ada QRIS"}
-                          tone={item.metadata?.qr_image_url ? "emerald" : "amber"}
-                        />
-                        {item.metadata?.qr_image_url ? (
-                          <a
-                            href={item.metadata.qr_image_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-2 text-xs font-medium text-blue-600"
-                          >
-                            <Link2 className="h-3.5 w-3.5" />
-                            Buka preview
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Field>
-            ) : null}
-
-            <Field label="Instruksi">
-              <Textarea
-                value={item.instructions}
-                onChange={(e) => onChange({ instructions: e.target.value })}
-                rows={4}
-                disabled={busy}
-              />
-            </Field>
-          </div>
-
-          <div className="mt-4">
-            {errors.length > 0 ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm leading-6 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
-                {errors.join(" ")}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Siap dipakai.
-              </div>
-            )}
-          </div>
+              {qr(true)}
+              {f("Instruksi (opsional)", m.instructions, (v) => onChange({ instructions: v }), "mis. Bayar di mesin EDC lalu simpan struk", { area: true })}
+            </>
+          )}
         </div>
-
-        <DialogFooter className="shrink-0 border-t bg-background px-4 py-4 sm:px-6">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={busy}
-            className="h-10 rounded-lg"
-          >
-            <X className="mr-1.5 h-3.5 w-3.5" />
-            Batal
-          </Button>
-          <Button
-            type="button"
-            onClick={onSave}
-            disabled={busy}
-            className="h-10 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-          >
-            <Save className="mr-1.5 h-3.5 w-3.5" />
-            {busy ? "Menyimpan..." : "Simpan"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      ) : null}
+    </div>
   );
 }
