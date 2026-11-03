@@ -843,10 +843,13 @@ function DatePickerField({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-auto overflow-hidden rounded-lg border-none p-0 shadow-lg"
+          className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-2 shadow-xl"
           align="start"
         >
           <Calendar
+            className="w-full [--cell-size:2.4rem]"
+            locale={idLocale}
+            weekStartsOn={1}
             mode="single"
             selected={selectedDate}
             onSelect={(date) => onChange(fromPickerDate(date))}

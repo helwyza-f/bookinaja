@@ -46,7 +46,7 @@ export function ReportPeriodBar({ period, className }: { period: ReportPeriodSta
             <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-slate-400" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto max-w-[calc(100vw-2rem)] rounded-2xl p-0">
+        <PopoverContent align="start" className="w-[min(calc(100vw-2rem),460px)] rounded-2xl p-0">
           <div className="flex flex-col sm:flex-row">
             {/* Preset cepat */}
             <div className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 sm:w-40 sm:flex-col sm:border-b-0 sm:border-r dark:border-white/10">
@@ -72,7 +72,7 @@ export function ReportPeriodBar({ period, className }: { period: ReportPeriodSta
             </div>
 
             {/* Rentang khusus — kalender custom (bukan input native) */}
-            <div className="p-3">
+            <div className="w-full p-3 sm:w-[300px]">
               <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Rentang khusus
               </div>
@@ -85,7 +85,7 @@ export function ReportPeriodBar({ period, className }: { period: ReportPeriodSta
                 selected={draft}
                 onSelect={setDraft}
                 disabled={{ after: new Date() }}
-                className="p-0"
+                className="mx-auto w-full max-w-[280px] p-0 [--cell-size:2.25rem]"
               />
               <div className="mt-3 flex items-center gap-2">
                 <div className="min-w-0 flex-1 truncate rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:bg-white/5 dark:text-slate-200">
