@@ -9,6 +9,7 @@ import '../repositories/customer_reservation_repository.dart'
 import '../repositories/customers_repository.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
+import '../models/pos_promo_option.dart';
 
 /// Status validasi nomor WA di form booking (mengikuti flow customer web).
 enum PhoneStatus { idle, validating, valid, invalid }
@@ -364,6 +365,17 @@ class CreateBookingController extends ChangeNotifier {
     }
     notifyListeners();
     return null;
+  }
+
+  /// Daftar promo utk picker (tanpa ketik kode). Kosong bila jadwal belum lengkap.
+  Future<List<PosPromoOption>> availablePromos() async {
+    if (pkg == null || (!isInterday && slot == null) || resource == null) return const [];
+    return _bookings.availablePromos(
+      subtotal: effectiveBase,
+      resourceId: resource!.resourceId,
+      startLocal: _startLocal(),
+      customerId: foundCustomer?.id,
+    );
   }
 
   /// Preview kode promo. Butuh paket & slot (untuk non-interday) sudah dipilih.

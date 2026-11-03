@@ -26,6 +26,7 @@ import 'operations.dart';
 import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/pos_promo_picker.dart';
 
 /// Padding atas grid = tinggi header mengambang (search + chip) + sedikit buffer
 /// supaya border & shadow kartu baris pertama tak ke-clip di balik header.
@@ -1293,72 +1294,9 @@ class _CartBody extends StatelessWidget {
                 ],
               ),
             ),
-          if (ctrl.hasPromo && ctrl.promoDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Promo ${ctrl.appliedPromoCode}',
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.promoDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (ctrl.hasReward && ctrl.rewardDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Reward member',
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.rewardDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (ctrl.hasPoints && ctrl.pointsDiscount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tukar ${ctrl.pointsUsed} poin',
-                      style: BKText.captionN.copyWith(color: BK.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '− Rp${rupiah(ctrl.pointsDiscount)}',
-                    style: BKText.captionN.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          // Baris ringkasan promo/reward/poin dihapus: nominalnya sudah tampil di
+          // baris kontrolnya masing-masing (_PromoRow/_RewardRow/_PointsRow) +
+          // Total mencoret harga asal → tak perlu diulang di sini.
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(
@@ -1526,7 +1464,7 @@ class _CustomerRow extends StatelessWidget {
   }
 }
 
-/// Baris promo opsional di keranjang kasir. Kosong → tombol "Pakai kode promo";
+/// Baris promo opsional di keranjang kasir. Kosong → tombol "Pakai promo";
 /// terpasang → kode + potongan + tombol lepas. Ketuk untuk buka input kode.
 class _PromoRow extends StatelessWidget {
   const _PromoRow({required this.ctrl});
@@ -1555,8 +1493,8 @@ class _PromoRow extends StatelessWidget {
                 children: [
                   Text(
                     has
-                        ? 'Promo ${ctrl.appliedPromoCode}'
-                        : 'Pakai kode promo (opsional)',
+                        ? ctrl.promoLabel
+                        : 'Pakai promo',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: BKText.bodyStrong.copyWith(
@@ -1602,110 +1540,30 @@ Future<void> _openPromoSheet(BuildContext context, PosController ctrl) async {
   );
 }
 
-/// Sheet input kode promo untuk keranjang kasir. Validasi di server saat "Terapkan"
-/// (order pending dibuat lebih dulu); diskon langsung tercermin di total keranjang.
-class _PosPromoSheet extends StatefulWidget {
+/// Sheet pilih promo untuk keranjang kasir: daftar promo yang tersedia (tanpa
+/// ketik kode), input kode manual jadi opsi terakhir. Validasi final di server
+/// saat dipasang (order pending dibuat lebih dulu); diskon tercermin di total.
+class _PosPromoSheet extends StatelessWidget {
   const _PosPromoSheet({required this.ctrl, this.dialog = false});
   final PosController ctrl;
   final bool dialog;
 
   @override
-  State<_PosPromoSheet> createState() => _PosPromoSheetState();
-}
-
-class _PosPromoSheetState extends State<_PosPromoSheet> {
-  final _codeCtrl = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _codeCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _apply() async {
-    final code = _codeCtrl.text.trim();
-    if (code.isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final ok = await widget.ctrl.applyCartPromo(code);
-    if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() {
-        _busy = false;
-        _error = widget.ctrl.promoError ?? 'Kode promo tidak valid';
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: BK.bg,
-        borderRadius: widget.dialog
-            ? BorderRadius.circular(BK.r14)
-            : const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        18,
-        16,
-        18,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Kode promo', style: BKText.title),
-          const SizedBox(height: 4),
-          Text('Masukkan kode promo tenant untuk memotong total order.',
-              style: BKText.captionN),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _codeCtrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _busy ? null : _apply(),
-            decoration: InputDecoration(
-              hintText: 'mis. HEMAT10',
-              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-              isDense: true,
-              filled: true,
-              fillColor: BK.card2,
-              prefixIcon:
-                  const Icon(Icons.local_offer_outlined, size: 18, color: BK.ink3),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.rSm),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.rSm),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.rSm),
-                borderSide: const BorderSide(color: BK.accent, width: 1.4),
-              ),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(_error!, style: BKText.captionN.copyWith(color: BK.crit)),
-          ],
-          const SizedBox(height: 14),
-          BKButton.primary('Terapkan',
-              expand: true, size: BKSize.lg, loading: _busy, onPressed: _apply),
-        ],
-      ),
+    // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
+    final blocked = ctrl.hasReward
+        ? 'Reward membership sedang dipakai — lepas reward dulu untuk memakai promo.'
+        : ctrl.hasPoints
+            ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.'
+            : null;
+    return PosPromoPicker(
+      dialog: dialog,
+      blockedReason: blocked,
+      load: () => ctrl.availablePromos(ctrl.cartTotal, customerId: ctrl.customerId),
+      onApply: (code) async {
+        final ok = await ctrl.applyCartPromo(code);
+        return ok ? null : (ctrl.promoError ?? 'Kode promo tidak valid');
+      },
     );
   }
 }

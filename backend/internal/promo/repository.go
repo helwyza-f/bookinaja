@@ -2,11 +2,13 @@ package promo
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -54,15 +56,52 @@ func (r *Repository) List(ctx context.Context, tenantID uuid.UUID, filter ListFi
 	if err := r.db.SelectContext(ctx, &items, query, args...); err != nil {
 		return nil, err
 	}
-	for i := range items {
-		resourceIDs, count, err := r.loadPromoStats(ctx, items[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		items[i].ResourceIDs = resourceIDs
-		items[i].UsageCount = count
+	if err := r.loadPromoStatsBatch(ctx, items); err != nil {
+		return nil, err
 	}
 	return items, nil
+}
+
+// loadPromoStatsBatch = loadPromoStats untuk banyak promo dalam 2 query (bukan
+// 2 query per promo) — List dipanggil tiap picker promo kasir dibuka.
+func (r *Repository) loadPromoStatsBatch(ctx context.Context, items []Promo) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(items))
+	idx := make(map[uuid.UUID]int, len(items))
+	for i := range items {
+		ids[i] = items[i].ID
+		idx[items[i].ID] = i
+	}
+	var res []struct {
+		PromoID    uuid.UUID `db:"promo_id"`
+		ResourceID uuid.UUID `db:"resource_id"`
+	}
+	if err := r.db.SelectContext(ctx, &res, `
+		SELECT promo_id, resource_id FROM tenant_promo_resources
+		WHERE promo_id = ANY($1)
+		ORDER BY created_at ASC`, pq.Array(ids)); err != nil {
+		return err
+	}
+	for _, row := range res {
+		i := idx[row.PromoID]
+		items[i].ResourceIDs = append(items[i].ResourceIDs, row.ResourceID)
+	}
+	var counts []struct {
+		PromoID uuid.UUID `db:"promo_id"`
+		Count   int       `db:"count"`
+	}
+	if err := r.db.SelectContext(ctx, &counts, `
+		SELECT promo_id, COUNT(*) AS count FROM tenant_promo_redemptions
+		WHERE promo_id = ANY($1) AND status = 'redeemed'
+		GROUP BY promo_id`, pq.Array(ids)); err != nil {
+		return err
+	}
+	for _, c := range counts {
+		items[idx[c.PromoID]].UsageCount = c.Count
+	}
+	return nil
 }
 
 func (r *Repository) GetByID(ctx context.Context, tenantID, promoID uuid.UUID) (*Promo, error) {
@@ -85,6 +124,16 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, promoID uuid.UUID) (
 	item.ResourceIDs = resourceIDs
 	item.UsageCount = count
 	return &item, nil
+}
+
+// NameByID mengambil nama promo saja (1 query, tanpa statistik) — untuk label
+// tampilan di order. Termasuk promo yang sudah dihapus (histori tetap bernama).
+func (r *Repository) NameByID(ctx context.Context, tenantID, promoID uuid.UUID) (string, error) {
+	var name string
+	err := r.db.GetContext(ctx, &name, `
+		SELECT COALESCE(name, '') FROM tenant_promo_codes
+		WHERE id = $1 AND tenant_id = $2 LIMIT 1`, promoID, tenantID)
+	return name, err
 }
 
 func (r *Repository) GetByCode(ctx context.Context, tenantID uuid.UUID, code string) (*Promo, error) {
@@ -119,10 +168,11 @@ func (r *Repository) GetTenantTimezone(ctx context.Context, tenantID uuid.UUID) 
 	return timezone, err
 }
 
-func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
+// Upsert menyimpan promo dan mengembalikan ID-nya (ID baru dibuat saat insert).
+func (r *Repository) Upsert(ctx context.Context, promo Promo) (uuid.UUID, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	defer tx.Rollback()
 
@@ -170,11 +220,11 @@ func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
 			WHERE id = :id AND tenant_id = :tenant_id AND deleted_at IS NULL`, promo)
 	}
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_promo_resources WHERE promo_id = $1`, promo.ID); err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	for _, resourceID := range promo.ResourceIDs {
 		if _, err := tx.ExecContext(ctx, `
@@ -182,11 +232,14 @@ func (r *Repository) Upsert(ctx context.Context, promo Promo) error {
 			VALUES ($1, $2, $3, $4, NOW())`,
 			uuid.New(), promo.ID, promo.TenantID, resourceID,
 		); err != nil {
-			return err
+			return uuid.Nil, err
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return uuid.Nil, err
+	}
+	return promo.ID, nil
 }
 
 func (r *Repository) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID, isActive bool, actorID *uuid.UUID) error {
@@ -221,11 +274,12 @@ func (r *Repository) ListRedemptions(ctx context.Context, tenantID, promoID uuid
 		SELECT
 			r.id, r.promo_id, r.tenant_id, r.booking_id, r.customer_id, r.promo_code,
 			r.discount_amount, r.original_amount, r.final_amount, r.status, r.redeemed_at,
-			COALESCE(c.name, '-') AS customer_name,
-			COALESCE(res.name, '-') AS resource_name,
-			COALESCE(b.status, '') AS booking_status
+			COALESCE(NULLIF(c.name, ''), 'Tanpa pelanggan') AS customer_name,
+			COALESCE(res.name, CASE WHEN so.id IS NOT NULL THEN 'Kasir ' || so.order_number END, '-') AS resource_name,
+			COALESCE(b.status, so.status, '') AS booking_status
 		FROM tenant_promo_redemptions r
 		LEFT JOIN bookings b ON b.id = r.booking_id
+		LEFT JOIN sales_orders so ON so.id = r.sales_order_id
 		LEFT JOIN customers c ON c.id = r.customer_id
 		LEFT JOIN resources res ON res.id = b.resource_id
 		WHERE r.tenant_id = $1 AND r.promo_id = $2
@@ -247,4 +301,34 @@ func (r *Repository) loadPromoStats(ctx context.Context, promoID uuid.UUID) ([]u
 		return nil, 0, err
 	}
 	return resourceIDs, count, nil
+}
+
+// Delete menghapus (soft delete) promo yang belum pernah dipakai. Promo yang
+// sudah punya redemption, atau masih terpasang di order/booking (termasuk order
+// kasir pending yang belum di-redeem), ditolak dengan ErrPromoInUse —
+// cukup dinonaktifkan agar histori & laporan tetap utuh.
+func (r *Repository) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
+	var used bool
+	if err := r.db.GetContext(ctx, &used, `
+		SELECT EXISTS (SELECT 1 FROM tenant_promo_redemptions WHERE promo_id = $1)
+		    OR EXISTS (SELECT 1 FROM sales_orders WHERE promo_id = $1)
+		    OR EXISTS (SELECT 1 FROM bookings WHERE promo_id = $1)`, promoID); err != nil {
+		return err
+	}
+	if used {
+		return ErrPromoInUse
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE tenant_promo_codes
+		SET deleted_at = NOW(), is_active = FALSE, updated_by = $1, updated_at = NOW()
+		WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL`,
+		actorID, promoID, tenantID,
+	)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

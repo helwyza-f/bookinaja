@@ -169,7 +169,7 @@ class _View extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Kebijakan global berlaku untuk semua resource. Override per-resource tersedia di advanced settings resource detail.',
+                'Kebijakan ini berlaku untuk semua resource. Aturan khusus per resource bisa diatur lewat web (Kebijakan pembayaran → Atur per resource).',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
               ),
             ),

@@ -9,6 +9,7 @@ import '../services/pos_receipt.dart';
 import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_controller.dart';
+import '../screens/receipt_settings_screen.dart';
 import '../theme.dart';
 import 'receipt_share.dart';
 import 'success_screen.dart';
@@ -59,14 +60,18 @@ Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
 
 /// Cetak manual dari tombol success screen. Beri umpan balik jelas bila printer
 /// belum terhubung.
+/// Gate cetak manual: printer belum terhubung → langsung buka layar Nota /
+/// Struk (tempat hubungkan printer Bluetooth) alih-alih cuma toast.
+Future<bool> _ensurePrinterOrOpenSetup(BuildContext context) async {
+  if (await ThermalPrinter.instance.ensureConnected()) return true;
+  if (!context.mounted) return false;
+  BkToast.error(context, 'Printer belum terhubung', subtitle: 'Hubungkan printer Bluetooth dulu.');
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiptSettingsScreen()));
+  return false;
+}
+
 Future<void> printReceiptManual(BuildContext context, PosResult r) async {
-  if (!await ThermalPrinter.instance.ensureConnected()) {
-    if (context.mounted) {
-      BkToast.error(context, 'Printer belum terhubung',
-          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
-    }
-    return;
-  }
+  if (!await _ensurePrinterOrOpenSetup(context)) return;
   if (!context.mounted) return;
   try {
     final cashier = context.read<AuthController>().account?.name ?? '';
@@ -95,13 +100,7 @@ Future<void> autoPrintBookingReceipt(BuildContext context, BookingDetail d) asyn
 /// Cetak nota thermal untuk booking (manual, dari layar Detail Booking). Sama
 /// seperti jalur kasir: beri umpan balik jelas bila printer belum terhubung.
 Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) async {
-  if (!await ThermalPrinter.instance.ensureConnected()) {
-    if (context.mounted) {
-      BkToast.error(context, 'Printer belum terhubung',
-          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
-    }
-    return;
-  }
+  if (!await _ensurePrinterOrOpenSetup(context)) return;
   if (!context.mounted) return;
   try {
     final cashier = context.read<AuthController>().account?.name ?? '';
@@ -123,8 +122,30 @@ Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
   final s = await loadReceiptSettings(context);
   if (!context.mounted) return;
   final text = posReceiptText(s, r, tenantName: tenantName, cashierName: cashier);
-  await shareReceiptViaWa(context, text: text, subject: 'Nota ${r.orderNumber}');
+  await shareReceiptViaWa(context,
+      text: text,
+      subject: 'Nota ${r.orderNumber}',
+      doc: _shareDoc(s, posReceiptBody(s, r, cashierName: cashier), tenantName: tenantName));
 }
+
+/// Rakit ReceiptShareDoc dari setelan + body (header/footer sudah di-gate toggle)
+/// untuk gambar WA WYSIWYG — paritas dgn cetak & preview. [tenantName] (profil)
+/// jadi baris pertama header bila toggle showTenantName aktif.
+ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body, {String tenantName = ''}) => ReceiptShareDoc(
+      header: [
+        if (s.showTenantName && tenantName.trim().isNotEmpty) tenantName.trim(),
+        if (s.showTitle && s.title.trim().isNotEmpty) s.title.trim(),
+        if (s.showSubtitle && s.subtitle.trim().isNotEmpty) s.subtitle.trim(),
+        if (s.showAddress && s.address.trim().isNotEmpty) ...s.address.trim().split('\n'),
+      ],
+      body: body.join('\n'),
+      footer: s.showFooter && s.footer.trim().isNotEmpty ? s.footer.trim().split('\n') : const [],
+      wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
+      logoUrl: s.logoUrl,
+      headerAlign: s.headerAlign,
+      footerAlign: s.footerAlign,
+      paperSize: s.paperSize,
+    );
 
 /// Bagikan nota booking via WhatsApp (pilih kontak sendiri; teks/gambar).
 Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async {
@@ -134,7 +155,10 @@ Future<void> shareBookingReceiptWa(BuildContext context, BookingDetail d) async 
   final s = await loadReceiptSettings(context);
   if (!context.mounted) return;
   final text = bookingReceiptText(s, d, tenantName: tenantName, cashierName: cashier);
-  await shareReceiptViaWa(context, text: text, subject: 'Nota booking');
+  await shareReceiptViaWa(context,
+      text: text,
+      subject: 'Nota booking',
+      doc: _shareDoc(s, bookingReceiptBody(s, d, cashierName: cashier), tenantName: tenantName));
 }
 
 /// "Momen menang" pembayaran lunas kasir + opsi cetak nota (auto saat muncul,
@@ -164,13 +188,12 @@ void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}
     heroLabel: isCash ? 'Kembalian' : 'Total dibayar',
     heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
     content: detail,
-    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default).
+    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default). Kirim
+    // nota via WA pindah ke Detail Pesanan — success screen fokus konfirmasi+cetak.
     actions: [
       const BkSuccessAction('Selesai'),
       BkSuccessAction('Cetak nota',
           filled: false, icon: Icons.print_outlined, onTap: () => printReceiptManual(context, r)),
-      BkSuccessAction('Kirim via WA',
-          filled: false, icon: Icons.chat_rounded, onTap: () => sharePosReceiptWa(context, r)),
     ],
   ).whenComplete(() => onDone?.call());
 }

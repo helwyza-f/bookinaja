@@ -156,6 +156,7 @@ class ThermalPrinter {
   /// [headerAlign]/[footerAlign] menerima 'left' | 'center' | 'right'.
   /// Mengembalikan true bila byte terkirim.
   Future<bool> printReceipt({
+    String tenantName = '',
     String title = '',
     String subtitle = '',
     String address = '',
@@ -165,6 +166,7 @@ class ThermalPrinter {
     String paperSize = '58',
     String headerAlign = 'center',
     String footerAlign = 'center',
+    String wordmark = '', // "powered by" kecil di paling bawah ('' = tidak dicetak)
   }) async {
     if (!await ensureConnected()) return false;
     final profile = await CapabilityProfile.load();
@@ -189,6 +191,11 @@ class ThermalPrinter {
       }
     }
 
+    if (tenantName.trim().isNotEmpty) {
+      bytes += gen.text(tenantName.trim(),
+          styles: PosStyles(
+              align: hAlign, bold: true, height: PosTextSize.size2, width: PosTextSize.size2));
+    }
     if (title.trim().isNotEmpty) {
       bytes += gen.text(title.trim(),
           styles: PosStyles(
@@ -202,7 +209,11 @@ class ThermalPrinter {
         bytes += gen.text(line, styles: PosStyles(align: hAlign));
       }
     }
-    if (logoOk || title.trim().isNotEmpty || subtitle.trim().isNotEmpty || address.trim().isNotEmpty) {
+    if (logoOk ||
+        tenantName.trim().isNotEmpty ||
+        title.trim().isNotEmpty ||
+        subtitle.trim().isNotEmpty ||
+        address.trim().isNotEmpty) {
       bytes += gen.hr();
     }
 
@@ -215,6 +226,13 @@ class ThermalPrinter {
       for (final line in footer.trim().split('\n')) {
         bytes += gen.text(line, styles: PosStyles(align: fAlign, bold: true));
       }
+    }
+    if (wordmark.trim().isNotEmpty) {
+      // Teks polos (bukan gambar) → aman di kertas 58/80mm.
+      bytes += gen.feed(1);
+      final max = paperSize == '80' ? 48 : 32;
+      final w = wordmark.trim();
+      bytes += gen.text(w.length > max ? w.substring(0, max) : w, styles: const PosStyles(align: PosAlign.center));
     }
 
     // Feed pendek agar baris terakhir lewat garis sobek — TANPA gen.cut().

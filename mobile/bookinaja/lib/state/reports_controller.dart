@@ -12,7 +12,9 @@ import 'report_period.dart';
 class TxnFilter {
   final String? status; // settled | partial | unpaid | null
   final String? type; // booking | pos | null
-  const TxnFilter({this.status, this.type});
+  final String? kasir; // nama kasir/staf | null
+  final String? method; // kode metode bayar | null
+  const TxnFilter({this.status, this.type, this.kasir, this.method});
 
   String get statusLabel => switch (status) {
     'settled' => 'Lunas',
@@ -27,11 +29,13 @@ class TxnFilter {
     _ => 'Semua kanal',
   };
 
-  bool get isActive => status != null || type != null;
+  bool get isActive => status != null || type != null || kasir != null || method != null;
 
-  TxnFilter copyWith({Object? status = _keep, Object? type = _keep}) => TxnFilter(
+  TxnFilter copyWith({Object? status = _keep, Object? type = _keep, Object? kasir = _keep, Object? method = _keep}) => TxnFilter(
     status: status == _keep ? this.status : status as String?,
     type: type == _keep ? this.type : type as String?,
+    kasir: kasir == _keep ? this.kasir : kasir as String?,
+    method: method == _keep ? this.method : method as String?,
   );
 
   static const _keep = Object();
@@ -55,6 +59,12 @@ class _RangeState {
   AsyncValue<UtilizationData>? utilization; // okupansi resource/meja (Fase 3)
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
   AsyncValue<DeletedTxnData>? deleted; // transaksi dihapus (audit soft-delete)
+  TxnFilterOptions? txnFilterOptions; // kasir & metode yang dipakai (filter dinamis)
+  AsyncValue<ProfitLoss>? profitLoss; // laba-rugi + HPP
+  List<InsightRow>? receivablesByCustomer; // piutang per pelanggan
+  List<InsightRow>? cancelReasons; // alasan pembatalan
+  List<InsightRow>? noShowCustomers; // pelanggan no-show
+  List<InsightRow>? deletedByStaff; // dihapus per staf
 }
 
 /// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
@@ -94,6 +104,36 @@ class ReportsController extends ChangeNotifier {
   AsyncValue<TxnPage> get txns => _cur.txns;
   bool get loadingMore => _cur.loadingMore;
   TxnFilter get txnFilter => _cur.txnFilter;
+  TxnFilterOptions get txnFilterOptions => _cur.txnFilterOptions ?? const TxnFilterOptions();
+  AsyncValue<ProfitLoss> get profitLoss => _cur.profitLoss ?? const AsyncValue.loading();
+
+  Future<void> ensureProfitLoss() async {
+    final st = _cur;
+    if (st.profitLoss?.hasData == true) return;
+    final r = range;
+    st.profitLoss = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      _state(r).profitLoss = AsyncValue.data(await _repo.profitLoss(from: r.from, to: r.to));
+    } catch (e) {
+      _state(r).profitLoss = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+  List<InsightRow> get receivablesByCustomer => _cur.receivablesByCustomer ?? const [];
+  List<InsightRow> get cancelReasons => _cur.cancelReasons ?? const [];
+  List<InsightRow> get noShowCustomers => _cur.noShowCustomers ?? const [];
+  List<InsightRow> get deletedByStaff => _cur.deletedByStaff ?? const [];
+
+  /// Pilihan filter kasir/metode (sekali per rentang; gagal = diam, filter statis).
+  Future<void> ensureTxnFilterOptions() async {
+    final r = range;
+    if (_state(r).txnFilterOptions != null) return;
+    try {
+      _state(r).txnFilterOptions = await _repo.transactionFilters(from: r.from, to: r.to);
+      if (r.key == range.key) notifyListeners();
+    } catch (_) {}
+  }
   AsyncValue<List<CustomerRow>> get customers => _cur.customers ?? const AsyncValue.loading();
   AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
   AsyncValue<SalesBreakdown> get breakdown => _cur.breakdown ?? const AsyncValue.loading();
@@ -197,6 +237,8 @@ class ReportsController extends ChangeNotifier {
         pageSize: _pageSize,
         status: f.status,
         type: f.type,
+        kasir: f.kasir,
+        method: f.method,
       );
       if (replace) {
         st.txns = AsyncValue.data(res);
@@ -270,6 +312,9 @@ class ReportsController extends ChangeNotifier {
     try {
       final data = await _repo.aging(from: r.from, to: r.to);
       _state(r).aging = AsyncValue.data(data);
+      try {
+        _state(r).receivablesByCustomer = await _repo.receivablesByCustomer();
+      } catch (_) {}
     } catch (e) {
       _state(r).aging = AsyncValue.error(e);
     }
@@ -285,6 +330,11 @@ class ReportsController extends ChangeNotifier {
     try {
       final data = await _repo.cancellations(from: r.from, to: r.to);
       _state(r).cancellations = AsyncValue.data(data);
+      try {
+        final (reasons, noShow) = await _repo.cancellationInsight(from: r.from, to: r.to);
+        _state(r).cancelReasons = reasons;
+        _state(r).noShowCustomers = noShow;
+      } catch (_) {}
     } catch (e) {
       _state(r).cancellations = AsyncValue.error(e);
     }
@@ -315,6 +365,9 @@ class ReportsController extends ChangeNotifier {
     try {
       final data = await _repo.deletedTransactions(from: r.from, to: r.to);
       _state(r).deleted = AsyncValue.data(data);
+      try {
+        _state(r).deletedByStaff = await _repo.deletedByStaff(from: r.from, to: r.to);
+      } catch (_) {}
     } catch (e) {
       _state(r).deleted = AsyncValue.error(e);
     }
@@ -374,7 +427,11 @@ class ReportsController extends ChangeNotifier {
       st.customers = null;
       st.resourceMix = null;
       st.deleted = null;
+      st.txnFilterOptions = null;
+      final hadProfitLoss = st.profitLoss?.hasData == true;
+      st.profitLoss = null;
       refresh();
+      if (hadProfitLoss) ensureProfitLoss();
       if (hadSales) ensureSales();
       if (hadBreakdown) ensureBreakdown();
       if (hadAging) ensureAging();

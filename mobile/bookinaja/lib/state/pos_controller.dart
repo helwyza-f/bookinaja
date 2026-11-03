@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../models/pos_promo_option.dart';
 import '../models/pricing_preview.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
@@ -25,6 +26,7 @@ class PosResult {
   final int ruleDiscount; // delta aturan harga (negatif = turun)
   final String ruleNames; // nama aturan terpakai (untuk label baris)
   final int promoDiscount; // potongan promo (positif = nilai diskon)
+  final String discountLabel; // label baris potongan di nota (mis. "Promo DISKON 10%")
   const PosResult({
     required this.orderNumber,
     required this.total,
@@ -36,7 +38,34 @@ class PosResult {
     this.ruleDiscount = 0,
     this.ruleNames = '',
     this.promoDiscount = 0,
+    this.discountLabel = '',
   });
+
+  /// Bangun hasil/nota dari order kasir yang sudah termuat — SATU jalur agar
+  /// nota selalu memuat aturan harga & potongan (promo/poin) dan jumlah baris
+  /// sinkron dengan Total.
+  factory PosResult.fromOrder(
+    PosOrder order, {
+    required String paymentMethod,
+    int? cashReceived,
+  }) {
+    final name = order.promoName.isNotEmpty ? order.promoName : order.promoCode;
+    final label = order.promoCode.isNotEmpty
+        ? 'Promo $name'
+        : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon');
+    return PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      cashReceived: cashReceived,
+      items: order.items,
+      paymentMethod: paymentMethod,
+      createdAt: order.createdAt,
+      ruleDiscount: order.ruleDiscount,
+      ruleNames: order.ruleNames,
+      promoDiscount: order.discountAmount,
+      discountLabel: label,
+    );
+  }
 
   /// Jumlah subtotal baris (harga dasar, sebelum aturan & promo).
   int get itemsSubtotal => items.fold(0, (a, l) => a + l.subtotal);
@@ -279,11 +308,16 @@ class PosController extends ChangeNotifier {
   // sudah tercermin di `effectiveTotal`. Direset otomatis saat keranjang berubah
   // (lihat _discardPendingOrder) atau checkout selesai (_finalize).
   String? appliedPromoCode; // kode promo terpakai (null = tak ada)
+  String? appliedPromoName; // nama promo untuk tampilan
   int promoDiscount = 0; // nilai potongan promo (positif), untuk baris ringkasan
   String? promoError; // pesan validasi promo terakhir (untuk UI)
   bool promoBusy = false; // sedang apply/lepas promo
 
   bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
+
+  /// Teks tampilan promo terpasang: nama promo, fallback kode.
+  String get promoLabel =>
+      (appliedPromoName != null && appliedPromoName!.isNotEmpty) ? appliedPromoName! : (appliedPromoCode ?? '');
 
   // Reward membership di keranjang (Fase 2). Reward XOR promo — memasang salah
   // satu melepas yang lain (server-authoritative). Menempel pada order pending
@@ -491,6 +525,7 @@ class PosController extends ChangeNotifier {
       final id = await _ensureOrder();
       final order = await _repo.applyPromo(id, code);
       appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
+      appliedPromoName = order.promoName.isNotEmpty ? order.promoName : null;
       promoDiscount = order.discountAmount;
       _applyOrderPreview(order);
       return true;
@@ -509,6 +544,7 @@ class PosController extends ChangeNotifier {
   Future<void> clearCartPromo() async {
     final id = _pendingOrderId;
     appliedPromoCode = null;
+    appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
     if (id != null) {
@@ -544,6 +580,7 @@ class PosController extends ChangeNotifier {
       rewardDiscount = order.discountAmount;
       // Reward mengalahkan promo (server sudah melepas promo).
       appliedPromoCode = null;
+    appliedPromoName = null;
       promoDiscount = 0;
       _applyOrderPreview(order);
       return true;
@@ -599,6 +636,7 @@ class PosController extends ChangeNotifier {
       pointsDiscount = order.discountAmount;
       // Poin mengalahkan promo & reward (server sudah melepas keduanya).
       appliedPromoCode = null;
+    appliedPromoName = null;
       promoDiscount = 0;
       rewardApplied = false;
       rewardDiscount = 0;
@@ -666,6 +704,7 @@ class PosController extends ChangeNotifier {
   /// Reset state promo & reward (dipakai saat keranjang berubah / checkout selesai).
   void _resetPromo() {
     appliedPromoCode = null;
+    appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
     rewardApplied = false;
@@ -773,6 +812,9 @@ class PosController extends ChangeNotifier {
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
           promoDiscount: order.discountAmount,
+          discountLabel: order.promoCode.isNotEmpty
+              ? 'Promo ${order.promoName.isNotEmpty ? order.promoName : order.promoCode}'
+              : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon'),
         ),
       );
     });
@@ -813,6 +855,9 @@ class PosController extends ChangeNotifier {
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
           promoDiscount: order.discountAmount,
+          discountLabel: order.promoCode.isNotEmpty
+              ? 'Promo ${order.promoName.isNotEmpty ? order.promoName : order.promoCode}'
+              : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon'),
         ),
       );
     });
@@ -1003,6 +1048,10 @@ class PosController extends ChangeNotifier {
 
   /// Detail satu order kasir.
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
+
+  /// Promo yang bisa dipilih kasir (tanpa ketik kode) untuk subtotal tertentu.
+  Future<List<PosPromoOption>> availablePromos(int subtotal, {String? customerId}) =>
+      _repo.availablePromos(subtotal: subtotal, customerId: customerId);
 
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).
   Future<PosOrder> applyPromo(String orderId, String code) => _repo.applyPromo(orderId, code);

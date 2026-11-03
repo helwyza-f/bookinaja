@@ -25,6 +25,14 @@ class ReceiptSettings {
   final bool showSubtitle; // Subjudul
   final bool showAddress; // Alamat
   final bool showFooter; // Footer penutup
+  final bool showTenantName; // Nama tenant (dari profil, read-only) di header
+  /// Pilihan tenant menyembunyikan wordmark (berefek hanya untuk paket Pro).
+  final bool hideWordmark;
+  /// Nilai EFEKTIF dari server: wordmark tampil kecuali hide && Pro.
+  final bool showWordmark;
+
+  /// Baris "powered by" di bawah nota (hilang hanya untuk paket Pro).
+  static const wordmark = 'powered by Bookinaja';
 
   final bool printerEnabled;
   final String printerName;
@@ -56,6 +64,9 @@ class ReceiptSettings {
     this.showSubtitle = true,
     this.showAddress = true,
     this.showFooter = true,
+    this.showTenantName = true,
+    this.hideWordmark = false,
+    this.showWordmark = true,
     this.printerEnabled = false,
     this.printerName = '',
     this.printerMode = 'bluetooth',
@@ -72,16 +83,18 @@ class ReceiptSettings {
 
   static const _divider = '--------------------------------';
 
-  /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) — header (nama tenant,
-  /// judul, subjudul, alamat sesuai toggle) + body + footer. Beda dari template
-  /// cetak thermal yang header/footer-nya dikirim terpisah ke printer.
+  /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) — header (judul,
+  /// subjudul, alamat sesuai toggle) + body + footer. Nama tenant TIDAK dicetak
+  /// baris sendiri (identitas via logo/judul) agar paritas dgn cetak & preview.
+  /// [tenantName] (dari profil) dicetak sebagai baris pertama HANYA bila toggle
+  /// [showTenantName] aktif — berguna untuk teks WA yang tak punya logo.
   static String composeReceiptText({
     required ReceiptSettings s,
     required String tenantName,
     required List<String> body,
   }) {
     final out = <String>[];
-    if (tenantName.trim().isNotEmpty) out.add(tenantName.trim());
+    if (s.showTenantName && tenantName.trim().isNotEmpty) out.add(tenantName.trim());
     if (s.showTitle && s.title.trim().isNotEmpty) out.add(s.title.trim());
     if (s.showSubtitle && s.subtitle.trim().isNotEmpty) out.add(s.subtitle.trim());
     if (s.showAddress && s.address.trim().isNotEmpty) out.add(s.address.trim());
@@ -90,6 +103,10 @@ class ReceiptSettings {
     if (s.showFooter && s.footer.trim().isNotEmpty) {
       out.add('');
       out.add(s.footer.trim());
+    }
+    if (s.showWordmark) {
+      out.add('');
+      out.add(wordmark);
     }
     return out.join('\n');
   }
@@ -159,6 +176,9 @@ class ReceiptSettings {
       showSubtitle: j['receipt_show_subtitle'] == null ? true : j['receipt_show_subtitle'] == true,
       showAddress: j['receipt_show_address'] == null ? true : j['receipt_show_address'] == true,
       showFooter: j['receipt_show_footer'] == null ? true : j['receipt_show_footer'] == true,
+      showTenantName: j['receipt_show_tenant_name'] == null ? true : j['receipt_show_tenant_name'] == true,
+      hideWordmark: j['receipt_hide_wordmark'] == true,
+      showWordmark: j['receipt_show_wordmark'] != false,
       printerEnabled: j['printer_enabled'] == true,
       printerName: s('printer_name'),
       printerMode: s('printer_mode').isEmpty ? 'bluetooth' : s('printer_mode'),
@@ -197,6 +217,8 @@ class ReceiptSettings {
         'receipt_show_subtitle': showSubtitle,
         'receipt_show_address': showAddress,
         'receipt_show_footer': showFooter,
+        'receipt_show_tenant_name': showTenantName,
+        'receipt_hide_wordmark': hideWordmark,
         'receipt_channel': printerEnabled ? 'printer' : 'whatsapp',
         'printer_enabled': printerEnabled,
         'printer_name': printerName,
@@ -225,6 +247,9 @@ class ReceiptSettings {
     bool? showSubtitle,
     bool? showAddress,
     bool? showFooter,
+    bool? showTenantName,
+    bool? hideWordmark,
+    bool? showWordmark,
     bool? printerEnabled,
     String? printerName,
     bool? printerAutoPrint,
@@ -250,6 +275,9 @@ class ReceiptSettings {
         showSubtitle: showSubtitle ?? this.showSubtitle,
         showAddress: showAddress ?? this.showAddress,
         showFooter: showFooter ?? this.showFooter,
+        showTenantName: showTenantName ?? this.showTenantName,
+        hideWordmark: hideWordmark ?? this.hideWordmark,
+        showWordmark: showWordmark ?? this.showWordmark,
         printerEnabled: printerEnabled ?? this.printerEnabled,
         printerName: printerName ?? this.printerName,
         printerMode: printerMode,

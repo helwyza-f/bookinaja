@@ -88,7 +88,12 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 		res.DiscountAmount, res.OriginalAmount, res.FinalAmount, snapshot, octx.CustomerID); err != nil {
 		return nil, err
 	}
-	return s.repo.GetByID(ctx, tenantID, orderID)
+	order, err := s.repo.GetByID(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	s.fillPromoName(ctx, tenantID, order)
+	return order, nil
 }
 
 // RemovePromo melepas promo dari order kasir.
@@ -552,7 +557,19 @@ func (s *Service) GetByID(ctx context.Context, tenantID, orderID uuid.UUID) (*Or
 	if err := s.repo.HydrateOrderPayments(ctx, order, methods); err != nil {
 		return nil, err
 	}
+	s.fillPromoName(ctx, tenantID, order)
 	return order, nil
+}
+
+// fillPromoName mengisi nama promo (untuk tampilan) dari promo_id order.
+// Best-effort: bila promo tak ditemukan, klien jatuh ke kode promo.
+func (s *Service) fillPromoName(ctx context.Context, tenantID uuid.UUID, order *Order) {
+	if s.promoSvc == nil || order == nil || order.PromoID == nil || *order.PromoID == uuid.Nil {
+		return
+	}
+	if name, err := s.promoSvc.NameByID(ctx, tenantID, *order.PromoID); err == nil && strings.TrimSpace(name) != "" {
+		order.PromoName = &name
+	}
 }
 
 func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, orderID, customerID uuid.UUID) (*Order, error) {

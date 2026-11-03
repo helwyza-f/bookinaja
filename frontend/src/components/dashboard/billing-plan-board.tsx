@@ -2,7 +2,7 @@
 
 // Papan paket langganan — mirror SubscriptionScreen mobile: hero status
 // (LanggananHero) → "Pilih paket" + toggle interval → kartu paket (Starter/Pro,
-// Pro disorot) → baris konsultasi Scale. Dipakai di layar Billing, Subscribe,
+// Pro disorot) → baris konsultasi Lifetime Deal. Dipakai di layar Billing, Subscribe,
 // dan dialog upgrade (compact).
 import { useState } from "react";
 import Link from "next/link";
@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { bookinajaWaLink } from "@/lib/brand";
 import { resolvePlanState } from "@/lib/plan-access";
+import { LifetimeHero } from "@/components/dashboard/lifetime-hero";
 import {
   annualMonthlyEquivalent,
   annualSavingsPercent,
@@ -39,7 +41,7 @@ const PLAN_LABEL: Record<string, string> = {
   trial: "Trial",
   starter: "Starter",
   pro: "Pro",
-  scale: "Scale",
+  scale: "Lifetime",
 };
 
 function formatDate(value?: string | null) {
@@ -105,7 +107,9 @@ export function BillingPlanBoard({
   const showPeriod = !planState.isFree && periodEndKnown;
   const planName = PLAN_LABEL[planState.effectivePlan] || planState.title;
 
-  const statusPill = planState.isTrial
+  const statusPill = planState.isLifetime
+    ? "Lifetime"
+    : planState.isTrial
     ? "Trial aktif"
     : planState.isActive
       ? "Aktif"
@@ -114,7 +118,9 @@ export function BillingPlanBoard({
         : planState.status === "suspended"
           ? "Ditangguhkan"
           : "Nonaktif";
-  const headline = planState.isTrial
+  const headline = planState.isLifetime
+    ? "Lifetime Deal · Pro"
+    : planState.isTrial
     ? "Trial Pro aktif"
     : planState.isActive
       ? `Paket ${planName} aktif`
@@ -122,7 +128,9 @@ export function BillingPlanBoard({
         ? "Tier Free"
         : "Langganan tidak aktif";
   const periodLabel = planState.isTrial ? "Coba Pro sampai" : "Berlaku sampai";
-  const meaning = planState.isFree
+  const meaning = planState.isLifetime
+    ? "Semua fitur Pro aktif selamanya — tanpa perpanjangan dan tanpa tagihan bulanan."
+    : planState.isFree
     ? "Booking inti tetap jalan tanpa batas waktu. Upgrade untuk staff, POS, laporan & analitik."
     : planState.isTrial
       ? showPeriod
@@ -161,7 +169,9 @@ export function BillingPlanBoard({
       ) : null}
 
       {/* HERO STATUS — mirror LanggananHero */}
-      {!compact ? (
+      {!compact && planState.isLifetime ? (
+        <LifetimeHero />
+      ) : !compact ? (
         <div
           className={cn(
             "rounded-2xl p-4",
@@ -213,7 +223,7 @@ export function BillingPlanBoard({
               {periodLabel} {activeUntil}
               {daysLeft !== null ? ` · ${daysLeft} hari lagi` : ""}
             </div>
-          ) : planState.isFree ? (
+          ) : planState.isFree || planState.isLifetime ? (
             <div className="mt-0.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
               Tanpa batas waktu
             </div>
@@ -229,7 +239,7 @@ export function BillingPlanBoard({
         </div>
       ) : null}
 
-      {!canManage ? (
+      {planState.isLifetime ? null : !canManage ? (
         <div className="flex items-start gap-3 rounded-2xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] p-4 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
           <span>
@@ -366,22 +376,23 @@ export function BillingPlanBoard({
             })}
           </div>
 
-          {/* Scale — konsultasi (tak dijual langsung) */}
+          {/* Lifetime Deal — dijual manual via konsultasi WhatsApp */}
           {!compact ? (
-            <Link
-              href="/pricing/scale"
+            <a
+              href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal untuk bisnis saya.")}
               target="_blank"
+              rel="noopener noreferrer"
               className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f1117] dark:hover:bg-white/[0.03]"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-extrabold text-slate-950 dark:text-white">Scale</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Membership & loyalty</div>
+                <div className="text-sm font-extrabold text-slate-950 dark:text-white">Lifetime Deal</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Semua fitur Pro, sekali bayar</div>
               </div>
               <span className="flex items-center gap-1 text-xs font-bold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
                 Konsultasi
                 <ExternalLink className="h-3.5 w-3.5" />
               </span>
-            </Link>
+            </a>
           ) : null}
 
           {!compact && !showHeader ? (

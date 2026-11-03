@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
@@ -15,6 +14,9 @@ import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../utils/table_qr_poster.dart';
 import '../widgets/adaptive_page.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/branded_qr.dart';
+import '../ui/responsive.dart';
 import 'dinein_publish_screen.dart';
 
 /// Kelola meja untuk "Pesan di Meja" (self-order dine-in). Owner/staff membuat
@@ -28,7 +30,8 @@ class TablesAdminScreen extends StatefulWidget {
 }
 
 class _TablesAdminScreenState extends State<TablesAdminScreen> {
-  late final TablesAdminRepository _repo = context.read<TablesAdminRepository>();
+  late final TablesAdminRepository _repo = context
+      .read<TablesAdminRepository>();
 
   bool _loading = true;
   String? _error;
@@ -72,47 +75,77 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   /// Rapikan input label: buang spasi & prefix "Meja " di depan. UI (poster,
   /// kasir, customer) sudah menambahkan "Meja " otomatis, jadi label cukup
   /// nomor/kode — mencegah tampil ganda "Meja Meja 1".
-  String _normalizeTableLabel(String raw) =>
-      raw.trim().replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '').trim();
+  String _normalizeTableLabel(String raw) => raw
+      .trim()
+      .replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '')
+      .trim();
 
   Future<void> _addDialog() async {
-    final raw = await showModalBottomSheet<String>(
+    // HP → sheet bawah; tablet → dialog tengah (tak tertutup keyboard).
+    final labels = await showAdaptiveSheet<List<String>>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _TableFormSheet(spot: _spot, spotCap: _spotCap),
+      backgroundColor: BK.bg,
+      builder: (_) => _TableFormSheet(
+        spot: _spot,
+        spotCap: _spotCap,
+        existing: {for (final t in _tables) t.label.toLowerCase()},
+      ),
     );
-    if (raw == null) return;
-    final label = _normalizeTableLabel(raw);
-    if (label.isEmpty) return;
-    try {
-      final t = await _repo.create(label);
-      if (!mounted) return;
-      setState(() => _tables = [..._tables, t]);
-      BkToast.success(context, 'Meja $label ditambahkan');
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal menambah meja', subtitle: '$e');
+    if (labels == null || labels.isEmpty) return;
+    final added = <TenantTable>[];
+    String? failed;
+    for (final raw in labels) {
+      final label = _normalizeTableLabel(raw);
+      if (label.isEmpty) continue;
+      try {
+        added.add(await _repo.create(label));
+      } catch (e) {
+        failed = '$e'.replaceFirst('Exception: ', '');
+        break;
+      }
     }
+    if (!mounted) return;
+    setState(() => _tables = [..._tables, ...added]);
+    if (added.isNotEmpty) {
+      BkToast.success(
+        context,
+        added.length == 1
+            ? '$_spotCap ${added.first.label} ditambahkan'
+            : '${added.length} $_spot ditambahkan',
+      );
+    }
+    if (failed != null) BkToast.error(context, 'Sebagian gagal ditambah', subtitle: failed);
   }
 
   Future<void> _toggleActive(TenantTable t) async {
     try {
-      final updated = await _repo.update(t.id, label: t.label, isActive: !t.isActive);
+      final updated = await _repo.update(
+        t.id,
+        label: t.label,
+        isActive: !t.isActive,
+      );
       if (!mounted) return;
-      setState(() => _tables = [for (final x in _tables) x.id == t.id ? updated : x]);
+      setState(
+        () => _tables = [for (final x in _tables) x.id == t.id ? updated : x],
+      );
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal memperbarui meja', subtitle: '$e');
     }
   }
 
   Future<void> _rotate(TenantTable t) async {
-    final ok = await _confirm('Putar QR meja "${t.label}"?',
-        'QR lama akan berhenti bekerja. Cetak & tempel QR baru di meja.');
+    final ok = await _confirm(
+      'Putar QR meja "${t.label}"?',
+      'QR lama akan berhenti bekerja. Cetak & tempel QR baru di meja.',
+    );
     if (!ok) return;
     try {
       final updated = await _repo.rotateToken(t.id);
       if (!mounted) return;
-      setState(() => _tables = [for (final x in _tables) x.id == t.id ? updated : x]);
+      setState(
+        () => _tables = [for (final x in _tables) x.id == t.id ? updated : x],
+      );
       BkToast.success(context, 'QR baru dibuat');
       _showQr(updated);
     } catch (e) {
@@ -121,12 +154,20 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   Future<void> _delete(TenantTable t) async {
-    final ok = await _confirm('Hapus meja "${t.label}"?', 'Tindakan ini tidak bisa dibatalkan.');
+    final ok = await _confirm(
+      'Hapus meja "${t.label}"?',
+      'Tindakan ini tidak bisa dibatalkan.',
+    );
     if (!ok) return;
     try {
       await _repo.delete(t.id);
       if (!mounted) return;
-      setState(() => _tables = [for (final x in _tables) if (x.id != t.id) x]);
+      setState(
+        () => _tables = [
+          for (final x in _tables)
+            if (x.id != t.id) x,
+        ],
+      );
       BkToast.success(context, 'Meja dihapus');
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal menghapus meja', subtitle: '$e');
@@ -136,7 +177,9 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   // Buka layar master "Terima pesanan customer" (fnb_published) lalu segarkan
   // status saat kembali. Kontrol tayang TIDAK diduplikasi di layar meja.
   Future<void> _openPublishControl() async {
-    await Navigator.of(context).push(adaptiveRoute(const DineInPublishScreen()));
+    await Navigator.of(
+      context,
+    ).push(adaptiveRoute(const DineInPublishScreen()));
     await _load();
   }
 
@@ -147,8 +190,14 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lanjut')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Lanjut'),
+          ),
         ],
       ),
     );
@@ -161,7 +210,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     final tenantName = context.read<AuthController>().workspace?.name ?? '';
     final url = AppConfig.tableQrUrl(t.qrToken);
     try {
-      final bytes = await buildTableQrPoster(url: url, tableLabel: t.label, tenantName: tenantName);
+      final bytes = await buildTableQrPoster(
+        url: url,
+        tableLabel: t.label,
+        tenantName: tenantName,
+      );
       final dir = await getTemporaryDirectory();
       final safe = t.label.trim().isEmpty
           ? t.id
@@ -178,7 +231,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       );
     } catch (e) {
       if (mounted) {
-        BkToast.error(context, 'Gagal menyiapkan QR', subtitle: '$e'.replaceFirst('Exception: ', ''));
+        BkToast.error(
+          context,
+          'Gagal menyiapkan QR',
+          subtitle: '$e'.replaceFirst('Exception: ', ''),
+        );
       }
     }
   }
@@ -194,9 +251,15 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     try {
       final entries = [
         for (final t in _tables)
-          TableQrEntry(url: AppConfig.tableQrUrl(t.qrToken), tableLabel: t.label),
+          TableQrEntry(
+            url: AppConfig.tableQrUrl(t.qrToken),
+            tableLabel: t.label,
+          ),
       ];
-      final bytes = await buildTablesQrPdf(tables: entries, tenantName: tenantName);
+      final bytes = await buildTablesQrPdf(
+        tables: entries,
+        tenantName: tenantName,
+      );
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/qr-meja-semua.pdf');
       await file.writeAsBytes(bytes, flush: true);
@@ -210,7 +273,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       );
     } catch (e) {
       if (mounted) {
-        BkToast.error(context, 'Gagal menyiapkan PDF', subtitle: '$e'.replaceFirst('Exception: ', ''));
+        BkToast.error(
+          context,
+          'Gagal menyiapkan PDF',
+          subtitle: '$e'.replaceFirst('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _exportingAll = false);
@@ -232,47 +299,66 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
-                child: QrImageView(
-                  data: url,
-                  version: QrVersions.auto,
-                  size: 220,
-                  gapless: false,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
+                child: BrandedQr(data: url, size: 220, wordmark: true),
               ),
               const SizedBox(height: 14),
-              Text('Cetak & tempel QR ini di $_spot. Customer scan → buka katalog (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
-                  textAlign: TextAlign.center, style: BKText.captionN.copyWith(height: 1.4)),
+              Text(
+                'Cetak & tempel QR ini di $_spot. Customer scan → buka katalog (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
+                textAlign: TextAlign.center,
+                style: BKText.captionN.copyWith(height: 1.4),
+              ),
               const SizedBox(height: 12),
               // Tautan untuk uji/bagikan (mis. tanpa printer / lewat chat).
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(url,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: BKText.hintN.copyWith(color: BK.ink2)),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () async {
-                      await Clipboard.setData(ClipboardData(text: url));
-                      if (ctx.mounted) BkToast.success(ctx, 'Tautan meja disalin');
-                    },
-                    borderRadius: BorderRadius.circular(BK.r8),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.copy_rounded, size: 18, color: BK.accent),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: BK.card2,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        url,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.hintN.copyWith(color: BK.ink2),
+                      ),
                     ),
-                  ),
-                ]),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: url));
+                        if (ctx.mounted) BkToast.success(ctx, 'Tautan meja disalin');
+                      },
+                      borderRadius: BorderRadius.circular(BK.r8),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.copy_rounded,
+                          size: 18,
+                          color: BK.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: BK.accent),
             onPressed: () {
@@ -280,7 +366,10 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
               _downloadQr(t);
             },
             icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text('Unduh QR', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text(
+              'Unduh QR',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
@@ -288,9 +377,12 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   // Istilah titik self-order adaptif (meja utk F&B, titik utk non-F&B seating).
-  String get _spot => selfOrderSpot(context.read<AuthController>().businessCategory);
-  String get _spotCap => selfOrderSpotCap(context.read<AuthController>().businessCategory);
-  String get _board => selfOrderBoardLabel(context.read<AuthController>().businessCategory);
+  String get _spot =>
+      selfOrderSpot(context.read<AuthController>().businessCategory);
+  String get _spotCap =>
+      selfOrderSpotCap(context.read<AuthController>().businessCategory);
+  String get _board =>
+      selfOrderBoardLabel(context.read<AuthController>().businessCategory);
 
   @override
   Widget build(BuildContext context) {
@@ -301,83 +393,17 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         foregroundColor: BK.ink,
         elevation: 0,
         title: Text('$_spotCap & QR', style: BKText.title),
-        actions: [
-          if (_tables.isNotEmpty)
-            _exportingAll
-                ? const Padding(
-                    padding: EdgeInsets.only(right: 16),
-                    child: Center(
-                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent)),
-                    ),
-                  )
-                : IconButton(
-                    tooltip: 'Unduh semua QR (PDF)',
-                    icon: const Icon(Icons.download_for_offline_outlined),
-                    onPressed: _downloadAllQr,
-                  ),
-        ],
       ),
-      floatingActionButton: _tables.isEmpty
+      floatingActionButton: _tables.isEmpty || _loading
           ? null
           : FloatingActionButton.extended(
               onPressed: _addDialog,
               backgroundColor: BK.accent,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: Text('Tambah $_spot'),
             ),
-      body: Column(
-        children: [
-          if (!_loading && _error == null) _statusStrip(),
-          Expanded(child: _buildBody()),
-        ],
-      ),
-    );
-  }
-
-  // Status tayang (read-only) + link ke kontrol master "Terima pesanan customer".
-  // Kontrol tayang tidak diduplikasi di sini agar tak membingungkan.
-  Widget _statusStrip() {
-    final on = _fnbPublished;
-    final hasTables = _tables.isNotEmpty;
-    // Belum aktif = peringatan (amber), bukan info kalem — QR yang dicetak tak
-    // berfungsi sampai "Terima pesanan customer" dinyalakan.
-    final tint = on ? BK.liveSoft : BK.pendSoft;
-    final edge = on ? BK.live : BK.pend;
-    final title = on
-        ? 'Menerima pesanan customer'
-        : (hasTables ? 'QR $_spot belum berfungsi' : 'Belum menerima pesanan customer');
-    final sub = on
-        ? 'Customer bisa scan QR $_spot atau pesan dari app.'
-        : (hasTables
-            ? 'QR sudah dibuat, tapi customer yang scan akan lihat "belum menerima pesanan". Nyalakan "Terima pesanan customer" agar QR aktif.'
-            : 'QR $_spot baru aktif setelah kamu nyalakan "Terima pesanan customer".');
-    return InkWell(
-      onTap: _openPublishControl,
-      borderRadius: BorderRadius.circular(BK.r14),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: BorderRadius.circular(BK.r14),
-          border: Border.all(color: edge.withValues(alpha: 0.45)),
-        ),
-        child: Row(children: [
-          Icon(on ? Icons.check_circle_rounded : Icons.warning_amber_rounded, size: 20, color: edge),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text(sub, style: BKText.hintN.copyWith(height: 1.35)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Text(on ? 'Atur' : 'Aktifkan',
-              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-          const Icon(Icons.chevron_right, size: 18, color: BK.accent),
-        ]),
-      ),
+      body: _buildBody(),
     );
   }
 
@@ -392,34 +418,9 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             children: [
               const Icon(Icons.error_outline, color: BK.crit, size: 44),
               const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink2)),
+              Text(_error!, textAlign: TextAlign.center, style: BKText.bodySmN),
               const SizedBox(height: 16),
               FilledButton(onPressed: _load, child: const Text('Coba lagi')),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_tables.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.table_restaurant_outlined, size: 48, color: BK.ink3),
-              const SizedBox(height: 12),
-              Text('Belum ada $_spot', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('Tiap $_spot punya QR sendiri. Customer scan QR di $_spot untuk pesan tanpa antre di kasir.',
-                  textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: _addDialog,
-                style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text('Tambah $_spot pertama'),
-              ),
             ],
           ),
         ),
@@ -428,198 +429,619 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     final active = _tables.where((t) => t.isActive).length;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-        itemCount: _tables.length + 1,
-        separatorBuilder: (context, index) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 2, left: 2),
-              child: Text('${_tables.length} $_spot · $active aktif',
-                  style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
-            );
-          }
-          return _tableTile(_tables[i - 1]);
-        },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(BK.s4, BK.s2, BK.s4, 96),
+        children: [
+          _setupCard(),
+          const SizedBox(height: BK.s5),
+          if (_tables.isEmpty)
+            _emptyState()
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_tables.length} $_spot · $active aktif'.toUpperCase(),
+                    style: BKText.label,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _exportingAll ? null : _downloadAllQr,
+                  icon: _exportingAll
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: const Text('Unduh semua QR'),
+                ),
+              ],
+            ),
+            const SizedBox(height: BK.s2),
+            LayoutBuilder(
+              builder: (context, c) {
+                final cols = c.maxWidth >= 720
+                    ? 4
+                    : c.maxWidth >= 480
+                    ? 3
+                    : 2;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _tables.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: BK.s3,
+                    crossAxisSpacing: BK.s3,
+                    childAspectRatio: 0.78,
+                  ),
+                  itemBuilder: (_, i) => _tableCard(_tables[i]),
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _tableTile(TenantTable t) {
+  /// Panduan setup 3 langkah — menggantikan banner peringatan. Langkah selesai
+  /// dicentang; langkah berikutnya punya tombol aksinya sendiri.
+  Widget _setupCard() {
+    final s1 = _tables.isNotEmpty;
+    final s3 = _fnbPublished;
+    final done = (s1 ? 1 : 0) + (s1 ? 1 : 0) + (s3 ? 1 : 0);
+    if (s1 && s3) {
+      return Container(
+        padding: const EdgeInsets.all(BK.s4),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: BK.heroGradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(BK.r16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: BK.onImageSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: const Icon(
+                Icons.qr_code_scanner_rounded,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: BK.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$_board aktif',
+                    style: BKText.titleSm.copyWith(color: Colors.white),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Customer scan QR di $_spot → pesan langsung, tanpa antre di kasir.',
+                    style: BKText.hint.copyWith(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _openPublishControl,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: const Text('Atur'),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
+      padding: const EdgeInsets.all(BK.s4),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(BK.r14),
+        borderRadius: BorderRadius.circular(BK.r16),
         border: Border.all(color: BK.line),
       ),
-      padding: const EdgeInsets.all(12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
-            child: const Icon(Icons.qr_code_2, color: BK.accent),
+          Row(
+            children: [
+              Expanded(child: Text('Siapkan $_board', style: BKText.titleSm)),
+              Text('$done/3', style: BKText.bodyMd.copyWith(color: BK.accent)),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$_spotCap ${t.label}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                Text(
-                  t.isActive ? 'Aktif' : 'Nonaktif',
-                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: t.isActive ? BK.live : BK.ink3),
-                ),
-              ],
+          const SizedBox(height: BK.s2),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(BK.rPill),
+            child: LinearProgressIndicator(
+              value: done / 3,
+              minHeight: 6,
+              backgroundColor: BK.card2,
+              color: BK.accent,
             ),
           ),
-          IconButton(
-            tooltip: 'Lihat QR',
-            onPressed: () => _showQr(t),
-            icon: const Icon(Icons.qr_code, color: BK.accent),
+          const SizedBox(height: BK.s3),
+          _step(
+            1,
+            'Tambah $_spot',
+            'Buat semua $_spot sekaligus, mis. 1–10.',
+            s1,
+            s1 ? null : ('Tambah', _addDialog),
           ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              switch (v) {
-                case 'toggle':
-                  _toggleActive(t);
-                  break;
-                case 'rotate':
-                  _rotate(t);
-                  break;
-                case 'delete':
-                  _delete(t);
-                  break;
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'toggle', child: Text(t.isActive ? 'Nonaktifkan' : 'Aktifkan')),
-              const PopupMenuItem(value: 'rotate', child: Text('Putar QR (token baru)')),
-              PopupMenuItem(value: 'delete', child: Text('Hapus $_spot')),
-            ],
+          _step(
+            2,
+            'Cetak & tempel QR',
+            'Satu QR per $_spot — unduh semua jadi satu PDF.',
+            s1,
+            s1 ? ('Unduh PDF', _downloadAllQr) : null,
+          ),
+          _step(
+            3,
+            'Nyalakan terima pesanan',
+            'QR baru berfungsi setelah ini aktif.',
+            s3,
+            s3 ? null : ('Aktifkan', _openPublishControl),
+            last: true,
           ),
         ],
       ),
     );
   }
+
+  Widget _step(
+    int n,
+    String title,
+    String sub,
+    bool done,
+    (String, VoidCallback)? action, {
+    bool last = false,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : BK.s3),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: done ? BK.live : BK.card2,
+              shape: BoxShape.circle,
+            ),
+            child: done
+                ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                : Text('$n', style: BKText.small.copyWith(color: BK.ink2)),
+          ),
+          const SizedBox(width: BK.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: BKText.bodyMd.copyWith(
+                    color: done ? BK.ink3 : BK.ink,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                Text(sub, style: BKText.hintN),
+              ],
+            ),
+          ),
+          if (action != null)
+            FilledButton.tonal(
+              onPressed: action.$2,
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accentSoft,
+                foregroundColor: BK.accent,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: BK.s3),
+              ),
+              child: Text(
+                action.$1,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: BK.s5, vertical: BK.s6),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: BK.accentSoft,
+              borderRadius: BorderRadius.circular(BK.r20),
+            ),
+            child: const Icon(
+              Icons.table_restaurant_outlined,
+              size: 32,
+              color: BK.accent,
+            ),
+          ),
+          const SizedBox(height: BK.s3),
+          Text('Belum ada $_spot', style: BKText.titleSm),
+          const SizedBox(height: BK.s1),
+          Text(
+            'Tiap $_spot punya QR sendiri. Customer scan QR di $_spot untuk pesan tanpa antre di kasir.',
+            textAlign: TextAlign.center,
+            style: BKText.bodySmN.copyWith(height: 1.4),
+          ),
+          const SizedBox(height: BK.s4),
+          FilledButton.icon(
+            onPressed: _addDialog,
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accent,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text('Tambah $_spot'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu meja: QR langsung terlihat (tap → perbesar/unduh), status & menu.
+  Widget _tableCard(TenantTable t) {
+    return Material(
+      color: BK.card,
+      borderRadius: BorderRadius.circular(BK.r16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.r16),
+        onTap: () => _showQr(t),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(BK.s3, BK.s3, BK.s1, BK.s3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.r16),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: BK.s2),
+                  child: Center(
+                    child: Opacity(
+                      opacity: t.isActive ? 1 : 0.3,
+                      child: BrandedQr(data: AppConfig.tableQrUrl(t.qrToken)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BK.s2),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$_spotCap ${t.label}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.bodyMd,
+                        ),
+                        Text(
+                          t.isActive ? 'Aktif' : 'Nonaktif',
+                          style: BKText.hint.copyWith(
+                            color: t.isActive ? BK.live : BK.ink3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 20, color: BK.ink3),
+                    onSelected: (v) {
+                      switch (v) {
+                        case 'download':
+                          _downloadQr(t);
+                        case 'toggle':
+                          _toggleActive(t);
+                        case 'rotate':
+                          _rotate(t);
+                        case 'delete':
+                          _delete(t);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'download',
+                        child: Text('Unduh QR'),
+                      ),
+                      PopupMenuItem(
+                        value: 'toggle',
+                        child: Text(t.isActive ? 'Nonaktifkan' : 'Aktifkan'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'rotate',
+                        child: Text('Putar QR (token baru)'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Hapus $_spot',
+                          style: const TextStyle(color: BK.crit),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// Sheet tambah meja — pengganti dialog modal. Mengembalikan nomor/kode meja
-/// mentah (di-normalisasi pemanggil) atau null bila batal.
+/// Sheet tambah meja: mode "Satu" (nomor/kode) atau "Sekaligus" (rentang
+/// nomor, mis. 1–10). Mengembalikan daftar label mentah, atau null bila batal.
+/// Nomor yang sudah ada dilewati otomatis.
 class _TableFormSheet extends StatefulWidget {
-  const _TableFormSheet({required this.spot, required this.spotCap});
+  const _TableFormSheet({
+    required this.spot,
+    required this.spotCap,
+    required this.existing,
+  });
   final String spot;
   final String spotCap;
+  final Set<String> existing;
   @override
   State<_TableFormSheet> createState() => _TableFormSheetState();
 }
 
 class _TableFormSheetState extends State<_TableFormSheet> {
-  final _ctrl = TextEditingController();
+  bool _bulk = true;
+  final _single = TextEditingController();
+  final _from = TextEditingController(text: '1');
+  final _to = TextEditingController(text: '10');
+
+  @override
+  void initState() {
+    super.initState();
+    // Lanjutkan dari nomor terbesar yang sudah ada.
+    final nums = widget.existing.map(int.tryParse).whereType<int>();
+    if (nums.isNotEmpty) {
+      final max = nums.reduce((a, b) => a > b ? a : b);
+      _from.text = '${max + 1}';
+      _to.text = '${max + 10}';
+    }
+    _bulk = widget.existing.isEmpty;
+  }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _single.dispose();
+    _from.dispose();
+    _to.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    final v = _ctrl.text.trim();
-    if (v.isEmpty) return;
-    Navigator.of(context).pop(v);
+  List<String> get _bulkLabels {
+    final a = int.tryParse(_from.text.trim());
+    final b = int.tryParse(_to.text.trim());
+    if (a == null || b == null || a < 1 || b < a || b - a >= 100) return const [];
+    return [
+      for (int i = a; i <= b; i++)
+        if (!widget.existing.contains('$i')) '$i',
+    ];
   }
+
+  void _submit() {
+    if (_bulk) {
+      final l = _bulkLabels;
+      if (l.isNotEmpty) Navigator.of(context).pop(l);
+    } else {
+      final v = _single.text.trim();
+      if (v.isNotEmpty) Navigator.of(context).pop([v]);
+    }
+  }
+
+  InputDecoration _dec(String hint) => InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: BK.card,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      borderSide: const BorderSide(color: BK.line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      borderSide: const BorderSide(color: BK.line),
+    ),
+  );
+
+  Widget _seg(String label, bool on, VoidCallback tap) => Expanded(
+    child: GestureDetector(
+      onTap: tap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? BK.card : Colors.transparent,
+          borderRadius: BorderRadius.circular(BK.r10),
+          boxShadow: on ? BK.elev1 : null,
+        ),
+        child: Text(
+          label,
+          style: BKText.bodyMd.copyWith(color: on ? BK.ink : BK.ink3),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    // Di dialog (tablet) inset keyboard sudah ditangani Dialog — jangan dobel.
+    final bottom = isTabletDevice(context)
+        ? 0.0
+        : MediaQuery.of(context).viewInsets.bottom;
+    final bulkCount = _bulkLabels.length;
+    final canSubmit = _bulk ? bulkCount > 0 : _single.text.trim().isNotEmpty;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         decoration: const BoxDecoration(
           color: BK.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22)),
         ),
         child: SafeArea(
           top: false,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
-              child: Row(children: [
-                Expanded(child: Text('Tambah ${widget.spot}', style: BKText.t17)),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: BK.ink3),
-                ),
-              ]),
-            ),
-            const Divider(height: 1, color: BK.line),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Nomor / kode ${widget.spot}', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _ctrl,
-                  autofocus: true,
-                  textInputAction: TextInputAction.done,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    hintText: 'mis. 1, A2, VIP',
-                    filled: true,
-                    fillColor: BK.card,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(11),
-                      borderSide: const BorderSide(color: BK.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(11),
-                      borderSide: const BorderSide(color: BK.line),
-                    ),
-                  ),
-                  onSubmitted: (_) => _submit(),
-                ),
-                const SizedBox(height: 8),
-                Text('Ditampilkan sebagai "${widget.spotCap} 1" ke pelanggan.',
-                    style: BKText.hintN),
-                const SizedBox(height: 18),
-                Row(children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: BK.ink,
-                        side: const BorderSide(color: BK.line),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(BK.s4, BK.s2, BK.s4, BK.s4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isTabletDevice(context))
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: BK.s3),
+                        decoration: BoxDecoration(
+                          color: BK.line,
+                          borderRadius: BorderRadius.circular(BK.r2),
+                        ),
                       ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w700)),
+                    )
+                  else
+                    const SizedBox(height: BK.s3),
+                  Text('Tambah ${widget.spot}', style: BKText.t17),
+                  const SizedBox(height: BK.s3),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: BK.card2,
+                      borderRadius: BorderRadius.circular(BK.rSm),
+                    ),
+                    child: Row(
+                      children: [
+                        _seg(
+                          'Sekaligus',
+                          _bulk,
+                          () => setState(() => _bulk = true),
+                        ),
+                        _seg(
+                          'Satu ${widget.spot}',
+                          !_bulk,
+                          () => setState(() => _bulk = false),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.accent,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+                  const SizedBox(height: BK.s4),
+                  if (_bulk) ...[
+                    Text(
+                      'NOMOR ${widget.spot.toUpperCase()}',
+                      style: BKText.label,
+                    ),
+                    const SizedBox(height: BK.s2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _from,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _dec('Dari'),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: BK.s3),
+                          child: Text('sampai', style: BKText.bodySm),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _to,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _dec('Sampai'),
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) => _submit(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BK.s2),
+                    Text(
+                      bulkCount == 0
+                          ? 'Isi rentang yang valid (maks. 100 ${widget.spot} sekali tambah).'
+                          : 'Akan dibuat $bulkCount ${widget.spot} + QR masing-masing. Nomor yang sudah ada dilewati.',
+                      style: BKText.hintN,
+                    ),
+                  ] else ...[
+                    Text(
+                      'NOMOR / KODE ${widget.spot.toUpperCase()}',
+                      style: BKText.label,
+                    ),
+                    const SizedBox(height: BK.s2),
+                    TextField(
+                      controller: _single,
+                      autofocus: true,
+                      textInputAction: TextInputAction.done,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: _dec('mis. 1, A2, VIP'),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: BK.s2),
+                    Text(
+                      'Ditampilkan sebagai "${widget.spotCap} 1" ke pelanggan.',
+                      style: BKText.hintN,
+                    ),
+                  ],
+                  const SizedBox(height: BK.s4),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BK.rSm),
                       ),
-                      onPressed: _submit,
-                      child: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    onPressed: canSubmit ? _submit : null,
+                    child: Text(
+                      _bulk && bulkCount > 0
+                          ? 'Tambah $bulkCount ${widget.spot}'
+                          : 'Tambah',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
-                ]),
-              ]),
+                ],
+              ),
             ),
-          ]),
+          ),
         ),
       ),
     );

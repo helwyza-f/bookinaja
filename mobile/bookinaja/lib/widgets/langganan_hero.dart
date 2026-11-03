@@ -38,6 +38,9 @@ class LanggananHero extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const SubscriptionScreen()))
         : null;
 
+    if (v.lifetime) {
+      return _LifetimeHero(view: v, onTap: open, showCta: showCta);
+    }
     if (v.isActive) {
       return _ActiveHero(view: v, onTap: open, showCta: showCta);
     }
@@ -166,6 +169,130 @@ class _ActiveHero extends StatelessWidget {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// Hero Lifetime Deal — gradasi hero brand + aksen emas, ikon ∞,
+/// dan ringkasan benefit. Beda jelas dari langganan bulanan biasa.
+class _LifetimeHero extends StatelessWidget {
+  final SubView view;
+  final VoidCallback? onTap;
+  final bool showCta;
+  const _LifetimeHero({required this.view, required this.onTap, this.showCta = true});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: BK.heroGradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(BK.r16),
+          border: Border.all(color: BK.goldSoft.withValues(alpha: 0.35)),
+          boxShadow: const [BoxShadow(color: BK.shadowHero, blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        child: Stack(children: [
+          // Watermark ∞ besar di pojok — penanda "selamanya".
+          Positioned(
+            right: -18,
+            bottom: -34,
+            child: Icon(Icons.all_inclusive, size: 140, color: BK.goldSoft.withValues(alpha: 0.08)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(BK.s4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text('LANGGANAN',
+                      style: BKText.small.copyWith(color: Colors.white60, letterSpacing: 1)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [BK.goldSoft, BK.pend]),
+                    borderRadius: BorderRadius.circular(BK.r20),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.workspace_premium, size: 12, color: BK.ink),
+                    const SizedBox(width: 4),
+                    Text('LIFETIME', style: BKText.micro.copyWith(color: BK.ink, letterSpacing: 0.8)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: BK.s3),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: BK.goldSoft.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                  ),
+                  child: const Icon(Icons.all_inclusive, color: BK.goldSoft, size: 26),
+                ),
+                const SizedBox(width: BK.s3),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Pro Selamanya', style: BKText.t20.copyWith(color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text('Lifetime Deal · sekali bayar',
+                        style: BKText.bodySm.copyWith(color: BK.goldSoft)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: BK.s3),
+              Wrap(spacing: BK.s2, runSpacing: BK.s2, children: const [
+                _Perk('Semua fitur Pro'),
+                _Perk('Tanpa perpanjangan'),
+                _Perk('Update gratis'),
+              ]),
+              if (showCta) ...[
+                const SizedBox(height: BK.s4),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.goldSoft,
+                      foregroundColor: BK.ink,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                    ),
+                    onPressed: onTap,
+                    child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Perk extends StatelessWidget {
+  final String text;
+  const _Perk(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(BK.r20),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.check_circle, size: 13, color: BK.goldSoft),
+        const SizedBox(width: 5),
+        Text(text, style: BKText.hint.copyWith(color: Colors.white)),
+      ]),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../repositories/settings_repository.dart';
 import '../ui/toast.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Pengaturan jam operasional — dikeluarkan dari "Identitas & kontak" jadi menu
 /// sendiri di bawah Profil Bisnis. Mendukung:
@@ -84,7 +85,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
 
   Future<void> _pick(bool open) async {
     final cur = _min(open ? _open : _close) ?? (open ? 9 * 60 : 22 * 60);
-    final picked = await showTimePicker(
+    final picked = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60),
       builder: (ctx, child) => MediaQuery(
@@ -118,7 +119,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
     final day = _weekly.firstWhere((w) => w['weekday'] == weekday);
     final curStr = '${(open ? day['open_time'] : day['close_time']) ?? ''}';
     final cur = _min(curStr) ?? (open ? 9 * 60 : 22 * 60);
-    final picked = await showTimePicker(
+    final picked = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60),
       builder: (ctx, child) => MediaQuery(

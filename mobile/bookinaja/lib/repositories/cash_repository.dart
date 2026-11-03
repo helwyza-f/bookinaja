@@ -17,6 +17,22 @@ class CashRepository {
     return CashSettings.fromJson(res is Map ? Map<String, dynamic>.from(res) : s.toJson());
   }
 
+  /// Set/ubah/hapus PIN laci kas. [pin] kosong = hapus PIN. Bila PIN sudah ada,
+  /// [currentPin] wajib benar (diverifikasi server).
+  Future<void> setDrawerPin(String pin, {String currentPin = ''}) async {
+    await _api.put('/admin/cash/drawer/pin', body: {'pin': pin, 'current_pin': currentPin});
+  }
+
+  /// Verifikasi PIN laci di server. Lempar [ApiException] (400 salah, 429 terkunci).
+  Future<void> verifyDrawerPin(String pin) async {
+    await _api.post('/admin/cash/drawer/pin/verify', body: {'pin': pin});
+  }
+
+  /// Reset PIN via password pemilik ("lupa PIN"). Owner-only di server.
+  Future<void> forgotDrawerPin(String password) async {
+    await _api.post('/admin/cash/drawer/pin/forgot', body: {'password': password});
+  }
+
   /// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
   /// [date] format YYYY-MM-DD; kosong = hari ini (timezone tenant).
   Future<DailyReport> dailyReport({String date = ''}) async {
@@ -50,6 +66,12 @@ class CashRepository {
   }
 
   /// Shift terbuka saat ini, atau null bila tak ada.
+  /// Bon terbuka & pembayaran menunggu verifikasi (peringatan pra-tutup shift).
+  Future<OpenBillsSummary> openBills() async {
+    final res = await _api.get('/admin/cash/session/open-bills');
+    return OpenBillsSummary.fromJson(res);
+  }
+
   Future<CashSession?> currentSession() async {
     final res = await _api.get('/admin/cash/session/current');
     final sess = (res is Map) ? res['session'] : null;

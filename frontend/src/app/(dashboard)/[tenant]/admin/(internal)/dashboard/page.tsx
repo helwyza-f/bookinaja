@@ -13,6 +13,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
+  Eye,
+  EyeOff,
   ImagePlus,
   Monitor,
   Plus,
@@ -161,10 +163,47 @@ type ActionFeedRow = {
 };
 
 type RecentTxnRow = {
+  id: string;
   ref: string;
   customer: string;
+  method: string;
+  status: string;
   total: number;
+  outstanding: number;
   tanggal: string;
+};
+
+// Bersihkan label placeholder backend ("-", "", "null") → kosong (paritas
+// _cleanLabel mobile) agar judul baris jatuh ke ref, bukan menampilkan "-".
+const cleanLabel = (v: unknown): string => {
+  const s = String(v ?? "").trim();
+  return s === "-" || s.toLowerCase() === "null" ? "" : s;
+};
+
+// Jam ringkas "HH.MM" dari ISO/tanggal (paritas _humanClock mobile). Kosong bila
+// tak bisa diparse.
+const humanClock = (v: unknown): string => {
+  const raw = String(v ?? "").trim();
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.length <= 5 ? raw : "";
+  return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+};
+
+// Status bayar manusiawi (paritas _humanPaymentStatus mobile).
+const humanTxnStatus = (v: string): string => {
+  switch (v.toLowerCase()) {
+    case "paid":
+    case "settled":
+      return "Lunas";
+    case "partial":
+      return "DP";
+    case "unpaid":
+    case "pending":
+      return "Belum bayar";
+    default:
+      return v;
+  }
 };
 
 const normalizeBookings = (payload: unknown): BookingRow[] => {
@@ -177,6 +216,9 @@ const normalizeBookings = (payload: unknown): BookingRow[] => {
 
 const formatIDR = (value?: number) =>
   new Intl.NumberFormat("id-ID").format(Number(value || 0));
+
+// Sembunyikan angka: ganti semua digit & pemisah dengan '*' (paritas _mask mobile).
+const maskDigits = (v: string) => v.replace(/[\d.,]/g, "*");
 
 // Rupiah ringkas untuk tile stat hero (mis. "Rp3,1jt", "Rp45rb") — paritas
 // _rpShort mobile agar angka tak terpotong di panel sempit.
@@ -241,6 +283,30 @@ export default function DashboardPage() {
   // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
   // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
   const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
+  // Transaksi/bon yang butuh perhatian (piutang / belum lunas) — paritas
+  // section "BUTUH PERHATIAN" home kasir mobile.
+  const [attentionTxns, setAttentionTxns] = useState<RecentTxnRow[]>([]);
+  // Sembunyikan omzet (ikon mata) — paritas _HeroShell mobile. Disimpan di
+  // localStorage (key sama 'home_omzet_hidden') agar konsisten antar kunjungan.
+  const [omzetHidden, setOmzetHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setOmzetHidden(localStorage.getItem("home_omzet_hidden") === "1");
+    } catch {
+      /* private mode / storage diblokir → biarkan tampil */
+    }
+  }, []);
+  const toggleOmzetHidden = useCallback(() => {
+    setOmzetHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("home_omzet_hidden", next ? "1" : "0");
+      } catch {
+        /* abaikan */
+      }
+      return next;
+    });
+  }, []);
   // Omzet hari ini mengikuti laporan revenue (sales_orders: booking + POS +
   // self-order), BUKAN sekadar turunan /bookings — supaya sinkron dgn beranda
   // mobile untuk tenant pos_only/self-order yang penjualannya lewat kasir.
@@ -375,28 +441,50 @@ export default function DashboardPage() {
             ? actionFeedRes.value?.data?.items || []
             : [],
         );
-        setRecentTxns(
-          recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
-            ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
-                // "Lunas" = tak ada sisa tagihan (paritas home kasir mobile:
-                // outstanding<=0 & status bayar paid/settled). Filter di klien
-                // karena status bayar POS bisa 'paid' maupun 'settled'.
-                .filter((row) => {
-                  const sisa = Number(row.sisa ?? row.balance_due ?? 0);
-                  const bayar = String(
-                    row.status_bayar ?? row.payment_status ?? "",
-                  ).toLowerCase();
-                  return sisa <= 0 || bayar === "paid" || bayar === "settled";
-                })
-                .map((row) => ({
-                  ref: String(row.ref || row.nomor || "-"),
-                  customer: String(row.customer || row.pelanggan || "Tanpa nama"),
-                  total: Number(row.total || 0),
-                  tanggal: String(row.tanggal || ""),
-                }))
-                .slice(0, 8)
-            : [],
-        );
+        {
+          const rawTxns: Record<string, unknown>[] =
+            recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
+              ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+              : [];
+          const mapTxn = (row: Record<string, unknown>): RecentTxnRow => ({
+            id: cleanLabel(row.id ?? row.order_id ?? row.sales_order_id),
+            ref: cleanLabel(row.ref || row.nomor),
+            customer: cleanLabel(row.customer || row.pelanggan),
+            method: cleanLabel(
+              row.metode_label ?? row.payment_method_label ?? row.metode ?? row.payment_method,
+            ),
+            status: cleanLabel(row.status_bayar ?? row.payment_status),
+            total: Number(row.total || 0),
+            outstanding: Number(row.sisa ?? row.balance_due ?? 0),
+            tanggal: humanClock(row.tanggal ?? row.created_at),
+          });
+          const sisaOf = (row: Record<string, unknown>) => Number(row.sisa ?? row.balance_due ?? 0);
+          const bayarOf = (row: Record<string, unknown>) =>
+            String(row.status_bayar ?? row.payment_status ?? "").toLowerCase();
+          const isCancelled = (row: Record<string, unknown>) => {
+            const s = `${String(row.status ?? "")} ${bayarOf(row)}`.toLowerCase();
+            return s.includes("cancel") || s.includes("void") || s.includes("batal");
+          };
+          // Lunas = tak ada sisa (paritas home kasir mobile: outstanding<=0 &
+          // status paid/settled). Status POS bisa 'paid' maupun 'settled'.
+          setRecentTxns(
+            rawTxns
+              .filter((row) => sisaOf(row) <= 0 || bayarOf(row) === "paid" || bayarOf(row) === "settled")
+              .map(mapTxn)
+              .slice(0, 8),
+          );
+          // Butuh perhatian = piutang (sisa>0) atau belum lunas, non-batal.
+          setAttentionTxns(
+            rawTxns
+              .filter((row) => {
+                if (isCancelled(row)) return false;
+                const bayar = bayarOf(row);
+                return sisaOf(row) > 0 || (bayar !== "" && bayar !== "paid" && bayar !== "settled");
+              })
+              .map(mapTxn)
+              .slice(0, 4),
+          );
+        }
         if (
           revenueSummaryRes.status === "fulfilled" &&
           revenueSummaryRes.value?.data?.revenue
@@ -849,7 +937,7 @@ export default function DashboardPage() {
       canManagePos
         ? { href: "/admin/kasir", label: "Kasir", icon: ShoppingCart, tone: "green" as const }
         : null,
-      canManagePos && cash.sessionEnabled
+      canManagePos && (cash.sessionEnabled || cash.drawerEnabled)
         ? { onClick: () => cash.setDialogOpen(true), label: "Kas", icon: Wallet, tone: "amber" as const }
         : null,
       canReadReports
@@ -923,20 +1011,32 @@ export default function DashboardPage() {
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
-              {ownerOnly ? "Omzet hari ini" : "Kondisi lantai"}
-            </p>
+            <div className="flex items-center gap-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                {ownerOnly ? "Omzet hari ini" : "Kondisi lantai"}
+              </p>
+              {ownerOnly && !loading ? (
+                <button
+                  type="button"
+                  onClick={toggleOmzetHidden}
+                  aria-label={omzetHidden ? "Tampilkan omzet" : "Sembunyikan omzet"}
+                  className="-my-1 rounded-md p-1 text-white/70 transition hover:text-white"
+                >
+                  {omzetHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              ) : null}
+            </div>
             {ownerOnly ? (
               <>
                 {loading ? (
                   <Skeleton className="mt-2 h-9 w-44 rounded-md bg-white/20" />
                 ) : (
                   <h2 className="mt-2 text-3xl font-extrabold leading-none tracking-tight text-white sm:text-[2.3rem]">
-                    Rp {formatIDR(metrics.todayRevenue)}
+                    {omzetHidden ? maskDigits(`Rp ${formatIDR(metrics.todayRevenue)}`) : `Rp ${formatIDR(metrics.todayRevenue)}`}
                   </h2>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {Number(revenueComparison.percent || 0) !== 0 ? (
+                  {!omzetHidden && Number(revenueComparison.percent || 0) !== 0 ? (
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
@@ -950,9 +1050,11 @@ export default function DashboardPage() {
                     </span>
                   ) : null}
                   <span className="text-[12px] text-white/70">
-                    {revenueComparison.yesterdayRevenue > 0
-                      ? `Kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
-                      : "Omzet hari ini"}
+                    {omzetHidden
+                      ? "Omzet disembunyikan"
+                      : revenueComparison.yesterdayRevenue > 0
+                        ? `Kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
+                        : "Omzet hari ini"}
                   </span>
                 </div>
               </>
@@ -982,7 +1084,7 @@ export default function DashboardPage() {
                   heroBadge.ok ? "bg-emerald-300" : "bg-amber-300",
                 )}
               />
-              {heroBadge.label}
+              {omzetHidden && appMode === "pos_only" ? maskDigits(heroBadge.label) : heroBadge.label}
             </span>
           ) : null}
         </div>
@@ -1002,7 +1104,7 @@ export default function DashboardPage() {
                   <Skeleton className="mx-auto h-5 w-10 rounded bg-white/20" />
                 ) : (
                   <div className="text-base font-black leading-none text-white">
-                    {stat.value}
+                    {omzetHidden && appMode === "pos_only" ? maskDigits(stat.value) : stat.value}
                   </div>
                 )}
                 <div className="mt-1.5 truncate text-[10px] font-semibold text-white/70">
@@ -1054,12 +1156,11 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Dialog sesi kas (buka/tutup shift & kas masuk/keluar) — dipicu tile "Kas". */}
-      {cash.sessionEnabled ? (
+      {cash.sessionEnabled || cash.drawerEnabled ? (
         <CashSessionDialog
           open={cash.dialogOpen}
           onOpenChange={cash.setDialogOpen}
-          session={cash.session}
-          onReload={cash.reload}
+          cash={cash}
         />
       ) : null}
 
@@ -1208,10 +1309,68 @@ export default function DashboardPage() {
           {(bookingEnabled && canReadBookings) || canManagePos ? (
             <DashboardPanel
               eyebrow="Prioritas"
-              title="Perlu ditindak"
+              title={appMode === "pos_only" ? "Butuh perhatian" : "Perlu ditindak"}
               description="Yang sebaiknya dituntaskan lebih dulu."
             >
-              {actionQueue.length ? (
+              {appMode === "pos_only" && canManagePos ? (
+                attentionTxns.length ? (
+                  <div className="space-y-2">
+                    {attentionTxns.map((txn) => {
+                      const title = txn.customer || txn.ref || "Transaksi";
+                      const meta = [
+                        txn.ref && txn.ref !== title ? txn.ref : "",
+                        txn.method,
+                        humanTxnStatus(txn.status),
+                        txn.tanggal,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const row = (
+                        <div className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/12 dark:text-amber-300">
+                            <AlertCircle className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                              {title}
+                            </div>
+                            {meta ? (
+                              <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                {meta}
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(txn.total)}
+                            </div>
+                            {txn.outstanding > 0 ? (
+                              <div className="mt-0.5 text-[11px] font-semibold text-rose-500">
+                                Sisa Rp {formatIDR(txn.outstanding)}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                      return (
+                        <Link
+                          key={txn.id || txn.ref || title}
+                          href={txn.id ? `/admin/pos?active=${txn.id}` : "/admin/pos"}
+                          prefetch={false}
+                          className="block"
+                        >
+                          {row}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    Tidak ada item yang perlu perhatian khusus.
+                  </div>
+                )
+              ) : actionQueue.length ? (
                 <div className="space-y-2.5">
                   {actionQueue.map((item) => (
                     <ActionQueueItem key={item.label} item={item} />
@@ -1267,34 +1426,60 @@ export default function DashboardPage() {
             >
               {recentTxns.length ? (
                 <div className="space-y-2">
-                  {recentTxns.map((txn) => (
-                    <div
-                      key={txn.ref}
-                      className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300">
-                        <Banknote className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                          {txn.customer}
+                  {recentTxns.map((txn) => {
+                    const title = txn.customer || txn.ref || "Pesanan";
+                    const meta = [
+                      txn.ref && txn.ref !== title ? txn.ref : "",
+                      txn.method,
+                      humanTxnStatus(txn.status),
+                      txn.tanggal,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                    const inner = (
+                      <>
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300">
+                          <Banknote className="h-4 w-4" />
                         </div>
-                        <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                          {txn.ref}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(txn.total)}
-                        </div>
-                        {txn.tanggal ? (
-                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                            {txn.tanggal}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                            {title}
                           </div>
-                        ) : null}
+                          {meta ? (
+                            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                              {meta}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                            Rp {formatIDR(txn.total)}
+                          </div>
+                          {txn.outstanding > 0 ? (
+                            <div className="mt-0.5 text-[11px] font-semibold text-rose-500">
+                              Sisa Rp {formatIDR(txn.outstanding)}
+                            </div>
+                          ) : null}
+                        </div>
+                      </>
+                    );
+                    const rowClass =
+                      "flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5";
+                    return txn.id ? (
+                      <Link
+                        key={txn.id}
+                        href={`/admin/pos?active=${txn.id}`}
+                        prefetch={false}
+                        className={cn(rowClass, "transition hover:border-slate-300 dark:hover:border-white/20")}
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <div key={txn.ref || title} className={rowClass}>
+                        {inner}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">

@@ -153,7 +153,7 @@ type Redemption struct {
 	ID             uuid.UUID  `db:"id" json:"id"`
 	PromoID        uuid.UUID  `db:"promo_id" json:"promo_id"`
 	TenantID       uuid.UUID  `db:"tenant_id" json:"tenant_id"`
-	BookingID      uuid.UUID  `db:"booking_id" json:"booking_id"`
+	BookingID      *uuid.UUID `db:"booking_id" json:"booking_id,omitempty"`
 	CustomerID     *uuid.UUID `db:"customer_id" json:"customer_id,omitempty"`
 	PromoCode      string     `db:"promo_code" json:"promo_code"`
 	DiscountAmount float64    `db:"discount_amount" json:"discount_amount"`
@@ -164,4 +164,22 @@ type Redemption struct {
 	CustomerName   string     `db:"customer_name" json:"customer_name"`
 	ResourceName   string     `db:"resource_name" json:"resource_name"`
 	BookingStatus  string     `db:"booking_status" json:"booking_status"`
+}
+
+// POSOption = promo aktif yang ditawarkan di kasir (pos). Eligible=false →
+// tetap ditampilkan (disabled) dengan Reason agar kasir paham kenapa belum bisa.
+type POSOption struct {
+	ID                uuid.UUID `json:"id"`
+	Code              string    `json:"code"`
+	Name              string    `json:"name"`
+	Description       string    `json:"description,omitempty"`
+	DiscountType      string    `json:"discount_type"`
+	DiscountValue     int64     `json:"discount_value"`
+	MaxDiscountAmount *int64    `json:"max_discount_amount,omitempty"`
+	MinAmount         *int64    `json:"min_amount,omitempty"`
+	Label             string    `json:"label"`
+	DiscountAmount    float64   `json:"discount_amount"` // estimasi potongan utk subtotal saat ini
+	Eligible          bool      `json:"eligible"`
+	ReasonCode        string    `json:"reason_code,omitempty"`
+	Reason            string    `json:"reason,omitempty"`
 }

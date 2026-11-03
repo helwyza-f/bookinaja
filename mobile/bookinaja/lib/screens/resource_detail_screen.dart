@@ -13,6 +13,7 @@ import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../ui/bk_image.dart';
 import '../ui/skeletons.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Detail/edit satu resource. Fokus: opsi harga (yang bikin resource bisa
 /// dibooking) + addon. Pengaturan lain disembunyikan di panel lanjutan.
@@ -1074,7 +1075,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       hour: int.tryParse(parts.first) ?? 8,
       minute: parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0,
     );
-    final picked = await showTimePicker(context: context, initialTime: initial);
+    final picked = await showBkTimePicker(context: context, initialTime: initial);
     if (picked == null) return;
     final str = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     setState(() => isFrom ? _lockFrom = str : _lockTo = str);

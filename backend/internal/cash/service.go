@@ -2,11 +2,18 @@ package cash
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Service struct {
@@ -27,7 +34,24 @@ var (
 // --- Settings ---
 
 func (s *Service) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings, error) {
-	return s.repo.GetSettings(ctx, tenantID)
+	st, err := s.repo.GetSettings(ctx, tenantID)
+	if err != nil {
+		return st, err
+	}
+	fillPinInfo(&st)
+	return st, nil
+}
+
+// fillPinInfo mengisi PinSet/PinLength dari hash tersimpan (hash tetap json:"-").
+func fillPinInfo(st *Settings) {
+	st.PinSet = strings.TrimSpace(st.PinCode) != ""
+	st.PinLength = 0
+	if st.PinSet {
+		st.PinLength = 6
+		if parts := strings.Split(st.PinCode, ":"); len(parts) == 3 && parts[0] == "4" {
+			st.PinLength = 4
+		}
+	}
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, in Settings) (Settings, error) {
@@ -43,7 +67,149 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 		"session_enabled":     in.SessionEnabled,
 		"require_daily_close": in.RequireDailyClose,
 	})
+	// PinCode TIDAK ditulis di sini (dikelola lewat SetDrawerPin). Kembalikan nilai
+	// tersimpan agar klien tak salah mengira PIN terhapus oleh PUT setelan biasa.
+	cur, err := s.repo.GetSettings(ctx, tenantID)
+	if err == nil {
+		in.PinCode = cur.PinCode
+	}
+	fillPinInfo(&in)
 	return in, nil
+}
+
+var (
+	ErrInvalidPin    = errors.New("PIN harus 4 atau 6 digit angka")
+	ErrWrongPassword = errors.New("password salah")
+	ErrNoPassword    = errors.New("akun ini tak punya password untuk verifikasi")
+	ErrWrongPin      = errors.New("PIN salah")
+	ErrPinLocked     = errors.New("terlalu banyak percobaan PIN salah, coba lagi beberapa menit lagi")
+)
+
+// Pembatas percobaan PIN per tenant (in-memory): 5 salah → kunci 5 menit.
+// Mencegah tebak 10^4/10^6 kombinasi lewat endpoint verify.
+const (
+	pinMaxFails   = 5
+	pinLockWindow = 5 * time.Minute
+)
+
+type pinAttempt struct {
+	fails       int
+	lockedUntil time.Time
+}
+
+var (
+	pinAttemptsMu sync.Mutex
+	pinAttempts   = map[uuid.UUID]*pinAttempt{}
+)
+
+func clearPinAttempts(tenantID uuid.UUID) {
+	pinAttemptsMu.Lock()
+	delete(pinAttempts, tenantID)
+	pinAttemptsMu.Unlock()
+}
+
+// VerifyDrawerPin mencocokkan pin dgn hash tersimpan. Tanpa PIN tersimpan selalu
+// lolos. Salah berturut-turut dibatasi (ErrPinLocked).
+func (s *Service) VerifyDrawerPin(ctx context.Context, tenantID uuid.UUID, pin string) error {
+	cur, err := s.repo.GetSettings(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	code := strings.TrimSpace(cur.PinCode)
+	if code == "" {
+		return nil
+	}
+	pinAttemptsMu.Lock()
+	defer pinAttemptsMu.Unlock()
+	a := pinAttempts[tenantID]
+	if a != nil && time.Now().Before(a.lockedUntil) {
+		return ErrPinLocked
+	}
+	if parts := strings.Split(code, ":"); len(parts) == 3 && parts[1] != "" {
+		sum := sha256.Sum256([]byte(parts[1] + strings.TrimSpace(pin)))
+		if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(strings.ToLower(parts[2]))) == 1 {
+			delete(pinAttempts, tenantID)
+			return nil
+		}
+	}
+	if a == nil {
+		a = &pinAttempt{}
+		pinAttempts[tenantID] = a
+	}
+	a.fails++
+	if a.fails >= pinMaxFails {
+		a.fails = 0
+		a.lockedUntil = time.Now().Add(pinLockWindow)
+		return ErrPinLocked
+	}
+	return ErrWrongPin
+}
+
+// ResetDrawerPin menghapus PIN laci setelah verifikasi password pemilik — jalur
+// "lupa PIN". Hanya dipanggil untuk role owner (gerbang di handler). [accountID]
+// (login akun) diprioritaskan; fallback [userID] (login staf/owner per-tenant).
+func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor, accountID, userID *uuid.UUID, password string) error {
+	password = strings.TrimSpace(password)
+	if password == "" {
+		return ErrWrongPassword
+	}
+	hash, err := s.repo.OwnerPasswordHash(ctx, accountID, userID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(hash) == "" {
+		return ErrNoPassword
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		return ErrWrongPassword
+	}
+	if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {
+		return err
+	}
+	clearPinAttempts(tenantID)
+	s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_reset", "cash_settings", nil, nil)
+	return nil
+}
+
+// SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
+// PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka
+// laci tetap jalan saat offline. PIN hanya angka 4–6 digit.
+func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, pin, currentPin string) error {
+	// Bila PIN sudah ada, ubah/hapus WAJIB menyertakan PIN lama yang benar —
+	// diverifikasi di server (bukan di perangkat) agar tak bisa dibypass via API.
+	if err := s.VerifyDrawerPin(ctx, tenantID, currentPin); err != nil {
+		return err
+	}
+	pin = strings.TrimSpace(pin)
+	if pin == "" {
+		if err := s.repo.SetDrawerPin(ctx, tenantID, ""); err != nil {
+			return err
+		}
+		s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_cleared", "cash_settings", nil, nil)
+		return nil
+	}
+	if len(pin) != 4 && len(pin) != 6 {
+		return ErrInvalidPin
+	}
+	for _, c := range pin {
+		if c < '0' || c > '9' {
+			return ErrInvalidPin
+		}
+	}
+	saltBytes := make([]byte, 8)
+	if _, err := rand.Read(saltBytes); err != nil {
+		return err
+	}
+	salt := hex.EncodeToString(saltBytes)
+	sum := sha256.Sum256([]byte(salt + pin))
+	// Format "len:salt:hash" — len (4/6) dipakai klien untuk auto-submit saat
+	// digit penuh (tanpa tombol OK).
+	code := strconv.Itoa(len(pin)) + ":" + salt + ":" + hex.EncodeToString(sum[:])
+	if err := s.repo.SetDrawerPin(ctx, tenantID, code); err != nil {
+		return err
+	}
+	s.repo.LogAudit(ctx, tenantID, actor, "cash_drawer_pin_set", "cash_settings", nil, nil)
+	return nil
 }
 
 // --- Daily report ---
@@ -281,13 +447,24 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
 		return nil, err
 	}
-	s.repo.LogAudit(ctx, tenantID, &closedBy, "cash_session_closed", "cash_session", &sess.ID,
-		map[string]any{"expected": expected, "counted": countedAmount, "variance": variance})
+	// Catat bon yang masih terbuka saat shift ditutup (jejak audit; tak memblokir).
+	meta := map[string]any{"expected": expected, "counted": countedAmount, "variance": variance}
+	if ob, err := s.repo.OpenBills(ctx, tenantID); err == nil && (ob.Count > 0 || ob.PendingVerification > 0) {
+		meta["open_bills"] = ob.Count
+		meta["open_bills_outstanding"] = ob.Outstanding
+		meta["pending_verification"] = ob.PendingVerification
+	}
+	s.repo.LogAudit(ctx, tenantID, &closedBy, "cash_session_closed", "cash_session", &sess.ID, meta)
 	closed, err := s.repo.GetSession(ctx, tenantID, sess.ID)
 	if err != nil {
 		return nil, err
 	}
 	return s.buildView(ctx, closed)
+}
+
+// OpenBills — peringatan pra-tutup shift (bon terbuka & pembayaran menunggu verifikasi).
+func (s *Service) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
+	return s.repo.OpenBills(ctx, tenantID)
 }
 
 // AdjustClosedCount membetulkan hitung fisik (counted) sebuah shift yang SUDAH

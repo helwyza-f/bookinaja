@@ -41,8 +41,19 @@ func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choi
 		plan, status, days = "pro", "active", 30
 	case "scale":
 		plan, status, days = "scale", "active", 30
+	case "lifetime":
+		// Lifetime Deal = fitur Pro, aktif TANPA tanggal berakhir. Penanda
+		// lifetime diturunkan dari (status active + period_end NULL) — jalur
+		// bayar langganan biasa selalu mengisi period_end.
+		_, err := r.db.ExecContext(ctx, `
+			UPDATE tenants
+			SET plan = 'pro', subscription_status = 'active',
+				subscription_current_period_start = NOW(),
+				subscription_current_period_end = NULL
+			WHERE id = $1`, tenantID)
+		return err
 	default:
-		return errors.New("plan tidak dikenal (free/trial/starter/pro/scale)")
+		return errors.New("plan tidak dikenal (free/trial/starter/pro/lifetime)")
 	}
 
 	if days > 0 {

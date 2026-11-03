@@ -18,20 +18,27 @@ import {
   Gift,
   Sparkles,
   ChevronRight,
+  Banknote,
+  QrCode,
+  Landmark,
+  ReceiptText,
+  Printer,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { PromoPicker } from "@/components/pos/promo-picker";
 import { cn } from "@/lib/utils";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
-import { ReceiptShareButton } from "@/components/pos/receipt-share";
-import type { ReceiptBooking } from "@/lib/receipt";
+import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
+import { getKasirMethodLabel } from "@/components/pos/pos-format";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -55,6 +62,8 @@ type PaymentMethod = {
   verification_type: string;
   channel: string;
   provider: string;
+  category: string;
+  instructions: string;
 };
 const CASH_METHOD: PaymentMethod = {
   code: "cash",
@@ -62,7 +71,18 @@ const CASH_METHOD: PaymentMethod = {
   verification_type: "cash",
   channel: "offline",
   provider: "",
+  category: "cash",
+  instructions: "",
 };
+
+// Ikon metode berdasar kategori/kode (mirror _iconFor mobile).
+function methodIcon(m: Pick<PaymentMethod, "code" | "category" | "verification_type">) {
+  if (isCashMethod(m)) return Banknote;
+  const key = `${m.category}${m.code}`.toLowerCase();
+  if (key.includes("qris") || key.includes("qr")) return QrCode;
+  if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
+  return ReceiptText;
+}
 function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
   return m.code.toLowerCase() === "cash" || m.verification_type.toLowerCase() === "cash";
 }
@@ -89,6 +109,9 @@ export default function KasirPage() {
   const [qtyEdit, setQtyEdit] = useState<{ id: string; name: string; qty: number } | null>(null);
   // Nota transaksi terakhir yang lunas → layar sukses + opsi kirim via WA.
   const [lastSale, setLastSale] = useState<ReceiptBooking | null>(null);
+  // Rincian tunai untuk layar sukses (kembalian). null = non-tunai / tak dilacak.
+  const [successCash, setSuccessCash] = useState<number | null>(null);
+  const [printingReceipt, setPrintingReceipt] = useState(false);
   const [category, setCategory] = useState("Semua");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -104,6 +127,8 @@ export default function KasirPage() {
   const [customer, setCustomer] = useState<CartCustomer | null>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const pendingOrderId = useRef<string | null>(null);
+  // Setelan nota (di-cache sekali) untuk auto-print saat lunas tanpa fetch ulang.
+  const receiptSettingsRef = useRef<ReceiptSettings | null>(null);
   const [promoCode, setPromoCode] = useState<string | null>(null);
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [rewardApplied, setRewardApplied] = useState(false);
@@ -176,10 +201,14 @@ export default function KasirPage() {
         const list = raw
           .map((m) => ({
             code: String(m.code || ""),
-            label: String(m.label || m.name || m.code || ""),
+            // display_name = nama metode kustom yang diset tenant (mirror mobile);
+            // fallback label/name/code agar tak pernah tampil kosong.
+            label: String(m.display_name || m.label || m.name || m.code || ""),
             verification_type: String(m.verification_type || ""),
             channel: String(m.channel || ""),
             provider: String(m.provider || ""),
+            category: String(m.category || ""),
+            instructions: String(m.instructions || ""),
           }))
           .filter((m) => {
             if (!m.code) return false;
@@ -193,6 +222,16 @@ export default function KasirPage() {
         setMethods(list);
       })
       .catch(() => setMethods([CASH_METHOD]));
+  }, []);
+
+  // Cache setelan nota di latar (untuk auto-print saat lunas). Best-effort.
+  useEffect(() => {
+    api
+      .get("/admin/receipt-settings")
+      .then((res) => {
+        receiptSettingsRef.current = (res.data || {}) as ReceiptSettings;
+      })
+      .catch(() => {});
   }, []);
 
   const catalogById = useMemo(() => {
@@ -294,29 +333,52 @@ export default function KasirPage() {
 
   // Buang pending order (best-effort cancel) + reset promo/reward. Dipanggil saat
   // isi keranjang / pelanggan berubah supaya diskon tak nyangkut ke order lama.
+  // Pembuatan order yang sedang berjalan (single-flight) + generasi keranjang.
+  // Generasi naik tiap keranjang/pelanggan berubah → respons create yang datang
+  // setelahnya (isi keranjang lama) dibatalkan, bukan dipakai untuk pelunasan.
+  const orderInflight = useRef<Promise<string> | null>(null);
+  const cartGen = useRef(0);
+
   const discardPending = useCallback(() => {
     const id = pendingOrderId.current;
+    cartGen.current += 1;
+    orderInflight.current = null;
     resetOrderState();
     if (id) api.post(`/sales-orders/${id}/cancel`).catch(() => {});
   }, [resetOrderState]);
 
   // Pastikan ada order pending untuk cart sekarang (promo/reward/pelunasan butuh
-  // id). Dipakai ulang bila sudah ada. Mirror PosController._ensureOrder mobile.
+  // id). Dipakai ulang bila sudah ada / sedang dibuat. Mirror PosController._ensureOrder mobile.
   const ensureOrder = useCallback(async (): Promise<string> => {
     if (pendingOrderId.current) return pendingOrderId.current;
+    if (orderInflight.current) return orderInflight.current;
+    const gen = cartGen.current;
     const items = Object.keys(cart)
       .filter((id) => cart[id] > 0)
       .map((id) => ({ fnb_item_id: id, quantity: cart[id] }));
-    const res = await api.post("/sales-orders/menu", {
-      items,
-      ...(customer?.id ? { customer_id: customer.id } : {}),
-      ...(customer?.name ? { customer_name: customer.name } : {}),
-      ...(customer?.phone ? { customer_phone: customer.phone } : {}),
-    });
-    const id = String(res.data?.id || "");
-    if (!id) throw new Error("Order gagal dibuat");
-    pendingOrderId.current = id;
-    return id;
+    const p = (async () => {
+      const res = await api.post("/sales-orders/menu", {
+        items,
+        ...(customer?.id ? { customer_id: customer.id } : {}),
+        ...(customer?.name ? { customer_name: customer.name } : {}),
+        ...(customer?.phone ? { customer_phone: customer.phone } : {}),
+      });
+      const id = String(res.data?.id || "");
+      if (!id) throw new Error("Order gagal dibuat");
+      if (gen !== cartGen.current) {
+        // Keranjang berubah selama order dibuat → order ini basi, buang.
+        api.post(`/sales-orders/${id}/cancel`).catch(() => {});
+        throw new Error("Keranjang berubah, coba lagi");
+      }
+      pendingOrderId.current = id;
+      return id;
+    })();
+    orderInflight.current = p;
+    try {
+      return await p;
+    } finally {
+      if (orderInflight.current === p) orderInflight.current = null;
+    }
   }, [cart, customer]);
 
   const add = (id: string) => {
@@ -364,6 +426,15 @@ export default function KasirPage() {
     // Reward butuh pelanggan — lepas bila pelanggan dicabut (sudah via discardPending).
   };
 
+  // Buka picker promo + pra-buat pending order di latar belakang. Tanpa ini,
+  // apply-promo harus create-order DULU lalu apply (2 round-trip berurutan →
+  // terasa lambat). Dengan prefetch, saat user memilih promo order sudah siap →
+  // apply-promo cukup 1 request.
+  const openPromo = () => {
+    setPromoOpen(true);
+    if (!pendingOrderId.current && cartLines.length > 0) void ensureOrder().catch(() => {});
+  };
+
   // Terapkan kode promo pada keranjang (order pending dibuat dulu). Reward dilepas
   // server (promo XOR reward). Mirror PosController.applyCartPromo mobile.
   const applyPromo = async (code: string) => {
@@ -375,7 +446,7 @@ export default function KasirPage() {
       const id = await ensureOrder();
       const res = await api.post(`/sales-orders/${id}/apply-promo`, { code });
       const o = res.data || {};
-      setPromoCode(String(o.promo_code || code).toUpperCase());
+      setPromoCode(String(o.promo_name || o.promo_code || code));
       setPromoDiscount(Number(o.discount_amount || 0));
       setServerTotal(Number(o.grand_total || 0) || null);
       setRewardApplied(false);
@@ -551,7 +622,7 @@ export default function KasirPage() {
 
   // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
   // (tak dikirim — settle-cash tak butuh). Mirror PosController.pay* mobile.
-  const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean }) => {
+  const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean; cashReceived: number }) => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
@@ -576,9 +647,12 @@ export default function KasirPage() {
       // Simpan snapshot nota (sebelum keranjang dikosongkan) → layar sukses +
       // opsi kirim via WA. Hanya untuk pembayaran final (bukan bon tetap buka).
       if (!opts.keepOpen) {
-        const methodLabel =
-          methods.find((m) => m.code === opts.methodCode)?.label ?? opts.methodCode;
-        setLastSale({
+        // Label ringkas utk struk (cash → "Tunai"), sama dgn mobile.
+        const methodLabel = getKasirMethodLabel(
+          opts.methodCode,
+          methods.find((m) => m.code === opts.methodCode)?.label ?? "",
+        );
+        const saleBooking: ReceiptBooking = {
           id: orderId,
           receipt_kind: "pos",
           grand_total: effectiveTotal,
@@ -586,13 +660,25 @@ export default function KasirPage() {
           balance_due: 0,
           payment_status: opts.isCash ? "Lunas" : "Menunggu verifikasi",
           payment_method: methodLabel,
+          items_subtotal: total,
+          discount_amount: promoDiscount,
+          discount_label: promoCode ? `Promo ${promoCode}` : "Diskon",
+          rule_adjust: effectiveTotal - total + promoDiscount,
+          rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
             quantity: l.qty,
             subtotal: l.lineTotal,
             price_at_purchase: l.item.price,
           })),
-        });
+        };
+        setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
+        setLastSale(saleBooking);
+        // Auto-print saat lunas bila diaktifkan di setelan nota (best-effort,
+        // senyap — kegagalan printer tak mengganggu alur checkout).
+        if (receiptSettingsRef.current?.printer_auto_print) {
+          void printReceiptBluetooth(receiptSettingsRef.current, saleBooking).catch(() => {});
+        }
       }
       afterCheckout();
     } catch (error) {
@@ -600,6 +686,22 @@ export default function KasirPage() {
       toast.error(msg || "Gagal memproses order");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Cetak struk transaksi terakhir ke printer Bluetooth (layar sukses). Web
+  // Bluetooth: Chrome/Edge desktop & Android Chrome; iOS tak didukung.
+  const printLastSale = async () => {
+    if (!lastSale) return;
+    setPrintingReceipt(true);
+    try {
+      const { data } = await api.get("/admin/receipt-settings");
+      await printReceiptBluetooth(data || {}, lastSale);
+      toast.success("Struk terkirim ke printer");
+    } catch (e) {
+      toast.error((e as Error).message || "Gagal mencetak struk");
+    } finally {
+      setPrintingReceipt(false);
     }
   };
 
@@ -832,7 +934,7 @@ export default function KasirPage() {
               rewardApplied={rewardApplied}
               rewardDiscount={rewardDiscount}
               promoBusy={promoBusy}
-              onOpenPromo={() => setPromoOpen(true)}
+              onOpenPromo={openPromo}
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
@@ -906,7 +1008,7 @@ export default function KasirPage() {
               rewardApplied={rewardApplied}
               rewardDiscount={rewardDiscount}
               promoBusy={promoBusy}
-              onOpenPromo={() => setPromoOpen(true)}
+              onOpenPromo={openPromo}
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
@@ -927,7 +1029,20 @@ export default function KasirPage() {
         <CustomerPickerDialog onClose={() => setCustomerOpen(false)} onPick={attachCustomer} />
       ) : null}
       {promoOpen ? (
-        <PromoDialog busy={promoBusy} onClose={() => setPromoOpen(false)} onApply={applyPromo} />
+        <PromoDialog
+          busy={promoBusy}
+          subtotal={total}
+          customerId={customer?.id ?? null}
+          blockedReason={
+            rewardApplied
+              ? "Reward membership sedang dipakai — lepas reward dulu untuk memakai promo."
+              : pointsApplied
+                ? "Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo."
+                : null
+          }
+          onClose={() => setPromoOpen(false)}
+          onApply={applyPromo}
+        />
       ) : null}
       {paySheetOpen ? (
         <PaymentSheet
@@ -951,23 +1066,43 @@ export default function KasirPage() {
       {lastSale ? (
         <Dialog open onOpenChange={(o) => !o && setLastSale(null)}>
           <DialogContent className="sm:max-w-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/15">
+              <Check className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            </div>
             <DialogTitle className="text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-              Pembayaran diterima
+              {lastSale.payment_status === "Lunas" ? "Pembayaran diterima" : "Pembayaran dicatat"}
             </DialogTitle>
-            <p className="-mt-1 text-center text-sm text-slate-400">
-              Total {formatIDR(lastSale.grand_total ?? 0)}
-            </p>
-            <ReceiptShareButton
-              booking={lastSale}
-              subject={`Nota ${String(lastSale.id).slice(0, 8).toUpperCase()}`}
-              filenameBase={`nota-${String(lastSale.id).slice(0, 8)}`}
-              variant="filled"
-              label="Kirim nota via WA"
-              className="w-full justify-center"
-            />
+
+            {/* Rincian: total + (tunai → uang diterima & kembalian) — mirror mobile. */}
+            <div className="rounded-xl border border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-between px-4 py-2.5 text-sm">
+                <span className="text-slate-500">Total belanja</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{formatIDR(lastSale.grand_total ?? 0)}</span>
+              </div>
+              {successCash != null ? (
+                <>
+                  <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-sm dark:border-white/10">
+                    <span className="text-slate-500">Tunai diterima</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{formatIDR(successCash)}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 dark:border-white/10">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Kembalian</span>
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                      {formatIDR(Math.max(successCash - (lastSale.grand_total ?? 0), 0))}
+                    </span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            {/* Kirim nota via WA pindah ke Detail Pesanan — success screen fokus
+                ke konfirmasi + cetak struk. */}
+            <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
+              {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+              Cetak struk
+            </Button>
             <Button
               type="button"
-              variant="outline"
               className="w-full"
               onClick={() => setLastSale(null)}
             >
@@ -1077,7 +1212,7 @@ function CustomerPickerDialog({
                       {c.name || c.phone}
                     </span>
                     {c.name && c.phone ? (
-                      <span className="block truncate text-xs text-slate-400">{c.phone}</span>
+                      <span className="block text-xs text-slate-400">{c.phone}</span>
                     ) : null}
                   </span>
                 </button>
@@ -1124,52 +1259,47 @@ function CustomerPickerDialog({
   );
 }
 
-/** Dialog input kode promo — mirror `_PosPromoSheet` mobile. Validasi di server
+/** Dialog pilih promo — mirror `_PosPromoSheet` mobile. Validasi di server
  *  saat "Terapkan". */
+// Pilih promo tanpa ketik kode (daftar + input manual jadi opsi terakhir) —
+// isi daftar memakai PromoPicker bersama. Validasi final di server saat dipasang.
 function PromoDialog({
   busy,
+  subtotal,
+  customerId,
+  blockedReason,
   onClose,
   onApply,
 }: {
   busy: boolean;
+  subtotal: number;
+  customerId: string | null;
+  blockedReason: string | null;
   onClose: () => void;
   onApply: (code: string) => void;
 }) {
-  const [code, setCode] = useState("");
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
-      <div className="relative w-full rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-[#0f0f17] md:max-w-sm md:rounded-3xl">
-        <div className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Kode promo</div>
-        <p className="mb-3 text-xs text-slate-400">Masukkan kode promo tenant untuk memotong total order.</p>
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="KODE PROMO"
-          autoFocus
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && code.trim() && !busy) onApply(code);
-          }}
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
-        />
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 flex-1 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 dark:border-white/10 dark:text-slate-200"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={() => onApply(code)}
-            disabled={busy || !code.trim()}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-sm font-bold text-white hover:bg-blue-600 disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Terapkan
-          </button>
+      <div className="relative flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-[#0f0f17] md:max-w-sm md:rounded-3xl">
+        <div className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Pilih promo</div>
+        <p className="mb-3 text-xs text-slate-400">Ketuk promo untuk memotong total order.</p>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <PromoPicker
+            subtotal={subtotal}
+            customerId={customerId}
+            busy={busy}
+            blockedReason={blockedReason}
+            onApply={onApply}
+          />
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3 h-11 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 dark:border-white/10 dark:text-slate-200"
+        >
+          Batal
+        </button>
       </div>
     </div>
   );
@@ -1382,7 +1512,7 @@ function CartBody({
                 >
                   <Tag className="h-4 w-4 shrink-0 text-slate-400" />
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">
-                    Pakai kode promo (opsional)
+                    Pakai promo
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
                 </button>
@@ -1522,6 +1652,7 @@ function PaymentSheet({
     note: string;
     proofUrl: string;
     keepOpen: boolean;
+    cashReceived: number;
   }) => void;
 }) {
   const [methodCode, setMethodCode] = useState(methods[0]?.code || "cash");
@@ -1581,6 +1712,7 @@ function PaymentSheet({
             {methods.map((m) => {
               const on = m.code === methodCode;
               const cash = isCashMethod(m);
+              const Icon = methodIcon(m);
               return (
                 <button
                   key={m.code}
@@ -1593,6 +1725,15 @@ function PaymentSheet({
                       : "border-slate-200 dark:border-white/10",
                   )}
                 >
+                  <Icon className={cn("h-5 w-5 shrink-0", on ? "text-blue-600 dark:text-blue-400" : "text-slate-400")} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {m.label}
+                    </span>
+                    {!cash ? (
+                      <span className="block text-[11px] text-slate-400">Bukti opsional · langsung lunas</span>
+                    ) : null}
+                  </span>
                   <span
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
@@ -1601,18 +1742,17 @@ function PaymentSheet({
                   >
                     {on ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
-                      {m.label}
-                    </span>
-                    {!cash ? (
-                      <span className="block text-[11px] text-slate-400">Bukti opsional · menunggu verifikasi</span>
-                    ) : null}
-                  </span>
                 </button>
               );
             })}
           </div>
+
+          {/* Instruksi metode (transfer/QRIS) saat dipilih — mirror mobile. */}
+          {!isCash && method.instructions.trim() ? (
+            <div className="mt-2 whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+              {method.instructions.trim()}
+            </div>
+          ) : null}
 
           {/* Tunai bayar-tutup: nominal cepat + custom + kembalian. */}
           {isCash && !keepOpen ? (
@@ -1736,7 +1876,7 @@ function PaymentSheet({
         <div className="border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
           <button
             type="button"
-            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen })}
+            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen, cashReceived: isCash ? cashReceived : 0 })}
             disabled={!canConfirm || saving}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >

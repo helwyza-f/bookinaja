@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/permissions.dart';
 import '../models/promo.dart';
+import '../api/api_client.dart';
+import '../state/auth_controller.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Form buat / edit promo — versi mobile. Alih-alih form desktop dua kolom,
 /// pakai preview voucher hidup di atas, kartu diskon besar, lalu baris
@@ -30,6 +34,9 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   late final SettingsRepository _repo;
   bool _loading = true;
   bool _saving = false;
+
+  /// Mode pos_only: tak ada booking/resource → sembunyikan opsi khusus booking.
+  bool get _booking => context.read<AuthController>().bookingEnabled;
 
   // Field inti
   final _code = TextEditingController();
@@ -73,7 +80,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
 
   Future<void> _load() async {
     try {
-      _resources = await _repo.getResourceOptions();
+      if (_booking) _resources = await _repo.getResourceOptions();
       if (widget.isEdit) {
         final p = await _repo.getPromo(widget.promoId!);
         _redemptions =
@@ -200,6 +207,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 if (widget.isEdit) ...[
                   const SizedBox(height: 14),
                   _usageCard(),
+                  _deleteSection(),
                 ],
               ],
             ),
@@ -333,8 +341,10 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 hint: 'Batasi nominal diskon persen. Kosongkan bila tanpa batas.'),
           ),
         ],
-        const Divider(height: 22, color: BK.line),
-        _behaviorRow(),
+        if (_booking) ...[
+          const Divider(height: 22, color: BK.line),
+          _behaviorRow(),
+        ],
       ]),
     );
   }
@@ -445,14 +455,16 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           onTap: _editDayTime,
         ),
         _divider(),
-        _settingRow(
-          icon: Icons.grid_view_rounded,
-          label: 'Resource berlaku',
-          value: _resourceIds.isEmpty ? 'Semua resource' : '${_resourceIds.length} resource dipilih',
-          onTap: _resources.isEmpty ? null : _editResources,
-          disabled: _resources.isEmpty,
-        ),
-        _divider(),
+        if (_booking) ...[
+          _settingRow(
+            icon: Icons.grid_view_rounded,
+            label: 'Resource berlaku',
+            value: _resourceIds.isEmpty ? 'Semua resource' : '${_resourceIds.length} resource dipilih',
+            onTap: _resources.isEmpty ? null : _editResources,
+            disabled: _resources.isEmpty,
+          ),
+          _divider(),
+        ],
         _settingRow(
           icon: Icons.confirmation_number_outlined,
           label: 'Batas & kuota',
@@ -482,6 +494,64 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     return parts.isEmpty ? 'Tanpa batas' : parts.join(' · ');
   }
 
+  // ---------- Hapus promo (edit) ----------
+
+  /// Promo yang belum pernah dipakai boleh dihapus (salah input); yang sudah
+  /// dipakai cukup dinonaktifkan agar histori tetap utuh.
+  Widget _deleteSection() {
+    if (!context.read<AuthController>().can(Perm.promosDelete)) return const SizedBox.shrink();
+    if (_redemptions.isNotEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 14),
+        child: Text('Promo ini sudah pernah dipakai, jadi tidak bisa dihapus — nonaktifkan saja.',
+            style: BKText.smallN),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BK.crit,
+          side: const BorderSide(color: BK.crit),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+        ),
+        onPressed: _saving ? null : _confirmDelete,
+        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+        label: const Text('Hapus promo', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus promo?'),
+        content: Text('Kode ${_code.text.trim().toUpperCase()} akan dihapus permanen. Belum pernah dipakai, jadi aman.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await _repo.deletePromo(widget.promoId!);
+      if (!mounted) return;
+      BkToast.success(context, 'Promo dihapus');
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      BkToast.error(context, 'Gagal menghapus', subtitle: e is ApiException ? e.message : '$e');
+    }
+  }
+
   // ---------- Kartu pemakaian (edit) ----------
 
   Widget _usageCard() {
@@ -491,7 +561,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         if (_redemptions.isEmpty)
-          const Text('Belum ada booking yang memakai promo ini.',
+          Text(_booking ? 'Belum ada booking yang memakai promo ini.' : 'Belum ada transaksi yang memakai promo ini.',
               style: BKText.bodySmN)
         else
           ..._redemptions.map((r) => Padding(
@@ -501,7 +571,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(r.customerName,
                           style: BKText.bodyMd),
-                      Text('${r.resourceName} · ${r.bookingStatus}',
+                      Text(_booking ? '${r.resourceName} · ${r.bookingStatus}' : (r.resourceName == '-' ? 'Transaksi kasir' : r.resourceName),
                           style: BKText.smallN),
                     ]),
                   ),
@@ -614,7 +684,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _sheetTimeBtn(String label, TimeOfDay? value, ValueChanged<TimeOfDay?> onPick) {
     return GestureDetector(
       onTap: () async {
-        final t = await showTimePicker(context: context, initialTime: value ?? const TimeOfDay(hour: 9, minute: 0));
+        final t = await showBkTimePicker(context: context, initialTime: value ?? const TimeOfDay(hour: 9, minute: 0));
         if (t != null) onPick(t);
       },
       child: Container(
@@ -659,7 +729,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     await _sheet(
       title: 'Batas & kuota',
       builder: (ctx, setSheet) => Column(mainAxisSize: MainAxisSize.min, children: [
-        _sheetNumField('Minimum booking (Rp)', minC, hint: 'mis. 100000'),
+        _sheetNumField(_booking ? 'Minimum booking (Rp)' : 'Minimum belanja (Rp)', minC, hint: 'mis. 100000'),
         const SizedBox(height: 12),
         _sheetNumField('Kuota total pemakaian', totC, hint: 'mis. 100'),
         const SizedBox(height: 12),

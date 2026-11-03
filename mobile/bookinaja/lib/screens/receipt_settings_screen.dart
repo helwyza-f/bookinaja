@@ -15,6 +15,8 @@ import '../theme.dart';
 import '../ui/receipt_actions.dart' show clearReceiptSettingsCache;
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
+import 'subscription_screen.dart';
 
 /// Pengaturan nota/struk: branding (judul/subjudul/footer), template cetak,
 /// preview, dan printer thermal Bluetooth (Android + iOS).
@@ -35,7 +37,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   ReceiptSettings _s = const ReceiptSettings();
   bool _loading = true;
   bool _saving = false;
-  bool _locked = false; // plan tenant belum mendukung branding nota
   String? _error;
   bool _connecting = false;
   bool _printing = false;
@@ -83,7 +84,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _locked = false;
     });
     try {
       final s = await _repo.getReceiptSettings();
@@ -94,24 +94,10 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      // 403 = fitur branding nota belum aktif di plan tenant. Tetap tampilkan
-      // default agar bisa lihat preview & atur printer secara lokal.
-      if (e.statusCode == 403) {
-        setState(() {
-          _bind(const ReceiptSettings(
-            title: 'Struk Bookinaja',
-            subtitle: 'Bukti transaksi resmi',
-            footer: 'Terima kasih sudah berkunjung',
-          ));
-          _locked = true;
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = e.message;
-          _loading = false;
-        });
-      }
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -122,11 +108,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   }
 
   Future<void> _save() async {
-    if (_locked) {
-      BkToast.warning(context, 'Belum tersedia di plan ini',
-          subtitle: 'Upgrade untuk menyimpan branding nota. Printer tetap bisa dipakai.');
-      return;
-    }
     setState(() => _saving = true);
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
@@ -148,7 +129,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   /// sukses). Tidak me-rebind controller teks agar edit branding yang belum
   /// disimpan tak hilang. Saat plan terkunci → cukup update lokal utk preview.
   Future<void> _autoSaveToggle() async {
-    if (_locked) return;
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
       clearReceiptSettingsCache(); // setelan berubah → cache auto-print basi
@@ -159,6 +139,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
             showDeposit: saved.showDeposit,
             showPayment: saved.showPayment,
             showAddons: saved.showAddons,
+            hideWordmark: saved.hideWordmark,
+            showWordmark: saved.showWordmark,
           ));
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
@@ -197,7 +179,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         setState(() => _s = _s.copyWith(
             printerEnabled: true, printerName: picked.name, printerStatus: 'connected'));
         BkToast.success(context, 'Printer terhubung', subtitle: picked.name);
-        if (!_locked) await _save();
+        await _save();
       } else {
         BkToast.error(context, 'Gagal menghubungkan', subtitle: picked.name);
       }
@@ -245,6 +227,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       }
       final s = _collect();
       final ok = await _printer.printReceipt(
+        tenantName: s.showTenantName ? s.tenantName : '',
         title: s.showTitle ? s.title : '',
         subtitle: s.showSubtitle ? s.subtitle : '',
         address: s.showAddress ? s.address : '',
@@ -254,6 +237,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         paperSize: s.paperSize,
         headerAlign: s.headerAlign,
         footerAlign: s.footerAlign,
+        // Sama dgn preview: wordmark hilang hanya bila disembunyikan & paket Pro.
+        wordmark: (s.hideWordmark && _isPro) ? '' : ReceiptSettings.wordmark,
       );
       if (!mounted) return;
       ok
@@ -271,7 +256,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     await _printer.forgetPrinter();
     if (!mounted) return;
     setState(() => _s = _s.copyWith(printerEnabled: false, printerStatus: 'disconnected'));
-    if (!_locked) await _save();
+    await _save();
     if (mounted) BkToast.info(context, 'Printer diputus');
   }
 
@@ -304,7 +289,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    if (_locked) _lockedBanner(),
                     _label('TAMPILAN STRUK'),
                     _preview(),
                     const SizedBox(height: 18),
@@ -315,6 +299,10 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _logoCard(),
                     const SizedBox(height: 18),
                     _label('BRANDING'),
+                    _tenantNameRow(),
+                    const SizedBox(height: 10),
+                    _wordmarkRow(),
+                    const SizedBox(height: 10),
                     _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch,
                         show: _s.showTitle, onToggle: (v) => setState(() => _s = _s.copyWith(showTitle: v))),
                     const SizedBox(height: 10),
@@ -368,21 +356,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   void _touch() => setState(() {}); // refresh preview live
 
-  Widget _lockedBanner() => Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.radius)),
-        child: Row(children: [
-          const Icon(Icons.lock_outline_rounded, size: 18, color: BK.pend),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-                'Branding nota termasuk fitur plan lanjutan. Kamu tetap bisa atur & pakai printer; perubahan branding belum bisa disimpan sampai upgrade.',
-                style: BKText.hint.copyWith(color: BK.pend, height: 1.35)),
-          ),
-        ]),
-      );
-
   /// Toggle auto-print — preferensi tersimpan, tampil di atas (mudah ditemukan)
   /// & tak lagi bergantung printer sudah terhubung. Berlaku begitu ada printer.
   Widget _autoPrintCard() {
@@ -395,7 +368,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           value: _s.printerAutoPrint,
           onChanged: (v) {
             setState(() => _s = _s.copyWith(printerAutoPrint: v));
-            if (!_locked) _save();
+            _save();
           },
           secondary: Container(
             width: 44, height: 44,
@@ -800,6 +773,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
               ),
               const SizedBox(height: 6),
             ],
+            if (s.showTenantName && s.tenantName.trim().isNotEmpty)
+              Text(s.tenantName.trim(), textAlign: headerText,
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
             if (s.showTitle && s.title.isNotEmpty)
               Text(s.title, textAlign: headerText,
                   style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
@@ -820,6 +796,13 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                 textAlign: _textAlignFor(s.footerAlign),
                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ink, height: 1.3)),
           ],
+          if (!(s.hideWordmark && _isPro)) ...[
+            const SizedBox(height: 10),
+            const Center(
+              child: Text(ReceiptSettings.wordmark,
+                  style: TextStyle(fontSize: 8.5, color: Color(0xFF9AA0A6))), // design-ok: nota selalu putih
+            ),
+          ],
         ]),
       ),
     );
@@ -830,6 +813,108 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         child: Text(t,
             style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
+
+  /// Paket Pro boleh menyembunyikan wordmark Bookinaja di bawah nota.
+  bool get _isPro => context.read<AuthController>().hasFeature('advanced_receipt_branding');
+
+  /// Toggle "Sembunyikan wordmark Bookinaja" — fitur Pro (non-Pro: gembok + upgrade).
+  Widget _wordmarkRow() {
+    final pro = _isPro;
+    return BKCard(
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(
+                child: Text('Sembunyikan wordmark Bookinaja',
+                    style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(6)),
+                child: Text('PRO', style: BKText.micro.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+              ),
+            ]),
+            const SizedBox(height: 3),
+            Text(
+              pro
+                  ? 'Baris "${ReceiptSettings.wordmark}" di bawah nota.'
+                  : 'Upgrade ke Pro untuk menghapus "${ReceiptSettings.wordmark}" dari nota.',
+              style: BKText.hintN,
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (pro)
+          Switch(
+            value: _s.hideWordmark,
+            activeThumbColor: BK.accent,
+            onChanged: (v) {
+              setState(() => _s = _s.copyWith(hideWordmark: v));
+              _autoSaveToggle();
+            },
+          )
+        else
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(adaptiveRoute(const SubscriptionScreen())),
+            icon: const Icon(Icons.lock_outline_rounded, size: 16),
+            label: const Text('Upgrade'),
+          ),
+      ]),
+    );
+  }
+
+  /// Baris "Nama tenant" — nilai dari profil (read-only), hanya on/off. Bila
+  /// nota tak punya logo, aktifkan agar nama bisnis tampil di header.
+  Widget _tenantNameRow() {
+    final name = _s.tenantName.trim();
+    final hidden = !_s.showTenantName;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+          child: Text('Nama tenant', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+        ),
+        Text(hidden ? 'Disembunyikan' : 'Tampil',
+            style: BKText.micro.copyWith(fontWeight: FontWeight.w600, color: hidden ? BK.ink3 : BK.live)),
+        const SizedBox(width: 4),
+        Transform.scale(
+          scale: 0.8,
+          child: Switch(
+            value: _s.showTenantName,
+            activeThumbColor: BK.accent,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: (v) => setState(() => _s = _s.copyWith(showTenantName: v)),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 5),
+      Opacity(
+        opacity: hidden ? 0.5 : 1,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: BK.card2,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            const Icon(Icons.storefront_outlined, size: 17, color: BK.ink3),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(name.isEmpty ? 'Nama bisnis dari profil' : name,
+                  style: BKText.bodyN.copyWith(color: name.isEmpty ? BK.ink3 : BK.ink)),
+            ),
+            const Icon(Icons.lock_outline_rounded, size: 15, color: BK.ink3),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text('Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.',
+          style: BKText.micro.copyWith(color: BK.ink3)),
+    ]);
+  }
 
   Widget _field(String label, TextEditingController controller,
       {String? hint, int maxLines = 1, VoidCallback? onChanged, bool? show, ValueChanged<bool>? onToggle}) {

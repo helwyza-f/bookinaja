@@ -6,24 +6,24 @@
 // (Produk + Layanan). Sumber: /reports/revenue, /reports/sales-insight,
 // /reports/sales-breakdown, /reports/resource-mix.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  CalendarDays,
   CheckCircle2,
   Hourglass,
   ReceiptText,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -33,35 +33,6 @@ const isoDate = (d: Date) => {
   return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
 };
 
-// Preset periode — paritas _PeriodHeader mobile (today/yesterday/7d/30d/bulan ini).
-type PresetKey = "today" | "yesterday" | "week" | "days30" | "month" | "custom";
-const PRESETS: { key: PresetKey; label: string }[] = [
-  { key: "today", label: "Hari ini" },
-  { key: "yesterday", label: "Kemarin" },
-  { key: "week", label: "7 hari" },
-  { key: "days30", label: "30 hari" },
-  { key: "month", label: "Bulan ini" },
-];
-
-function rangeForPreset(key: PresetKey): { from: string; to: string } {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const minus = (days: number) =>
-    new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
-  switch (key) {
-    case "today":
-      return { from: isoDate(today), to: isoDate(today) };
-    case "yesterday":
-      return { from: isoDate(minus(1)), to: isoDate(minus(1)) };
-    case "week":
-      return { from: isoDate(minus(6)), to: isoDate(today) };
-    case "days30":
-      return { from: isoDate(minus(29)), to: isoDate(today) };
-    case "month":
-    default:
-      return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(today) };
-  }
-}
 
 // Periode pembanding — paritas ReportRange.previousPeriod: rentang sepanjang span
 // hari yang sama, berakhir sehari sebelum `from`.
@@ -109,9 +80,17 @@ type Summary = {
   entries: number;
   bookingTotal: number;
   posTotal: number;
+  grossTotal: number;
+  promoDiscount: number;
+  rewardDiscount: number;
+  pointsDiscount: number;
+  otherDiscount: number;
+  ruleAdjust: number;
+  promoOrders: number;
 };
-type SeriesPoint = { day: string; revenue: number };
-type MethodLine = { label: string; amount: number };
+type PromoUsage = { id: string; code: string; name: string; orders: number; discountTotal: number };
+type SeriesPoint = { day: string; revenue: number; received: number; txn: number };
+type MethodLine = { label: string; amount: number; count: number };
 type ProductLine = { name: string; qty: number; revenue: number; category: string };
 type Breakdown = { byStaff: { label: string; revenue: number }[]; byHour: { hour: number; revenue: number }[] };
 
@@ -122,6 +101,13 @@ const EMPTY_SUMMARY: Summary = {
   entries: 0,
   bookingTotal: 0,
   posTotal: 0,
+  grossTotal: 0,
+  promoDiscount: 0,
+  rewardDiscount: 0,
+  pointsDiscount: 0,
+  otherDiscount: 0,
+  ruleAdjust: 0,
+  promoOrders: 0,
 };
 
 function num(v: unknown): number {
@@ -138,18 +124,20 @@ export default function SalesInsightPage() {
   const bookingEnabled = appMode !== "pos_only";
   const posActive = appMode !== "booking_only";
 
-  const [preset, setPreset] = useState<PresetKey>("month");
-  const [range, setRange] = useState(() => rangeForPreset("month"));
+  // Periode bersama semua laporan (mirror ReportsController mobile).
+  const period = useReportPeriod();
+  const range = period.range;
   const [loading, setLoading] = useState(true);
 
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [prev, setPrev] = useState<Summary | null>(null);
-  const [expenseTotal, setExpenseTotal] = useState(0);
+  const [, setExpenseTotal] = useState(0);
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const [methods, setMethods] = useState<MethodLine[]>([]);
   const [products, setProducts] = useState<ProductLine[]>([]);
   const [resources, setResources] = useState<ProductLine[]>([]);
   const [breakdown, setBreakdown] = useState<Breakdown>({ byStaff: [], byHour: [] });
+  const [promoUsage, setPromoUsage] = useState<PromoUsage[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,6 +168,13 @@ export default function SalesInsightPage() {
         entries: num(rs.entries),
         bookingTotal: num(rs.booking_total),
         posTotal: num(rs.pos_total),
+        grossTotal: num(rs.gross_total),
+        promoDiscount: num(rs.promo_discount),
+        rewardDiscount: num(rs.reward_discount),
+        pointsDiscount: num(rs.points_discount),
+        otherDiscount: num(rs.other_discount),
+        ruleAdjust: num(rs.rule_adjust),
+        promoOrders: num(rs.promo_orders),
       });
       const ps = rs.prev_summary;
       setPrev(
@@ -191,21 +186,47 @@ export default function SalesInsightPage() {
               entries: num(ps.entries),
               bookingTotal: num(ps.booking_total),
               posTotal: num(ps.pos_total),
+              grossTotal: num(ps.gross_total),
+              promoDiscount: num(ps.promo_discount),
+              rewardDiscount: num(ps.reward_discount),
+              pointsDiscount: num(ps.points_discount),
+              otherDiscount: num(ps.other_discount),
+              ruleAdjust: num(ps.rule_adjust),
+              promoOrders: num(ps.promo_orders),
             }
           : null,
       );
       setExpenseTotal(num(exp.data?.summary?.total));
+      // Pemakaian promo per kode — hanya bila ada transaksi berpromo (best-effort).
+      if (num(rs.promo_orders) > 0) {
+        try {
+          const pu = await api.get("/reports/promo-usage", { params: rangeParams });
+          setPromoUsage(
+            items(pu.data).map((e) => ({
+              id: String(e.id ?? ""),
+              code: String(e.code ?? ""),
+              name: String(e.name ?? ""),
+              orders: num(e.orders),
+              discountTotal: num(e.discount_total),
+            })),
+          );
+        } catch {
+          setPromoUsage([]);
+        }
+      } else {
+        setPromoUsage([]);
+      }
 
       const ins = insight.data || {};
       setSeries(
-        items(ins.series).map((e) => ({ day: String(e.day ?? ""), revenue: num(e.revenue) })),
+        items(ins.series).map((e) => ({ day: String(e.day ?? ""), revenue: num(e.revenue), received: num(e.received), txn: num(e.txn) })),
       );
       setMethods(
         items(ins.payment_breakdown).map((e) => {
           const code = String(e.method ?? e.method_code ?? "");
           const raw = String(e.label ?? "").trim();
           const label = raw && raw.toLowerCase() !== code.toLowerCase() ? raw : methodLabel(code);
-          return { label, amount: num(e.amount) };
+          return { label, amount: num(e.amount), count: num(e.count) };
         }),
       );
       setProducts(
@@ -242,17 +263,6 @@ export default function SalesInsightPage() {
     void load();
   }, [load]);
 
-  // Laba kotor = diterima − biaya (paritas report.dart: laba = diterima − biaya).
-  const laba = useMemo(() => summary.paid - expenseTotal, [summary.paid, expenseTotal]);
-  const labaPositive = laba >= 0;
-  // Biaya periode lalu tak diminta (hemat 1 request) → delta laba diaproksimasi
-  // dari pergerakan "Diterima".
-  const labaDelta = prev ? deltaPct(summary.paid, prev.paid) : null;
-
-  const selectPreset = (key: PresetKey) => {
-    setPreset(key);
-    setRange(rangeForPreset(key));
-  };
 
   const showChannels = bookingEnabled && posActive;
   const channelTotal = summary.bookingTotal + summary.posTotal;
@@ -270,88 +280,90 @@ export default function SalesInsightPage() {
     { label: "Transaksi", value: String(summary.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200", delta: prev ? deltaPct(summary.entries, prev.entries) : null },
   ];
 
+  const periodLabel = reportPeriodLabel(range.from, range.to);
+  const buildDoc = (): ReportDoc => {
+    const avg = summary.entries > 0 ? Math.round(summary.total / summary.entries) : 0;
+    const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
+    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0);
+    const tables: ReportDoc["tables"] = [
+      {
+        title: "Ringkasan",
+        columns: [{ label: "Metrik" }, { label: "Nilai", numeric: true }],
+        rows: [
+          ["Omzet bersih", formatIDR(summary.total)],
+          ["Diterima", formatIDR(summary.paid)],
+          ["Jumlah transaksi", String(summary.entries)],
+          ["Rata-rata per nota", formatIDR(avg)],
+          ...(showChannels
+            ? [
+                ["Omzet Booking", formatIDR(summary.bookingTotal)],
+                ["Omzet Kasir", formatIDR(summary.posTotal)],
+              ]
+            : []),
+        ],
+      },
+    ];
+    if (hasRecon) {
+      const r: (string | number | null)[][] = [["Penjualan kotor (sebelum diskon)", summary.grossTotal]];
+      if (summary.promoDiscount > 0) r.push(["Diskon promo", -summary.promoDiscount]);
+      if (summary.rewardDiscount > 0) r.push(["Diskon reward membership", -summary.rewardDiscount]);
+      if (summary.pointsDiscount > 0) r.push(["Tukar poin loyalti", -summary.pointsDiscount]);
+      if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
+      if (summary.ruleAdjust !== 0)
+        r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
+      r.push(["Omzet bersih", summary.total]);
+      tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
+    }
+    if (promoUsage.length)
+      tables.push({
+        title: "Pemakaian Promo",
+        columns: [{ label: "Kode" }, { label: "Nama" }, { label: "Transaksi", numeric: true }, { label: "Potongan", numeric: true, money: true }],
+        rows: promoUsage.map((p) => [p.code, p.name, p.orders, p.discountTotal]),
+      });
+    if (methods.length)
+      tables.push({
+        title: "Penerimaan per Metode",
+        columns: [{ label: "Metode" }, { label: "Transaksi", numeric: true }, { label: "Jumlah", numeric: true, money: true }],
+        rows: methods.map((m) => [m.label, m.count, m.amount]),
+      });
+    if (products.length)
+      tables.push({
+        title: "Produk Terlaris (omzet sebelum diskon)",
+        columns: [{ label: "Produk" }, { label: "Kategori" }, { label: "Qty", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+        rows: [...products].sort((a, b) => b.qty - a.qty).map((p) => [p.name, p.category, p.qty, p.revenue]),
+      });
+    if (resources.length)
+      tables.push({
+        title: "Layanan Terbooking",
+        columns: [{ label: "Layanan" }, { label: "Booking", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+        rows: [...resources].sort((a, b) => b.qty - a.qty).map((p) => [p.name, p.qty, p.revenue]),
+      });
+    if (series.length > 1)
+      tables.push({
+        title: "Tren Harian",
+        columns: [
+          { label: "Tanggal" },
+          { label: "Omzet", numeric: true, money: true },
+          { label: "Diterima", numeric: true, money: true },
+          { label: "Transaksi", numeric: true },
+        ],
+        rows: series.map((s) => [reportDateCell(s.day).slice(0, 10), s.revenue, s.received, s.txn]),
+      });
+    return { sectionLabel: "Penjualan", periodLabel, filenameBase: `laporan-penjualan-${range.from}`, tables };
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-
-      {/* Judul + pemilih periode */}
-      <header className="space-y-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-          Ringkasan Penjualan
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => selectPreset(p.key)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                preset === p.key
-                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-            <CalendarDays className="h-3.5 w-3.5" />
-            Rentang
-          </div>
-          <Input
-            type="date"
-            value={range.from}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, from: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-          <span className="text-sm text-slate-400">—</span>
-          <Input
-            type="date"
-            value={range.to}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, to: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-        </div>
-      </header>
-
-      {/* Hero Laba (paritas _labaHero) */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-white/70" />
-          <span className="text-xs font-medium text-white/70">
-            {labaPositive ? "Laba kotor" : "Rugi"}
-          </span>
-          {labaDelta != null && (
-            <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">
-              {labaDelta >= 0 ? "▲" : "▼"} {Math.abs(labaDelta).toFixed(0)}%
-            </span>
-          )}
-        </div>
-        {loading ? (
-          <Skeleton className="mt-3 h-9 w-56 bg-white/20" />
-        ) : (
-          <>
-            <p className="mt-2 text-3xl font-extrabold text-white">{formatIDR(laba)}</p>
-            <p className="mt-1 text-xs text-white/70">
-              Diterima {formatIDR(summary.paid)} − Biaya {formatIDR(expenseTotal)}
-            </p>
-          </>
-        )}
-      </div>
+      <ReportHeader title="Laporan Penjualan" actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading} />} />
+      <ReportPeriodBar period={period} />
+      {/* Hero: omzet (mirror _DetailHero sales mobile). Laba ada di Laba & Rugi. */}
+      <ReportHero
+        caption="Omzet"
+        value={formatIDR(summary.total)}
+        sub={`Diterima ${formatIDR(summary.paid)} · ${summary.entries} transaksi`}
+        delta={prev ? deltaPct(summary.total, prev.total) : null}
+        loading={loading}
+      />
 
       {/* KPI grid (paritas _RingkasanHeader) */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -417,6 +429,9 @@ export default function SalesInsightPage() {
             </Section>
           )}
 
+          {/* RINCIAN OMZET — kotor → potongan (promo expandable) → bersih */}
+          <RincianSection summary={summary} promoUsage={promoUsage} range={range} />
+
           {/* PENERIMAAN PER METODE */}
           <Section label="Penerimaan per metode">
             {methods.length === 0 ? (
@@ -476,6 +491,121 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
       </p>
       {children}
     </section>
+  );
+}
+
+function ReconRow({
+  label,
+  hint,
+  value,
+  minus,
+  bold,
+}: {
+  label: string;
+  hint?: string;
+  value: number;
+  minus?: boolean;
+  bold?: boolean;
+}) {
+  const neg = minus || value < 0;
+  return (
+    <div className="flex items-start gap-3 py-1.5">
+      <div className="min-w-0 flex-1">
+        <div className={cn("text-sm text-slate-700 dark:text-slate-200", bold && "font-bold text-slate-900 dark:text-white")}>
+          {label}
+        </div>
+        {hint ? <div className="text-xs text-slate-400">{hint}</div> : null}
+      </div>
+      <div
+        className={cn(
+          "shrink-0 text-sm font-extrabold",
+          neg && value !== 0 ? "text-emerald-600" : "text-slate-900 dark:text-white",
+        )}
+      >
+        {neg && value !== 0 ? "− " : ""}
+        {formatIDR(Math.abs(value))}
+      </div>
+    </div>
+  );
+}
+
+// Rincian omzet: kotor → potongan → bersih. Baris "Diskon promo" bisa dibuka
+// untuk rincian per kode (inline, cap 5 → laporan Promo). Omzet bersih = angka
+// hero → ditampilkan baris total biasa, tak menduakan. Paritas _SalesBreakdownCard.
+function RincianSection({
+  summary,
+  promoUsage,
+  range,
+}: {
+  summary: {
+    grossTotal: number;
+    promoDiscount: number;
+    promoOrders: number;
+    rewardDiscount: number;
+    pointsDiscount: number;
+    otherDiscount: number;
+    ruleAdjust: number;
+    total: number;
+  };
+  promoUsage: PromoUsage[];
+  range: { from: string; to: string };
+}) {
+  const [open, setOpen] = useState(false);
+  const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
+  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0))) return null;
+  const shown = promoUsage.slice(0, 5);
+  const rest = promoUsage.length - shown.length;
+  return (
+    <Section label="Rincian omzet">
+      <Card className="space-y-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
+        <p className="pb-2 text-xs text-slate-400">Dari penjualan kotor ke omzet bersih</p>
+        <ReconRow label="Penjualan kotor" hint="Qty × harga item, sebelum diskon" value={summary.grossTotal} />
+        {summary.promoDiscount > 0 && (
+          <>
+            <button type="button" onClick={() => setOpen((o) => !o)} className="w-full text-left">
+              <ReconRow
+                label={`Diskon promo ${open ? "▴" : "▾"}`}
+                hint={`${summary.promoOrders} transaksi · ketuk untuk rincian`}
+                value={summary.promoDiscount}
+                minus
+              />
+            </button>
+            {open && promoUsage.length > 0 && (
+              <div className="space-y-0.5 pl-3">
+                {shown.map((p, i) => (
+                  <Link
+                    key={`${p.id || p.code}-${i}`}
+                    href={`/admin/reports/transactions?promo_id=${encodeURIComponent(p.id)}&promo_label=${encodeURIComponent(p.name)}&from=${range.from}&to=${range.to}`}
+                    className="block hover:opacity-80"
+                  >
+                    <ReconRow label={`${p.name} · ${p.orders} transaksi`} value={p.discountTotal} minus />
+                  </Link>
+                ))}
+                {rest > 0 && (
+                  <Link
+                    href={`/admin/reports/promo?from=${range.from}&to=${range.to}`}
+                    className="inline-block pt-1 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+                  >
+                    +{rest} promo lainnya →
+                  </Link>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {summary.rewardDiscount > 0 && <ReconRow label="Diskon reward membership" value={summary.rewardDiscount} minus />}
+        {summary.pointsDiscount > 0 && <ReconRow label="Tukar poin loyalti" value={summary.pointsDiscount} minus />}
+        {summary.otherDiscount > 0 && <ReconRow label="Potongan lainnya" value={summary.otherDiscount} minus />}
+        {summary.ruleAdjust !== 0 && (
+          <ReconRow
+            label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
+            value={summary.ruleAdjust}
+          />
+        )}
+        <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+        <ReconRow label="Omzet bersih" value={summary.total} bold />
+      </Card>
+    </Section>
   );
 }
 
@@ -551,13 +681,14 @@ function TerlarisSection({
 }) {
   const both = showProduk && showLayanan;
   const [tab, setTab] = useState<0 | 1>(showProduk ? 0 : 1);
-  const [byRevenue, setByRevenue] = useState(false);
   const active = both ? tab : showProduk ? 0 : 1;
 
   const list = active === 0 ? products : resources;
   const unit = active === 0 ? "pcs" : "booking";
+  // "Terlaris" = jumlah terjual terbanyak; omzet jadi pemecah seri. Qty & omzet
+  // ditampilkan sekaligus (tanpa toggle) — paritas mobile.
   const sorted = [...list]
-    .sort((a, b) => (byRevenue ? b.revenue - a.revenue : b.qty - a.qty))
+    .sort((a, b) => (b.qty !== a.qty ? b.qty - a.qty : b.revenue - a.revenue))
     .slice(0, 50);
 
   return (
@@ -581,26 +712,11 @@ function TerlarisSection({
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between px-1">
+      <div className="px-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
           {active === 0 ? "Produk terlaris" : "Layanan terlaris"}
         </p>
-        <div className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
-          <button
-            type="button"
-            onClick={() => setByRevenue(false)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-bold", !byRevenue ? "bg-[var(--bookinaja-500)] text-white" : "text-slate-500")}
-          >
-            Qty
-          </button>
-          <button
-            type="button"
-            onClick={() => setByRevenue(true)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-bold", byRevenue ? "bg-[var(--bookinaja-500)] text-white" : "text-slate-500")}
-          >
-            Omzet
-          </button>
-        </div>
+        <p className="text-xs text-slate-400">Jumlah terjual &amp; omzet (sebelum diskon)</p>
       </div>
       {sorted.length === 0 ? (
         <Empty>{active === 0 ? "Belum ada produk terjual pada periode ini." : "Belum ada booking layanan pada periode ini."}</Empty>
@@ -615,10 +731,12 @@ function TerlarisSection({
                   <p className="text-xs text-slate-400">{p.category}</p>
                 )}
               </div>
-              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {byRevenue ? `Rp ${new Intl.NumberFormat("id-ID").format(p.revenue)}` : `${p.qty}`}
-              </span>
-              {!byRevenue && <span className="text-xs text-slate-400">{unit}</span>}
+              <div className="text-right">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {p.qty} <span className="text-xs font-normal text-slate-400">{unit}</span>
+                </div>
+                <div className="text-xs text-slate-400">Rp {new Intl.NumberFormat("id-ID").format(p.revenue)}</div>
+              </div>
             </div>
           ))}
         </Card>

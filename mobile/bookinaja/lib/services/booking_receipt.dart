@@ -62,6 +62,7 @@ String bookingReceiptText(ReceiptSettings s, BookingDetail d,
 
 Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cashierName = ''}) {
   return ThermalPrinter.instance.printReceipt(
+    tenantName: s.showTenantName ? s.tenantName : '',
     title: s.showTitle ? s.title : '',
     subtitle: s.showSubtitle ? s.subtitle : '',
     address: s.showAddress ? s.address : '',
@@ -71,6 +72,7 @@ Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cas
     paperSize: s.paperSize,
     headerAlign: s.headerAlign,
     footerAlign: s.footerAlign,
+    wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
   );
 }
 

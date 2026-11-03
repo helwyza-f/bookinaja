@@ -57,6 +57,13 @@ class ReportsRepository {
       posRevenue: base.posRevenue,
       customersCount: base.customersCount,
       avgOrderValue: base.avgOrderValue,
+      grossTotal: base.grossTotal,
+      promoDiscount: base.promoDiscount,
+      rewardDiscount: base.rewardDiscount,
+      pointsDiscount: base.pointsDiscount,
+      otherDiscount: base.otherDiscount,
+      ruleAdjust: base.ruleAdjust,
+      promoOrders: base.promoOrders,
       transactions: ReportBundle.parseTxns(revenue),
       expenses: ReportBundle.parseExpenses(expenses),
     );
@@ -89,10 +96,14 @@ class ReportsRepository {
     int pageSize = 50,
     String? status,
     String? type,
+    String? kasir,
+    String? method,
   }) async {
     final sb = StringBuffer('${_range(from, to)}&page=$page&page_size=$pageSize');
     if (status != null && status.isNotEmpty) sb.write('&status=$status');
     if (type != null && type.isNotEmpty) sb.write('&source=$type');
+    if (kasir != null && kasir.isNotEmpty) sb.write('&kasir=${Uri.encodeComponent(kasir)}');
+    if (method != null && method.isNotEmpty) sb.write('&method=${Uri.encodeComponent(method)}');
     final res = await _api.get('/reports/revenue?${sb.toString()}');
     final rows = ReportBundle.parseTxns(res);
     final total = res is Map ? ReportBundle.summaryInt(res, 'total') : rows.length;
@@ -121,6 +132,47 @@ class ReportsRepository {
       methods: SalesData.parseMethods(map['payment_breakdown']),
       products: SalesData.parseProducts(map['product_mix']),
     );
+  }
+
+  /// Laba-Rugi periode (HPP dari ledger stok) + tren 6 bulan.
+  Future<ProfitLoss> profitLoss({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/profit-loss?${_range(from, to)}');
+    return ProfitLoss.fromJson(res);
+  }
+
+  /// Kasir & metode bayar yang benar-benar dipakai pada periode (filter dinamis).
+  Future<TxnFilterOptions> transactionFilters({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/transaction-filters?${_range(from, to)}');
+    final map = res is Map ? res : const {};
+    final kasir = (map['kasir'] is List ? map['kasir'] as List : const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
+    final methods = <String, String>{};
+    for (final m in (map['methods'] is List ? map['methods'] as List : const []).whereType<Map>()) {
+      final code = '${m['code'] ?? ''}';
+      if (code.isNotEmpty) methods[code] = '${m['label'] ?? code}';
+    }
+    return TxnFilterOptions(kasir: kasir, methods: methods);
+  }
+
+  /// Piutang per pelanggan (posisi saat ini) — untuk tagih via WA.
+  Future<List<InsightRow>> receivablesByCustomer() async {
+    final res = await _api.get('/reports/receivables-customers');
+    return InsightRow.parse(res is Map ? res['items'] : null, label: 'customer', value: 'amount', extra: 'dp_amount', date: 'oldest');
+  }
+
+  /// Ringkasan alasan batal + pelanggan no-show pada periode.
+  Future<(List<InsightRow>, List<InsightRow>)> cancellationInsight({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/cancellation-insight?${_range(from, to)}');
+    final map = res is Map ? res : const {};
+    return (
+      InsightRow.parse(map['reasons'], label: 'reason'),
+      InsightRow.parse(map['noshow_customers'], label: 'customer', date: 'last'),
+    );
+  }
+
+  /// Transaksi dihapus per staf penghapus pada periode.
+  Future<List<InsightRow>> deletedByStaff({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/deleted-by-staff?${_range(from, to)}');
+    return InsightRow.parse(res is Map ? res['items'] : null, label: 'deleted_by', value: 'total', extra: 'paid');
   }
 
   /// Laporan Pembatalan — nota batal/no-show/perlu-refund + ringkasan (Fase 3).
@@ -155,6 +207,9 @@ class ReportsRepository {
     String? kasir,
     String? hour,
     String? resource,
+    String? discount, // 'promo' | 'any' — hanya transaksi yang kena diskon
+    String? promo, // kode promo (legacy) — utamakan promoId
+    String? promoId, // id promo (kunci stabil, tahan rename)
     int limit = 100,
   }) async {
     final sb = StringBuffer('${_range(from, to)}&page=1&page_size=$limit');
@@ -165,6 +220,9 @@ class ReportsRepository {
     add('kasir', kasir);
     add('hour', hour);
     add('resource', resource);
+    add('discount', discount);
+    add('promo', promo);
+    add('promo_id', promoId);
     final res = await _api.get('/reports/revenue?${sb.toString()}');
     return ReportBundle.parseTxns(res);
   }
@@ -198,6 +256,12 @@ class ReportsRepository {
   Future<SalesBreakdown> salesBreakdown({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/sales-breakdown?${_range(from, to)}');
     return SalesBreakdown.fromJson(res);
+  }
+
+  /// Pemakaian promo per kode pada periode (total potongan & jumlah transaksi).
+  Future<List<PromoUsageRow>> promoUsage({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/promo-usage?${_range(from, to)}');
+    return PromoUsageRow.parse(res);
   }
 
   /// Layanan/resource terlaris (sisi booking) — padanan product-mix. Memakai

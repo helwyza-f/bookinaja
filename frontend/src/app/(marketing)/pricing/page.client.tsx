@@ -10,6 +10,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  MessageCircle,
   Layers,
   Rocket,
   ScanLine,
@@ -74,11 +75,12 @@ const plans: Plan[] = [
   },
   {
     key: "scale",
-    cta: "Masuk waitlist",
+    cta: "Konsultasi via WhatsApp",
+    href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal."),
     icon: BarChart3,
-    detailHref: "/pricing/scale",
-    kicker: "Growth",
-    bestFor: "Untuk membership, loyalty, dan repeat order.",
+    detailHref: "/pricing/lifetime",
+    kicker: "Lifetime",
+    bestFor: "Fitur Pro selamanya, cukup sekali bayar.",
   },
 ];
 
@@ -108,10 +110,10 @@ const comparisonRows = [
     scale: true,
   },
   {
-    label: "Membership, loyalty, dan retention",
+    label: "Bayar sekali, tanpa perpanjangan",
     starter: false,
     pro: false,
-    scale: true,
+    scale: false,
   },
 ];
 
@@ -364,11 +366,11 @@ export default function PricingPage({
                     <>
                       <div className="flex items-end gap-2">
                         <span className="text-[2.4rem] font-semibold leading-none tracking-[-0.05em] text-foreground">
-                          Segera hadir
+                          Sekali bayar
                         </span>
                       </div>
                       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                        Masuk waitlist — kami kabari begitu Scale siap.
+                        Harga khusus & kuota terbatas — tanya tim kami via WhatsApp.
                       </p>
                     </>
                   ) : (
@@ -419,14 +421,15 @@ export default function PricingPage({
 
                 {billingPlan.comingSoon ? (
                   <div className="mt-6 space-y-3">
-                    <Button
-                      disabled
-                      variant="secondary"
-                      className="h-11 w-full rounded-2xl text-sm font-semibold opacity-100"
-                    >
-                      <Clock3 className="mr-2 h-4 w-4" />
-                      {plan.cta}
-                    </Button>
+                    <a href={plan.href} target="_blank" rel="noopener noreferrer" className="block">
+                      <Button
+                        variant="secondary"
+                        className="h-11 w-full rounded-2xl text-sm font-semibold hover:bg-blue-500 hover:text-white"
+                      >
+                        <MessageCircle className="mr-2 h-4 w-4" />
+                        {plan.cta}
+                      </Button>
+                    </a>
                     {plan.detailHref ? (
                       <Link href={plan.detailHref} className="block">
                         <Button variant="outline" className="h-11 w-full rounded-2xl">
@@ -479,8 +482,8 @@ export default function PricingPage({
               </h2>
             </div>
             <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-              Starter untuk operasional inti. Pro untuk tim. Scale untuk
-              membership dan repeat order.
+              Starter untuk operasional inti. Pro untuk tim. Lifetime = semua
+              fitur Pro dengan sekali bayar.
             </p>
           </div>
 
@@ -491,7 +494,7 @@ export default function PricingPage({
                   <TableHead className="w-[40%]">Hasil</TableHead>
                   <TableHead>Starter</TableHead>
                   <TableHead>Pro</TableHead>
-                  <TableHead>Scale</TableHead>
+                  <TableHead>Lifetime</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

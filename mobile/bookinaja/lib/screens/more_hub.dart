@@ -236,8 +236,8 @@ class MoreHubScreen extends StatelessWidget {
           Icons.receipt_long_outlined,
           'Nota / struk',
           'Branding, template & printer',
+          // Gratis semua paket; hanya "sembunyikan wordmark" yang Pro (di dalam layar).
           () => go(const ReceiptSettingsScreen()),
-          proFeatures: const ['advanced_receipt_branding'],
         ),
       if (auth.can(Perm.posCashSettle))
         _tile(

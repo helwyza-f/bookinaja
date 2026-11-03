@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { bookinajaWaLink } from "@/lib/brand";
 import {
   getFeatureMeta,
   getPlanFeatureMatrixResolved,
@@ -45,7 +46,9 @@ type PlanStory = {
   faqs: { question: string; answer: string }[];
 };
 
-const PLAN_ORDER: PlanKey[] = ["starter", "pro", "scale"];
+// Urutan tier berlangganan. "scale" = Lifetime Deal (setara Pro, sekali bayar)
+// — sengaja di luar urutan agar tak muncul sbg "naik ke" / pembanding fitur.
+const PLAN_ORDER: PlanKey[] = ["starter", "pro"];
 
 const PLAN_STORY: Record<PlanKey, PlanStory> = {
   starter: {
@@ -160,7 +163,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
     ],
     chooseWhen: [
       "Pilih Pro saat bisnis sudah bukan pekerjaan satu orang lagi.",
-      "Naik ke Scale saat targetmu bukan cuma rapi, tapi membuat customer lebih sering kembali.",
+      "Mau bebas biaya bulanan? Tanyakan Lifetime Deal — semua fitur Pro dengan sekali bayar.",
     ],
     faqs: [
       {
@@ -174,75 +177,74 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
           "Ya. Kalau staff itu sudah ikut pegang operasional atau pembayaran, manfaat Pro tetap terasa karena yang dibeli adalah ketertiban kerja, bukan sekadar jumlah akun.",
       },
       {
-        question: "Kapan harus naik ke Scale?",
+        question: "Apakah Pro bisa dibayar sekali saja?",
         answer:
-          "Saat target bisnis mulai bergeser ke repeat order, membership, dan hubungan jangka panjang dengan customer.",
+          "Bisa lewat Lifetime Deal: semua fitur Pro tanpa tanggal berakhir. Kuotanya terbatas dan dijual lewat konsultasi dengan tim kami.",
       },
     ],
   },
   scale: {
-    badge: "Untuk growth berikutnya",
+    badge: "Lifetime Deal",
     hero:
-      "Scale untuk bisnis yang ingin customer lebih sering kembali dan nilai tiap customer terus bertumbuh.",
+      "Lifetime Deal memberi semua fitur Pro dengan sekali bayar — tanpa biaya bulanan dan tanpa perpanjangan.",
     summary:
-      "Scale dibuat untuk bisnis yang ingin tumbuh bukan hanya dari customer baru, tapi juga dari customer yang terus kembali.",
+      "Lifetime Deal untuk bisnis yang sudah yakin dengan Bookinaja dan ingin bebas dari tagihan langganan.",
     outcomes: [
       {
-        title: "Membership dan loyalty bisa dijalankan",
-        body: "Customer tidak berhenti di transaksi pertama, tapi mulai masuk ke pola beli ulang yang lebih sehat.",
+        title: "Tidak ada tagihan bulanan",
+        body: "Sekali bayar, akses Pro aktif terus. Tidak ada tanggal jatuh tempo yang perlu diingat.",
       },
       {
-        title: "Retention mulai bisa dibaca",
-        body: "Owner bisa melihat apakah customer benar-benar kembali, bukan hanya melihat omzet sesaat.",
+        title: "Semua fitur Pro terbuka",
+        body: "Akun staff, kasir, stok, laporan, dan analitik — sama persis dengan paket Pro.",
       },
       {
-        title: "Bisnis lebih siap untuk growth",
-        body: "Saat bisnis makin besar, fondasinya sudah siap untuk langkah berikutnya.",
+        title: "Ikut menikmati update Pro",
+        body: "Fitur baru yang masuk ke paket Pro ikut terbuka tanpa biaya tambahan.",
       },
     ],
     fit: [
-      "Pekerjaan harian sudah cukup rapi.",
-      "Sudah mulai serius ingin customer kembali lebih sering.",
-      "Owner ingin membaca pertumbuhan bisnis dengan lebih tajam.",
+      "Sudah memakai Bookinaja dan merasakan manfaatnya.",
+      "Ingin kepastian biaya jangka panjang.",
+      "Tidak mau repot memperpanjang langganan.",
     ],
     notYet: [
-      "Belum relevan kalau bisnis masih sibuk merapikan dasar-dasarnya.",
-      "Belum perlu kalau tim dan pembayaran harian saja belum stabil.",
-      "Tidak efisien kalau repeat order belum jadi prioritas utama.",
+      "Masih mencoba-coba — mulai dari trial atau Pro bulanan dulu.",
+      "Belum yakin alur bisnis cocok dengan Bookinaja.",
     ],
     workdayWins: [
       {
-        title: "Growth bukan tebakan lagi",
-        body: "Kamu bisa melihat kualitas pertumbuhan bisnis, bukan hanya jumlah transaksi yang lewat.",
+        title: "Operasional tanpa jeda",
+        body: "Tidak ada risiko fitur terkunci karena lupa memperpanjang.",
       },
       {
-        title: "Program repeat bisa dijalankan",
-        body: "Membership dan reward memberi alasan yang jelas bagi customer untuk kembali lagi.",
+        title: "Biaya lebih mudah diprediksi",
+        body: "Investasi sekali di awal, lalu fokus menjalankan bisnis.",
       },
       {
-        title: "Siap untuk bisnis yang lebih kompleks",
-        body: "Scale menyiapkan bisnismu untuk langkah yang lebih besar tanpa harus bongkar ulang fondasi.",
+        title: "Didampingi saat setup",
+        body: "Tim kami membantu memastikan bisnismu siap jalan.",
       },
     ],
     chooseWhen: [
-      "Pilih Scale saat targetmu sudah bergeser dari sekadar rapi ke membangun customer setia.",
-      "Kalau hari ini masih fokus merapikan tim dan pembayaran, Pro biasanya sudah cukup.",
+      "Pilih Lifetime Deal saat kamu sudah yakin akan memakai Bookinaja jangka panjang.",
+      "Kalau masih ingin mencoba, mulai dari trial atau Pro bulanan dulu.",
     ],
     faqs: [
       {
-        question: "Kenapa Scale diposisikan premium?",
+        question: "Bagaimana cara membeli Lifetime Deal?",
         answer:
-          "Karena manfaatnya langsung dekat ke repeat order, loyalitas customer, dan pertumbuhan bisnis jangka panjang.",
+          "Hubungi tim kami lewat WhatsApp. Kami bantu jelaskan harga, lalu aktifkan Lifetime di akunmu setelah pembayaran.",
       },
       {
-        question: "Apakah Scale wajib untuk semua tenant besar?",
+        question: "Apakah fiturnya sama dengan Pro?",
         answer:
-          "Tidak. Scale cocok kalau kebutuhan pertumbuhan dan loyalitas customer memang sudah nyata. Kalau fokus utama masih kerja tim harian, Pro sudah cukup.",
+          "Ya. Lifetime Deal membuka semua fitur Pro. Bedanya hanya cara bayar: sekali, tanpa perpanjangan.",
       },
       {
-        question: "Apakah semua yang ada di Pro tetap ikut?",
+        question: "Apakah biaya pesan WhatsApp atau transaksi termasuk?",
         answer:
-          "Ya. Semua yang kamu dapat di Pro tetap ikut, lalu ditambah fitur untuk membership, reward, dan pertumbuhan customer.",
+          "Biaya pihak ketiga yang dihitung per pemakaian (mis. pesan WhatsApp broadcast) ditagih terpisah sesuai pemakaian.",
       },
     ],
   },
@@ -263,17 +265,19 @@ const BASE_INCLUDED_BY_PLAN: Record<PlanKey, string[]> = {
   ],
   scale: [
     "Semua kemampuan Pro",
-    "Membership, loyalty, dan reward",
-    "Laporan pertumbuhan dan repeat order yang lebih dalam",
-    "Siap untuk langkah bisnis yang lebih besar",
+    "Sekali bayar, tanpa tanggal berakhir",
+    "Update fitur Pro ikut terbuka",
+    "Pendampingan setup",
   ],
 };
 
 function normalizePlanParam(value: string): PlanKey | null {
   const plan = String(value || "").toLowerCase();
-  if (plan === "starter" || plan === "pro" || plan === "scale") {
+  if (plan === "starter" || plan === "pro") {
     return plan;
   }
+  // /pricing/lifetime (baru) & /pricing/scale (tautan lama) → kartu Lifetime.
+  if (plan === "lifetime" || plan === "scale") return "scale";
   return null;
 }
 
@@ -326,7 +330,7 @@ export async function generateMetadata({
   return {
     title: `${billingPlan?.name || "Plan"} - Bookinaja`,
     description: PLAN_STORY[normalizedPlan].summary,
-    alternates: { canonical: `/pricing/${normalizedPlan}` },
+    alternates: { canonical: `/pricing/${normalizedPlan === "scale" ? "lifetime" : normalizedPlan}` },
   };
 }
 
@@ -419,6 +423,17 @@ async function PricingPlanDetailContent({
               <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
                 Harga
               </div>
+              {billingPlan.comingSoon ? (
+                <>
+                  <div className="mt-4 text-[2.6rem] font-black leading-none tracking-[-0.06em] text-foreground">
+                    Sekali bayar
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    Harga khusus & kuota terbatas — hubungi tim kami untuk penawaran.
+                  </p>
+                </>
+              ) : (
+                <>
               <div className="mt-4 flex items-end gap-2">
                 <span className="text-sm font-black uppercase text-muted-foreground">
                   IDR
@@ -434,6 +449,8 @@ async function PricingPlanDetailContent({
                 Atau Rp {formatIDR(billingPlan.annualTotal)}/tahun, setara Rp{" "}
                 {formatIDR(annualEquivalent)}/bln.
               </p>
+                </>
+              )}
 
               <div className="mt-5 rounded-2xl border border-border/70 bg-background/70 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -458,8 +475,15 @@ async function PricingPlanDetailContent({
 
               <div className="mt-6 flex flex-col gap-3">
                 {billingPlan.comingSoon ? (
-                  <Button disabled className="h-12 rounded-xl">
-                    Segera hadir
+                  <Button asChild className="h-12 rounded-xl bg-blue-600 text-white hover:bg-blue-700">
+                    <a
+                      href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal.")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Konsultasi via WhatsApp
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </a>
                   </Button>
                 ) : (
                   <Button asChild className="h-12 rounded-xl bg-blue-600 text-white hover:bg-blue-700">

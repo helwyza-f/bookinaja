@@ -5,10 +5,14 @@
 // QRIS Bookinaja platform-managed) dikecualikan karena itu jalur pembayaran
 // customer yang diverifikasi tim Bookinaja — kasir tak bisa menyelesaikannya.
 // Menyediakan uang-diterima + kembalian (tunai), unggah bukti + catatan
-// (manual), dan switch "bon tetap terbuka" (prabayar).
+// (manual), dan switch "bon tetap terbuka" (prabayar). Setelah lunas (bayar &
+// tutup) sheet berganti ke layar sukses (total, tunai, kembalian, cetak struk).
 
 import { useMemo, useRef, useState } from "react";
 import {
+  Check,
+  Loader2,
+  Printer,
   Wallet,
   QrCode,
   Landmark,
@@ -50,21 +54,27 @@ function isCashMethod(m: KasirPaymentMethod) {
   return cat === "cash" || m.code.toLowerCase() === "cash" || vt === "cash";
 }
 function isManualMethod(m: KasirPaymentMethod) {
-  return !isCashMethod(m) && (m.verification_type || "").toLowerCase() === "manual";
+  return (
+    !isCashMethod(m) && (m.verification_type || "").toLowerCase() === "manual"
+  );
 }
 function isOnlineMethod(m: KasirPaymentMethod) {
   return (m.channel || "").toLowerCase() === "online";
 }
 function isManagedMethod(m: KasirPaymentMethod) {
   const p = (m.provider || "").toLowerCase();
-  return p === "bookinaja_qris_static" || m.code.toLowerCase() === "bookinaja_qris_static";
+  return (
+    p === "bookinaja_qris_static" ||
+    m.code.toLowerCase() === "bookinaja_qris_static"
+  );
 }
 
 function methodIcon(m: KasirPaymentMethod) {
   if (isCashMethod(m)) return Wallet;
   const key = `${m.category || ""}${m.code}`.toLowerCase();
   if (key.includes("qris") || key.includes("qr")) return QrCode;
-  if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
+  if (key.includes("transfer") || key.includes("bank") || key.includes("va"))
+    return Landmark;
   return ReceiptText;
 }
 
@@ -92,6 +102,7 @@ export function KasirPaymentSheet({
   methods,
   canSettleCash,
   onDone,
+  onPrint,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -100,6 +111,8 @@ export function KasirPaymentSheet({
   methods: KasirPaymentMethod[];
   canSettleCash: boolean;
   onDone: () => Promise<void> | void;
+  /** Cetak struk dari layar sukses (opsional). */
+  onPrint?: () => Promise<void> | void;
 }) {
   const kasirMethods = useMemo(() => {
     const list = methods.filter(
@@ -130,6 +143,14 @@ export function KasirPaymentSheet({
   const [proofUrl, setProofUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  // Layar sukses setelah lunas. Nilai dibekukan saat bayar — order di-refresh di
+  // latar belakang (balance_due jadi 0) tanpa membuat angka di sheet ikut 0.
+  const [success, setSuccess] = useState<{
+    total: number;
+    cash: number | null;
+    manual: boolean;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const method =
@@ -145,6 +166,7 @@ export function KasirPaymentSheet({
     !(methodIsCash && !keepOpen && cashReceived > 0 && change < 0);
 
   const reset = () => {
+    setSuccess(null);
     setSelectedCode("");
     setKeepOpen(false);
     setCashInput("");
@@ -192,16 +214,19 @@ export function KasirPaymentSheet({
           ...(keepOpen ? { keep_open: true } : {}),
         });
       }
-      toast.success(
-        methodIsCash
-          ? keepOpen
-            ? "Pembayaran tunai dicatat, bon tetap terbuka"
-            : "Pembayaran tunai berhasil"
-          : "Pembayaran manual dikirim untuk verifikasi",
-      );
-      onOpenChange(false);
-      reset();
-      await onDone();
+      // Refresh order di latar belakang — jangan tahan UI menunggu reload penuh.
+      void Promise.resolve(onDone()).catch(() => {});
+      if (keepOpen) {
+        toast.success("Pembayaran dicatat, bon tetap terbuka");
+        onOpenChange(false);
+        reset();
+      } else {
+        setSuccess({
+          total,
+          cash: methodIsCash && cashReceived > 0 ? cashReceived : null,
+          manual: !methodIsCash,
+        });
+      }
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Pembayaran gagal");
@@ -218,255 +243,349 @@ export function KasirPaymentSheet({
         if (!v) reset();
       }}
     >
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-          <DialogTitle className="text-base font-semibold">Pembayaran</DialogTitle>
-        </DialogHeader>
-
-        <div className="max-h-[70vh] space-y-5 overflow-y-auto px-5 py-5">
-          {/* Total tagihan */}
-          <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-white/[0.04]">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Total tagihan
-            </div>
-            <div className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
-              Rp{formatIDR(total)}
-            </div>
+      {success ? (
+        <DialogContent className="gap-4 sm:max-w-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/15">
+            <Check className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
           </div>
-
-          {/* Metode pembayaran */}
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
-              Metode pembayaran
+          <DialogTitle className="text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+            {success.manual ? "Pembayaran dicatat" : "Pembayaran diterima"}
+          </DialogTitle>
+          <div className="rounded-xl border border-slate-200 dark:border-white/10">
+            <div className="flex items-center justify-between px-4 py-2.5 text-sm">
+              <span className="text-slate-500">Total dibayar</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
+                Rp{formatIDR(success.total)}
+              </span>
             </div>
-            <div className="mt-2.5 space-y-2">
-              {kasirMethods.map((m) => {
-                const on = m.code === method?.code;
-                const Icon = methodIcon(m);
-                return (
-                  <button
-                    key={m.code}
-                    type="button"
-                    onClick={() => setSelectedCode(m.code)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition",
-                      on
-                        ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/[0.06]"
-                        : "border-slate-200 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "h-5 w-5 shrink-0",
-                        on ? "text-[var(--bookinaja-600)]" : "text-slate-500 dark:text-slate-400",
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div
+            {success.cash != null ? (
+              <>
+                <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-sm dark:border-white/10">
+                  <span className="text-slate-500">Tunai diterima</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    Rp{formatIDR(success.cash)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 dark:border-white/10">
+                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Kembalian
+                  </span>
+                  <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                    Rp{formatIDR(Math.max(success.cash - success.total, 0))}
+                  </span>
+                </div>
+              </>
+            ) : null}
+          </div>
+          {onPrint ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={printing}
+              onClick={async () => {
+                setPrinting(true);
+                try {
+                  await onPrint();
+                } finally {
+                  setPrinting(false);
+                }
+              }}
+            >
+              {printing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Printer className="mr-2 h-4 w-4" />
+              )}
+              Cetak struk
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => {
+              onOpenChange(false);
+              reset();
+            }}
+          >
+            Selesai
+          </Button>
+        </DialogContent>
+      ) : (
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
+            <DialogTitle className="text-base font-semibold">
+              Pembayaran
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* Lebar: 2 kolom (metode | rincian) → muat tanpa scroll. HP: 1 kolom + scroll. */}
+          <div className="grid max-h-[70vh] gap-5 overflow-y-auto px-5 py-5 md:max-h-none md:grid-cols-2 md:overflow-visible">
+            <div className="space-y-5">
+              {/* Total tagihan */}
+              <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-white/[0.04]">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Total tagihan
+                </div>
+                <div className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
+                  Rp{formatIDR(total)}
+                </div>
+              </div>
+
+              {/* Metode pembayaran */}
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                  Metode pembayaran
+                </div>
+                <div className="mt-2.5 space-y-2">
+                  {kasirMethods.map((m) => {
+                    const on = m.code === method?.code;
+                    const Icon = methodIcon(m);
+                    return (
+                      <button
+                        key={m.code}
+                        type="button"
+                        onClick={() => setSelectedCode(m.code)}
                         className={cn(
-                          "truncate text-sm font-semibold",
+                          "flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition",
                           on
-                            ? "text-[var(--bookinaja-700)] dark:text-white"
-                            : "text-slate-900 dark:text-white",
+                            ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/[0.06]"
+                            : "border-slate-200 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
                         )}
                       >
-                        {m.display_name}
-                      </div>
-                      {!isCashMethod(m) ? (
-                        <div className="text-[11px] text-slate-400">
-                          Bukti opsional · langsung lunas
+                        <Icon
+                          className={cn(
+                            "h-5 w-5 shrink-0",
+                            on
+                              ? "text-[var(--bookinaja-600)]"
+                              : "text-slate-500 dark:text-slate-400",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={cn(
+                              "truncate text-sm font-semibold",
+                              on
+                                ? "text-[var(--bookinaja-700)] dark:text-white"
+                                : "text-slate-900 dark:text-white",
+                            )}
+                          >
+                            {m.display_name}
+                          </div>
+                          {!isCashMethod(m) ? (
+                            <div className="text-[11px] text-slate-400">
+                              Bukti opsional · langsung lunas
+                            </div>
+                          ) : null}
                         </div>
-                      ) : null}
-                    </div>
-                    {on ? (
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
-                    ) : (
-                      <Circle className="h-5 w-5 shrink-0 text-slate-300 dark:text-white/20" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Field tunai: uang diterima + kembalian (hanya saat bayar-tutup) */}
-          {methodIsCash && !keepOpen ? (
-            <div className="space-y-2.5">
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Uang diterima (opsional)
+                        {on ? (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
+                        ) : (
+                          <Circle className="h-5 w-5 shrink-0 text-slate-300 dark:text-white/20" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
-                  Rp
-                </span>
-                <Input
-                  inputMode="numeric"
-                  value={cashInput}
-                  onChange={(e) => {
-                    const n = parseThousands(e.target.value);
-                    setCashInput(n ? formatIDR(n) : "");
-                  }}
-                  placeholder="Ketik jumlah uang"
-                  className="h-11 pl-10 text-base font-semibold"
+
+              {/* Switch bon tetap terbuka (prabayar) */}
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Bon tetap terbuka setelah bayar
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {keepOpen
+                      ? "Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                      : "Bayar & tutup transaksi sekarang."}
+                  </div>
+                </div>
+                <Switch
+                  checked={keepOpen}
+                  onCheckedChange={setKeepOpen}
+                  className="mt-0.5"
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {quickCash(total).map((v) => {
-                  const on = cashReceived === v;
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setCashInput(on ? "" : formatIDR(v))}
+            </div>
+
+            <div className="space-y-5">
+              {methodIsCash && keepOpen ? (
+                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                  Bon tetap terbuka — pembayaran tunai dicatat tanpa hitung
+                  kembalian.
+                </div>
+              ) : null}
+              {/* Field tunai: uang diterima + kembalian (hanya saat bayar-tutup) */}
+              {methodIsCash && !keepOpen ? (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Uang diterima (opsional)
+                  </div>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
+                      Rp
+                    </span>
+                    <Input
+                      inputMode="numeric"
+                      value={cashInput}
+                      onChange={(e) => {
+                        const n = parseThousands(e.target.value);
+                        setCashInput(n ? formatIDR(n) : "");
+                      }}
+                      placeholder="Ketik jumlah uang"
+                      className="h-11 pl-10 text-base font-semibold"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {quickCash(total).map((v) => {
+                      const on = cashReceived === v;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setCashInput(on ? "" : formatIDR(v))}
+                          className={cn(
+                            "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                            on
+                              ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/[0.06] dark:text-white"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
+                          )}
+                        >
+                          Rp{formatIDR(v)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {cashReceived > 0 ? (
+                    <div
                       className={cn(
-                        "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
-                        on
-                          ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/[0.06] dark:text-white"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
+                        "flex items-center justify-between rounded-xl border px-3.5 py-2.5",
+                        change >= 0
+                          ? "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]"
+                          : "border-rose-300 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10",
                       )}
                     >
-                      Rp{formatIDR(v)}
-                    </button>
-                  );
-                })}
-              </div>
-              {cashReceived > 0 ? (
-                <div
-                  className={cn(
-                    "flex items-center justify-between rounded-xl border px-3.5 py-2.5",
-                    change >= 0
-                      ? "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]"
-                      : "border-rose-300 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10",
-                  )}
-                >
-                  <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                    {change >= 0 ? "Kembalian" : "Uang kurang"}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-base font-bold",
-                      change >= 0 ? "text-slate-900 dark:text-white" : "text-rose-600",
-                    )}
-                  >
-                    Rp{formatIDR(Math.abs(change))}
-                  </span>
+                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                        {change >= 0 ? "Kembalian" : "Uang kurang"}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-base font-bold",
+                          change >= 0
+                            ? "text-slate-900 dark:text-white"
+                            : "text-rose-600",
+                        )}
+                      >
+                        Rp{formatIDR(Math.abs(change))}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {/* Field manual: bukti + catatan */}
-          {methodIsManual ? (
-            <div className="space-y-2.5">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleUploadProof(file);
-                  e.target.value = "";
-                }}
-              />
-              <div className="flex gap-2">
-                {proofUrl ? (
-                  <div className="flex flex-1 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-white/10 dark:bg-white/[0.03]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={proofUrl}
-                      alt="Bukti bayar"
-                      className="h-10 w-10 cursor-pointer rounded-lg object-cover"
-                      onClick={() => fileRef.current?.click()}
-                    />
-                    <span className="flex-1 truncate text-xs text-slate-600 dark:text-slate-300">
-                      Bukti terlampir · ketuk untuk ganti
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setProofUrl("")}
-                      className="rounded-md p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={uploading}
-                    className="h-11 flex-1 rounded-xl border-slate-200 text-sm font-semibold text-slate-600 dark:border-white/10 dark:text-slate-200"
-                  >
-                    <ImagePlus className="mr-1.5 h-4 w-4" />
-                    {uploading ? "Mengunggah..." : "Lampirkan bukti (opsional)"}
-                  </Button>
-                )}
-                {!showNote && !note ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowNote(true)}
-                    className="h-11 shrink-0 rounded-xl border-slate-200 text-sm font-semibold text-slate-600 dark:border-white/10 dark:text-slate-200"
-                  >
-                    <NotebookPen className="mr-1.5 h-4 w-4" /> Catatan
-                  </Button>
-                ) : null}
-              </div>
-              {showNote || note ? (
-                <div className="relative">
-                  <Input
-                    autoFocus={showNote && !note}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Catatan (opsional)"
-                    className="h-11 pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNote("");
-                      setShowNote(false);
+              {/* Field manual: bukti + catatan */}
+              {methodIsManual ? (
+                <div className="space-y-2.5">
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleUploadProof(file);
+                      e.target.value = "";
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  />
+                  <div className="flex gap-2">
+                    {proofUrl ? (
+                      <div className="flex flex-1 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-white/10 dark:bg-white/[0.03]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={proofUrl}
+                          alt="Bukti bayar"
+                          className="h-10 w-10 cursor-pointer rounded-lg object-cover"
+                          onClick={() => fileRef.current?.click()}
+                        />
+                        <span className="flex-1 truncate text-xs text-slate-600 dark:text-slate-300">
+                          Bukti terlampir · ketuk untuk ganti
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setProofUrl("")}
+                          className="rounded-md p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileRef.current?.click()}
+                        disabled={uploading}
+                        className="h-11 flex-1 rounded-xl border-slate-200 text-sm font-semibold text-slate-600 dark:border-white/10 dark:text-slate-200"
+                      >
+                        <ImagePlus className="mr-1.5 h-4 w-4" />
+                        {uploading
+                          ? "Mengunggah..."
+                          : "Lampirkan bukti (opsional)"}
+                      </Button>
+                    )}
+                    {!showNote && !note ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowNote(true)}
+                        className="h-11 shrink-0 rounded-xl border-slate-200 text-sm font-semibold text-slate-600 dark:border-white/10 dark:text-slate-200"
+                      >
+                        <NotebookPen className="mr-1.5 h-4 w-4" /> Catatan
+                      </Button>
+                    ) : null}
+                  </div>
+                  {showNote || note ? (
+                    <div className="relative">
+                      <Input
+                        autoFocus={showNote && !note}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="Catatan (opsional)"
+                        className="h-11 pr-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNote("");
+                          setShowNote(false);
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
-          ) : null}
-
-          {/* Switch bon tetap terbuka (prabayar) */}
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-slate-900 dark:text-white">
-                Bon tetap terbuka setelah bayar
-              </div>
-              <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {keepOpen
-                  ? "Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
-                  : "Bayar & tutup transaksi sekarang."}
-              </div>
-            </div>
-            <Switch checked={keepOpen} onCheckedChange={setKeepOpen} className="mt-0.5" />
           </div>
-        </div>
 
-        <div className="border-t border-slate-100 px-5 py-4 dark:border-white/5">
-          <Button
-            onClick={() => void handleConfirm()}
-            disabled={!canConfirm || busy || uploading}
-            className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-          >
-            {busy
-              ? "Memproses..."
-              : keepOpen
-                ? "Bayar, bon tetap buka"
-                : "Terima pembayaran"}
-          </Button>
-        </div>
-      </DialogContent>
+          <div className="border-t border-slate-100 px-5 py-4 dark:border-white/5">
+            <Button
+              onClick={() => void handleConfirm()}
+              disabled={!canConfirm || busy || uploading}
+              className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+            >
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {busy
+                ? "Memproses..."
+                : keepOpen
+                  ? "Bayar, bon tetap buka"
+                  : "Terima pembayaran"}
+            </Button>
+          </div>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

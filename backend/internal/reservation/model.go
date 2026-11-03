@@ -345,6 +345,7 @@ type ReceiptContext struct {
 	TenantName          string  `db:"tenant_name"`
 	TenantPlan          string  `db:"tenant_plan"`
 	TenantStatus        string  `db:"tenant_status"`
+	ReceiptHideWordmark bool    `db:"receipt_hide_wordmark"`
 	Timezone            string  `db:"timezone"`
 	CashierName         string  `db:"cashier_name"`
 	ReceiptTitle        string  `db:"receipt_title"`

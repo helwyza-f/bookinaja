@@ -21,6 +21,8 @@ import {
   Plus,
   CalendarDays,
   Pencil,
+  Printer,
+  Loader2,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,9 @@ import {
 } from "./addons-catalog-dialog";
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
 import api from "@/lib/api";
+import { PromoPicker } from "@/components/pos/promo-picker";
+import { ReceiptShareButton } from "@/components/pos/receipt-share";
+import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { format, differenceInSeconds, parseISO } from "date-fns";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -219,6 +224,7 @@ export type POSSalesOrderDetail = {
   discount_amount?: number;
   pricing_rule_discount?: number;
   promo_code?: string | null;
+  promo_name?: string | null;
   membership_id?: string | null;
   reward_redeemed_at?: string | null;
   loyalty_points_used?: number;
@@ -2167,13 +2173,13 @@ function DirectSaleControlHub({
 }) {
   const [busy, setBusy] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
-  const [promoInput, setPromoInput] = useState("");
   // Tukar poin loyalti (Fase 1b): saldo poin pelanggan terpilih + input jumlah tukar.
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
   const [pointsInput, setPointsInput] = useState("");
   // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
   const [payOpen, setPayOpen] = useState(false);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
+  const [printingReceipt, setPrintingReceipt] = useState(false);
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
@@ -2207,6 +2213,43 @@ function DirectSaleControlHub({
   );
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+
+  // Nota untuk cetak/kirim (mirror snapshot kasir). Bon kasir → orders.
+  const receiptBooking = useMemo<ReceiptBooking>(() => {
+    const discount = Number(order.discount_amount || 0);
+    return {
+      id: order.id,
+      receipt_kind: "pos",
+      customer_name: order.customer_name,
+      grand_total: grandTotal,
+      paid_amount: paidAmount,
+      balance_due: balanceDue,
+      payment_status: balanceDue > 0 ? "Belum lunas" : "Lunas",
+      payment_method: methodLabel,
+      items_subtotal: grandTotal + discount,
+      discount_amount: discount,
+      discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
+      orders: resolvedOrderItems.map((it) => ({
+        item_name: it.item_name,
+        quantity: it.quantity,
+        subtotal: it.subtotal,
+        price_at_purchase: it.unit_price,
+      })),
+    };
+  }, [order.id, order.customer_name, order.discount_amount, order.promo_name, order.promo_code, grandTotal, paidAmount, balanceDue, methodLabel, resolvedOrderItems]);
+
+  const printReceipt = async () => {
+    setPrintingReceipt(true);
+    try {
+      const { data } = await api.get("/admin/receipt-settings");
+      await printReceiptBluetooth(data || {}, receiptBooking);
+      toast.success("Struk terkirim ke printer");
+    } catch (e) {
+      toast.error((e as Error).message || "Gagal mencetak struk");
+    } finally {
+      setPrintingReceipt(false);
+    }
+  };
   const pendingPaymentAttempts = (order.payment_attempts || []).filter(
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
@@ -2266,15 +2309,14 @@ function DirectSaleControlHub({
     }
   };
 
-  const handleApplyPromo = async () => {
-    const code = promoInput.trim();
+  const handleApplyPromo = async (rawCode: string) => {
+    const code = rawCode.trim();
     if (!code) return;
     try {
       setBusy(true);
       await api.post(`/sales-orders/${order.id}/apply-promo`, { code });
       await onRefresh("sales_order", order.id);
       toast.success("Promo diterapkan");
-      setPromoInput("");
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Kode promo tidak valid");
@@ -2470,6 +2512,30 @@ function DirectSaleControlHub({
           </div>
         </div>
 
+        {/* Nota: cetak struk (printer BLE) + kirim WA — tampil begitu ada
+            pembayaran masuk. Web Bluetooth: Chrome/Edge desktop & Android. */}
+        {paidAmount > 0 ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={printReceipt}
+              disabled={printingReceipt}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              {printingReceipt ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+              Cetak struk
+            </button>
+            <ReceiptShareButton
+              booking={receiptBooking}
+              subject={`Nota ${order.order_number || String(order.id).slice(0, 8).toUpperCase()}`}
+              filenameBase={`nota-${String(order.id).slice(0, 8)}`}
+              variant="filled"
+              label="Kirim nota via WA"
+              className="w-full justify-center"
+            />
+          </div>
+        ) : null}
+
         <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
             <div>
@@ -2520,7 +2586,7 @@ function DirectSaleControlHub({
             {promoCode ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {promoCode}</p>
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {order.promo_name || promoCode}</p>
                   <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
                 </div>
                 {canEditPromo ? (
@@ -2559,21 +2625,12 @@ function DirectSaleControlHub({
               </div>
             ) : canEditPromo ? (
               <div className="mt-3 space-y-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    value={promoInput}
-                    onChange={(event) => setPromoInput(event.target.value)}
-                    placeholder="Kode promo"
-                    className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                  <Button
-                    onClick={() => void handleApplyPromo()}
-                    disabled={busy || !promoInput.trim()}
-                    className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                  >
-                    Terapkan
-                  </Button>
-                </div>
+                <PromoPicker
+                  subtotal={Number(order.grand_total || 0) + discountAmount}
+                  customerId={customerId || null}
+                  busy={busy}
+                  onApply={(code) => void handleApplyPromo(code)}
+                />
                 {pointsInfo?.available ? (
                   <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.02]">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -2738,6 +2795,7 @@ function DirectSaleControlHub({
         methods={order.payment_methods || []}
         canSettleCash={canSettleCash}
         onDone={() => onRefresh("sales_order", order.id)}
+        onPrint={printReceipt}
       />
 
       {/* Katalog tambah item ke order kasir (POST /sales-orders/:id/items). */}

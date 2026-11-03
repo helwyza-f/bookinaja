@@ -3450,7 +3450,14 @@ func (s *Service) GetReceiptSettings(ctx context.Context, id uuid.UUID) (*Tenant
 		return nil, err
 	}
 	tenant.PlanFeatures = access.ResolvePlanFeaturesWithMatrix(tenant.Plan, matrix)
+	tenant.ReceiptShowWordmark = ReceiptShowsWordmark(tenant.ReceiptHideWordmark, tenant.Plan, tenant.SubscriptionStatus, tenant.SubscriptionCurrentPeriodEnd)
 	return tenant, nil
+}
+
+// ReceiptShowsWordmark — wordmark Bookinaja tampil di nota kecuali tenant
+// memilih menyembunyikan DAN paketnya punya fitur branding nota (Pro).
+func ReceiptShowsWordmark(hide bool, plan, status string, periodEnd *time.Time) bool {
+	return !(hide && access.HasFeature(plan, status, access.FeatureAdvancedReceiptBranding, periodEnd))
 }
 
 func defaultTenantPaymentMethods() []TenantPaymentMethod {
@@ -3839,6 +3846,19 @@ func (s *Service) ListReferralWithdrawals(ctx context.Context, tenantID uuid.UUI
 	return s.repo.ListReferralWithdrawals(ctx, tenantID)
 }
 
+// keepReceiptToggles mempertahankan toggle tampilan nota (dikelola lewat
+// PUT /receipt-settings) saat endpoint lain menulis ulang baris tenant — body
+// tanpa field bool itu ter-bind false dan mematikan toggle diam-diam.
+func keepReceiptToggles(req *Tenant, curr *Tenant) {
+	req.ReceiptShowAddons = curr.ReceiptShowAddons
+	req.ReceiptShowTitle = curr.ReceiptShowTitle
+	req.ReceiptShowSubtitle = curr.ReceiptShowSubtitle
+	req.ReceiptShowAddress = curr.ReceiptShowAddress
+	req.ReceiptShowFooter = curr.ReceiptShowFooter
+	req.ReceiptShowTenantName = curr.ReceiptShowTenantName
+	req.ReceiptHideWordmark = curr.ReceiptHideWordmark
+}
+
 func (s *Service) UpdateReferralPayout(ctx context.Context, actorUserID uuid.UUID, id uuid.UUID, req Tenant) (*Tenant, error) {
 	curr, err := s.repo.GetByID(ctx, id)
 	if err != nil || curr == nil {
@@ -3887,6 +3907,7 @@ func (s *Service) UpdateReferralPayout(ctx context.Context, actorUserID uuid.UUI
 	req.Timezone = curr.Timezone
 	req.ReferralCode = curr.ReferralCode
 	req.ReferredByTenantID = curr.ReferredByTenantID
+	keepReceiptToggles(&req, curr)
 	req.ReceiptTitle = curr.ReceiptTitle
 	req.ReceiptSubtitle = curr.ReceiptSubtitle
 	req.ReceiptFooter = curr.ReceiptFooter
@@ -3929,6 +3950,7 @@ func (s *Service) UpdateProfile(ctx context.Context, actorUserID uuid.UUID, id u
 	req.ID = id
 	req.Slug = curr.Slug
 	req.ReferralCode = curr.ReferralCode
+	keepReceiptToggles(&req, curr)
 	req.ReferredByTenantID = curr.ReferredByTenantID
 	req.PayoutBankName = curr.PayoutBankName
 	req.PayoutAccountName = curr.PayoutAccountName
@@ -4081,6 +4103,7 @@ func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UU
 		CreatedAt:    time.Now().UTC(),
 	})
 
+	req.ReceiptShowWordmark = ReceiptShowsWordmark(req.ReceiptHideWordmark, req.Plan, req.SubscriptionStatus, req.SubscriptionCurrentPeriodEnd)
 	return &req, nil
 }
 

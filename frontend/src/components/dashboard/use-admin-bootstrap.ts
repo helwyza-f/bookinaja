@@ -207,6 +207,9 @@ export function useAdminBootstrap() {
         trialInfo: {
           plan: bootstrap.tenant?.plan || "",
           status: bootstrap.tenant?.status || "",
+          lifetime:
+            String(bootstrap.tenant?.status || "").toLowerCase() === "active" &&
+            !bootstrap.tenant?.period_end,
           // Sisa hari trial dari period_end (floor, ≥0), hanya saat status trial —
           // mirror perhitungan mobile (periodEnd.difference(now).inDays).
           daysLeft: computeTrialDaysLeft(

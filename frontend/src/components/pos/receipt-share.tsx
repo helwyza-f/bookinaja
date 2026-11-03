@@ -9,8 +9,11 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import {
   renderReceiptText,
+  buildReceiptDoc,
+  receiptLogoSrc,
   type ReceiptBooking,
   type ReceiptSettings,
+  type ReceiptDoc,
 } from "@/lib/receipt";
 import {
   Dialog,
@@ -34,21 +37,64 @@ async function loadReceiptSettings(): Promise<ReceiptSettings> {
   return _settingsCache;
 }
 
-/** Render teks nota monospace jadi PNG (kartu putih). */
-async function receiptTextToPngBlob(text: string): Promise<Blob> {
-  const lines = text.split("\n");
-  const fontSize = 26;
-  const lineH = fontSize * 1.4;
-  const pad = 40;
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+// Render nota WYSIWYG jadi PNG (kartu putih): logo (grayscale) + header
+// (judul/subjudul/alamat) mengikuti perataan, body monospace rata kiri, footer
+// mengikuti perataan. Ikut setelan nota (ReceiptDoc) — sama dgn preview & cetak.
+async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
   const scale = 2;
-  const font = `${fontSize}px ui-monospace, Menlo, Consolas, "Courier New", monospace`;
+  const contentW = doc.paper === "80" ? 560 : 400;
+  const padX = 28;
+  const padY = 30;
+  const mono = Math.max(13, Math.floor(contentW / (doc.chars * 0.62)));
+  const monoLineH = Math.round(mono * 1.5);
+  const titleSize = 27;
+  const subSize = 15;
+  const footSize = 16;
+  const monoFont = `${mono}px ui-monospace, Menlo, Consolas, "Courier New", monospace`;
+  const sans = (sz: number, bold = false) => `${bold ? "700 " : ""}${sz}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+  const ink = "#1a1a1a";
+  const faint = "#9aa0a6";
 
-  const measurer = document.createElement("canvas").getContext("2d")!;
-  measurer.font = font;
-  const maxW = Math.max(60, ...lines.map((l) => measurer.measureText(l).width));
-  const w = Math.ceil(maxW + pad * 2);
-  const h = Math.ceil(lines.length * lineH + pad * 2);
+  // Logo (opsional) — skala ke lebar wajar, grayscale meniru cetak thermal.
+  let logo: HTMLImageElement | null = null;
+  let logoW = 0;
+  let logoH = 0;
+  if (doc.logoUrl) {
+    logo = await loadImage(receiptLogoSrc(doc.logoUrl));
+    if (logo && logo.width && logo.height) {
+      logoW = Math.min(contentW, 200, logo.width);
+      logoH = Math.round((logoW * logo.height) / logo.width);
+    } else {
+      logo = null;
+    }
+  }
 
+  const bodyLines = doc.body.split("\n");
+  const hasHeader = Boolean(logo) || doc.header.length > 0;
+
+  // Tinggi: header (logo + baris) + divider + body + divider + footer.
+  let h = padY;
+  if (logo) h += logoH + 10;
+  doc.header.forEach((_, i) => (h += i === 0 ? Math.round(titleSize * 1.25) : Math.round(subSize * 1.5)));
+  if (hasHeader) h += 20;
+  h += bodyLines.length * monoLineH;
+  if (doc.footer.length) {
+    h += 20;
+    h += doc.footer.length * Math.round(footSize * 1.5);
+  }
+  if (doc.wordmark) h += 14 + Math.round(footSize * 1.4);
+  h += padY;
+
+  const w = contentW + padX * 2;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(w * scale);
   canvas.height = Math.ceil(h * scale);
@@ -56,16 +102,80 @@ async function receiptTextToPngBlob(text: string): Promise<Blob> {
   ctx.scale(scale, scale);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#111111";
-  ctx.font = font;
   ctx.textBaseline = "top";
-  lines.forEach((l, i) => ctx.fillText(l, pad, pad + i * lineH));
+
+  // x-anchor + textAlign untuk perataan blok dalam area konten.
+  const anchor = (align: "left" | "center" | "right") => {
+    if (align === "left") return { x: padX, ta: "left" as CanvasTextAlign };
+    if (align === "right") return { x: padX + contentW, ta: "right" as CanvasTextAlign };
+    return { x: padX + contentW / 2, ta: "center" as CanvasTextAlign };
+  };
+  const drawDivider = (y: number) => {
+    ctx.fillStyle = faint;
+    ctx.font = monoFont;
+    ctx.textAlign = "left";
+    ctx.fillText("-".repeat(doc.chars), padX, y);
+  };
+
+  let y = padY;
+  const ha = anchor(doc.headerAlign);
+  if (logo) {
+    const lx = doc.headerAlign === "left" ? padX : doc.headerAlign === "right" ? padX + contentW - logoW : padX + (contentW - logoW) / 2;
+    // Grayscale sederhana: gambar lalu desaturasi via globalCompositeOperation.
+    ctx.drawImage(logo, lx, y, logoW, logoH);
+    ctx.save();
+    ctx.globalCompositeOperation = "saturation";
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(lx, y, logoW, logoH);
+    ctx.restore();
+    y += logoH + 10;
+  }
+  doc.header.forEach((line, i) => {
+    ctx.fillStyle = ink;
+    ctx.textAlign = ha.ta;
+    ctx.font = i === 0 ? sans(titleSize, true) : sans(subSize);
+    ctx.fillText(line, ha.x, y);
+    y += i === 0 ? Math.round(titleSize * 1.25) : Math.round(subSize * 1.5);
+  });
+  if (hasHeader) {
+    y += 4;
+    drawDivider(y);
+    y += 16;
+  }
+
+  ctx.fillStyle = ink;
+  ctx.font = monoFont;
+  ctx.textAlign = "left";
+  bodyLines.forEach((line) => {
+    ctx.fillText(line, padX, y);
+    y += monoLineH;
+  });
+
+  if (doc.footer.length) {
+    y += 4;
+    drawDivider(y);
+    y += 16;
+    const fa = anchor(doc.footerAlign);
+    ctx.fillStyle = ink;
+    ctx.textAlign = fa.ta;
+    ctx.font = sans(footSize, true);
+    doc.footer.forEach((line) => {
+      ctx.fillText(line, fa.x, y);
+      y += Math.round(footSize * 1.5);
+    });
+  }
+
+  // Wordmark Bookinaja (kecil, abu-abu, tengah) — hilang hanya untuk paket Pro.
+  if (doc.wordmark) {
+    y += 14;
+    ctx.fillStyle = "#9aa0a6";
+    ctx.textAlign = "center";
+    ctx.font = sans(Math.max(10, footSize - 3), false);
+    ctx.fillText(doc.wordmark, padX + contentW / 2, y);
+  }
 
   return await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("render gagal"))),
-      "image/png",
-    ),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("render gagal"))), "image/png"),
   );
 }
 
@@ -112,8 +222,8 @@ export function ReceiptShareButton({
   async function shareImage() {
     setBusy(true);
     try {
-      const text = await buildText();
-      const blob = await receiptTextToPngBlob(text);
+      const settings = await loadReceiptSettings();
+      const blob = await renderReceiptImageBlob(buildReceiptDoc(settings, booking));
       const file = new File([blob], `${filenameBase}.png`, { type: "image/png" });
       const nav = navigator as NavShare;
       if (nav.canShare?.({ files: [file] }) && nav.share) {

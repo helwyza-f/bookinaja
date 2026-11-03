@@ -85,6 +85,135 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, saved)
 }
 
+// PUT /admin/cash/drawer/pin — set/ubah/hapus PIN laci kas.
+// Body {"pin":"1234","current_pin":"0000"} (pin "" = hapus). Bila PIN sudah ada,
+// current_pin wajib benar (diverifikasi server).
+func (h *Handler) SetDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req struct {
+		Pin        string `json:"pin"`
+		CurrentPin string `json:"current_pin"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+	}
+	if err := h.service.SetDrawerPin(c.Request.Context(), tenantID, actor, req.Pin, req.CurrentPin); err != nil {
+		if writePinError(c, err) {
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// writePinError memetakan error PIN ke status HTTP; false bila bukan error PIN.
+func writePinError(c *gin.Context, err error) bool {
+	switch {
+	case errors.Is(err, ErrInvalidPin):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "INVALID_PIN"})
+	case errors.Is(err, ErrWrongPin):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "WRONG_PIN"})
+	case errors.Is(err, ErrPinLocked):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error(), "code": "PIN_LOCKED"})
+	default:
+		return false
+	}
+	return true
+}
+
+// POST /admin/cash/drawer/pin/verify — cocokkan PIN laci di server. Body {"pin"}.
+// 200 {"ok":true} bila benar (atau tak ada PIN); 400 salah; 429 terkunci.
+func (h *Handler) VerifyDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req struct {
+		Pin string `json:"pin"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	if err := h.service.VerifyDrawerPin(c.Request.Context(), tenantID, req.Pin); err != nil {
+		if writePinError(c, err) {
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// POST /admin/cash/drawer/pin/forgot — reset PIN via password pemilik ("lupa
+// PIN"). Owner-only. Body {"password":"..."}.
+func (h *Handler) ForgotDrawerPin(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	// Hanya pemilik yang boleh reset — mencegah staf berizin kas membypass PIN.
+	if strings.ToLower(strings.TrimSpace(c.GetString("userRole"))) != "owner" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "hanya pemilik yang bisa reset PIN"})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor, accountID, userID *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+		userID = &id
+	}
+	if raw := strings.TrimSpace(c.GetString("accountID")); raw != "" {
+		if id, err := uuid.Parse(raw); err == nil {
+			accountID = &id
+		}
+	}
+	if err := h.service.ResetDrawerPin(c.Request.Context(), tenantID, actor, accountID, userID, req.Password); err != nil {
+		switch {
+		case errors.Is(err, ErrWrongPassword), errors.Is(err, ErrNoPassword):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// GET /admin/cash/session/open-bills — bon terbuka & pembayaran menunggu
+// verifikasi, ditampilkan sebagai peringatan sebelum tutup shift.
+func (h *Handler) OpenBills(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	res, err := h.service.OpenBills(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/cash/session/current  (body null bila tak ada shift terbuka)
 func (h *Handler) CurrentSession(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

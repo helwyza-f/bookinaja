@@ -151,7 +151,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       Navigator.of(context).pop(PosPaymentOutcome(
         keptOpen: _keepOpen,
         cashReceived: m.isCash && _cashReceived > 0 ? _cashReceived : null,
-        methodLabel: m.label,
+        // Label ringkas utk struk (cash → "Tunai"), sama dgn nota cetak-ulang.
+        methodLabel: resolvePaymentMethodLabel(m.code, m.label),
       ));
     }
   }

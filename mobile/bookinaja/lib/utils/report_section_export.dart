@@ -10,6 +10,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/cash.dart';
+
 import '../theme.dart' show rupiah;
 import '../ui/toast.dart';
 
@@ -49,6 +51,14 @@ class ReportExportDoc {
   bool get hasData => tables.any((t) => !t.isEmpty);
 }
 
+/// Waktu ekspor ringkas, mis. "02 Nov 2026 21:45" (dicetak di PDF & Excel).
+String _exportedAt() {
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  final d = DateTime.now().toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)} ${mon[d.month - 1]} ${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
 String _slug(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
 String _stamp() => DateTime.now().toLocal().toString().substring(0, 10);
 String _fileBase(ReportExportDoc d) => 'laporan-${_slug(d.sectionLabel)}-${_slug(d.periodLabel)}-${_stamp()}';
@@ -68,6 +78,7 @@ Future<void> exportSectionPdf(BuildContext context, ReportExportDoc doc) async {
 }
 
 Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
+  final exportedAt = _exportedAt();
   final pdf = pw.Document();
   const accent = PdfColor.fromInt(0xFF2F6BFF);
   const ink = PdfColor.fromInt(0xFF0D1526);
@@ -83,27 +94,30 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
           ? pw.SizedBox()
           : pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 8),
-              child: pw.Text('${doc.sectionLabel} · ${doc.periodLabel}',
+              child: pw.Text(_pdfSafe('${doc.sectionLabel} · ${doc.periodLabel}'),
                   style: const pw.TextStyle(fontSize: 8, color: ink3)),
             ),
-      footer: (ctx) => pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: pw.Text('Halaman ${ctx.pageNumber}/${ctx.pagesCount}',
-            style: const pw.TextStyle(fontSize: 8, color: ink3)),
-      ),
+      footer: (ctx) => pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+        pw.Text('Diekspor $exportedAt', style: const pw.TextStyle(fontSize: 8, color: ink3)),
+        pw.Text('Halaman ${ctx.pageNumber}/${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: ink3)),
+      ]),
       build: (ctx) => [
         // Kepala dokumen.
         if (doc.businessName.trim().isNotEmpty)
-          pw.Text(doc.businessName.trim(),
-              style: pw.TextStyle(fontSize: 11, color: ink3, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 2),
-        pw.Text('Laporan ${doc.sectionLabel}',
+          pw.Text(_pdfSafe(doc.businessName.trim().toUpperCase()),
+              style: pw.TextStyle(fontSize: 10, color: ink3, fontWeight: pw.FontWeight.bold, letterSpacing: .5)),
+        pw.SizedBox(height: 3),
+        pw.Text(_pdfSafe('Laporan ${doc.sectionLabel}'),
             style: pw.TextStyle(fontSize: 20, color: ink, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 2),
-        pw.Text(doc.periodLabel, style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.Text(_pdfSafe('Periode: ${doc.periodLabel}'), style: const pw.TextStyle(fontSize: 11, color: accent)),
+        pw.SizedBox(height: 2),
+        pw.Text('Diekspor $exportedAt', style: const pw.TextStyle(fontSize: 9, color: ink3)),
+        pw.SizedBox(height: 8),
+        pw.Divider(color: line, thickness: 1, height: 1),
         pw.SizedBox(height: 16),
         for (final t in doc.tables) ...[
-          pw.Text(t.title, style: pw.TextStyle(fontSize: 13, color: ink, fontWeight: pw.FontWeight.bold)),
+          pw.Text(_pdfSafe(t.title), style: pw.TextStyle(fontSize: 13, color: ink, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 6),
           if (t.isEmpty)
             pw.Text('(tidak ada data)', style: const pw.TextStyle(fontSize: 10, color: ink3))
@@ -120,7 +134,7 @@ Future<Uint8List> _buildPdf(ReportExportDoc doc) async {
 pw.Widget _pdfTable(ReportTable t, PdfColor headBg, PdfColor line, PdfColor ink, PdfColor accent) {
   final cols = t.columns;
   pw.Widget cell(Object? v, ReportColumn col, {bool head = false}) {
-    final text = head ? col.label : _fmtCell(v, col);
+    final text = _pdfSafe(head ? col.label : _fmtCell(v, col));
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: pw.Text(
@@ -146,10 +160,14 @@ pw.Widget _pdfTable(ReportTable t, PdfColor headBg, PdfColor line, PdfColor ink,
         decoration: pw.BoxDecoration(color: headBg),
         children: [for (final c in cols) cell(null, c, head: true)],
       ),
-      for (final row in t.rows)
+      for (var ri = 0; ri < t.rows.length; ri++)
         pw.TableRow(
+          // Zebra-striping tipis supaya baris mudah ditelusuri mata.
+          decoration: ri.isOdd
+              ? const pw.BoxDecoration(color: PdfColor.fromInt(0xFFFAFBFD))
+              : null,
           children: [
-            for (var i = 0; i < cols.length; i++) cell(i < row.length ? row[i] : null, cols[i]),
+            for (var i = 0; i < cols.length; i++) cell(i < t.rows[ri].length ? t.rows[ri][i] : null, cols[i]),
           ],
         ),
     ],
@@ -160,10 +178,22 @@ String _fmtCell(Object? v, ReportColumn col) {
   if (v == null) return '';
   if (col.money) {
     final n = v is num ? v.round() : int.tryParse('$v') ?? 0;
-    return 'Rp${rupiah(n)}';
+    // Nilai negatif (mis. baris potongan di Rincian Omzet). Pakai '-' ASCII
+    // (bukan U+2212) agar tak jadi kotak "tofu" di font PDF bawaan.
+    return n < 0 ? '-Rp${rupiah(-n)}' : 'Rp${rupiah(n)}';
   }
   return '$v';
 }
+
+// Font PDF bawaan (Helvetica) hanya Latin-1 — dash/minus matematis/bullet/kutip
+// pintar/elipsis jadi kotak "tofu". Petakan ke ASCII sebelum digambar.
+String _pdfSafe(String s) => s
+    .replaceAll(RegExp(r'[‒–—―−]'), '-')
+    .replaceAll(RegExp(r'[‘’‛′]'), "'")
+    .replaceAll(RegExp(r'[“”″]'), '"')
+    .replaceAll('…', '...')
+    .replaceAll(RegExp(r'[•●]'), '-')
+    .replaceAll(' ', ' ');
 
 // ============================== XLSX ==============================
 // Penulis XLSX minimal (OOXML) di atas `archive` — menghindari paket `excel`
@@ -191,6 +221,7 @@ Future<void> exportSectionXlsx(BuildContext context, ReportExportDoc doc) async 
 }
 
 Uint8List _buildXlsx(ReportExportDoc doc) {
+  final exportedAt = _exportedAt();
   // Tabel non-kosong; bila semua kosong, tetap buat satu sheet ringkas.
   final tables = doc.tables.where((t) => !t.isEmpty).toList();
   if (tables.isEmpty) {
@@ -231,7 +262,7 @@ Uint8List _buildXlsx(ReportExportDoc doc) {
   add('xl/_rels/workbook.xml.rels', _workbookRels(tables.length));
   add('xl/styles.xml', _styles());
   for (var i = 0; i < tables.length; i++) {
-    add('xl/worksheets/sheet${i + 1}.xml', _sheet(tables[i]));
+    add('xl/worksheets/sheet${i + 1}.xml', _sheet(tables[i], doc, exportedAt));
   }
 
   final bytes = ZipEncoder().encode(archive);
@@ -330,16 +361,27 @@ String _styles() =>
     '</cellXfs>'
     '</styleSheet>';
 
-String _sheet(ReportTable t) {
+String _sheet(ReportTable t, ReportExportDoc doc, String exportedAt) {
   final cols = t.columns;
   final sb = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
     ..write('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
 
-  // Baris 1: header (style 1).
-  sb.write('<row r="1">');
+  // Baris 1-3: identitas laporan (bisnis + judul, periode, waktu ekspor); baris 4 kosong.
+  final info = [
+    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()} — '}Laporan ${doc.sectionLabel} · ${t.title}',
+    'Periode: ${doc.periodLabel}',
+    'Diekspor: $exportedAt',
+  ];
+  for (var i = 0; i < info.length; i++) {
+    sb.write('<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t xml:space="preserve">${_xml(info[i])}</t></is></c></row>');
+  }
+  const headerRow = 5;
+
+  // Header tabel (style 1).
+  sb.write('<row r="$headerRow">');
   for (var c = 0; c < cols.length; c++) {
-    final ref = '${_colLetter(c)}1';
+    final ref = '${_colLetter(c)}$headerRow';
     sb.write('<c r="$ref" s="1" t="inlineStr"><is><t xml:space="preserve">${_xml(cols[c].label)}</t></is></c>');
   }
   sb.write('</row>');
@@ -347,7 +389,7 @@ String _sheet(ReportTable t) {
   // Baris data.
   for (var r = 0; r < t.rows.length; r++) {
     final row = t.rows[r];
-    final rowNum = r + 2;
+    final rowNum = r + headerRow + 1;
     sb.write('<row r="$rowNum">');
     for (var c = 0; c < cols.length; c++) {
       final ref = '${_colLetter(c)}$rowNum';
@@ -368,4 +410,60 @@ String _cellXml(String ref, Object? value, ReportColumn col) {
     if (n != null) return '<c r="$ref"><v>$n</v></c>';
   }
   return '<c r="$ref" t="inlineStr"><is><t xml:space="preserve">${_xml('$value')}</t></is></c>';
+}
+
+// ============================== REKAP KAS ==============================
+
+/// Dokumen export Rekap Kas & Shift satu bulan — sama persis dgn web
+/// (cash-sessions/page.tsx cashSessionsDoc): satu baris per sesi.
+ReportExportDoc cashSessionsDoc({
+  required String businessName,
+  required DateTime month,
+  required List<CashSessionRow> rows,
+}) {
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  final now = DateTime.now();
+  var last = DateTime(month.year, month.month + 1, 0);
+  if (last.isAfter(now)) last = DateTime(now.year, now.month, now.day);
+  final period = last.day == 1
+      ? '1 ${mon[month.month - 1]} ${month.year}'
+      : '1–${last.day} ${mon[month.month - 1]} ${month.year}';
+  String d(DateTime? x) {
+    if (x == null) return '';
+    final l = x.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+  }
+
+  return ReportExportDoc(
+    businessName: businessName,
+    sectionLabel: 'Rekap Kas & Shift',
+    periodLabel: period,
+    tables: [
+      ReportTable(
+        title: 'Sesi Kas',
+        columns: const [
+          ReportColumn('Dibuka'), ReportColumn('Ditutup'), ReportColumn('Kasir'), ReportColumn('Status'),
+          ReportColumn('Transaksi', numeric: true),
+          ReportColumn('Modal awal', numeric: true, money: true),
+          ReportColumn('Penjualan tunai', numeric: true, money: true),
+          ReportColumn('Kas masuk', numeric: true, money: true),
+          ReportColumn('Kas keluar', numeric: true, money: true),
+          ReportColumn('Kas seharusnya', numeric: true, money: true),
+          ReportColumn('Kas dihitung', numeric: true, money: true),
+          ReportColumn('Selisih', numeric: true, money: true),
+        ],
+        rows: [
+          for (final r in rows)
+            [
+              d(r.openedAt), d(r.closedAt),
+              r.openedByName.isNotEmpty ? r.openedByName : r.closedByName,
+              r.isOpen ? 'Berjalan' : 'Ditutup',
+              r.txnCount, r.openingFloat, r.sales, r.cashIn, r.cashOut, r.amount,
+              r.counted, r.variance,
+            ],
+        ],
+      ),
+    ],
+  );
 }

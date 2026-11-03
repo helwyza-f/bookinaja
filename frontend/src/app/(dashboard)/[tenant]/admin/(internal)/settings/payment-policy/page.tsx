@@ -1,41 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { AxiosError } from "axios";
-import {
-  ChevronDown,
-  Clock3,
-  Edit3,
-  Save,
-  Settings2,
-  Wallet,
-  X,
-} from "lucide-react";
+import { ChevronDown, Circle, CircleDot, Info, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import api from "@/lib/api";
-import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
-import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
 
-// Halaman "Kebijakan Pembayaran": satu rumah untuk mengatur KAPAN & BERAPA
-// customer bayar. Mode-aware — section booking (DP) & section F&B (timing self-
-// order) muncul sesuai app_mode workspace.
-//   booking_only → hanya DP booking
-//   pos_only     → hanya timing self-order F&B
-//   booking_pos  → keduanya
+// Kebijakan pembayaran booking (DP) — mirror booking_dp_settings.dart mobile:
+// 3 kartu mode (penuh / DP dulu / bayar nanti) + persentase DP. Alur bayar
+// self-order F&B ada di "Terima pesanan" (sama dgn mobile), bukan di sini.
+// Tambahan web: pengecualian per resource (kartu lipat di bawah).
 
-type ResourceItem = {
-  id: string;
-  name: string;
-  operating_mode?: string;
-};
-
+type ResourceItem = { id: string; name: string };
 type DepositOverrideItem = {
   resource_id: string;
   resource_name?: string;
@@ -43,645 +23,229 @@ type DepositOverrideItem = {
   dp_enabled: boolean;
   dp_percentage: number;
 };
+type DepositSettings = { dp_enabled: boolean; dp_percentage: number; resource_configs: DepositOverrideItem[] };
+type PaymentMode = "full" | "partial" | "none";
 
-type DepositSettings = {
-  dp_enabled: boolean;
-  dp_percentage: number;
-  resource_configs: DepositOverrideItem[];
-};
-
-type PaymentMode = "partial" | "none" | "full";
-
-// Kosakata tunggal (selaras booking & F&B): "Bayar penuh di depan" / "DP dulu" /
-// "Bayar nanti". Nilai data tetap full/partial/none — hanya label yang seragam.
-const PAYMENT_MODES: { value: PaymentMode; label: string; desc: string }[] = [
-  { value: "full", label: "Bayar penuh di depan", desc: "Lunas 100% sebelum booking aktif" },
-  { value: "partial", label: "DP dulu", desc: "Bayar sebagian di depan, sisanya nanti" },
-  { value: "none", label: "Bayar nanti", desc: "Tanpa uang muka, bayar saat datang" },
+const MODES: { value: PaymentMode; title: string; desc: string }[] = [
+  { value: "full", title: "Bayar penuh di depan", desc: "Customer wajib bayar 100% sebelum booking aktif." },
+  { value: "partial", title: "DP dulu", desc: "Customer bayar sebagian di depan, sisanya dilunasi kemudian." },
+  { value: "none", title: "Bayar nanti", desc: "Tanpa uang muka. Booking langsung terkonfirmasi, bayar saat datang." },
 ];
 
-const sanitizePercentInput = (value: string) => value.replace(/[^\d]/g, "");
-
-// Turunkan mode dari knob lama dp_enabled/dp_percentage.
-const depositMode = (enabled: boolean, pct: number): PaymentMode => {
-  if (!enabled) return "none";
-  if (pct >= 100) return "full";
-  return "partial";
-};
-
-// Ringkasan pendek untuk chip/summary.
-const depositModeShort = (enabled: boolean, pct: number): string => {
-  const mode = depositMode(enabled, pct);
-  if (mode === "partial") return `DP ${pct}%`;
-  if (mode === "full") return "Penuh di depan";
-  return "Bayar nanti";
-};
-
-// Petakan mode ke knob dp_enabled/dp_percentage yang konsisten.
-const depositFieldsForMode = (
-  mode: PaymentMode,
-  currentPct: number,
-): { dp_enabled: boolean; dp_percentage: number } => {
-  if (mode === "none") return { dp_enabled: false, dp_percentage: currentPct };
-  if (mode === "full") return { dp_enabled: true, dp_percentage: 100 };
-  const pct = currentPct >= 100 || currentPct <= 0 ? 40 : currentPct;
-  return { dp_enabled: true, dp_percentage: pct };
-};
-
-type SelfOrderTiming = "pay_first" | "pay_later";
-
-// Timing self-order F&B memakai sumbu yang sama — subset tanpa opsi DP:
-// pay_first = "Bayar penuh di depan", pay_later = "Bayar nanti".
-const TIMING_OPTIONS: { value: SelfOrderTiming; label: string; desc: string }[] = [
-  {
-    value: "pay_first",
-    label: "Bayar penuh di depan",
-    desc: "Customer bayar saat memesan, sebelum pesanan disiapkan.",
-  },
-  {
-    value: "pay_later",
-    label: "Bayar nanti",
-    desc: "Customer pesan dulu, bayar di kasir atau saat selesai.",
-  },
-];
+const modeOf = (enabled: boolean, pct: number): PaymentMode => (!enabled ? "none" : pct >= 100 ? "full" : "partial");
+const fieldsFor = (mode: PaymentMode, pct: number) =>
+  mode === "none"
+    ? { dp_enabled: false, dp_percentage: pct }
+    : mode === "full"
+      ? { dp_enabled: true, dp_percentage: 100 }
+      : { dp_enabled: true, dp_percentage: pct > 0 && pct < 100 ? pct : 40 };
+const pctInput = (v: string) => Math.min(100, Number(v.replace(/[^\d]/g, "") || 0));
 
 export default function PaymentPolicySettingsPage() {
-  const { user, appMode } = useAdminSession();
-
-  const showBooking = appMode !== "pos_only";
-  const showFnb = appMode !== "booking_only";
-
   const [resources, setResources] = useState<ResourceItem[]>([]);
-  const [depositSettings, setDepositSettings] = useState<DepositSettings>({
-    dp_enabled: true,
-    dp_percentage: 40,
-    resource_configs: [],
-  });
+  const [s, setS] = useState<DepositSettings>({ dp_enabled: false, dp_percentage: 0, resource_configs: [] });
   const [loading, setLoading] = useState(true);
-  const [savingDeposit, setSavingDeposit] = useState(false);
-  const [showDepositOverrides, setShowDepositOverrides] = useState(false);
-  const [editingDeposit, setEditingDeposit] = useState(false);
-
-  const [timing, setTiming] = useState<SelfOrderTiming>("pay_first");
-  const [timingDraft, setTimingDraft] = useState<SelfOrderTiming>("pay_first");
-  const [savingTiming, setSavingTiming] = useState(false);
-
-  const planGate = useMemo(
-    () =>
-      analyzeTenantFeatureAccess(user || {}, {
-        anyFeatures: ["payment_method_management", "manual_payment_verification"],
-      }),
-    [user],
-  );
-  const featureLocked = planGate.state !== "available";
+  const [saving, setSaving] = useState(false);
+  const [showOverrides, setShowOverrides] = useState(false);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
+    void (async () => {
       try {
-        if (showBooking && !featureLocked) {
-          const resourceRes = await api.get("/admin/resources/list");
-          const resourceItems = Array.isArray(resourceRes.data?.items)
-            ? resourceRes.data.items
-            : Array.isArray(resourceRes.data)
-              ? resourceRes.data
-              : [];
-          setResources(resourceItems);
-
-          const depositRes = await api.get("/admin/deposit-settings");
-          setDepositSettings({
-            dp_enabled: Boolean(depositRes.data?.dp_enabled ?? true),
-            dp_percentage: Number(depositRes.data?.dp_percentage ?? 40),
-            resource_configs: Array.isArray(depositRes.data?.resource_configs)
-              ? depositRes.data.resource_configs
-              : [],
-          });
-        }
-
-        if (showFnb) {
-          const timingRes = await api.get("/admin/tenant/self-order-timing");
-          const value =
-            timingRes.data?.self_order_payment_timing === "pay_later"
-              ? "pay_later"
-              : "pay_first";
-          setTiming(value);
-          setTimingDraft(value);
-        }
+        const [resRes, depRes] = await Promise.all([
+          api.get("/admin/resources/list"),
+          api.get("/admin/deposit-settings"),
+        ]);
+        const items = Array.isArray(resRes.data?.items) ? resRes.data.items : Array.isArray(resRes.data) ? resRes.data : [];
+        setResources(items);
+        const configs = Array.isArray(depRes.data?.resource_configs) ? depRes.data.resource_configs : [];
+        setS({
+          dp_enabled: depRes.data?.dp_enabled === true,
+          dp_percentage: Number(depRes.data?.dp_percentage ?? 0),
+          resource_configs: configs,
+        });
+        setShowOverrides(configs.some((c: DepositOverrideItem) => c.override_dp));
       } catch {
         toast.error("Gagal memuat kebijakan pembayaran");
       } finally {
         setLoading(false);
       }
-    };
+    })();
+  }, []);
 
-    void load();
-  }, [featureLocked, showBooking, showFnb]);
-
-  // Resource kini selalu "timed" (mode direct_sale/hybrid sudah dihapus), jadi
-  // seluruh resource memenuhi syarat DP.
-  const timedResources = resources;
-
-  const getOverride = (resourceId: string) =>
-    depositSettings.resource_configs.find((item) => item.resource_id === resourceId);
-
-  const updateDepositOverride = (
-    resource: ResourceItem,
-    patch: Partial<DepositOverrideItem>,
-  ) => {
-    setDepositSettings((current) => {
-      const existing = current.resource_configs.find(
-        (item) => item.resource_id === resource.id,
-      );
-      const nextItem: DepositOverrideItem = {
-        resource_id: resource.id,
-        resource_name: resource.name,
-        override_dp: existing?.override_dp ?? false,
-        dp_enabled: existing?.dp_enabled ?? current.dp_enabled,
-        dp_percentage: existing?.dp_percentage ?? current.dp_percentage,
+  const mode = modeOf(s.dp_enabled, s.dp_percentage);
+  const override = (id: string) => s.resource_configs.find((c) => c.resource_id === id);
+  const patchOverride = (r: ResourceItem, patch: Partial<DepositOverrideItem>) =>
+    setS((cur) => {
+      const ex = cur.resource_configs.find((c) => c.resource_id === r.id);
+      const next: DepositOverrideItem = {
+        resource_id: r.id,
+        resource_name: r.name,
+        override_dp: ex?.override_dp ?? false,
+        dp_enabled: ex?.dp_enabled ?? cur.dp_enabled,
+        dp_percentage: ex?.dp_percentage ?? cur.dp_percentage,
         ...patch,
       };
-      const nextItems = current.resource_configs.filter(
-        (item) => item.resource_id !== resource.id,
-      );
-      if (nextItem.override_dp) nextItems.push(nextItem);
-      return { ...current, resource_configs: nextItems };
+      const rest = cur.resource_configs.filter((c) => c.resource_id !== r.id);
+      return { ...cur, resource_configs: next.override_dp ? [...rest, next] : rest };
     });
-  };
 
-  const saveDepositSettings = async () => {
-    if (depositSettings.dp_percentage < 0 || depositSettings.dp_percentage > 100) {
-      toast.error("Persentase DP default harus 0 - 100.");
-      return;
-    }
-    if (
-      depositSettings.resource_configs.some(
-        (item) => item.dp_percentage < 0 || item.dp_percentage > 100,
-      )
-    ) {
-      toast.error("Persentase DP resource harus 0 - 100.");
-      return;
-    }
-    setSavingDeposit(true);
+  const save = async () => {
+    setSaving(true);
     try {
-      const timedResourceIds = new Set(timedResources.map((resource) => resource.id));
-      const payload = {
-        payment_mode: depositMode(depositSettings.dp_enabled, depositSettings.dp_percentage),
-        dp_enabled: depositSettings.dp_enabled,
-        dp_percentage: Number(depositSettings.dp_percentage || 0),
-        resource_configs: depositSettings.resource_configs
-          .filter((item) => timedResourceIds.has(item.resource_id))
-          .map((item) => ({
-            resource_id: item.resource_id,
-            override_dp: item.override_dp,
-            payment_mode: depositMode(item.dp_enabled, item.dp_percentage),
-            dp_enabled: item.dp_enabled,
-            dp_percentage: Number(item.dp_percentage || 0),
+      const ids = new Set(resources.map((r) => r.id));
+      await api.put("/admin/deposit-settings", {
+        payment_mode: mode,
+        dp_enabled: s.dp_enabled,
+        dp_percentage: Number(s.dp_percentage || 0),
+        resource_configs: s.resource_configs
+          .filter((c) => ids.has(c.resource_id))
+          .map((c) => ({
+            resource_id: c.resource_id,
+            override_dp: c.override_dp,
+            payment_mode: modeOf(c.dp_enabled, c.dp_percentage),
+            dp_enabled: c.dp_enabled,
+            dp_percentage: Number(c.dp_percentage || 0),
           })),
-      };
-      const res = await api.put("/admin/deposit-settings", payload);
-      setDepositSettings({
-        dp_enabled: Boolean(res.data?.data?.dp_enabled ?? payload.dp_enabled),
-        dp_percentage: Number(res.data?.data?.dp_percentage ?? payload.dp_percentage),
-        resource_configs: Array.isArray(res.data?.data?.resource_configs)
-          ? res.data.data.resource_configs
-          : payload.resource_configs,
       });
-      setEditingDeposit(false);
-      setShowDepositOverrides(false);
-      toast.success("Kebijakan DP booking diperbarui");
+      toast.success("Kebijakan DP disimpan");
     } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Gagal menyimpan kebijakan DP");
+      toast.error((error as AxiosError<{ error?: string }>).response?.data?.error || "Gagal menyimpan");
     } finally {
-      setSavingDeposit(false);
+      setSaving(false);
     }
   };
 
-  const saveTiming = async () => {
-    setSavingTiming(true);
-    try {
-      await api.put("/admin/tenant/self-order-timing", { timing: timingDraft });
-      setTiming(timingDraft);
-      toast.success("Kebijakan bayar self-order diperbarui");
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Gagal menyimpan kebijakan bayar");
-    } finally {
-      setSavingTiming(false);
-    }
-  };
-
-  const currentMode = depositMode(depositSettings.dp_enabled, depositSettings.dp_percentage);
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-xl space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-[88px] animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4 pb-12">
-      <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-            Payments
-          </p>
-          <h1 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">
-            Kebijakan Pembayaran
-          </h1>
-          <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Atur <span className="font-medium">kapan</span> dan{" "}
-            <span className="font-medium">berapa</span> customer harus membayar.
-            Metode/channel pembayaran diatur terpisah di menu Metode Bayar.
+    <div className="mx-auto max-w-xl space-y-3">
+      <h1 className="text-lg font-bold text-slate-950 dark:text-white">Kebijakan pembayaran</h1>
+      <p className="text-xs text-slate-500">Kapan &amp; berapa customer bayar saat booking.</p>
+
+      {MODES.map((m) => {
+        const on = mode === m.value;
+        return (
+          <button
+            key={m.value}
+            type="button"
+            onClick={() => setS((cur) => ({ ...cur, ...fieldsFor(m.value, cur.dp_percentage) }))}
+            className={cn(
+              "flex w-full items-start gap-2.5 rounded-2xl border p-3.5 text-left transition",
+              on ? "border-blue-500/60 bg-blue-500/[0.06]" : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
+            )}
+          >
+            {on ? <CircleDot className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" /> : <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />}
+            <span>
+              <span className="block text-sm font-extrabold text-slate-950 dark:text-white">{m.title}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{m.desc}</span>
+            </span>
+          </button>
+        );
+      })}
+
+      {mode === "partial" ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Persentase DP</div>
+          <div className="mt-2.5 flex items-center gap-3">
+            <Input
+              inputMode="numeric"
+              placeholder="0-100"
+              value={s.dp_percentage ? String(s.dp_percentage) : ""}
+              onChange={(e) => setS((cur) => ({ ...cur, dp_percentage: pctInput(e.target.value) }))}
+            />
+            <span className="text-lg font-bold text-slate-900 dark:text-white">%</span>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            Customer bayar {s.dp_percentage}% dari harga booking sebagai DP, sisanya dilunasi kemudian.
           </p>
         </div>
-      </Card>
-
-      {/* ── Section BOOKING (DP) ─────────────────────────────── */}
-      {showBooking ? (
-        <>
-          <PlanFeatureCallout
-            input={user || {}}
-            title="Kebijakan DP booking"
-            description="Atur berapa yang customer bayar di depan saat booking resource timed."
-            requirement={{
-              anyFeatures: ["payment_method_management", "manual_payment_verification"],
-            }}
-          />
-          {!featureLocked ? (
-            <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-              <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-slate-900/5 p-2 dark:bg-white/10">
-                      <Wallet className="h-4 w-4 text-slate-600 dark:text-slate-200" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-                        Booking
-                      </p>
-                      <h2 className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                        DP booking
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        Hanya berlaku untuk resource timed.
-                      </p>
-                    </div>
-                  </div>
-                  {!editingDeposit ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setEditingDeposit(true)}
-                      className="h-9 rounded-lg px-3 text-xs"
-                    >
-                      <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                      Edit
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="space-y-4 p-4 sm:p-5">
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                  {!editingDeposit ? (
-                    <div className="space-y-3">
-                      <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-white/[0.04]">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                          <div>
-                            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
-                              Default booking
-                            </div>
-                            <div className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                              {depositModeShort(
-                                depositSettings.dp_enabled,
-                                depositSettings.dp_percentage,
-                              )}
-                            </div>
-                          </div>
-                          <div className="text-sm text-slate-500 dark:text-slate-400 sm:text-right">
-                            {currentMode === "none"
-                              ? "Customer tidak diminta bayar di depan"
-                              : currentMode === "full"
-                                ? "Customer bayar penuh sebelum booking aktif"
-                                : "Customer bayar DP di depan, sisanya nanti"}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-sm leading-6 text-slate-500 dark:text-slate-400">
-                        Resource direct sale tidak ikut aturan ini. Kalau sebagian
-                        resource timed butuh aturan berbeda, pakai override per resource.
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div>
-                        <Label className="mb-2 block">Kebijakan bayar default</Label>
-                        <div className="grid gap-2 sm:grid-cols-3">
-                          {PAYMENT_MODES.map((mode) => {
-                            const active = currentMode === mode.value;
-                            return (
-                              <button
-                                key={mode.value}
-                                type="button"
-                                onClick={() =>
-                                  setDepositSettings((current) => ({
-                                    ...current,
-                                    ...depositFieldsForMode(mode.value, current.dp_percentage),
-                                  }))
-                                }
-                                className={cn(
-                                  "rounded-xl border px-4 py-3 text-left transition-colors",
-                                  active
-                                    ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
-                                    : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04]",
-                                )}
-                              >
-                                <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                                  {mode.label}
-                                </div>
-                                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                  {mode.desc}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {currentMode === "partial" ? (
-                        <div className="grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
-                          <div>
-                            <Label>Persentase DP</Label>
-                            <Input
-                              inputMode="numeric"
-                              pattern="[0-9]*"
-                              value={String(depositSettings.dp_percentage)}
-                              onChange={(event) =>
-                                setDepositSettings((current) => ({
-                                  ...current,
-                                  dp_percentage: Number(
-                                    sanitizePercentInput(event.target.value) || 0,
-                                  ),
-                                }))
-                              }
-                            />
-                          </div>
-                          <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-                            {`Customer bayar DP ${depositSettings.dp_percentage}% saat booking resource timed, sisanya dilunasi kemudian (kecuali ada override).`}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-                          {currentMode === "full"
-                            ? "Customer wajib bayar penuh 100% di depan sebelum booking aktif (kecuali ada override)."
-                            : "Tanpa uang muka. Booking resource timed langsung terkonfirmasi dan sisa dibayar saat datang (kecuali ada override)."}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDepositOverrides((current) => !current)}
-                  disabled={!editingDeposit}
-                  className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-70 dark:border-white/10 dark:bg-white/[0.03]"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-slate-900/5 p-2 dark:bg-white/10">
-                      <Settings2 className="h-4 w-4 text-slate-600 dark:text-slate-200" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-950 dark:text-white">
-                        Override per resource
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {editingDeposit
-                          ? "Buka hanya kalau ada resource timed yang butuh aturan berbeda."
-                          : "Masuk edit mode dulu untuk atur aturan khusus per resource."}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={cn(
-                      "h-4 w-4 text-slate-500 transition-transform",
-                      showDepositOverrides && "rotate-180",
-                    )}
-                  />
-                </button>
-
-                {editingDeposit && showDepositOverrides ? (
-                  timedResources.length > 0 ? (
-                    <div className="space-y-3">
-                      {timedResources.map((resource) => {
-                        const override = getOverride(resource.id);
-                        const overrideMode = override
-                          ? depositMode(override.dp_enabled, override.dp_percentage)
-                          : "none";
-                        return (
-                          <div
-                            key={resource.id}
-                            className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.03]"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                                  {resource.name}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                  {override?.override_dp
-                                    ? (PAYMENT_MODES.find((m) => m.value === overrideMode)?.label ||
-                                        "") +
-                                      (overrideMode === "partial"
-                                        ? ` ${override.dp_percentage}%`
-                                        : "")
-                                    : "Ikut default tenant"}
-                                </p>
-                              </div>
-                              <Switch
-                                checked={Boolean(override?.override_dp)}
-                                onCheckedChange={(checked) =>
-                                  updateDepositOverride(resource, {
-                                    override_dp: checked,
-                                    dp_enabled: checked
-                                      ? (override?.dp_enabled ?? depositSettings.dp_enabled)
-                                      : depositSettings.dp_enabled,
-                                    dp_percentage: checked
-                                      ? (override?.dp_percentage ?? depositSettings.dp_percentage)
-                                      : depositSettings.dp_percentage,
-                                  })
-                                }
-                              />
-                            </div>
-
-                            {override?.override_dp ? (
-                              <div className="mt-3 space-y-3">
-                                <div className="grid gap-2 sm:grid-cols-3">
-                                  {PAYMENT_MODES.map((mode) => {
-                                    const active = overrideMode === mode.value;
-                                    return (
-                                      <button
-                                        key={mode.value}
-                                        type="button"
-                                        onClick={() =>
-                                          updateDepositOverride(
-                                            resource,
-                                            depositFieldsForMode(mode.value, override.dp_percentage),
-                                          )
-                                        }
-                                        className={cn(
-                                          "rounded-xl border px-3 py-2.5 text-left transition-colors",
-                                          active
-                                            ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
-                                            : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04]",
-                                        )}
-                                      >
-                                        <div className="text-xs font-semibold text-slate-950 dark:text-white">
-                                          {mode.label}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                                {overrideMode === "partial" ? (
-                                  <div className="max-w-[200px]">
-                                    <Label>Persentase DP</Label>
-                                    <Input
-                                      inputMode="numeric"
-                                      pattern="[0-9]*"
-                                      value={String(override.dp_percentage)}
-                                      onChange={(event) =>
-                                        updateDepositOverride(resource, {
-                                          dp_percentage: Number(
-                                            sanitizePercentInput(event.target.value) || 0,
-                                          ),
-                                        })
-                                      }
-                                    />
-                                  </div>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="rounded-[1.25rem] border border-dashed border-slate-200 bg-slate-50/60 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
-                      Belum ada resource timed. Kebijakan DP tidak dipakai untuk direct sale.
-                    </div>
-                  )
-                ) : null}
-
-                {editingDeposit ? (
-                  <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingDeposit(false);
-                        setShowDepositOverrides(false);
-                      }}
-                      disabled={savingDeposit}
-                      className="h-10 flex-1 rounded-xl"
-                    >
-                      <X className="mr-1.5 h-3.5 w-3.5" />
-                      Batal
-                    </Button>
-                    <Button
-                      onClick={() => void saveDepositSettings()}
-                      disabled={savingDeposit}
-                      className="h-10 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-                    >
-                      <Save className="mr-1.5 h-3.5 w-3.5" />
-                      {savingDeposit ? "Menyimpan..." : "Simpan"}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </Card>
-          ) : null}
-        </>
       ) : null}
 
-      {/* ── Section F&B (timing self-order) ──────────────────── */}
-      {showFnb ? (
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-slate-900/5 p-2 dark:bg-white/10">
-                <Clock3 className="h-4 w-4 text-slate-600 dark:text-slate-200" />
-              </div>
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-                  F&amp;B · Self-order
-                </p>
-                <h2 className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                  Bayar self-order (di meja / QR)
-                </h2>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Kapan customer diarahkan membayar saat pesan sendiri.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4 p-4 sm:p-5">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {TIMING_OPTIONS.map((option) => {
-                const active = timingDraft === option.value;
+      {/* Tambahan web: pengecualian per resource */}
+      {resources.length > 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]">
+          <button
+            type="button"
+            onClick={() => setShowOverrides((v) => !v)}
+            className="flex w-full items-center gap-3 p-4 text-left"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-slate-950 dark:text-white">Atur per resource</span>
+              <span className="block text-xs text-slate-500">
+                {s.resource_configs.filter((c) => c.override_dp).length
+                  ? `${s.resource_configs.filter((c) => c.override_dp).length} resource punya aturan sendiri`
+                  : "Semua resource ikut kebijakan di atas"}
+              </span>
+            </span>
+            <ChevronDown className={cn("h-4 w-4 text-slate-400 transition", showOverrides && "rotate-180")} />
+          </button>
+          {showOverrides ? (
+            <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-white/5 dark:border-white/5">
+              {resources.map((r) => {
+                const o = override(r.id);
+                const on = Boolean(o?.override_dp);
+                const rm = o ? modeOf(o.dp_enabled, o.dp_percentage) : mode;
                 return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setTimingDraft(option.value)}
-                    className={cn(
-                      "rounded-xl border px-4 py-3 text-left transition-colors",
-                      active
-                        ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
-                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04]",
-                    )}
-                  >
-                    <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                      {option.label}
+                  <div key={r.id} className="space-y-2.5 p-4">
+                    <div className="flex items-center gap-3">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{r.name}</span>
+                      <span className="text-xs text-slate-500">Aturan sendiri</span>
+                      <Switch checked={on} onCheckedChange={(v) => patchOverride(r, { override_dp: v })} />
                     </div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {option.desc}
-                    </div>
-                  </button>
+                    {on && o ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {MODES.map((m) => (
+                          <button
+                            key={m.value}
+                            type="button"
+                            onClick={() => patchOverride(r, fieldsFor(m.value, o.dp_percentage))}
+                            className={cn(
+                              "rounded-full border px-3 py-1 text-xs font-semibold",
+                              rm === m.value ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                            )}
+                          >
+                            {m.title}
+                          </button>
+                        ))}
+                        {rm === "partial" ? (
+                          <span className="flex items-center gap-1.5">
+                            <Input
+                              inputMode="numeric"
+                              className="h-8 w-16"
+                              value={o.dp_percentage ? String(o.dp_percentage) : ""}
+                              onChange={(e) => patchOverride(r, { dp_percentage: pctInput(e.target.value) })}
+                            />
+                            <span className="text-sm font-bold">%</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
-
-            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-              Timing hanya mengatur kapan customer diarahkan membayar di aplikasi —
-              terpisah dari status penyiapan pesanan (dapur/kasir).
-            </p>
-
-            {timingDraft !== timing ? (
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setTimingDraft(timing)}
-                  disabled={savingTiming}
-                  className="h-10 rounded-xl sm:px-6"
-                >
-                  <X className="mr-1.5 h-3.5 w-3.5" />
-                  Batal
-                </Button>
-                <Button
-                  onClick={() => void saveTiming()}
-                  disabled={savingTiming}
-                  className="h-10 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)] sm:px-6"
-                >
-                  <Save className="mr-1.5 h-3.5 w-3.5" />
-                  {savingTiming ? "Menyimpan..." : "Simpan"}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        </Card>
+          ) : null}
+        </div>
       ) : null}
 
-      {loading ? (
-        <p className="px-1 text-xs text-slate-400">Memuat kebijakan pembayaran…</p>
-      ) : null}
+      <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+        Kebijakan ini berlaku untuk semua resource, kecuali yang punya aturan sendiri di &ldquo;Atur per resource&rdquo;.
+      </div>
+
+      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-[var(--background,#fff)] via-[var(--background,#fff)] to-transparent px-4 pb-4 pt-6">
+        <Button onClick={() => void save()} disabled={saving} className="h-12 w-full rounded-xl text-[15px] font-bold">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
+        </Button>
+      </div>
     </div>
   );
 }

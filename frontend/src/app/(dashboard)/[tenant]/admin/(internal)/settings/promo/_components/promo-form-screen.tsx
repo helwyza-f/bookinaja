@@ -1,32 +1,44 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import {
   ArrowLeft,
-  CalendarIcon,
+  CalendarCheck,
   CalendarClock,
+  CalendarIcon,
   CheckCircle2,
-  Clock3,
+  ChevronRight,
+  Dices,
+  LayoutGrid,
   Loader2,
-  Percent,
-  Save,
+  PauseCircle,
+  SlidersHorizontal,
+  Ticket,
   TicketPercent,
+  Trash2,
+  TrendingDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type PromoItem = {
   id: string;
@@ -199,18 +211,21 @@ export function PromoFormScreen({
   promoId?: string;
 }) {
   const router = useRouter();
+  const { appMode } = useAdminSession();
+  // pos_only: tak ada booking/resource → sembunyikan opsi khusus booking.
+  const bookingEnabled = appMode !== "pos_only";
+  const [deleting, setDeleting] = useState(false);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [redemptions, setRedemptions] = useState<PromoRedemption[]>([]);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const requests = [api.get("/admin/resources/summary")];
+        const requests = [bookingEnabled ? api.get("/admin/resources/summary") : Promise.resolve({ data: { items: [] } })];
         if (promoId) {
           requests.push(api.get(`/admin/settings/promos/${promoId}`));
           requests.push(api.get(`/admin/settings/promos/${promoId}/redemptions`));
@@ -225,17 +240,6 @@ export function PromoFormScreen({
           const redemptionRes = responses[2] as { data?: { items?: PromoRedemption[] } };
           setForm(toForm(detailRes.data));
           setRedemptions(redemptionRes.data?.items || []);
-          setShowAdvanced(
-            Boolean(
-              detailRes.data.valid_weekdays?.length ||
-                detailRes.data.time_start ||
-                detailRes.data.time_end ||
-                detailRes.data.resource_ids?.length ||
-                detailRes.data.min_booking_amount ||
-                detailRes.data.usage_limit_total ||
-                detailRes.data.usage_limit_per_customer,
-            ),
-          );
         }
       } catch {
         toast.error("Gagal memuat form promo");
@@ -248,21 +252,29 @@ export function PromoFormScreen({
     void load();
   }, [promoId, router]);
 
-  const advancedSummary = useMemo(() => {
-    const chips: string[] = [];
-    chips.push(form.valid_weekdays.length ? `${form.valid_weekdays.length} hari` : "Semua hari");
-    chips.push(form.time_start && form.time_end ? `${form.time_start} - ${form.time_end}` : "Sepanjang hari");
-    chips.push(form.resource_ids.length ? `${form.resource_ids.length} resource` : "Semua resource");
-    if (form.min_booking_amount) chips.push(`Min ${formatIDR(Number(form.min_booking_amount))}`);
-    if (form.usage_limit_total) chips.push(`Kuota total ${form.usage_limit_total}`);
-    if (form.usage_limit_per_customer) chips.push(`Per customer ${form.usage_limit_per_customer}`);
-    return chips;
-  }, [form]);
 
   const requiredReady =
     form.code.trim() !== "" &&
     form.name.trim() !== "" &&
     form.discount_value.trim() !== "";
+
+  // Hanya promo yang belum pernah dipakai boleh dihapus (salah input); yang
+  // sudah dipakai cukup dinonaktifkan agar histori tetap utuh.
+  const removePromo = async () => {
+    if (!promoId) return;
+    if (!window.confirm(`Hapus promo ${form.code.toUpperCase()}? Belum pernah dipakai, jadi aman.`)) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/admin/settings/promos/${promoId}`);
+      toast.success("Promo dihapus");
+      router.push("/admin/settings/promo");
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menghapus promo");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const submit = async () => {
     if (!requiredReady) {
@@ -310,440 +322,495 @@ export function PromoFormScreen({
     }
   };
 
+  // Editor aturan (dialog) — mirror bottom sheet mobile: ubah draf langsung
+  // pada form, "Batal" mengembalikan snapshot saat dibuka.
+  const [editing, setEditing] = useState<null | "max" | "period" | "daytime" | "resource" | "quota">(null);
+  const [snapshot, setSnapshot] = useState<PromoForm | null>(null);
+  const openEditor = (k: NonNullable<typeof editing>) => {
+    setSnapshot(form);
+    setEditing(k);
+  };
+  const cancelEditor = () => {
+    if (snapshot) setForm(snapshot);
+    setEditing(null);
+  };
+  const set = <K extends keyof PromoForm>(k: K, v: PromoForm[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const generateCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    set("code", Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""));
+  };
+
+  const valueNum = Number(form.discount_value || 0);
+  const discountLabel =
+    valueNum > 0 ? (form.discount_type === "percentage" ? `${valueNum}%` : formatIDR(valueNum)) : "—";
+  const fmtDate = (v: string) => (v ? format(new Date(`${v}T00:00:00`), "d MMM yyyy", { locale: idLocale }) : "…");
+  const periodSummary =
+    !form.starts_at && !form.ends_at ? "Tanpa batas" : `${fmtDate(form.starts_at)} – ${fmtDate(form.ends_at)}`;
+  const dayTimeSummary = [
+    form.valid_weekdays.length
+      ? [...form.valid_weekdays].sort().map((d) => DAY_OPTIONS[d - 1]?.label).join(", ")
+      : "Setiap hari",
+    form.time_start && form.time_end ? `${form.time_start}–${form.time_end}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const quotaSummary =
+    [
+      form.min_booking_amount ? `Min ${formatIDR(Number(form.min_booking_amount))}` : "",
+      form.usage_limit_total ? `Kuota ${form.usage_limit_total}` : "",
+      form.usage_limit_per_customer ? `${form.usage_limit_per_customer}/customer` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Tanpa batas";
+
   if (loading) {
     return (
-      <div className="space-y-4 p-4 sm:p-6">
-        <Card className="rounded-xl p-8">Memuat form promo...</Card>
+      <div className="mx-auto max-w-xl space-y-4 p-4 sm:p-6">
+        <div className="h-32 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 p-4 pb-20 sm:space-y-6 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <Button variant="ghost" onClick={() => router.push("/admin/settings/promo")} className="rounded-lg px-0">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Kembali
+    <div className="mx-auto max-w-xl space-y-4 p-4 pb-0 sm:p-6 sm:pb-0">
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/admin/settings/promo")} aria-label="Kembali">
+          <ArrowLeft className="h-5 w-5" />
         </Button>
-        <Badge variant="outline">{promoId ? "Edit promo" : "Promo baru"}</Badge>
+        <h1 className="text-lg font-bold text-slate-950 dark:text-white">{promoId ? "Edit Promo" : "Promo Baru"}</h1>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="rounded-xl border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0b0b]">
-          <div className="border-b border-slate-100 p-5 dark:border-white/5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.24em] text-sky-700 dark:bg-sky-500/10 dark:text-sky-200">
-              <TicketPercent className="h-3.5 w-3.5" />
-              Promo
-            </div>
-            <h1 className="mt-3 text-2xl font-[950] tracking-tight text-slate-950 dark:text-white">
-              {promoId ? "Edit Voucher" : "Voucher Baru"}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Isi dasar dulu, lalu tambah aturan kalau memang perlu.
-            </p>
+      {/* Preview voucher (tiket) — mirror _voucherPreview mobile */}
+      <div className="flex overflow-hidden rounded-[18px] bg-gradient-to-br from-[#2F6BFF] to-[#5B8BFF] text-white shadow-[0_8px_18px_rgba(47,107,255,0.25)]">
+        <div className="min-w-0 flex-1 p-[18px]">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/70">
+            <TicketPercent className="h-3.5 w-3.5" />
+            <span className="truncate">{form.name.trim() || "Nama promo"}</span>
           </div>
-
-          <div className="space-y-5 p-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Kode promo" required hint="Contoh: WEEKDAY10">
-                <Input
-                  value={form.code}
-                  onChange={(e) => setForm((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
-                  placeholder="WEEKDAY10"
-                />
-              </Field>
-            <Field label="Status" optional hint="Boleh langsung aktif atau simpan dulu sebagai nonaktif.">
-                <div className="flex h-10 items-center justify-between rounded-lg border border-slate-200 px-3 dark:border-white/10">
-                  <span className="text-sm text-slate-600 dark:text-slate-300">
-                    {form.is_active ? "Aktif" : "Nonaktif"}
-                  </span>
-                  <Switch
-                    checked={form.is_active}
-                    onCheckedChange={(checked) => setForm((prev) => ({ ...prev, is_active: checked }))}
-                  />
-                </div>
-              </Field>
-            </div>
-
-            <Field label="Nama promo" required hint="Nama internal agar kamu mudah mengenalinya.">
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="Promo weekday siang"
-              />
-            </Field>
-
-            <Field label="Deskripsi" optional hint="Catatan singkat buat tim, tidak wajib.">
-              <Textarea
-                value={form.description}
-                onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                placeholder="Dipakai untuk jam sepi Senin - Jumat."
-                className="min-h-[88px]"
-              />
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Perilaku diskon" optional hint="Locked aman untuk booking awal. Floating ikut naik saat total booking bertambah.">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: "locked", label: "Locked" },
-                    { key: "floating", label: "Floating" },
-                  ].map((option) => (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, discount_behavior: option.key as PromoForm["discount_behavior"] }))}
-                      className={cn(
-                        "rounded-lg border px-3 py-2.5 text-sm font-semibold transition-all",
-                        form.discount_behavior === option.key
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "border-slate-200 dark:border-white/10",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field label="Tipe diskon" required hint="Pilih potongan persen atau nominal rupiah.">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: "percentage", label: "Persen", icon: Percent },
-                    { key: "fixed", label: "Nominal", icon: TicketPercent },
-                  ].map((option) => (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, discount_type: option.key as PromoForm["discount_type"] }))}
-                      className={cn(
-                        "flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-all",
-                        form.discount_type === option.key
-                          ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-200"
-                          : "border-slate-200 dark:border-white/10",
-                      )}
-                    >
-                      <option.icon className="h-4 w-4" />
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field
-                label={form.discount_type === "percentage" ? "Nilai diskon (%)" : "Nilai diskon (Rp)"}
-                required
-                hint={form.discount_type === "percentage" ? "Contoh: 10 berarti diskon 10%." : "Contoh: 20000 berarti potongan Rp20.000."}
-              >
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  value={
-                    form.discount_type === "percentage"
-                      ? formatNumberInput(form.discount_value)
-                      : formatRupiahInput(form.discount_value)
-                  }
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, discount_value: onlyDigits(e.target.value) }))
-                  }
-                  placeholder={form.discount_type === "percentage" ? "10" : "Rp 20.000"}
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Maksimal diskon (Rp)" optional hint="Pakai kalau diskon persen tidak boleh terlalu besar.">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  value={formatRupiahInput(form.max_discount_amount)}
-                  onChange={(e) => setForm((prev) => ({ ...prev, max_discount_amount: onlyDigits(e.target.value) }))}
-                  placeholder="Rp 20.000"
-                />
-              </Field>
-              <Field label="Minimum booking (Rp)" optional hint="Promo baru berlaku kalau total booking minimal nilai ini.">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  value={formatRupiahInput(form.min_booking_amount)}
-                  onChange={(e) => setForm((prev) => ({ ...prev, min_booking_amount: onlyDigits(e.target.value) }))}
-                  placeholder="Rp 100.000"
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Tanggal mulai" optional hint="Kalau kosong, promo langsung aktif.">
-                <DatePickerField
-                  value={form.starts_at}
-                  placeholder="Pilih tanggal mulai"
-                  onChange={(value) => setForm((prev) => ({ ...prev, starts_at: value }))}
-                />
-              </Field>
-              <Field label="Tanggal akhir" optional hint="Kalau kosong, promo tidak punya batas akhir.">
-                <DatePickerField
-                  value={form.ends_at}
-                  placeholder="Pilih tanggal akhir"
-                  onChange={(value) => setForm((prev) => ({ ...prev, ends_at: value }))}
-                />
-              </Field>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAdvanced((current) => !current)}
-              className="flex w-full items-center justify-between rounded-lg border border-dashed border-slate-200 px-4 py-3 text-left dark:border-white/10"
-            >
-              <div>
-                <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                  Aturan tambahan
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Hari, jam, resource, dan kuota.
-                </div>
-              </div>
-              <Badge variant="outline">{showAdvanced ? "Terbuka" : "Opsional"}</Badge>
-            </button>
-
-            {!showAdvanced ? (
-              <div className="flex flex-wrap gap-2">
-                {advancedSummary.map((chip) => (
-                  <span
-                    key={chip}
-                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"
-                  >
-                    {chip}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {showAdvanced ? (
-              <div className="space-y-5 rounded-lg border border-slate-200/80 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Batas penggunaan total" optional hint="Misalnya 100 berarti promo hanya bisa dipakai 100 kali.">
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatNumberInput(form.usage_limit_total)}
-                      onChange={(e) => setForm((prev) => ({ ...prev, usage_limit_total: onlyDigits(e.target.value) }))}
-                      placeholder="Contoh: 100"
-                    />
-                  </Field>
-                  <Field label="Batas per customer" optional hint="Misalnya 1 berarti satu customer hanya boleh pakai sekali.">
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatNumberInput(form.usage_limit_per_customer)}
-                      onChange={(e) => setForm((prev) => ({ ...prev, usage_limit_per_customer: onlyDigits(e.target.value) }))}
-                      placeholder="Contoh: 1"
-                    />
-                  </Field>
-                </div>
-
-                <Field label="Hari berlaku" optional hint="Kalau tidak dipilih, promo berlaku setiap hari.">
-                    <div className="flex flex-wrap gap-2">
-                      {DAY_OPTIONS.map((day) => {
-                        const active = form.valid_weekdays.includes(day.value);
-                        return (
-                        <button
-                          key={day.value}
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              valid_weekdays: active
-                                ? prev.valid_weekdays.filter((item) => item !== day.value)
-                                : [...prev.valid_weekdays, day.value].sort(),
-                            }))
-                          }
-                          className={cn(
-                            "rounded-md border px-3 py-2 text-xs font-bold transition-all",
-                            active
-                              ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-200"
-                              : "border-slate-200 dark:border-white/10",
-                          )}
-                        >
-                          {day.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Field>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Jam mulai" optional hint="Isi bersama jam selesai kalau promo hanya berlaku di jam tertentu.">
-                    <div className="relative">
-                      <Clock3 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input
-                        type="time"
-                        step="1"
-                        value={form.time_start}
-                        onChange={(e) => setForm((prev) => ({ ...prev, time_start: e.target.value }))}
-                        className="pl-10"
-                      />
-                    </div>
-                  </Field>
-                  <Field label="Jam selesai" optional hint="Kalau salah satu diisi, isi dua-duanya.">
-                    <div className="relative">
-                      <CalendarClock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input
-                        type="time"
-                        step="1"
-                        value={form.time_end}
-                        onChange={(e) => setForm((prev) => ({ ...prev, time_end: e.target.value }))}
-                        className="pl-10"
-                      />
-                    </div>
-                  </Field>
-                </div>
-
-                <Field label="Resource berlaku" optional hint="Kalau tidak dipilih, promo berlaku di semua resource.">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {resources.map((resource) => {
-                      const active = form.resource_ids.includes(resource.id);
-                      return (
-                        <button
-                          key={resource.id}
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              resource_ids: active
-                                ? prev.resource_ids.filter((item) => item !== resource.id)
-                                : [...prev.resource_ids, resource.id],
-                            }))
-                          }
-                          className={cn(
-                            "rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-all",
-                            active
-                              ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                              : "border-slate-200 dark:border-white/10",
-                          )}
-                        >
-                          {resource.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Field>
-              </div>
-            ) : null}
-
-            <div className="flex flex-col-reverse gap-3 sm:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push("/admin/settings/promo")}
-                className="rounded-lg"
-              >
-                Batal
-              </Button>
-              <Button
-                onClick={() => void submit()}
-                disabled={saving}
-                className="sm:flex-1 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Simpan Promo
-              </Button>
-            </div>
+          <div className="mt-2.5 text-[26px] font-black leading-tight">Diskon {discountLabel}</div>
+          <div className="mt-1 text-xs text-white/70">
+            {!form.starts_at && !form.ends_at ? "Berlaku tanpa batas waktu" : `Berlaku ${periodSummary}`}
           </div>
-        </Card>
-
-        <div className="space-y-4 xl:sticky xl:top-6 xl:self-start">
-          <Card className="rounded-xl border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0b0b]">
-            <div className="border-b border-slate-100 p-5 dark:border-white/5">
-              <div className="text-[11px] font-black uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
-                Checklist
-              </div>
-            </div>
-            <div className="space-y-3 p-5">
-              <ChecklistItem ready={form.code.trim() !== ""} label="Kode promo terisi" />
-              <ChecklistItem ready={form.name.trim() !== ""} label="Nama promo terisi" />
-              <ChecklistItem ready={form.discount_value.trim() !== ""} label="Nilai diskon terisi" />
-              <ChecklistItem ready className="opacity-80" label="Field lain aman dikosongkan kalau belum perlu" />
-            </div>
-          </Card>
-
-          <Card className="rounded-xl border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0b0b]">
-            <div className="border-b border-slate-100 p-5 dark:border-white/5">
-              <div className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                Usage
-              </div>
-              <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                Pemakaian Promo
-              </div>
-            </div>
-            <div className="space-y-3 p-5">
-              {!promoId ? (
-                <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Simpan promo dulu. Setelah dipakai customer, histori akan muncul di sini.
-                </div>
-              ) : redemptions.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Belum ada booking yang memakai promo ini.
-                </div>
-              ) : (
-                redemptions.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                          {item.customer_name}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {item.resource_name} / {new Date(item.redeemed_at).toLocaleString("id-ID")}
-                        </div>
-                      </div>
-                      <Badge className="bg-emerald-600 text-white">
-                        -{formatIDR(item.discount_amount)}
-                      </Badge>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                        Total {formatIDR(item.final_amount)}
-                      </span>
-                      <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                        {item.booking_status || "booking"}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
+        </div>
+        <div className="my-2 border-r border-dashed border-white/40" />
+        <div className="flex items-center px-3.5">
+          <span className="text-sm font-black tracking-[0.2em] [writing-mode:vertical-rl] rotate-180">
+            {form.code.trim().toUpperCase() || "KODEKAMU"}
+          </span>
         </div>
       </div>
+
+      {/* Kartu diskon */}
+      <FormCard>
+        <div className="flex rounded-xl bg-slate-100 p-[3px] dark:bg-white/5">
+          {(["percentage", "fixed"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, discount_type: t, max_discount_amount: t === "fixed" ? "" : f.max_discount_amount }))}
+              className={cn(
+                "flex-1 rounded-[10px] py-2 text-sm font-bold transition",
+                form.discount_type === t ? "bg-white text-slate-950 shadow-sm dark:bg-white/15 dark:text-white" : "text-slate-400",
+              )}
+            >
+              {t === "percentage" ? "Persen (%)" : "Nominal (Rp)"}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3.5 flex items-center gap-3">
+          <span className="text-[22px] font-extrabold text-slate-400">{form.discount_type === "percentage" ? "%" : "Rp"}</span>
+          <input
+            inputMode="numeric"
+            value={form.discount_type === "fixed" ? formatNumberInput(form.discount_value) : form.discount_value}
+            onChange={(e) => set("discount_value", onlyDigits(e.target.value))}
+            placeholder="0"
+            className="min-w-0 flex-1 bg-transparent text-[30px] font-black text-slate-950 outline-none placeholder:text-slate-200 dark:text-white dark:placeholder:text-white/10"
+          />
+        </div>
+        {form.discount_type === "percentage" ? (
+          <>
+            <Divider />
+            <RuleRow
+              icon={TrendingDown}
+              label="Maksimal potongan"
+              value={form.max_discount_amount ? formatIDR(Number(form.max_discount_amount)) : "Tanpa batas"}
+              onClick={() => openEditor("max")}
+            />
+          </>
+        ) : null}
+        {bookingEnabled ? (
+          <>
+            <Divider />
+            <button
+              type="button"
+              onClick={() => set("discount_behavior", form.discount_behavior === "floating" ? "locked" : "floating")}
+              className="flex w-full items-center gap-3 text-left"
+            >
+              <SlidersHorizontal className="h-[18px] w-[18px] text-slate-400" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-950 dark:text-white">Perilaku diskon</span>
+                <span className="block text-xs text-slate-500">
+                  {form.discount_behavior === "floating"
+                    ? "Floating — ikut naik bila total bertambah"
+                    : "Locked — dihitung di booking awal"}
+                </span>
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                {form.discount_behavior === "floating" ? "Floating" : "Locked"}
+              </span>
+            </button>
+          </>
+        ) : null}
+      </FormCard>
+
+      {/* Kartu identitas */}
+      <FormCard>
+        <div className="flex items-end gap-2">
+          <PlainField label="Kode promo" className="flex-1">
+            <input
+              value={form.code}
+              onChange={(e) => set("code", e.target.value.toUpperCase())}
+              placeholder="WEEKDAY10"
+              className="w-full bg-transparent text-[15px] font-semibold uppercase text-slate-950 outline-none placeholder:text-slate-300 dark:text-white"
+            />
+          </PlainField>
+          <button
+            type="button"
+            onClick={generateCode}
+            title="Buat kode acak"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-300"
+          >
+            <Dices className="h-5 w-5" />
+          </button>
+        </div>
+        <Divider />
+        <PlainField label="Nama promo">
+          <input
+            value={form.name}
+            onChange={(e) => set("name", e.target.value)}
+            placeholder="Promo weekday siang"
+            className="w-full bg-transparent text-[15px] font-semibold text-slate-950 outline-none placeholder:text-slate-300 dark:text-white"
+          />
+        </PlainField>
+        <Divider />
+        <PlainField label="Deskripsi (opsional)">
+          <textarea
+            rows={2}
+            value={form.description}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="Catatan singkat untuk tim"
+            className="w-full resize-none bg-transparent text-[15px] text-slate-950 outline-none placeholder:text-slate-300 dark:text-white"
+          />
+        </PlainField>
+      </FormCard>
+
+      {/* Kartu aktif */}
+      <FormCard className="flex items-center gap-3">
+        <span
+          className={cn(
+            "flex h-10 w-10 items-center justify-center rounded-xl",
+            form.is_active ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10" : "bg-slate-100 text-slate-400 dark:bg-white/5",
+          )}
+        >
+          {form.is_active ? <CheckCircle2 className="h-5 w-5" /> : <PauseCircle className="h-5 w-5" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-slate-950 dark:text-white">{form.is_active ? "Promo aktif" : "Nonaktif"}</span>
+          <span className="block text-xs text-slate-500">
+            {form.is_active ? "Bisa langsung dipakai customer" : "Disimpan tapi belum bisa dipakai"}
+          </span>
+        </span>
+        <Switch checked={form.is_active} onCheckedChange={(v) => set("is_active", v)} />
+      </FormCard>
+
+      {/* Aturan */}
+      <div className="px-1 pt-1">
+        <div className="text-sm font-bold text-slate-950 dark:text-white">Aturan</div>
+        <div className="text-xs text-slate-500">Semua opsional — ketuk untuk atur</div>
+      </div>
+      <FormCard className="space-y-0 px-2 py-1">
+        <RuleRow icon={CalendarClock} label="Periode berlaku" value={periodSummary} onClick={() => openEditor("period")} padded />
+        <Divider tight />
+        <RuleRow icon={CalendarCheck} label="Hari & jam" value={dayTimeSummary} onClick={() => openEditor("daytime")} padded />
+        {bookingEnabled ? (
+          <>
+            <Divider tight />
+            <RuleRow
+              icon={LayoutGrid}
+              label="Resource berlaku"
+              value={form.resource_ids.length ? `${form.resource_ids.length} resource dipilih` : "Semua resource"}
+              onClick={resources.length ? () => openEditor("resource") : undefined}
+              padded
+            />
+          </>
+        ) : null}
+        <Divider tight />
+        <RuleRow icon={Ticket} label="Batas & kuota" value={quotaSummary} onClick={() => openEditor("quota")} padded />
+      </FormCard>
+
+      {promoId ? (
+        <>
+          <FormCard>
+            <div className="mb-2.5 text-sm font-extrabold text-slate-950 dark:text-white">Pemakaian promo</div>
+            {redemptions.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {bookingEnabled ? "Belum ada booking yang memakai promo ini." : "Belum ada transaksi yang memakai promo ini."}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {redemptions.map((r) => (
+                  <div key={r.id} className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-slate-950 dark:text-white">{r.customer_name}</div>
+                      <div className="text-xs text-slate-500">
+                        {bookingEnabled
+                          ? `${r.resource_name} · ${r.booking_status}`
+                          : r.resource_name === "-"
+                            ? "Transaksi kasir"
+                            : r.resource_name}
+                      </div>
+                    </div>
+                    <span className="text-sm font-bold text-emerald-600">-{formatIDR(r.discount_amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </FormCard>
+          {redemptions.length > 0 ? (
+            <p className="px-1 text-xs text-slate-500">
+              Promo ini sudah pernah dipakai, jadi tidak bisa dihapus — nonaktifkan saja.
+            </p>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => void removePromo()}
+              disabled={deleting || saving}
+              className="h-12 w-full gap-2 rounded-xl border-red-500 font-bold text-red-600 hover:bg-red-50 hover:text-red-600"
+            >
+              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Hapus promo
+            </Button>
+          )}
+        </>
+      ) : null}
+
+      {/* Tombol simpan menempel bawah — mirror bottomNavigationBar mobile */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 p-4 backdrop-blur dark:border-white/10 dark:bg-[#0b0b0b]/95 sm:-mx-6">
+        <div>
+          <Button
+            onClick={() => void submit()}
+            disabled={saving}
+            className={cn("h-12 w-full rounded-xl text-[15px] font-bold", !requiredReady && "bg-slate-400 hover:bg-slate-400")}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : promoId ? "Simpan perubahan" : "Buat promo"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Editor aturan */}
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && cancelEditor()}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editing === "max"
+                ? "Maksimal potongan"
+                : editing === "period"
+                  ? "Periode berlaku"
+                  : editing === "daytime"
+                    ? "Hari & jam berlaku"
+                    : editing === "resource"
+                      ? "Resource berlaku"
+                      : "Batas & kuota"}
+            </DialogTitle>
+          </DialogHeader>
+
+          {editing === "max" ? (
+            <div className="space-y-2">
+              <Input
+                inputMode="numeric"
+                autoFocus
+                value={formatRupiahInput(form.max_discount_amount)}
+                onChange={(e) => set("max_discount_amount", onlyDigits(e.target.value))}
+                placeholder="Rp 0"
+              />
+              <p className="text-xs text-slate-500">Batasi nominal diskon persen. Kosongkan bila tanpa batas.</p>
+            </div>
+          ) : null}
+
+          {editing === "period" ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-3">
+                <span className="w-[72px] text-sm font-semibold text-slate-500">Mulai</span>
+                <div className="flex-1">
+                  <DatePickerField value={form.starts_at} placeholder="Pilih tanggal" onChange={(v) => set("starts_at", v)} />
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="w-[72px] text-sm font-semibold text-slate-500">Berakhir</span>
+                <div className="flex-1">
+                  <DatePickerField value={form.ends_at} placeholder="Pilih tanggal" onChange={(v) => set("ends_at", v)} />
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">Kosongkan salah satu untuk tanpa batas di sisi itu.</p>
+            </div>
+          ) : null}
+
+          {editing === "daytime" ? (
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-500">Hari</div>
+              <div className="flex flex-wrap gap-2">
+                {DAY_OPTIONS.map((d) => {
+                  const on = form.valid_weekdays.includes(d.value);
+                  return (
+                    <button
+                      key={d.value}
+                      type="button"
+                      onClick={() =>
+                        set("valid_weekdays", on ? form.valid_weekdays.filter((x) => x !== d.value) : [...form.valid_weekdays, d.value])
+                      }
+                      className={cn(
+                        "rounded-full border px-3.5 py-1.5 text-sm font-semibold",
+                        on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                      )}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-slate-500">
+                {form.valid_weekdays.length ? `${form.valid_weekdays.length} hari dipilih` : "Kosong = berlaku setiap hari."}
+              </p>
+              <div className="pt-2 text-xs font-bold text-slate-500">Jam</div>
+              <div className="flex gap-2.5">
+                <div className="flex-1">
+                  <TimePickerField value={form.time_start} onChange={(v) => set("time_start", v)} placeholder="Mulai" />
+                </div>
+                <div className="flex-1">
+                  <TimePickerField value={form.time_end} onChange={(v) => set("time_end", v)} placeholder="Selesai" />
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">Isi dua-duanya bila promo hanya di jam tertentu.</p>
+            </div>
+          ) : null}
+
+          {editing === "resource" ? (
+            <div className="max-h-[50vh] space-y-1 overflow-y-auto">
+              {resources.map((r) => {
+                const on = form.resource_ids.includes(r.id);
+                return (
+                  <label key={r.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() =>
+                        set("resource_ids", on ? form.resource_ids.filter((x) => x !== r.id) : [...form.resource_ids, r.id])
+                      }
+                      className="h-4 w-4 accent-blue-600"
+                    />
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">{r.name}</span>
+                  </label>
+                );
+              })}
+              <p className="px-2 pt-1 text-xs text-slate-500">Kosong = berlaku di semua resource.</p>
+            </div>
+          ) : null}
+
+          {editing === "quota" ? (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-slate-500">{bookingEnabled ? "Minimal transaksi" : "Minimal belanja"}</Label>
+                <Input
+                  inputMode="numeric"
+                  value={formatRupiahInput(form.min_booking_amount)}
+                  onChange={(e) => set("min_booking_amount", onlyDigits(e.target.value))}
+                  placeholder="Tanpa minimal"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-slate-500">Kuota total</Label>
+                <Input
+                  inputMode="numeric"
+                  value={formatNumberInput(form.usage_limit_total)}
+                  onChange={(e) => set("usage_limit_total", onlyDigits(e.target.value))}
+                  placeholder="Tanpa batas"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-slate-500">Batas per customer</Label>
+                <Input
+                  inputMode="numeric"
+                  value={formatNumberInput(form.usage_limit_per_customer)}
+                  onChange={(e) => set("usage_limit_per_customer", onlyDigits(e.target.value))}
+                  placeholder="Tanpa batas"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={cancelEditor}>
+              Batal
+            </Button>
+            <Button onClick={() => setEditing(null)}>Simpan</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function Field({
+function FormCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]", className)}>
+      {children}
+    </div>
+  );
+}
+
+function Divider({ tight }: { tight?: boolean }) {
+  return <div className={cn("h-px bg-slate-100 dark:bg-white/5", tight ? "mx-2" : "my-[11px]")} />;
+}
+
+function PlainField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("space-y-1", className)}>
+      <div className="text-xs font-semibold text-slate-500">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function RuleRow({
+  icon: Icon,
   label,
-  children,
-  hint,
-  required,
-  optional,
+  value,
+  onClick,
+  padded,
 }: {
+  icon: React.ComponentType<{ className?: string }>;
   label: string;
-  children: React.ReactNode;
-  hint?: string;
-  required?: boolean;
-  optional?: boolean;
+  value: string;
+  onClick?: () => void;
+  padded?: boolean;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-        {label}
-        {required ? " *" : optional ? " (Optional)" : ""}
-      </Label>
-      {children}
-      {hint ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
-      ) : null}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-xl text-left disabled:opacity-50",
+        padded && "px-2 py-3 hover:bg-slate-50 dark:hover:bg-white/[0.03]",
+      )}
+    >
+      <Icon className="h-[18px] w-[18px] shrink-0 text-slate-400" />
+      <span className="flex-1 text-sm font-bold text-slate-950 dark:text-white">{label}</span>
+      <span className="max-w-[55%] truncate text-right text-sm text-slate-500">{value}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+    </button>
   );
 }
 
@@ -776,10 +843,13 @@ function DatePickerField({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-auto overflow-hidden rounded-lg border-none p-0 shadow-lg"
+          className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-2 shadow-xl"
           align="start"
         >
           <Calendar
+            className="w-full [--cell-size:2.4rem]"
+            locale={idLocale}
+            weekStartsOn={1}
             mode="single"
             selected={selectedDate}
             onSelect={(date) => onChange(fromPickerDate(date))}
@@ -797,23 +867,6 @@ function DatePickerField({
           Reset
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-function ChecklistItem({
-  ready,
-  label,
-  className,
-}: {
-  ready: boolean;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 dark:border-white/10", className)}>
-      <CheckCircle2 className={cn("h-4 w-4", ready ? "text-emerald-500" : "text-slate-300 dark:text-slate-600")} />
-      <span className="text-sm text-slate-700 dark:text-slate-200">{label}</span>
     </div>
   );
 }

@@ -214,10 +214,10 @@ class PlanCards extends StatelessWidget {
   }
 }
 
-/// Baris "Scale — konsultasi" (paket enterprise, tak dijual langsung).
-class ScaleConsultRow extends StatelessWidget {
+/// Baris "Lifetime Deal — konsultasi" (setara Pro, sekali bayar; dijual manual).
+class LifetimeConsultRow extends StatelessWidget {
   final VoidCallback onTap;
-  const ScaleConsultRow({super.key, required this.onTap});
+  const LifetimeConsultRow({super.key, required this.onTap});
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -227,8 +227,8 @@ class ScaleConsultRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Scale', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
-              Text('Membership & loyalty', style: BKText.smallN),
+              Text('Lifetime Deal', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+              Text('Semua fitur Pro, sekali bayar', style: BKText.smallN),
             ]),
           ),
           Text('Konsultasi', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),

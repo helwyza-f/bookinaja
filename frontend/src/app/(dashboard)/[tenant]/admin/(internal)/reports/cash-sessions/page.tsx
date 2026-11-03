@@ -4,9 +4,12 @@
 // Mirror `rekap_kas_screen.dart` mobile. GET /admin/cash/sessions?month=YYYY-MM.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
+import { ReportExportButtons } from "../report-export-buttons";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -116,20 +119,10 @@ export default function CashSessionsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <Link
-        href="/admin/reports"
-        className="-ml-1 inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Laporan
-      </Link>
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-white">Rekap Kas &amp; Shift</h1>
-        <p className="mt-1 text-xs leading-5 text-white/70">
-          Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
-        </p>
-      </div>
-
+      <ReportHeader
+        title="Rekap Kas & Shift"
+        actions={<ReportExportButtons disabled={rows.length === 0} buildDoc={() => cashSessionsDoc(month, rows)} />}
+      />
       {/* Bar bulan */}
       <div className="flex items-center gap-2">
         <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
@@ -151,6 +144,13 @@ export default function CashSessionsPage() {
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
+
+      <ReportHero
+        caption="Sesi tutup buku"
+        value={`${closedCount} sesi`}
+        sub={`Selisih terakumulasi ${varianceSum < 0 ? "−" : ""}${formatIDR(Math.abs(varianceSum))} · ${MONTHS[month.getMonth() + 1]} ${month.getFullYear()}`}
+        loading={loading}
+      />
 
       {loading ? (
         <div className="flex justify-center py-16">
@@ -241,4 +241,35 @@ export default function CashSessionsPage() {
       )}
     </div>
   );
+}
+
+// Dokumen export Rekap Kas — sama persis dgn mobile (cashSessionsDoc di
+// report_section_export.dart): satu baris per sesi pada bulan terpilih.
+function cashSessionsDoc(month: Date, rows: SessionRow[]): ReportDoc {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const now = new Date();
+  let last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  if (last > now) last = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const money = { numeric: true, money: true };
+  return {
+    sectionLabel: "Rekap Kas & Shift",
+    periodLabel: reportPeriodLabel(iso(month), iso(last)),
+    tables: [
+      {
+        title: "Sesi Kas",
+        columns: [
+          { label: "Dibuka" }, { label: "Ditutup" }, { label: "Kasir" }, { label: "Status" },
+          { label: "Transaksi", numeric: true },
+          { label: "Modal awal", ...money }, { label: "Penjualan tunai", ...money },
+          { label: "Kas masuk", ...money }, { label: "Kas keluar", ...money },
+          { label: "Kas seharusnya", ...money }, { label: "Kas dihitung", ...money }, { label: "Selisih", ...money },
+        ],
+        rows: rows.map((r) => [
+          reportDateCell(r.opened_at), reportDateCell(r.closed_at), kasirOf(r), isOpen(r) ? "Berjalan" : "Ditutup",
+          r.txn_count, r.opening_float, r.sales, r.cash_in, r.cash_out, amountOf(r),
+          r.counted_amount ?? null, r.variance ?? null,
+        ]),
+      },
+    ],
+  };
 }

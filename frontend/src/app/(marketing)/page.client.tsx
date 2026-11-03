@@ -1895,10 +1895,10 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
       popular: true,
     },
     scale: {
-      desc: "Untuk growth, repeat order, membership, loyalty, dan kontrol bisnis lebih dalam.",
-      cta: "Masuk Waitlist",
-      note: "Segera Hadir",
-      href: bookinajaWaLink("Halo Bookinaja, saya mau masuk waitlist paket Scale."),
+      desc: "Semua fitur Pro dengan sekali bayar — tanpa biaya bulanan, tanpa perpanjangan.",
+      cta: "Konsultasi via WhatsApp",
+      note: "Kuota Terbatas",
+      href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal."),
       comingSoon: true,
     },
   };
@@ -1986,7 +1986,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
                 )}
                 {plan.comingSoon && (
                   <div className="absolute right-6 top-6 rounded-full bg-slate-950 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-white dark:bg-white dark:text-slate-950">
-                    Segera Hadir
+                    Lifetime
                   </div>
                 )}
                 <div
@@ -2011,7 +2011,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
                 <div className="mt-6">
                   <span className={`font-black tracking-tight ${plan.comingSoon ? "text-3xl" : "text-4xl"}`}>
                     {plan.comingSoon
-                      ? "Segera hadir"
+                      ? "Sekali bayar"
                       : price === 0
                         ? "Gratis"
                         : `Rp${price.toLocaleString("id-ID")}`}

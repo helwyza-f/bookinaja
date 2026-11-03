@@ -27,6 +27,7 @@ import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../utils/money_input.dart';
 import '../widgets/adaptive_page.dart';
+import '../ui/time_picker_sheet.dart';
 
 class BookingDetailScreen extends StatelessWidget with FullWidthPage {
   final Booking booking;
@@ -231,19 +232,20 @@ class _DetailView extends StatelessWidget {
   Widget? _receiptBar(BuildContext context, BookingDetailController c, AuthController auth) {
     final d = c.detail;
     if (d == null || !auth.can(Perm.receiptsSend)) return null;
-    final canSend = d.canSendReceipt;
-    // Cetak = sekunder outline aksen (rapi, tegas); Kirim WhatsApp = primer
-    // solid hijau (aksi kirim ke customer menonjol). Ganti gaya soft-tint lama
-    // yang tampak pudar.
+    // Paritas detail order kasir: [Cetak nota (outline)] [Kirim WA (hijau)],
+    // dua tombol berbagi lebar rata. Kirim WA = pilih kontak sendiri di share
+    // sheet (teks/gambar), sama dgn kasir.
+    ButtonStyle shape(ButtonStyle s) => s.copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm))),
+        );
     final printBtn = OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
+      style: shape(OutlinedButton.styleFrom(
         foregroundColor: BK.accent,
         backgroundColor: BK.card,
         side: const BorderSide(color: BK.accent, width: 1.3),
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-      ),
+      )),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
       label: Text('Cetak nota',
@@ -251,55 +253,32 @@ class _DetailView extends StatelessWidget {
           style: BKText.titleSm.copyWith(color: BK.accent)),
     );
     final waBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(
+      style: shape(FilledButton.styleFrom(
         backgroundColor: BK.live,
         foregroundColor: Colors.white,
         elevation: 0,
-        minimumSize: const Size.fromHeight(48),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-      ),
-      onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
+      )),
+      onPressed: c.acting ? null : () => shareBookingReceiptWa(context, d),
       icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
-      label: Text('WhatsApp',
+      label: Text('Kirim WA',
           maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
           style: BKText.titleSm.copyWith(color: Colors.white)),
-    );
-    // Bagikan nota ke kontak APA SAJA (pilih sendiri di share sheet; teks/gambar)
-    // — beda dari "Kirim WhatsApp" yg auto ke nomor customer terdaftar via server.
-    final shareBtn = OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: BK.accent,
-        backgroundColor: BK.card,
-        side: const BorderSide(color: BK.line, width: 1.3),
-        minimumSize: const Size(48, 48),
-        padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-      ),
-      onPressed: c.acting ? null : () => shareBookingReceiptWa(context, d),
-      child: const Icon(Icons.ios_share_rounded, size: 20),
     );
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        // Center dgn heightFactor:1 agar ConstrainedBox dibatasi lebar layar
-        // TAPI bar menyusut ke tinggi kontennya. Tanpa heightFactor, di slot
-        // bottomNavigationBar Center memuai vertikal mengisi layar → tombol
-        // tampak mengambang di tengah & body terdesak 0 (kosong). Lebar: di HP
-        // baris mengisi penuh, di tablet di-cap 560 & ditengahkan.
+        // Center dgn heightFactor:1 agar bar menyusut ke tinggi kontennya (tanpa
+        // itu Center memuai vertikal di slot bottomNavigationBar → body kosong).
+        // Lebar: HP penuh, tablet di-cap & ditengahkan.
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Row(children: [
-              shareBtn,
-              const SizedBox(width: 10),
               Expanded(child: printBtn),
-              if (canSend) ...[
-                const SizedBox(width: 10),
-                Expanded(child: waBtn),
-              ],
+              const SizedBox(width: 10),
+              Expanded(child: waBtn),
             ]),
           ),
         ),
@@ -517,12 +496,28 @@ class _DetailView extends StatelessWidget {
           _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
             final lines = _aggregate([...d.options, ...d.orders]);
+            Widget row(String label, String value, {TextStyle? style, Color? color}) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    Expanded(child: Text(label, style: style ?? BKText.bodyMdN)),
+                    Text(value, style: (style ?? BKText.bodyMd).copyWith(color: color)),
+                  ]),
+                );
+            // Potongan (promo/reward/poin) — tanpa ini total tampak tak cocok
+            // dengan jumlah rincian.
+            final hasDiscount = d.discountAmount > 0;
+            final discLabel = d.promoCode.isNotEmpty
+                ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
+                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return BKCard(child: Column(children: [
               for (final o in lines)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-                  Expanded(child: Text('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', style: BKText.bodyMdN)),
-                  Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
-                ])),
+                row('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', 'Rp${rupiah(o.subtotal)}'),
+              if (hasDiscount) ...[
+                const Divider(height: 14, color: BK.line),
+                row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),
+                row(discLabel, '− Rp${rupiah(d.discountAmount)}', color: BK.live),
+                row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
+              ],
             ]));
           }),
         ],
@@ -649,7 +644,7 @@ class _DetailView extends StatelessWidget {
     );
     if (date == null || !context.mounted) return;
 
-    final time = await showTimePicker(
+    final time = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(currentStart),
     );

@@ -38,7 +38,8 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 
-const PLANS = ["free", "trial", "starter", "pro", "scale"] as const;
+// "lifetime" = Pro tanpa tanggal berakhir (dijual manual via konsultasi).
+const PLANS = ["free", "trial", "starter", "pro", "lifetime"] as const;
 
 export default function TenantDetailPage({
   params,
@@ -80,6 +81,13 @@ export default function TenantDetailPage({
   );
   const chartRows = useMemo(() => [...activityRows].reverse(), [activityRows]);
 
+  // Lifetime tak punya kolom sendiri: Pro aktif tanpa tanggal berakhir.
+  function planValue(x?: { plan?: string; subscription_status?: string; subscription_current_period_end?: string }) {
+    if (!x?.plan) return "";
+    if (x.subscription_status === "active" && !x.subscription_current_period_end) return "lifetime";
+    return x.plan;
+  }
+
   async function changePlan(plan: string) {
     setSaving(true);
     try {
@@ -119,7 +127,7 @@ export default function TenantDetailPage({
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Paket</span>
           <Select
-            value={t?.plan || undefined}
+            value={planValue(t) || undefined}
             onValueChange={changePlan}
             disabled={saving}
           >

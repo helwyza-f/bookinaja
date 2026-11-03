@@ -11,6 +11,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/feature_gate_wall.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Aturan harga fleksibel (Pro): happy hour / peak berbasis waktu. 403 → wall.
 class PricingRulesScreen extends StatefulWidget {
@@ -355,7 +356,7 @@ class _RuleFormState extends State<_RuleForm> {
 
   Future<void> _pickTime(bool start) async {
     final init = start ? _startMinute : _endMinute;
-    final res = await showTimePicker(
+    final res = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: (init ~/ 60) % 24, minute: init % 60),
     );

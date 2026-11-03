@@ -230,6 +230,9 @@ class BookingDetail {
   final bool loyaltyPointsRedeemed;
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
+  final int discountAmount; // potongan promo/reward/poin (positif = nilai diskon)
+  final String promoCode; // kode promo terpakai (kosong = tanpa promo)
+  final String promoName; // nama promo dari snapshot (kosong → pakai kode)
   final int unitPrice; // harga per unit paket utama (untuk hitung perpanjangan)
   final int unitDurationMin; // menit per unit
   final bool depositOverrideActive;
@@ -283,6 +286,9 @@ class BookingDetail {
     this.loyaltyPointsRedeemed = false,
     this.ruleDiscount = 0,
     this.ruleNames = '',
+    this.discountAmount = 0,
+    this.promoCode = '',
+    this.promoName = '',
     this.unitPrice = 0,
     this.unitDurationMin = 60,
     required this.depositOverrideActive,
@@ -433,6 +439,9 @@ class BookingDetail {
       loyaltyPointsRedeemed: j['loyalty_points_redeemed_at'] != null &&
           '${j['loyalty_points_redeemed_at']}'.isNotEmpty,
       ruleDiscount: money(j['pricing_rule_discount']),
+      discountAmount: money(j['discount_amount']),
+      promoCode: '${j['promo_code'] ?? ''}'.trim(),
+      promoName: (j['promo_snapshot'] is Map) ? '${(j['promo_snapshot'] as Map)['name'] ?? ''}'.trim() : '',
       ruleNames: (j['pricing_rule_snapshot'] is List)
           ? (j['pricing_rule_snapshot'] as List)
               .whereType<Map>()

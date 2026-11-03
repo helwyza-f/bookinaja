@@ -675,13 +675,19 @@ class _HeroShell extends StatefulWidget {
   final Color shadow;
   final String label;
   final String? value; // null = loading
-  final Widget? badge;
+  // badge menerima status sembunyi agar angka sensitif di badge (mis. "10 struk")
+  // ikut di-mask saat omzet disembunyikan.
+  final Widget? Function(bool hidden)? badge;
   final Widget? sub;
   final List<(String, String?)> stats;
   // Bila true & value tersedia: tampilkan ikon mata untuk sembunyikan/tampilkan
   // nilai hero (omzet). Pilihan disimpan di prefs (shared key home_omzet_hidden)
   // agar konsisten antar mode & antar sesi.
   final bool maskable;
+  // Bila true: saat disembunyikan, nilai stat panel ikut di-mask (hero kasir —
+  // Transaksi/Diterima/Piutang bersifat finansial). Hero booking (stat operasional)
+  // biarkan false agar hitungan booking tetap terlihat.
+  final bool maskStats;
   const _HeroShell({
     required this.gradient,
     required this.shadow,
@@ -691,6 +697,7 @@ class _HeroShell extends StatefulWidget {
     this.badge,
     this.sub,
     this.maskable = false,
+    this.maskStats = false,
   });
 
   @override
@@ -724,7 +731,12 @@ class _HeroShellState extends State<_HeroShell> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    final shown = (w.maskable && _hidden && w.value != null) ? _mask(w.value!) : w.value;
+    final masking = w.maskable && _hidden;
+    final shown = (masking && w.value != null) ? _mask(w.value!) : w.value;
+    // Mask nilai stat finansial (hero kasir) saat disembunyikan; label tetap.
+    final stats = (masking && w.maskStats)
+        ? [for (final s in w.stats) (s.$1, s.$2 == null ? null : _mask(s.$2!))]
+        : w.stats;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -738,19 +750,22 @@ class _HeroShellState extends State<_HeroShell> {
         // bawah → tak perlu scaledown yang bikin angka jelek.
         Row(children: [
           Text(w.label, style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1)),
-          if (w.maskable && w.value != null) ...[
-            const SizedBox(width: 8),
+          if (w.maskable && w.value != null)
+            // Area tap diperbesar (ikon 16 + padding) agar mudah dipencet; padding
+            // kiri menggantikan jarak ke label, kanan/atas/bawah menegativkan margin.
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
-              child: Icon(
-                _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                size: 16, color: Colors.white70,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+                child: Icon(
+                  _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  size: 16, color: Colors.white70,
+                ),
               ),
             ),
-          ],
           const Spacer(),
-          if (w.badge != null) w.badge!,
+          if (w.badge != null) w.badge!(_hidden) ?? const SizedBox.shrink(),
         ]),
         const SizedBox(height: 8),
         if (shown == null)
@@ -763,7 +778,7 @@ class _HeroShellState extends State<_HeroShell> {
               style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -.5)),
         if (w.sub != null) ...[const SizedBox(height: 7), w.sub!],
         const SizedBox(height: 16),
-        _HeroStatPanel(w.stats),
+        _HeroStatPanel(stats),
       ]),
     );
   }
@@ -787,9 +802,10 @@ class _Hero extends StatelessWidget {
       // omzetDisplay = booking + POS standalone (kasir/self-order) di mode
       // booking_pos; di booking murni posOmzet=0 → sama dengan omzet booking.
       value: loading ? null : 'Rp${rupiah(dash.omzetDisplay)}',
+      // Badge operasional (perlu aksi) tak sensitif → tak di-mask saat sembunyi.
       badge: loading
           ? null
-          : (needs > 0
+          : (_) => (needs > 0
               ? _HeroBadge('$needs perlu aksi', dot: BK.pend)
               : const _HeroBadge('Semua beres', dot: BK.live, icon: Icons.check_rounded)),
       // Triad temporal yang koheren (hari ini → sekarang → berikutnya). "Perlu
@@ -1471,8 +1487,13 @@ class _KasirHero extends StatelessWidget {
       shadow: BK.shadowHero,
       label: 'OMZET HARI INI',
       maskable: true,
+      maskStats: true,
       value: ready ? 'Rp${rupiah(b.omzet)}' : null,
-      badge: ready ? _HeroBadge('${b.transaksi} struk', dot: BK.live, icon: Icons.receipt_long_rounded) : null,
+      // "N struk" sembunyikan jumlahnya jadi "•• struk" saat omzet disembunyikan.
+      badge: ready
+          ? (hidden) => _HeroBadge(hidden ? '•• struk' : '${b.transaksi} struk',
+              dot: BK.live, icon: Icons.receipt_long_rounded)
+          : null,
       sub: sub,
       stats: [
         ('Transaksi', ready ? '${b.transaksi}' : null),

@@ -7,7 +7,7 @@ enum SubKind { trial, active, inactive, unknown }
 
 /// Nada visual kartu langganan — menaik seiring fase grace agar tekanan terasa
 /// tanpa memindah UI ke tab lain. soft=amber, friksi=orange, lock=merah.
-enum SubTone { active, trial, soft, friction, locked, unknown }
+enum SubTone { active, lifetime, trial, soft, friction, locked, unknown }
 
 class SubView {
   final SubKind kind;
@@ -17,6 +17,9 @@ class SubView {
   final String meaning; // satu baris: apa artinya
   final String? countdown; // baris terpisah: sisa waktu (null = tak ditampilkan)
   final String cta; // aksi utama
+  // Lifetime Deal: aktif TANPA tanggal berakhir (diset platform admin) —
+  // fitur Pro selamanya; layar langganan menyembunyikan pilihan paket.
+  final bool lifetime;
 
   const SubView({
     required this.kind,
@@ -26,6 +29,7 @@ class SubView {
     required this.meaning,
     required this.cta,
     this.countdown,
+    this.lifetime = false,
   });
 
   bool get isInactive => kind == SubKind.inactive;
@@ -96,6 +100,18 @@ class SubView {
         cta: 'Pilih paket',
       );
     }
+    if (s == 'active' && periodEnd == null) {
+      return const SubView(
+        kind: SubKind.active,
+        tone: SubTone.lifetime,
+        pill: 'Lifetime',
+        headline: 'Lifetime Deal · Pro',
+        meaning: 'Semua fitur Pro aktif selamanya — tanpa perpanjangan.',
+        countdown: 'Tanpa batas waktu',
+        cta: 'Lihat langganan',
+        lifetime: true,
+      );
+    }
     if (s == 'active') {
       return SubView(
         kind: SubKind.active,
@@ -120,7 +136,7 @@ class SubView {
   static String _planLabel(String plan) => switch (plan.toLowerCase()) {
         'starter' => 'Starter',
         'pro' => 'Pro',
-        'scale' => 'Scale',
+        'scale' => 'Lifetime',
         _ => 'Aktif',
       };
 

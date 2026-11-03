@@ -49,7 +49,8 @@ List<String> posReceiptBody(ReceiptSettings s, PosResult r, {String cashierName 
     if (showBreakdown) ...[
       amountRow('Subtotal', r.itemsSubtotal),
       if (hasRule) signedRow(_clip(r.ruleNames.trim(), width - 14), r.ruleDiscount),
-      if (hasPromo) signedRow('Diskon', -r.promoDiscount),
+      if (hasPromo)
+        signedRow(_clip(r.discountLabel.trim().isEmpty ? 'Diskon' : r.discountLabel.trim(), width - 14), -r.promoDiscount),
     ],
     amountRow('Total', r.total),
     if (r.cashReceived != null) amountRow('Tunai', r.cashReceived!),
@@ -70,6 +71,7 @@ String posReceiptText(ReceiptSettings s, PosResult r,
 
 Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName = ''}) {
   return ThermalPrinter.instance.printReceipt(
+    tenantName: s.showTenantName ? s.tenantName : '',
     title: s.showTitle ? s.title : '',
     subtitle: s.showSubtitle ? s.subtitle : '',
     address: s.showAddress ? s.address : '',
@@ -79,6 +81,7 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName
     paperSize: s.paperSize,
     headerAlign: s.headerAlign,
     footerAlign: s.footerAlign,
+    wordmark: s.showWordmark ? ReceiptSettings.wordmark : '',
   );
 }
 

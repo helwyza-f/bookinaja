@@ -184,6 +184,14 @@ func (r *Repository) applyMovementTx(
 		}
 	}
 
+	// Snapshot harga pokok (HPP) saat mutasi non-restock: laporan Laba-Rugi
+	// menghitung HPP dari unit_cost ledger, jadi perubahan harga beli kemudian
+	// tak mengubah HPP penjualan lampau. Restock memakai unit_cost dari input.
+	if m.UnitCost == nil && m.Reason != ReasonRestock && row.Cost > 0 {
+		c := row.Cost
+		m.UnitCost = &c
+	}
+
 	// INSERT ledger. Idempoten via unique index (tenant,ref_type,ref_id,item,reason)
 	// saat ref_id diisi → ON CONFLICT DO NOTHING.
 	res, err := tx.ExecContext(ctx, `
@@ -661,11 +669,14 @@ func (r *Repository) ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid
 	type line struct {
 		ItemID uuid.UUID `db:"item_id"`
 		Qty    float64   `db:"qty"`
+		Cost   float64   `db:"cost"`
 	}
 	var lines []line
-	// Jumlah yang dijual = -SUM(delta) pada movement 'sale' order ini.
+	// Jumlah yang dijual = -SUM(delta) pada movement 'sale' order ini; HPP retur
+	// = rata-rata unit_cost saat dijual (agar HPP bersih order void = 0).
 	if err := tx.SelectContext(ctx, &lines, `
-		SELECT item_id, -SUM(delta)::numeric AS qty
+		SELECT item_id, -SUM(delta)::numeric AS qty,
+			COALESCE(SUM(-delta * unit_cost) / NULLIF(SUM(-delta) FILTER (WHERE unit_cost IS NOT NULL), 0), 0)::numeric AS cost
 		FROM stock_movements
 		WHERE tenant_id = $1 AND ref_type = 'sales_order' AND ref_id = $2 AND reason = 'sale'
 		GROUP BY item_id`, tenantID, orderID); err != nil {
@@ -677,6 +688,10 @@ func (r *Repository) ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid
 			continue
 		}
 		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &orderID}
+		if ln.Cost > 0 {
+			c := ln.Cost
+			m.UnitCost = &c
+		}
 		m.SetActor(actorID)
 		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err

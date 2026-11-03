@@ -281,6 +281,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegSettings.GET("/promos/:id/redemptions", middleware.RequirePermission(tenant.PermissionPromosRead), cfg.PromoHandler.ListRedemptions)
 					delegSettings.PUT("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosUpdate), cfg.PromoHandler.Update)
 					delegSettings.PATCH("/promos/:id/status", middleware.RequirePermission(tenant.PermissionPromosStatus), cfg.PromoHandler.UpdateStatus)
+					delegSettings.DELETE("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosDelete), cfg.PromoHandler.Delete)
 
 					// Kelola tim: peran & staff (safeguard anti-eskalasi di handler)
 					delegSettings.GET("/roles", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.ListStaffRoles)
@@ -347,8 +348,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					}
 
 					// Setelan nota
-					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.GetReceiptSettings)
-					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.UpdateReceiptSettings)
+					// Setelan nota gratis untuk semua paket; hanya "sembunyikan wordmark" yang
+					// Pro (diberlakukan saat render via receipt_show_wordmark).
+					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.GetReceiptSettings)
+					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.UpdateReceiptSettings)
 
 					// Setelan konten & profil
 					delegAdmin.GET("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetProfile)
@@ -533,6 +536,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.GET("", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.List)
 				salesOrders.GET("/open", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListOpen)
 				salesOrders.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListPaymentMethods)
+				// Pilihan promo di kasir (tanpa ketik kode): promo aktif + syarat terpenuhi.
+				salesOrders.GET("/available-promos", middleware.RequirePermission(tenant.PermissionPosRead), cfg.PromoHandler.POSAvailable)
 				salesOrders.GET("/:id", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.GetByID)
 				salesOrders.POST("/pricing-preview", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.PreviewPricingForStaff)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)
@@ -574,7 +579,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				cashGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetSettings)
 				cashGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.UpdateSettings)
+				cashGroup.PUT("/drawer/pin", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetDrawerPin)
+				cashGroup.POST("/drawer/pin/verify", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.VerifyDrawerPin)
+				cashGroup.POST("/drawer/pin/forgot", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.ForgotDrawerPin)
 				cashGroup.GET("/session/current", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.CurrentSession)
+				cashGroup.GET("/session/open-bills", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.OpenBills)
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
 				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
 				// Koreksi hitung fisik shift yang sudah ditutup (owner salah ketik saat closing).
@@ -668,6 +677,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
+				// Pemakaian promo per kode (total potongan, jumlah transaksi) — rekonsiliasi diskon.
+				reports.GET("/promo-usage", cfg.BillingHandler.GetTenantPromoUsage)
+				// Pilihan filter dinamis (kasir & metode yang dipakai) untuk daftar transaksi.
+				reports.GET("/transaction-filters", cfg.BillingHandler.GetTenantTransactionFilters)
+				// Laba-Rugi: omzet − diskon − HPP (ledger stok) − biaya − susut + tren 6 bulan.
+				reports.GET("/profit-loss", cfg.BillingHandler.GetTenantProfitLoss)
+				// Piutang per pelanggan (+ nomor WA untuk tagih).
+				reports.GET("/receivables-customers", cfg.BillingHandler.GetTenantReceivablesByCustomer)
+				// Ringkasan alasan batal & pelanggan no-show.
+				reports.GET("/cancellation-insight", cfg.BillingHandler.GetTenantCancellationInsight)
 				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
@@ -684,6 +703,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.
 				reports.GET("/deleted", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
+				reports.GET("/deleted-by-staff", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedByStaff)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

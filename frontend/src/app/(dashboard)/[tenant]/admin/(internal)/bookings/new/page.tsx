@@ -49,6 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type ResourceItem = {
   id: string;
@@ -1040,10 +1041,9 @@ export default function NewManualBookingPage() {
                             Jam mulai ({tenantOpenTime}–{tenantCloseTime})
                           </p>
                           <div className="flex gap-2">
-                            <Input
-                              type="time"
+                            <TimePickerField
                               value={customTimeInput}
-                              onChange={(e) => setCustomTimeInput(e.target.value)}
+                              onChange={(v) => setCustomTimeInput(v)}
                               className="h-11 flex-1 rounded-xl"
                             />
                             <Button

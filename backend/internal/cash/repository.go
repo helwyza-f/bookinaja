@@ -32,9 +32,40 @@ func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Setti
 	err := r.db.GetContext(ctx, &s, `
 		SELECT cash_drawer_enabled, cash_drawer_pin, cash_drawer_open_on_cash,
 		       cash_drawer_open_on_print, cash_session_enabled,
-		       cash_session_require_daily_close
+		       cash_session_require_daily_close, cash_drawer_pin_code
 		FROM tenants WHERE id = $1`, tenantID)
 	return s, err
+}
+
+// SetDrawerPin menyimpan (atau menghapus bila code kosong) hash PIN laci kas.
+func (r *Repository) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, code string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET cash_drawer_pin_code = $2 WHERE id = $1`, tenantID, code)
+	return err
+}
+
+// OwnerPasswordHash mengambil hash password pemilik untuk verifikasi reset PIN.
+// Prioritas accountID (login akun bisnis); fallback userID (users per-tenant).
+// Return "" (tanpa error) bila tak ada baris/hash — ditangani pemanggil.
+func (r *Repository) OwnerPasswordHash(ctx context.Context, accountID, userID *uuid.UUID) (string, error) {
+	var hash string
+	if accountID != nil {
+		err := r.db.GetContext(ctx, &hash,
+			`SELECT COALESCE(password_hash, '') FROM accounts WHERE id = $1`, *accountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return hash, err
+	}
+	if userID != nil {
+		err := r.db.GetContext(ctx, &hash,
+			`SELECT COALESCE(password, '') FROM users WHERE id = $1`, *userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return hash, err
+	}
+	return "", nil
 }
 
 func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s Settings) error {
@@ -521,4 +552,38 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 	rep.TransactionsUnpaid = counts.Unpaid
 
 	return rep, nil
+}
+
+// OpenBills — order kasir yang masih terbuka (open / menunggu bayar / sudah
+// dibayar tapi belum ditutup) + jumlah pembayaran yang menunggu verifikasi.
+func (r *Repository) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
+	out := OpenBillsSummary{Items: []OpenBill{}}
+	if err := r.db.SelectContext(ctx, &out.Items, `
+		SELECT so.id, so.order_number, so.status, so.created_at,
+			COALESCE(NULLIF(res.name, ''), NULLIF(c.name, ''), '') AS label,
+			COALESCE(so.grand_total, 0)::bigint AS total,
+			COALESCE(so.balance_due, 0)::bigint AS balance_due
+		FROM sales_orders so
+		LEFT JOIN resources res ON res.id = so.resource_id
+		LEFT JOIN customers c ON c.id = so.customer_id
+		WHERE so.tenant_id = $1
+		  AND so.deleted_at IS NULL
+		  AND so.status IN ('open', 'pending_payment', 'paid')
+		ORDER BY so.created_at ASC
+		LIMIT 50`, tenantID); err != nil {
+		return out, err
+	}
+	for _, b := range out.Items {
+		out.Count++
+		out.Total += b.Total
+		out.Outstanding += b.BalanceDue
+	}
+	if err := r.db.GetContext(ctx, &out.PendingVerification, `
+		SELECT COUNT(*) FROM sales_order_payment_attempts pa
+		JOIN sales_orders so ON so.id = pa.sales_order_id
+		WHERE so.tenant_id = $1 AND so.deleted_at IS NULL
+		  AND pa.status IN ('submitted', 'awaiting_verification')`, tenantID); err != nil {
+		return out, err
+	}
+	return out, nil
 }

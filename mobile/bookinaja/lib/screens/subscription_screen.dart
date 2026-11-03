@@ -86,6 +86,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
+  /// Lifetime = aktif tanpa tanggal berakhir → tak ada paket utk dipilih.
+  bool _isLifetime(AuthController auth) {
+    final status = _sub?.status.isNotEmpty == true ? _sub!.status : auth.subscriptionStatus;
+    return status.toLowerCase() == 'active' && (_sub?.currentPeriodEnd ?? auth.periodEnd) == null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
@@ -112,7 +118,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   loading: _loading,
                 ),
                 const SizedBox(height: 18),
-                if (!auth.isOwner)
+                if (_isLifetime(auth))
+                  const SizedBox.shrink()
+                else if (!auth.isOwner)
                   const _StaffNote()
                 else ...[
                   Text(
@@ -135,7 +143,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     onSelect: _select,
                     busyPlan: _busyPlan,
                   ),
-                  ScaleConsultRow(onTap: () => openScaleConsult(context)),
+                  LifetimeConsultRow(onTap: () => openLifetimeConsult(context)),
                   const SizedBox(height: 12),
                   _SubscriptionHistoryLink(
                     onTap: () => Navigator.of(context).push(

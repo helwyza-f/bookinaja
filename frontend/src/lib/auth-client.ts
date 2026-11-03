@@ -13,6 +13,10 @@ type Workspace = {
   name: string;
   slug: string;
   role?: string;
+  plan?: string;
+  subscription_status?: string;
+  subscription_period_end?: string | null;
+  grace_phase?: number;
   onboarding_state?: {
     current_step: string;
     is_completed: boolean;

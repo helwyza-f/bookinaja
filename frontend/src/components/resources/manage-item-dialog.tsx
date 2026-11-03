@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 // Pola jual — mirrors the onboarding resource step so both surfaces speak the
 // same language (per jam / per sesi / per hari), no raw minutes for the owner.
@@ -556,10 +557,9 @@ export function ManageItemDialog({
                     <Label className="px-1 text-[9px] font-black uppercase italic tracking-widest text-slate-400">
                       Dari jam
                     </Label>
-                    <Input
-                      type="time"
+                    <TimePickerField
                       value={lockFrom}
-                      onChange={(e) => setLockFrom(e.target.value)}
+                      onChange={(v) => setLockFrom(v)}
                       className="h-11 rounded-xl border-none bg-white font-bold dark:bg-slate-900"
                     />
                   </div>
@@ -567,10 +567,9 @@ export function ManageItemDialog({
                     <Label className="px-1 text-[9px] font-black uppercase italic tracking-widest text-slate-400">
                       Sampai jam
                     </Label>
-                    <Input
-                      type="time"
+                    <TimePickerField
                       value={lockTo}
-                      onChange={(e) => setLockTo(e.target.value)}
+                      onChange={(v) => setLockTo(v)}
                       className="h-11 rounded-xl border-none bg-white font-bold dark:bg-slate-900"
                     />
                     <span className="px-1 text-[9px] font-medium leading-tight text-slate-400">
