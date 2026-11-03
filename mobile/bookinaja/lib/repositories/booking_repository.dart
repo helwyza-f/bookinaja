@@ -4,6 +4,7 @@ import '../data/sample_data.dart';
 import '../models/booking.dart';
 import '../models/booking_detail.dart';
 import 'customer_reservation_repository.dart' show BookingPreview;
+import '../models/pos_promo_option.dart';
 
 /// Akses data booking. Endpoint admin: GET /bookings (bearer + permission).
 class BookingRepository {
@@ -294,6 +295,26 @@ class BookingRepository {
 
   /// Preview kode promo sebelum submit. POST /public/promos/preview.
   /// tenantId dari profil, startLocal jam mulai booking. Balik hasil terurai.
+  /// Promo yang bisa dipilih admin saat buat booking (tanpa ketik kode). Pakai
+  /// endpoint kasir + resource_id & start_time agar promo per-resource dan batas
+  /// hari/jam ikut dievaluasi server.
+  Future<List<PosPromoOption>> availablePromos({
+    required int subtotal,
+    required String resourceId,
+    required DateTime startLocal,
+    String? customerId,
+  }) async {
+    final q = [
+      'subtotal=$subtotal',
+      'resource_id=$resourceId',
+      'start_time=${Uri.encodeQueryComponent(startLocal.toUtc().toIso8601String())}',
+      if (customerId != null && customerId.isNotEmpty) 'customer_id=$customerId',
+    ];
+    final res = await _api.get('/sales-orders/available-promos?${q.join('&')}');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => PosPromoOption.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   Future<({bool valid, int discount, int finalAmount, String label, String message})> promoPreview({
     required String code,
     required String tenantId,

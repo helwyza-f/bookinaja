@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -192,7 +193,17 @@ func (h *Handler) POSAvailable(c *gin.Context) {
 			customerID = &id
 		}
 	}
-	items, err := h.service.ListForPOS(c.Request.Context(), tenantID, subtotal, customerID)
+	// Booking admin: resource_id + start_time (RFC3339) agar promo per-resource
+	// & batas hari/jam ikut dievaluasi. Kasir tak mengirim keduanya.
+	var resourceID uuid.UUID
+	if raw := strings.TrimSpace(c.Query("resource_id")); raw != "" {
+		resourceID, _ = uuid.Parse(raw)
+	}
+	var start time.Time
+	if raw := strings.TrimSpace(c.Query("start_time")); raw != "" {
+		start, _ = time.Parse(time.RFC3339, raw)
+	}
+	items, err := h.service.ListForPOS(c.Request.Context(), tenantID, subtotal, customerID, resourceID, start)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil promo kasir"})
 		return

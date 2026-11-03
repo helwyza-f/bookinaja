@@ -517,12 +517,28 @@ class _DetailView extends StatelessWidget {
           _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
             final lines = _aggregate([...d.options, ...d.orders]);
+            Widget row(String label, String value, {TextStyle? style, Color? color}) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    Expanded(child: Text(label, style: style ?? BKText.bodyMdN)),
+                    Text(value, style: (style ?? BKText.bodyMd).copyWith(color: color)),
+                  ]),
+                );
+            // Potongan (promo/reward/poin) — tanpa ini total tampak tak cocok
+            // dengan jumlah rincian.
+            final hasDiscount = d.discountAmount > 0;
+            final discLabel = d.promoCode.isNotEmpty
+                ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
+                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return BKCard(child: Column(children: [
               for (final o in lines)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-                  Expanded(child: Text('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', style: BKText.bodyMdN)),
-                  Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
-                ])),
+                row('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', 'Rp${rupiah(o.subtotal)}'),
+              if (hasDiscount) ...[
+                const Divider(height: 14, color: BK.line),
+                row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),
+                row(discLabel, '− Rp${rupiah(d.discountAmount)}', color: BK.live),
+                row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
+              ],
             ]));
           }),
         ],

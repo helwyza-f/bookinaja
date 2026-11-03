@@ -282,6 +282,16 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               ? SummaryTile('Sisa', 'Rp${rupiah(order.balanceDue)}', BK.crit)
               : const SummaryTile('Status', 'Lunas', BK.live),
         ]),
+        // Subtotal sebelum potongan — tanpa baris ini Total tampak tak cocok
+        // dengan jumlah harga item saat ada promo/aturan harga.
+        if (order.items.isNotEmpty &&
+            (order.discountAmount > 0 || order.ruleDiscount != 0 || order.loyaltyPointsUsed > 0)) ...[
+          const SizedBox(height: 10),
+          BKCard(child: Row(children: [
+            const Expanded(child: Text('Subtotal', style: BKText.bodyMdN)),
+            Text('Rp${rupiah(order.items.fold<int>(0, (a, l) => a + l.subtotal))}', style: BKText.bodyMd),
+          ])),
+        ],
         if (order.ruleDiscount != 0 && order.ruleNames.isNotEmpty) ...[
           const SizedBox(height: 10),
           BKCard(child: Row(children: [

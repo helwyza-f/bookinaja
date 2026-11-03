@@ -61,17 +61,22 @@ func (s *Service) UpdateStatus(ctx context.Context, tenantID, promoID uuid.UUID,
 // lalu yang belum memenuhi syarat beserta alasannya. Promo yang dibatasi ke
 // resource tertentu (khusus booking) tidak ditawarkan. Apply tetap divalidasi
 // ulang server-side saat dipasang ke order.
-func (s *Service) ListForPOS(ctx context.Context, tenantID uuid.UUID, subtotal float64, customerID *uuid.UUID) ([]POSOption, error) {
+//
+// resourceID/start opsional (booking dari admin): bila resourceID diisi, promo
+// khusus resource ikut dievaluasi, dan start dipakai utk cek hari/jam berlaku.
+func (s *Service) ListForPOS(ctx context.Context, tenantID uuid.UUID, subtotal float64, customerID *uuid.UUID, resourceID uuid.UUID, start time.Time) ([]POSOption, error) {
 	promos, err := s.repo.List(ctx, tenantID, ListFilter{Status: "active"})
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	if start.IsZero() {
+		start = time.Now()
+	}
 	eligible := make([]POSOption, 0, len(promos))
 	blocked := make([]POSOption, 0)
 	for i := range promos {
 		p := &promos[i]
-		if len(p.ResourceIDs) > 0 {
+		if len(p.ResourceIDs) > 0 && resourceID == uuid.Nil {
 			continue
 		}
 		opt := POSOption{
@@ -87,7 +92,8 @@ func (s *Service) ListForPOS(ctx context.Context, tenantID uuid.UUID, subtotal f
 		}
 		verr := s.validateApply(ctx, p, ApplyInput{
 			TenantID:   tenantID,
-			StartTime:  now,
+			ResourceID: resourceID,
+			StartTime:  start,
 			Subtotal:   subtotal,
 			CustomerID: customerID,
 			Code:       p.Code,

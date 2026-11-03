@@ -109,7 +109,12 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
       textAlign: align,
       textDirection: TextDirection.ltr,
       maxLines: null,
-    )..layout(maxWidth: width ?? contentW);
+    )..layout(
+        // minWidth penuh utk teks non-kiri: tanpa ini lebar painter = lebar teks
+        // sehingga textAlign center/right tak berefek (semua tampak rata kiri).
+        minWidth: align == ui.TextAlign.left ? 0 : (width ?? contentW),
+        maxWidth: width ?? contentW,
+      );
     return painter;
   }
 

@@ -19,6 +19,8 @@ import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/pos_promo_picker.dart';
+import '../ui/adaptive_sheet.dart';
 import 'resources_screen.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
@@ -901,103 +903,105 @@ class _FlowState extends State<_Flow> {
     if (picked != null) c.setDate(picked);
   }
 
-  // Baris input promo + tombol Pakai, dengan status hasil.
-  Widget _promoRow(CreateBookingController c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _promo,
-              textCapitalization: TextCapitalization.characters,
-              enabled: !(c.promo?.valid ?? false),
-              decoration: InputDecoration(
-                hintText: 'KODE PROMO',
-                isDense: true,
-                filled: true,
-                fillColor: BK.card,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                  borderSide: const BorderSide(color: BK.line),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                  borderSide: const BorderSide(color: BK.line),
-                ),
-              ),
+  // Baris promo: tap → picker daftar promo (sama dgn kasir, kode manual jadi
+  // opsi terakhir di dalamnya). Terpasang → nama + potongan + tombol lepas.
+  Widget _promoRow(CreateBookingController c) {
+    final active = c.promo?.valid ?? false;
+    final ready = c.pkg != null && (c.isInterday || c.slot != null) && c.resource != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: (active || c.checkingPromo || !ready) ? null : () => _openPromoPicker(c),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: active ? BK.live : BK.line),
             ),
-          ),
-          const SizedBox(width: 8),
-          if (c.promo?.valid ?? false)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: BK.crit,
-                side: const BorderSide(color: BK.line),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
+            child: Row(children: [
+              Icon(active ? Icons.local_offer_rounded : Icons.local_offer_outlined,
+                  size: 18, color: active ? BK.live : BK.ink3),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  active ? 'Promo ${c.promo!.label}' : (ready ? 'Pakai promo' : 'Pilih jadwal untuk pakai promo'),
+                  style: active ? BKText.bodyMd : BKText.bodyMdN.copyWith(color: ready ? BK.accent : BK.ink3),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              onPressed: () {
-                _promo.clear();
-                c.applyPromo('');
-              },
-              child: const Text('Hapus'),
-            )
-          else
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: BK.accent,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 13,
+              if (c.checkingPromo)
+                const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (active) ...[
+                Text('− Rp${rupiah(c.promo!.discount)}', style: BKText.bodyMd.copyWith(color: BK.live)),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Lepas promo',
+                  icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                  onPressed: () {
+                    _promo.clear();
+                    c.applyPromo('');
+                  },
                 ),
-              ),
-              onPressed: c.checkingPromo
-                  ? null
-                  : () => c.applyPromo(_promo.text),
-              child: c.checkingPromo
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text(
-                      'Pakai',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-            ),
-        ],
-      ),
-      if (c.promo != null && !c.promo!.valid && c.promo!.message.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 6, left: 2),
-          child: Text(
-            c.promo!.message,
-            style: BKText.captionN.copyWith(color: BK.crit),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+                ),
+            ]),
           ),
         ),
-      if (c.promo?.valid ?? false)
-        Padding(
-          padding: const EdgeInsets.only(top: 6, left: 2),
-          child: Text(
-            'Promo ${c.promo!.label} aktif · potongan Rp${rupiah(c.promo!.discount)}',
-            style: BKText.caption.copyWith(
-              fontWeight: FontWeight.w600,
-              color: BK.live,
-            ),
+        if (c.promo != null && !c.promo!.valid && c.promo!.message.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 2),
+            child: Text(c.promo!.message, style: BKText.captionN.copyWith(color: BK.crit)),
           ),
+      ],
+    );
+  }
+
+  Future<void> _openPromoPicker(CreateBookingController c) async {
+    // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
+    final blocked = c.hasPoints ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.' : null;
+    Widget picker(bool dialog) => PosPromoPicker(
+          dialog: dialog,
+          blockedReason: blocked,
+          load: c.availablePromos,
+          onApply: (code) async {
+            await c.applyPromo(code);
+            if (c.promo?.valid ?? false) {
+              _promo.text = code.toUpperCase();
+              return null;
+            }
+            return c.promo?.message.isNotEmpty == true ? c.promo!.message : 'Kode promo tidak valid';
+          },
+        );
+    if (context.isTablet) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.45),
+        builder: (_) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: picker(true)),
         ),
-    ],
-  );
+      );
+      return;
+    }
+    await showAdaptiveSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => picker(false),
+    );
+  }
 
   // Baris tebus hadiah stempel (kartu penuh → diskon ber-cap). XOR promo/poin.
   Widget _rewardRow(CreateBookingController c) {
