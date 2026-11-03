@@ -38,6 +38,7 @@ import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
+import { getKasirMethodLabel } from "@/components/pos/pos-format";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -646,8 +647,11 @@ export default function KasirPage() {
       // Simpan snapshot nota (sebelum keranjang dikosongkan) → layar sukses +
       // opsi kirim via WA. Hanya untuk pembayaran final (bukan bon tetap buka).
       if (!opts.keepOpen) {
-        const methodLabel =
-          methods.find((m) => m.code === opts.methodCode)?.label ?? opts.methodCode;
+        // Label ringkas utk struk (cash → "Tunai"), sama dgn mobile.
+        const methodLabel = getKasirMethodLabel(
+          opts.methodCode,
+          methods.find((m) => m.code === opts.methodCode)?.label ?? "",
+        );
         const saleBooking: ReceiptBooking = {
           id: orderId,
           receipt_kind: "pos",

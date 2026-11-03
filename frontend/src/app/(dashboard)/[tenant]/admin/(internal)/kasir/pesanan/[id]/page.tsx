@@ -12,6 +12,7 @@ import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
+import { getKasirMethodLabel } from "@/components/pos/pos-format";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -66,6 +67,7 @@ type Order = {
   customer_name?: string;
   customer_phone?: string;
   notes?: string;
+  payment_method?: string; // kode metode (cash, qris_…, custom_…)
   payment_method_label?: string;
   created_at?: string | null;
   completed_at?: string | null;
@@ -348,7 +350,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       paid_amount: order.paid_amount,
       balance_due: order.balance_due,
       payment_status: order.payment_status === "unpaid" || order.status === "open" ? "Belum dibayar" : "Lunas",
-      payment_method: order.payment_method_label,
+      payment_method: getKasirMethodLabel(order.payment_method || "", order.payment_method_label || ""),
       items_subtotal: Number(order.grand_total || 0) + discount,
       discount_amount: discount,
       discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
