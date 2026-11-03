@@ -32,7 +32,7 @@ class ReceiptSettings {
   final bool showWordmark;
 
   /// Baris "powered by" di bawah nota (hilang hanya untuk paket Pro).
-  static const wordmark = 'Dibuat di bookinaja.com';
+  static const wordmark = 'powered by Bookinaja';
 
   final bool printerEnabled;
   final String printerName;
