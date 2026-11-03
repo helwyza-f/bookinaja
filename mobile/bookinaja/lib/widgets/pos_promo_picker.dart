@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import '../models/permissions.dart';
 import '../models/pos_promo_option.dart';
+import '../screens/promo_form_screen.dart';
+import '../state/auth_controller.dart';
 import '../theme.dart';
 
 /// Isi sheet "Pilih promo" di kasir: kasir cukup MEMILIH promo yang tersedia
@@ -59,6 +64,17 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
     super.dispose();
   }
 
+  /// Buka form buat promo (tanpa meninggalkan kasir), lalu muat ulang daftar.
+  Future<void> _createPromo() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PromoFormScreen()));
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    await _fetch();
+  }
+
   Future<void> _fetch() async {
     try {
       final items = await widget.load();
@@ -66,8 +82,8 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
       setState(() {
         _items = items;
         _loading = false;
-        // Tak ada promo sama sekali → langsung tampilkan input kode.
-        if (items.isEmpty) _manual = true;
+        // Ada promo → input kode manual disembunyikan di balik tautan.
+        _manual = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -133,11 +149,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
                 : ListView(
                     shrinkWrap: true,
                     children: [
-                      if (_items.isEmpty && _loadError == null)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 8),
-                          child: Text('Belum ada promo aktif untuk transaksi ini.', style: BKText.bodySmN),
-                        ),
+                      if (_items.isEmpty && _loadError == null) _emptyState(),
                       if (_loadError != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -163,11 +175,62 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
                         ),
                       const SizedBox(height: 4),
                       _manualEntry(blocked != null),
+                      if (_items.isNotEmpty && _canCreate)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _createPromo,
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Buat promo baru'),
+                          ),
+                        ),
                     ],
                   ),
           ),
         ],
       ),
+    );
+  }
+
+  bool get _canCreate => context.read<AuthController>().can(Perm.promosCreate);
+
+  /// Belum ada promo → kartu ajakan "Buat promo" (bila berizin).
+  Widget _emptyState() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(BK.s4),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(children: [
+        Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: const Icon(Icons.local_offer_outlined, color: BK.accent),
+        ),
+        const SizedBox(height: BK.s2),
+        const Text('Belum ada promo aktif', style: BKText.bodyMd),
+        const SizedBox(height: 2),
+        Text(
+          _canCreate
+              ? 'Buat promo (diskon % atau nominal) — langsung bisa dipakai di order ini.'
+              : 'Belum ada promo yang berlaku untuk transaksi ini.',
+          textAlign: TextAlign.center,
+          style: BKText.hintN,
+        ),
+        if (_canCreate) ...[
+          const SizedBox(height: BK.s3),
+          FilledButton.icon(
+            onPressed: _createPromo,
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Buat promo', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ]),
     );
   }
 
