@@ -11,7 +11,6 @@ import {
   CalendarIcon,
   CheckCircle2,
   ChevronRight,
-  Clock3,
   Dices,
   LayoutGrid,
   Loader2,
@@ -39,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type PromoItem = {
   id: string;
@@ -685,13 +685,11 @@ export function PromoFormScreen({
               </p>
               <div className="pt-2 text-xs font-bold text-slate-500">Jam</div>
               <div className="flex gap-2.5">
-                <div className="relative flex-1">
-                  <Clock3 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input type="time" value={form.time_start} onChange={(e) => set("time_start", e.target.value)} className="pl-9" />
+                <div className="flex-1">
+                  <TimePickerField value={form.time_start} onChange={(v) => set("time_start", v)} placeholder="Mulai" />
                 </div>
-                <div className="relative flex-1">
-                  <Clock3 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input type="time" value={form.time_end} onChange={(e) => set("time_end", e.target.value)} className="pl-9" />
+                <div className="flex-1">
+                  <TimePickerField value={form.time_end} onChange={(v) => set("time_end", v)} placeholder="Selesai" />
                 </div>
               </div>
               <p className="text-xs text-slate-500">Isi dua-duanya bila promo hanya di jam tertentu.</p>

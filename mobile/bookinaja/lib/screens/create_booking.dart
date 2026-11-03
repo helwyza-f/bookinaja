@@ -22,6 +22,7 @@ import '../widgets/adaptive_page.dart';
 import '../widgets/pos_promo_picker.dart';
 import '../ui/adaptive_sheet.dart';
 import 'resources_screen.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
 /// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) — tak di-cap
@@ -1923,7 +1924,7 @@ class _FlowState extends State<_Flow> {
 
   Future<void> _pickCustomStart(CreateBookingController c) async {
     final now = TimeOfDay.now();
-    final picked = await showTimePicker(
+    final picked = await showBkTimePicker(
       context: context,
       initialTime: now,
       helpText: 'Jam mulai walk-in',

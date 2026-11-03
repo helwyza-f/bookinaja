@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 // 0=Minggu .. 6=Sabtu (ikut Go time.Weekday & backend).
 const DAY_LABELS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -188,17 +189,15 @@ export function WeeklyHoursEditor() {
               )}
               {!day.is_closed && !day.is_24h && (
                 <div className="flex items-center gap-2">
-                  <Input
-                    type="time"
+                  <TimePickerField
                     value={day.open_time || "09:00"}
-                    onChange={(e) => patchDay(day.weekday, { open_time: e.target.value })}
+                    onChange={(v) => patchDay(day.weekday, { open_time: v })}
                     className="w-28"
                   />
                   <span className="text-slate-400">–</span>
-                  <Input
-                    type="time"
+                  <TimePickerField
                     value={day.close_time || "22:00"}
-                    onChange={(e) => patchDay(day.weekday, { close_time: e.target.value })}
+                    onChange={(v) => patchDay(day.weekday, { close_time: v })}
                     className="w-28"
                   />
                 </div>
@@ -269,14 +268,14 @@ export function WeeklyHoursEditor() {
                 <Label className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-500 dark:text-slate-300">
                   Buka
                 </Label>
-                <Input type="time" value={newOpen} onChange={(e) => setNewOpen(e.target.value)} className="w-28" />
+                <TimePickerField value={newOpen} onChange={(v) => setNewOpen(v)} className="w-28" />
               </div>
               <span className="pb-2.5 text-slate-400">–</span>
               <div className="space-y-2">
                 <Label className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-500 dark:text-slate-300">
                   Tutup
                 </Label>
-                <Input type="time" value={newClose} onChange={(e) => setNewClose(e.target.value)} className="w-28" />
+                <TimePickerField value={newClose} onChange={(v) => setNewClose(v)} className="w-28" />
               </div>
             </div>
           )}

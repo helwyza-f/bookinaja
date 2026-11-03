@@ -9,6 +9,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/feature_gate_wall.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Promo BOGO (beli 1 gratis 1 lintas-booking, Pro): 403 → paywall. Paritas
 /// dengan web bogo-promos & pricing_rules_screen.
@@ -318,7 +319,7 @@ class _PromoFormState extends State<_PromoForm> {
 
   Future<void> _pickTime(bool start) async {
     final init = start ? _startMinute : _endMinute;
-    final res = await showTimePicker(
+    final res = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: (init ~/ 60) % 24, minute: init % 60),
     );

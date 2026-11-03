@@ -11,6 +11,7 @@ import '../state/auth_controller.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/time_picker_sheet.dart';
 
 /// Form buat / edit promo — versi mobile. Alih-alih form desktop dua kolom,
 /// pakai preview voucher hidup di atas, kartu diskon besar, lalu baris
@@ -683,7 +684,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _sheetTimeBtn(String label, TimeOfDay? value, ValueChanged<TimeOfDay?> onPick) {
     return GestureDetector(
       onTap: () async {
-        final t = await showTimePicker(context: context, initialTime: value ?? const TimeOfDay(hour: 9, minute: 0));
+        final t = await showBkTimePicker(context: context, initialTime: value ?? const TimeOfDay(hour: 9, minute: 0));
         if (t != null) onPick(t);
       },
       child: Container(

@@ -60,6 +60,7 @@ import {
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type BookingOption = {
   id?: string;
@@ -2295,10 +2296,9 @@ export default function BookingDetailPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-semibold text-slate-900">Jam mulai baru</label>
-                    <input
-                      type="time"
+                    <TimePickerField
                       value={rescheduleTime}
-                      onChange={(event) => setRescheduleTime(event.target.value)}
+                      onChange={(v) => setRescheduleTime(v)}
                       className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                     />
                   </div>

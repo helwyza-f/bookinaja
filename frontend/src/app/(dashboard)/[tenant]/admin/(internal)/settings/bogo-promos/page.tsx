@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { analyzeTenantFeatureAccess, type TenantFeatureKey } from "@/lib/plan-access";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type BogoPromo = {
   id: string;
@@ -422,18 +423,16 @@ function PromoFormDialog({
             <div className="flex gap-2">
               <div className="flex-1 space-y-1">
                 <span className="text-xs text-slate-500 dark:text-slate-400">Mulai</span>
-                <Input
-                  type="time"
+                <TimePickerField
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
+                  onChange={(v) => setStartTime(v)}
                 />
               </div>
               <div className="flex-1 space-y-1">
                 <span className="text-xs text-slate-500 dark:text-slate-400">Selesai</span>
-                <Input
-                  type="time"
+                <TimePickerField
                   value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
+                  onChange={(v) => setEndTime(v)}
                 />
               </div>
             </div>

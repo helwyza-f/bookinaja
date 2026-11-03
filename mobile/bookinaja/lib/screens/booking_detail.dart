@@ -27,6 +27,7 @@ import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../utils/money_input.dart';
 import '../widgets/adaptive_page.dart';
+import '../ui/time_picker_sheet.dart';
 
 class BookingDetailScreen extends StatelessWidget with FullWidthPage {
   final Booking booking;
@@ -643,7 +644,7 @@ class _DetailView extends StatelessWidget {
     );
     if (date == null || !context.mounted) return;
 
-    final time = await showTimePicker(
+    final time = await showBkTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(currentStart),
     );
