@@ -4,18 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
 import {
+  Armchair,
   ArrowRight,
-  CheckCircle2,
-  ChevronRight,
+  Check,
   Copy,
   Download,
+  FileDown,
   MoreVertical,
   Plus,
-  QrCode,
+  ScanLine,
   Store,
   TriangleAlert,
 } from "lucide-react";
-import { QRCodeCanvas } from "qrcode.react";
+import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -114,10 +115,10 @@ function TablesAdminInner() {
   const [tables, setTables] = useState<TenantTable[]>([]);
   const [fnbPublished, setFnbPublished] = useState(false);
 
+  const { tenantName } = useAdminSession();
   const [addOpen, setAddOpen] = useState(false);
-  const [addLabel, setAddLabel] = useState("");
-  const [adding, setAdding] = useState(false);
   const [qrTable, setQrTable] = useState<TenantTable | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -150,22 +151,28 @@ function TablesAdminInner() {
     void load();
   }, [load]);
 
-  const addTable = async () => {
-    const label = normalizeLabel(addLabel);
-    if (!label) return;
-    setAdding(true);
-    try {
-      const res = await api.post("/tables", { label });
-      const t = res.data as TenantTable;
-      setTables((cur) => [...cur, { ...t, is_active: t.is_active !== false }]);
-      toast.success(`${spotCap} ${label} ditambahkan`);
-      setAddLabel("");
-      setAddOpen(false);
-    } catch (e) {
-      toast.error(`Gagal menambah ${spot}`, { description: errText(e, "Coba lagi.") });
-    } finally {
-      setAdding(false);
+  // Tambah satu / sekaligus (mirror _addDialog mobile): berurutan, berhenti
+  // di kegagalan pertama, sisanya tetap tersimpan.
+  const addTables = async (labels: string[]) => {
+    const added: TenantTable[] = [];
+    let failed: string | null = null;
+    for (const raw of labels) {
+      const label = normalizeLabel(raw);
+      if (!label) continue;
+      try {
+        const res = await api.post("/tables", { label });
+        const t = res.data as TenantTable;
+        added.push({ ...t, is_active: t.is_active !== false });
+      } catch (e) {
+        failed = errText(e, "Coba lagi.");
+        break;
+      }
     }
+    setTables((cur) => [...cur, ...added]);
+    if (added.length) {
+      toast.success(added.length === 1 ? `${spotCap} ${added[0].label} ditambahkan` : `${added.length} ${spot} ditambahkan`);
+    }
+    if (failed) toast.error("Sebagian gagal ditambah", { description: failed });
   };
 
   const toggleActive = async (t: TenantTable) => {
@@ -207,31 +214,45 @@ function TablesAdminInner() {
     }
   };
 
+  // Unduh semua QR — satu poster per halaman di jendela cetak (Simpan sbg PDF),
+  // padanan PDF "Unduh semua QR" mobile.
+  const printAll = () => {
+    const html = printRef.current?.innerHTML;
+    if (!html) return;
+    const w = window.open("", "_blank");
+    if (!w) {
+      toast.error("Pop-up diblokir browser");
+      return;
+    }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR ${spotCap}</title><style>
+      @page{size:A5;margin:0}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#0D1526}
+      .p{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;page-break-after:always;padding:32px;text-align:center}
+      .t{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#475069;font-weight:700}
+      .l{font-size:44px;font-weight:800}.q{padding:18px;border:2px solid #E2E6EE;border-radius:24px}
+      .h{font-size:14px;color:#475069;max-width:280px;line-height:1.5}.b{font-size:11px;color:#8A93A8}
+    </style></head><body>${html}</body></html>`);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  };
+
   const activeCount = tables.filter((t) => t.is_active).length;
+  const step1 = tables.length > 0;
+  const done = (step1 ? 2 : 0) + (fnbPublished ? 1 : 0);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-slate-950 dark:text-white">{spotCap} &amp; QR</h1>
-          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Tiap {spot} punya QR sendiri untuk &ldquo;{board}&rdquo;.
-          </p>
-        </div>
-        {tables.length > 0 && (
-          <Button onClick={() => setAddOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Tambah {spot}
-          </Button>
-        )}
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div>
+        <h1 className="text-lg font-semibold text-slate-950 dark:text-white">{spotCap} &amp; QR</h1>
+        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+          Tiap {spot} punya QR sendiri untuk &ldquo;{board}&rdquo;.
+        </p>
       </div>
 
-      {!loading && !error && <StatusStrip on={fnbPublished} hasTables={tables.length > 0} spot={spot} />}
-
       {loading ? (
-        <div className="space-y-2.5">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[68px] animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="aspect-[0.78] animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
           ))}
         </div>
       ) : error ? (
@@ -242,153 +263,308 @@ function TablesAdminInner() {
             Coba lagi
           </Button>
         </div>
-      ) : tables.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 py-14 text-center dark:border-white/15">
-          <QrCode className="h-12 w-12 text-slate-400" />
-          <div>
-            <div className="text-base font-bold text-slate-900 dark:text-white">Belum ada {spot}</div>
-            <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-              Customer scan QR di {spot} untuk pesan tanpa antre di kasir.
-            </p>
-          </div>
-          <Button onClick={() => setAddOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Tambah {spot} pertama
-          </Button>
-        </div>
       ) : (
-        <div className="space-y-2.5">
-          <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            {tables.length} {spot} · {activeCount} aktif
-          </p>
-          {tables.map((t) => (
-            <div
-              key={t.id}
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0f0f17]"
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
-                <QrCode className="h-5 w-5" />
-              </div>
+        <>
+          {step1 && fnbPublished ? (
+            <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[var(--bookinaja-600)] to-[#12224A] p-4 text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <ScanLine className="h-5 w-5" />
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
-                  {spotCap} {t.label}
-                </div>
-                <div
-                  className={cn(
-                    "text-xs font-medium",
-                    t.is_active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400",
-                  )}
-                >
-                  {t.is_active ? "Aktif" : "Nonaktif"}
+                <div className="text-[15px] font-bold">{board} aktif</div>
+                <div className="text-xs text-white/70">
+                  Customer scan QR di {spot} → pesan langsung, tanpa antre di kasir.
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-blue-600 dark:text-blue-300"
-                onClick={() => setQrTable(t)}
-                aria-label="Lihat QR"
-              >
-                <QrCode className="h-5 w-5" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label={`Menu ${spot}`}>
-                    <MoreVertical className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => void toggleActive(t)}>
-                    {t.is_active ? "Nonaktifkan" : "Aktifkan"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void rotate(t)}>
-                    Putar QR (token baru)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => void remove(t)}
-                    className="text-red-600 focus:text-red-600 dark:text-red-400"
-                  >
-                    Hapus {spot}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Link href="/admin/settings/terima-pesanan" className="text-sm font-semibold text-white/90 hover:text-white">
+                Atur
+              </Link>
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
+              <div className="flex items-center justify-between">
+                <div className="text-[15px] font-bold text-slate-950 dark:text-white">Siapkan {board}</div>
+                <div className="text-sm font-bold text-[var(--bookinaja-600)]">{done}/3</div>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                <div className="h-full rounded-full bg-[var(--bookinaja-600)] transition-all" style={{ width: `${(done / 3) * 100}%` }} />
+              </div>
+              <div className="mt-3 space-y-3">
+                <SetupStep n={1} done={step1} title={`Tambah ${spot}`} sub={`Buat semua ${spot} sekaligus, mis. 1–10.`}
+                  action={step1 ? undefined : { label: "Tambah", onClick: () => setAddOpen(true) }} />
+                <SetupStep n={2} done={step1} title="Cetak & tempel QR" sub={`Satu QR per ${spot} — unduh semua jadi satu PDF.`}
+                  action={step1 ? { label: "Unduh PDF", onClick: printAll } : undefined} />
+                <SetupStep n={3} done={fnbPublished} title="Nyalakan terima pesanan" sub="QR baru berfungsi setelah ini aktif."
+                  action={fnbPublished ? undefined : { label: "Aktifkan", href: "/admin/settings/terima-pesanan" }} />
+              </div>
+            </div>
+          )}
+
+          {tables.length === 0 ? (
+            <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center dark:border-white/10 dark:bg-[#0f0f17]">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-white/10">
+                <Armchair className="h-8 w-8" />
+              </span>
+              <div className="mt-3 text-[15px] font-bold text-slate-950 dark:text-white">Belum ada {spot}</div>
+              <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+                Tiap {spot} punya QR sendiri. Customer scan QR di {spot} untuk pesan tanpa antre di kasir.
+              </p>
+              <Button onClick={() => setAddOpen(true)} className="mt-4 gap-2">
+                <Plus className="h-4 w-4" />
+                Tambah {spot}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {tables.length} {spot} · {activeCount} aktif
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={printAll} className="gap-1.5 text-[var(--bookinaja-600)]">
+                    <FileDown className="h-4 w-4" />
+                    Unduh semua QR
+                  </Button>
+                  <Button size="sm" onClick={() => setAddOpen(true)} className="gap-1.5">
+                    <Plus className="h-4 w-4" />
+                    Tambah {spot}
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                {tables.map((t) => (
+                  <div
+                    key={t.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setQrTable(t)}
+                    onKeyDown={(e) => e.key === "Enter" && setQrTable(t)}
+                    className="flex cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-3 pr-1 transition hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-[#0f0f17]"
+                  >
+                    <div className={cn("mr-2 flex justify-center rounded-xl bg-white p-1", !t.is_active && "opacity-30")}>
+                      <QRCodeSVG value={apexTableUrl(t.qr_token)} className="h-auto w-full" level="M" />
+                    </div>
+                    <div className="mt-2 flex items-center">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
+                          {spotCap} {t.label}
+                        </div>
+                        <div className={cn("text-xs font-semibold", t.is_active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")}>
+                          {t.is_active ? "Aktif" : "Nonaktif"}
+                        </div>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" aria-label={`Menu ${spot}`}>
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenuItem onClick={() => setQrTable(t)}>Unduh QR</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => void toggleActive(t)}>
+                            {t.is_active ? "Nonaktifkan" : "Aktifkan"}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => void rotate(t)}>Putar QR (token baru)</DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => void remove(t)}
+                            className="text-red-600 focus:text-red-600 dark:text-red-400"
+                          >
+                            Hapus {spot}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Dialog tambah meja */}
-      <Dialog open={addOpen} onOpenChange={(o) => !adding && setAddOpen(o)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Tambah {spot}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-1.5">
+      {/* Sumber halaman cetak "Unduh semua QR" (tersembunyi). */}
+      <div ref={printRef} className="hidden">
+        {tables.map((t) => (
+          <div key={t.id} className="p">
+            <div className="t">{tenantName}</div>
+            <div className="l">
+              {spotCap} {t.label}
+            </div>
+            <div className="q">
+              <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" />
+            </div>
+            <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot} — tanpa antre di kasir.</div>
+            <div className="b">Powered by Bookinaja</div>
+          </div>
+        ))}
+      </div>
+
+      <AddTablesDialog
+        key={addOpen ? "open" : "closed"}
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        spot={spot}
+        spotCap={spotCap}
+        existing={tables.map((t) => t.label.toLowerCase())}
+        onSubmit={addTables}
+      />
+
+      <QrDialog table={qrTable} onClose={() => setQrTable(null)} spotCap={spotCap} />
+    </div>
+  );
+}
+
+function SetupStep({
+  n,
+  done,
+  title,
+  sub,
+  action,
+}: {
+  n: number;
+  done: boolean;
+  title: string;
+  sub: string;
+  action?: { label: string; onClick?: () => void; href?: string };
+}) {
+  const btn = "shrink-0 rounded-lg bg-[var(--bookinaja-50)] px-3 py-1.5 text-xs font-bold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-100)] dark:bg-white/10 dark:text-white";
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        className={cn(
+          "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-xs font-bold",
+          done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
+        )}
+      >
+        {done ? <Check className="h-4 w-4" /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className={cn("text-sm font-bold", done ? "text-slate-400 line-through" : "text-slate-950 dark:text-white")}>
+          {title}
+        </div>
+        <div className="text-xs text-slate-500 dark:text-slate-400">{sub}</div>
+      </div>
+      {action ? (
+        action.href ? (
+          <Link href={action.href} className={btn}>
+            {action.label}
+          </Link>
+        ) : (
+          <button type="button" onClick={action.onClick} className={btn}>
+            {action.label}
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+// Tambah meja: "Sekaligus" (rentang nomor) atau "Satu" — mirror _TableFormSheet mobile.
+function AddTablesDialog({
+  open,
+  onOpenChange,
+  spot,
+  spotCap,
+  existing,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  spot: string;
+  spotCap: string;
+  existing: string[];
+  onSubmit: (labels: string[]) => Promise<void>;
+}) {
+  // State awal dihitung sekali per pembukaan (parent me-remount via `key`):
+  // lanjutkan dari nomor terbesar yang sudah ada.
+  const [maxNum] = useState(() => {
+    const nums = existing.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    return nums.length ? Math.max(...nums) : 0;
+  });
+  const [bulk, setBulk] = useState(existing.length === 0);
+  const [single, setSingle] = useState("");
+  const [from, setFrom] = useState(String(maxNum + 1));
+  const [to, setTo] = useState(String(maxNum + 10));
+  const [busy, setBusy] = useState(false);
+
+  const bulkLabels = (() => {
+    const a = parseInt(from, 10);
+    const b = parseInt(to, 10);
+    if (!a || !b || a < 1 || b < a || b - a >= 100) return [];
+    const out: string[] = [];
+    for (let i = a; i <= b; i++) if (!existing.includes(String(i))) out.push(String(i));
+    return out;
+  })();
+  const canSubmit = bulk ? bulkLabels.length > 0 : single.trim().length > 0;
+
+  const submit = async () => {
+    if (!canSubmit || busy) return;
+    setBusy(true);
+    await onSubmit(bulk ? bulkLabels : [single.trim()]);
+    setBusy(false);
+    onOpenChange(false);
+  };
+
+  const seg = (on: boolean) =>
+    cn(
+      "flex-1 rounded-[10px] py-2 text-sm font-bold transition",
+      on ? "bg-white text-slate-950 shadow-sm dark:bg-white/15 dark:text-white" : "text-slate-400",
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Tambah {spot}</DialogTitle>
+        </DialogHeader>
+        <div className="flex rounded-xl bg-slate-100 p-[3px] dark:bg-white/5">
+          <button type="button" className={seg(bulk)} onClick={() => setBulk(true)}>
+            Sekaligus
+          </button>
+          <button type="button" className={seg(!bulk)} onClick={() => setBulk(false)}>
+            Satu {spot}
+          </button>
+        </div>
+        {bulk ? (
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Nomor {spot}</div>
+            <div className="flex items-center gap-3">
+              <Input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder="Dari" />
+              <span className="text-sm text-slate-500">sampai</span>
+              <Input
+                inputMode="numeric"
+                value={to}
+                onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))}
+                onKeyDown={(e) => e.key === "Enter" && void submit()}
+                placeholder="Sampai"
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {bulkLabels.length === 0
+                ? `Isi rentang yang valid (maks. 100 ${spot} sekali tambah).`
+                : `Akan dibuat ${bulkLabels.length} ${spot} + QR masing-masing. Nomor yang sudah ada dilewati.`}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Nomor / kode {spot}</div>
             <Input
               autoFocus
-              value={addLabel}
-              onChange={(e) => setAddLabel(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addTable();
-              }}
+              value={single}
+              onChange={(e) => setSingle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void submit()}
               placeholder="mis. 1, A2, VIP"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Ditampilkan sebagai &ldquo;{spotCap} 1&rdquo; ke pelanggan.
             </p>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding}>
-              Batal
-            </Button>
-            <Button onClick={() => void addTable()} disabled={adding || !normalizeLabel(addLabel)}>
-              {adding ? "Menambah..." : "Tambah"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog QR */}
-      <QrDialog table={qrTable} onClose={() => setQrTable(null)} spotCap={spotCap} />
-    </div>
-  );
-}
-
-function StatusStrip({ on, hasTables, spot }: { on: boolean; hasTables: boolean; spot: string }) {
-  const title = on
-    ? "Menerima pesanan customer"
-    : hasTables
-      ? `QR ${spot} belum berfungsi`
-      : "Belum menerima pesanan customer";
-  const sub = on
-    ? `Customer bisa scan QR ${spot} atau pesan dari app.`
-    : hasTables
-      ? 'QR sudah dibuat, tapi customer yang scan akan lihat "belum menerima pesanan". Nyalakan "Terima pesanan customer" agar QR aktif.'
-      : `QR ${spot} baru aktif setelah kamu nyalakan "Terima pesanan customer".`;
-  return (
-    <Link
-      href="/admin/settings/terima-pesanan"
-      className={cn(
-        "flex items-center gap-3 rounded-2xl border px-4 py-3 transition",
-        on
-          ? "border-emerald-300 bg-emerald-50/70 hover:bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/[0.07]"
-          : "border-amber-300 bg-amber-50/70 hover:bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/[0.07]",
-      )}
-    >
-      {on ? (
-        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-      ) : (
-        <TriangleAlert className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-bold text-slate-900 dark:text-white">{title}</div>
-        <div className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{sub}</div>
-      </div>
-      <span className="flex shrink-0 items-center text-sm font-bold text-blue-600 dark:text-blue-300">
-        {on ? "Atur" : "Aktifkan"}
-        <ChevronRight className="h-4 w-4" />
-      </span>
-    </Link>
+        )}
+        <Button onClick={() => void submit()} disabled={!canSubmit || busy} className="w-full">
+          {busy ? "Menambah..." : bulk && bulkLabels.length ? `Tambah ${bulkLabels.length} ${spot}` : "Tambah"}
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
