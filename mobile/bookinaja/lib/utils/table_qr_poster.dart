@@ -41,8 +41,8 @@ Future<Uint8List> buildTablesQrPdf({
 /// unduh/cetak. Isi: header brand (mark + wordmark), QR besar hitam-putih agar
 /// gampang di-scan, label meja, nama bisnis, instruksi, dan footer domain.
 ///
-/// QR sengaja dibiarkan hitam pekat di atas putih (tanpa embed logo di tengah)
-/// demi keandalan pemindaian — branding ditaruh di sekeliling, bukan di modul QR.
+/// QR hitam pekat di atas putih dengan mark Bookinaja kecil di tengah; error
+/// correction H menjaga keandalan pemindaian.
 Future<Uint8List> buildTableQrPoster({
   required String url,
   required String tableLabel,
@@ -103,9 +103,13 @@ Future<Uint8List> buildTableQrPoster({
       ..color = BK.line,
   );
 
+  // Mark Bookinaja di tengah QR (EC level H) — sama dgn tampilan di layar.
   final qrPainter = QrPainter(
     data: url,
     version: QrVersions.auto,
+    errorCorrectionLevel: QrErrorCorrectLevel.H,
+    embeddedImage: mark,
+    embeddedImageStyle: const QrEmbeddedImageStyle(size: Size(qrSize * 0.22, qrSize * 0.22)),
     gapless: true,
     eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: qrInk),
     dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: qrInk),

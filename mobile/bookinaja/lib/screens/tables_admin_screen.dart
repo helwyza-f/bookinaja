@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
@@ -16,6 +15,7 @@ import '../ui/toast.dart';
 import '../utils/table_qr_poster.dart';
 import '../widgets/adaptive_page.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/branded_qr.dart';
 import '../ui/responsive.dart';
 import 'dinein_publish_screen.dart';
 
@@ -303,12 +303,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(BK.rSm),
                 ),
-                child: QrImageView(
-                  data: url,
-                  version: QrVersions.auto,
-                  size: 220,
-                  gapless: false,
-                ),
+                child: BrandedQr(data: url, size: 220),
               ),
               const SizedBox(height: 14),
               Text(
@@ -730,11 +725,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                   child: Center(
                     child: Opacity(
                       opacity: t.isActive ? 1 : 0.3,
-                      child: QrImageView(
-                        data: AppConfig.tableQrUrl(t.qrToken),
-                        version: QrVersions.auto,
-                        padding: EdgeInsets.zero,
-                      ),
+                      child: BrandedQr(data: AppConfig.tableQrUrl(t.qrToken)),
                     ),
                   ),
                 ),

@@ -78,6 +78,15 @@ const apexTableUrl = (token: string): string => {
   return `${protocol}//${apex}/table/${token}`;
 };
 
+// Mark Bookinaja di tengah QR (EC level H) — sama dgn BrandedQr mobile.
+const QR_MARK = "/brand/qr-mark.png";
+const qrMark = (size: number) => ({
+  src: QR_MARK,
+  height: Math.round(size * 0.22),
+  width: Math.round(size * 0.22),
+  excavate: true,
+});
+
 export default function TablesAdminPage() {
   const { offersSelfOrder: selfOrderOn } = useAdminSession();
   // Self-order belum aktif → arahkan ke pengaturan untuk mengaktifkannya dulu
@@ -230,10 +239,12 @@ function TablesAdminInner() {
       .t{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#475069;font-weight:700}
       .l{font-size:44px;font-weight:800}.q{padding:18px;border:2px solid #E2E6EE;border-radius:24px}
       .h{font-size:14px;color:#475069;max-width:280px;line-height:1.5}.b{font-size:11px;color:#8A93A8}
+      .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:900;letter-spacing:-.02em}.brand img{width:40px;height:40px;border-radius:10px}
     </style></head><body>${html}</body></html>`);
     w.document.close();
     w.focus();
-    setTimeout(() => w.print(), 300);
+    // Beri waktu logo (img) termuat sebelum dialog cetak.
+    setTimeout(() => w.print(), 800);
   };
 
   const activeCount = tables.filter((t) => t.is_active).length;
@@ -342,7 +353,7 @@ function TablesAdminInner() {
                     className="flex cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-3 pr-1 transition hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-[#0f0f17]"
                   >
                     <div className={cn("mr-2 flex justify-center rounded-xl bg-white p-1", !t.is_active && "opacity-30")}>
-                      <QRCodeSVG value={apexTableUrl(t.qr_token)} className="h-auto w-full" level="M" />
+                      <QRCodeSVG value={apexTableUrl(t.qr_token)} size={256} className="h-auto w-full" level="H" imageSettings={qrMark(256)} />
                     </div>
                     <div className="mt-2 flex items-center">
                       <div className="min-w-0 flex-1">
@@ -386,12 +397,17 @@ function TablesAdminInner() {
       <div ref={printRef} className="hidden">
         {tables.map((t) => (
           <div key={t.id} className="p">
+            <div className="brand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`${typeof window === "undefined" ? "" : window.location.origin}${QR_MARK}`} alt="" />
+              <span>Bookinaja</span>
+            </div>
             <div className="t">{tenantName}</div>
             <div className="l">
               {spotCap} {t.label}
             </div>
             <div className="q">
-              <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" />
+              <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="H" imageSettings={{ ...qrMark(260), src: `${typeof window === "undefined" ? "" : window.location.origin}${QR_MARK}` }} />
             </div>
             <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot} — tanpa antre di kasir.</div>
             <div className="b">Powered by Bookinaja</div>
@@ -409,7 +425,7 @@ function TablesAdminInner() {
         onSubmit={addTables}
       />
 
-      <QrDialog table={qrTable} onClose={() => setQrTable(null)} spotCap={spotCap} />
+      <QrDialog table={qrTable} onClose={() => setQrTable(null)} spotCap={spotCap} tenantName={tenantName} />
     </div>
   );
 }
@@ -568,7 +584,17 @@ function AddTablesDialog({
   );
 }
 
-function QrDialog({ table, onClose, spotCap }: { table: TenantTable | null; onClose: () => void; spotCap: string }) {
+function QrDialog({
+  table,
+  onClose,
+  spotCap,
+  tenantName,
+}: {
+  table: TenantTable | null;
+  onClose: () => void;
+  spotCap: string;
+  tenantName: string;
+}) {
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const url = table ? apexTableUrl(table.qr_token) : "";
 
@@ -581,13 +607,78 @@ function QrDialog({ table, onClose, spotCap }: { table: TenantTable | null; onCl
     }
   };
 
-  const downloadQr = () => {
-    const canvas = canvasWrapRef.current?.querySelector("canvas");
-    if (!canvas || !table) return;
+  // Unduh poster ber-branding (mirror buildTableQrPoster mobile): pita gelap
+  // + mark & wordmark Bookinaja, QR besar ber-logo, label, nama bisnis, instruksi.
+  const downloadQr = async () => {
+    const qr = canvasWrapRef.current?.querySelector("canvas");
+    if (!qr || !table) return;
+    const W = 1080;
+    const H = 1500;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    if (!g) return;
+    const font = (px: number, weight: number) => `${weight} ${px}px Inter, system-ui, sans-serif`;
+    const center = (text: string, y: number, px: number, weight: number, color: string) => {
+      g.font = font(px, weight);
+      g.fillStyle = color;
+      g.textAlign = "center";
+      g.textBaseline = "top";
+      g.fillText(text, W / 2, y, W - 144);
+    };
+    g.fillStyle = "#FFFFFF";
+    g.fillRect(0, 0, W, H);
+    // Header brand
+    g.fillStyle = "#1A181D";
+    g.fillRect(0, 0, W, 210);
+    const mark = await new Promise<HTMLImageElement | null>((res) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = QR_MARK;
+    });
+    g.font = font(62, 900);
+    const wordW = g.measureText("Bookinaja").width;
+    const groupW = (mark ? 132 : 0) + wordW;
+    let gx = (W - groupW) / 2;
+    if (mark) {
+      g.save();
+      g.beginPath();
+      g.roundRect(gx, 51, 108, 108, 24);
+      g.clip();
+      g.drawImage(mark, gx, 51, 108, 108);
+      g.restore();
+      gx += 132;
+    }
+    g.fillStyle = "#FFFFFF";
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText("Bookinaja", gx, 105);
+    // Kartu QR
+    const cardW = 800;
+    const cardX = (W - cardW) / 2;
+    const cardY = 280;
+    g.strokeStyle = "#E2E6EE";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(cardX, cardY, cardW, cardW, 28);
+    g.stroke();
+    g.drawImage(qr, cardX + 40, cardY + 40, 720, 720);
+    let y = cardY + cardW + 56;
+    center(`${spotCap} ${table.label}`.trim(), y, 76, 900, "#0D1526");
+    y += 96;
+    if (tenantName.trim()) {
+      center(tenantName.trim(), y, 36, 700, "#2F6BFF");
+      y += 58;
+    }
+    center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()} — tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
+    center("bookinaja.com", H - 70, 26, 700, "#8A93A8");
+
     const safe = (table.label.trim() || table.id).replace(/[^A-Za-z0-9_-]+/g, "-");
     const link = document.createElement("a");
     link.download = `qr-${spotCap.toLowerCase()}-${safe}.png`;
-    link.href = canvas.toDataURL("image/png");
+    link.href = c.toDataURL("image/png");
     link.click();
   };
 
@@ -600,7 +691,7 @@ function QrDialog({ table, onClose, spotCap }: { table: TenantTable | null; onCl
         {table && (
           <div className="flex flex-col items-center gap-4">
             <div ref={canvasWrapRef} className="rounded-2xl bg-white p-3">
-              <QRCodeCanvas value={url} size={220} level="M" marginSize={2} />
+              <QRCodeCanvas value={url} size={720} level="H" marginSize={0} imageSettings={qrMark(720)} style={{ width: 220, height: 220 }} />
             </div>
             <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               Cetak &amp; tempel QR ini di {spotCap.toLowerCase()}. Customer scan → buka katalog (di app bila terpasang,
@@ -625,7 +716,7 @@ function QrDialog({ table, onClose, spotCap }: { table: TenantTable | null; onCl
           <Button variant="outline" onClick={onClose}>
             Tutup
           </Button>
-          <Button onClick={downloadQr} className="gap-2">
+          <Button onClick={() => void downloadQr()} className="gap-2">
             <Download className="h-4 w-4" />
             Unduh QR
           </Button>
