@@ -13,23 +13,17 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Math.round(Number(value || 0)))}`;
 
-const isoDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-function monthRange() {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  return { from: isoDate(start), to: isoDate(now) };
-}
 
 type TrendPoint = {
   month: string;
@@ -92,7 +86,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] || ym;
 
 export default function ProfitLossReportPage() {
-  const [range, setRange] = useState(monthRange);
+  const period = useReportPeriod();
+  const range = period.range;
   const [data, setData] = useState<PL | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -147,21 +142,7 @@ export default function ProfitLossReportPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="date"
-          value={range.from}
-          onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
-          className="h-9 w-auto rounded-lg text-xs"
-        />
-        <span className="text-sm text-slate-400">—</span>
-        <Input
-          type="date"
-          value={range.to}
-          onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
-          className="h-9 w-auto rounded-lg text-xs"
-        />
-      </div>
+      <ReportPeriodBar period={period} />
 
       {loading || !d ? (
         <Skeleton className="h-80 w-full rounded-2xl" />

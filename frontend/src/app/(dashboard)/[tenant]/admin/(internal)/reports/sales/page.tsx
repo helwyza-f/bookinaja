@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import Link from "next/link";
 import {
   ArrowLeft,
-  CalendarDays,
   CheckCircle2,
   Hourglass,
   ReceiptText,
@@ -20,12 +19,13 @@ import {
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -35,35 +35,6 @@ const isoDate = (d: Date) => {
   return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
 };
 
-// Preset periode — paritas _PeriodHeader mobile (today/yesterday/7d/30d/bulan ini).
-type PresetKey = "today" | "yesterday" | "week" | "days30" | "month" | "custom";
-const PRESETS: { key: PresetKey; label: string }[] = [
-  { key: "today", label: "Hari ini" },
-  { key: "yesterday", label: "Kemarin" },
-  { key: "week", label: "7 hari" },
-  { key: "days30", label: "30 hari" },
-  { key: "month", label: "Bulan ini" },
-];
-
-function rangeForPreset(key: PresetKey): { from: string; to: string } {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const minus = (days: number) =>
-    new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
-  switch (key) {
-    case "today":
-      return { from: isoDate(today), to: isoDate(today) };
-    case "yesterday":
-      return { from: isoDate(minus(1)), to: isoDate(minus(1)) };
-    case "week":
-      return { from: isoDate(minus(6)), to: isoDate(today) };
-    case "days30":
-      return { from: isoDate(minus(29)), to: isoDate(today) };
-    case "month":
-    default:
-      return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(today) };
-  }
-}
 
 // Periode pembanding — paritas ReportRange.previousPeriod: rentang sepanjang span
 // hari yang sama, berakhir sehari sebelum `from`.
@@ -155,8 +126,9 @@ export default function SalesInsightPage() {
   const bookingEnabled = appMode !== "pos_only";
   const posActive = appMode !== "booking_only";
 
-  const [preset, setPreset] = useState<PresetKey>("month");
-  const [range, setRange] = useState(() => rangeForPreset("month"));
+  // Periode bersama semua laporan (mirror ReportsController mobile).
+  const period = useReportPeriod();
+  const range = period.range;
   const [loading, setLoading] = useState(true);
 
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
@@ -300,11 +272,6 @@ export default function SalesInsightPage() {
   // dari pergerakan "Diterima".
   const labaDelta = prev ? deltaPct(summary.paid, prev.paid) : null;
 
-  const selectPreset = (key: PresetKey) => {
-    setPreset(key);
-    setRange(rangeForPreset(key));
-  };
-
   const showChannels = bookingEnabled && posActive;
   const channelTotal = summary.bookingTotal + summary.posTotal;
   const staff = breakdown.byStaff.filter((s) => s.label && s.label !== "—" && s.revenue > 0);
@@ -410,48 +377,7 @@ export default function SalesInsightPage() {
           </h1>
           <ReportExportButtons buildDoc={buildDoc} disabled={loading} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => selectPreset(p.key)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                preset === p.key
-                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-            <CalendarDays className="h-3.5 w-3.5" />
-            Rentang
-          </div>
-          <Input
-            type="date"
-            value={range.from}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, from: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-          <span className="text-sm text-slate-400">—</span>
-          <Input
-            type="date"
-            value={range.to}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, to: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-        </div>
+        <ReportPeriodBar period={period} />
       </header>
 
       {/* Hero Laba (paritas _labaHero) */}

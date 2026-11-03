@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Ban,
   Boxes,
-  CalendarDays,
   CheckCircle2,
   ChevronRight,
   Coins,
@@ -23,11 +22,12 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { canAccessAdminRoute, hasPermission } from "@/lib/admin-access";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 type ReportMenu = {
   title: string;
@@ -39,40 +39,7 @@ type ReportMenu = {
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
-const isoDate = (d: Date) => {
-  const tzOffset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
-};
 
-// Preset periode — paritas _PeriodHeader mobile (today/yesterday/7d/30d/bulan ini).
-type PresetKey = "today" | "yesterday" | "week" | "days30" | "month" | "custom";
-const PRESETS: { key: PresetKey; label: string }[] = [
-  { key: "today", label: "Hari ini" },
-  { key: "yesterday", label: "Kemarin" },
-  { key: "week", label: "7 hari" },
-  { key: "days30", label: "30 hari" },
-  { key: "month", label: "Bulan ini" },
-];
-
-function rangeForPreset(key: PresetKey): { from: string; to: string } {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const minus = (days: number) =>
-    new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
-  switch (key) {
-    case "today":
-      return { from: isoDate(today), to: isoDate(today) };
-    case "yesterday":
-      return { from: isoDate(minus(1)), to: isoDate(minus(1)) };
-    case "week":
-      return { from: isoDate(minus(6)), to: isoDate(today) };
-    case "days30":
-      return { from: isoDate(minus(29)), to: isoDate(today) };
-    case "month":
-    default:
-      return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(today) };
-  }
-}
 
 export default function ReportsIndexPage() {
   const { appMode, kasirEnabled, user } = useAdminSession();
@@ -85,8 +52,9 @@ export default function ReportsIndexPage() {
   const canSeeStock = canAccessAdminRoute("/admin/inventory", user);
 
   // Ringkasan periode (mirror reports_screen.dart: hero Laba + grid KPI).
-  const [preset, setPreset] = useState<PresetKey>("month");
-  const [range, setRange] = useState(() => rangeForPreset("month"));
+  // Periode bersama semua laporan (mirror ReportsController mobile).
+  const period = useReportPeriod();
+  const range = period.range;
   const [revenue, setRevenue] = useState({ total: 0, paid: 0, outstanding: 0, entries: 0 });
   const [expense, setExpense] = useState({ total: 0 });
   const [loading, setLoading] = useState(true);
@@ -247,11 +215,6 @@ export default function ReportsIndexPage() {
       : []),
   ];
 
-  const selectPreset = (key: PresetKey) => {
-    setPreset(key);
-    setRange(rangeForPreset(key));
-  };
-
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       {/* Judul + pemilih periode (preset chips + rentang khusus) — paritas mobile */}
@@ -259,48 +222,7 @@ export default function ReportsIndexPage() {
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
           Laporan
         </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => selectPreset(p.key)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                preset === p.key
-                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-            <CalendarDays className="h-3.5 w-3.5" />
-            Rentang
-          </div>
-          <Input
-            type="date"
-            value={range.from}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, from: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-          <span className="text-sm text-slate-400">—</span>
-          <Input
-            type="date"
-            value={range.to}
-            onChange={(e) => {
-              setPreset("custom");
-              setRange((r) => ({ ...r, to: e.target.value }));
-            }}
-            className="h-9 w-auto rounded-lg text-xs"
-          />
-        </div>
+        <ReportPeriodBar period={period} />
       </header>
 
       {/* Hero Laba — gradient biru brand (paritas _labaHero mobile) */}

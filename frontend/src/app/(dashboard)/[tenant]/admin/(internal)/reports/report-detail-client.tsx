@@ -27,6 +27,8 @@ import {
   type ReportDoc,
 } from "@/lib/report-export";
 import { ReportExportButtons } from "./report-export-buttons";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 export type ReportKind =
   | "revenue"
@@ -165,13 +167,16 @@ export function ReportDetailClient({
   initial?: { promo?: string; promoId?: string; promoLabel?: string; from?: string; to?: string };
 }) {
   const config = configs[kind];
+  // Periode bersama semua laporan (mirror ReportsController mobile); from/to
+  // dari URL drill-down menang atas periode tersimpan.
+  const period = useReportPeriod({ from: initial?.from, to: initial?.to });
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<ReportFilters>({
     search: "",
-    from: initial?.from || "",
-    to: initial?.to || "",
+    from: period.range.from,
+    to: period.range.to,
     promo: initial?.promo || "",
     promoId: initial?.promoId || "",
     promoLabel: initial?.promoLabel || "",
@@ -185,6 +190,13 @@ export function ReportDetailClient({
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    setFilters((f) =>
+      f.from === period.range.from && f.to === period.range.to
+        ? f
+        : { ...f, from: period.range.from, to: period.range.to, page: 1 },
+    );
+  }, [period.range.from, period.range.to]);
   // Tren harian (server-agregat) — hanya untuk laporan bernilai uang & berperiode.
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const hasTrend = kind === "revenue" || kind === "transactions";
@@ -292,6 +304,7 @@ export function ReportDetailClient({
         </div>
       </div>
 
+      <ReportPeriodBar period={period} />
       <ReportRichSection
         kind={kind}
         rows={rows}
@@ -311,18 +324,6 @@ export function ReportDetailClient({
           onChange={(event) => updateFilter({ search: event.target.value })}
           placeholder="Cari nomor, pelanggan, status"
           className="rounded-xl md:col-span-2"
-        />
-        <Input
-          type="date"
-          value={filters.from}
-          onChange={(event) => updateFilter({ from: event.target.value })}
-          className="rounded-xl"
-        />
-        <Input
-          type="date"
-          value={filters.to}
-          onChange={(event) => updateFilter({ to: event.target.value })}
-          className="rounded-xl"
         />
         {hasStatusFilter ? (
           <select

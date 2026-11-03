@@ -13,22 +13,18 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
+import { useReportPeriod } from "@/lib/report-period";
+import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 type Row = Record<string, unknown>;
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
-const isoDate = (d: Date) => d.toISOString().slice(0, 10);
-function monthRange() {
-  const now = new Date();
-  return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(now) };
-}
 
 function UtilizationTable({
   title,
@@ -100,7 +96,8 @@ export default function OccupancyReportPage() {
   const showResource = appMode !== "pos_only";
   const showTable = appMode !== "booking_only" || kasirEnabled;
 
-  const [range, setRange] = useState(monthRange);
+  const period = useReportPeriod();
+  const range = period.range;
   const [byResource, setByResource] = useState<Row[]>([]);
   const [byTable, setByTable] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -169,21 +166,7 @@ export default function OccupancyReportPage() {
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="date"
-          value={range.from}
-          onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
-          className="h-9 w-auto rounded-lg text-xs"
-        />
-        <span className="text-sm text-slate-400">—</span>
-        <Input
-          type="date"
-          value={range.to}
-          onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
-          className="h-9 w-auto rounded-lg text-xs"
-        />
-      </div>
+      <ReportPeriodBar period={period} />
 
       {showResource ? (
         <UtilizationTable
