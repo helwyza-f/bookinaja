@@ -173,7 +173,7 @@ class _ActiveHero extends StatelessWidget {
   }
 }
 
-/// Hero Lifetime Deal — kartu "premium": tinta gelap + aksen emas, ikon ∞,
+/// Hero Lifetime Deal — gradasi hero brand + aksen emas, ikon ∞,
 /// dan ringkasan benefit. Beda jelas dari langganan bulanan biasa.
 class _LifetimeHero extends StatelessWidget {
   final SubView view;
@@ -189,7 +189,7 @@ class _LifetimeHero extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [BK.ink, BK.heroBottom],
+            colors: BK.heroGradient,
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
