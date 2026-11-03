@@ -1,29 +1,28 @@
 "use client";
 
+// Payment gateway (BYO) — mirror payment_gateway_settings.dart mobile:
+// Midtrans & Xendit disimpan BERDAMPINGAN (tab provider), satu yang aktif.
+// Kartu status + rincian, lingkungan, kredensial, simpan / jadikan aktif /
+// tes koneksi / hapus. Tambahan web: URL webhook untuk disalin ke dashboard gateway.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AxiosError } from "axios";
 import {
+  BadgeCheck,
   CheckCircle2,
+  Circle,
   Copy,
-  CreditCard,
-  Eye,
-  EyeOff,
-  Key,
+  KeyRound,
   Loader2,
-  Radio,
-  RefreshCw,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
+  PauseCircle,
+  Power,
+  RadioTower,
   Trash2,
-  Zap,
 } from "lucide-react";
+import { toast } from "sonner";
 import api from "@/lib/api";
-import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
-import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -32,17 +31,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 
 type Provider = "midtrans" | "xendit";
-type Environment = "sandbox" | "production";
-
-type AdminView = {
+type Gateway = {
   provider: string;
   environment: string;
   client_key: string;
@@ -51,565 +47,327 @@ type AdminView = {
   callback_secret_set: boolean;
   status: string;
   last_error?: string;
-  verified_at?: string;
-  updated_at: string;
+  is_active?: boolean;
 };
 
-const PROVIDER_INFO: Record<Provider, { label: string; desc: string }> = {
-  midtrans: {
-    label: "Midtrans",
-    desc: "QRIS, Virtual Account, E-wallet, Kartu Kredit",
-  },
-  xendit: {
-    label: "Xendit",
-    desc: "QRIS, Virtual Account, E-wallet, Direct Debit",
-  },
-};
-
-const STATUS_UI: Record<string, { icon: typeof Shield; label: string; tone: string }> = {
-  verified: {
-    icon: ShieldCheck,
-    label: "Terverifikasi",
-    tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
-  },
-  unverified: {
-    icon: ShieldAlert,
-    label: "Belum diverifikasi",
-    tone: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
-  },
-  disabled: {
-    icon: Shield,
-    label: "Nonaktif",
-    tone: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400",
-  },
-};
+const label = (p: string) => (p === "xendit" ? "Xendit" : "Midtrans");
+const errMsg = (e: unknown, fb: string) => (e as AxiosError<{ error?: string }>)?.response?.data?.error || fb;
 
 export default function PaymentGatewaySettingsPage() {
   const { user } = useAdminSession();
+  const locked = useMemo(
+    () => analyzeTenantFeatureAccess(user || {}, { anyFeatures: ["payment_method_management"] }).state !== "available",
+    [user],
+  );
 
-  const [data, setData] = useState<AdminView | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  // Form state
+  const [byProvider, setByProvider] = useState<Record<string, Gateway>>({});
   const [provider, setProvider] = useState<Provider>("midtrans");
-  const [environment, setEnvironment] = useState<Environment>("sandbox");
+  const [environment, setEnvironment] = useState("sandbox");
   const [serverKey, setServerKey] = useState("");
   const [clientKey, setClientKey] = useState("");
   const [callbackSecret, setCallbackSecret] = useState("");
-  const [showServerKey, setShowServerKey] = useState(false);
-  const [showCallbackSecret, setShowCallbackSecret] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const planGate = useMemo(
-    () =>
-      analyzeTenantFeatureAccess(user || {}, {
-        anyFeatures: ["payment_method_management"],
-      }),
-    [user],
-  );
-  const featureLocked = planGate.state !== "available";
+  const gw: Gateway | undefined = byProvider[provider];
+  const hasCreds = Boolean(gw?.server_key_set && gw?.provider);
+  const disabled = (gw?.status || "").toLowerCase() === "disabled";
+  const verified = ["verified", "active"].includes((gw?.status || "").toLowerCase());
+  const configured = hasCreds && !disabled;
+  const stateLabel = !hasCreds ? "Belum di-setup" : disabled ? "Nonaktif" : verified ? "Aktif · terverifikasi" : "Aktif · belum dites";
 
-  const tenantId = useMemo(() => {
-    const u = user as Record<string, unknown> | null;
-    return String(u?.tenant_id || u?.tenantID || u?.tenantId || "");
-  }, [user]);
-
-  const webhookUrl = useMemo(() => {
-    // Webhook di-serve backend di /api/webhooks/... (BUKAN di bawah versi
-    // /api/v1). Ambil origin lalu tempel /api/webhooks agar cocok dengan route
-    // Go dan lolos reverse-proxy /api/* — bukan ditangani Next (yang balas 404).
-    const origin = API_BASE.replace(/\/api\/v1\/?$/, "").replace(/\/$/, "");
-    if (provider === "xendit" && tenantId) {
-      return `${origin}/api/webhooks/xendit/${tenantId}`;
-    }
-    return `${origin}/api/webhooks/midtrans`;
-  }, [provider, tenantId]);
-
-  const fetchConfig = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/payment-gateway");
-      const view: AdminView | null = res.data?.data || null;
-      setData(view);
-      if (view && view.provider) {
-        setProvider(view.provider as Provider);
-        setEnvironment(view.environment as Environment);
-        setClientKey(view.client_key || "");
-        // Don't overwrite server key / secret — masked values are display-only
-        setServerKey("");
-        setCallbackSecret("");
-      }
-    } catch {
-      // Not configured yet — that's fine
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
+  const bind = useCallback((p: Provider, map: Record<string, Gateway>) => {
+    setProvider(p);
+    const g = map[p];
+    setEnvironment(g?.environment || "sandbox");
+    setClientKey(g?.client_key || "");
+    setServerKey("");
+    setCallbackSecret("");
   }, []);
 
-  useEffect(() => {
-    if (!featureLocked) void fetchConfig();
-    else setLoading(false);
-  }, [featureLocked, fetchConfig]);
+  const load = useCallback(
+    async (keep?: Provider) => {
+      try {
+        const res = await api.get("/admin/payment-gateway/all");
+        const items: Gateway[] = Array.isArray(res.data?.items) ? res.data.items : [];
+        const map: Record<string, Gateway> = {};
+        items.filter((g) => g.provider).forEach((g) => (map[g.provider] = g));
+        setByProvider(map);
+        const active = String(res.data?.active_provider || "");
+        bind(keep ?? ((active as Provider) || "midtrans"), map);
+      } catch {
+        setByProvider({});
+      } finally {
+        setLoading(false);
+      }
+    },
+    [bind],
+  );
 
-  const handleSave = async () => {
-    if (!serverKey.trim() && !data?.server_key_set) {
-      toast.error("Server key wajib diisi");
-      return;
-    }
-    if (provider === "midtrans" && !clientKey.trim() && !data?.client_key) {
-      toast.error("Client key wajib diisi untuk Midtrans");
-      return;
-    }
+  useEffect(() => {
+    if (locked) setLoading(false);
+    else void load();
+  }, [locked, load]);
+
+  const webhookUrl = useMemo(() => {
+    const origin = API_BASE.replace(/\/api\/v1\/?$/, "").replace(/\/$/, "");
+    const u = user as Record<string, unknown> | null;
+    const tenantId = String(u?.tenant_id || u?.tenantID || u?.tenantId || "");
+    return provider === "xendit" && tenantId ? `${origin}/api/webhooks/xendit/${tenantId}` : `${origin}/api/webhooks/midtrans`;
+  }, [provider, user]);
+
+  const save = async () => {
+    if (!gw?.server_key_set && !serverKey.trim()) return toast.error("Server key wajib diisi");
+    if (provider === "midtrans" && !gw?.client_key && !clientKey.trim()) return toast.error("Client key wajib untuk Midtrans");
+    if (provider === "xendit" && !gw?.callback_secret_set && !callbackSecret.trim())
+      return toast.error("Callback verification token wajib untuk Xendit");
     setSaving(true);
     try {
-      const payload: Record<string, string> = {
+      await api.put("/admin/payment-gateway", {
         provider,
         environment,
-      };
-      // Only send keys if user entered new values
-      if (serverKey.trim()) payload.server_key = serverKey.trim();
-      if (clientKey.trim()) payload.client_key = clientKey.trim();
-      if (callbackSecret.trim()) payload.callback_secret = callbackSecret.trim();
-
-      const res = await api.put("/admin/payment-gateway", payload);
-      setData(res.data?.data || null);
-      setServerKey("");
-      setCallbackSecret("");
-      toast.success("Konfigurasi gateway disimpan");
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Gagal menyimpan konfigurasi");
+        server_key: serverKey.trim(),
+        client_key: clientKey.trim(),
+        callback_secret: callbackSecret.trim(),
+      });
+      toast.success(`${label(provider)} tersimpan`, { description: "Provider ini kini aktif. Metode online bisa diaktifkan." });
+      await load(provider);
+    } catch (e) {
+      toast.error("Gagal menyimpan", { description: errMsg(e, "Coba lagi.") });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleTest = async () => {
+  const setActive = async () => {
+    try {
+      await api.post("/admin/payment-gateway/activate", { provider });
+      toast.success(`${label(provider)} dijadikan aktif`);
+      await load(provider);
+    } catch (e) {
+      toast.error("Gagal mengaktifkan", { description: errMsg(e, "Coba lagi.") });
+    }
+  };
+
+  const test = async () => {
     setTesting(true);
     try {
-      const res = await api.post("/admin/payment-gateway/test");
-      setData(res.data?.data || null);
-      toast.success("Koneksi berhasil — gateway terverifikasi!");
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Koneksi gagal");
+      await api.post(`/admin/payment-gateway/test?provider=${provider}`);
+      toast.success(`Koneksi ${label(provider)} OK`);
+      await load(provider);
+    } catch (e) {
+      toast.error("Tes koneksi gagal", { description: errMsg(e, "Coba lagi.") });
     } finally {
       setTesting(false);
     }
   };
 
-  const handleDelete = async () => {
-    setDeleting(true);
+  const remove = async () => {
     try {
-      await api.delete("/admin/payment-gateway");
-      setData(null);
-      setServerKey("");
-      setClientKey("");
-      setCallbackSecret("");
-      setProvider("midtrans");
-      setEnvironment("sandbox");
+      await api.delete(`/admin/payment-gateway?provider=${provider}`);
       setConfirmDelete(false);
-      toast.success("Konfigurasi gateway dihapus");
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      toast.error(err.response?.data?.error || "Gagal menghapus");
-    } finally {
-      setDeleting(false);
+      toast.success(`Konfigurasi ${label(provider)} dihapus`);
+      await load(provider);
+    } catch (e) {
+      toast.error("Gagal menghapus", { description: errMsg(e, "Coba lagi.") });
     }
   };
 
-  const copyWebhookUrl = () => {
-    void navigator.clipboard.writeText(webhookUrl);
-    toast.success("URL webhook disalin");
-  };
-
-  const statusInfo = STATUS_UI[data?.status || ""] || STATUS_UI.unverified;
-  const StatusIcon = statusInfo.icon;
-
-  const isConfigured = Boolean(data && data.provider && data.server_key_set);
-  const hasUnsavedChanges =
-    serverKey.trim() !== "" || callbackSecret.trim() !== "" ||
-    (data && (provider !== data.provider || environment !== data.environment)) ||
-    (data && clientKey.trim() !== "" && clientKey !== data.client_key) ||
-    (!data && (serverKey.trim() || clientKey.trim()));
-
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-20 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
-        <div className="h-64 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+      <div className="mx-auto max-w-xl space-y-3">
+        <div className="h-28 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+        <div className="h-48 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
       </div>
     );
   }
 
+  const segment = <T extends string>(value: T, options: [T, string][], onChange: (v: T) => void) => (
+    <div className="flex rounded-xl bg-slate-100 p-[3px] dark:bg-white/5">
+      {options.map(([v, l]) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(v)}
+          className={cn(
+            "flex-1 rounded-[10px] py-2 text-sm font-bold transition",
+            value === v ? "bg-white text-slate-950 shadow-sm dark:bg-white/15 dark:text-white" : "text-slate-400",
+          )}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+
+  const StatusIcon = configured ? BadgeCheck : disabled ? PauseCircle : KeyRound;
+
   return (
-    <div className="space-y-4 pb-12">
+    <div className="mx-auto max-w-xl space-y-4 pb-12">
+      <h1 className="text-lg font-bold text-slate-950 dark:text-white">Payment Gateway</h1>
       <PlanFeatureCallout
         input={user || {}}
         title="Payment Gateway"
         description="Hubungkan gateway pembayaran milikmu untuk menerima uang langsung ke akun bisnismu."
         requirement={{ anyFeatures: ["payment_method_management"] }}
       />
-
-      {/* Header */}
-      <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              Gateway
-            </p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">
-              Payment Gateway
-            </h1>
-            <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Hubungkan Midtrans atau Xendit — uang booking dan POS langsung masuk ke akunmu.
-            </p>
-          </div>
-          {isConfigured ? (
-            <div className="flex items-center gap-2">
-              <div className={cn("flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium", statusInfo.tone)}>
-                <StatusIcon className="h-3.5 w-3.5" />
-                {statusInfo.label}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </Card>
-
-      {/* Main form */}
-      <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-        {/* Provider selector */}
-        <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-          <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-            Provider
-          </p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Pilih provider payment gateway.
-          </p>
-        </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
-          {(Object.entries(PROVIDER_INFO) as [Provider, { label: string; desc: string }][]).map(
-            ([key, info]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setProvider(key)}
-                disabled={featureLocked}
+      {locked ? null : (
+        <>
+          {/* Kartu status */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
+            <div className="flex items-center gap-3">
+              <span
                 className={cn(
-                  "rounded-xl border px-4 py-4 text-left transition-colors",
-                  provider === key
-                    ? "border-blue-500 bg-blue-50 dark:border-blue-400/50 dark:bg-blue-500/10"
-                    : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20",
+                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+                  configured ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10" : disabled ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10" : "bg-slate-100 text-slate-400 dark:bg-white/5",
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "rounded-xl p-2.5",
-                    provider === key
-                      ? "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300"
-                      : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400",
-                  )}>
-                    <CreditCard className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                      {info.label}
-                    </div>
-                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {info.desc}
-                    </div>
-                  </div>
+                <StatusIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[15px] font-extrabold text-slate-950 dark:text-white">{stateLabel}</span>
+                  {hasCreds ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                        gw?.is_active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-white/10",
+                      )}
+                    >
+                      {gw?.is_active ? "Aktif" : "Cadangan"}
+                    </span>
+                  ) : null}
                 </div>
-              </button>
-            ),
-          )}
-        </div>
-
-        {/* Environment */}
-        <div className="border-t border-slate-100 px-5 py-4 dark:border-white/5">
-          <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-            Environment
-          </p>
-          <div className="mt-3 flex gap-2">
-            {(["sandbox", "production"] as Environment[]).map((env) => (
-              <button
-                key={env}
-                type="button"
-                onClick={() => setEnvironment(env)}
-                disabled={featureLocked}
-                className={cn(
-                  "rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors",
-                  environment === env
-                    ? env === "production"
-                      ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
-                      : "border-blue-500 bg-blue-50 text-blue-800 dark:border-blue-400/50 dark:bg-blue-500/10 dark:text-blue-300"
-                    : "border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-slate-400 dark:hover:border-white/20",
-                )}
-              >
-                {env === "sandbox" ? "Sandbox" : "Production"}
-              </button>
-            ))}
-          </div>
-          {environment === "production" ? (
-            <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-              ⚠️ Mode production — transaksi nyata akan diproses.
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-              Mode sandbox — gunakan untuk testing sebelum go-live.
-            </p>
-          )}
-        </div>
-
-        {/* Credentials */}
-        <div className="border-t border-slate-100 px-5 py-4 dark:border-white/5">
-          <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-            Kredensial
-          </p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Ambil dari dashboard {PROVIDER_INFO[provider].label}. Key disimpan terenkripsi.
-          </p>
-        </div>
-        <div className="space-y-4 px-5 pb-5">
-          {/* Server Key */}
-          <div>
-            <Label className="mb-1.5 flex items-center gap-2 text-sm">
-              <Key className="h-3.5 w-3.5 text-slate-400" />
-              Server Key
-              {data?.server_key_set ? (
-                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  Sudah diisi
-                </span>
-              ) : null}
-            </Label>
-            <div className="relative">
-              <Input
-                type={showServerKey ? "text" : "password"}
-                placeholder={data?.server_key_masked || "Masukkan server key..."}
-                value={serverKey}
-                onChange={(e) => setServerKey(e.target.value)}
-                disabled={featureLocked}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowServerKey((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                {showServerKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Client Key (Midtrans only) */}
-          {provider === "midtrans" ? (
-            <div>
-              <Label className="mb-1.5 flex items-center gap-2 text-sm">
-                <Key className="h-3.5 w-3.5 text-slate-400" />
-                Client Key
-                {data?.client_key ? (
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                    Sudah diisi
-                  </span>
-                ) : null}
-              </Label>
-              <Input
-                type="text"
-                placeholder={data?.client_key || "Masukkan client key..."}
-                value={clientKey}
-                onChange={(e) => setClientKey(e.target.value)}
-                disabled={featureLocked}
-              />
-              <p className="mt-1 text-xs text-slate-400">
-                Digunakan di browser customer untuk Snap.js — bersifat publik.
-              </p>
-            </div>
-          ) : null}
-
-          {/* Callback Secret (Xendit only) */}
-          {provider === "xendit" ? (
-            <div>
-              <Label className="mb-1.5 flex items-center gap-2 text-sm">
-                <Shield className="h-3.5 w-3.5 text-slate-400" />
-                Callback Verification Token
-                {data?.callback_secret_set ? (
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                    Sudah diisi
-                  </span>
-                ) : null}
-              </Label>
-              <div className="relative">
-                <Input
-                  type={showCallbackSecret ? "text" : "password"}
-                  placeholder="Masukkan callback token..."
-                  value={callbackSecret}
-                  onChange={(e) => setCallbackSecret(e.target.value)}
-                  disabled={featureLocked}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCallbackSecret((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  {showCallbackSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                <p className="mt-0.5 text-xs leading-snug text-slate-500">
+                  {!hasCreds
+                    ? `Isi kredensial ${label(provider)} untuk memakainya.`
+                    : gw?.is_active
+                      ? "Provider aktif — dipakai untuk pembayaran online."
+                      : "Tersimpan, tapi bukan provider aktif. Jadikan aktif untuk memakainya."}
+                </p>
               </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Digunakan untuk memverifikasi webhook dari Xendit.
-              </p>
             </div>
-          ) : null}
-
-          {/* Save button */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button
-              onClick={() => void handleSave()}
-              disabled={featureLocked || saving || !hasUnsavedChanges}
-              className="h-10 rounded-xl px-5"
-            >
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
-              Simpan
-            </Button>
-            {isConfigured ? (
-              <Button
-                variant="outline"
-                onClick={() => void handleTest()}
-                disabled={featureLocked || testing}
-                className="h-10 rounded-xl px-5"
-              >
-                {testing ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            {hasCreds && gw ? (
+              <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 dark:border-white/5">
+                <Detail label="Provider" value={label(gw.provider)} />
+                <Detail label="Lingkungan" value={gw.environment === "production" ? "Produksi" : "Sandbox"} />
+                <Detail label="Server key" value={gw.server_key_set ? gw.server_key_masked || "Terisi" : "Belum diisi"} ok={gw.server_key_set} />
+                {gw.provider === "xendit" ? (
+                  <Detail label="Callback token" value={gw.callback_secret_set ? "Terisi" : "Belum diisi"} ok={gw.callback_secret_set} />
                 ) : (
-                  <RefreshCw className="mr-2 h-4 w-4" />
+                  <Detail label="Client key" value={gw.client_key || "Belum diisi"} ok={Boolean(gw.client_key)} />
                 )}
-                Test Koneksi
-              </Button>
+                {gw.last_error ? <p className="pt-1 text-xs text-red-600">{gw.last_error}</p> : null}
+              </div>
             ) : null}
           </div>
 
-          {/* Last error */}
-          {data?.last_error ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-              <p className="font-semibold">Error terakhir:</p>
-              <p className="mt-1">{data.last_error}</p>
-            </div>
-          ) : null}
-        </div>
-      </Card>
+          <Section label="Provider">
+            {segment<Provider>(
+              provider,
+              [
+                ["midtrans", byProvider.midtrans?.server_key_set ? "Midtrans ●" : "Midtrans"],
+                ["xendit", byProvider.xendit?.server_key_set ? "Xendit ●" : "Xendit"],
+              ],
+              (v) => v !== provider && bind(v, byProvider),
+            )}
+            <p className="mt-1.5 px-0.5 text-[11px] text-slate-500">Midtrans &amp; Xendit disimpan terpisah. ● = sudah terisi.</p>
+          </Section>
 
-      {/* Webhook URL */}
-      {isConfigured || hasUnsavedChanges ? (
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-              Webhook
-            </p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Paste URL ini di dashboard {PROVIDER_INFO[provider].label} sebagai webhook notification URL.
-            </p>
-          </div>
-          <div className="p-4 sm:p-5">
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-                <span className="block truncate">{webhookUrl}</span>
-              </div>
-              <Button
+          <Section label="Lingkungan">
+            {segment(environment, [["sandbox", "Sandbox (uji)"], ["production", "Produksi"]], setEnvironment)}
+          </Section>
+
+          <Section label="Kredensial">
+            <p className="mb-2.5 px-0.5 text-xs text-slate-500">Ambil dari dashboard {label(provider)}. Disimpan terenkripsi.</p>
+            <div className="space-y-2.5">
+              <Field label="Server key">
+                <Input
+                  type="password"
+                  value={serverKey}
+                  onChange={(e) => setServerKey(e.target.value)}
+                  placeholder={gw?.server_key_set ? "•••• tersimpan — isi untuk ganti" : "Server key dari dashboard gateway"}
+                />
+              </Field>
+              {provider === "midtrans" ? (
+                <Field label="Client key" hint="Dipakai di browser customer untuk Snap — bersifat publik.">
+                  <Input value={clientKey} onChange={(e) => setClientKey(e.target.value)} placeholder="Client key (publik) dari Midtrans" />
+                </Field>
+              ) : (
+                <Field label="Callback verification token" hint="Dipakai untuk memverifikasi webhook dari Xendit.">
+                  <Input
+                    type="password"
+                    value={callbackSecret}
+                    onChange={(e) => setCallbackSecret(e.target.value)}
+                    placeholder={gw?.callback_secret_set ? "•••• tersimpan — isi untuk ganti" : "Token verifikasi webhook Xendit"}
+                  />
+                </Field>
+              )}
+            </div>
+          </Section>
+
+          {/* Tambahan web: URL webhook */}
+          <Section label="URL webhook">
+            <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5 dark:bg-white/5">
+              <span className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300">{webhookUrl}</span>
+              <button
                 type="button"
-                variant="outline"
-                onClick={copyWebhookUrl}
-                className="h-11 shrink-0 rounded-xl px-3"
+                aria-label="Salin URL webhook"
+                onClick={() => {
+                  void navigator.clipboard.writeText(webhookUrl);
+                  toast.success("URL webhook disalin");
+                }}
+                className="text-blue-600"
               >
                 <Copy className="h-4 w-4" />
-              </Button>
+              </button>
             </div>
-            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-              {provider === "midtrans"
-                ? "Midtrans: paste di Settings → Configuration → Payment Notification URL."
-                : "Xendit: paste di Settings → Developers → Webhooks → tambahkan URL."}
-            </p>
-          </div>
-        </Card>
-      ) : null}
+            <p className="mt-1.5 px-0.5 text-[11px] text-slate-500">Tempel di pengaturan notifikasi/webhook dashboard {label(provider)}.</p>
+          </Section>
 
-      {/* Status detail card */}
-      {isConfigured ? (
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-white/5">
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">
-              Status
-            </p>
-          </div>
-          <div className="space-y-3 p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <StatusStat label="Provider" value={PROVIDER_INFO[data?.provider as Provider]?.label || data?.provider || "-"} />
-              <StatusStat label="Environment" value={data?.environment === "production" ? "Production" : "Sandbox"} />
-              <StatusStat
-                label="Verifikasi"
-                value={
-                  data?.verified_at
-                    ? new Date(data.verified_at).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "Belum"
-                }
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                  Hapus konfigurasi
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Metode pembayaran otomatis akan dinonaktifkan.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setConfirmDelete(true)}
-                disabled={featureLocked || deleting}
-                className="h-9 rounded-xl px-3 text-xs"
-              >
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                Hapus
+          <div className="space-y-2.5 pt-1">
+            <Button onClick={() => void save()} disabled={saving} className="h-12 w-full rounded-xl text-[15px] font-bold">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : hasCreds ? "Perbarui kredensial" : "Simpan kredensial"}
+            </Button>
+            {hasCreds && !gw?.is_active ? (
+              <Button variant="outline" onClick={() => void setActive()} className="h-11 w-full gap-2 rounded-xl text-emerald-600">
+                <Power className="h-4 w-4" />
+                Jadikan {label(provider)} aktif
               </Button>
-            </div>
+            ) : null}
+            {hasCreds ? (
+              <>
+                <Button variant="outline" onClick={() => void test()} disabled={testing} className="h-11 w-full gap-2 rounded-xl text-blue-600">
+                  {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RadioTower className="h-4 w-4" />}
+                  Tes koneksi
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmDelete(true)} className="w-full gap-2 text-red-600 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
+                  Hapus konfigurasi {label(provider)}
+                </Button>
+              </>
+            ) : null}
           </div>
-        </Card>
-      ) : null}
+        </>
+      )}
 
-      {/* Delete confirmation dialog */}
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="rounded-2xl">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>Hapus konfigurasi gateway?</DialogTitle>
+            <DialogTitle>Hapus konfigurasi {label(provider)}?</DialogTitle>
             <DialogDescription>
-              Kredensial akan dihapus dan metode pembayaran otomatis (Midtrans/Xendit) akan
-              dinonaktifkan. Customer hanya bisa menggunakan metode manual sampai konfigurasi baru
-              disimpan.
+              Kredensial {label(provider)} dihapus permanen. Konfigurasi provider lain tidak terpengaruh. Bila{" "}
+              {label(provider)} sedang aktif, pembayaran online dimatikan.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setConfirmDelete(false)} className="rounded-xl">
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
               Batal
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => void handleDelete()}
-              disabled={deleting}
-              className="rounded-xl"
-            >
-              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Ya, hapus
+            <Button variant="destructive" onClick={() => void remove()}>
+              Hapus
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -618,15 +376,31 @@ export default function PaymentGatewaySettingsPage() {
   );
 }
 
-function StatusStat({ label, value }: { label: string; value: string }) {
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-      <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
-        {label}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-        {value}
-      </p>
+    <div>
+      <div className="mb-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <div className="text-xs font-semibold text-slate-500">{label}</div>
+      {children}
+      {hint ? <p className="text-[11px] text-slate-500">{hint}</p> : null}
+    </div>
+  );
+}
+
+function Detail({ label, value, ok = true }: { label: string; value: string; ok?: boolean }) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      {ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Circle className="h-3.5 w-3.5 text-slate-300" />}
+      <span className="w-28 text-slate-500">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-right font-semibold text-slate-800 dark:text-slate-200">{value}</span>
     </div>
   );
 }
