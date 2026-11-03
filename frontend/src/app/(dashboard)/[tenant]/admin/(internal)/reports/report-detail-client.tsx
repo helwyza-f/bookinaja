@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -520,6 +521,8 @@ type RowView = {
   amount: string;
   amountTone?: "default" | "red" | "amber";
   pill?: { label: string; tone: PillTone };
+  /** Tujuan saat baris diklik (detail transaksi) — mirror _openTxn mobile. */
+  href?: string;
 };
 
 const toneClasses: Record<RowTone, string> = {
@@ -555,8 +558,8 @@ function ReportRowTile({ view }: { view: RowView }) {
       : view.amountTone === "amber"
         ? "text-amber-600 dark:text-amber-400"
         : "text-slate-900 dark:text-white";
-  return (
-    <div className="flex items-center gap-3 py-3.5">
+  const inner = (
+    <>
       <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", toneClasses[view.tone])}>
         <Icon className="h-[18px] w-[18px]" />
       </span>
@@ -575,8 +578,15 @@ function ReportRowTile({ view }: { view: RowView }) {
           </span>
         ) : null}
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
-    </div>
+      {view.href ? <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" /> : null}
+    </>
+  );
+  return view.href ? (
+    <Link href={view.href} className="-mx-3 flex items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]">
+      {inner}
+    </Link>
+  ) : (
+    <div className="flex items-center gap-3 py-3.5">{inner}</div>
   );
 }
 
@@ -831,6 +841,7 @@ function rowView(kind: ReportKind, row: Record<string, unknown>): RowView {
           : undefined,
       amount: formatIDR(Number(row.total || 0)),
       pill: payPill(row.status_bayar),
+      href: s(row.id) ? (isPos ? `/admin/kasir/pesanan/${s(row.id)}` : `/admin/bookings/${s(row.id)}`) : undefined,
     };
   }
 
