@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
+import '../data/app_runtime_config.dart';
 import '../models/subscription.dart';
 import '../repositories/billing_repository.dart';
 import '../screens/payment_webview_screen.dart';
@@ -74,8 +75,10 @@ Future<bool> runSubscriptionCheckout(
 }
 
 /// Buka halaman konsultasi Scale (paket enterprise) di browser.
-Future<void> openScaleConsult(BuildContext context) async {
-  final uri = Uri.parse('https://bookinaja.com/pricing/scale');
+/// Konsultasi Lifetime Deal via WhatsApp tim Bookinaja (nomor runtime config).
+Future<void> openLifetimeConsult(BuildContext context) async {
+  final uri = Uri.parse('https://wa.me/${AppRuntimeConfig.instance.supportWhatsapp}'
+      '?text=${Uri.encodeComponent('Halo Bookinaja, saya tertarik paket Lifetime Deal.')}');
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
     if (context.mounted) {
       BkToast.info(

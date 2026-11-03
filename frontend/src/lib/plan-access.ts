@@ -359,6 +359,9 @@ export function resolvePlanState(input: {
     periodEnd && !Number.isNaN(periodEnd.getTime()) && periodEnd.getTime() < Date.now(),
   );
   const trialActive = status === "trial" && !periodPast;
+  // Lifetime Deal = langganan aktif TANPA tanggal berakhir (diset manual oleh
+  // platform admin). Tak ada kolom terpisah — diturunkan dari kondisi ini.
+  const isLifetime = status === "active" && !input.current_period_end;
   const isEffectivelyFree =
     (status === "trial" && periodPast) ||
     (status !== "trial" && status !== "active");
@@ -371,6 +374,8 @@ export function resolvePlanState(input: {
       ? "Free"
       : trialActive
       ? "Free Trial"
+      : isLifetime
+        ? "Lifetime"
       : rawPlan === "pro"
         ? "Pro"
         : rawPlan === "scale"
@@ -426,6 +431,7 @@ export function resolvePlanState(input: {
     nextActionLabel,
     outcome,
     isTrial: trialActive,
+    isLifetime,
     isActive: status === "active",
     isFree: effectivePlan === "free",
     isStarter: effectivePlan === "starter",

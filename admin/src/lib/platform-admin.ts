@@ -439,7 +439,7 @@ export function updatePlatformDiscoveryFeedSetting(enableDiscoveryPosts: boolean
 
 export function setPlatformTenantPlan(
   tenantId: string,
-  plan: "free" | "trial" | "starter" | "pro" | "scale",
+  plan: "free" | "trial" | "starter" | "pro" | "lifetime",
 ) {
   return api.patch(`/platform/tenants/${tenantId}/subscription`, { plan });
 }

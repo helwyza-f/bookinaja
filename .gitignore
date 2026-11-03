@@ -23,3 +23,4 @@ docs/*.der
 docs/*.jks
 docs/*.keystore
 docs/*.p12
+.claude/settings.local.json
