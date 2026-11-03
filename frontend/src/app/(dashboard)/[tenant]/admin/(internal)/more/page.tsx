@@ -49,6 +49,7 @@ import {
   selfOrderSpotCap,
 } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
+import { LifetimeHero } from "@/components/dashboard/lifetime-hero";
 
 type Section =
   | "manage"
@@ -224,6 +225,9 @@ function SubscriptionHero({
   trial?: TrialInfo | null;
   plan?: string;
 }) {
+  if (trial?.lifetime && !trial.graceActive) {
+    return <LifetimeHero href="/admin/billing" cta="Lihat langganan" />;
+  }
   const planKey = (trial?.plan || plan || "free").toString();
   const planName = planKey.charAt(0).toUpperCase() + planKey.slice(1);
 

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { bookinajaWaLink } from "@/lib/brand";
 import { resolvePlanState } from "@/lib/plan-access";
+import { LifetimeHero } from "@/components/dashboard/lifetime-hero";
 import {
   annualMonthlyEquivalent,
   annualSavingsPercent,
@@ -168,7 +169,9 @@ export function BillingPlanBoard({
       ) : null}
 
       {/* HERO STATUS — mirror LanggananHero */}
-      {!compact ? (
+      {!compact && planState.isLifetime ? (
+        <LifetimeHero />
+      ) : !compact ? (
         <div
           className={cn(
             "rounded-2xl p-4",

@@ -17,6 +17,8 @@ export type TrialInfo = {
   plan?: string;
   status?: string;
   daysLeft?: number | null;
+  // Lifetime Deal: aktif tanpa tanggal berakhir (diset platform admin).
+  lifetime?: boolean;
   // Grace mode: langganan non-aktif (trial habis / belum bayar). graceActive =
   // tak boleh buat item baru; canCreate = kebalikannya. Selaras backend.
   graceActive?: boolean;
