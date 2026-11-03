@@ -100,6 +100,17 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	plan := strings.ToLower(strings.TrimSpace(req.Plan))
 	interval := strings.ToLower(strings.TrimSpace(req.Interval))
 
+	// Lifetime Deal (status active + period_end NULL) tak boleh checkout langganan:
+	// pembayaran akan mengisi period_end → status lifetime hilang. Klien lama yang
+	// belum mengenal lifetime masih menampilkan pilihan paket, jadi dijaga di sini.
+	var lifetime bool
+	if err := s.db.GetContext(ctx, &lifetime, `
+		SELECT COALESCE(LOWER(subscription_status), '') = 'active'
+		       AND subscription_current_period_end IS NULL
+		FROM tenants WHERE id = $1`, tenantID); err == nil && lifetime {
+		return CheckoutRes{}, ErrLifetimeNoCheckout
+	}
+
 	amount, display, err := s.priceFor(ctx, plan, interval)
 	if err != nil {
 		return CheckoutRes{}, err
@@ -921,6 +932,9 @@ type gatewayCreds struct {
 // ErrTenantGatewayNotConfigured: tenant belum BYO gateway. Pemanggil harus
 // mengarahkan customer ke metode manual, bukan fallback ke akun platform.
 var ErrTenantGatewayNotConfigured = errors.New("tenant belum mengatur payment gateway sendiri")
+
+// ErrLifetimeNoCheckout: tenant Lifetime Deal tak perlu (dan tak boleh) beli paket.
+var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal — semua fitur Pro aktif selamanya, tidak perlu membeli paket")
 
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)
 // dari env. HANYA untuk penagihan subscription (tenant→Bookinaja).
