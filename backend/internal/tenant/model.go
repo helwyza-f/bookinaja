@@ -722,6 +722,14 @@ type Tenant struct {
 	ReceiptShowSubtitle bool       `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
 	ReceiptShowAddress  bool       `db:"receipt_show_address" json:"receipt_show_address"`
 	ReceiptShowFooter   bool       `db:"receipt_show_footer" json:"receipt_show_footer"`
+	// Nama tenant (dari tenants.name, read-only) tampil di header nota. Toggle
+	// on/off saja — nilainya tak bisa diubah dari setelan nota (migration 000151).
+	ReceiptShowTenantName bool     `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
+	// Sembunyikan wordmark Bookinaja di bawah nota (migration 000152). Hanya
+	// berefek untuk paket Pro — lihat ReceiptShowWordmark (nilai efektif).
+	ReceiptHideWordmark bool `db:"receipt_hide_wordmark" json:"receipt_hide_wordmark"`
+	// ReceiptShowWordmark = efektif (dihitung server): tampil kecuali hide && Pro.
+	ReceiptShowWordmark bool `db:"-" json:"receipt_show_wordmark"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
 	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`
@@ -755,6 +763,9 @@ type Tenant struct {
 	CashSessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
 	// Wajib tutup buku (tutup sesi kas) tiap hari — migration 000080.
 	CashSessionRequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
+	// PIN laci kas ter-hash "saltHex:sha256Hex" (migration 000150); '' = tanpa PIN.
+	// WAJIB dipetakan (sqlx safe-mode, lihat catatan cash_drawer_enabled di atas).
+	CashDrawerPinCode string `db:"cash_drawer_pin_code" json:"-"`
 
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field
