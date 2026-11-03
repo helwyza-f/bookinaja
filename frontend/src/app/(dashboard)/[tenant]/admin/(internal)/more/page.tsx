@@ -7,6 +7,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  ChevronRight,
   Clock,
   Award,
   BarChart3,
@@ -84,7 +85,7 @@ const SECTION_ORDER: { key: Section; title: string }[] = [
 // Daftar tile berurutan PERSIS more_hub mobile (label & subjudul mobile).
 // Tile khusus web (Scan Loyalti, Refer & Earn, Page Builder, dll) ditaruh di
 // seksi yang paling pas, setelah tile mobile.
-function buildTiles(catalogTitle: string, selfOrderLabel: string): TileDef[] {
+function buildTiles(catalogTitle: string, selfOrderLabel: string, selfOrder: boolean): TileDef[] {
   return [
     // ── KELOLA ──
     { section: "manage", href: "/admin/customers", label: "Customer", hint: "Profil & histori pelanggan", icon: Users },
@@ -95,10 +96,10 @@ function buildTiles(catalogTitle: string, selfOrderLabel: string): TileDef[] {
 
     // ── OPERASIONAL ──
     { section: "operational", href: "/admin/settings/meja", label: selfOrderLabel, hint: "QR self-order", icon: QrCode, mode: "pos", requiresSelfOrder: true },
-    { section: "operational", href: "/admin/settings/terima-pesanan", label: "Halaman & pesanan online", hint: "Halaman publik, menu, & terima pesanan", icon: RadioTower, mode: "pos" },
+    { section: "operational", href: "/admin/settings/terima-pesanan", label: "Halaman & pesanan online", hint: selfOrder ? "Halaman publik, menu, & terima pesanan" : "Halaman publik & etalase katalog", icon: RadioTower, mode: "pos" },
 
     // ── PERTUMBUHAN ──
-    { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent, mode: "booking" },
+    { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent },
     { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan — pilih tipe (stempel dst.)", icon: Award },
     { section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone },
     { section: "growth", href: "/admin/settings/pricing-rules", label: "Aturan harga", hint: "Happy hour / peak per jam & hari", icon: Clock3, mode: "booking" },
@@ -147,7 +148,7 @@ export default function AdminMoreHubPage() {
   // "$spotCap / $boardLabel", mis. "Titik / Pesan Mandiri" / "Meja / Pesan di Meja").
   const selfOrderLabel = `${selfOrderSpotCap(tenantCategory)} / ${selfOrderBoardLabel(tenantCategory)}`;
 
-  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel)
+  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel, Boolean(offersSelfOrder))
     .filter((tile) => {
       if (tile.mode === "booking" && !isBooking) return false;
       if (tile.mode === "pos" && !isPos) return false;
@@ -181,12 +182,12 @@ export default function AdminMoreHubPage() {
           <h2 className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
             {bucket.title}
           </h2>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
+          <div className="space-y-2">
             {bucket.items.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]"
               >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
                   <item.icon className="h-[18px] w-[18px]" />
@@ -206,7 +207,7 @@ export default function AdminMoreHubPage() {
                     {item.hint}
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-400" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-400" />
               </Link>
             ))}
           </div>
