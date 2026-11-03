@@ -5,8 +5,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reportAsOfLabel, reportDateCell, reportPayLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
+import { ReportAsOf, ReportHeader, ReportHero, ReportSection } from "../report-shell";
 
 type AgingRow = { bucket?: string; count?: number; amount?: number };
 type CustomerDebt = {
@@ -89,40 +89,25 @@ export default function ReceivablesReportPage() {
   }, [rows]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
+    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+      <ReportHeader
+        title="Piutang"
+        actions={<ReportExportButtons disabled={loading} buildDoc={() => receivablesDoc(byBucket, debts)} />}
+      />
+      <ReportAsOf />
+      <ReportHero
+        caption="Total piutang"
+        value={formatIDR(totals.amount)}
+        sub={`${totals.count} nota belum lunas${
+          debts.some((d) => Number(d.dp_amount || 0) > 0)
+            ? ` · DP belum dilunasi ${formatIDR(debts.reduce((s, d) => s + Number(d.dp_amount || 0), 0))}`
+            : ""
+        }`}
+        loading={loading}
+      />
 
-      {/* Hero gradient biru brand dengan total piutang sebagai angka utama */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-extrabold tracking-tight text-white">Piutang (belum lunas)</h1>
-          <ReportExportButtons tone="dark" disabled={loading} buildDoc={() => receivablesDoc(byBucket, debts)} />
-        </div>
-        <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
-          Umur sisa tagihan saat ini, dikelompokkan per rentang hari sejak nota dibuat.
-          Semakin tua, semakin berisiko.
-        </p>
-        {loading ? (
-          <Skeleton className="mt-4 h-9 w-48 bg-white/20" />
-        ) : (
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <p className="text-3xl font-extrabold text-white">{formatIDR(totals.amount)}</p>
-            <p className="pb-1 text-sm text-white/70">{totals.count} nota belum lunas</p>
-            {debts.some((d) => Number(d.dp_amount || 0) > 0) ? (
-              <p className="pb-1 text-sm text-white/70">
-                · DP belum dilunasi {formatIDR(debts.reduce((s, d) => s + Number(d.dp_amount || 0), 0))}
-              </p>
-            ) : null}
-          </div>
-        )}
-      </div>
-
-      <section className="grid gap-3 md:grid-cols-3">
+      <ReportSection label="Umur piutang">
+        <section className="grid gap-3 md:grid-cols-3">
         {BUCKETS.map((bucket) => {
           const row = byBucket.get(bucket.key);
           const amount = Number(row?.amount || 0);
@@ -150,6 +135,7 @@ export default function ReceivablesReportPage() {
           );
         })}
       </section>
+      </ReportSection>
 
       {/* Per pelanggan — urut sisa terbesar, dengan tombol tagih via WA. */}
       {!loading && debts.length > 0 ? (

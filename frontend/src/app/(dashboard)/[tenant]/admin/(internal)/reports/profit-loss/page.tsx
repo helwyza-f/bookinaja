@@ -7,11 +7,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { AlertTriangle, } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -19,6 +17,7 @@ import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Math.round(Number(value || 0)))}`;
@@ -110,39 +109,18 @@ export default function ProfitLossReportPage() {
   const positive = (d?.net_profit ?? 0) >= 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-extrabold tracking-tight text-white">Laba rugi</h1>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
-              Penjualan bersih dikurangi harga pokok (HPP), biaya operasional, dan susut stok.
-            </p>
-          </div>
-          <ReportExportButtons tone="dark" disabled={loading || !d} buildDoc={() => plDoc(d!, range.from, range.to)} />
-        </div>
-        {loading || !d ? (
-          <Skeleton className="mt-4 h-9 w-56 bg-white/20" />
-        ) : (
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <p className={cn("text-3xl font-extrabold", positive ? "text-white" : "text-rose-200")}>
-              {positive ? "" : "−"}
-              {formatIDR(Math.abs(d.net_profit))}
-            </p>
-            <p className="pb-1 text-sm text-white/70">
-              {positive ? "laba" : "rugi"} bersih · margin {pct(d.net_profit, d.net_sales)}%
-            </p>
-          </div>
-        )}
-      </div>
-
+    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+      <ReportHeader
+        title="Laba & Rugi"
+        actions={<ReportExportButtons disabled={loading || !d} buildDoc={() => plDoc(d!, range.from, range.to)} />}
+      />
       <ReportPeriodBar period={period} />
+      <ReportHero
+        caption={positive ? "Laba bersih" : "Rugi bersih"}
+        value={d ? `${positive ? "" : "−"}${formatIDR(Math.abs(d.net_profit))}` : "…"}
+        sub={d ? `Penjualan bersih ${formatIDR(d.net_sales)} · margin ${pct(d.net_profit, d.net_sales)}%` : "Menghitung HPP & biaya"}
+        loading={loading || !d}
+      />
 
       {loading || !d ? (
         <Skeleton className="h-80 w-full rounded-2xl" />

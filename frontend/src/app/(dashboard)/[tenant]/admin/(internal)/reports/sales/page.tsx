@@ -6,18 +6,15 @@
 // (Produk + Layanan). Sumber: /reports/revenue, /reports/sales-insight,
 // /reports/sales-breakdown, /reports/resource-mix.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CheckCircle2,
   Hourglass,
   ReceiptText,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -26,6 +23,7 @@ import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -133,7 +131,7 @@ export default function SalesInsightPage() {
 
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [prev, setPrev] = useState<Summary | null>(null);
-  const [expenseTotal, setExpenseTotal] = useState(0);
+  const [, setExpenseTotal] = useState(0);
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const [methods, setMethods] = useState<MethodLine[]>([]);
   const [products, setProducts] = useState<ProductLine[]>([]);
@@ -265,12 +263,6 @@ export default function SalesInsightPage() {
     void load();
   }, [load]);
 
-  // Laba kotor = diterima − biaya (paritas report.dart: laba = diterima − biaya).
-  const laba = useMemo(() => summary.paid - expenseTotal, [summary.paid, expenseTotal]);
-  const labaPositive = laba >= 0;
-  // Biaya periode lalu tak diminta (hemat 1 request) → delta laba diaproksimasi
-  // dari pergerakan "Diterima".
-  const labaDelta = prev ? deltaPct(summary.paid, prev.paid) : null;
 
   const showChannels = bookingEnabled && posActive;
   const channelTotal = summary.bookingTotal + summary.posTotal;
@@ -362,48 +354,16 @@ export default function SalesInsightPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-
-      {/* Judul + export + pemilih periode */}
-      <header className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-            Laporan Penjualan
-          </h1>
-          <ReportExportButtons buildDoc={buildDoc} disabled={loading} />
-        </div>
-        <ReportPeriodBar period={period} />
-      </header>
-
-      {/* Hero Laba (paritas _labaHero) */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-white/70" />
-          <span className="text-xs font-medium text-white/70">
-            {labaPositive ? "Laba kotor" : "Rugi"}
-          </span>
-          {labaDelta != null && (
-            <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">
-              {labaDelta >= 0 ? "▲" : "▼"} {Math.abs(labaDelta).toFixed(0)}%
-            </span>
-          )}
-        </div>
-        {loading ? (
-          <Skeleton className="mt-3 h-9 w-56 bg-white/20" />
-        ) : (
-          <>
-            <p className="mt-2 text-3xl font-extrabold text-white">{formatIDR(laba)}</p>
-            <p className="mt-1 text-xs text-white/70">
-              Diterima {formatIDR(summary.paid)} − Biaya {formatIDR(expenseTotal)}
-            </p>
-          </>
-        )}
-      </div>
+      <ReportHeader title="Laporan Penjualan" actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading} />} />
+      <ReportPeriodBar period={period} />
+      {/* Hero: omzet (mirror _DetailHero sales mobile). Laba ada di Laba & Rugi. */}
+      <ReportHero
+        caption="Omzet"
+        value={formatIDR(summary.total)}
+        sub={`Diterima ${formatIDR(summary.paid)} · ${summary.entries} transaksi`}
+        delta={prev ? deltaPct(summary.total, prev.total) : null}
+        loading={loading}
+      />
 
       {/* KPI grid (paritas _RingkasanHeader) */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">

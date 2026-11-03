@@ -6,12 +6,9 @@
 // (mirror _OkupansiSection: showResource / showTable).
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -19,6 +16,7 @@ import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 type Row = Record<string, unknown>;
 
@@ -124,28 +122,13 @@ export default function OccupancyReportPage() {
     void load();
   }, [load]);
 
-  const subtitle = useMemo(() => {
-    if (showResource && showTable) return "Pemakaian resource & meja pada periode ini.";
-    if (showResource) return "Pemakaian resource pada periode ini.";
-    return "Pemakaian meja pada periode ini.";
-  }, [showResource, showTable]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-extrabold tracking-tight text-white">Okupansi</h1>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{subtitle}</p>
-          </div>
+    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+      <ReportHeader
+        title="Okupansi"
+        actions={
           <ReportExportButtons
-            tone="dark"
             disabled={loading}
             buildDoc={(): ReportDoc => ({
               sectionLabel: "Okupansi",
@@ -164,9 +147,24 @@ export default function OccupancyReportPage() {
               ],
             })}
           />
-        </div>
-      </div>
+        }
+      />
       <ReportPeriodBar period={period} />
+      {/* Hero: total pemakaian (mirror _DetailHero okupansi mobile) */}
+      <ReportHero
+        caption="Okupansi"
+        value={
+          showResource
+            ? `${byResource.reduce((t, r) => t + Number(r.hours || 0), 0).toLocaleString("id-ID")} jam`
+            : `${byTable.reduce((t, r) => t + Number(r.orders || 0), 0)} order`
+        }
+        sub={
+          showResource
+            ? `${byResource.reduce((t, r) => t + Number(r.bookings || 0), 0)} booking di ${byResource.length} resource`
+            : `${byTable.length} meja terpakai`
+        }
+        loading={loading}
+      />
 
       {showResource ? (
         <UtilizationTable

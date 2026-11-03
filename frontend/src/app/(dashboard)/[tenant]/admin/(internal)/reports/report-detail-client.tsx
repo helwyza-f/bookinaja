@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarCheck,
   CalendarX,
   ChevronRight,
@@ -27,7 +25,8 @@ import {
   type ReportDoc,
 } from "@/lib/report-export";
 import { ReportExportButtons } from "./report-export-buttons";
-import { useReportPeriod } from "@/lib/report-period";
+import { prevRange, useReportPeriod } from "@/lib/report-period";
+import { deltaPct, ReportCard, ReportHeader, ReportHero, ReportPage, ReportSection } from "./report-shell";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
 
 export type ReportKind =
@@ -199,14 +198,16 @@ export function ReportDetailClient({
   }, [period.range.from, period.range.to]);
   // Tren harian (server-agregat) — hanya untuk laporan bernilai uang & berperiode.
   const [series, setSeries] = useState<SeriesPoint[]>([]);
-  const hasTrend = kind === "revenue" || kind === "transactions";
+  const hasTrend = kind === "revenue";
+  // Filter kasir & metode memakai opsi dinamis (dulu ikut hasTrend).
+  const hasFilterOpts = kind === "revenue" || kind === "transactions";
   // Pilihan filter dinamis (kasir & metode yang benar-benar dipakai pada periode).
   const [filterOpts, setFilterOpts] = useState<{ kasir: string[]; methods: { code: string; label: string }[] }>({
     kasir: [],
     methods: [],
   });
   useEffect(() => {
-    if (!hasTrend) return;
+    if (!hasFilterOpts) return;
     const params: Record<string, string> = {};
     if (filters.from) params.from = filters.from;
     if (filters.to) params.to = filters.to;
@@ -223,7 +224,7 @@ export function ReportDetailClient({
         });
       })
       .catch(() => {});
-  }, [hasTrend, filters.from, filters.to]);
+  }, [hasFilterOpts, filters.from, filters.to]);
 
   const load = useCallback(async () => {
     try {
@@ -245,6 +246,21 @@ export function ReportDetailClient({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Ringkasan periode sebelumnya (span sama) untuk Δ% di hero — mirror prevSummary mobile.
+  const [prevSummary, setPrevSummary] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (!["transactions", "revenue", "expenses"].includes(kind) || !filters.from || !filters.to) return;
+    const p = prevRange({ from: filters.from, to: filters.to, preset: "custom" });
+    let alive = true;
+    fetchReportRows(kind, { ...filters, from: p.from, to: p.to, page: 1, pageSize: 1 })
+      .then((r) => alive && setPrevSummary(r.summary || {}))
+      .catch(() => alive && setPrevSummary(null));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, filters.from, filters.to]);
 
   const metricCards = useMemo(() => buildMetrics(kind, rows, summary), [kind, rows, summary]);
   const hasStatusFilter = kind === "revenue" || kind === "transactions";
@@ -270,41 +286,30 @@ export function ReportDetailClient({
     return buildExportDoc(kind, all, filters);
   };
 
+  const sel =
+    "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200";
+  const hero = heroFor(kind, summary, rows, total, prevSummary);
+  const extraMetrics = metricCards.slice(3);
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-
-      {/* Hero gradient biru brand — paritas _DetailHero mobile */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-extrabold tracking-tight text-white">{config.title}</h1>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">{config.description}</p>
-          </div>
-          <ReportExportButtons buildDoc={buildDoc} tone="dark" />
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {metricCards.map((metric) => (
-            <div key={metric.label} className="min-w-0 rounded-xl bg-white/15 px-3 py-2.5">
-              <p className="truncate text-[9.5px] font-semibold uppercase tracking-[0.08em] text-white/60">
-                {metric.label}
-              </p>
-              {loading ? (
-                <Skeleton className="mt-1.5 h-5 w-20 bg-white/20" />
-              ) : (
-                <p className="mt-0.5 truncate text-sm font-bold text-white">{metric.value}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
+    <ReportPage>
+      <ReportHeader title={config.title} actions={<ReportExportButtons buildDoc={buildDoc} />} />
       <ReportPeriodBar period={period} />
+      <ReportHero caption={hero.caption} value={hero.value} sub={hero.sub} delta={hero.delta} loading={loading} />
+
+      {extraMetrics.length ? (
+        <ReportSection label="Rincian">
+          <ReportCard className="space-y-2 py-3">
+            {extraMetrics.map((m) => (
+              <div key={m.label} className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-slate-500">{m.label}</span>
+                <span className="text-right font-bold text-slate-900 dark:text-white">{m.value}</span>
+              </div>
+            ))}
+          </ReportCard>
+        </ReportSection>
+      ) : null}
+
       <ReportRichSection
         kind={kind}
         rows={rows}
@@ -318,187 +323,180 @@ export function ReportDetailClient({
         <AuditInsight kind={kind} from={filters.from} to={filters.to} source={filters.source} />
       ) : null}
 
-      <Card className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950 md:grid-cols-6">
-        <Input
-          value={filters.search}
-          onChange={(event) => updateFilter({ search: event.target.value })}
-          placeholder="Cari nomor, pelanggan, status"
-          className="rounded-xl md:col-span-2"
-        />
-        {hasStatusFilter ? (
-          <select
-            value={filters.status}
-            onChange={(event) => updateFilter({ status: event.target.value })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="all">Semua status</option>
-            <option value="pending">Menunggu</option>
-            <option value="settled">Selesai</option>
-            <option value="paid">Dibayar</option>
-            <option value="partial">Sebagian</option>
-            <option value="failed">Gagal</option>
-            <option value="expired">Kedaluwarsa</option>
-            <option value="cancelled">Dibatalkan</option>
-            <option value="completed">Selesai</option>
-            <option value="processed">Diproses</option>
-          </select>
-        ) : null}
-        {hasMethodFilter ? (
-          <select
-            value={filters.method}
-            onChange={(event) => updateFilter({ method: event.target.value })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="all">Semua metode</option>
-            {filterOpts.methods.length > 0 ? (
-              filterOpts.methods.map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.label}
-                </option>
-              ))
-            ) : (
-              <>
-                <option value="midtrans">Midtrans</option>
-                <option value="qris">QRIS</option>
-                <option value="cash">Tunai</option>
-                <option value="transfer">Transfer</option>
-                <option value="bank_transfer">Bank transfer</option>
-                <option value="credit_card">Kartu kredit</option>
-              </>
-            )}
-          </select>
-        ) : null}
-        {hasTrend && filterOpts.kasir.length > 0 ? (
-          <select
-            value={filters.kasir}
-            onChange={(event) => updateFilter({ kasir: event.target.value })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="all">Semua kasir</option>
-            {filterOpts.kasir.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {hasDiscountFilter && (filters.promoId || filters.promo) ? (
-          <button
-            type="button"
-            onClick={() => updateFilter({ promoId: "", promo: "", promoLabel: "" })}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-            title="Hapus filter promo"
-          >
-            Promo: {filters.promoLabel || filters.promo} <span aria-hidden>×</span>
-          </button>
-        ) : null}
-        {hasDiscountFilter ? (
-          <select
-            value={filters.discount}
-            onChange={(event) => updateFilter({ discount: event.target.value })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="all">Semua transaksi</option>
-            <option value="promo">Pakai promo</option>
-            <option value="any">Ada diskon / potongan</option>
-          </select>
-        ) : null}
-        {hasBookFilter ? (
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
-            {(
-              [
-                { value: "all", label: "Semua", dot: "" },
-                { value: "booking_payment", label: "Booking", dot: "#2F6BFF" },
-                { value: "sales_order_payment", label: "Menu", dot: "#12B76A" },
-              ] as const
-            ).map((opt) => {
-              const active = filters.source === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => updateFilter({ source: opt.value })}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                    active
-                      ? "bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white"
-                      : "text-slate-500 hover:text-slate-800 dark:hover:text-white",
+      <ReportSection label="Daftar" count={total}>
+        {/* Filter — mirror _filterBar mobile (grid 2 kolom) + cari (tambahan web). */}
+        <div className="space-y-2">
+          <Input
+            value={filters.search}
+            onChange={(event) => updateFilter({ search: event.target.value })}
+            placeholder="Cari nomor, pelanggan, status"
+            className="h-10 rounded-xl bg-white dark:bg-slate-950"
+          />
+          {hasStatusFilter || hasBookFilter || hasMethodFilter ? (
+            <div className="grid grid-cols-2 gap-2">
+              {hasStatusFilter ? (
+                <select value={filters.status} onChange={(e) => updateFilter({ status: e.target.value })} className={sel}>
+                  <option value="all">Semua status</option>
+                  <option value="pending">Menunggu</option>
+                  <option value="paid">Dibayar</option>
+                  <option value="partial">Sebagian</option>
+                  <option value="settled">Selesai</option>
+                  <option value="failed">Gagal</option>
+                  <option value="expired">Kedaluwarsa</option>
+                  <option value="cancelled">Dibatalkan</option>
+                </select>
+              ) : null}
+              {hasBookFilter ? (
+                <select value={filters.source} onChange={(e) => updateFilter({ source: e.target.value })} className={sel}>
+                  <option value="all">Semua kanal</option>
+                  <option value="booking_payment">Booking</option>
+                  <option value="sales_order_payment">Menu / kasir</option>
+                </select>
+              ) : null}
+              {hasStatusFilter ? (
+                <select value={filters.kasir} onChange={(e) => updateFilter({ kasir: e.target.value })} className={sel}>
+                  <option value="all">Semua kasir</option>
+                  {filterOpts.kasir.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              {hasMethodFilter ? (
+                <select value={filters.method} onChange={(e) => updateFilter({ method: e.target.value })} className={sel}>
+                  <option value="all">Semua metode</option>
+                  {filterOpts.methods.length > 0 ? (
+                    filterOpts.methods.map((m) => (
+                      <option key={m.code} value={m.code}>
+                        {m.label}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="cash">Tunai</option>
+                      <option value="qris">QRIS</option>
+                      <option value="transfer">Transfer</option>
+                      <option value="midtrans">Online</option>
+                    </>
                   )}
-                >
-                  {opt.dot ? (
-                    <span className="h-2 w-2 rounded-full" style={{ background: opt.dot }} />
-                  ) : null}
-                  {opt.label}
-                </button>
-              );
-            })}
+                </select>
+              ) : null}
+            </div>
+          ) : null}
+          {hasDiscountFilter && (filters.promoId || filters.promo) ? (
+            <button
+              type="button"
+              onClick={() => updateFilter({ promoId: "", promo: "", promoLabel: "" })}
+              className="inline-flex h-8 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+              title="Hapus filter promo"
+            >
+              Promo: {filters.promoLabel || filters.promo} <span aria-hidden>×</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="px-1 pt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          Menampilkan {rows.length} dari {total}
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-3 dark:border-white/10 dark:bg-[#0f0f17]">
+          {loading ? (
+            <div className="divide-y divide-slate-100 dark:divide-white/10">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-3 py-3.5">
+                  <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                  <Skeleton className="h-4 w-16" />
+                </div>
+              ))}
+            </div>
+          ) : rows.length === 0 ? (
+            <p className="px-2 py-10 text-center text-sm text-slate-500">Belum ada data untuk periode ini.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-white/10">
+              {rows.map((row, index) => (
+                <ReportRowTile key={index} view={rowView(kind, row)} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-xs text-slate-500">
+              Halaman {filters.page} / {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl"
+                disabled={filters.page <= 1 || refreshing}
+                onClick={() => setFilters((current) => ({ ...current, page: Math.max(1, current.page - 1) }))}
+              >
+                Sebelumnya
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl"
+                disabled={filters.page >= totalPages || refreshing}
+                onClick={() => setFilters((current) => ({ ...current, page: current.page + 1 }))}
+              >
+                Berikutnya
+              </Button>
+            </div>
           </div>
         ) : null}
-      </Card>
-
-      <div className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        Menampilkan {rows.length} dari {total} data
-      </div>
-
-      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
-        {loading ? (
-          <div className="divide-y divide-slate-100 dark:divide-white/10">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="flex items-center gap-3 py-3.5">
-                <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-                <Skeleton className="h-4 w-16" />
-              </div>
-            ))}
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="px-2 py-10 text-center text-sm text-slate-500">Belum ada data untuk periode ini.</p>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-white/10">
-            {rows.map((row, index) => (
-              <ReportRowTile key={index} view={rowView(kind, row)} />
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <Card className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
-        <div className="flex flex-col gap-3 text-sm md:flex-row md:items-center md:justify-between">
-          <select
-            value={filters.pageSize}
-            onChange={(event) => updateFilter({ pageSize: Number(event.target.value) })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value={25}>25 / halaman</option>
-            <option value={50}>50 / halaman</option>
-            <option value={100}>100 / halaman</option>
-            <option value={200}>200 / halaman</option>
-          </select>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              disabled={filters.page <= 1 || refreshing}
-              onClick={() => setFilters((current) => ({ ...current, page: Math.max(1, current.page - 1) }))}
-            >
-              Sebelumnya
-            </Button>
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              disabled={filters.page >= totalPages || refreshing}
-              onClick={() => setFilters((current) => ({ ...current, page: current.page + 1 }))}
-            >
-              Berikutnya
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
+      </ReportSection>
+    </ReportPage>
   );
+}
+
+/** Hero per laporan — SATU angka utama + konteks (mirror _DetailHero mobile). */
+function heroFor(
+  kind: ReportKind,
+  summary: Record<string, number>,
+  rows: Record<string, unknown>[],
+  totalCount: number,
+  prev: Record<string, number> | null,
+): { caption: string; value: string; sub?: string; delta?: number | null } {
+  const entries = Number(summary.entries ?? totalCount ?? rows.length);
+  const amount = Number(summary.total ?? summary.total_spent ?? 0);
+  const paid = Number(summary.paid ?? 0);
+  const due = Number(summary.outstanding ?? 0);
+  const prevEntries = prev ? Number(prev.entries ?? 0) : 0;
+  const prevAmount = prev ? Number(prev.total ?? 0) : 0;
+  switch (kind) {
+    case "transactions":
+      return {
+        caption: "Transaksi",
+        value: `${entries} nota`,
+        sub: entries ? `${formatIDR(amount)} · rata ${formatIDR(amount / entries)}` : `Total ${formatIDR(amount)}`,
+        delta: deltaPct(entries, prevEntries),
+      };
+    case "revenue":
+      return {
+        caption: "Pendapatan",
+        value: formatIDR(amount),
+        sub: `Diterima ${formatIDR(paid)} · sisa ${formatIDR(due)} · ${entries} transaksi`,
+        delta: deltaPct(amount, prevAmount),
+      };
+    case "expenses":
+      return { caption: "Total biaya", value: formatIDR(amount), sub: `${entries} pengeluaran`, delta: deltaPct(amount, prevAmount) };
+    case "customers":
+      return { caption: "Pelanggan", value: `${entries}`, sub: `Total belanja ${formatIDR(amount)}` };
+    case "cancellations":
+      return { caption: "Pembatalan & refund", value: `${entries} nota`, sub: `Nilai ${formatIDR(amount)} · batal, no-show & perlu refund` };
+    case "deleted":
+      return { caption: "Transaksi dihapus", value: `${entries} nota`, sub: `Nilai ${formatIDR(amount)} · siapa menghapus, kapan & alasannya` };
+    default:
+      return { caption: "Total", value: formatIDR(amount) };
+  }
 }
 
 type RowTone = "blue" | "amber" | "red" | "green" | "slate";

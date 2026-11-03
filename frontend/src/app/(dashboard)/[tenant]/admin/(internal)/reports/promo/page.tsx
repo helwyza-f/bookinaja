@@ -7,15 +7,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Tag } from "lucide-react";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportHeader, ReportHero } from "../report-shell";
 
 const formatIDR = (value?: number) => `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 const num = (v: unknown): number => Number(v || 0);
@@ -148,36 +147,17 @@ export default function PromoReportPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
-        <Link href="/admin/reports">
-          <ArrowLeft className="h-4 w-4" />
-          Laporan
-        </Link>
-      </Button>
-
-      <header className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Promo &amp; Voucher</h1>
-          <ReportExportButtons buildDoc={buildDoc} disabled={loading || usage.length === 0} />
-        </div>
-        <ReportPeriodBar period={period} />
-      </header>
-
-      {/* Hero potongan promo */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-center gap-2">
-          <Tag className="h-4 w-4 text-white/70" />
-          <span className="text-xs font-medium text-white/70">Potongan promo</span>
-        </div>
-        {loading ? (
-          <Skeleton className="mt-3 h-9 w-56 bg-white/20" />
-        ) : (
-          <>
-            <p className="mt-2 text-3xl font-extrabold text-white">{formatIDR(promoDiscount)}</p>
-            <p className="mt-1 text-xs text-white/70">{promoOrders} transaksi berpromo periode ini</p>
-          </>
-        )}
-      </div>
+      <ReportHeader
+        title="Promo & Voucher"
+        actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading || usage.length === 0} />}
+      />
+      <ReportPeriodBar period={period} />
+      <ReportHero
+        caption="Potongan promo"
+        value={formatIDR(promoDiscount)}
+        sub={`${promoOrders} transaksi berpromo periode ini`}
+        loading={loading}
+      />
 
       {loading ? (
         <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950">
