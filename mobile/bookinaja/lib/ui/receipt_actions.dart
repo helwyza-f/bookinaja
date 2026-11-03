@@ -9,6 +9,7 @@ import '../services/pos_receipt.dart';
 import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_controller.dart';
+import '../screens/receipt_settings_screen.dart';
 import '../theme.dart';
 import 'receipt_share.dart';
 import 'success_screen.dart';
@@ -59,14 +60,18 @@ Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
 
 /// Cetak manual dari tombol success screen. Beri umpan balik jelas bila printer
 /// belum terhubung.
+/// Gate cetak manual: printer belum terhubung → langsung buka layar Nota /
+/// Struk (tempat hubungkan printer Bluetooth) alih-alih cuma toast.
+Future<bool> _ensurePrinterOrOpenSetup(BuildContext context) async {
+  if (await ThermalPrinter.instance.ensureConnected()) return true;
+  if (!context.mounted) return false;
+  BkToast.error(context, 'Printer belum terhubung', subtitle: 'Hubungkan printer Bluetooth dulu.');
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiptSettingsScreen()));
+  return false;
+}
+
 Future<void> printReceiptManual(BuildContext context, PosResult r) async {
-  if (!await ThermalPrinter.instance.ensureConnected()) {
-    if (context.mounted) {
-      BkToast.error(context, 'Printer belum terhubung',
-          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
-    }
-    return;
-  }
+  if (!await _ensurePrinterOrOpenSetup(context)) return;
   if (!context.mounted) return;
   try {
     final cashier = context.read<AuthController>().account?.name ?? '';
@@ -95,13 +100,7 @@ Future<void> autoPrintBookingReceipt(BuildContext context, BookingDetail d) asyn
 /// Cetak nota thermal untuk booking (manual, dari layar Detail Booking). Sama
 /// seperti jalur kasir: beri umpan balik jelas bila printer belum terhubung.
 Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) async {
-  if (!await ThermalPrinter.instance.ensureConnected()) {
-    if (context.mounted) {
-      BkToast.error(context, 'Printer belum terhubung',
-          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
-    }
-    return;
-  }
+  if (!await _ensurePrinterOrOpenSetup(context)) return;
   if (!context.mounted) return;
   try {
     final cashier = context.read<AuthController>().account?.name ?? '';
