@@ -18,6 +18,7 @@ import '../state/report_period.dart';
 import '../state/reports_controller.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
+import '../ui/range_calendar_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart' show loadReceiptSettings;
@@ -1151,15 +1152,11 @@ class _PeriodHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Future<void> _pickCustom(BuildContext context) async {
     final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
+    final picked = await showRangeCalendarSheet(
+      context,
       firstDate: DateTime(now.year - 3),
       lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: DateTimeRange(start: controller.range.from, end: controller.range.to),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(colorScheme: Theme.of(ctx).colorScheme.copyWith(primary: BK.accent)),
-        child: child!,
-      ),
+      initial: DateTimeRange(start: controller.range.from, end: controller.range.to),
     );
     if (picked != null) controller.setCustom(picked.start, picked.end);
   }
