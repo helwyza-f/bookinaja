@@ -111,6 +111,21 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		return CheckoutRes{}, ErrLifetimeNoCheckout
 	}
 
+	// Pro aktif tak boleh beli Starter (downgrade): pembayaran memperpanjang
+	// periode dari tanggal akhir sekarang sekaligus mengganti plan → sisa masa
+	// Pro yang sudah dibayar hilang. Perpanjang Pro tetap boleh; Starter bisa
+	// dipilih lagi setelah Pro berakhir.
+	if plan == "starter" {
+		var proActive bool
+		if err := s.db.GetContext(ctx, &proActive, `
+			SELECT LOWER(COALESCE(plan, '')) = 'pro'
+			       AND COALESCE(LOWER(subscription_status), '') = 'active'
+			       AND subscription_current_period_end > NOW()
+			FROM tenants WHERE id = $1`, tenantID); err == nil && proActive {
+			return CheckoutRes{}, ErrDowngradeWhileActive
+		}
+	}
+
 	amount, display, err := s.priceFor(ctx, plan, interval)
 	if err != nil {
 		return CheckoutRes{}, err
@@ -968,6 +983,9 @@ type gatewayCreds struct {
 var ErrTenantGatewayNotConfigured = errors.New("tenant belum mengatur payment gateway sendiri")
 
 // ErrLifetimeNoCheckout: tenant Lifetime Deal tak perlu (dan tak boleh) beli paket.
+// ErrDowngradeWhileActive: Pro masih aktif → tak bisa beli Starter.
+var ErrDowngradeWhileActive = errors.New("Paket Pro-mu masih aktif. Kamu bisa memperpanjang Pro, atau beralih ke Starter setelah masa Pro berakhir")
+
 var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal — semua fitur Pro aktif selamanya, tidak perlu membeli paket")
 
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)

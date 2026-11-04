@@ -90,6 +90,13 @@ export function BillingPlanBoard({
     current_period_end: sub?.current_period_end,
   });
   const activeUntil = formatDate(sub?.current_period_end);
+  // Pro masih aktif → Starter dikunci (downgrade baru bisa setelah Pro berakhir).
+  const proActive =
+    planState.isActive &&
+    !planState.isTrial &&
+    !planState.isLifetime &&
+    planState.rawPlan === "pro" &&
+    Boolean(sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now());
   const starterPlan = getBillingPlan("starter", plans);
   const annualDiscount = starterPlan
     ? annualSavingsPercent(starterPlan.monthly, starterPlan.annualTotal)
@@ -285,6 +292,9 @@ export function BillingPlanBoard({
               const rec = Boolean(plan.recommended);
               const busy = busyPlan === plan.key;
               const checkoutHref = `/admin/settings/billing/subscribe/checkout?plan=${plan.key}&interval=${interval}`;
+              const locked = proActive && plan.key === "starter";
+              const isCurrent = proActive && plan.key === "pro";
+              const ctaLabel = isCurrent ? "Perpanjang Pro" : `Pilih ${plan.name}`;
 
               return (
                 <div key={plan.key} className="relative">
@@ -342,7 +352,20 @@ export function BillingPlanBoard({
                     </div>
 
                     <div className="mt-4">
-                      {onSelect ? (
+                      {locked ? (
+                        <div className="space-y-2">
+                          <Button
+                            type="button"
+                            disabled
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-400 dark:border-white/10 dark:bg-white/5"
+                          >
+                            Pro masih aktif
+                          </Button>
+                          <p className="text-center text-[11px] leading-4 text-slate-400">
+                            Bisa beralih ke Starter setelah masa Pro berakhir ({activeUntil}).
+                          </p>
+                        </div>
+                      ) : onSelect ? (
                         <Button
                           type="button"
                           onClick={() => handleSelect(plan.key)}
@@ -354,7 +377,7 @@ export function BillingPlanBoard({
                               : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10",
                           )}
                         >
-                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Pilih ${plan.name}`}
+                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : ctaLabel}
                         </Button>
                       ) : (
                         <Button
@@ -366,7 +389,7 @@ export function BillingPlanBoard({
                               : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10",
                           )}
                         >
-                          <Link href={checkoutHref}>Pilih {plan.name}</Link>
+                          <Link href={checkoutHref}>{ctaLabel}</Link>
                         </Button>
                       )}
                     </div>

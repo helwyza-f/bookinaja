@@ -92,6 +92,21 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return status.toLowerCase() == 'active' && (_sub?.currentPeriodEnd ?? auth.periodEnd) == null;
   }
 
+  /// Pro aktif & belum lewat → Starter dikunci (backend juga menolak).
+  bool _proActive(AuthController auth) {
+    final status = (_sub?.status.isNotEmpty == true ? _sub!.status : auth.subscriptionStatus).toLowerCase();
+    final plan = (_sub?.plan.isNotEmpty == true ? _sub!.plan : auth.plan).toLowerCase();
+    final end = _sub?.currentPeriodEnd ?? auth.periodEnd;
+    return status == 'active' && plan == 'pro' && end != null && end.isAfter(DateTime.now());
+  }
+
+  String _periodEndLabel(AuthController auth) {
+    final end = (_sub?.currentPeriodEnd ?? auth.periodEnd)?.toLocal();
+    if (end == null) return '';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${end.day} ${m[end.month - 1]} ${end.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
@@ -142,6 +157,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     plans: _plans,
                     onSelect: _select,
                     busyPlan: _busyPlan,
+                    proActive: _proActive(auth),
+                    proActiveUntil: _periodEndLabel(auth),
                   ),
                   LifetimeConsultRow(onTap: () => openLifetimeConsult(context)),
                   const SizedBox(height: 12),
