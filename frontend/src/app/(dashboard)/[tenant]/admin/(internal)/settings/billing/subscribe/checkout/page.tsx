@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, ArrowRight, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +22,7 @@ import {
   parsePlanPricing,
   type BillingPlanDefinition,
 } from "@/lib/pricing";
+import { QrisPayment, type QrisCharge } from "./qris-payment";
 
 type SubscriptionInfo = {
   plan?: string;
@@ -51,9 +51,7 @@ export default function SettingsBillingCheckoutPage() {
   const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [checkingMidtrans, setCheckingMidtrans] = useState(false);
   // QRIS Core API: setelah checkout, tampilkan QR untuk discan (ganti Snap).
-  const [qr, setQr] = useState<{ qrString: string; qrURL: string; expiry: string } | null>(null);
-  const [paid, setPaid] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [qr, setQr] = useState<QrisCharge | null>(null);
 
   useEffect(() => {
     api
@@ -67,30 +65,6 @@ export default function SettingsBillingCheckoutPage() {
       })
       .catch(() => {});
   }, []);
-
-  // Poll status langganan setelah QR tampil → deteksi pembayaran (webhook
-  // Midtrans yang menandai order lunas), lalu arahkan balik.
-  useEffect(() => {
-    if (!qr) return;
-    pollRef.current = setInterval(async () => {
-      try {
-        const res = await api.get("/billing/subscription");
-        const s = res.data as SubscriptionInfo | null;
-        const active = (s?.status || "").toLowerCase() === "active";
-        if (active && (s?.plan || "").toLowerCase() === selectedPlan) {
-          setPaid(true);
-          if (pollRef.current) clearInterval(pollRef.current);
-          toast.success("Pembayaran berhasil, langganan aktif.");
-          setTimeout(() => router.push("/admin/settings/billing"), 1200);
-        }
-      } catch {
-        /* diamkan — lanjut polling */
-      }
-    }, 4000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-  }, [qr, selectedPlan, router]);
 
   const planState = resolvePlanState({
     plan: sub?.plan,
@@ -150,6 +124,7 @@ export default function SettingsBillingCheckoutPage() {
 
       if (res.data?.qr_string) {
         setQr({
+          orderId: res.data.order_id || "",
           qrString: res.data.qr_string,
           qrURL: res.data.qr_url || "",
           expiry: res.data.expiry_time || "",
@@ -175,6 +150,21 @@ export default function SettingsBillingCheckoutPage() {
       setCheckingMidtrans(false);
     }
   };
+
+  if (qr) {
+    return (
+      <QrisPayment
+        charge={qr}
+        amount={chargeToday}
+        planLabel={selectedPlanLabel}
+        periodLabel={isAnnual ? "Tahunan" : "Bulanan"}
+        regenerating={checkingMidtrans}
+        onRegenerate={checkout}
+        onCancel={() => setQr(null)}
+        onDone={() => router.push("/admin/settings/billing")}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5 p-4 pb-20 sm:space-y-6 sm:p-6">
@@ -284,58 +274,7 @@ export default function SettingsBillingCheckoutPage() {
           </Card>
 
           <Card className="rounded-xl border-slate-200/80 bg-white/96 p-5 shadow-sm dark:border-white/10 dark:bg-[#0f1117]/96 sm:p-6">
-            {qr ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                  Scan QRIS untuk bayar
-                </div>
-                <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10">
-                  <QRCodeSVG value={qr.qrString} size={220} level="M" includeMargin />
-                </div>
-                <div className="mt-3 text-2xl font-black tracking-tight text-slate-950 dark:text-white">
-                  Rp {formatIDR(chargeToday)}
-                </div>
-                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Scan pakai aplikasi e-wallet / m-banking apa saja (GoPay, OVO, Dana, BCA, dll.).
-                </p>
-                {qr.expiry ? (
-                  <p className="mt-1 text-xs text-slate-400">Berlaku s/d {qr.expiry}</p>
-                ) : null}
-                {/* Tes sandbox: simulator Midtrans minta URL gambar QR, bukan
-                    scan. Tombol ini hanya muncul di mode sandbox. */}
-                {qr.qrURL && (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || "").toLowerCase() !== "true" ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(qr.qrURL);
-                      toast.success("URL gambar QR disalin (untuk simulator sandbox).");
-                    }}
-                    className="mt-2 text-xs font-medium text-blue-600 underline-offset-4 hover:underline dark:text-blue-300"
-                  >
-                    Salin URL gambar QR (tes sandbox)
-                  </button>
-                ) : null}
-                <div className="mt-4 flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-300">
-                  {paid ? (
-                    <>
-                      <Check className="h-4 w-4" /> Pembayaran diterima
-                    </>
-                  ) : (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Menunggu pembayaran…
-                    </>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() => setQr(null)}
-                  className="mt-4 w-full rounded-lg bg-white dark:bg-transparent"
-                >
-                  Batalkan
-                </Button>
-              </div>
-            ) : (
-              <>
+            <>
                 <div className="space-y-2">
                   <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
                     Lanjutkan pembayaran
@@ -364,8 +303,7 @@ export default function SettingsBillingCheckoutPage() {
                   <ShieldCheck className="h-4 w-4" />
                   Pembayaran QRIS diproses lewat gateway pembayaran aktif.
                 </div>
-              </>
-            )}
+            </>
 
             <div className="mt-4 grid gap-2">
               <Button asChild variant="outline" className="w-full rounded-lg bg-white dark:bg-transparent">

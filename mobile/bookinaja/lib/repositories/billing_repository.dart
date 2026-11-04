@@ -65,6 +65,13 @@ class BillingRepository {
   }
 
   Future<void> cancelSubscriptionOrder(String orderId) async {
-    await _api.post('/billing/subscription/$orderId/cancel', body: const {});
+    await _api.post('/billing/orders/${Uri.encodeComponent(orderId)}/cancel', body: const {});
+  }
+
+  /// Status satu order langganan (pending/paid/expired/cancelled/…) — polling
+  /// layar QRIS.
+  Future<String> getSubscriptionOrderStatus(String orderId) async {
+    final res = await _api.get('/billing/orders/${Uri.encodeComponent(orderId)}/status');
+    return res is Map ? '${res['status'] ?? ''}'.toLowerCase() : '';
   }
 }

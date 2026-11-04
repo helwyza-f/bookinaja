@@ -140,7 +140,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 				RedirectURL:  meta.RedirectURL,
 				QRString:     meta.QRString,
 				QRURL:        meta.QRURL,
-				ExpiryTime:   meta.ExpiryTime,
+				ExpiryTime:   normalizeMidtransTime(meta.ExpiryTime),
 				Amount:       amount,
 				Currency:     "IDR",
 				Plan:         plan,
@@ -878,6 +878,24 @@ func (s *Service) emitManualPaymentRealtime(eventType string, info BookingNotifi
 	_ = s.realtime.Publish(platformrealtime.CustomerBookingChannel(info.CustomerID.String(), info.BookingID.String()), event)
 }
 
+// OrderStatus: status satu order langganan milik tenant (untuk polling layar QRIS).
+func (s *Service) OrderStatus(ctx context.Context, tenantID uuid.UUID, orderID string) (string, error) {
+	var status string
+	err := s.db.GetContext(ctx, &status, `
+		SELECT status FROM billing_orders WHERE tenant_id = $1 AND order_id = $2`, tenantID, orderID)
+	return status, err
+}
+
+// CancelPendingOrder: tandai order langganan pending sebagai cancelled supaya
+// checkout berikutnya membuat QR baru. Bila ternyata tetap dibayar, webhook
+// Midtrans tetap menandainya lunas (UpdateOrderFromMidtrans tak bersyarat).
+func (s *Service) CancelPendingOrder(ctx context.Context, tenantID uuid.UUID, orderID string) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE billing_orders SET status = 'cancelled', updated_at = NOW()
+		WHERE tenant_id = $1 AND order_id = $2 AND status = 'pending'`, tenantID, orderID)
+	return err
+}
+
 func (s *Service) ListOrders(ctx context.Context, tenantID uuid.UUID, limit int) ([]BillingOrder, error) {
 	return s.repo.ListOrdersByTenant(ctx, tenantID, limit)
 }
@@ -1220,7 +1238,25 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 	if qrURL == "" && out.TransactionID != "" {
 		qrURL = fmt.Sprintf("%s/v2/qris/%s/qr-code", baseURL, out.TransactionID)
 	}
-	return out.QRString, qrURL, out.ExpiryTime, nil
+	return out.QRString, qrURL, normalizeMidtransTime(out.ExpiryTime), nil
+}
+
+// normalizeMidtransTime: Midtrans mengirim "2006-01-02 15:04:05" (WIB) tanpa
+// zona → ubah ke RFC3339 agar klien bisa hitung mundur dengan benar.
+func normalizeMidtransTime(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	if _, err := time.Parse(time.RFC3339, v); err == nil {
+		return v
+	}
+	loc := time.FixedZone("WIB", 7*3600)
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", v, loc)
+	if err != nil {
+		return v
+	}
+	return t.Format(time.RFC3339)
 }
 
 func shouldNotifyBookingPayment(previousStatus, newStatus string) bool {

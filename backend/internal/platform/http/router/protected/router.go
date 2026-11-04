@@ -446,6 +446,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/subscription", cfg.BillingHandler.GetSubscription)
 					billingGroup.GET("/plans", cfg.BillingHandler.ListPlans)
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
+					billingGroup.GET("/orders/:orderId/status", cfg.BillingHandler.OrderStatus)
+					billingGroup.POST("/orders/:orderId/cancel", cfg.BillingHandler.CancelOrder)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)
 					// Shim kompat app mobile lama (langganan selalu via gateway).

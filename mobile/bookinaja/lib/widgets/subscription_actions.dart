@@ -54,7 +54,7 @@ Future<bool> runSubscriptionCheckout(
     final paid = res.hasQris
         ? await Navigator.of(context).push<bool>(
             MaterialPageRoute(
-              builder: (_) => SubscriptionQrisScreen(result: res, planKey: planKey),
+              builder: (_) => SubscriptionQrisScreen(result: res, planKey: planKey, interval: interval),
             ),
           )
         : await Navigator.of(context).push<bool>(
