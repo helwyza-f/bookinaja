@@ -262,6 +262,43 @@ export default function InventoryPage() {
     );
   }
 
+  // --- Pertama kali: belum ada bahan / menu dilacak / resep → satu pertanyaan ---
+  if (ingredients.length === 0 && tracked.length === 0 && recipeMenus.length === 0) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <PageHeader
+          right={
+            canSettings ? (
+              <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="Setelan">
+                <Settings2 className="h-4 w-4" />
+              </Button>
+            ) : undefined
+          }
+        />
+        <FirstRunChoice
+          canAdjust={canAdjust}
+          onProcessed={() => router.push("/admin/inventory/mulai?step=1")}
+          onFinished={() => router.push("/admin/inventory/lacak")}
+        />
+        {showSettings && settings && (
+          <SettingsDialog
+            settings={settings}
+            canSettings={canSettings}
+            onClose={() => setShowSettings(false)}
+            onSaved={(s) => {
+              setSettings(s);
+              setShowSettings(false);
+            }}
+            onDisable={() => {
+              setShowSettings(false);
+              void toggleEnabled(false);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
       <PageHeader
@@ -280,12 +317,17 @@ export default function InventoryPage() {
         ingredients={ingredients}
         recipeCount={recipeMenus.length}
         canAdjust={canAdjust}
-        onAddIngredient={() => {
-          setTab("bahan");
-          setShowAddIngredient(true);
-        }}
-        onRecipes={() => router.push("/admin/inventory/lacak?mode=recipe")}
+        onAddIngredient={() => router.push("/admin/inventory/mulai?step=1")}
+        onRecipes={() => router.push("/admin/inventory/mulai?step=2")}
         onRestock={() => setTab("bahan")}
+      />
+
+      <AttentionCards
+        ingredients={ingredients}
+        trackedMenus={tracked}
+        recipeMenus={recipeMenus}
+        onRestock={() => setTab("bahan")}
+        onMenus={() => setTab("stock")}
       />
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
@@ -568,7 +610,8 @@ function SetupChecklist({
   const s1 = ingredients.length > 0;
   const s2 = recipeCount > 0;
   const s3 = s1 && ingredients.every((i) => i.stock_qty > 0);
-  if ((s1 && s2 && s3) || !canAdjust) return null;
+  // Hanya untuk jalur menu olahan yang sudah dimulai (barang jadi tak butuh ini).
+  if ((s1 && s2 && s3) || !canAdjust || (!s1 && !s2)) return null;
   const steps = [
     { done: s1, title: "Tambah bahan baku", hint: "Biji kopi, susu, cup, botol — yang kamu beli.", action: "Tambah bahan", onClick: onAddIngredient },
     { done: s2, title: "Susun resep menu", hint: "Takaran bahan per porsi tiap menu.", action: "Atur resep", onClick: onRecipes },
@@ -595,11 +638,12 @@ function SetupChecklist({
               </div>
               <div className="text-xs text-muted-foreground">{st.hint}</div>
             </div>
-            {!st.done && (
-              <Button size="sm" variant={i === next ? "default" : "outline"} onClick={st.onClick}>
+            {!st.done && i === next && (
+              <Button size="sm" onClick={st.onClick}>
                 {st.action}
               </Button>
             )}
+            {!st.done && i !== next && <span className="text-[11px] text-muted-foreground">Setelah langkah {next + 1}</span>}
           </div>
         ))}
       </div>
@@ -703,6 +747,133 @@ function IngredientsPanel({
             ))}
           </Card>
         </section>
+      )}
+    </div>
+  );
+}
+
+// ---------- Pertama kali: "Apa yang kamu jual?" ----------
+function FirstRunChoice({
+  canAdjust,
+  onProcessed,
+  onFinished,
+}: {
+  canAdjust: boolean;
+  onProcessed: () => void;
+  onFinished: () => void;
+}) {
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="space-y-1 px-6 pb-2 pt-8 text-center">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Boxes className="h-7 w-7" />
+        </div>
+        <h2 className="text-lg font-semibold">Tahu kapan harus belanja & menu apa yang hampir habis</h2>
+        <p className="mx-auto max-w-md text-sm text-muted-foreground">
+          Stok berkurang otomatis tiap transaksi di kasir. Mulai dengan memilih apa yang kamu jual.
+        </p>
+      </div>
+      <div className="grid gap-3 p-5 sm:grid-cols-2">
+        {[
+          {
+            icon: <ScrollTextIcon />,
+            title: "Menu olahan",
+            body: "Kopi, minuman, makanan — dihitung dari bahan baku (resep).",
+            onClick: onProcessed,
+          },
+          {
+            icon: <PackageIcon />,
+            title: "Barang jadi",
+            body: "Air mineral, snack, kue titipan — dihitung per unit.",
+            onClick: onFinished,
+          },
+        ].map((c) => (
+          <button
+            key={c.title}
+            type="button"
+            disabled={!canAdjust}
+            onClick={c.onClick}
+            className="group flex items-start gap-3 rounded-2xl border p-4 text-left transition hover:border-primary hover:bg-primary/5 disabled:opacity-50"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{c.icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{c.title}</span>
+              <span className="block text-xs text-muted-foreground">{c.body}</span>
+            </span>
+            <ChevronRight className="mt-2 h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </button>
+        ))}
+      </div>
+      <p className="px-5 pb-5 text-center text-[11px] text-muted-foreground">Jual keduanya? Mulai dari menu olahan — barang jadi bisa ditambah kapan saja.</p>
+    </Card>
+  );
+}
+
+function ScrollTextIcon() {
+  return <ListChecks className="h-5 w-5" />;
+}
+function PackageIcon() {
+  return <PackagePlus className="h-5 w-5" />;
+}
+
+// ---------- Kartu harian: Perlu dibeli & Menu hampir habis ----------
+function AttentionCards({
+  ingredients,
+  trackedMenus,
+  recipeMenus,
+  onRestock,
+  onMenus,
+}: {
+  ingredients: InventoryItem[];
+  trackedMenus: InventoryItem[];
+  recipeMenus: RecipeMenu[];
+  onRestock: () => void;
+  onMenus: () => void;
+}) {
+  const buy = [...ingredients, ...trackedMenus].filter((i) => i.status === "low" || i.status === "out");
+  const menus = [
+    ...recipeMenus.filter((m) => m.portions >= 0 && m.portions <= 5).map((m) => ({ name: m.name, label: m.portions === 0 ? "habis" : `${m.portions} porsi` })),
+  ];
+  if (buy.length === 0 && menus.length === 0) return null;
+  const chip = (text: string, bad: boolean) => (
+    <span
+      key={text}
+      className={cn(
+        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        bad ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+      )}
+    >
+      {text}
+    </span>
+  );
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {buy.length > 0 && (
+        <Card className="space-y-2 border-amber-500/30 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-semibold">⚠️ Perlu dibeli ({buy.length})</div>
+            <Button size="sm" variant="outline" onClick={onRestock}>
+              Restock
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {buy.slice(0, 8).map((i) => chip(`${i.name} · ${stockQtyLabel(i)}`, i.status === "out"))}
+            {buy.length > 8 && <span className="text-[11px] text-muted-foreground">+{buy.length - 8} lagi</span>}
+          </div>
+        </Card>
+      )}
+      {menus.length > 0 && (
+        <Card className="space-y-2 border-rose-500/20 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-semibold">🍽️ Menu hampir habis ({menus.length})</div>
+            <Button size="sm" variant="ghost" onClick={onMenus}>
+              Lihat
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {menus.slice(0, 8).map((m) => chip(`${m.name} · ${m.label}`, m.label === "habis"))}
+          </div>
+        </Card>
       )}
     </div>
   );

@@ -431,3 +431,54 @@ export function statusMeta(status: string): { label: string; tone: "ok" | "low" 
       return { label: "Tak dilacak", tone: "muted" };
   }
 }
+
+// ---- Saran bahan baku per kategori usaha (wizard setup stok) ----
+// Paritas mobile `ingredientSuggestions` (lib/utils/ingredient_suggestions.dart).
+export type IngredientSuggestion = { name: string; unit: "g" | "ml" | "pcs" };
+
+const CAFE_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Biji kopi", unit: "g" },
+  { name: "Susu fresh", unit: "ml" },
+  { name: "Gula aren", unit: "ml" },
+  { name: "Sirup vanilla", unit: "ml" },
+  { name: "Bubuk coklat", unit: "g" },
+  { name: "Bubuk matcha", unit: "g" },
+  { name: "Bubuk taro", unit: "g" },
+  { name: "Krimer", unit: "g" },
+  { name: "Es batu", unit: "g" },
+  { name: "Cup", unit: "pcs" },
+  { name: "Tutup cup", unit: "pcs" },
+  { name: "Sedotan", unit: "pcs" },
+  { name: "Botol 1L", unit: "pcs" },
+];
+
+const RESTO_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Beras", unit: "g" },
+  { name: "Minyak goreng", unit: "ml" },
+  { name: "Telur", unit: "pcs" },
+  { name: "Ayam", unit: "g" },
+  { name: "Bawang merah", unit: "g" },
+  { name: "Bawang putih", unit: "g" },
+  { name: "Cabai", unit: "g" },
+  { name: "Gula pasir", unit: "g" },
+  { name: "Garam", unit: "g" },
+  { name: "Kentang beku", unit: "g" },
+  { name: "Saus sambal", unit: "ml" },
+  { name: "Box makanan", unit: "pcs" },
+];
+
+const GENERIC_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Gula pasir", unit: "g" },
+  { name: "Susu", unit: "ml" },
+  { name: "Minyak goreng", unit: "ml" },
+  { name: "Telur", unit: "pcs" },
+  { name: "Cup", unit: "pcs" },
+  { name: "Kemasan", unit: "pcs" },
+];
+
+export function ingredientSuggestions(category?: string): IngredientSuggestion[] {
+  const c = String(category || "").toLowerCase();
+  if (/(cafe|coffee|kopi|kafe|bar|tea|teh|boba|minuman)/.test(c)) return CAFE_SUGGESTIONS;
+  if (/(resto|restaurant|warung|makan|food|kuliner|bakery|catering)/.test(c)) return RESTO_SUGGESTIONS;
+  return GENERIC_SUGGESTIONS;
+}
