@@ -125,7 +125,8 @@ Future<List<int>> _renderReceiptImage(ReceiptShareDoc doc) async {
     color: ink,
     fontFeatures: const [ui.FontFeature.tabularFigures()],
   );
-  final titleStyle = const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: ink, height: 1.2);
+  // 24/w800: Roboto w900 28 terlalu lebar → alamat 1 baris membungkus (beda dgn web).
+  final titleStyle = const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ink, height: 1.2);
   final subStyle = const TextStyle(fontSize: 15, color: ink, height: 1.35);
   final footStyle = const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink, height: 1.35);
   final dividerStyle = const TextStyle(fontFamily: 'monospace', fontSize: 20, height: 1.5, color: faint);
