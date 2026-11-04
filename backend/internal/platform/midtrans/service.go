@@ -277,7 +277,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			// Upgrade Starter→Pro: Pro mulai SEKARANG (sisa Starter sudah jadi
 			// potongan prorata di checkout). Selain itu perpanjang dari akhir periode.
 			upgrade := cur.Plan == "starter" && cur.Status == "active" && strings.EqualFold(updated.Plan, "pro")
-			if cur.End.Valid && cur.End.Time.After(now) && !upgrade {
+			// Bayar saat trial: langganan berbayar mulai SEKARANG (sisa trial
+			// hangus) — periode persis sesuai yang dibayar.
+			trial := cur.Status == "trial"
+			if cur.End.Valid && cur.End.Time.After(now) && !upgrade && !trial {
 				start = cur.End.Time
 			}
 			end := addInterval(start, updated.BillingInterval)
