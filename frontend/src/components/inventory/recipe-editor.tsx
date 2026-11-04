@@ -350,6 +350,8 @@ function IngredientSearch({
   const [items, setItems] = useState<InventoryItem[] | null>(null);
   const [newUnit, setNewUnit] = useState("g");
   const [newStock, setNewStock] = useState("");
+  const [newCost, setNewCost] = useState("");
+  const [newMin, setNewMin] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -387,19 +389,31 @@ function IngredientSearch({
     setQ("");
     setCreating(false);
     setNewStock("");
+    setNewCost("");
+    setNewMin("");
     setOpen(false);
   }
 
   async function create() {
     if (!name) return;
-    const init = newStock.trim() ? Number(newStock.replace(",", ".")) : undefined;
-    if (init != null && (Number.isNaN(init) || init < 0)) {
-      toast.error("Stok awal harus angka ≥ 0");
+    const num = (v: string) => (v.trim() ? Number(v.replace(/\./g, "").replace(",", ".")) : undefined);
+    const dec = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : undefined);
+    const init = dec(newStock);
+    const cost = num(newCost);
+    const min = dec(newMin);
+    if ([init, cost, min].some((n) => n != null && (Number.isNaN(n) || n < 0))) {
+      toast.error("Stok awal, harga beli & ambang harus angka ≥ 0");
       return;
     }
     setBusy(true);
     try {
-      const created = await createIngredient({ name, unit: newUnit, ...(init != null ? { initial_qty: init } : {}) });
+      const created = await createIngredient({
+        name,
+        unit: newUnit,
+        ...(init != null ? { initial_qty: init } : {}),
+        ...(cost != null ? { cost_price: cost } : {}),
+        ...(min != null ? { low_stock_threshold: min } : {}),
+      });
       toast.success(`Bahan ${created.name} dibuat`);
       onPick(created);
       reset();
@@ -470,16 +484,15 @@ function IngredientSearch({
                   </button>
                 ))}
               </div>
-              <div className="relative">
-                <Input
-                  inputMode="decimal"
-                  value={newStock}
-                  onChange={(e) => setNewStock(e.target.value)}
-                  placeholder="Stok awal (opsional)"
-                  className="h-9 pr-12"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{newUnit}</span>
+              <p className="text-[11px] text-muted-foreground">
+                Simpan dalam satuan terkecil (gram/ml) agar takaran resep akurat.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <SuffixInput value={newStock} onChange={setNewStock} placeholder="Stok awal" suffix={newUnit} />
+                <SuffixInput value={newCost} onChange={setNewCost} placeholder="Harga beli" suffix={`/${newUnit}`} prefix="Rp" />
+                <SuffixInput value={newMin} onChange={setNewMin} placeholder="Ingatkan di" suffix={newUnit} />
               </div>
+              <p className="text-[11px] text-muted-foreground">Semua opsional — harga beli dipakai menghitung HPP.</p>
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setCreating(false)} disabled={busy}>
                   Kembali
@@ -534,6 +547,36 @@ function IngredientSearch({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function SuffixInput({
+  value,
+  onChange,
+  placeholder,
+  suffix,
+  prefix,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  suffix: string;
+  prefix?: string;
+}) {
+  return (
+    <div className="relative">
+      {prefix && (
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{prefix}</span>
+      )}
+      <Input
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn("h-9 pr-12", prefix && "pl-8")}
+      />
+      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{suffix}</span>
     </div>
   );
 }
