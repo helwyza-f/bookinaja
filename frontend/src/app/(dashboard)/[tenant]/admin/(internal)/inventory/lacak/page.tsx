@@ -106,7 +106,15 @@ export default function TrackItemsPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm font-semibold">
+      {/* Segmen dgn indikator yang menggeser (bukan fade) — paritas mobile. */}
+      <div className="relative grid grid-cols-2 rounded-xl bg-muted p-1 text-sm font-semibold">
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-background shadow-sm transition-transform duration-300 ease-out",
+            mode === "recipe" && "translate-x-full",
+          )}
+        />
         {(
           [
             ["track", "Belum dilacak"],
@@ -118,8 +126,8 @@ export default function TrackItemsPage() {
             type="button"
             onClick={() => setMode(k)}
             className={cn(
-              "rounded-lg py-2 transition",
-              mode === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              "relative z-10 rounded-lg py-2 transition-colors",
+              mode === k ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {label}
