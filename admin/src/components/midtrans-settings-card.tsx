@@ -3,7 +3,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, KeyRound, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, KeyRound, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import {
   getPlatformMidtrans,
   testPlatformMidtrans,
@@ -27,6 +27,18 @@ import {
 import { cn } from "@/lib/utils";
 
 type Mode = "sandbox" | "production";
+
+// URL webhook mengikuti API server yang dipakai panel ini (prod ≠ staging).
+const API_ORIGIN = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_URL || "https://bookinaja.com/api/v1").origin;
+  } catch {
+    return "https://bookinaja.com";
+  }
+})();
+const webhookURL = `${API_ORIGIN}/api/webhooks/midtrans`;
+const BOTH_WEBHOOKS =
+  "https://bookinaja.com/api/webhooks/midtrans,https://dev-api.bookinaja.com/api/webhooks/midtrans";
 
 function errMsg(err: unknown, fallback: string) {
   return (err as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback;
@@ -136,9 +148,29 @@ export function MidtransSettingsCard() {
               <EnvKeyForm env="production" view={data.production} active={mode === "production"} onSaved={() => mutate()} />
             </div>
 
-            <div className="rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground">
-              Payment Notification URL di dashboard Midtrans (Sandbox & Production):
-              <div className="mt-1 font-mono text-foreground">https://api.bookinaja.com/api/webhooks/midtrans</div>
+            <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground">
+              <div>
+                Payment Notification URL server ini — isi di dashboard Midtrans (Sandbox &amp; Production):
+              </div>
+              <div className="flex items-center gap-2">
+                <code className="break-all font-mono text-foreground">{webhookURL}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(webhookURL);
+                    toast.success("URL disalin");
+                  }}
+                  className="shrink-0 rounded p-1 hover:bg-muted"
+                  aria-label="Salin URL"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div>
+                Staging dan prod memakai akun Sandbox yang sama? Isi kedua URL dipisah koma di
+                environment Sandbox:{" "}
+                <code className="break-all font-mono text-foreground">{BOTH_WEBHOOKS}</code>
+              </div>
             </div>
           </>
         )}
