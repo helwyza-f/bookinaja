@@ -65,6 +65,8 @@ class _KasirScreenState extends State<KasirScreen> {
       // langsung muncul; silent (tanpa kedip) bila menu lama masih ada.
       c.load(silent: c.menu.hasData);
       _initCash();
+      // Sambungkan printer & siapkan logo nota di latar.
+      warmUpReceiptPrinting(context);
     });
   }
 
