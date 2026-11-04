@@ -4,17 +4,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, ChevronRight, Loader2, PartyPopper, Plus, ScrollText, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, Loader2, PartyPopper, Plus, ScrollText, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { parseNum } from "@/components/inventory/ingredient-form";
+import { BuyUnitPicker, SuffixInput, parseNum } from "@/components/inventory/ingredient-form";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
+  adjustStock,
   createIngredient,
+  fmtNum,
   ingredientSuggestions,
+  matchedIngredients,
   purchaseUnits,
   type PurchaseUnit,
   listInventoryItems,
@@ -24,7 +27,11 @@ import {
 } from "@/lib/inventory";
 
 type Row = { key: string; name: string; unit: "g" | "ml" | "pcs"; buy: PurchaseUnit; stock: string; cost: string };
-const UNITS: Row["unit"][] = ["g", "ml", "pcs"];
+const UNITS: { value: Row["unit"]; label: string }[] = [
+  { value: "g", label: "gram · berat" },
+  { value: "ml", label: "ml · cairan" },
+  { value: "pcs", label: "pcs · hitungan" },
+];
 let seq = 0;
 const newRow = (name = "", unit: Row["unit"] = "g"): Row => ({
   key: `r${++seq}`,
@@ -48,6 +55,7 @@ export default function StockSetupWizard() {
   const [menus, setMenus] = useState<RecipeMenu[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
+  const [q, setQ] = useState("");
 
   const fetchAll = useCallback(
     () => Promise.all([listInventoryItems(), listRecipeMenus().catch(() => [] as RecipeMenu[])]),
@@ -78,10 +86,15 @@ export default function StockSetupWizard() {
   const suggestions = useMemo(() => ingredientSuggestions(tenantCategory), [tenantCategory]);
   const picked = useMemo(() => new Set(rows.map((r) => r.name.trim().toLowerCase())), [rows]);
   const recipeIds = useMemo(() => new Set(menus.map((m) => m.item_id)), [menus]);
-  const sellable = useMemo(
-    () => (items ?? []).filter((i) => i.kind !== "ingredient" && !(i.track_stock && !recipeIds.has(i.id))),
-    [items, recipeIds],
-  );
+  const sellable = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const names = ingredients.map((i) => i.name);
+    return (items ?? [])
+      .filter((i) => i.kind !== "ingredient" && !(i.track_stock && !recipeIds.has(i.id)))
+      .filter((i) => !t || i.name.toLowerCase().includes(t) || i.category.toLowerCase().includes(t))
+      .map((it) => ({ it, match: matchedIngredients(it.name, names) }))
+      .sort((a, b) => b.match.length - a.match.length);
+  }, [items, recipeIds, ingredients, q]);
 
   const goto = (n: number) => {
     setStep(n);
@@ -98,6 +111,11 @@ export default function StockSetupWizard() {
     if (valid.length === 0) {
       if (ingredients.length > 0) return goto(2);
       toast.warning("Pilih atau tulis minimal satu bahan");
+      return;
+    }
+    const badPack = valid.find((r) => r.buy.key === "pack" && r.buy.factor <= 1);
+    if (badPack) {
+      toast.warning(`Isi kemasan ${badPack.name.trim()} (dalam ${badPack.unit}) wajib diisi`);
       return;
     }
     setSaving(true);
@@ -188,92 +206,60 @@ export default function StockSetupWizard() {
             })}
           </div>
 
-          {rows.length > 0 && (
-            <Card className="divide-y overflow-hidden p-0">
-              <div className="hidden grid-cols-[1fr_120px_90px_100px_120px_36px] gap-2 px-3 py-2 text-[11px] font-bold text-muted-foreground sm:grid">
-                <span>
-                  Bahan <span className="text-rose-600">*</span>
-                </span>
-                <span>
-                  Dipakai dlm <span className="text-rose-600">*</span>
-                </span>
-                <span>Beli per</span>
-                <span>Stok (opsional)</span>
-                <span>Harga (opsional)</span>
-                <span />
-              </div>
-              {rows.map((r) => (
-                <div key={r.key} className="grid grid-cols-2 gap-2 px-3 py-2.5 sm:grid-cols-[1fr_120px_90px_100px_120px_36px] sm:items-center">
+          {rows.map((r) => {
+            const set = (patch: Partial<Row>) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, ...patch } : x)));
+            return (
+              <Card key={r.key} className="space-y-4 p-4">
+                <div className="flex items-center gap-2">
                   <Input
                     value={r.name}
-                    onChange={(e) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
-                    placeholder="Nama bahan"
-                    className="col-span-2 h-9 sm:col-span-1"
+                    onChange={(e) => set({ name: e.target.value })}
+                    placeholder="Nama bahan *"
+                    className="h-10 font-semibold"
                   />
-                  <div className="flex gap-1">
-                    {UNITS.map((u) => (
-                      <button
-                        key={u}
-                        type="button"
-                        onClick={() =>
-                          setRows((p) => p.map((x) => (x.key === r.key ? { ...x, unit: u, buy: purchaseUnits(u)[0] } : x)))
-                        }
-                        className={cn(
-                          "flex-1 rounded-md border px-1.5 py-1.5 text-xs font-semibold",
-                          r.unit === u ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
-                        )}
-                      >
-                        {u}
-                      </button>
-                    ))}
-                  </div>
-                  <select
-                    value={r.buy.key}
-                    onChange={(e) => {
-                      const b = purchaseUnits(r.unit).find((x) => x.key === e.target.value) ?? r.buy;
-                      setRows((p) => p.map((x) => (x.key === r.key ? { ...x, buy: b } : x)));
-                    }}
-                    className="h-9 rounded-md border bg-background px-2 text-sm"
-                    title="Satuan saat membeli"
-                  >
-                    {purchaseUnits(r.unit).map((b) => (
-                      <option key={b.key} value={b.key}>
-                        per {b.label}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="relative">
-                    <Input
-                      inputMode="decimal"
-                      value={r.stock}
-                      onChange={(e) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, stock: e.target.value } : x)))}
-                      placeholder="0"
-                      className="h-9 pr-9"
-                    />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{r.buy.label}</span>
-                  </div>
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">Rp</span>
-                    <Input
-                      inputMode="decimal"
-                      value={r.cost}
-                      onChange={(e) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, cost: e.target.value } : x)))}
-                      placeholder="0"
-                      className="h-9 pl-8"
-                    />
-                  </div>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 justify-self-end text-muted-foreground hover:text-rose-600"
+                    className="h-9 w-9 shrink-0 text-muted-foreground hover:text-rose-600"
                     onClick={() => setRows((p) => p.filter((x) => x.key !== r.key))}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
-              ))}
-            </Card>
-          )}
+                <div className="space-y-1.5">
+                  <Label required>Dipakai di resep dalam</Label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {UNITS.map((u) => (
+                      <button
+                        key={u.value}
+                        type="button"
+                        onClick={() => set({ unit: u.value, buy: purchaseUnits(u.value)[0] })}
+                        className={cn(
+                          "truncate rounded-md border px-2 py-1.5 text-xs font-semibold",
+                          r.unit === u.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
+                        )}
+                      >
+                        {u.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Satuan terkecil yang dipotong tiap porsi terjual.</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Biasanya beli per</Label>
+                  <BuyUnitPicker key={r.unit} base={r.unit} value={r.buy} onChange={(b) => set({ buy: b })} />
+                </div>
+                <StockCostFields
+                  base={r.unit}
+                  buy={r.buy}
+                  stock={r.stock}
+                  cost={r.cost}
+                  onStock={(v) => set({ stock: v })}
+                  onCost={(v) => set({ cost: v })}
+                />
+              </Card>
+            );
+          })}
 
           <Button variant="outline" size="sm" onClick={() => setRows((p) => [...p, newRow()])}>
             <Plus className="mr-1.5 h-4 w-4" /> Bahan lain
@@ -302,14 +288,20 @@ export default function StockSetupWizard() {
           <div>
             <h2 className="text-base font-semibold">Pasang resep ke menu</h2>
             <p className="text-sm text-muted-foreground">
-              Mulai dari 1–2 menu terlaris. Tiap menu: takaran bahan per porsi — porsi tersedia & HPP langsung terhitung.
+              Menu yang cocok dengan bahanmu tampil paling atas. Cukup 1–2 dulu — porsi tersedia & HPP langsung terhitung.
             </p>
+          </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="h-10 pl-9" placeholder="Cari menu atau kategori…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Card className="divide-y overflow-hidden p-0">
             {sellable.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Belum ada menu. Tambahkan menu di halaman Menu dulu.</p>
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                {q ? "Tidak ada menu yang cocok." : "Belum ada menu. Tambahkan menu di halaman Menu dulu."}
+              </p>
             ) : (
-              sellable.map((it) => {
+              sellable.map(({ it, match }) => {
                 const m = menus.find((x) => x.item_id === it.id);
                 return (
                   <Link
@@ -323,7 +315,8 @@ export default function StockSetupWizard() {
                       <div className="text-xs text-muted-foreground">
                         {m
                           ? `${m.portions < 0 ? "—" : `Cukup ${m.portions} porsi`}${m.hpp_per_portion > 0 ? ` · HPP Rp${m.hpp_per_portion.toLocaleString("id-ID")}` : ""}`
-                          : it.category || "Belum ada resep"}
+                          : [it.category, match.length ? `Cocok: ${match.join(", ")}` : ""].filter(Boolean).join(" · ") ||
+                            "Belum ada resep"}
                       </div>
                     </div>
                     <span className="text-xs font-semibold text-primary">{m ? "Ubah" : "Atur resep"}</span>
@@ -359,6 +352,7 @@ export default function StockSetupWizard() {
               <Button onClick={() => router.push("/admin/inventory")}>Ke halaman Stok</Button>
             </div>
           </Card>
+          <ZeroStockPanel items={ingredients.filter((i) => i.stock_qty <= 0)} onSaved={load} />
         </section>
       )}
     </div>
@@ -369,6 +363,119 @@ function StickyBar({ children }: { children: React.ReactNode }) {
   return (
     <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur">
       {children}
+    </div>
+  );
+}
+
+function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <div className="text-xs font-semibold">
+      {children}{" "}
+      {required ? <span className="text-rose-600">*</span> : <span className="font-normal text-muted-foreground">(opsional)</span>}
+    </div>
+  );
+}
+
+/** Stok + harga dlm SATUAN BELI, dgn keterangan konversi ke satuan pakai. */
+function StockCostFields({
+  base,
+  buy,
+  stock,
+  cost,
+  onStock,
+  onCost,
+}: {
+  base: string;
+  buy: PurchaseUnit;
+  stock: string;
+  cost: string;
+  onStock: (v: string) => void;
+  onCost: (v: string) => void;
+}) {
+  const sN = parseNum(stock) || 0;
+  const cN = parseNum(cost) || 0;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label>Stok sekarang</Label>
+        <SuffixInput value={stock} onChange={onStock} placeholder="0" suffix={buy.label} />
+        {buy.factor !== 1 && sN > 0 && (
+          <p className="text-[11px] font-medium text-primary">
+            = {fmtNum(sN * buy.factor)} {base}
+          </p>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Harga beli</Label>
+        <SuffixInput value={cost} onChange={onCost} placeholder="0" prefix="Rp" suffix={`/${buy.label}`} />
+        {cN > 0 && (
+          <p className="text-[11px] font-medium text-primary">
+            = Rp{fmtNum(cN / buy.factor)} / {base}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Isi cepat bahan stok 0 (restock + unit_cost → harga beli/HPP ikut terisi). */
+function ZeroStockPanel({ items, onSaved }: { items: InventoryItem[]; onSaved: () => Promise<void> }) {
+  if (items.length === 0) return null;
+  return (
+    <Card className="space-y-3 border-amber-500/40 bg-amber-50 p-4 dark:bg-amber-500/10">
+      <div>
+        <div className="flex items-center gap-1.5 text-sm font-semibold">
+          <AlertTriangle className="h-4 w-4 text-amber-600" /> {items.length} bahan masih stok 0
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Menu yang memakainya tampil “Bahan habis” & HPP belum terhitung. Isi sekarang, atau nanti lewat + Stok.
+        </p>
+      </div>
+      {items.map((it) => (
+        <ZeroStockRow key={it.id} item={it} onSaved={onSaved} />
+      ))}
+    </Card>
+  );
+}
+
+function ZeroStockRow({ item, onSaved }: { item: InventoryItem; onSaved: () => Promise<void> }) {
+  const [buy, setBuy] = useState<PurchaseUnit>(purchaseUnits(item.unit)[0]);
+  const [stock, setStock] = useState("");
+  const [cost, setCost] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const qty = parseNum(stock) || 0;
+    const c = parseNum(cost) || 0;
+    if (qty <= 0) return toast.warning(`Isi stok ${item.name} dulu`);
+    if (buy.key === "pack" && buy.factor <= 1) return toast.warning(`Isi kemasan (dalam ${item.unit}) wajib diisi`);
+    setBusy(true);
+    try {
+      await adjustStock({
+        item_id: item.id,
+        delta: qty * buy.factor,
+        reason: "restock",
+        unit_cost: c > 0 ? Math.round((c / buy.factor) * 100) / 100 : 0,
+        note: "Stok awal (setup)",
+      });
+      toast.success(`Stok ${item.name} tersimpan`);
+      await onSaved();
+    } catch {
+      toast.error("Gagal menyimpan stok");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-3">
+      <div className="text-sm font-semibold">{item.name}</div>
+      <BuyUnitPicker base={item.unit} value={buy} onChange={setBuy} />
+      <StockCostFields base={item.unit} buy={buy} stock={stock} cost={cost} onStock={setStock} onCost={setCost} />
+      <div className="flex justify-end">
+        <Button size="sm" onClick={save} disabled={busy}>
+          {busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          Simpan stok
+        </Button>
+      </div>
     </div>
   );
 }

@@ -16,6 +16,8 @@ import {
   listIngredients,
   toBaseUnit,
   unitsInFamily,
+  unitOptionLabel,
+  conversionHint,
   upsertRecipe,
   type InventoryItem,
 } from "@/lib/inventory";
@@ -246,7 +248,8 @@ export function RecipeEditorPanel({
                     Stok {fmtQty(l.stockQty)} {l.ingredientUnit}
                   </div>
                 </div>
-                <div className="flex flex-1 items-center gap-1.5 sm:flex-none">
+                <div className="flex flex-1 flex-col items-end gap-0.5 sm:flex-none">
+                <div className="flex w-full items-center gap-1.5">
                   <Input
                     autoFocus={justAdded === l.ingredientId}
                     inputMode="decimal"
@@ -266,7 +269,7 @@ export function RecipeEditorPanel({
                   >
                     {units.map((u) => (
                       <option key={u} value={u}>
-                        {u}
+                        {unitOptionLabel(u, l.ingredientUnit)}
                       </option>
                     ))}
                   </select>
@@ -279,6 +282,11 @@ export function RecipeEditorPanel({
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
+                </div>
+                {(() => {
+                  const h = conversionHint(Number(String(l.qty).replace(",", ".")), l.unit, l.ingredientUnit);
+                  return h ? <span className="pr-11 text-[11px] font-medium text-primary">{h}</span> : null;
+                })()}
                 </div>
               </div>
             );

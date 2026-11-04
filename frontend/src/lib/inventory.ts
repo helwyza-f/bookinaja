@@ -440,6 +440,19 @@ export function toBaseUnit(qty: number, unit: string): number {
   return qty * unitFactor(unit);
 }
 
+/** Label opsi satuan beserta nilainya dlm satuan bahan, mis. "sdm (15 ml)". */
+export function unitOptionLabel(u: string, ingredientUnit: string): string {
+  if (u === ingredientUnit.trim().toLowerCase()) return u;
+  const f = unitFactor(u) / unitFactor(ingredientUnit);
+  return `${u} (${fmtNum(f)} ${ingredientUnit})`;
+}
+
+/** "= 30 ml" — takaran dikonversi ke satuan bahan; null bila satuan sama/kosong. */
+export function conversionHint(qty: number | undefined, u: string, ingredientUnit: string): string | null {
+  if (!qty || qty <= 0 || u === ingredientUnit.trim().toLowerCase()) return null;
+  return `= ${fmtNum((qty * unitFactor(u)) / unitFactor(ingredientUnit))} ${ingredientUnit}`;
+}
+
 export function unitsInFamily(baseUnit: string): string[] {
   const u = baseUnit.trim().toLowerCase();
   for (const fam of UNIT_FAMILIES) {
@@ -518,4 +531,34 @@ export function ingredientSuggestions(category?: string): IngredientSuggestion[]
   if (/(cafe|coffee|kopi|kafe|bar|tea|teh|boba|minuman)/.test(c)) return CAFE_SUGGESTIONS;
   if (/(resto|restaurant|warung|makan|food|kuliner|bakery|catering)/.test(c)) return RESTO_SUGGESTIONS;
   return GENERIC_SUGGESTIONS;
+}
+
+// Kata di nama menu → kata kunci bahan. Paritas mobile `matchedIngredients`
+// (lib/utils/ingredient_suggestions.dart): menu yang cocok dgn bahan tersimpan
+// ditaruh paling atas di wizard langkah 2.
+const MENU_HINTS: Record<string, string[]> = {
+  kopi: ["kopi", "coffee", "espresso", "americano", "latte", "cappuccino", "mocha", "macchiato", "flat white", "long black", "affogato"],
+  susu: ["latte", "susu", "milk", "cappuccino", "flat white", "mocha", "macchiato", "matcha", "taro", "coklat", "chocolate"],
+  "gula aren": ["aren", "palm", "kopi susu"],
+  vanilla: ["vanilla", "vanila"],
+  coklat: ["coklat", "cokelat", "chocolate", "choco", "mocha"],
+  matcha: ["matcha", "green tea"],
+  taro: ["taro"],
+  krimer: ["krimer", "creamer"],
+  teh: ["tea", "teh", "peach", "lychee", "lemon tea"],
+  beras: ["nasi", "rice"],
+  ayam: ["ayam", "chicken"],
+  telur: ["telur", "egg"],
+  kentang: ["kentang", "fries", "potato"],
+};
+
+export function matchedIngredients(menuName: string, ingredients: string[]): string[] {
+  const m = menuName.toLowerCase();
+  return ingredients.filter((ing) => {
+    const i = ing.toLowerCase();
+    for (const [k, words] of Object.entries(MENU_HINTS)) {
+      if (i.includes(k) && words.some((w) => m.includes(w))) return true;
+    }
+    return i.split(/\s+/).some((w) => w.length >= 4 && m.includes(w));
+  });
 }
