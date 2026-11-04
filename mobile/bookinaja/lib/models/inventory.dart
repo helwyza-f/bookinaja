@@ -49,6 +49,9 @@ class InventoryItem {
   final double stockQty;
   final double? lowStockThreshold;
   final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
+  /// Satuan beli terakhir (mis. "kg" ×1000); '' = belum pernah dipilih.
+  final String purchaseUnit;
+  final double purchaseFactor;
   final bool isAvailable;
   final String status;
 
@@ -63,6 +66,8 @@ class InventoryItem {
     this.stockQty = 0,
     this.lowStockThreshold,
     this.costPrice = 0,
+    this.purchaseUnit = '',
+    this.purchaseFactor = 1,
     this.isAvailable = true,
     this.status = 'untracked',
   });
@@ -88,6 +93,8 @@ class InventoryItem {
         stockQty: _num(j['stock_qty']),
         lowStockThreshold: j['low_stock_threshold'] == null ? null : _num(j['low_stock_threshold']),
         costPrice: _num(j['cost_price']),
+        purchaseUnit: _str(j['purchase_unit']),
+        purchaseFactor: _num(j['purchase_factor']) > 0 ? _num(j['purchase_factor']) : 1,
         isAvailable: j['is_available'] != false,
         status: _str(j['status']).isEmpty ? 'untracked' : _str(j['status']),
       );
@@ -166,6 +173,8 @@ class OpnameLine {
   final String itemId;
   final String itemName;
   final String unit;
+  final String purchaseUnit;
+  final double purchaseFactor;
   final double systemQty;
   final double? countedQty;
   final double? variance;
@@ -176,6 +185,8 @@ class OpnameLine {
     this.itemId = '',
     this.itemName = '',
     this.unit = 'pcs',
+    this.purchaseUnit = '',
+    this.purchaseFactor = 1,
     this.systemQty = 0,
     this.countedQty,
     this.variance,
@@ -187,6 +198,8 @@ class OpnameLine {
         itemId: _str(j['item_id']),
         itemName: _str(j['item_name']),
         unit: _str(j['unit']).isEmpty ? 'pcs' : _str(j['unit']),
+        purchaseUnit: _str(j['purchase_unit']),
+        purchaseFactor: _num(j['purchase_factor']) > 0 ? _num(j['purchase_factor']) : 1,
         systemQty: _num(j['system_qty']),
         countedQty: j['counted_qty'] == null ? null : _num(j['counted_qty']),
         variance: j['variance'] == null ? null : _num(j['variance']),

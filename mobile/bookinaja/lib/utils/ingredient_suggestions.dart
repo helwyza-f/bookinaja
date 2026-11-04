@@ -87,3 +87,30 @@ List<String> matchedIngredients(String menuName, List<String> ingredients) {
   }
   return out;
 }
+
+// ---- Saran takaran per porsi (perkiraan umum) — paritas web `suggestedDose`.
+final _doseHints = <(RegExp, Map<String, double>)>[
+  (RegExp(r'kopi|espresso|coffee', caseSensitive: false), {'g': 18}),
+  (RegExp(r'susu|milk', caseSensitive: false), {'ml': 150}),
+  (RegExp(r'krimer|creamer', caseSensitive: false), {'g': 15}),
+  (RegExp(r'gula aren|palm', caseSensitive: false), {'ml': 20, 'g': 20}),
+  (RegExp(r'sirup|syrup', caseSensitive: false), {'ml': 15}),
+  (RegExp(r'matcha|taro|coklat|cokelat|chocolate|bubuk', caseSensitive: false), {'g': 25}),
+  (RegExp(r'es batu|ice', caseSensitive: false), {'g': 150}),
+  (RegExp(r'gula', caseSensitive: false), {'g': 10, 'ml': 10}),
+  (RegExp(r'teh|tea', caseSensitive: false), {'g': 5}),
+  (RegExp(r'beras|nasi', caseSensitive: false), {'g': 100}),
+  (RegExp(r'minyak', caseSensitive: false), {'ml': 15}),
+  (RegExp(r'telur|egg|cup|gelas|tutup|sedotan|box|kemasan|paper bag', caseSensitive: false), {'pcs': 1}),
+];
+
+double? suggestedDose(String name, String unit) {
+  for (final (re, by) in _doseHints) {
+    if (re.hasMatch(name) && by[unit] != null) return by[unit];
+  }
+  return null;
+}
+
+/// Bahan kemasan (cup, sedotan, box…) — sering lupa dimasukkan ke resep.
+final packagingRe = RegExp(r'\b(cup|gelas|tutup|sedotan|straw|box|kemasan|paper bag|kantong|plastik|lid)\b',
+    caseSensitive: false);

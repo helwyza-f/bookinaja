@@ -38,6 +38,24 @@ double? parseIdNum(String v) {
   return double.tryParse(norm);
 }
 
+/// Satuan beli tersimpan → BuyUnit (default restock/opname). Belum pernah
+/// dipilih → satuan dasar (faktor 1). Paritas web `savedBuyUnit`.
+BuyUnit savedBuyUnit(String unit, String purchaseUnit, double purchaseFactor) {
+  final base = (unit == 'g' || unit == 'ml') ? unit : 'pcs';
+  final presets = purchaseUnits(base);
+  final pu = purchaseUnit.trim();
+  if (pu.isNotEmpty) {
+    for (final p in presets) {
+      if (p.label == pu || p.key == pu) return p;
+    }
+    return BuyUnit('pack', pu, purchaseFactor > 0 ? purchaseFactor : 1);
+  }
+  for (final p in presets) {
+    if (p.factor == 1) return p;
+  }
+  return BuyUnit(unit, unit, 1);
+}
+
 String fmtNum(double n) {
   final r = (n * 100).round() / 100;
   final whole = r.truncate();
@@ -234,6 +252,8 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
             initialQty: _stockBase,
             costPrice: (_costBase * 100).round() / 100,
             lowStockThreshold: _minBase,
+            purchaseUnit: _buy.factor != 1 ? _buy.label : '',
+            purchaseFactor: _buy.factor,
           );
       if (!mounted) return;
       BkToast.success(context, 'Bahan ${item.name} dibuat');
@@ -322,12 +342,12 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
             const Icon(Icons.warning_amber_rounded, size: 15, color: BK.pend),
             const SizedBox(width: 6),
             Expanded(
-              child: Text('Stok 0 — menu yang memakai bahan ini tampil "Bahan habis" sampai di-restock.',
+              child: Text('Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.',
                   style: BKText.micro.copyWith(color: BK.pend, fontWeight: FontWeight.w700)),
             ),
           ])
         else
-          Text('Harga beli dipakai menghitung HPP per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
+          Text('Harga beli dipakai menghitung modal per porsi (HPP).', style: BKText.micro.copyWith(color: BK.ink3)),
         const SizedBox(height: 14),
         Row(children: [
           if (widget.onCancel != null) ...[

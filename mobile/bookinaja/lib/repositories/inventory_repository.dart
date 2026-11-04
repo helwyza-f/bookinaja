@@ -38,6 +38,8 @@ class InventoryRepository {
     required String reason, // restock|waste|manual
     double unitCost = 0,
     String note = '',
+    String purchaseUnit = '',
+    double purchaseFactor = 1,
   }) async {
     final res = await _api.post('/admin/inventory/movements', body: {
       'item_id': itemId,
@@ -45,6 +47,8 @@ class InventoryRepository {
       'reason': reason,
       'unit_cost': unitCost,
       'note': note,
+      'purchase_unit': purchaseUnit,
+      'purchase_factor': purchaseFactor,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
@@ -86,11 +90,15 @@ class InventoryRepository {
     required String itemId,
     required double countedQty,
     String note = '',
+    String purchaseUnit = '',
+    double purchaseFactor = 1,
   }) async {
     final res = await _api.put('/admin/inventory/opname/line', body: {
       'item_id': itemId,
       'counted_qty': countedQty,
       'note': note,
+      'purchase_unit': purchaseUnit,
+      'purchase_factor': purchaseFactor,
     });
     return OpnameLine.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
@@ -167,6 +175,8 @@ class InventoryRepository {
     double initialQty = 0,
     double costPrice = 0,
     double? lowStockThreshold,
+    String purchaseUnit = '',
+    double purchaseFactor = 1,
   }) async {
     final res = await _api.post('/admin/inventory/ingredients', body: {
       'name': name,
@@ -174,6 +184,8 @@ class InventoryRepository {
       'initial_qty': initialQty,
       'cost_price': costPrice,
       'low_stock_threshold': lowStockThreshold,
+      'purchase_unit': purchaseUnit,
+      'purchase_factor': purchaseFactor,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }

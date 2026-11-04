@@ -125,6 +125,8 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
           unit: r.unit,
           initialQty: (parseIdNum(r.stock.text) ?? 0) * r.buy.factor,
           costPrice: (((parseIdNum(r.cost.text) ?? 0) / r.buy.factor) * 100).round() / 100,
+          purchaseUnit: r.buy.factor != 1 ? r.buy.label : '',
+          purchaseFactor: r.buy.factor,
         );
         ok++;
       } catch (e) {
@@ -295,7 +297,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
       if (_rows.any((r) => r.name.text.trim().isNotEmpty && !((double.tryParse(r.stock.text.replaceAll(',', '.')) ?? 0) > 0))) ...[
         const SizedBox(height: 10),
         Text(
-          'Bahan dgn stok 0 membuat menunya tampil "Bahan habis" sampai di-restock. Bisa diisi nanti.',
+          'Bahan dgn stok 0: kasir tetap bisa jual, tapi stok jadi minus & "Perlu dibeli" tak akurat. Bisa diisi nanti.',
           style: BKText.micro.copyWith(color: BK.pend, fontWeight: FontWeight.w700),
         ),
       ],
@@ -520,7 +522,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
                           Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
                           Text(
                             m != null
-                                ? '${m.portions < 0 ? '—' : 'Cukup ${m.portions.toStringAsFixed(0)} porsi'}${m.hppPerPortion > 0 ? ' · HPP Rp${rupiah(m.hppPerPortion)}' : ''}'
+                                ? '${m.portions < 0 ? '—' : 'Cukup ${m.portions.toStringAsFixed(0)} porsi'}${m.hppPerPortion > 0 ? ' · Modal Rp${rupiah(m.hppPerPortion)}' : ''}'
                                 : [
                                     if (it.category.isNotEmpty) it.category,
                                     if (matchOf[it.id]!.isNotEmpty) 'Cocok: ${matchOf[it.id]!.join(', ')}',
@@ -590,7 +592,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     ];
   }
 
-  /// Isi cepat bahan stok 0 — tanpa ini menu ber-resep tampil "Bahan habis"
+  /// Isi cepat bahan stok 0 — tanpa ini stok bahan jadi minus saat dijual
   /// & HPP 0. Restock dgn unit_cost juga mengisi harga beli (HPP).
   Widget _zeroStockPanel() {
     final zero = _ingredients.where((e) => e.stockQty <= 0).toList();
@@ -612,7 +614,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
           ),
         ]),
         const SizedBox(height: 4),
-        Text('Menu yang memakainya tampil "Bahan habis" & HPP belum terhitung. Isi sekarang atau nanti lewat + Stok.',
+        Text('Kasir tetap bisa jual, tapi stoknya jadi minus & modal per porsi belum terhitung. Isi sekarang atau nanti lewat + Stok.',
             style: BKText.micro.copyWith(color: BK.ink2)),
         const SizedBox(height: 10),
         for (final it in zero) _fillRow(it),
@@ -621,7 +623,11 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
   }
 
   Widget _fillRow(InventoryItem it) {
-    final f = _fills.putIfAbsent(it.id, () => _Fill(purchaseUnits(it.unit).first));
+    final f = _fills.putIfAbsent(
+        it.id,
+        () => _Fill(it.purchaseUnit.isNotEmpty
+            ? savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor)
+            : purchaseUnits(it.unit).first));
     InputDecoration dec(String hint, {String? prefix, String? suffix}) =>
         bkInputDecoration(hint, prefix: prefix, suffix: suffix);
     return Container(
@@ -672,6 +678,8 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
         reason: 'restock',
         unitCost: cost > 0 ? ((cost / f.buy.factor) * 100).round() / 100 : 0,
         note: 'Stok awal (setup)',
+        purchaseUnit: f.buy.label,
+        purchaseFactor: f.buy.factor,
       );
       _changed = true;
       _fills.remove(it.id)?.dispose();

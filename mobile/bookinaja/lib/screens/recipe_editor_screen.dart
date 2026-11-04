@@ -7,6 +7,7 @@ import '../repositories/inventory_repository.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../utils/ingredient_suggestions.dart';
 import '../utils/stock_units.dart';
 import '../widgets/ingredient_create_form.dart';
 import '../ui/skeletons.dart';
@@ -61,11 +62,17 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _hadRecipe = false; // resep sudah ada di server → tombol bisa "Hapus resep"
   int _itemPrice = 0; // harga jual menu (untuk margin)
   final List<_LineDraft> _lines = [];
+  List<String> _packaging = const []; // bahan kemasan tenant (pengingat)
 
   @override
   void initState() {
     super.initState();
     _load();
+    _repo.ingredients().then((list) {
+      if (mounted) {
+        setState(() => _packaging = list.where((i) => packagingRe.hasMatch(i.name)).map((i) => i.name).toList());
+      }
+    }).catchError((_) {});
   }
 
   @override
@@ -229,6 +236,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         )
       else
         ..._lines.asMap().entries.map((e) => _lineCard(e.key, e.value)),
+      if (_lines.isNotEmpty && _packaging.isNotEmpty && !_lines.any((l) => packagingRe.hasMatch(l.name)))
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: Text(
+            'Belum ada kemasan (${_packaging.take(3).join(', ')}). Kalau menu ini disajikan pakai kemasan, '
+            'tambahkan agar stoknya ikut berkurang.',
+            style: BKText.micro.copyWith(color: BK.ink2),
+          ),
+        ),
       const SizedBox(height: 10),
       // Kolom cari/tambah (buka picker yang sudah berisi pencarian + buat baru).
       InkWell(
@@ -434,7 +453,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 style: BKText.bodyN.copyWith(color: BK.ink),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Takaran / porsi',
+                  hintText: suggestedDose(l.name, l.ingredientUnit) != null
+                      ? 'mis. ${_fmt(suggestedDose(l.name, l.ingredientUnit)!)}'
+                      : 'Takaran / porsi',
                   hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
                   filled: true,
                   fillColor: BK.bg,
@@ -494,7 +515,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             if (conversionHint(double.tryParse(l.qty.text.trim().replaceAll(',', '.')) ?? 0, l.unit,
                     l.ingredientUnit)
                 case final h?)
-              Text(h, style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+              Text(h, style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700))
+            else if (l.qty.text.trim().isEmpty && suggestedDose(l.name, l.ingredientUnit) != null)
+              GestureDetector(
+                onTap: () => setState(() {
+                  l.qty.text = _fmt(suggestedDose(l.name, l.ingredientUnit)!);
+                  l.unit = l.ingredientUnit;
+                }),
+                child: Text(
+                  'Biasanya ${_fmt(suggestedDose(l.name, l.ingredientUnit)!)} ${l.ingredientUnit} — pakai',
+                  style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700),
+                ),
+              ),
           ]),
         ],
       ),
@@ -523,13 +555,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       child: Column(children: [
         Row(children: [
           stat('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
-          stat('HPP / porsi', has ? 'Rp${_rupiah(hpp)}' : '—'),
+          stat('Modal / porsi', has ? 'Rp${_rupiah(hpp)}' : '—'),
           stat('Margin', has && _itemPrice > 0 ? 'Rp${_rupiah(margin)}' : '—',
               color: has && _itemPrice > 0 ? (margin >= 0 ? BK.live : BK.crit) : null),
         ]),
         if (has && _itemPrice > 0) ...[
           const SizedBox(height: 10),
-          Text('Harga jual Rp${_rupiah(_itemPrice)} · HPP ${(hpp * 100 / _itemPrice).round()}% dari harga',
+          Text('Harga jual Rp${_rupiah(_itemPrice)} · modal ${(hpp * 100 / _itemPrice).round()}% dari harga',
               style: BKText.micro.copyWith(color: BK.ink3)),
         ],
       ]),

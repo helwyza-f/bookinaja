@@ -145,7 +145,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   color: BK.accent,
                 ),
                 label: Text(
-                  'Opname',
+                  'Hitung stok',
                   style: BKText.bodyStrong.copyWith(color: BK.accent),
                 ),
               ),
@@ -897,6 +897,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         reason: result.reason,
         unitCost: result.unitCost,
         note: result.note,
+        purchaseUnit: result.buy.label,
+        purchaseFactor: result.buy.factor,
       );
       if (!mounted) return;
       BkToast.success(context, 'Stok diperbarui');
@@ -941,7 +943,8 @@ class _AdjustResult {
   final String reason;
   final double unitCost;
   final String note;
-  const _AdjustResult(this.delta, this.reason, this.unitCost, this.note);
+  final BuyUnit buy;
+  const _AdjustResult(this.delta, this.reason, this.unitCost, this.note, this.buy);
 }
 
 /// Sheet terima stok / penyesuaian: pilih jenis (masuk/keluar/koreksi) + jumlah.
@@ -958,7 +961,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   final _cost = TextEditingController();
   final _note = TextEditingController();
   // Satuan input (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
-  late BuyUnit _buy = BuyUnit(widget.item.unit, widget.item.unit, 1);
+  // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
+  late BuyUnit _buy = savedBuyUnit(widget.item.unit, widget.item.purchaseUnit, widget.item.purchaseFactor);
 
   @override
   void initState() {
@@ -992,7 +996,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     final cost = costInput <= 0 ? 0.0 : (costInput / _buy.factor * 100).round() / 100;
     Navigator.of(
       context,
-    ).pop(_AdjustResult(delta, _mode, cost, _note.text.trim()));
+    ).pop(_AdjustResult(delta, _mode, cost, _note.text.trim(), _buy));
   }
 
   @override
@@ -1564,6 +1568,9 @@ class _OpnameScreenState extends State<OpnameScreen> {
   OpnameView _view = const OpnameView();
   List<InventoryItem> _items = const [];
   final Map<String, TextEditingController> _ctrls = {};
+  // Satuan hitung per item (default satuan beli tersimpan): orang menimbang
+  // "1,2 kg", bukan 1200 g. Nilai di controller = dlm satuan ini.
+  final Map<String, BuyUnit> _units = {};
   bool _loading = true;
   bool _busy = false;
 
@@ -1590,8 +1597,9 @@ class _OpnameScreenState extends State<OpnameScreen> {
       final counted = {for (final l in view.lines) l.itemId: l.countedQty};
       for (final it in items) {
         _ctrls.putIfAbsent(it.id, () => TextEditingController());
+        final u = _units.putIfAbsent(it.id, () => savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor));
         final c = counted[it.id];
-        if (c != null) _ctrls[it.id]!.text = _fmt(c);
+        if (c != null) _ctrls[it.id]!.text = _fmt(c / u.factor);
       }
       setState(() {
         _view = view;
@@ -1622,11 +1630,16 @@ class _OpnameScreenState extends State<OpnameScreen> {
   }
 
   Future<void> _saveLine(InventoryItem it) async {
-    final raw = _ctrls[it.id]?.text.trim().replaceAll(',', '.') ?? '';
-    final val = double.tryParse(raw);
-    if (val == null) return;
+    final val = parseIdNum(_ctrls[it.id]?.text ?? '');
+    if (val == null || val.isNaN) return;
+    final u = _unitOf(it);
     try {
-      await _repo.saveOpnameLine(itemId: it.id, countedQty: val);
+      await _repo.saveOpnameLine(
+        itemId: it.id,
+        countedQty: val * u.factor,
+        purchaseUnit: u.factor != 1 ? u.label : '',
+        purchaseFactor: u.factor,
+      );
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal simpan', subtitle: '$e');
     }
@@ -1813,7 +1826,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           elevation: 0,
-          title: Text('Stock Opname', style: BKText.title),
+          title: Text('Hitung ulang stok', style: BKText.title),
           actions: [
             if (open)
               TextButton(
@@ -1962,11 +1975,18 @@ class _OpnameScreenState extends State<OpnameScreen> {
 
   // selisih (fisik − sistem) bila baris terisi valid, else null.
   double? _diff(InventoryItem it) {
-    final raw = _ctrls[it.id]?.text.trim().replaceAll(',', '.') ?? '';
-    if (raw.isEmpty) return null;
-    final v = double.tryParse(raw);
-    if (v == null) return null;
-    return v - it.stockQty;
+    final v = parseIdNum(_ctrls[it.id]?.text ?? '');
+    if (v == null || v.isNaN) return null;
+    return v * _unitOf(it).factor - it.stockQty;
+  }
+
+  BuyUnit _unitOf(InventoryItem it) =>
+      _units[it.id] ?? savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor);
+
+  List<BuyUnit> _unitOptions(InventoryItem it) {
+    final base = (it.unit == 'g' || it.unit == 'ml') ? it.unit : 'pcs';
+    final u = _unitOf(it);
+    return [...purchaseUnits(base), if (u.isPack) u];
   }
 
   Widget _countRow(InventoryItem it) {
@@ -2027,7 +2047,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
           IconButton(
             tooltip: 'Samakan dgn sistem',
             onPressed: () {
-              ctrl.text = _fmt(it.stockQty);
+              ctrl.text = _fmt(it.stockQty / _unitOf(it).factor);
               _saveLine(it);
               setState(() {});
             },
@@ -2039,7 +2059,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             visualDensity: VisualDensity.compact,
           ),
           SizedBox(
-            width: 88,
+            width: 120,
             child: TextField(
               controller: ctrl,
               textAlign: TextAlign.center,
@@ -2053,8 +2073,32 @@ class _OpnameScreenState extends State<OpnameScreen> {
               onEditingComplete: () => _saveLine(it),
               decoration: InputDecoration(
                 hintText: 'fisik',
-                suffixText: it.unit,
-                suffixStyle: BKText.micro.copyWith(color: BK.ink3),
+                suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                suffixIcon: _unitOptions(it).length < 2
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Text(it.unit, style: BKText.micro.copyWith(color: BK.ink3)),
+                      )
+                    : PopupMenuButton<BuyUnit>(
+                        tooltip: 'Satuan hitungan',
+                        initialValue: _unitOf(it),
+                        onSelected: (nu) {
+                          setState(() => _units[it.id] = nu);
+                          if (ctrl.text.trim().isNotEmpty) _saveLine(it);
+                        },
+                        itemBuilder: (_) => [
+                          for (final o in _unitOptions(it))
+                            PopupMenuItem(value: o, child: Text(o.label)),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(_unitOf(it).label,
+                                style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                            const Icon(Icons.arrow_drop_down_rounded, size: 16, color: BK.accent),
+                          ]),
+                        ),
+                      ),
                 isDense: true,
                 filled: true,
                 fillColor: BK.card2,
