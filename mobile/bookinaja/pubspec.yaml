@@ -167,6 +167,7 @@ flutter:
     - assets/mascot/
     - assets/sound/
     - assets/data/
+    - assets/payment/
 
   # Inter (SIL OFL) di-bundle — font tunggal app, offline, tanpa fetch runtime.
   fonts:

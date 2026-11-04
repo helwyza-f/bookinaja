@@ -296,36 +296,51 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
         borderRadius: BorderRadius.circular(BK.radius),
         border: Border.all(color: BK.line),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
+          Container(
             padding: const EdgeInsets.all(BK.s4),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: BK.heroGradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('TOTAL PEMBAYARAN',
-                          style: BKText.micro.copyWith(color: BK.ink3, letterSpacing: 1)),
+                          style: BKText.micro.copyWith(color: BK.onImage, letterSpacing: 1)),
                       const SizedBox(height: 4),
                       Text('Rp${rupiah(_charge.amount)}',
-                          style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+                          style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: Colors.white)),
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(_planLabel, style: BKText.bodyStrong),
-                    Text(_periodLabel, style: BKText.small.copyWith(color: BK.ink3)),
-                  ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: BK.onImageSoft,
+                    borderRadius: BorderRadius.circular(BK.r10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_planLabel, style: BKText.bodyStrong.copyWith(color: Colors.white)),
+                      Text(_periodLabel, style: BKText.small.copyWith(color: BK.onImage)),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: BK.line),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BK.s4, vertical: BK.s5),
             child: switch (_phase) {
@@ -378,27 +393,40 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: BK.card2,
-            borderRadius: BorderRadius.circular(BK.r8),
-          ),
-          child: Text('QRIS',
-              style: BKText.micro.copyWith(color: BK.ink2, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
-        ),
-        const SizedBox(height: BK.s3),
-        Container(
-          padding: const EdgeInsets.all(BK.s3),
+          constraints: const BoxConstraints(maxWidth: 300),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(BK.radius),
             border: Border.all(color: BK.line),
           ),
-          child: QrImageView(
-            data: _charge.qrString,
-            version: QrVersions.auto,
-            size: 232,
-            backgroundColor: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: BK.s3),
+                child: Image.asset('assets/payment/qris_standard_logo.webp', height: 26),
+              ),
+              const Divider(height: 1, color: BK.line),
+              const SizedBox(height: BK.s3),
+              Text('Bookinaja', style: BKText.bodyStrong),
+              Text('PT Helwiza Teknologi Nusantara', style: BKText.small.copyWith(color: BK.ink3)),
+              Padding(
+                padding: const EdgeInsets.all(BK.s3),
+                child: QrImageView(
+                  data: _charge.qrString,
+                  version: QrVersions.auto,
+                  size: 232,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: BK.s2),
+                color: BK.card2,
+                child: Text('Satu QR untuk semua aplikasi pembayaran',
+                    textAlign: TextAlign.center, style: BKText.small.copyWith(color: BK.ink3)),
+              ),
+            ],
           ),
         ),
         if (_expiresAt != null) ...[

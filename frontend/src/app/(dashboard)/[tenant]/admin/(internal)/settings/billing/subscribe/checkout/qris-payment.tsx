@@ -156,7 +156,7 @@ export function QrisPayment({
   const lowTime = remaining !== null && remaining < 5 * 60 * 1000;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-4 pb-20 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 p-4 pb-20 sm:p-6">
       <Button
         variant="ghost"
         onClick={cancel}
@@ -164,23 +164,21 @@ export function QrisPayment({
         className="rounded-lg"
       >
         <ArrowLeft className="mr-1 h-4 w-4" />
-        Kembali ke ringkasan
+        Ganti paket
       </Button>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <Card className="overflow-hidden rounded-xl border-slate-200/80 bg-white p-0 shadow-sm dark:border-white/10 dark:bg-[#0f1117]">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+          <div className="flex items-end justify-between gap-3 bg-gradient-to-br from-blue-600 to-indigo-800 px-6 py-5 text-white">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
                 Total pembayaran
               </div>
-              <div className="mt-1 text-2xl font-black tracking-tight text-slate-950 dark:text-white">
-                Rp {formatIDR(amount)}
-              </div>
+              <div className="mt-1 text-3xl font-black tracking-tight">Rp {formatIDR(amount)}</div>
             </div>
-            <div className="text-right text-xs text-slate-500 dark:text-slate-400">
-              <div className="font-semibold text-slate-900 dark:text-white">{planLabel}</div>
-              <div>{periodLabel}</div>
+            <div className="rounded-lg bg-white/15 px-3 py-1.5 text-right text-xs backdrop-blur">
+              <div className="font-bold">Paket {planLabel}</div>
+              <div className="text-white/75">{periodLabel}</div>
             </div>
           </div>
 
@@ -224,20 +222,32 @@ export function QrisPayment({
               </div>
             ) : (
               <>
-                <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
-                  QRIS
-                </div>
                 <div
                   ref={canvasWrap}
-                  className="mt-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+                  className="w-full max-w-[300px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                 >
-                  <QRCodeCanvas value={charge.qrString} size={240} level="M" marginSize={2} />
+                  <div className="flex items-center justify-center border-b border-slate-100 px-4 py-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/payment/qris_standard_logo.webp" alt="QRIS" className="h-7 w-auto" />
+                  </div>
+                  <div className="px-4 pt-3 text-center">
+                    <div className="text-sm font-bold text-slate-950">Bookinaja</div>
+                    <div className="text-[11px] text-slate-500">PT Helwiza Teknologi Nusantara</div>
+                  </div>
+                  <div className="flex justify-center p-3">
+                    <QRCodeCanvas value={charge.qrString} size={232} level="M" marginSize={2} />
+                  </div>
+                  <div className="border-t border-dashed border-slate-200 px-4 py-2 text-center text-[11px] text-slate-500">
+                    Satu QR untuk semua aplikasi pembayaran
+                  </div>
                 </div>
 
                 {remaining !== null ? (
                   <div
-                    className={`mt-4 flex items-center gap-2 text-sm font-semibold tabular-nums ${
-                      lowTime ? "text-amber-600" : "text-slate-700 dark:text-slate-200"
+                    className={`mt-5 flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold tabular-nums ${
+                      lowTime
+                        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "bg-slate-100 text-slate-700 dark:bg-white/[0.06] dark:text-slate-200"
                     }`}
                   >
                     <Clock className="h-4 w-4" />
