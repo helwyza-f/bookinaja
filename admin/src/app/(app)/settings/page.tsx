@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AppVersionCard } from "@/components/app-version-card";
 import { SupportSettingsCard } from "@/components/support-settings-card";
+import { MidtransSettingsCard } from "@/components/midtrans-settings-card";
 
 const GATEWAYS: { value: "midtrans" | "xendit"; label: string }[] = [
   { value: "midtrans", label: "Midtrans" },
@@ -102,7 +103,7 @@ export default function SettingsPage() {
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-3 w-3" /> Key belum di-set di server
+                      <XCircle className="h-3 w-3" /> Key belum diisi
                     </>
                   )}
                 </span>
@@ -117,6 +118,8 @@ export default function SettingsPage() {
           Gateway terakhir diperbarui: {formatDateTime(data.updated_at)}
         </p>
       )}
+
+      <MidtransSettingsCard />
 
       <AppVersionCard />
 

@@ -99,7 +99,7 @@ func newBillingTestService(t *testing.T) (*Service, sqlmock.Sqlmock) {
 				StatusCode: http.StatusOK,
 				Header:     make(http.Header),
 				Body: io.NopCloser(strings.NewReader(
-					`{"token":"snap-token","redirect_url":"https://pay.example/redirect"}`,
+					`{"token":"snap-token","redirect_url":"https://pay.example/redirect","qr_string":"qr-data","expiry_time":"2026-11-04 10:00:00","actions":[{"name":"generate-qr-code","url":"https://api.sandbox.midtrans.com/v2/qris/x/qr-code"}]}`,
 				)),
 			}, nil
 		}),
@@ -143,11 +143,12 @@ func TestCheckoutCreatesBillingOrder(t *testing.T) {
 	if res.Amount != 199000 {
 		t.Fatalf("res.Amount = %d, want 199000", res.Amount)
 	}
-	if res.SnapToken != "snap-token" {
-		t.Fatalf("res.SnapToken = %s, want snap-token", res.SnapToken)
+	// Langganan ditagih via Core API QRIS.
+	if res.QRString != "qr-data" {
+		t.Fatalf("res.QRString = %s, want qr-data", res.QRString)
 	}
-	if res.RedirectURL != "https://pay.example/redirect" {
-		t.Fatalf("res.RedirectURL = %s, want https://pay.example/redirect", res.RedirectURL)
+	if res.ExpiryTime != "2026-11-04T10:00:00+07:00" {
+		t.Fatalf("res.ExpiryTime = %s, want RFC3339 WIB", res.ExpiryTime)
 	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {

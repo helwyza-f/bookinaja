@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"math"
-	"os"
 	"strings"
 	"time"
 
@@ -135,12 +135,30 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 	// Kunci verifikasi tergantung "siapa yang menagih":
 	// - order subscription (sub-) → akun platform (env).
 	// - order booking (bk-) / sales (so-) → akun MILIK TENANT (BYO gateway).
-	serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
-	if err != nil {
-		logFailure("gagal resolve server key midtrans: "+err.Error(), false)
-		return err
+	var candidateKeys []string
+	if strings.HasPrefix(orderID, "sub-") {
+		// Langganan: key platform dari admin panel (sandbox/prod) + env lama.
+		candidateKeys = platformmidtrans.VerificationKeys(ctx, s.db)
+		if len(candidateKeys) == 0 {
+			logFailure("gagal resolve server key midtrans: key platform belum dikonfigurasi", false)
+			return errors.New("key midtrans platform belum dikonfigurasi")
+		}
+	} else {
+		serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
+		if err != nil {
+			logFailure("gagal resolve server key midtrans: "+err.Error(), false)
+			return err
+		}
+		candidateKeys = []string{serverKey}
 	}
-	if !VerifySignature(orderID, statusCode, grossAmount, signatureKey, serverKey) {
+	verified := false
+	for _, k := range candidateKeys {
+		if VerifySignature(orderID, statusCode, grossAmount, signatureKey, k) {
+			verified = true
+			break
+		}
+	}
+	if !verified {
 		logFailure("invalid midtrans signature", false)
 		return errors.New("invalid midtrans signature")
 	}
@@ -153,9 +171,9 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 // dari kredensial BYO milik tenant (uang tidak lewat akun platform).
 func (s *Service) resolveMidtransServerKey(ctx context.Context, orderID string) (string, error) {
 	if strings.HasPrefix(orderID, "sub-") {
-		key := strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY"))
+		key := platformmidtrans.Resolve(ctx, s.db).ServerKey
 		if key == "" {
-			return "", errors.New("MIDTRANS_SERVER_KEY is missing")
+			return "", errors.New("key midtrans platform belum dikonfigurasi")
 		}
 		return key, nil
 	}

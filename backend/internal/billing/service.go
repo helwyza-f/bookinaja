@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"io"
 	"math"
 	"math/big"
@@ -1075,11 +1076,9 @@ func platformGatewayCreds(ctx context.Context, db *sqlx.DB) gatewayCreds {
 	if ActiveGateway(ctx, db) == "xendit" {
 		return gatewayCreds{provider: "xendit", serverKey: strings.TrimSpace(os.Getenv("XENDIT_SECRET_KEY"))}
 	}
-	environment := "sandbox"
-	if strings.ToLower(strings.TrimSpace(os.Getenv("MIDTRANS_IS_PRODUCTION"))) == "true" {
-		environment = "production"
-	}
-	return gatewayCreds{provider: "midtrans", serverKey: strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")), environment: environment}
+	// Key & mode Midtrans platform diatur dari admin panel (fallback env).
+	c := platformmidtrans.Resolve(ctx, db)
+	return gatewayCreds{provider: "midtrans", serverKey: c.ServerKey, environment: c.Environment}
 }
 
 func chargeWithCreds(ctx context.Context, client *http.Client, creds gatewayCreds, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {

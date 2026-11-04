@@ -84,7 +84,8 @@ export function QrisPayment({
   const canvasWrap = useRef<HTMLDivElement>(null);
   const expiresAt = parseExpiry(charge.expiry);
   const remaining = expiresAt ? expiresAt - now : null;
-  const isSandbox = (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || "").toLowerCase() !== "true";
+  // Mode sandbox/prod diatur di admin panel → deteksi dari URL QR Midtrans.
+  const isSandbox = charge.qrURL.includes("sandbox");
 
   // Reset saat QR baru dibuat.
   useEffect(() => {
