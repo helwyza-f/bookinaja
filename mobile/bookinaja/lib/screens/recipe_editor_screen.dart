@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/stock_units.dart';
-import '../utils/money_input.dart';
+import '../widgets/ingredient_create_form.dart';
 import '../ui/skeletons.dart';
 
 /// Editor resep (BOM) satu menu: pilih bahan baku + takaran per porsi. Menu
@@ -551,13 +551,6 @@ class _IngredientPickerState extends State<_IngredientPicker> {
   bool _createMode = false;
   String _q = ''; // cari bahan (paritas web)
 
-  // Form bahan baru.
-  final _name = TextEditingController();
-  final _qty = TextEditingController();
-  final _cost = TextEditingController();
-  final _threshold = TextEditingController();
-  String _unit = 'g';
-  bool _saving = false;
 
   @override
   void initState() {
@@ -565,14 +558,6 @@ class _IngredientPickerState extends State<_IngredientPicker> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _name.dispose();
-    _qty.dispose();
-    _cost.dispose();
-    _threshold.dispose();
-    super.dispose();
-  }
 
   Future<void> _load() async {
     try {
@@ -589,35 +574,8 @@ class _IngredientPickerState extends State<_IngredientPicker> {
     }
   }
 
-  // Buat baru dari kata cari → nama langsung terisi.
-  void _openCreate() => setState(() {
-        if (_name.text.trim().isEmpty && _q.trim().isNotEmpty) _name.text = _q.trim();
-        _createMode = true;
-      });
+  void _openCreate() => setState(() => _createMode = true);
   void _cancelCreate() => setState(() => _createMode = false);
-
-  Future<void> _saveNew() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      BkToast.warning(context, 'Nama bahan wajib diisi');
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      final item = await widget.repo.createIngredient(
-        name: name,
-        unit: _unit,
-        initialQty: double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0,
-        costPrice: parseThousands(_cost.text),
-        lowStockThreshold: double.tryParse(_threshold.text.trim().replaceAll(',', '.')),
-      );
-      if (mounted) Navigator.of(context).pop(item); // langsung dipakai di resep
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal buat bahan', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -679,21 +637,6 @@ class _IngredientPickerState extends State<_IngredientPicker> {
 
   Widget _listView(ScrollController scroll) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_items.isEmpty) {
-      return Center(
-        key: const ValueKey('empty'),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Belum ada bahan baku', style: BKText.bodyMd.copyWith(color: BK.ink2)),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _openCreate,
-            icon: const Icon(Icons.add),
-            label: const Text('Buat bahan baru'),
-            style: FilledButton.styleFrom(backgroundColor: BK.accent),
-          ),
-        ]),
-      );
-    }
     final q = _q.trim().toLowerCase();
     final shown = q.isEmpty ? _items : _items.where((e) => e.name.toLowerCase().contains(q)).toList();
     return Column(
@@ -709,14 +652,35 @@ class _IngredientPickerState extends State<_IngredientPicker> {
           ),
         ),
         const SizedBox(height: 10),
+        // Paritas web: "Buat bahan \"X\"" langsung dari kata yang diketik.
+        if (q.isNotEmpty && !shown.any((e) => e.name.toLowerCase() == q))
+          InkWell(
+            onTap: _openCreate,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Row(children: [
+                const Icon(Icons.add_rounded, size: 18, color: BK.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Buat bahan "${_q.trim()}"',
+                      style: BKText.bodyStrong.copyWith(color: BK.accent)),
+                ),
+              ]),
+            ),
+          ),
         if (shown.isEmpty)
           Expanded(
             child: Center(
-              child: TextButton.icon(
-                onPressed: _openCreate,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(q.isEmpty ? 'Buat bahan baru' : 'Buat bahan "${_q.trim()}"'),
-                style: TextButton.styleFrom(foregroundColor: BK.accent),
+              child: Text(
+                q.isEmpty ? 'Belum ada bahan. Ketik nama bahan untuk membuatnya.' : 'Tidak ada bahan "${_q.trim()}".',
+                textAlign: TextAlign.center,
+                style: BKText.bodyMdN.copyWith(color: BK.ink3),
               ),
             ),
           )
@@ -759,45 +723,15 @@ class _IngredientPickerState extends State<_IngredientPicker> {
   }
 
   Widget _createForm() {
-    final units = ['g', 'ml', 'pcs', 'lembar', 'sachet', 'pack', 'renceng'];
-    return ListView(
+    return SingleChildScrollView(
       key: const ValueKey('create'),
-      children: [
-        Text('Simpan dalam satuan terkecil (mis. gram/ml) agar takaran resep akurat.',
-            style: BKText.captionN.copyWith(color: BK.ink3)),
-        const SizedBox(height: 14),
-        _tf('Nama bahan', _name, hint: 'mis. Biji kopi, Susu UHT'),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Satuan', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
-              const SizedBox(height: 5),
-              DropdownButtonFormField<String>(
-                initialValue: _unit,
-                items: units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: BKText.bodyN.copyWith(color: BK.ink)))).toList(),
-                onChanged: (v) => setState(() => _unit = v ?? 'g'),
-                dropdownColor: BK.card,
-                decoration: _dec(),
-              ),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: _tf('Stok awal', _qty, hint: '0', number: true)),
-        ]),
-        const SizedBox(height: 12),
-        _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', money: true),
-        const SizedBox(height: 12),
-        _tf('Ingatkan bila stok menipis di (opsional)', _threshold, hint: 'mis. 200 $_unit', number: true),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _saving ? null : _saveNew,
-          style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(50)),
-          child: _saving
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text('Simpan bahan', style: BKText.bodyStrong.copyWith(color: Colors.white)),
-        ),
-      ],
+      child: IngredientCreateForm(
+        initialName: _q.trim(),
+        nameEditable: _q.trim().isEmpty,
+        submitLabel: 'Buat & tambahkan',
+        onCancel: _cancelCreate,
+        onCreated: (item) => Navigator.of(context).pop(item), // langsung dipakai di resep
+      ),
     );
   }
 
@@ -809,22 +743,4 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
       );
-
-  Widget _tf(String label, TextEditingController c, {String? hint, bool number = false, bool money = false}) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
-      const SizedBox(height: 5),
-      TextField(
-        controller: c,
-        keyboardType: (number || money) ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-        inputFormatters: money
-            ? const [ThousandsInputFormatter()]
-            : number
-                ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-                : null,
-        style: BKText.bodyN.copyWith(color: BK.ink),
-        decoration: _dec().copyWith(hintText: hint, hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3)),
-      ),
-    ]);
-  }
 }
