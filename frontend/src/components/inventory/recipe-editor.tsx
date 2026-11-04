@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { IngredientCreateForm } from "@/components/inventory/ingredient-form";
 import { formatIDR } from "@/lib/pricing";
 import {
-  createIngredient,
   deleteRecipe,
   getRecipe,
   listIngredients,
@@ -30,11 +30,6 @@ type LineDraft = {
   unit: string;
 };
 
-const BASE_UNITS: { value: string; label: string }[] = [
-  { value: "g", label: "gram" },
-  { value: "ml", label: "ml" },
-  { value: "pcs", label: "pcs" },
-];
 
 const fmtQty = (n: number) => (n === Math.round(n) ? String(n) : n.toFixed(2));
 
@@ -348,12 +343,7 @@ function IngredientSearch({
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InventoryItem[] | null>(null);
-  const [newUnit, setNewUnit] = useState("g");
-  const [newStock, setNewStock] = useState("");
-  const [newCost, setNewCost] = useState("");
-  const [newMin, setNewMin] = useState("");
   const [creating, setCreating] = useState(false);
-  const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -388,40 +378,7 @@ function IngredientSearch({
   function reset() {
     setQ("");
     setCreating(false);
-    setNewStock("");
-    setNewCost("");
-    setNewMin("");
     setOpen(false);
-  }
-
-  async function create() {
-    if (!name) return;
-    const num = (v: string) => (v.trim() ? Number(v.replace(/\./g, "").replace(",", ".")) : undefined);
-    const dec = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : undefined);
-    const init = dec(newStock);
-    const cost = num(newCost);
-    const min = dec(newMin);
-    if ([init, cost, min].some((n) => n != null && (Number.isNaN(n) || n < 0))) {
-      toast.error("Stok awal, harga beli & ambang harus angka ≥ 0");
-      return;
-    }
-    setBusy(true);
-    try {
-      const created = await createIngredient({
-        name,
-        unit: newUnit,
-        ...(init != null ? { initial_qty: init } : {}),
-        ...(cost != null ? { cost_price: cost } : {}),
-        ...(min != null ? { low_stock_threshold: min } : {}),
-      });
-      toast.success(`Bahan ${created.name} dibuat`);
-      onPick(created);
-      reset();
-    } catch {
-      toast.error("Gagal membuat bahan");
-    } finally {
-      setBusy(false);
-    }
   }
 
   return (
@@ -464,44 +421,19 @@ function IngredientSearch({
       {open && (
         <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border bg-popover shadow-lg">
           {creating ? (
-            <div className="space-y-3 p-3">
-              <div className="text-sm">
-                Bahan baru: <span className="font-semibold">{name}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs text-muted-foreground">Satuan</span>
-                {BASE_UNITS.map((u) => (
-                  <button
-                    key={u.value}
-                    type="button"
-                    onClick={() => setNewUnit(u.value)}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-semibold",
-                      newUnit === u.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
-                    )}
-                  >
-                    {u.label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Simpan dalam satuan terkecil (gram/ml) agar takaran resep akurat.
-              </p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <SuffixInput value={newStock} onChange={setNewStock} placeholder="Stok awal" suffix={newUnit} />
-                <SuffixInput value={newCost} onChange={setNewCost} placeholder="Harga beli" suffix={`/${newUnit}`} prefix="Rp" />
-                <SuffixInput value={newMin} onChange={setNewMin} placeholder="Ingatkan di" suffix={newUnit} />
-              </div>
-              <p className="text-[11px] text-muted-foreground">Semua opsional — harga beli dipakai menghitung HPP.</p>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setCreating(false)} disabled={busy}>
-                  Kembali
-                </Button>
-                <Button size="sm" onClick={create} disabled={busy}>
-                  {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1.5 h-3.5 w-3.5" />}
-                  Buat & tambahkan
-                </Button>
-              </div>
+            <div className="p-3">
+              <IngredientCreateForm
+                compact
+                key={name}
+                initialName={name}
+                nameEditable={false}
+                submitLabel="Buat & tambahkan"
+                onCancel={() => setCreating(false)}
+                onCreated={(created) => {
+                  onPick(created);
+                  reset();
+                }}
+              />
             </div>
           ) : (
             <div className="max-h-72 overflow-y-auto py-1">
@@ -551,32 +483,3 @@ function IngredientSearch({
   );
 }
 
-function SuffixInput({
-  value,
-  onChange,
-  placeholder,
-  suffix,
-  prefix,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  suffix: string;
-  prefix?: string;
-}) {
-  return (
-    <div className="relative">
-      {prefix && (
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{prefix}</span>
-      )}
-      <Input
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={cn("h-9 pr-12", prefix && "pl-8")}
-      />
-      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{suffix}</span>
-    </div>
-  );
-}

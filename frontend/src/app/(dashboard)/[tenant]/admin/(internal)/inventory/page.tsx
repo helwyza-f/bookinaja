@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
+  CheckCircle2,
+  Circle,
   AlertTriangle,
   ChevronRight,
   ListChecks,
@@ -17,7 +19,6 @@ import {
   PowerOff,
   Search,
   Settings2,
-  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +41,7 @@ import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { IngredientCreateForm } from "@/components/inventory/ingredient-form";
 import {
   adjustStock,
   cancelOpname,
@@ -97,7 +99,7 @@ export default function InventoryPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const [tab, setTab] = useState(
-    tabParam === "opname" || tabParam === "recipe" || tabParam === "report" ? tabParam : "stock",
+    tabParam === "opname" || tabParam === "report" || tabParam === "stock" ? tabParam : tabParam === "recipe" ? "stock" : "bahan",
   );
   const recipeHref = (id: string, name: string, price = 0) =>
     `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
@@ -131,6 +133,7 @@ export default function InventoryPage() {
   const [editIngredientTarget, setEditIngredientTarget] = useState<InventoryItem | null>(null);
   const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
   const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
+  const [showAddIngredient, setShowAddIngredient] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
   const enabled = settings?.inventory_enabled === true;
@@ -164,7 +167,8 @@ export default function InventoryPage() {
   // Mirror mobile: tab Stok hanya item DILACAK; menu resep di bagian sendiri;
   // item lain dilacak lewat picker "Lacak item lain".
   const recipeIds = useMemo(() => new Set(recipeMenus.map((m) => m.item_id)), [recipeMenus]);
-  const tracked = useMemo(() => items.filter((it) => it.track_stock), [items]);
+  const tracked = useMemo(() => items.filter((it) => it.track_stock && it.kind !== "ingredient"), [items]);
+  const ingredients = useMemo(() => items.filter((it) => it.kind === "ingredient"), [items]);
   const untracked = useMemo(
     () => items.filter((it) => !it.track_stock && !recipeIds.has(it.id) && it.kind !== "ingredient"),
     [items, recipeIds],
@@ -272,22 +276,54 @@ export default function InventoryPage() {
         }
       />
 
+      <SetupChecklist
+        ingredients={ingredients}
+        recipeCount={recipeMenus.length}
+        canAdjust={canAdjust}
+        onAddIngredient={() => {
+          setTab("bahan");
+          setShowAddIngredient(true);
+        }}
+        onRecipes={() => router.push("/admin/inventory/lacak?mode=recipe")}
+        onRestock={() => setTab("bahan")}
+      />
+
       <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList>
-          <TabsTrigger value="stock">Stok</TabsTrigger>
+          <TabsTrigger value="bahan">
+            Bahan baku
+            {ingredients.some((i) => i.status === "low" || i.status === "out") && (
+              <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="stock">Menu</TabsTrigger>
           <TabsTrigger value="opname">
             Opname
             {opname.session?.status === "open" && (
               <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
             )}
           </TabsTrigger>
-          {(recipeMenus.length > 0 || canAdjust) && (
-            <TabsTrigger value="recipe">Menu resep</TabsTrigger>
-          )}
           <TabsTrigger value="report">Laporan</TabsTrigger>
         </TabsList>
 
-        {/* ---------- STOK ---------- (mirror mobile InventoryScreen) */}
+        {/* ---------- BAHAN BAKU ---------- */}
+        <TabsContent value="bahan" className="space-y-4">
+          <IngredientsPanel
+            ingredients={ingredients}
+            canAdjust={canAdjust}
+            showAdd={showAddIngredient}
+            onShowAdd={setShowAddIngredient}
+            onCreated={(it) => {
+              setItems((prev) => [...prev, it]);
+              setShowAddIngredient(false);
+            }}
+            onAdjust={setAdjustTarget}
+            onEdit={setEditIngredientTarget}
+            onCard={setCardTarget}
+          />
+        </TabsContent>
+
+        {/* ---------- MENU ---------- (mirror mobile InventoryScreen) */}
         <TabsContent value="stock" className="space-y-4">
           {tracked.length === 0 && recipeMenus.length === 0 ? (
             <Card>
@@ -455,58 +491,6 @@ export default function InventoryPage() {
           />
         </TabsContent>
 
-        {/* ---------- MENU RESEP (BOM) ---------- */}
-        {(recipeMenus.length > 0 || canAdjust) && (
-          <TabsContent value="recipe" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                Menu yang stoknya dihitung dari bahan baku (resep/BOM).
-              </p>
-              {canAdjust && (
-                <Button size="sm" variant="outline" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
-                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Kelola resep
-                </Button>
-              )}
-            </div>
-            {recipeMenus.length === 0 ? (
-              <Card>
-                <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                  Belum ada menu berbasis resep. Klik “Kelola resep” untuk membuat.
-                </CardContent>
-              </Card>
-            ) : (
-              recipeMenus.map((m) => (
-                <Card
-                  key={m.item_id}
-                  className={cn(canAdjust && "cursor-pointer transition hover:bg-accent/40")}
-                  onClick={canAdjust ? () => router.push(recipeHref(m.item_id, m.name, m.item_price)) : undefined}
-                >
-                  <CardContent className="flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{m.name}</div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">
-                        {m.category && <span>{m.category} · </span>}
-                        {m.line_count} bahan
-                        {m.bottleneck_name && <span> · dibatasi {m.bottleneck_name}</span>}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className="text-sm font-semibold">
-                        {m.portions < 0 ? "—" : `${m.portions} porsi`}
-                      </div>
-                      {m.item_price > 0 && (
-                        <div className="text-[11px] text-muted-foreground">
-                          HPP {formatIDR(m.hpp_per_portion)}
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            )}
-          </TabsContent>
-        )}
-
         {/* ---------- LAPORAN STOK ---------- */}
         <TabsContent value="report">
           <ReportPanel items={items} recipeMenus={recipeMenus} />
@@ -560,6 +544,165 @@ export default function InventoryPage() {
             void toggleEnabled(false);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ---------- Panduan awal (3 langkah) — paritas mobile ----------
+function SetupChecklist({
+  ingredients,
+  recipeCount,
+  canAdjust,
+  onAddIngredient,
+  onRecipes,
+  onRestock,
+}: {
+  ingredients: InventoryItem[];
+  recipeCount: number;
+  canAdjust: boolean;
+  onAddIngredient: () => void;
+  onRecipes: () => void;
+  onRestock: () => void;
+}) {
+  const s1 = ingredients.length > 0;
+  const s2 = recipeCount > 0;
+  const s3 = s1 && ingredients.every((i) => i.stock_qty > 0);
+  if ((s1 && s2 && s3) || !canAdjust) return null;
+  const steps = [
+    { done: s1, title: "Tambah bahan baku", hint: "Biji kopi, susu, cup, botol — yang kamu beli.", action: "Tambah bahan", onClick: onAddIngredient },
+    { done: s2, title: "Susun resep menu", hint: "Takaran bahan per porsi tiap menu.", action: "Atur resep", onClick: onRecipes },
+    { done: s3, title: "Isi stok bahan", hint: "Restock bahan agar porsi menu terhitung.", action: "Isi stok", onClick: onRestock },
+  ];
+  const next = steps.findIndex((x) => !x.done);
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="border-b bg-primary/5 px-4 py-3">
+        <div className="text-sm font-semibold">Mulai pakai Stok · {steps.filter((x) => x.done).length}/3</div>
+        <div className="text-xs text-muted-foreground">Setelah 3 langkah ini, stok bahan berkurang otomatis tiap menu terjual.</div>
+      </div>
+      <div className="divide-y">
+        {steps.map((st, i) => (
+          <div key={st.title} className="flex items-center gap-3 px-4 py-3">
+            {st.done ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            ) : (
+              <Circle className={cn("h-5 w-5 shrink-0", i === next ? "text-primary" : "text-muted-foreground/40")} />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className={cn("text-sm font-semibold", st.done && "text-muted-foreground line-through")}>
+                {i + 1}. {st.title}
+              </div>
+              <div className="text-xs text-muted-foreground">{st.hint}</div>
+            </div>
+            {!st.done && (
+              <Button size="sm" variant={i === next ? "default" : "outline"} onClick={st.onClick}>
+                {st.action}
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+// ---------- Tab Bahan baku — daftar, tambah (inline), restock, edit ----------
+function IngredientsPanel({
+  ingredients,
+  canAdjust,
+  showAdd,
+  onShowAdd,
+  onCreated,
+  onAdjust,
+  onEdit,
+  onCard,
+}: {
+  ingredients: InventoryItem[];
+  canAdjust: boolean;
+  showAdd: boolean;
+  onShowAdd: (v: boolean) => void;
+  onCreated: (it: InventoryItem) => void;
+  onAdjust: (it: InventoryItem) => void;
+  onEdit: (it: InventoryItem) => void;
+  onCard: (it: InventoryItem) => void;
+}) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const list = t ? ingredients.filter((i) => i.name.toLowerCase().includes(t)) : ingredients;
+    const rank = (s: string) => (s === "out" ? 0 : s === "low" ? 1 : 2);
+    return [...list].sort((a, b) => rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
+  }, [ingredients, q]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {ingredients.length > 3 && (
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Cari bahan…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+          </div>
+        )}
+        {canAdjust && !showAdd && (
+          <Button onClick={() => onShowAdd(true)} className={cn(ingredients.length <= 3 && "sm:ml-auto")}>
+            <Plus className="mr-1.5 h-4 w-4" /> Tambah bahan
+          </Button>
+        )}
+      </div>
+
+      {showAdd && (
+        <IngredientCreateForm onCreated={onCreated} onCancel={() => onShowAdd(false)} />
+      )}
+
+      {ingredients.length === 0 ? (
+        !showAdd && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
+              <PackagePlus className="h-8 w-8 text-primary" />
+              <div className="text-sm font-semibold">Belum ada bahan baku</div>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                Bahan baku = barang yang kamu beli untuk diolah (biji kopi, susu, cup). Tambahkan dulu, lalu pakai di resep menu.
+              </p>
+            </CardContent>
+          </Card>
+        )
+      ) : (
+        <section className="space-y-2">
+          <SectionLabel label="Bahan baku" count={shown.length} />
+          <Card className="divide-y overflow-hidden p-0">
+            {shown.map((it) => (
+              <div
+                key={it.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onCard(it)}
+                onKeyDown={(e) => e.key === "Enter" && onCard(it)}
+                className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{it.name}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {statusBadge(it.status)}
+                    <span className="font-medium text-foreground">{stockQtyLabel(it)}</span>
+                    {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
+                    {it.cost_price > 0 && <span>· {formatIDR(it.cost_price)}/{it.unit}</span>}
+                  </div>
+                </div>
+                {canAdjust && (
+                  <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <Button variant="ghost" size="icon" title="Edit bahan" onClick={() => onEdit(it)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => onAdjust(it)}>
+                      <Plus className="mr-1 h-3.5 w-3.5" /> Stok
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </Card>
+        </section>
       )}
     </div>
   );
