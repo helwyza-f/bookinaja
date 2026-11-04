@@ -18,6 +18,8 @@ import {
   unitsInFamily,
   unitOptionLabel,
   conversionHint,
+  suggestedDose,
+  PACKAGING_RE,
   upsertRecipe,
   type InventoryItem,
 } from "@/lib/inventory";
@@ -62,6 +64,18 @@ export function RecipeEditorPanel({
   const [lines, setLines] = useState<LineDraft[]>([]);
   const [hadRecipe, setHadRecipe] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
+  const [packaging, setPackaging] = useState<string[]>([]);
+
+  // Bahan kemasan milik tenant (cup, sedotan…) — utk pengingat bila lupa.
+  useEffect(() => {
+    let alive = true;
+    listIngredients()
+      .then((list) => alive && setPackaging(list.filter((i) => PACKAGING_RE.test(i.name)).map((i) => i.name)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -179,7 +193,7 @@ export function RecipeEditorPanel({
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/40 p-3 text-center">
         <Stat label="Cukup untuk" value={portions < 0 ? "—" : `${portions} porsi`} />
-        <Stat label="HPP / porsi" value={lines.length ? formatIDR(hpp) : "—"} />
+        <Stat label="Modal / porsi" value={lines.length ? formatIDR(hpp) : "—"} />
         <Stat
           label="Margin"
           value={price > 0 && lines.length ? formatIDR(margin) : "—"}
@@ -188,7 +202,7 @@ export function RecipeEditorPanel({
       </div>
       {price > 0 && lines.length > 0 && (
         <p className="px-1 text-[11px] text-muted-foreground">
-          Harga jual {formatIDR(price)} · HPP {price > 0 ? Math.round((hpp / price) * 100) : 0}% dari harga
+          Harga jual {formatIDR(price)} · modal {price > 0 ? Math.round((hpp / price) * 100) : 0}% dari harga
         </p>
       )}
       <div className="flex items-center justify-between gap-3 rounded-xl border p-3">
@@ -253,7 +267,10 @@ export function RecipeEditorPanel({
                   <Input
                     autoFocus={justAdded === l.ingredientId}
                     inputMode="decimal"
-                    placeholder="takaran"
+                    placeholder={(() => {
+                      const d = suggestedDose(l.name, l.ingredientUnit);
+                      return d != null ? `mis. ${d}` : "takaran";
+                    })()}
                     className="h-9 w-full sm:w-24"
                     value={l.qty}
                     onChange={(e) =>
@@ -285,13 +302,34 @@ export function RecipeEditorPanel({
                 </div>
                 {(() => {
                   const h = conversionHint(Number(String(l.qty).replace(",", ".")), l.unit, l.ingredientUnit);
-                  return h ? <span className="pr-11 text-[11px] font-medium text-primary">{h}</span> : null;
+                  if (h) return <span className="pr-11 text-[11px] font-medium text-primary">{h}</span>;
+                  const d = !l.qty.trim() ? suggestedDose(l.name, l.ingredientUnit) : null;
+                  return d != null ? (
+                    <button
+                      type="button"
+                      className="pr-11 text-[11px] font-medium text-primary hover:underline"
+                      onClick={() =>
+                        setLines((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, qty: String(d), unit: l.ingredientUnit } : p)),
+                        )
+                      }
+                    >
+                      Biasanya {d} {l.ingredientUnit} — pakai
+                    </button>
+                  ) : null;
                 })()}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {lines.length > 0 && packaging.length > 0 && !lines.some((l) => PACKAGING_RE.test(l.name)) && (
+        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+          Belum ada kemasan ({packaging.slice(0, 3).join(", ")}). Kalau menu ini disajikan pakai kemasan, tambahkan agar
+          stoknya ikut berkurang.
+        </p>
       )}
 
       <IngredientSearch excludeIds={new Set(lines.map((l) => l.ingredientId))} onPick={addIngredient} />

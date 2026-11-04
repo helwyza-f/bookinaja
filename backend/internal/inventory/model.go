@@ -32,7 +32,10 @@ type Item struct {
 	StockQty          float64   `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64  `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64   `db:"cost_price" json:"cost_price"`
-	IsAvailable       bool      `db:"is_available" json:"is_available"`
+	// Satuan beli yg diingat (mis. "kg" ×1000). Kosong = belum pernah dipilih.
+	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit"`
+	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor"`
+	IsAvailable    bool    `db:"is_available" json:"is_available"`
 	// Status turunan: 'ok' | 'low' | 'out' (dihitung di query).
 	Status string `db:"status" json:"status"`
 }
@@ -74,6 +77,9 @@ type AdjustReq struct {
 	Reason   string  `json:"reason" binding:"required"` // restock|waste|manual
 	UnitCost float64 `json:"unit_cost"`                 // untuk restock (opsional)
 	Note     string  `json:"note"`
+	// Opsional: ingat satuan beli yg dipakai (restock berikutnya default ke sini).
+	PurchaseUnit   string  `json:"purchase_unit"`
+	PurchaseFactor float64 `json:"purchase_factor"`
 }
 
 // OpnameSession = satu sesi stock opname.
@@ -92,15 +98,18 @@ type OpnameSession struct {
 
 // OpnameLine = baris hitungan fisik satu item dalam sesi opname.
 type OpnameLine struct {
-	ID         uuid.UUID `db:"id" json:"id"`
-	SessionID  uuid.UUID `db:"session_id" json:"session_id"`
-	ItemID     uuid.UUID `db:"item_id" json:"item_id"`
-	ItemName   string    `db:"item_name" json:"item_name"`
-	Unit       string    `db:"unit" json:"unit"`
-	SystemQty  float64   `db:"system_qty" json:"system_qty"`
-	CountedQty *float64  `db:"counted_qty" json:"counted_qty,omitempty"`
-	Variance   *float64  `db:"variance" json:"variance,omitempty"`
-	Note       string    `db:"note" json:"note"`
+	ID        uuid.UUID `db:"id" json:"id"`
+	SessionID uuid.UUID `db:"session_id" json:"session_id"`
+	ItemID    uuid.UUID `db:"item_id" json:"item_id"`
+	ItemName  string    `db:"item_name" json:"item_name"`
+	Unit      string    `db:"unit" json:"unit"`
+	// Satuan beli yg diingat item ini (utk input hitungan, mis. "kg" ×1000).
+	PurchaseUnit   string   `db:"purchase_unit" json:"purchase_unit"`
+	PurchaseFactor float64  `db:"purchase_factor" json:"purchase_factor"`
+	SystemQty      float64  `db:"system_qty" json:"system_qty"`
+	CountedQty     *float64 `db:"counted_qty" json:"counted_qty,omitempty"`
+	Variance       *float64 `db:"variance" json:"variance,omitempty"`
+	Note           string   `db:"note" json:"note"`
 }
 
 // OpnameView = sesi + baris untuk GET /inventory/opname/current.
@@ -122,6 +131,9 @@ type OpnameLineReq struct {
 	ItemID     string   `json:"item_id" binding:"required"`
 	CountedQty *float64 `json:"counted_qty" binding:"required"`
 	Note       string   `json:"note"`
+	// Opsional: ingat satuan beli yg dipakai saat menghitung.
+	PurchaseUnit   string  `json:"purchase_unit"`
+	PurchaseFactor float64 `json:"purchase_factor"`
 }
 
 // ---------- Fase 2: Resep / Bahan Baku (BOM) ----------
@@ -195,6 +207,8 @@ type CreateIngredientReq struct {
 	InitialQty        float64  `json:"initial_qty"`
 	CostPrice         float64  `json:"cost_price"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
+	PurchaseUnit      string   `json:"purchase_unit"`
+	PurchaseFactor    float64  `json:"purchase_factor"`
 }
 
 // UpdateIngredientReq = ubah konfigurasi bahan baku yang sudah ada.
@@ -208,5 +222,7 @@ type UpdateIngredientReq struct {
 	CostPrice         *float64 `json:"cost_price"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
 	// ClearThreshold=true → set ambang ke NULL (hapus pengingat stok menipis).
-	ClearThreshold bool `json:"clear_threshold"`
+	ClearThreshold bool     `json:"clear_threshold"`
+	PurchaseUnit   *string  `json:"purchase_unit"`
+	PurchaseFactor *float64 `json:"purchase_factor"`
 }

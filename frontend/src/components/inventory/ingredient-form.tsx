@@ -181,6 +181,8 @@ export function IngredientCreateForm({
         initial_qty: stockBase,
         cost_price: Math.round(costBase * 100) / 100,
         low_stock_threshold: minBase ?? null,
+        purchase_unit: buy.factor !== 1 ? buy.label : "",
+        purchase_factor: buy.factor,
       });
       toast.success(`Bahan ${created.name} dibuat`);
       onCreated(created);
@@ -253,10 +255,10 @@ export function IngredientCreateForm({
       {stockBase <= 0 ? (
         <p className="flex items-start gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
           <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
-          Stok 0 — menu yang memakai bahan ini tampil “Bahan habis” sampai di-restock.
+          Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.
         </p>
       ) : (
-        <p className="text-[11px] text-muted-foreground">Harga beli dipakai menghitung HPP per porsi.</p>
+        <p className="text-[11px] text-muted-foreground">Harga beli dipakai menghitung modal per porsi (HPP).</p>
       )}
 
       <div className="flex justify-end gap-2">

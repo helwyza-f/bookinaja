@@ -61,6 +61,9 @@ import {
   updateIngredient,
   updateInventorySettings,
   fmtNum,
+  purchaseUnits,
+  savedBuyUnit,
+  type PurchaseUnit,
   type InventoryItem,
   type InventorySettings,
   type OpnameView,
@@ -341,7 +344,7 @@ export default function InventoryPage() {
           </TabsTrigger>
           <TabsTrigger value="stock">Menu</TabsTrigger>
           <TabsTrigger value="opname">
-            Opname
+            Hitung stok
             {opname.session?.status === "open" && (
               <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
             )}
@@ -889,7 +892,7 @@ function PageHeader({ right }: { right?: React.ReactNode }) {
         </div>
         <div>
           <h1 className="text-lg font-semibold leading-tight">Stok</h1>
-          <p className="text-xs text-muted-foreground">Pelacakan stok & stock opname</p>
+          <p className="text-xs text-muted-foreground">Pantau stok bahan & menu</p>
         </div>
       </div>
       {right}
@@ -1056,7 +1059,8 @@ function AdjustDialog({
   const [saving, setSaving] = useState(false);
   // Satuan beli (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
   const familyBase = ["g", "ml"].includes(item.unit) ? item.unit : "pcs";
-  const [buy, setBuy] = useState<BuyUnit>({ key: item.unit, label: item.unit, factor: 1 });
+  // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
+  const [buy, setBuy] = useState<BuyUnit>(() => savedBuyUnit(item));
   const qtyN = parseNum(qty) ?? 0;
   const costN = parseNum(unitCost) ?? 0;
   const qtyBase = qtyN * buy.factor;
@@ -1082,6 +1086,8 @@ function AdjustDialog({
         reason,
         unit_cost: reason === "restock" ? Math.round((costN / buy.factor) * 100) / 100 : 0,
         note,
+        purchase_unit: buy.label,
+        purchase_factor: buy.factor,
       });
       toast.success("Stok diperbarui");
       onSaved(updated);
@@ -1211,7 +1217,7 @@ function TrackingDialog({
   async function save(track: boolean) {
     const n = threshold.trim() === "" ? null : Number(threshold.replace(",", "."));
     if (n != null && (Number.isNaN(n) || n < 0)) {
-      toast.error("Ambang menipis harus angka ≥ 0");
+      toast.error("“Ingatkan bila tinggal” harus angka ≥ 0");
       return;
     }
     setSaving(track ? "save" : "stop");
@@ -1283,7 +1289,7 @@ function TrackingDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Ambang menipis</Label>
+              <Label>Ingatkan bila tinggal</Label>
               <div className="relative">
                 <Input
                   inputMode="decimal"
@@ -1564,7 +1570,7 @@ function ReportPanel({
       {recipeMenus.length > 0 && (
         <Card>
           <CardContent className="py-3">
-            <h3 className="mb-2 text-sm font-semibold">HPP & Margin Menu</h3>
+            <h3 className="mb-2 text-sm font-semibold">Modal (HPP) & untung per menu</h3>
             <div className="space-y-1.5">
               {recipeMenus.map((m) => {
                 const margin = m.item_price - m.hpp_per_portion;
@@ -1682,6 +1688,9 @@ function OpnamePanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Satuan hitung per baris (default: satuan beli tersimpan) — orang menimbang
+  // "1,2 kg", bukan 1200 g. Disimpan ke item agar sesi berikutnya ingat.
+  const [units, setUnits] = useState<Record<string, PurchaseUnit>>({});
   const session = view.session;
   const isOpen = session?.status === "open";
 
@@ -1704,11 +1713,16 @@ function OpnamePanel({
     }
   }
 
-  async function saveLine(itemId: string, raw: string) {
-    const n = Number(raw.replace(",", "."));
-    if (!Number.isFinite(n)) return;
+  async function saveLine(itemId: string, raw: string, u: PurchaseUnit) {
+    const n = parseNum(raw);
+    if (n == null || !Number.isFinite(n)) return;
     try {
-      await saveOpnameLine({ item_id: itemId, counted_qty: n });
+      await saveOpnameLine({
+        item_id: itemId,
+        counted_qty: n * u.factor,
+        purchase_unit: u.factor !== 1 ? u.label : undefined,
+        purchase_factor: u.factor,
+      });
       const v = await currentOpname();
       onChange(v);
     } catch {
@@ -1762,7 +1776,7 @@ function OpnamePanel({
             <ClipboardCheck className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-semibold">Stock Opname</h3>
+            <h3 className="font-semibold">Hitung ulang stok (opname)</h3>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground">
               Hitung fisik semua item terlacak, lalu tutup sesi untuk menyesuaikan stok sistem
               dengan hitungan nyata.
@@ -1800,9 +1814,15 @@ function OpnamePanel({
 
       <div className="space-y-2">
         {view.lines.map((l) => {
-          const draft = drafts[l.item_id] ?? (l.counted_qty != null ? String(l.counted_qty) : "");
-          const variance =
-            draft.trim() === "" ? null : Number(draft.replace(",", ".")) - l.system_qty;
+          const u = units[l.item_id] ?? savedBuyUnit(l);
+          const options = [
+            ...purchaseUnits(["g", "ml"].includes(l.unit) ? l.unit : "pcs"),
+            ...(u.key === "pack" ? [u] : []),
+          ];
+          const draft =
+            drafts[l.item_id] ?? (l.counted_qty != null ? String(Number((l.counted_qty / u.factor).toFixed(3))) : "");
+          const draftN = parseNum(draft);
+          const variance = draftN == null || Number.isNaN(draftN) ? null : draftN * u.factor - l.system_qty;
           return (
             <Card key={l.id}>
               <CardContent className="flex items-center gap-3 py-3">
@@ -1823,18 +1843,45 @@ function OpnamePanel({
                     )}
                   </div>
                 </div>
-                <Input
-                  className="w-24"
-                  inputMode="decimal"
-                  placeholder="fisik"
-                  value={draft}
-                  onChange={(e) =>
-                    setDrafts((d) => ({ ...d, [l.item_id]: e.target.value }))
-                  }
-                  onBlur={(e) => {
-                    if (e.target.value.trim() !== "") saveLine(l.item_id, e.target.value);
-                  }}
-                />
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      className="w-24"
+                      inputMode="decimal"
+                      placeholder="fisik"
+                      value={draft}
+                      onChange={(e) =>
+                        setDrafts((d) => ({ ...d, [l.item_id]: e.target.value }))
+                      }
+                      onBlur={(e) => {
+                        if (e.target.value.trim() !== "") saveLine(l.item_id, e.target.value, u);
+                      }}
+                    />
+                    {options.length > 1 && (
+                      <select
+                        value={u.key}
+                        onChange={(e) => {
+                          const nu = options.find((o) => o.key === e.target.value) ?? u;
+                          setUnits((m) => ({ ...m, [l.item_id]: nu }));
+                          if (draft.trim() !== "") saveLine(l.item_id, draft, nu);
+                        }}
+                        className="h-9 rounded-md border bg-background px-2 text-sm"
+                        title="Satuan hitungan"
+                      >
+                        {options.map((o) => (
+                          <option key={o.key} value={o.key}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  {u.factor !== 1 && draftN != null && draftN > 0 && (
+                    <span className="text-[11px] font-medium text-primary">
+                      = {fmtNum(draftN * u.factor)} {l.unit}
+                    </span>
+                  )}
+                </div>
               </CardContent>
             </Card>
           );

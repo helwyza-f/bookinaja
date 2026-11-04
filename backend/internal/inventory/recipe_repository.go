@@ -406,10 +406,12 @@ func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, a
 	if err := tx.GetContext(ctx, &itemID, `
 		INSERT INTO fnb_items
 			(tenant_id, name, category, price, is_available, kind, unit,
-			 track_stock, stock_qty, low_stock_threshold, cost_price, is_sellable)
-		VALUES ($1,$2,'Bahan Baku',0,true,$3,$4,true,0,$5,$6,false)
+			 track_stock, stock_qty, low_stock_threshold, cost_price, is_sellable,
+			 purchase_unit, purchase_factor)
+		VALUES ($1,$2,'Bahan Baku',0,true,$3,$4,true,0,$5,$6,false,$7,$8)
 		RETURNING id`,
-		tenantID, name, KindIngredient, baseUnit, req.LowStockThreshold, req.CostPrice); err != nil {
+		tenantID, name, KindIngredient, baseUnit, req.LowStockThreshold, req.CostPrice,
+		strings.TrimSpace(req.PurchaseUnit), positiveOr1(req.PurchaseFactor)); err != nil {
 		return Item{}, err
 	}
 	// Stok awal via movement restock (konversi ke base).
@@ -496,11 +498,23 @@ func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, itemID uuid
 		threshold = cur.LowStockThreshold
 	}
 
+	pu, pf := cur.PurchaseUnit, cur.PurchaseFactor
+	if req.PurchaseUnit != nil {
+		pu = strings.TrimSpace(*req.PurchaseUnit)
+		pf = 1
+		if req.PurchaseFactor != nil {
+			pf = *req.PurchaseFactor
+		}
+	}
+	if unit != cur.Unit && !sameFamily(unit, cur.Unit) {
+		pu, pf = "", 1 // satuan beli lama tak berlaku utk keluarga baru
+	}
 	if _, err := r.db.ExecContext(ctx, `
 		UPDATE fnb_items
-		SET name = $3, unit = $4, cost_price = $5, low_stock_threshold = $6
+		SET name = $3, unit = $4, cost_price = $5, low_stock_threshold = $6,
+			purchase_unit = $7, purchase_factor = $8
 		WHERE id = $1 AND tenant_id = $2`,
-		itemID, tenantID, name, unit, cost, threshold); err != nil {
+		itemID, tenantID, name, unit, cost, threshold, pu, positiveOr1(pf)); err != nil {
 		return Item{}, err
 	}
 	return r.getItemByID(ctx, tenantID, itemID)
@@ -515,7 +529,7 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 	items := []Item{}
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
-			low_stock_threshold, cost_price, is_available,
+			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -538,4 +552,11 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 	q += ` ORDER BY is_sellable ASC, name ASC`
 	err := r.db.SelectContext(ctx, &items, q, args...)
 	return items, err
+}
+
+func positiveOr1(f float64) float64 {
+	if f <= 0 {
+		return 1
+	}
+	return f
 }

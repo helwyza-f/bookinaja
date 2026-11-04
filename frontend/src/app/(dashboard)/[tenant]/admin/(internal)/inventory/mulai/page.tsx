@@ -19,6 +19,7 @@ import {
   ingredientSuggestions,
   matchedIngredients,
   purchaseUnits,
+  savedBuyUnit,
   type PurchaseUnit,
   listInventoryItems,
   listRecipeMenus,
@@ -129,6 +130,8 @@ export default function StockSetupWizard() {
           unit: r.unit,
           initial_qty: st * r.buy.factor,
           cost_price: Math.round((co / r.buy.factor) * 100) / 100,
+          purchase_unit: r.buy.factor !== 1 ? r.buy.label : "",
+          purchase_factor: r.buy.factor,
         });
         ok++;
       } catch {
@@ -267,7 +270,7 @@ export default function StockSetupWizard() {
 
           {noStockCount > 0 && (
             <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-              {noStockCount} bahan stoknya 0 — menu yang memakainya tampil “Bahan habis” sampai di-restock. Bisa diisi nanti.
+              {noStockCount} bahan stoknya 0 — kasir tetap bisa jual, tapi stok jadi minus & “Perlu dibeli” tak akurat. Bisa diisi nanti.
             </p>
           )}
 
@@ -314,7 +317,7 @@ export default function StockSetupWizard() {
                       <div className="truncate text-sm font-semibold">{it.name}</div>
                       <div className="text-xs text-muted-foreground">
                         {m
-                          ? `${m.portions < 0 ? "—" : `Cukup ${m.portions} porsi`}${m.hpp_per_portion > 0 ? ` · HPP Rp${m.hpp_per_portion.toLocaleString("id-ID")}` : ""}`
+                          ? `${m.portions < 0 ? "—" : `Cukup ${m.portions} porsi`}${m.hpp_per_portion > 0 ? ` · Modal Rp${m.hpp_per_portion.toLocaleString("id-ID")}` : ""}`
                           : [it.category, match.length ? `Cocok: ${match.join(", ")}` : ""].filter(Boolean).join(" · ") ||
                             "Belum ada resep"}
                       </div>
@@ -428,7 +431,7 @@ function ZeroStockPanel({ items, onSaved }: { items: InventoryItem[]; onSaved: (
           <AlertTriangle className="h-4 w-4 text-amber-600" /> {items.length} bahan masih stok 0
         </div>
         <p className="text-xs text-muted-foreground">
-          Menu yang memakainya tampil “Bahan habis” & HPP belum terhitung. Isi sekarang, atau nanti lewat + Stok.
+          Kasir tetap bisa jual, tapi stoknya jadi minus & modal per porsi belum terhitung. Isi sekarang, atau nanti lewat + Stok.
         </p>
       </div>
       {items.map((it) => (
@@ -439,7 +442,9 @@ function ZeroStockPanel({ items, onSaved }: { items: InventoryItem[]; onSaved: (
 }
 
 function ZeroStockRow({ item, onSaved }: { item: InventoryItem; onSaved: () => Promise<void> }) {
-  const [buy, setBuy] = useState<PurchaseUnit>(purchaseUnits(item.unit)[0]);
+  const [buy, setBuy] = useState<PurchaseUnit>(() =>
+    item.purchase_unit ? savedBuyUnit(item) : purchaseUnits(item.unit)[0],
+  );
   const [stock, setStock] = useState("");
   const [cost, setCost] = useState("");
   const [busy, setBusy] = useState(false);
@@ -456,6 +461,8 @@ function ZeroStockRow({ item, onSaved }: { item: InventoryItem; onSaved: () => P
         reason: "restock",
         unit_cost: c > 0 ? Math.round((c / buy.factor) * 100) / 100 : 0,
         note: "Stok awal (setup)",
+        purchase_unit: buy.label,
+        purchase_factor: buy.factor,
       });
       toast.success(`Stok ${item.name} tersimpan`);
       await onSaved();

@@ -95,7 +95,7 @@ export default function TrackItemsPage() {
           <h1 className="text-lg font-semibold leading-tight">{mode === "recipe" ? "Kelola resep menu" : "Lacak item"}</h1>
           <p className="text-xs text-muted-foreground">
             {mode === "recipe"
-              ? "Pilih menu olahan untuk membuat / mengubah resepnya (BOM)."
+              ? "Pilih menu olahan untuk membuat / mengubah resepnya."
               : "Pilih cara menghitung stok tiap menu: per unit, atau dari bahan baku (resep)."}
           </p>
         </div>
