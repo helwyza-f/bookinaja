@@ -205,32 +205,47 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
     );
   }
 
+  // Segmen dgn pil indikator yang MENGGESER (AnimatedAlign), bukan fade.
   Widget _modeSwitch() {
-    Widget seg(bool recipe, String label) {
-      final sel = _recipeMode == recipe;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => _recipeMode = recipe),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: sel ? BK.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(BK.r10),
-              boxShadow: sel ? BK.elev1 : null,
+    Widget label(bool recipe, String text) => Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _recipeMode = recipe),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: BKText.bodyStrong.copyWith(color: _recipeMode == recipe ? BK.ink : BK.ink3),
+                child: Text(text, textAlign: TextAlign.center),
+              ),
             ),
-            child: Text(label,
-                textAlign: TextAlign.center,
-                style: BKText.bodyStrong.copyWith(color: sel ? BK.ink : BK.ink3)),
           ),
-        ),
-      );
-    }
+        );
 
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-      child: Row(children: [seg(false, 'Belum dilacak'), seg(true, 'Resep menu')]),
+      child: Stack(children: [
+        Positioned.fill(
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: _recipeMode ? Alignment.centerRight : Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.r8),
+                  boxShadow: BK.elev1,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Row(children: [label(false, 'Belum dilacak'), label(true, 'Resep menu')]),
+      ]),
     );
   }
 
