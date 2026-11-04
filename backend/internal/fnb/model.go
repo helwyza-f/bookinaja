@@ -30,6 +30,10 @@ type Item struct {
 	StockQty          float64  `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64 `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64  `db:"cost_price" json:"cost_price"`
+	// Satuan beli (migrasi 000153). Dipetakan SEBELUM migrasinya jalan agar
+	// container lama tetap bisa SELECT * fnb_items saat blue-green swap.
+	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit,omitempty"`
+	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor,omitempty"`
 	// IsSellable=false → bahan baku (inventory Fase 2), disembunyikan dari katalog.
 	IsSellable bool `db:"is_sellable" json:"is_sellable"`
 
