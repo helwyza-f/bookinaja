@@ -47,6 +47,9 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
   final List<_Row> _rows = [];
   bool _saving = false;
   bool _changed = false;
+  final _search = TextEditingController();
+  final Map<String, _Fill> _fills = {};
+  String? _filling;
 
   @override
   void initState() {
@@ -59,6 +62,10 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     for (final r in _rows) {
       r.dispose();
     }
+    for (final f in _fills.values) {
+      f.dispose();
+    }
+    _search.dispose();
     super.dispose();
   }
 
@@ -102,6 +109,11 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
       } else {
         BkToast.warning(context, 'Pilih atau tulis minimal satu bahan');
       }
+      return;
+    }
+    final badPack = valid.where((r) => r.buy.isPack && r.buy.factor <= 1).firstOrNull;
+    if (badPack != null) {
+      BkToast.warning(context, 'Isi kemasan ${badPack.name.text.trim()} (dalam ${badPack.unit}) wajib diisi');
       return;
     }
     setState(() => _saving = true);
@@ -333,92 +345,153 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
             visualDensity: VisualDensity.compact,
           ),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
+        Align(alignment: Alignment.centerLeft, child: bkFieldLabel('Dipakai di resep dalam', required: true)),
         Row(children: [
-          for (final u in const ['g', 'ml', 'pcs']) ...[
+          for (final u in const [('g', 'gram · berat'), ('ml', 'ml · cairan'), ('pcs', 'pcs · hitungan')]) ...[
             Expanded(
               child: GestureDetector(
                 onTap: () => setState(() {
-                  r.unit = u;
-                  r.buy = purchaseUnits(u).first;
+                  r.unit = u.$1;
+                  r.buy = purchaseUnits(u.$1).first;
                 }),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: r.unit == u ? BK.accent : BK.bg,
+                    color: r.unit == u.$1 ? BK.accent : BK.bg,
                     borderRadius: BorderRadius.circular(BK.r8),
-                    border: Border.all(color: r.unit == u ? BK.accent : BK.line),
+                    border: Border.all(color: r.unit == u.$1 ? BK.accent : BK.line),
                   ),
-                  child: Text(u,
+                  child: Text(u.$2,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: BKText.small.copyWith(
-                          fontWeight: FontWeight.w800, color: r.unit == u ? Colors.white : BK.ink)),
+                          fontWeight: FontWeight.w800, color: r.unit == u.$1 ? Colors.white : BK.ink)),
                 ),
               ),
             ),
-            if (u != 'pcs') const SizedBox(width: 6),
+            if (u.$1 != 'pcs') const SizedBox(width: 6),
           ],
         ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Text('Beli per', style: BKText.small.copyWith(color: BK.ink3)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final b in purchaseUnits(r.unit))
-                bkChoiceChip(b.label, r.buy.key == b.key, () => setState(() => r.buy = b)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: Text('Stok sekarang (opsional)', style: BKText.micro.copyWith(color: BK.ink3))),
-          const SizedBox(width: 8),
-          Expanded(child: Text('Harga beli (opsional)', style: BKText.micro.copyWith(color: BK.ink3))),
-        ]),
         const SizedBox(height: 4),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: r.stock,
-              onChanged: (_) => setState(() {}),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-              style: BKText.bodyN.copyWith(color: BK.ink),
-              decoration: dec('0', suffix: r.buy.label),
-            ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Satuan terkecil yang dipotong tiap porsi terjual.',
+              style: BKText.micro.copyWith(color: BK.ink3)),
+        ),
+        const SizedBox(height: 12),
+        Align(alignment: Alignment.centerLeft, child: bkFieldLabel('Biasanya beli per')),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BuyUnitPicker(
+            key: ValueKey('buy-${r.unit}'),
+            base: r.unit,
+            value: r.buy,
+            onChanged: (b) => setState(() => r.buy = b),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: r.cost,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-              style: BKText.bodyN.copyWith(color: BK.ink),
-              decoration: dec('0', prefix: 'Rp', suffix: '/${r.buy.label}'),
-            ),
-          ),
-        ]),
+        ),
+        const SizedBox(height: 12),
+        _stockCostFields(r.stock, r.cost, r.unit, r.buy, dec),
       ]),
     );
   }
 
+  /// Kolom stok + harga dlm SATUAN BELI, satuan selalu tampil (suffixIcon,
+  /// bukan suffixText yg baru muncul saat fokus) + keterangan konversi.
+  Widget _stockCostFields(TextEditingController stock, TextEditingController cost, String base, BuyUnit buy,
+      InputDecoration Function(String, {String? prefix, String? suffix}) dec) {
+    Widget unitTag(String t) => Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Text(t, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+        );
+    const tagBox = BoxConstraints(minWidth: 0, minHeight: 0);
+    final sN = parseIdNum(stock.text) ?? 0;
+    final cN = parseIdNum(cost.text) ?? 0;
+    final same = buy.factor == 1;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bkFieldLabel('Stok sekarang'),
+          TextField(
+            controller: stock,
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            style: BKText.bodyN.copyWith(color: BK.ink),
+            decoration: dec('0').copyWith(suffixIcon: unitTag(buy.label), suffixIconConstraints: tagBox),
+          ),
+          if (!same && sN > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('= ${fmtNum(sN * buy.factor)} $base',
+                  style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bkFieldLabel('Harga beli'),
+          TextField(
+            controller: cost,
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            style: BKText.bodyN.copyWith(color: BK.ink),
+            decoration: dec('0').copyWith(
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(left: 10, right: 4),
+                child: Text('Rp', style: BKText.small.copyWith(color: BK.ink3)),
+              ),
+              prefixIconConstraints: tagBox,
+              suffixIcon: unitTag('/${buy.label}'),
+              suffixIconConstraints: tagBox,
+            ),
+          ),
+          if (cN > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('= Rp${fmtNum(cN / buy.factor)} / $base',
+                  style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
   List<Widget> _step2() {
     final recipeIds = _menus.map((m) => m.itemId).toSet();
-    final sellable = (_items ?? const <InventoryItem>[])
+    final q = _search.text.trim().toLowerCase();
+    final ingNames = _ingredients.map((e) => e.name).toList();
+    final scored = (_items ?? const <InventoryItem>[])
         .where((e) => e.kind != 'ingredient' && !(e.trackStock && !recipeIds.contains(e.id)))
-        .toList();
+        .where((e) => q.isEmpty || e.name.toLowerCase().contains(q) || e.category.toLowerCase().contains(q))
+        .map((e) => (it: e, match: matchedIngredients(e.name, ingNames)))
+        .toList()
+      ..sort((a, b) => b.match.length.compareTo(a.match.length));
+    final sellable = scored.map((e) => e.it).toList();
+    final matchOf = {for (final e in scored) e.it.id: e.match};
     return [
       Text('Pasang resep ke menu', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
       const SizedBox(height: 4),
-      Text('Mulai dari 1–2 menu terlaris. Porsi tersedia & HPP langsung terhitung.',
+      Text('Menu yang cocok dengan bahanmu tampil paling atas. Cukup 1–2 dulu, sisanya bisa nanti.',
           style: BKText.bodyMdN.copyWith(color: BK.ink3)),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _search,
+        onChanged: (_) => setState(() {}),
+        style: BKText.bodyN.copyWith(color: BK.ink),
+        decoration: bkInputDecoration('Cari menu atau kategori…').copyWith(
+          prefixIcon: const Icon(Icons.search_rounded, size: 20, color: BK.ink3),
+        ),
+      ),
+      const SizedBox(height: 12),
       if (sellable.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 30),
-          child: Text('Belum ada menu. Tambahkan menu dulu.',
+          child: Text(q.isNotEmpty ? 'Tidak ada menu yang cocok.' : 'Belum ada menu. Tambahkan menu dulu.',
               textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
         )
       else
@@ -448,7 +521,10 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
                           Text(
                             m != null
                                 ? '${m.portions < 0 ? '—' : 'Cukup ${m.portions.toStringAsFixed(0)} porsi'}${m.hppPerPortion > 0 ? ' · HPP Rp${rupiah(m.hppPerPortion)}' : ''}'
-                                : (it.category.isEmpty ? 'Belum ada resep' : it.category),
+                                : [
+                                    if (it.category.isNotEmpty) it.category,
+                                    if (matchOf[it.id]!.isNotEmpty) 'Cocok: ${matchOf[it.id]!.join(', ')}',
+                                  ].join(' · '),
                             style: BKText.micro.copyWith(color: BK.ink3),
                           ),
                         ]),
@@ -487,6 +563,10 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
             style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.4),
           ),
           const SizedBox(height: 18),
+          if (_ingredients.any((e) => e.stockQty <= 0)) ...[
+            _zeroStockPanel(),
+            const SizedBox(height: 18),
+          ],
           Row(children: [
             Expanded(
               child: OutlinedButton(
@@ -508,5 +588,110 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
         ]),
       ),
     ];
+  }
+
+  /// Isi cepat bahan stok 0 — tanpa ini menu ber-resep tampil "Bahan habis"
+  /// & HPP 0. Restock dgn unit_cost juga mengisi harga beli (HPP).
+  Widget _zeroStockPanel() {
+    final zero = _ingredients.where((e) => e.stockQty <= 0).toList();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.pendSoft,
+        borderRadius: BorderRadius.circular(BK.r14),
+        border: Border.all(color: BK.pend.withValues(alpha: 0.4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.warning_amber_rounded, size: 18, color: BK.pend),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text('${zero.length} bahan masih stok 0',
+                style: BKText.bodyStrong.copyWith(color: BK.ink)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text('Menu yang memakainya tampil "Bahan habis" & HPP belum terhitung. Isi sekarang atau nanti lewat + Stok.',
+            style: BKText.micro.copyWith(color: BK.ink2)),
+        const SizedBox(height: 10),
+        for (final it in zero) _fillRow(it),
+      ]),
+    );
+  }
+
+  Widget _fillRow(InventoryItem it) {
+    final f = _fills.putIfAbsent(it.id, () => _Fill(purchaseUnits(it.unit).first));
+    InputDecoration dec(String hint, {String? prefix, String? suffix}) =>
+        bkInputDecoration(hint, prefix: prefix, suffix: suffix);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(it.name, style: BKText.bodyStrong),
+        const SizedBox(height: 8),
+        BuyUnitPicker(base: it.unit, value: f.buy, onChanged: (b) => setState(() => f.buy = b)),
+        const SizedBox(height: 10),
+        _stockCostFields(f.stock, f.cost, it.unit, f.buy, dec),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _filling != null ? null : () => _saveFill(it, f),
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            child: _filling == it.id
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Simpan stok'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _saveFill(InventoryItem it, _Fill f) async {
+    final qty = parseIdNum(f.stock.text) ?? 0;
+    final cost = parseIdNum(f.cost.text) ?? 0;
+    if (qty <= 0) {
+      BkToast.warning(context, 'Isi stok ${it.name} dulu');
+      return;
+    }
+    if (f.buy.isPack && f.buy.factor <= 1) {
+      BkToast.warning(context, 'Isi kemasan (dalam ${it.unit}) wajib diisi');
+      return;
+    }
+    setState(() => _filling = it.id);
+    try {
+      await _repo.adjust(
+        itemId: it.id,
+        delta: qty * f.buy.factor,
+        reason: 'restock',
+        unitCost: cost > 0 ? ((cost / f.buy.factor) * 100).round() / 100 : 0,
+        note: 'Stok awal (setup)',
+      );
+      _changed = true;
+      _fills.remove(it.id)?.dispose();
+      if (mounted) BkToast.success(context, 'Stok ${it.name} tersimpan');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan stok', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _filling = null);
+    }
+  }
+}
+
+class _Fill {
+  BuyUnit buy;
+  final stock = TextEditingController();
+  final cost = TextEditingController();
+  _Fill(this.buy);
+  void dispose() {
+    stock.dispose();
+    cost.dispose();
   }
 }

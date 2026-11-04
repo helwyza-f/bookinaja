@@ -48,3 +48,42 @@ List<IngredientSuggestion> ingredientSuggestions(String category) {
   if (RegExp(r'(resto|restaurant|warung|makan|food|kuliner|bakery|catering)').hasMatch(c)) return _resto;
   return _generic;
 }
+
+// Kata di nama menu → kata kunci bahan yg biasanya dipakai. Dipakai wizard
+// langkah 2 utk menaruh menu yang cocok dgn bahan tersimpan di atas.
+const _menuHints = <String, List<String>>{
+  'kopi': ['kopi', 'coffee', 'espresso', 'americano', 'latte', 'cappuccino', 'mocha', 'macchiato', 'flat white', 'long black', 'affogato'],
+  'susu': ['latte', 'susu', 'milk', 'cappuccino', 'flat white', 'mocha', 'macchiato', 'matcha', 'taro', 'coklat', 'chocolate'],
+  'gula aren': ['aren', 'palm', 'kopi susu'],
+  'vanilla': ['vanilla', 'vanila'],
+  'coklat': ['coklat', 'cokelat', 'chocolate', 'choco', 'mocha'],
+  'matcha': ['matcha', 'green tea'],
+  'taro': ['taro'],
+  'krimer': ['krimer', 'creamer'],
+  'teh': ['tea', 'teh', 'peach', 'lychee', 'lemon tea'],
+  'beras': ['nasi', 'rice'],
+  'ayam': ['ayam', 'chicken'],
+  'telur': ['telur', 'egg'],
+  'kentang': ['kentang', 'fries', 'potato'],
+};
+
+/// Nama bahan (dari [ingredients]) yg kemungkinan dipakai menu [menuName].
+List<String> matchedIngredients(String menuName, List<String> ingredients) {
+  final m = menuName.toLowerCase();
+  final out = <String>[];
+  for (final ing in ingredients) {
+    final i = ing.toLowerCase();
+    var hit = false;
+    for (final e in _menuHints.entries) {
+      if (i.contains(e.key) && e.value.any(m.contains)) {
+        hit = true;
+        break;
+      }
+    }
+    if (!hit) {
+      hit = i.split(RegExp(r'\s+')).where((w) => w.length >= 4).any(m.contains);
+    }
+    if (hit) out.add(ing);
+  }
+  return out;
+}

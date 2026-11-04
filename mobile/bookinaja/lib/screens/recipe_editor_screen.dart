@@ -454,8 +454,15 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
               flex: 1,
               child: DropdownButtonFormField<String>(
                 initialValue: units.contains(l.unit) ? l.unit : units.first,
+                isExpanded: true,
+                selectedItemBuilder: (_) => units
+                    .map((u) => Text(u, style: BKText.bodyN.copyWith(color: BK.ink)))
+                    .toList(),
                 items: units
-                    .map((u) => DropdownMenuItem(value: u, child: Text(u, style: BKText.bodyN.copyWith(color: BK.ink))))
+                    .map((u) => DropdownMenuItem(
+                        value: u,
+                        child: Text(unitOptionLabel(u, l.ingredientUnit),
+                            style: BKText.bodyN.copyWith(color: BK.ink))))
                     .toList(),
                 onChanged: (v) => setState(() => l.unit = v ?? l.unit),
                 dropdownColor: BK.card,
@@ -477,10 +484,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             ),
           ]),
           const SizedBox(height: 6),
-          Text(
-            'Stok bahan: ${_fmt(l.stockQty)} ${l.ingredientUnit}',
-            style: BKText.micro.copyWith(color: BK.ink3),
-          ),
+          Row(children: [
+            Expanded(
+              child: Text(
+                'Stok bahan: ${_fmt(l.stockQty)} ${l.ingredientUnit}',
+                style: BKText.micro.copyWith(color: BK.ink3),
+              ),
+            ),
+            if (conversionHint(double.tryParse(l.qty.text.trim().replaceAll(',', '.')) ?? 0, l.unit,
+                    l.ingredientUnit)
+                case final h?)
+              Text(h, style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+          ]),
         ],
       ),
     );
