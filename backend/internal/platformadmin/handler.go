@@ -2,6 +2,7 @@ package platformadmin
 
 import (
 	"context"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"net/http"
 	"os"
 	"strconv"
@@ -30,8 +31,8 @@ func xenditConfigured() bool {
 		strings.TrimSpace(os.Getenv("XENDIT_CALLBACK_TOKEN")) != ""
 }
 
-func midtransConfigured() bool {
-	return strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")) != ""
+func (h *Handler) midtransConfigured(ctx context.Context) bool {
+	return platformmidtrans.Configured(ctx, h.repo.db)
 }
 
 type Handler struct {
@@ -136,7 +137,7 @@ func (h *Handler) GetPaymentGatewaySetting(c *gin.Context) {
 	respondData(c, gin.H{
 		"active_gateway":      data.ActiveGateway,
 		"updated_at":          data.UpdatedAt,
-		"midtrans_configured": midtransConfigured(),
+		"midtrans_configured": h.midtransConfigured(c.Request.Context()),
 		"xendit_configured":   xenditConfigured(),
 	})
 }
@@ -159,8 +160,8 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Key Xendit belum dikonfigurasi di server (XENDIT_SECRET_KEY & XENDIT_CALLBACK_TOKEN)"})
 		return
 	}
-	if gateway == "midtrans" && !midtransConfigured() {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Key Midtrans belum dikonfigurasi di server (MIDTRANS_SERVER_KEY)"})
+	if gateway == "midtrans" && !h.midtransConfigured(c.Request.Context()) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Key Midtrans belum diisi (atur di Pengaturan → Midtrans)"})
 		return
 	}
 	if err := h.repo.UpdatePaymentGatewaySetting(c.Request.Context(), gateway); err != nil {
@@ -179,7 +180,7 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 		"data": gin.H{
 			"active_gateway":      data.ActiveGateway,
 			"updated_at":          data.UpdatedAt,
-			"midtrans_configured": midtransConfigured(),
+			"midtrans_configured": h.midtransConfigured(c.Request.Context()),
 			"xendit_configured":   xenditConfigured(),
 		},
 	})

@@ -919,3 +919,43 @@ export async function updateSubscriptionPaymentConfig(
   );
   return res.data;
 }
+
+// --- Midtrans akun platform (tagihan langganan) ---
+export type MidtransEnvView = {
+  configured: boolean;
+  server_key_masked: string;
+  client_key: string;
+};
+
+export type PlatformMidtransSetting = {
+  mode: "sandbox" | "production";
+  sandbox: MidtransEnvView;
+  production: MidtransEnvView;
+  active_source: "db" | "env" | "none";
+  env_fallback_set: boolean;
+  encryption_ready: boolean;
+};
+
+export type MidtransKeyInput = {
+  server_key?: string;
+  client_key?: string;
+  clear?: boolean;
+};
+
+export function getPlatformMidtrans() {
+  return safeGet<PlatformMidtransSetting | null>("/platform/payment-gateway/midtrans", null);
+}
+
+export async function updatePlatformMidtrans(input: {
+  mode?: "sandbox" | "production";
+  sandbox?: MidtransKeyInput;
+  production?: MidtransKeyInput;
+}) {
+  const res = await api.put("/platform/payment-gateway/midtrans", input);
+  return (res.data?.data ?? res.data) as PlatformMidtransSetting;
+}
+
+export async function testPlatformMidtrans(mode: "sandbox" | "production") {
+  const res = await api.post("/platform/payment-gateway/midtrans/test", { mode });
+  return (res.data?.data ?? res.data) as { ok: boolean; message: string };
+}

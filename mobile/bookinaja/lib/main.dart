@@ -429,6 +429,8 @@ class _HomeShellState extends State<HomeShell> {
     // Muat data awal setelah frame pertama. Booking di-skip saat mode pos_only.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = context.read<AuthController>();
+      // HomeShell dibuat ulang tiap masuk workspace → buang cache kasir tenant lama.
+      context.read<PosController>().resetForWorkspace();
       final bookingEnabled = auth.bookingEnabled;
       // Selaraskan mode dulu supaya load() dashboard tak memanggil endpoint
       // booking di tenant pos_only (setBookingMode(true) tak memicu reload).

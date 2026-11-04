@@ -121,6 +121,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         elevation: 0,
         title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
         actions: [
+          // Bon terbuka: cetak / kirim TAGIHAN (status "Belum dibayar"/"Belum
+          // lunas") — mis. diminta pelanggan sebelum bayar.
+          if (order != null && _isOpen) ...[
+            IconButton(
+              tooltip: 'Cetak tagihan',
+              onPressed: _acting ? null : () => _reprint(order),
+              icon: const Icon(Icons.print_outlined),
+            ),
+            IconButton(
+              tooltip: 'Kirim tagihan via WA',
+              onPressed: _acting ? null : () => _shareWa(order),
+              icon: const Icon(Icons.chat_outlined),
+            ),
+          ],
           // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
           // jarang dipakai & tak perlu dominan. Hanya order terminal + izin.
           if (order != null && _canDeleteOrder(order))

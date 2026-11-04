@@ -26,7 +26,24 @@ import 'toast.dart';
 ReceiptSettings? _cachedReceiptSettings;
 
 /// Buang cache setelan nota (panggil setelah owner menyimpan perubahan nota).
-void clearReceiptSettingsCache() => _cachedReceiptSettings = null;
+void clearReceiptSettingsCache() {
+  _cachedReceiptSettings = null;
+  // Logo bisa ikut berubah → buang raster logo tersimpan juga.
+  ThermalPrinter.instance.clearLogoCache();
+}
+
+/// Panaskan cetak nota saat layar kasir dibuka (latar, senyap): muat setelan,
+/// sambungkan printer tersimpan, dan siapkan logo — supaya nota pertama
+/// setelah bayar langsung tercetak. Isi nota tetap dirakit baru tiap cetak.
+Future<void> warmUpReceiptPrinting(BuildContext context) async {
+  try {
+    final s = await loadReceiptSettings(context);
+    final printer = ThermalPrinter.instance;
+    if (await printer.savedPrinter() == null) return;
+    await printer.warmUp();
+    if (s.logoUrl.trim().isNotEmpty) await printer.preloadLogo(s.logoUrl, s.paperSize);
+  } catch (_) {}
+}
 
 /// Muat pengaturan nota; bila plan mengunci branding (403) atau gagal, pakai
 /// default agar printer tetap bisa dipakai. Hasil sukses di-cache per sesi.

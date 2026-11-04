@@ -49,22 +49,43 @@ class CheckoutResult {
   final String orderId;
   final String redirectUrl;
   final String snapToken;
+  // QRIS (Core API): string QR mentah utk dirender + URL gambar QR + expiry.
+  final String qrString;
+  final String qrUrl;
+  final String expiryTime;
   final int amount;
+  // Prorata upgrade Starter→Pro: harga penuh + potongan sisa Starter.
+  final int baseAmount;
+  final int prorationCredit;
+  final int creditDays;
 
   const CheckoutResult({
     required this.orderId,
     required this.redirectUrl,
     required this.snapToken,
+    this.qrString = '',
+    this.qrUrl = '',
+    this.expiryTime = '',
     required this.amount,
+    this.baseAmount = 0,
+    this.prorationCredit = 0,
+    this.creditDays = 0,
   });
 
   factory CheckoutResult.fromJson(Map json) => CheckoutResult(
     orderId: '${json['order_id'] ?? ''}',
     redirectUrl: '${json['redirect_url'] ?? ''}',
     snapToken: '${json['snap_token'] ?? ''}',
+    qrString: '${json['qr_string'] ?? ''}',
+    qrUrl: '${json['qr_url'] ?? ''}',
+    expiryTime: '${json['expiry_time'] ?? ''}',
     amount: json['amount'] is int ? json['amount'] as int : 0,
+    baseAmount: json['base_amount'] is int ? json['base_amount'] as int : 0,
+    prorationCredit: json['proration_credit'] is int ? json['proration_credit'] as int : 0,
+    creditDays: json['credit_days'] is int ? json['credit_days'] as int : 0,
   );
 
+  bool get hasQris => qrString.isNotEmpty;
   bool get hasPaymentPage => redirectUrl.isNotEmpty;
 }
 

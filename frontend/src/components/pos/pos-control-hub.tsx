@@ -2214,12 +2214,16 @@ function DirectSaleControlHub({
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
+  const { user: adminUser } = useAdminSession();
   // Nota untuk cetak/kirim (mirror snapshot kasir). Bon kasir → orders.
   const receiptBooking = useMemo<ReceiptBooking>(() => {
     const discount = Number(order.discount_amount || 0);
     return {
       id: order.id,
       receipt_kind: "pos",
+      order_number: order.order_number,
+      created_at: order.created_at,
+      cashier_name: adminUser?.name || "",
       customer_name: order.customer_name,
       grand_total: grandTotal,
       paid_amount: paidAmount,
@@ -2236,7 +2240,7 @@ function DirectSaleControlHub({
         price_at_purchase: it.unit_price,
       })),
     };
-  }, [order.id, order.customer_name, order.discount_amount, order.promo_name, order.promo_code, grandTotal, paidAmount, balanceDue, methodLabel, resolvedOrderItems]);
+  }, [adminUser?.name, order.id, order.order_number, order.created_at, order.customer_name, order.discount_amount, order.promo_name, order.promo_code, grandTotal, paidAmount, balanceDue, methodLabel, resolvedOrderItems]);
 
   const printReceipt = async () => {
     setPrintingReceipt(true);

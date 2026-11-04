@@ -59,6 +59,10 @@ class PlanCards extends StatelessWidget {
   final String? busyPlan;
   final String selectCtaPrefix; // "Pilih" | "Upgrade"
   final List<PlanDef>? plans; // null → katalog default (kSellablePlans)
+  /// Pro masih aktif: kartu Starter dikunci (downgrade baru setelah Pro
+  /// berakhir) dan tombol Pro jadi "Perpanjang Pro". [proActiveUntil] = label tgl.
+  final bool proActive;
+  final String proActiveUntil;
   const PlanCards({
     super.key,
     required this.interval,
@@ -66,6 +70,8 @@ class PlanCards extends StatelessWidget {
     this.busyPlan,
     this.selectCtaPrefix = 'Pilih',
     this.plans,
+    this.proActive = false,
+    this.proActiveUntil = '',
   });
 
   @override
@@ -83,6 +89,8 @@ class PlanCards extends StatelessWidget {
   Widget _card(PlanDef p) {
     final rec = p.recommended;
     final busy = busyPlan == p.key;
+    final locked = proActive && p.key == 'starter';
+    final cta = proActive && p.key == 'pro' ? 'Perpanjang Pro' : '$selectCtaPrefix ${p.name}';
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -159,7 +167,30 @@ class PlanCards extends StatelessWidget {
               const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
-                child: rec
+                child: locked
+                    ? Column(
+                        children: [
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              side: const BorderSide(color: BK.line),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                            ),
+                            onPressed: null,
+                            child: Text('Pro masih aktif',
+                                style: BKText.bodyStrong.copyWith(color: BK.ink3)),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            proActiveUntil.isEmpty
+                                ? 'Bisa beralih ke Starter setelah masa Pro berakhir.'
+                                : 'Bisa beralih ke Starter setelah masa Pro berakhir ($proActiveUntil).',
+                            textAlign: TextAlign.center,
+                            style: BKText.small.copyWith(color: BK.ink3),
+                          ),
+                        ],
+                      )
+                    : rec
                     ? FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: BK.accent,
@@ -169,7 +200,7 @@ class PlanCards extends StatelessWidget {
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: Colors.white)
-                            : Text('$selectCtaPrefix ${p.name}',
+                            : Text(cta,
                                 style: const TextStyle(fontWeight: FontWeight.w800)),
                       )
                     : OutlinedButton(
@@ -183,7 +214,7 @@ class PlanCards extends StatelessWidget {
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: BK.ink)
-                            : Text('$selectCtaPrefix ${p.name}',
+                            : Text(cta,
                                 style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
               ),

@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"math"
-	"os"
 	"strings"
 	"time"
 
@@ -135,12 +135,30 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 	// Kunci verifikasi tergantung "siapa yang menagih":
 	// - order subscription (sub-) → akun platform (env).
 	// - order booking (bk-) / sales (so-) → akun MILIK TENANT (BYO gateway).
-	serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
-	if err != nil {
-		logFailure("gagal resolve server key midtrans: "+err.Error(), false)
-		return err
+	var candidateKeys []string
+	if strings.HasPrefix(orderID, "sub-") {
+		// Langganan: key platform dari admin panel (sandbox/prod) + env lama.
+		candidateKeys = platformmidtrans.VerificationKeys(ctx, s.db)
+		if len(candidateKeys) == 0 {
+			logFailure("gagal resolve server key midtrans: key platform belum dikonfigurasi", false)
+			return errors.New("key midtrans platform belum dikonfigurasi")
+		}
+	} else {
+		serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
+		if err != nil {
+			logFailure("gagal resolve server key midtrans: "+err.Error(), false)
+			return err
+		}
+		candidateKeys = []string{serverKey}
 	}
-	if !VerifySignature(orderID, statusCode, grossAmount, signatureKey, serverKey) {
+	verified := false
+	for _, k := range candidateKeys {
+		if VerifySignature(orderID, statusCode, grossAmount, signatureKey, k) {
+			verified = true
+			break
+		}
+	}
+	if !verified {
 		logFailure("invalid midtrans signature", false)
 		return errors.New("invalid midtrans signature")
 	}
@@ -153,9 +171,9 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 // dari kredensial BYO milik tenant (uang tidak lewat akun platform).
 func (s *Service) resolveMidtransServerKey(ctx context.Context, orderID string) (string, error) {
 	if strings.HasPrefix(orderID, "sub-") {
-		key := strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY"))
+		key := platformmidtrans.Resolve(ctx, s.db).ServerKey
 		if key == "" {
-			return "", errors.New("MIDTRANS_SERVER_KEY is missing")
+			return "", errors.New("key midtrans platform belum dikonfigurasi")
 		}
 		return key, nil
 	}
@@ -268,10 +286,20 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			}
 			now := time.Now().UTC()
 			start := now
-			var currentEnd sql.NullTime
-			_ = tx.GetContext(ctx, &currentEnd, `SELECT subscription_current_period_end FROM tenants WHERE id = $1`, updated.TenantID)
-			if currentEnd.Valid && currentEnd.Time.After(now) {
-				start = currentEnd.Time
+			var cur struct {
+				End    sql.NullTime `db:"end"`
+				Plan   string       `db:"plan"`
+				Status string       `db:"status"`
+			}
+			_ = tx.GetContext(ctx, &cur, `SELECT subscription_current_period_end AS "end", LOWER(COALESCE(plan, '')) AS plan, LOWER(COALESCE(subscription_status, '')) AS status FROM tenants WHERE id = $1`, updated.TenantID)
+			// Upgrade Starter→Pro: Pro mulai SEKARANG (sisa Starter sudah jadi
+			// potongan prorata di checkout). Selain itu perpanjang dari akhir periode.
+			upgrade := cur.Plan == "starter" && cur.Status == "active" && strings.EqualFold(updated.Plan, "pro")
+			// Bayar saat trial: langganan berbayar mulai SEKARANG (sisa trial
+			// hangus) — periode persis sesuai yang dibayar.
+			trial := cur.Status == "trial"
+			if cur.End.Valid && cur.End.Time.After(now) && !upgrade && !trial {
+				start = cur.End.Time
 			}
 			end := addInterval(start, updated.BillingInterval)
 			if err := s.repo.ActivateSubscriptionExec(ctx, tx, updated.TenantID, updated.Plan, start, end); err != nil {

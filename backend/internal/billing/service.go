@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"io"
 	"math"
 	"math/big"
@@ -111,48 +112,93 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		return CheckoutRes{}, ErrLifetimeNoCheckout
 	}
 
+	// Pro aktif tak boleh beli Starter (downgrade): pembayaran memperpanjang
+	// periode dari tanggal akhir sekarang sekaligus mengganti plan → sisa masa
+	// Pro yang sudah dibayar hilang. Perpanjang Pro tetap boleh; Starter bisa
+	// dipilih lagi setelah Pro berakhir.
+	if plan == "starter" {
+		var proActive bool
+		if err := s.db.GetContext(ctx, &proActive, `
+			SELECT LOWER(COALESCE(plan, '')) = 'pro'
+			       AND COALESCE(LOWER(subscription_status), '') = 'active'
+			       AND subscription_current_period_end > NOW()
+			FROM tenants WHERE id = $1`, tenantID); err == nil && proActive {
+			return CheckoutRes{}, ErrDowngradeWhileActive
+		}
+	}
+
 	amount, display, err := s.priceFor(ctx, plan, interval)
 	if err != nil {
 		return CheckoutRes{}, err
+	}
+	baseAmount := amount
+	credit, creditDays := int64(0), 0
+	if plan == "pro" {
+		credit, creditDays = s.starterUpgradeCredit(ctx, tenantID, amount)
+		amount -= credit
 	}
 
 	// Bereskan tagihan langganan pending yang menggantung, lalu pakai ulang
 	// invoice pending yang masih segar & identik — mencegah checkout berulang
 	// (buka-tutup) menumpuk order "menunggu pembayaran" yatim.
+	useQRIS := strings.EqualFold(strings.TrimSpace(req.Method), "qris")
 	const pendingOrderTTL = 30 * time.Minute
 	_ = s.repo.ExpireStalePendingOrders(ctx, s.db, tenantID, pendingOrderTTL)
 	if reuse, rerr := s.repo.FindReusablePendingOrder(ctx, s.db, tenantID, plan, interval, amount, pendingOrderTTL); rerr == nil && reuse != nil {
 		var meta struct {
 			SnapToken   string `json:"snap_token"`
 			RedirectURL string `json:"redirect_url"`
+			QRString    string `json:"qr_string"`
+			QRURL       string `json:"qr_url"`
+			ExpiryTime  string `json:"expiry_time"`
 		}
 		if len(reuse.MidtransRaw) > 0 {
 			_ = json.Unmarshal(reuse.MidtransRaw, &meta)
 		}
-		if meta.SnapToken != "" || meta.RedirectURL != "" {
+		// Reuse hanya bila jenis tagihannya sama dgn yang diminta klien.
+		if (useQRIS && meta.QRString != "") || (!useQRIS && meta.QRString == "" && (meta.SnapToken != "" || meta.RedirectURL != "")) {
 			return CheckoutRes{
-				OrderID:      reuse.OrderID,
-				SnapToken:    meta.SnapToken,
-				RedirectURL:  meta.RedirectURL,
-				Amount:       amount,
-				Currency:     "IDR",
-				Plan:         plan,
-				Interval:     interval,
-				DisplayLabel: display,
+				OrderID:         reuse.OrderID,
+				SnapToken:       meta.SnapToken,
+				RedirectURL:     meta.RedirectURL,
+				QRString:        meta.QRString,
+				QRURL:           meta.QRURL,
+				ExpiryTime:      normalizeMidtransTime(meta.ExpiryTime),
+				Amount:          amount,
+				Currency:        "IDR",
+				Plan:            plan,
+				Interval:        interval,
+				DisplayLabel:    display,
+				BaseAmount:      baseAmount,
+				ProrationCredit: credit,
+				CreditDays:      creditDays,
 			}, nil
 		}
 	}
 
 	orderID := fmt.Sprintf("sub-%s-%d", tenantSlug, time.Now().UnixNano())
 
-	snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
-	if err != nil {
-		return CheckoutRes{}, err
+	// Klien baru (method=qris) → Core API QRIS (render QR sendiri). Klien
+	// lama → Snap hosted (redirect_url) agar app lama di Play Store tetap jalan.
+	var qrString, qrURL, expiryTime, snapToken, redirectURL string
+	rawInit := map[string]any{}
+	if useQRIS {
+		qrString, qrURL, expiryTime, err = CreateGatewayQRISCharge(ctx, s.db, s.http, orderID, amount, display)
+		if err != nil {
+			return CheckoutRes{}, err
+		}
+		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qrString, qrURL, expiryTime
+	} else {
+		snapToken, redirectURL, err = CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
+		if err != nil {
+			return CheckoutRes{}, err
+		}
+		rawInit["snap_token"], rawInit["redirect_url"] = snapToken, redirectURL
 	}
-
-	rawInit := map[string]any{
-		"snap_token":   snapToken,
-		"redirect_url": redirectURL,
+	if credit > 0 {
+		rawInit["base_amount"] = baseAmount
+		rawInit["proration_credit"] = credit
+		rawInit["credit_days"] = creditDays
 	}
 	rawBytes, _ := json.Marshal(rawInit)
 
@@ -170,15 +216,85 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	}
 
 	return CheckoutRes{
-		OrderID:      orderID,
-		SnapToken:    snapToken,
-		RedirectURL:  redirectURL,
-		Amount:       amount,
-		Currency:     "IDR",
-		Plan:         plan,
-		Interval:     interval,
-		DisplayLabel: display,
+		OrderID:         orderID,
+		SnapToken:       snapToken,
+		RedirectURL:     redirectURL,
+		QRString:        qrString,
+		QRURL:           qrURL,
+		ExpiryTime:      expiryTime,
+		Amount:          amount,
+		Currency:        "IDR",
+		Plan:            plan,
+		Interval:        interval,
+		DisplayLabel:    display,
+		BaseAmount:      baseAmount,
+		ProrationCredit: credit,
+		CreditDays:      creditDays,
 	}, nil
+}
+
+// minUpgradeCharge: tagihan upgrade tak boleh 0 (QRIS butuh nominal) — kredit
+// dibatasi agar sisa bayar minimal segini.
+const minUpgradeCharge int64 = 1000
+
+// starterUpgradeCredit: nilai sisa Starter yang sudah dibayar saat upgrade ke
+// Pro. Pro lalu dimulai SEKARANG (lihat aktivasi di midtrans service), jadi
+// sisa hari Starter dikonversi jadi potongan: harga Starter per hari × sisa
+// hari penuh. Tarif harian diambil dari harga Starter untuk panjang periode
+// saat ini (≥ ~300 hari = tahunan, selain itu bulanan). Hari dibulatkan ke
+// bawah supaya nominal stabil dalam sehari (reuse order pending tetap cocok).
+// Trial / bukan Starter aktif → 0.
+func (s *Service) starterUpgradeCredit(ctx context.Context, tenantID uuid.UUID, proAmount int64) (int64, int) {
+	var row struct {
+		Plan   string       `db:"plan"`
+		Status string       `db:"status"`
+		Start  sql.NullTime `db:"start"`
+		End    sql.NullTime `db:"end"`
+	}
+	if err := s.db.GetContext(ctx, &row, `
+		SELECT LOWER(COALESCE(plan, '')) AS plan,
+		       LOWER(COALESCE(subscription_status, '')) AS status,
+		       subscription_current_period_start AS start,
+		       subscription_current_period_end AS "end"
+		FROM tenants WHERE id = $1`, tenantID); err != nil {
+		return 0, 0
+	}
+	now := time.Now()
+	if row.Plan != "starter" || row.Status != "active" || !row.End.Valid || !row.End.Time.After(now) {
+		return 0, 0
+	}
+	days := int(row.End.Time.Sub(now).Hours() / 24)
+	if days <= 0 {
+		return 0, 0
+	}
+	interval, periodDays := "monthly", 30.0
+	if row.Start.Valid && row.End.Time.Sub(row.Start.Time).Hours()/24 >= 300 {
+		interval, periodDays = "annual", 365.0
+	}
+	starterPrice, _, err := s.priceFor(ctx, "starter", interval)
+	if err != nil || starterPrice <= 0 {
+		return 0, 0
+	}
+	credit := int64(float64(starterPrice) / periodDays * float64(days))
+	// Potongan tak boleh melebihi uang Starter yang benar-benar dibayar
+	// (hari bonus — mis. sisa trial yang dulu ditempel — bukan hak potongan).
+	var paidStarter int64
+	_ = s.db.GetContext(ctx, &paidStarter, `
+		SELECT COALESCE(SUM(amount), 0) FROM billing_orders
+		WHERE tenant_id = $1 AND status = 'paid' AND LOWER(plan) = 'starter'
+		  AND created_at > COALESCE((
+		      SELECT MAX(created_at) FROM billing_orders
+		      WHERE tenant_id = $1 AND status = 'paid' AND LOWER(plan) <> 'starter'), 'epoch')`, tenantID)
+	if credit > paidStarter {
+		credit = paidStarter
+	}
+	if maxCredit := proAmount - minUpgradeCharge; credit > maxCredit {
+		credit = maxCredit
+	}
+	if credit < 0 {
+		credit = 0
+	}
+	return credit, days
 }
 
 func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNotificationContext, mode string) error {
@@ -862,6 +978,24 @@ func (s *Service) emitManualPaymentRealtime(eventType string, info BookingNotifi
 	_ = s.realtime.Publish(platformrealtime.CustomerBookingChannel(info.CustomerID.String(), info.BookingID.String()), event)
 }
 
+// OrderStatus: status satu order langganan milik tenant (untuk polling layar QRIS).
+func (s *Service) OrderStatus(ctx context.Context, tenantID uuid.UUID, orderID string) (string, error) {
+	var status string
+	err := s.db.GetContext(ctx, &status, `
+		SELECT status FROM billing_orders WHERE tenant_id = $1 AND order_id = $2`, tenantID, orderID)
+	return status, err
+}
+
+// CancelPendingOrder: tandai order langganan pending sebagai cancelled supaya
+// checkout berikutnya membuat QR baru. Bila ternyata tetap dibayar, webhook
+// Midtrans tetap menandainya lunas (UpdateOrderFromMidtrans tak bersyarat).
+func (s *Service) CancelPendingOrder(ctx context.Context, tenantID uuid.UUID, orderID string) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE billing_orders SET status = 'cancelled', updated_at = NOW()
+		WHERE tenant_id = $1 AND order_id = $2 AND status = 'pending'`, tenantID, orderID)
+	return err
+}
+
 func (s *Service) ListOrders(ctx context.Context, tenantID uuid.UUID, limit int) ([]BillingOrder, error) {
 	return s.repo.ListOrdersByTenant(ctx, tenantID, limit)
 }
@@ -934,6 +1068,9 @@ type gatewayCreds struct {
 var ErrTenantGatewayNotConfigured = errors.New("tenant belum mengatur payment gateway sendiri")
 
 // ErrLifetimeNoCheckout: tenant Lifetime Deal tak perlu (dan tak boleh) beli paket.
+// ErrDowngradeWhileActive: Pro masih aktif → tak bisa beli Starter.
+var ErrDowngradeWhileActive = errors.New("Paket Pro-mu masih aktif. Kamu bisa memperpanjang Pro, atau beralih ke Starter setelah masa Pro berakhir")
+
 var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal — semua fitur Pro aktif selamanya, tidak perlu membeli paket")
 
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)
@@ -942,11 +1079,9 @@ func platformGatewayCreds(ctx context.Context, db *sqlx.DB) gatewayCreds {
 	if ActiveGateway(ctx, db) == "xendit" {
 		return gatewayCreds{provider: "xendit", serverKey: strings.TrimSpace(os.Getenv("XENDIT_SECRET_KEY"))}
 	}
-	environment := "sandbox"
-	if strings.ToLower(strings.TrimSpace(os.Getenv("MIDTRANS_IS_PRODUCTION"))) == "true" {
-		environment = "production"
-	}
-	return gatewayCreds{provider: "midtrans", serverKey: strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")), environment: environment}
+	// Key & mode Midtrans platform diatur dari admin panel (fallback env).
+	c := platformmidtrans.Resolve(ctx, db)
+	return gatewayCreds{provider: "midtrans", serverKey: c.ServerKey, environment: c.Environment}
 }
 
 func chargeWithCreds(ctx context.Context, client *http.Client, creds gatewayCreds, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {
@@ -1106,6 +1241,130 @@ func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, 
 	}
 
 	return out.Token, out.RedirectURL, nil
+}
+
+// CreateGatewayQRISCharge membuat tagihan langganan (SEKALI BAYAR, bukan
+// recurring) via Midtrans CORE API payment_type=qris memakai kredensial
+// PLATFORM. Mengembalikan qr_string (untuk dirender klien), qr_url (gambar QR
+// Midtrans), dan expiry_time. Settlement tetap lewat webhook Midtrans yang sama
+// (HandleNotification) → order langganan lunas.
+func CreateGatewayQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Client, orderID string, amount int64, itemName string) (qrString, qrURL, expiry string, err error) {
+	creds := platformGatewayCreds(ctx, db)
+	if creds.provider != "midtrans" {
+		return "", "", "", fmt.Errorf("QRIS Core API butuh gateway Midtrans aktif (sekarang: %s)", creds.provider)
+	}
+	return createQRISCharge(ctx, client, creds.serverKey, creds.environment, orderID, amount, itemName)
+}
+
+// createQRISCharge memanggil Core API /v2/charge (payment_type=qris). Beda dari
+// Snap: pakai subdomain api.* (bukan app.*), dan balasannya berisi qr_string +
+// actions[generate-qr-code].url, bukan token Snap.
+func createQRISCharge(ctx context.Context, client *http.Client, serverKey, environment, orderID string, amount int64, itemName string) (string, string, string, error) {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	serverKey = strings.TrimSpace(serverKey)
+	if serverKey == "" {
+		return "", "", "", errors.New("MIDTRANS server key is required")
+	}
+
+	baseURL := "https://api.sandbox.midtrans.com"
+	if strings.ToLower(strings.TrimSpace(environment)) == "production" {
+		baseURL = "https://api.midtrans.com"
+	}
+
+	body := map[string]any{
+		"payment_type": "qris",
+		"transaction_details": map[string]any{
+			"order_id":     orderID,
+			"gross_amount": amount,
+		},
+		"item_details": []map[string]any{
+			{"id": orderID, "price": amount, "quantity": 1, "name": itemName},
+		},
+		"customer_details": map[string]any{"first_name": "Bookinaja"},
+		"qris":             map[string]any{"acquirer": "gopay"},
+		// Selaraskan masa berlaku QR dengan TTL reuse order (30 mnt) → QR yang
+		// dipakai ulang tak basi lebih dulu daripada order-nya.
+		"custom_expiry": map[string]any{"expiry_duration": 30, "unit": "minute"},
+	}
+	b, _ := json.Marshal(body)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v2/charge", bytes.NewReader(b))
+	if err != nil {
+		return "", "", "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.SetBasicAuth(serverKey, "")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer resp.Body.Close()
+
+	rawResp, _ := io.ReadAll(resp.Body)
+	var out struct {
+		StatusCode    string `json:"status_code"`
+		StatusMsg     string `json:"status_message"`
+		QRString      string `json:"qr_string"`
+		ExpiryTime    string `json:"expiry_time"`
+		TransactionID string `json:"transaction_id"`
+		Actions       []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"actions"`
+	}
+	if err := json.Unmarshal(rawResp, &out); err != nil {
+		return "", "", "", err
+	}
+	// Midtrans membalas HTTP 200 dgn status_code di body untuk error bisnis.
+	switch strings.TrimSpace(out.StatusCode) {
+	case "402":
+		return "", "", "", errors.New("Pembayaran QRIS belum aktif di akun Midtrans Bookinaja (mode " + environment + "). Coba lagi nanti atau hubungi admin Bookinaja")
+	case "401":
+		return "", "", "", errors.New("Key Midtrans Bookinaja ditolak (mode " + environment + "). Hubungi admin Bookinaja")
+	}
+	// Core API sukses charge QRIS = 201 (transaksi dibuat, status pending).
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || out.QRString == "" {
+		if len(rawResp) > 0 {
+			return "", "", "", fmt.Errorf("midtrans qris error: http %d: %s", resp.StatusCode, strings.TrimSpace(string(rawResp)))
+		}
+		return "", "", "", fmt.Errorf("midtrans qris error: http %d", resp.StatusCode)
+	}
+
+	qrURL := ""
+	for _, a := range out.Actions {
+		if a.Name == "generate-qr-code" {
+			qrURL = a.URL
+			break
+		}
+	}
+	// Fallback: kalau action generate-qr-code tak ada, susun URL gambar QR dari
+	// transaction_id (format baku Midtrans) → qr_url selalu terisi.
+	if qrURL == "" && out.TransactionID != "" {
+		qrURL = fmt.Sprintf("%s/v2/qris/%s/qr-code", baseURL, out.TransactionID)
+	}
+	return out.QRString, qrURL, normalizeMidtransTime(out.ExpiryTime), nil
+}
+
+// normalizeMidtransTime: Midtrans mengirim "2006-01-02 15:04:05" (WIB) tanpa
+// zona → ubah ke RFC3339 agar klien bisa hitung mundur dengan benar.
+func normalizeMidtransTime(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	if _, err := time.Parse(time.RFC3339, v); err == nil {
+		return v
+	}
+	loc := time.FixedZone("WIB", 7*3600)
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", v, loc)
+	if err != nil {
+		return v
+	}
+	return t.Format(time.RFC3339)
 }
 
 func shouldNotifyBookingPayment(previousStatus, newStatus string) bool {

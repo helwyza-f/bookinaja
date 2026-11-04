@@ -1,6 +1,8 @@
 package billing
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -140,6 +142,48 @@ func (h *Handler) ListOrders(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"orders": orders})
+}
+
+func tenantIDFrom(c *gin.Context) (uuid.UUID, bool) {
+	v, _ := c.Get("tenantID")
+	str, _ := v.(string)
+	id, err := uuid.Parse(str)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// GET /api/v1/billing/orders/:orderId/status — polling layar bayar QRIS.
+func (h *Handler) OrderStatus(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		return
+	}
+	status, err := h.svc.OrderStatus(c.Request.Context(), tenantID, c.Param("orderId"))
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "order tidak ditemukan"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"order_id": c.Param("orderId"), "status": status})
+}
+
+// POST /api/v1/billing/orders/:orderId/cancel — batalkan tagihan QRIS pending.
+func (h *Handler) CancelOrder(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.CancelPendingOrder(c.Request.Context(), tenantID, c.Param("orderId")); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
 // POST /api/v1/billing/bookings/checkout

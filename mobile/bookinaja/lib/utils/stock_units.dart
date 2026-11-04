@@ -55,3 +55,22 @@ List<String> unitsInFamily(String baseUnit) {
   }
   return [u];
 }
+
+String _fmtConv(double n) {
+  final r = (n * 100).roundToDouble() / 100;
+  final s = r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
+  return s.replaceAll('.', ',');
+}
+
+/// Label opsi satuan + nilainya dlm satuan bahan, mis. "sdm (15 ml)".
+/// Paritas web `unitOptionLabel`.
+String unitOptionLabel(String u, String ingredientUnit) {
+  if (u == ingredientUnit.trim().toLowerCase()) return u;
+  return '$u (${_fmtConv(unitFactor(u) / unitFactor(ingredientUnit))} $ingredientUnit)';
+}
+
+/// "= 30 ml" — takaran dikonversi ke satuan bahan; null bila sama/kosong.
+String? conversionHint(double qty, String u, String ingredientUnit) {
+  if (qty <= 0 || u == ingredientUnit.trim().toLowerCase()) return null;
+  return '= ${_fmtConv(qty * unitFactor(u) / unitFactor(ingredientUnit))} $ingredientUnit';
+}

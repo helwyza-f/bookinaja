@@ -35,7 +35,19 @@ class ThermalPrinter {
   Future<void> _writeChain = Future.value();
 
   // Cache logo yang sudah di-raster hitam-putih, agar tak fetch+olah tiap cetak.
-  final Map<String, img.Image> _logoCache = {};
+  // Logo hitam-putih per URL+kertas, dgn masa berlaku: logo yang diganti di
+  // URL yang sama (dari perangkat lain) tetap terambil ulang paling lambat
+  // [_logoTtl]; simpan setelan nota di HP ini langsung membuangnya
+  // ([clearLogoCache]).
+  final Map<String, (img.Image, DateTime)> _logoCache = {};
+  static const _logoTtl = Duration(minutes: 30);
+
+  void clearLogoCache() => _logoCache.clear();
+
+  /// Siapkan logo nota lebih awal (unduh + konversi) — best-effort, senyap.
+  Future<void> preloadLogo(String url, String paperSize) async {
+    await _loadMonochromeLogo(url, paperSize);
+  }
 
   /// Minta izin Bluetooth runtime (Android 12+: scan/connect; lama: lokasi).
   /// iOS: izin diminta otomatis oleh sistem saat akses pertama.
@@ -109,7 +121,15 @@ class ThermalPrinter {
   /// printer tersimpan → coba sambung ulang senyap (cek izin + BT nyala). False
   /// bila belum pernah dipilih atau sambung-ulang gagal. Idempoten & murah saat
   /// sudah tersambung (jalur cepat), aman dipanggil sebelum tiap cetak.
-  Future<bool> ensureConnected() async {
+  // Satu upaya sambung pada satu waktu: warmUp (saat sheet PIN dibuka) dan
+  // openDrawer bisa memanggil bersamaan — yang kedua menumpang hasil pertama.
+  Future<bool>? _connecting;
+
+  Future<bool> ensureConnected() {
+    return _connecting ??= _ensureConnectedOnce().whenComplete(() => _connecting = null);
+  }
+
+  Future<bool> _ensureConnectedOnce() async {
     if (await isConnected) return true;
     final saved = await savedPrinter();
     if (saved == null) return false;
@@ -169,7 +189,8 @@ class ThermalPrinter {
     String wordmark = '', // "powered by" kecil di paling bawah ('' = tidak dicetak)
   }) async {
     if (!await ensureConnected()) return false;
-    final profile = await CapabilityProfile.load();
+    // Profil ESC/POS statis (aset bawaan) → muat sekali, pakai ulang.
+    final profile = _profile ??= await CapabilityProfile.load();
     final size = paperSize == '80' ? PaperSize.mm80 : PaperSize.mm58;
     final gen = Generator(size, profile);
     final hAlign = _align(headerAlign);
@@ -265,7 +286,7 @@ class ThermalPrinter {
     if (u.isEmpty) return null;
     final cacheKey = '$u|$paperSize';
     final cached = _logoCache[cacheKey];
-    if (cached != null) return cached;
+    if (cached != null && DateTime.now().difference(cached.$2) < _logoTtl) return cached.$1;
     try {
       final res = await http.get(Uri.parse(u)).timeout(const Duration(seconds: 6));
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
@@ -275,7 +296,7 @@ class ThermalPrinter {
       // yang sama dipakai saat upload agar hasil konsisten.
       final maxW = paperSize == '80' ? 576 : 384;
       final logo = toThermalLogo(src, maxW: maxW, maxH: maxW);
-      _logoCache[cacheKey] = logo;
+      _logoCache[cacheKey] = (logo, DateTime.now());
       return logo;
     } catch (_) {
       return null;
@@ -286,11 +307,27 @@ class ThermalPrinter {
   /// ESC/POS kick command). [pin] = 2 atau 5 (beda merek). Return false bila
   /// printer tak terhubung — pemanggil menangani fallback secara senyap.
   Future<bool> openDrawer({int pin = 2}) async {
+    // Byte kick laci dibuat sekali & di-cache (CapabilityProfile.load mem-parse
+    // aset JSON — lambat bila diulang tiap buka laci).
+    final bytes = _drawerBytes[pin] ??= await _buildDrawerBytes(pin);
     if (!await ensureConnected()) return false;
-    final profile = await CapabilityProfile.load();
-    final gen = Generator(PaperSize.mm58, profile);
-    final which = pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2;
-    final bytes = gen.drawer(pin: which);
     return _serialize(() => _writeWithRetry(bytes));
+  }
+
+  final Map<int, List<int>> _drawerBytes = {};
+  CapabilityProfile? _profile;
+
+  Future<List<int>> _buildDrawerBytes(int pin) async {
+    final profile = _profile ??= await CapabilityProfile.load();
+    final gen = Generator(PaperSize.mm58, profile);
+    return gen.drawer(pin: pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2);
+  }
+
+  /// Sambungkan printer & siapkan byte laci lebih awal (best-effort, senyap).
+  Future<void> warmUp() async {
+    try {
+      _profile ??= await CapabilityProfile.load();
+      await ensureConnected();
+    } catch (_) {}
   }
 }

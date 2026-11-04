@@ -56,6 +56,15 @@ type AdminBootstrapResponse = {
   };
 };
 
+const ADMIN_SESSION_REFRESH_EVENT = "bookinaja:admin-session-refresh";
+
+/** Minta layout admin memuat ulang bootstrap (plan, status langganan, dll.). */
+export function refreshAdminSession() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(ADMIN_SESSION_REFRESH_EVENT));
+  }
+}
+
 // Mode aplikasi kanonik (selaras backend tenant.AppMode*). Menentukan konteks
 // mana yang aktif untuk gating nav & section settings yang mode-aware.
 export type AppMode = "booking_pos" | "booking_only" | "pos_only";
@@ -128,16 +137,19 @@ export function useAdminBootstrap() {
   const tenantParam = String(params?.tenant || "").trim();
   const [state, setState] = useState<AdminBootstrapState>(initialState);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     const tenantSlug =
       getTenantSlugFromBrowser() || tenantParam;
 
-    setState((current) => ({
-      ...current,
-      status: "loading",
-      errorType: null,
-      tenantSlug,
-    }));
+    // silent: segarkan data tanpa layar loading (halaman tetap ter-mount).
+    if (!opts?.silent) {
+      setState((current) => ({
+        ...current,
+        status: "loading",
+        errorType: null,
+        tenantSlug,
+      }));
+    }
 
     try {
       const res = await api.get<AdminBootstrapResponse>("/admin/me/bootstrap");
@@ -235,6 +247,8 @@ export function useAdminBootstrap() {
         },
       });
     } catch (error) {
+      // Refresh senyap gagal → pertahankan data lama, jangan tampilkan error.
+      if (opts?.silent) return;
       setState((current) => ({
         ...current,
         status: "error",
@@ -247,8 +261,16 @@ export function useAdminBootstrap() {
     void load();
   }, [load]);
 
+  // Muat ulang sesi saat ada perubahan di luar alur normal (mis. langganan
+  // baru lunas via webhook) — dipicu refreshAdminSession().
+  useEffect(() => {
+    const onRefresh = () => void load({ silent: true });
+    window.addEventListener(ADMIN_SESSION_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(ADMIN_SESSION_REFRESH_EVENT, onRefresh);
+  }, [load]);
+
   return {
     ...state,
-    reload: load,
+    reload: () => load(),
   };
 }

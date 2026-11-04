@@ -27,6 +27,9 @@ export type InventoryItem = {
   stock_qty: number;
   low_stock_threshold: number | null;
   cost_price: number;
+  /** Satuan beli terakhir yg dipakai (mis. "kg" ×1000); "" = belum pernah. */
+  purchase_unit: string;
+  purchase_factor: number;
   is_available: boolean;
   status: string;
 };
@@ -57,6 +60,8 @@ export type OpnameLine = {
   item_id: string;
   item_name: string;
   unit: string;
+  purchase_unit: string;
+  purchase_factor: number;
   system_qty: number;
   counted_qty: number | null;
   variance: number | null;
@@ -91,7 +96,9 @@ function toItem(j: Record<string, unknown>): InventoryItem {
     stock_qty: num(j.stock_qty),
     low_stock_threshold:
       j.low_stock_threshold == null ? null : num(j.low_stock_threshold),
-    cost_price: int(j.cost_price),
+    cost_price: num(j.cost_price),
+    purchase_unit: str(j.purchase_unit),
+    purchase_factor: num(j.purchase_factor) || 1,
     is_available: j.is_available !== false,
     status: str(j.status) || "untracked",
   };
@@ -118,6 +125,8 @@ function toOpnameView(res: unknown): OpnameView {
       item_id: str(l.item_id),
       item_name: str(l.item_name),
       unit: str(l.unit) || "pcs",
+      purchase_unit: str(l.purchase_unit),
+      purchase_factor: num(l.purchase_factor) || 1,
       system_qty: num(l.system_qty),
       counted_qty: l.counted_qty == null ? null : num(l.counted_qty),
       variance: l.variance == null ? null : num(l.variance),
@@ -165,6 +174,8 @@ export async function adjustStock(body: {
   reason: "restock" | "waste" | "manual";
   unit_cost?: number;
   note?: string;
+  purchase_unit?: string;
+  purchase_factor?: number;
 }): Promise<InventoryItem> {
   const { data } = await api.post("/admin/inventory/movements", {
     unit_cost: 0,
@@ -220,6 +231,8 @@ export async function saveOpnameLine(body: {
   item_id: string;
   counted_qty: number;
   note?: string;
+  purchase_unit?: string;
+  purchase_factor?: number;
 }): Promise<void> {
   await api.put("/admin/inventory/opname/line", { note: "", ...body });
 }
@@ -349,6 +362,8 @@ export async function createIngredient(body: {
   initial_qty?: number;
   cost_price?: number;
   low_stock_threshold?: number | null;
+  purchase_unit?: string;
+  purchase_factor?: number;
 }): Promise<InventoryItem> {
   const { data } = await api.post("/admin/inventory/ingredients", {
     unit: "g",
@@ -383,17 +398,70 @@ export async function updateIngredient(
 
 // ---------- konversi satuan (mirror mobile stock_units.dart / backend units.go) ----------
 
+// Mirror backend internal/inventory/units.go & mobile utils/stock_units.dart.
 const UNIT_FACTOR: Record<string, number> = {
-  g: 1, gr: 1, gram: 1, kg: 1000,
-  ml: 1, l: 1000, liter: 1000,
-  pcs: 1, porsi: 1, buah: 1,
+  mg: 0.001, g: 1, gr: 1, gram: 1, ons: 100, kg: 1000,
+  ml: 1, sdt: 5, sdm: 15, cup: 240, l: 1000, liter: 1000,
+  pcs: 1, porsi: 1, buah: 1, butir: 1, biji: 1, lusin: 12,
+  lembar: 1, sachet: 1, pack: 1, renceng: 1,
 };
 
 const UNIT_FAMILIES: string[][] = [
-  ["g", "kg"],
-  ["ml", "l"],
-  ["pcs", "porsi", "buah"],
+  ["mg", "g", "ons", "kg"],
+  ["ml", "sdt", "sdm", "cup", "l"],
+  ["pcs", "buah", "butir", "biji", "porsi", "lusin"],
+  ["lembar"],
+  ["sachet"],
+  ["pack"],
+  ["renceng"],
 ];
+
+// ---- Satuan BELI ↔ satuan PAKAI ----
+// Stok & harga disimpan dlm satuan dasar (g/ml/pcs) agar resep akurat, tapi
+// user mengisi dlm satuan yang ia beli (kg, liter, lusin, atau kemasan isi N).
+export type PurchaseUnit = { key: string; label: string; factor: number };
+
+export function purchaseUnits(base: string): PurchaseUnit[] {
+  switch (base) {
+    case "g":
+      return [
+        { key: "kg", label: "kg", factor: 1000 },
+        { key: "ons", label: "ons", factor: 100 },
+        { key: "g", label: "gram", factor: 1 },
+      ];
+    case "ml":
+      return [
+        { key: "l", label: "liter", factor: 1000 },
+        { key: "ml", label: "ml", factor: 1 },
+      ];
+    default:
+      return [
+        { key: "pcs", label: base || "pcs", factor: 1 },
+        { key: "lusin", label: "lusin", factor: 12 },
+      ];
+  }
+}
+
+/**
+ * Satuan beli tersimpan item → PurchaseUnit (default restock/opname). Belum
+ * pernah dipilih → satuan dasar (faktor 1).
+ */
+export function savedBuyUnit(item: { unit: string; purchase_unit?: string; purchase_factor?: number }): PurchaseUnit {
+  const base = ["g", "ml"].includes(item.unit) ? item.unit : "pcs";
+  const presets = purchaseUnits(base);
+  const pu = (item.purchase_unit || "").trim();
+  if (pu) {
+    const hit = presets.find((p) => p.label === pu || p.key === pu);
+    if (hit) return hit;
+    return { key: "pack", label: pu, factor: item.purchase_factor && item.purchase_factor > 0 ? item.purchase_factor : 1 };
+  }
+  return presets.find((p) => p.factor === 1) ?? { key: item.unit, label: item.unit, factor: 1 };
+}
+
+/** Format angka ringkas id-ID (maks 2 desimal). */
+export function fmtNum(n: number): string {
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
+}
 
 export function unitFactor(unit: string): number {
   return UNIT_FACTOR[unit.trim().toLowerCase()] ?? 1;
@@ -401,6 +469,19 @@ export function unitFactor(unit: string): number {
 
 export function toBaseUnit(qty: number, unit: string): number {
   return qty * unitFactor(unit);
+}
+
+/** Label opsi satuan beserta nilainya dlm satuan bahan, mis. "sdm (15 ml)". */
+export function unitOptionLabel(u: string, ingredientUnit: string): string {
+  if (u === ingredientUnit.trim().toLowerCase()) return u;
+  const f = unitFactor(u) / unitFactor(ingredientUnit);
+  return `${u} (${fmtNum(f)} ${ingredientUnit})`;
+}
+
+/** "= 30 ml" — takaran dikonversi ke satuan bahan; null bila satuan sama/kosong. */
+export function conversionHint(qty: number | undefined, u: string, ingredientUnit: string): string | null {
+  if (!qty || qty <= 0 || u === ingredientUnit.trim().toLowerCase()) return null;
+  return `= ${fmtNum((qty * unitFactor(u)) / unitFactor(ingredientUnit))} ${ingredientUnit}`;
 }
 
 export function unitsInFamily(baseUnit: string): string[] {
@@ -431,3 +512,111 @@ export function statusMeta(status: string): { label: string; tone: "ok" | "low" 
       return { label: "Tak dilacak", tone: "muted" };
   }
 }
+
+// ---- Saran bahan baku per kategori usaha (wizard setup stok) ----
+// Paritas mobile `ingredientSuggestions` (lib/utils/ingredient_suggestions.dart).
+export type IngredientSuggestion = { name: string; unit: "g" | "ml" | "pcs" };
+
+const CAFE_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Biji kopi", unit: "g" },
+  { name: "Susu fresh", unit: "ml" },
+  { name: "Gula aren", unit: "ml" },
+  { name: "Sirup vanilla", unit: "ml" },
+  { name: "Bubuk coklat", unit: "g" },
+  { name: "Bubuk matcha", unit: "g" },
+  { name: "Bubuk taro", unit: "g" },
+  { name: "Krimer", unit: "g" },
+  { name: "Es batu", unit: "g" },
+  { name: "Cup", unit: "pcs" },
+  { name: "Tutup cup", unit: "pcs" },
+  { name: "Sedotan", unit: "pcs" },
+  { name: "Botol 1L", unit: "pcs" },
+];
+
+const RESTO_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Beras", unit: "g" },
+  { name: "Minyak goreng", unit: "ml" },
+  { name: "Telur", unit: "pcs" },
+  { name: "Ayam", unit: "g" },
+  { name: "Bawang merah", unit: "g" },
+  { name: "Bawang putih", unit: "g" },
+  { name: "Cabai", unit: "g" },
+  { name: "Gula pasir", unit: "g" },
+  { name: "Garam", unit: "g" },
+  { name: "Kentang beku", unit: "g" },
+  { name: "Saus sambal", unit: "ml" },
+  { name: "Box makanan", unit: "pcs" },
+];
+
+const GENERIC_SUGGESTIONS: IngredientSuggestion[] = [
+  { name: "Gula pasir", unit: "g" },
+  { name: "Susu", unit: "ml" },
+  { name: "Minyak goreng", unit: "ml" },
+  { name: "Telur", unit: "pcs" },
+  { name: "Cup", unit: "pcs" },
+  { name: "Kemasan", unit: "pcs" },
+];
+
+export function ingredientSuggestions(category?: string): IngredientSuggestion[] {
+  const c = String(category || "").toLowerCase();
+  if (/(cafe|coffee|kopi|kafe|bar|tea|teh|boba|minuman)/.test(c)) return CAFE_SUGGESTIONS;
+  if (/(resto|restaurant|warung|makan|food|kuliner|bakery|catering)/.test(c)) return RESTO_SUGGESTIONS;
+  return GENERIC_SUGGESTIONS;
+}
+
+// Kata di nama menu → kata kunci bahan. Paritas mobile `matchedIngredients`
+// (lib/utils/ingredient_suggestions.dart): menu yang cocok dgn bahan tersimpan
+// ditaruh paling atas di wizard langkah 2.
+const MENU_HINTS: Record<string, string[]> = {
+  kopi: ["kopi", "coffee", "espresso", "americano", "latte", "cappuccino", "mocha", "macchiato", "flat white", "long black", "affogato"],
+  susu: ["latte", "susu", "milk", "cappuccino", "flat white", "mocha", "macchiato", "matcha", "taro", "coklat", "chocolate"],
+  "gula aren": ["aren", "palm", "kopi susu"],
+  vanilla: ["vanilla", "vanila"],
+  coklat: ["coklat", "cokelat", "chocolate", "choco", "mocha"],
+  matcha: ["matcha", "green tea"],
+  taro: ["taro"],
+  krimer: ["krimer", "creamer"],
+  teh: ["tea", "teh", "peach", "lychee", "lemon tea"],
+  beras: ["nasi", "rice"],
+  ayam: ["ayam", "chicken"],
+  telur: ["telur", "egg"],
+  kentang: ["kentang", "fries", "potato"],
+};
+
+export function matchedIngredients(menuName: string, ingredients: string[]): string[] {
+  const m = menuName.toLowerCase();
+  return ingredients.filter((ing) => {
+    const i = ing.toLowerCase();
+    for (const [k, words] of Object.entries(MENU_HINTS)) {
+      if (i.includes(k) && words.some((w) => m.includes(w))) return true;
+    }
+    return i.split(/\s+/).some((w) => w.length >= 4 && m.includes(w));
+  });
+}
+
+// ---- Saran takaran per porsi (perkiraan umum, pengguna tetap mengisi) ----
+// Paritas mobile `suggestedDose` (lib/utils/ingredient_suggestions.dart).
+const DOSE_HINTS: [RegExp, Record<string, number>][] = [
+  [/kopi|espresso|coffee/i, { g: 18 }],
+  [/susu|milk/i, { ml: 150 }],
+  [/krimer|creamer/i, { g: 15 }],
+  [/gula aren|palm/i, { ml: 20, g: 20 }],
+  [/sirup|syrup/i, { ml: 15 }],
+  [/matcha|taro|coklat|cokelat|chocolate|bubuk/i, { g: 25 }],
+  [/es batu|ice/i, { g: 150 }],
+  [/gula/i, { g: 10, ml: 10 }],
+  [/teh|tea/i, { g: 5 }],
+  [/beras|nasi/i, { g: 100 }],
+  [/minyak/i, { ml: 15 }],
+  [/telur|egg|cup|gelas|tutup|sedotan|box|kemasan|paper bag/i, { pcs: 1 }],
+];
+
+export function suggestedDose(name: string, unit: string): number | null {
+  for (const [re, by] of DOSE_HINTS) {
+    if (re.test(name) && by[unit] != null) return by[unit];
+  }
+  return null;
+}
+
+/** Bahan kemasan (cup, sedotan, box…) — sering lupa dimasukkan ke resep. */
+export const PACKAGING_RE = /\b(cup|gelas|tutup|sedotan|straw|box|kemasan|paper bag|kantong|plastik|lid)\b/i;

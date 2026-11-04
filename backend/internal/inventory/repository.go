@@ -110,7 +110,7 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 	items := []Item{}
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
-			low_stock_threshold, cost_price, is_available,
+			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -137,7 +137,7 @@ func (r *Repository) getItemByID(ctx context.Context, tenantID, itemID uuid.UUID
 	var it Item
 	err := r.db.GetContext(ctx, &it, `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
-			low_stock_threshold, cost_price, is_available,
+			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -282,6 +282,9 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 	if _, err := r.applyMovementTx(ctx, tx, tenantID, m, settings.AllowNegative, settings.AutoOutOfStock); err != nil {
 		return Item{}, err
 	}
+	if err := rememberPurchaseUnitTx(ctx, tx, tenantID, itemID, req.PurchaseUnit, req.PurchaseFactor); err != nil {
+		return Item{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Item{}, err
 	}
@@ -353,6 +356,7 @@ func (r *Repository) opnameLines(ctx context.Context, sessionID uuid.UUID) ([]Op
 	lines := []OpnameLine{}
 	err := r.db.SelectContext(ctx, &lines, `
 		SELECT l.id, l.session_id, l.item_id, fi.name AS item_name, fi.unit,
+			fi.purchase_unit, fi.purchase_factor::float8 AS purchase_factor,
 			l.system_qty, l.counted_qty, l.variance, l.note
 		FROM stock_opname_lines l
 		JOIN fnb_items fi ON fi.id = l.item_id
@@ -425,9 +429,17 @@ func (r *Repository) UpsertLine(ctx context.Context, tenantID uuid.UUID, req Opn
 		RETURNING id`, s.ID, itemID, *req.CountedQty, strings.TrimSpace(req.Note)); err != nil {
 		return nil, err
 	}
+	if pu := strings.TrimSpace(req.PurchaseUnit); pu != "" {
+		if _, err := r.db.ExecContext(ctx,
+			`UPDATE fnb_items SET purchase_unit = $3, purchase_factor = $4 WHERE id = $1 AND tenant_id = $2`,
+			itemID, tenantID, pu, positiveOr1(req.PurchaseFactor)); err != nil {
+			return nil, err
+		}
+	}
 	var line OpnameLine
 	err = r.db.GetContext(ctx, &line, `
 		SELECT l.id, l.session_id, l.item_id, fi.name AS item_name, fi.unit,
+			fi.purchase_unit, fi.purchase_factor::float8 AS purchase_factor,
 			l.system_qty, l.counted_qty, l.variance, l.note
 		FROM stock_opname_lines l JOIN fnb_items fi ON fi.id = l.item_id
 		WHERE l.id = $1`, lineID)
@@ -841,4 +853,20 @@ func (r *Repository) CheckAvailable(ctx context.Context, tenantID, fnbItemID uui
 		return ErrInsufficientStock
 	}
 	return nil
+}
+
+// rememberPurchaseUnitTx menyimpan satuan beli terakhir yg dipakai (preferensi
+// input). Label kosong → abaikan; faktor <= 0 → 1.
+func rememberPurchaseUnitTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID uuid.UUID, label string, factor float64) error {
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return nil
+	}
+	if factor <= 0 {
+		factor = 1
+	}
+	_, err := tx.ExecContext(ctx,
+		`UPDATE fnb_items SET purchase_unit = $3, purchase_factor = $4 WHERE id = $1 AND tenant_id = $2`,
+		itemID, tenantID, label, factor)
+	return err
 }

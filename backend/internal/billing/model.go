@@ -9,6 +9,9 @@ import (
 type CheckoutReq struct {
 	Plan     string `json:"plan" binding:"required"`     // starter | pro
 	Interval string `json:"interval" binding:"required"` // monthly | annual
+	// Method: "qris" = Core API QRIS (web & app baru). Kosong = Snap hosted
+	// (app mobile lama di Play Store hanya mengerti redirect_url).
+	Method string `json:"method"`
 }
 
 type BookingCheckoutReq struct {
@@ -18,14 +21,23 @@ type BookingCheckoutReq struct {
 }
 
 type CheckoutRes struct {
-	OrderID      string `json:"order_id"`
-	SnapToken    string `json:"snap_token"`
-	RedirectURL  string `json:"redirect_url"`
+	OrderID     string `json:"order_id"`
+	SnapToken   string `json:"snap_token"`
+	RedirectURL string `json:"redirect_url"`
+	// QRIS (Core API): string QR mentah untuk dirender klien + URL gambar QR
+	// Midtrans + waktu kedaluwarsa. Dipakai menggantikan Snap untuk langganan.
+	QRString     string `json:"qr_string,omitempty"`
+	QRURL        string `json:"qr_url,omitempty"`
+	ExpiryTime   string `json:"expiry_time,omitempty"`
 	Amount       int64  `json:"amount"`
 	Currency     string `json:"currency"`
 	Plan         string `json:"plan"`
 	Interval     string `json:"interval"`
 	DisplayLabel string `json:"display_label"`
+	// Prorata upgrade Starter→Pro: harga penuh Pro, potongan sisa Starter.
+	BaseAmount      int64 `json:"base_amount,omitempty"`
+	ProrationCredit int64 `json:"proration_credit,omitempty"`
+	CreditDays      int   `json:"credit_days,omitempty"`
 }
 
 type BookingCheckoutRes struct {

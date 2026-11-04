@@ -55,6 +55,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PATCH("/discovery-feed/settings", cfg.PlatformHandler.UpdateDiscoveryFeedSetting)
 			platformProtected.GET("/payment-gateway", cfg.PlatformHandler.GetPaymentGatewaySetting)
 			platformProtected.PATCH("/payment-gateway", cfg.PlatformHandler.UpdatePaymentGatewaySetting)
+			platformProtected.GET("/payment-gateway/midtrans", cfg.PlatformHandler.GetPlatformMidtrans)
+			platformProtected.PUT("/payment-gateway/midtrans", cfg.PlatformHandler.UpdatePlatformMidtrans)
+			platformProtected.POST("/payment-gateway/midtrans/test", cfg.PlatformHandler.TestPlatformMidtrans)
 			platformProtected.GET("/plan-features", cfg.PlatformHandler.GetPlanFeatureSettings)
 			platformProtected.PATCH("/plan-features", cfg.PlatformHandler.UpdatePlanFeatureSettings)
 			platformProtected.GET("/plan-pricing", cfg.PlatformHandler.GetPlanPricing)
@@ -446,6 +449,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/subscription", cfg.BillingHandler.GetSubscription)
 					billingGroup.GET("/plans", cfg.BillingHandler.ListPlans)
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
+					billingGroup.GET("/orders/:orderId/status", cfg.BillingHandler.OrderStatus)
+					billingGroup.POST("/orders/:orderId/cancel", cfg.BillingHandler.CancelOrder)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)
 					// Shim kompat app mobile lama (langganan selalu via gateway).

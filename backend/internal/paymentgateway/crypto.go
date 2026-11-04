@@ -94,3 +94,8 @@ func decrypt(enc []byte) (string, error) {
 	}
 	return string(out), nil
 }
+
+// EncryptSecret / DecryptSecret: enkripsi at-rest yang sama (AES-256-GCM,
+// PAYMENT_SECRET_KEY) untuk secret platform lain (mis. key Midtrans platform).
+func EncryptSecret(plain string) ([]byte, error) { return encrypt(plain) }
+func DecryptSecret(enc []byte) (string, error)   { return decrypt(enc) }

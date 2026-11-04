@@ -97,7 +97,7 @@ function initialsOf(name: string): string {
 }
 
 export default function KasirPage() {
-  const { kasirEnabled, tenantCategory } = useAdminSession();
+  const { kasirEnabled, tenantCategory, user: sessionUser } = useAdminSession();
   const labels = catalogLabels(tenantCategory);
   const cash = useCashSession();
   // Bar aksi atas hanya perlu saat ada kontrol kas (sesi kas aktif / stale).
@@ -127,6 +127,7 @@ export default function KasirPage() {
   const [customer, setCustomer] = useState<CartCustomer | null>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const pendingOrderId = useRef<string | null>(null);
+  const pendingOrderNumber = useRef("");
   // Setelan nota (di-cache sekali) untuk auto-print saat lunas tanpa fetch ulang.
   const receiptSettingsRef = useRef<ReceiptSettings | null>(null);
   const [promoCode, setPromoCode] = useState<string | null>(null);
@@ -321,6 +322,7 @@ export default function KasirPage() {
   // berubah atau checkout selesai). Mirror PosController._resetPromo mobile.
   const resetOrderState = useCallback(() => {
     pendingOrderId.current = null;
+    pendingOrderNumber.current = "";
     setPromoCode(null);
     setPromoDiscount(0);
     setRewardApplied(false);
@@ -371,6 +373,7 @@ export default function KasirPage() {
         throw new Error("Keranjang berubah, coba lagi");
       }
       pendingOrderId.current = id;
+      pendingOrderNumber.current = String(res.data?.order_number || "");
       return id;
     })();
     orderInflight.current = p;
@@ -655,6 +658,10 @@ export default function KasirPage() {
         const saleBooking: ReceiptBooking = {
           id: orderId,
           receipt_kind: "pos",
+          order_number: pendingOrderNumber.current || undefined,
+          cashier_name: sessionUser?.name || "",
+          created_at: new Date().toISOString(),
+          cash_received: opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null,
           grand_total: effectiveTotal,
           paid_amount: effectiveTotal,
           balance_due: 0,

@@ -53,7 +53,11 @@ export default function DashboardInternalLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = useState(true);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  // Modal Upgrade paket berisi link ke checkout → hanya terbuka di halaman
+  // tempat ia dibuka; pindah halaman = tertutup (tak menutupi layar QRIS).
+  const [upgradeOpenPath, setUpgradeOpenPath] = useState<string | null>(null);
+  const upgradeOpen = upgradeOpenPath !== null && upgradeOpenPath === pathname;
+  const setUpgradeOpen = (open: boolean) => setUpgradeOpenPath(open ? pathname : null);
   const {
     status,
     errorType,
