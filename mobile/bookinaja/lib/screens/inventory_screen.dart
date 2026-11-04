@@ -21,6 +21,7 @@ import '../widgets/ingredient_create_form.dart';
 import 'inventory_settings_screen.dart';
 import 'recipe_editor_screen.dart';
 import 'track_items_screen.dart';
+import 'stock_setup_screen.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
 /// terima stok (restock), kartu stok, dan stock opname. Gated backend
@@ -135,7 +136,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   }
                 },
               ),
-            if (!_paywall && _error == null && !_loading && _canOpname)
+            if (!_paywall && _error == null && !_loading && _canOpname && !_isEmpty)
               TextButton.icon(
                 onPressed: _openOpname,
                 icon: const Icon(
@@ -199,9 +200,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
   );
 
   // Alur "bahan dulu" (paritas web): checklist → segmen Bahan baku | Menu.
+  bool get _isEmpty => _ingredients.isEmpty && _items.isEmpty && _recipeMenus.isEmpty;
+
   List<Widget> _listBody() {
+    // Pertama kali: satu pertanyaan saja (paritas web FirstRunChoice).
+    if (_isEmpty) return [_firstRunChoice()];
     return [
       ..._checklist(),
+      ..._attention(),
       _segSwitch(),
       const SizedBox(height: 14),
       if (_seg == 0) ..._bahanBody() else ..._menuBody(),
@@ -212,10 +218,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final s1 = _ingredients.isNotEmpty;
     final s2 = _recipeMenus.isNotEmpty;
     final s3 = s1 && _ingredients.every((e) => e.stockQty > 0);
-    if ((s1 && s2 && s3) || !_canAdjust) return const [];
+    // Hanya untuk jalur menu olahan yang sudah dimulai; langkah berikut terkunci.
+    if ((s1 && s2 && s3) || !_canAdjust || (!s1 && !s2)) return const [];
     final steps = [
-      (s1, 'Tambah bahan baku', 'Biji kopi, susu, cup, botol — yang kamu beli.', 'Tambah', _addIngredient),
-      (s2, 'Susun resep menu', 'Takaran bahan per porsi tiap menu.', 'Atur', () => _openTrackPicker(recipeMode: true)),
+      (s1, 'Tambah bahan baku', 'Biji kopi, susu, cup, botol — yang kamu beli.', 'Tambah', () => _openSetup(1)),
+      (s2, 'Susun resep menu', 'Takaran bahan per porsi tiap menu.', 'Atur', () => _openSetup(2)),
       (s3, 'Isi stok bahan', 'Restock bahan agar porsi menu terhitung.', 'Isi', () => setState(() => _seg = 0)),
     ];
     final next = steps.indexWhere((e) => !e.$1);
@@ -254,7 +261,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     Text(steps[i].$3, style: BKText.micro.copyWith(color: BK.ink3)),
                   ]),
                 ),
-                if (!steps[i].$1)
+                if (!steps[i].$1 && i != next)
+                  Text('Setelah langkah ${next + 1}', style: BKText.micro.copyWith(color: BK.ink3)),
+                if (!steps[i].$1 && i == next)
                   TextButton(
                     onPressed: steps[i].$5,
                     style: TextButton.styleFrom(
@@ -271,6 +280,116 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ]),
       ),
       const SizedBox(height: 14),
+    ];
+  }
+
+  Future<void> _openSetup(int step) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => StockSetupScreen(initialStep: step)),
+    );
+    if (changed == true && mounted) _load();
+  }
+
+  // Pertama kali: "Apa yang kamu jual?" → wizard menu olahan / lacak barang jadi.
+  Widget _firstRunChoice() {
+    Widget option(IconData icon, String title, String body, VoidCallback onTap) => InkWell(
+          onTap: _canAdjust ? onTap : null,
+          borderRadius: BorderRadius.circular(BK.r16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.r16),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Icon(icon, color: BK.accent, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: BKText.bodyStrong),
+                  const SizedBox(height: 2),
+                  Text(body, style: BKText.small.copyWith(color: BK.ink3)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Mascot(pose: MascotPose.inventoryEmpty, size: 110),
+        const SizedBox(height: 12),
+        Text('Tahu kapan harus belanja & menu apa yang hampir habis',
+            textAlign: TextAlign.center, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text('Stok berkurang otomatis tiap transaksi di kasir. Mulai dengan memilih apa yang kamu jual.',
+            textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4)),
+        const SizedBox(height: 20),
+        option(Icons.receipt_long_outlined, 'Menu olahan', 'Kopi, minuman, makanan — dihitung dari bahan baku (resep).',
+            () => _openSetup(1)),
+        const SizedBox(height: 10),
+        option(Icons.inventory_2_outlined, 'Barang jadi', 'Air mineral, snack, kue titipan — dihitung per unit.',
+            () => _openTrackPicker()),
+        const SizedBox(height: 12),
+        Text('Jual keduanya? Mulai dari menu olahan — barang jadi bisa ditambah kapan saja.',
+            textAlign: TextAlign.center, style: BKText.micro.copyWith(color: BK.ink3)),
+      ]),
+    );
+  }
+
+  // Kartu harian (paritas web AttentionCards): Perlu dibeli & Menu hampir habis.
+  List<Widget> _attention() {
+    final buy = [..._ingredients, ..._items].where((e) => e.status == 'low' || e.status == 'out').toList();
+    final menus = _recipeMenus.where((m) => m.portions >= 0 && m.portions <= 5).toList();
+    if (buy.isEmpty && menus.isEmpty) return const [];
+    Widget chip(String t, bool bad) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: bad ? BK.critSoft : BK.pendSoft,
+            borderRadius: BorderRadius.circular(BK.r20),
+          ),
+          child: Text(t,
+              style: BKText.micro.copyWith(color: bad ? BK.crit : BK.ink, fontWeight: FontWeight.w700)),
+        );
+    Widget card(String title, String action, VoidCallback onTap, List<Widget> chips, Color border) => Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: border),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(title, style: BKText.bodyStrong)),
+              GestureDetector(
+                onTap: onTap,
+                child: Text(action, style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: chips),
+          ]),
+        );
+    return [
+      if (buy.isNotEmpty)
+        card('⚠️ Perlu dibeli (${buy.length})', 'Restock', () => setState(() => _seg = 0), [
+          for (final e in buy.take(8)) chip('${e.name} · ${e.qtyLabel}', e.status == 'out'),
+          if (buy.length > 8) Text('+${buy.length - 8} lagi', style: BKText.micro.copyWith(color: BK.ink3)),
+        ], BK.pend.withValues(alpha: 0.35)),
+      if (menus.isNotEmpty)
+        card('🍽️ Menu hampir habis (${menus.length})', 'Lihat', () => setState(() => _seg = 1), [
+          for (final m in menus.take(8))
+            chip('${m.name} · ${m.portions == 0 ? 'habis' : '${m.portions.toStringAsFixed(0)} porsi'}', m.portions == 0),
+        ], BK.crit.withValues(alpha: 0.25)),
+      const SizedBox(height: 4),
     ];
   }
 
