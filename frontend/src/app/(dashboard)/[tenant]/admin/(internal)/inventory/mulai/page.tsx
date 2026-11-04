@@ -10,20 +10,30 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { parseNum } from "@/components/inventory/ingredient-form";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
   createIngredient,
   ingredientSuggestions,
+  purchaseUnits,
+  type PurchaseUnit,
   listInventoryItems,
   listRecipeMenus,
   type InventoryItem,
   type RecipeMenu,
 } from "@/lib/inventory";
 
-type Row = { key: string; name: string; unit: "g" | "ml" | "pcs"; stock: string; cost: string };
+type Row = { key: string; name: string; unit: "g" | "ml" | "pcs"; buy: PurchaseUnit; stock: string; cost: string };
 const UNITS: Row["unit"][] = ["g", "ml", "pcs"];
 let seq = 0;
-const newRow = (name = "", unit: Row["unit"] = "g"): Row => ({ key: `r${++seq}`, name, unit, stock: "", cost: "" });
+const newRow = (name = "", unit: Row["unit"] = "g"): Row => ({
+  key: `r${++seq}`,
+  name,
+  unit,
+  buy: purchaseUnits(unit)[0],
+  stock: "",
+  cost: "",
+});
 
 // Wizard setup stok "menu olahan" (paritas SetupStockScreen mobile):
 // 1. Bahan yang kamu beli (saran per kategori usaha, isi banyak sekaligus)
@@ -94,13 +104,13 @@ export default function StockSetupWizard() {
     let ok = 0;
     for (const r of valid) {
       try {
-        const num = (v: string, money = false) =>
-          v.trim() ? Number((money ? v.replace(/\./g, "") : v).replace(",", ".")) || 0 : 0;
+        const st = parseNum(r.stock) || 0;
+        const co = parseNum(r.cost) || 0;
         await createIngredient({
           name: r.name.trim(),
           unit: r.unit,
-          initial_qty: num(r.stock),
-          cost_price: num(r.cost, true),
+          initial_qty: st * r.buy.factor,
+          cost_price: Math.round((co / r.buy.factor) * 100) / 100,
         });
         ok++;
       } catch {
@@ -151,7 +161,7 @@ export default function StockSetupWizard() {
         <section className="space-y-4">
           <div>
             <h2 className="text-base font-semibold">Bahan apa saja yang kamu beli?</h2>
-            <p className="text-sm text-muted-foreground">Ketuk saran di bawah, lalu isi stok yang ada sekarang & harga belinya.</p>
+            <p className="text-sm text-muted-foreground">Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul — isi sesuai satuan saat kamu membeli (mis. per kg), sistem yang mengonversi.</p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -180,15 +190,20 @@ export default function StockSetupWizard() {
 
           {rows.length > 0 && (
             <Card className="divide-y overflow-hidden p-0">
-              <div className="hidden grid-cols-[1fr_120px_110px_130px_36px] gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:grid">
-                <span>Bahan</span>
-                <span>Satuan</span>
-                <span>Stok sekarang</span>
-                <span>Harga beli / satuan</span>
+              <div className="hidden grid-cols-[1fr_120px_90px_100px_120px_36px] gap-2 px-3 py-2 text-[11px] font-bold text-muted-foreground sm:grid">
+                <span>
+                  Bahan <span className="text-rose-600">*</span>
+                </span>
+                <span>
+                  Dipakai dlm <span className="text-rose-600">*</span>
+                </span>
+                <span>Beli per</span>
+                <span>Stok (opsional)</span>
+                <span>Harga (opsional)</span>
                 <span />
               </div>
               {rows.map((r) => (
-                <div key={r.key} className="grid grid-cols-2 gap-2 px-3 py-2.5 sm:grid-cols-[1fr_120px_110px_130px_36px] sm:items-center">
+                <div key={r.key} className="grid grid-cols-2 gap-2 px-3 py-2.5 sm:grid-cols-[1fr_120px_90px_100px_120px_36px] sm:items-center">
                   <Input
                     value={r.name}
                     onChange={(e) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
@@ -200,7 +215,9 @@ export default function StockSetupWizard() {
                       <button
                         key={u}
                         type="button"
-                        onClick={() => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, unit: u } : x)))}
+                        onClick={() =>
+                          setRows((p) => p.map((x) => (x.key === r.key ? { ...x, unit: u, buy: purchaseUnits(u)[0] } : x)))
+                        }
                         className={cn(
                           "flex-1 rounded-md border px-1.5 py-1.5 text-xs font-semibold",
                           r.unit === u ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
@@ -210,6 +227,21 @@ export default function StockSetupWizard() {
                       </button>
                     ))}
                   </div>
+                  <select
+                    value={r.buy.key}
+                    onChange={(e) => {
+                      const b = purchaseUnits(r.unit).find((x) => x.key === e.target.value) ?? r.buy;
+                      setRows((p) => p.map((x) => (x.key === r.key ? { ...x, buy: b } : x)));
+                    }}
+                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    title="Satuan saat membeli"
+                  >
+                    {purchaseUnits(r.unit).map((b) => (
+                      <option key={b.key} value={b.key}>
+                        per {b.label}
+                      </option>
+                    ))}
+                  </select>
                   <div className="relative">
                     <Input
                       inputMode="decimal"
@@ -218,7 +250,7 @@ export default function StockSetupWizard() {
                       placeholder="0"
                       className="h-9 pr-9"
                     />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{r.unit}</span>
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{r.buy.label}</span>
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">Rp</span>

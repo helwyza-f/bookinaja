@@ -41,7 +41,7 @@ import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
-import { IngredientCreateForm } from "@/components/inventory/ingredient-form";
+import { BuyUnitPicker, IngredientCreateForm, parseNum, SuffixInput, type BuyUnit } from "@/components/inventory/ingredient-form";
 import {
   adjustStock,
   cancelOpname,
@@ -60,6 +60,7 @@ import {
   unitsInFamily,
   updateIngredient,
   updateInventorySettings,
+  fmtNum,
   type InventoryItem,
   type InventorySettings,
   type OpnameView,
@@ -1053,9 +1054,15 @@ function AdjustDialog({
   const [unitCost, setUnitCost] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // Satuan beli (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
+  const familyBase = ["g", "ml"].includes(item.unit) ? item.unit : "pcs";
+  const [buy, setBuy] = useState<BuyUnit>({ key: item.unit, label: item.unit, factor: 1 });
+  const qtyN = parseNum(qty) ?? 0;
+  const costN = parseNum(unitCost) ?? 0;
+  const qtyBase = qtyN * buy.factor;
 
   async function submit() {
-    const n = Number(qty.replace(",", "."));
+    const n = qtyBase;
     if (!Number.isFinite(n) || n <= 0) {
       toast.error("Jumlah harus lebih dari 0");
       return;
@@ -1073,7 +1080,7 @@ function AdjustDialog({
         item_id: item.id,
         delta,
         reason,
-        unit_cost: reason === "restock" ? Math.round(Number(unitCost) || 0) : 0,
+        unit_cost: reason === "restock" ? Math.round((costN / buy.factor) * 100) / 100 : 0,
         note,
       });
       toast.success("Stok diperbarui");
@@ -1113,16 +1120,27 @@ function AdjustDialog({
               </Button>
             ))}
           </div>
+          {["g", "ml", "pcs"].includes(item.unit) && (
+            <div className="space-y-1.5">
+              <Label className="text-xs">Diisi per</Label>
+              <BuyUnitPicker base={familyBase} value={buy} onChange={setBuy} />
+            </div>
+          )}
           <div className="space-y-1">
             <Label>
-              {reason === "manual" ? `Hitungan fisik (${item.unit})` : `Jumlah (${item.unit})`}
+              {reason === "manual" ? "Hitungan fisik" : "Jumlah"} <span className="text-rose-600">*</span>
             </Label>
-            <Input
-              inputMode="decimal"
+            <SuffixInput
               value={qty}
-              onChange={(e) => setQty(e.target.value)}
+              onChange={setQty}
               placeholder={reason === "manual" ? "mis. 12" : "mis. 5"}
+              suffix={buy.label}
             />
+            {buy.factor !== 1 && qtyBase > 0 && (
+              <p className="text-[11px] font-medium text-primary">
+                = {fmtNum(qtyBase)} {item.unit}
+              </p>
+            )}
             {reason === "manual" && (
               <p className="text-xs text-muted-foreground">
                 Sistem akan mencatat selisih dari stok saat ini.
@@ -1131,13 +1149,15 @@ function AdjustDialog({
           </div>
           {reason === "restock" && (
             <div className="space-y-1">
-              <Label>Harga beli / unit (opsional)</Label>
-              <Input
-                inputMode="numeric"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-                placeholder="mis. 2500"
-              />
+              <Label>
+                Harga beli <span className="font-normal text-muted-foreground">(opsional)</span>
+              </Label>
+              <SuffixInput value={unitCost} onChange={setUnitCost} placeholder="0" prefix="Rp" suffix={`/${buy.label}`} />
+              {costN > 0 && buy.factor !== 1 && (
+                <p className="text-[11px] font-medium text-primary">
+                  = Rp{fmtNum(costN / buy.factor)} / {item.unit}
+                </p>
+              )}
             </div>
           )}
           <div className="space-y-1">

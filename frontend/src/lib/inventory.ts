@@ -383,17 +383,54 @@ export async function updateIngredient(
 
 // ---------- konversi satuan (mirror mobile stock_units.dart / backend units.go) ----------
 
+// Mirror backend internal/inventory/units.go & mobile utils/stock_units.dart.
 const UNIT_FACTOR: Record<string, number> = {
-  g: 1, gr: 1, gram: 1, kg: 1000,
-  ml: 1, l: 1000, liter: 1000,
-  pcs: 1, porsi: 1, buah: 1,
+  mg: 0.001, g: 1, gr: 1, gram: 1, ons: 100, kg: 1000,
+  ml: 1, sdt: 5, sdm: 15, cup: 240, l: 1000, liter: 1000,
+  pcs: 1, porsi: 1, buah: 1, butir: 1, biji: 1, lusin: 12,
+  lembar: 1, sachet: 1, pack: 1, renceng: 1,
 };
 
 const UNIT_FAMILIES: string[][] = [
-  ["g", "kg"],
-  ["ml", "l"],
-  ["pcs", "porsi", "buah"],
+  ["mg", "g", "ons", "kg"],
+  ["ml", "sdt", "sdm", "cup", "l"],
+  ["pcs", "buah", "butir", "biji", "porsi", "lusin"],
+  ["lembar"],
+  ["sachet"],
+  ["pack"],
+  ["renceng"],
 ];
+
+// ---- Satuan BELI ↔ satuan PAKAI ----
+// Stok & harga disimpan dlm satuan dasar (g/ml/pcs) agar resep akurat, tapi
+// user mengisi dlm satuan yang ia beli (kg, liter, lusin, atau kemasan isi N).
+export type PurchaseUnit = { key: string; label: string; factor: number };
+
+export function purchaseUnits(base: string): PurchaseUnit[] {
+  switch (base) {
+    case "g":
+      return [
+        { key: "kg", label: "kg", factor: 1000 },
+        { key: "ons", label: "ons", factor: 100 },
+        { key: "g", label: "gram", factor: 1 },
+      ];
+    case "ml":
+      return [
+        { key: "l", label: "liter", factor: 1000 },
+        { key: "ml", label: "ml", factor: 1 },
+      ];
+    default:
+      return [
+        { key: "pcs", label: base || "pcs", factor: 1 },
+        { key: "lusin", label: "lusin", factor: 12 },
+      ];
+  }
+}
+
+/** Format angka ringkas id-ID (maks 2 desimal). */
+export function fmtNum(n: number): string {
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
+}
 
 export function unitFactor(unit: string): number {
   return UNIT_FACTOR[unit.trim().toLowerCase()] ?? 1;
