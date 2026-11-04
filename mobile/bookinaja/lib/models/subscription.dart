@@ -54,6 +54,10 @@ class CheckoutResult {
   final String qrUrl;
   final String expiryTime;
   final int amount;
+  // Prorata upgrade Starter→Pro: harga penuh + potongan sisa Starter.
+  final int baseAmount;
+  final int prorationCredit;
+  final int creditDays;
 
   const CheckoutResult({
     required this.orderId,
@@ -63,6 +67,9 @@ class CheckoutResult {
     this.qrUrl = '',
     this.expiryTime = '',
     required this.amount,
+    this.baseAmount = 0,
+    this.prorationCredit = 0,
+    this.creditDays = 0,
   });
 
   factory CheckoutResult.fromJson(Map json) => CheckoutResult(
@@ -73,6 +80,9 @@ class CheckoutResult {
     qrUrl: '${json['qr_url'] ?? ''}',
     expiryTime: '${json['expiry_time'] ?? ''}',
     amount: json['amount'] is int ? json['amount'] as int : 0,
+    baseAmount: json['base_amount'] is int ? json['base_amount'] as int : 0,
+    prorationCredit: json['proration_credit'] is int ? json['proration_credit'] as int : 0,
+    creditDays: json['credit_days'] is int ? json['credit_days'] as int : 0,
   );
 
   bool get hasQris => qrString.isNotEmpty;

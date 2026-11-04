@@ -321,6 +321,23 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
                       const SizedBox(height: 4),
                       Text('Rp${rupiah(_charge.amount)}',
                           style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: Colors.white)),
+                      if (_charge.prorationCredit > 0) ...[
+                        const SizedBox(height: 4),
+                        Text.rich(
+                          TextSpan(children: [
+                            const TextSpan(text: 'Harga Pro '),
+                            TextSpan(
+                              text: 'Rp${rupiah(_charge.baseAmount)}',
+                              style: const TextStyle(decoration: TextDecoration.lineThrough),
+                            ),
+                          ]),
+                          style: BKText.small.copyWith(color: BK.onImage),
+                        ),
+                        Text(
+                          'Potongan sisa Starter (${_charge.creditDays} hari): −Rp${rupiah(_charge.prorationCredit)}',
+                          style: BKText.small.copyWith(color: BK.onImage),
+                        ),
+                      ],
                     ],
                   ),
                 ),

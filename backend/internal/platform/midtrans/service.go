@@ -268,10 +268,17 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			}
 			now := time.Now().UTC()
 			start := now
-			var currentEnd sql.NullTime
-			_ = tx.GetContext(ctx, &currentEnd, `SELECT subscription_current_period_end FROM tenants WHERE id = $1`, updated.TenantID)
-			if currentEnd.Valid && currentEnd.Time.After(now) {
-				start = currentEnd.Time
+			var cur struct {
+				End    sql.NullTime `db:"end"`
+				Plan   string       `db:"plan"`
+				Status string       `db:"status"`
+			}
+			_ = tx.GetContext(ctx, &cur, `SELECT subscription_current_period_end AS "end", LOWER(COALESCE(plan, '')) AS plan, LOWER(COALESCE(subscription_status, '')) AS status FROM tenants WHERE id = $1`, updated.TenantID)
+			// Upgrade Starter→Pro: Pro mulai SEKARANG (sisa Starter sudah jadi
+			// potongan prorata di checkout). Selain itu perpanjang dari akhir periode.
+			upgrade := cur.Plan == "starter" && cur.Status == "active" && strings.EqualFold(updated.Plan, "pro")
+			if cur.End.Valid && cur.End.Time.After(now) && !upgrade {
+				start = cur.End.Time
 			}
 			end := addInterval(start, updated.BillingInterval)
 			if err := s.repo.ActivateSubscriptionExec(ctx, tx, updated.TenantID, updated.Plan, start, end); err != nil {

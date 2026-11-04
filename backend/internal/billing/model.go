@@ -31,6 +31,10 @@ type CheckoutRes struct {
 	Plan         string `json:"plan"`
 	Interval     string `json:"interval"`
 	DisplayLabel string `json:"display_label"`
+	// Prorata upgrade Starter→Pro: harga penuh Pro, potongan sisa Starter.
+	BaseAmount      int64 `json:"base_amount,omitempty"`
+	ProrationCredit int64 `json:"proration_credit,omitempty"`
+	CreditDays      int   `json:"credit_days,omitempty"`
 }
 
 type BookingCheckoutRes struct {

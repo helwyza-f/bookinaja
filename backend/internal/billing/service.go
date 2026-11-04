@@ -130,6 +130,12 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	if err != nil {
 		return CheckoutRes{}, err
 	}
+	baseAmount := amount
+	credit, creditDays := int64(0), 0
+	if plan == "pro" {
+		credit, creditDays = s.starterUpgradeCredit(ctx, tenantID, amount)
+		amount -= credit
+	}
 
 	// Bereskan tagihan langganan pending yang menggantung, lalu pakai ulang
 	// invoice pending yang masih segar & identik — mencegah checkout berulang
@@ -150,17 +156,20 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		// QRIS (Core API) diprioritaskan; Snap dipertahankan utk reuse order lama.
 		if meta.QRString != "" || meta.SnapToken != "" || meta.RedirectURL != "" {
 			return CheckoutRes{
-				OrderID:      reuse.OrderID,
-				SnapToken:    meta.SnapToken,
-				RedirectURL:  meta.RedirectURL,
-				QRString:     meta.QRString,
-				QRURL:        meta.QRURL,
-				ExpiryTime:   normalizeMidtransTime(meta.ExpiryTime),
-				Amount:       amount,
-				Currency:     "IDR",
-				Plan:         plan,
-				Interval:     interval,
-				DisplayLabel: display,
+				OrderID:         reuse.OrderID,
+				SnapToken:       meta.SnapToken,
+				RedirectURL:     meta.RedirectURL,
+				QRString:        meta.QRString,
+				QRURL:           meta.QRURL,
+				ExpiryTime:      normalizeMidtransTime(meta.ExpiryTime),
+				Amount:          amount,
+				Currency:        "IDR",
+				Plan:            plan,
+				Interval:        interval,
+				DisplayLabel:    display,
+				BaseAmount:      baseAmount,
+				ProrationCredit: credit,
+				CreditDays:      creditDays,
 			}, nil
 		}
 	}
@@ -177,6 +186,11 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		"qr_string":   qrString,
 		"qr_url":      qrURL,
 		"expiry_time": expiryTime,
+	}
+	if credit > 0 {
+		rawInit["base_amount"] = baseAmount
+		rawInit["proration_credit"] = credit
+		rawInit["credit_days"] = creditDays
 	}
 	// --- SNAP (lama, dinonaktifkan sementara) ---
 	// snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
@@ -200,16 +214,71 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	}
 
 	return CheckoutRes{
-		OrderID:      orderID,
-		QRString:     qrString,
-		QRURL:        qrURL,
-		ExpiryTime:   expiryTime,
-		Amount:       amount,
-		Currency:     "IDR",
-		Plan:         plan,
-		Interval:     interval,
-		DisplayLabel: display,
+		OrderID:         orderID,
+		QRString:        qrString,
+		QRURL:           qrURL,
+		ExpiryTime:      expiryTime,
+		Amount:          amount,
+		Currency:        "IDR",
+		Plan:            plan,
+		Interval:        interval,
+		DisplayLabel:    display,
+		BaseAmount:      baseAmount,
+		ProrationCredit: credit,
+		CreditDays:      creditDays,
 	}, nil
+}
+
+// minUpgradeCharge: tagihan upgrade tak boleh 0 (QRIS butuh nominal) — kredit
+// dibatasi agar sisa bayar minimal segini.
+const minUpgradeCharge int64 = 1000
+
+// starterUpgradeCredit: nilai sisa Starter yang sudah dibayar saat upgrade ke
+// Pro. Pro lalu dimulai SEKARANG (lihat aktivasi di midtrans service), jadi
+// sisa hari Starter dikonversi jadi potongan: harga Starter per hari × sisa
+// hari penuh. Tarif harian diambil dari harga Starter untuk panjang periode
+// saat ini (≥ ~300 hari = tahunan, selain itu bulanan). Hari dibulatkan ke
+// bawah supaya nominal stabil dalam sehari (reuse order pending tetap cocok).
+// Trial / bukan Starter aktif → 0.
+func (s *Service) starterUpgradeCredit(ctx context.Context, tenantID uuid.UUID, proAmount int64) (int64, int) {
+	var row struct {
+		Plan   string       `db:"plan"`
+		Status string       `db:"status"`
+		Start  sql.NullTime `db:"start"`
+		End    sql.NullTime `db:"end"`
+	}
+	if err := s.db.GetContext(ctx, &row, `
+		SELECT LOWER(COALESCE(plan, '')) AS plan,
+		       LOWER(COALESCE(subscription_status, '')) AS status,
+		       subscription_current_period_start AS start,
+		       subscription_current_period_end AS "end"
+		FROM tenants WHERE id = $1`, tenantID); err != nil {
+		return 0, 0
+	}
+	now := time.Now()
+	if row.Plan != "starter" || row.Status != "active" || !row.End.Valid || !row.End.Time.After(now) {
+		return 0, 0
+	}
+	days := int(row.End.Time.Sub(now).Hours() / 24)
+	if days <= 0 {
+		return 0, 0
+	}
+	interval, periodDays := "monthly", 30.0
+	if row.Start.Valid && row.End.Time.Sub(row.Start.Time).Hours()/24 >= 300 {
+		interval, periodDays = "annual", 365.0
+	}
+	starterPrice, _, err := s.priceFor(ctx, "starter", interval)
+	if err != nil || starterPrice <= 0 {
+		return 0, 0
+	}
+	credit := int64(float64(starterPrice) / periodDays * float64(days))
+	if maxCredit := proAmount - minUpgradeCharge; credit > maxCredit {
+		credit = maxCredit
+	}
+	if credit < 0 {
+		credit = 0
+	}
+	return credit, days
 }
 
 func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNotificationContext, mode string) error {

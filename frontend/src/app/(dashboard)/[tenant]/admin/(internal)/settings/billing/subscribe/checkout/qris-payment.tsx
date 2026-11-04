@@ -55,6 +55,9 @@ function formatCountdown(ms: number) {
 export function QrisPayment({
   charge,
   amount,
+  baseAmount = 0,
+  credit = 0,
+  creditDays = 0,
   planLabel,
   periodLabel,
   regenerating,
@@ -64,6 +67,9 @@ export function QrisPayment({
 }: {
   charge: QrisCharge;
   amount: number;
+  baseAmount?: number;
+  credit?: number;
+  creditDays?: number;
   planLabel: string;
   periodLabel: string;
   regenerating: boolean;
@@ -175,6 +181,16 @@ export function QrisPayment({
                 Total pembayaran
               </div>
               <div className="mt-1 text-3xl font-black tracking-tight">Rp {formatIDR(amount)}</div>
+              {credit > 0 ? (
+                <div className="mt-1.5 space-y-0.5 text-xs text-white/80">
+                  <div>
+                    Harga Pro <span className="line-through">Rp {formatIDR(baseAmount)}</span>
+                  </div>
+                  <div>
+                    Potongan sisa Starter ({creditDays} hari): −Rp {formatIDR(credit)}
+                  </div>
+                </div>
+              ) : null}
             </div>
             <div className="rounded-lg bg-white/15 px-3 py-1.5 text-right text-xs backdrop-blur">
               <div className="font-bold">Paket {planLabel}</div>

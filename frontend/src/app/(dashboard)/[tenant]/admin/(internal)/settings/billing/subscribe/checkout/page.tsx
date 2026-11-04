@@ -28,7 +28,9 @@ export default function SettingsBillingCheckoutPage() {
   const canManage = isOwner(user);
 
   const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
-  const [charge, setCharge] = useState<(QrisCharge & { amount: number }) | null>(null);
+  const [charge, setCharge] = useState<
+    (QrisCharge & { amount: number; baseAmount: number; credit: number; creditDays: number }) | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
@@ -60,6 +62,9 @@ export default function SettingsBillingCheckoutPage() {
           qrURL: d.qr_url || "",
           expiry: d.expiry_time || "",
           amount: Number(d.amount) || 0,
+          baseAmount: Number(d.base_amount) || 0,
+          credit: Number(d.proration_credit) || 0,
+          creditDays: Number(d.credit_days) || 0,
         });
         return;
       }
@@ -87,6 +92,9 @@ export default function SettingsBillingCheckoutPage() {
       <QrisPayment
         charge={charge}
         amount={charge.amount || fallbackAmount}
+        baseAmount={charge.baseAmount}
+        credit={charge.credit}
+        creditDays={charge.creditDays}
         planLabel={planLabel}
         periodLabel={isAnnual ? "Tahunan" : "Bulanan"}
         regenerating={loading}
