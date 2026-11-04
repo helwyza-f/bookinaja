@@ -444,8 +444,18 @@ const buildPosReceiptBody = (
     lines.push(amountRow("Tunai", cash));
     lines.push(amountRow("Kembalian", Math.max(cash - total, 0)));
   }
-  if (showPayment && (booking.payment_method || "").trim()) lines.push(`Metode     : ${booking.payment_method}`);
-  if (showPayment) lines.push(`Status     : ${booking.payment_status || "Lunas"}`);
+  // Tagihan belum lunas (bon terbuka): Dibayar & Sisa, Metode disembunyikan
+  // bila belum ada pembayaran — paritas mobile.
+  const status = booking.payment_status || "Lunas";
+  const unpaid = status !== "Lunas";
+  const paid = Number(booking.paid_amount || 0);
+  const due = Number(booking.balance_due || 0);
+  if (unpaid && paid > 0) lines.push(amountRow("Dibayar", paid));
+  if (unpaid && due > 0) lines.push(amountRow("Sisa", due));
+  if (showPayment && (booking.payment_method || "").trim() && !(unpaid && paid === 0)) {
+    lines.push(`Metode     : ${booking.payment_method}`);
+  }
+  if (showPayment || unpaid) lines.push(`Status     : ${status}`);
   return lines.join("\n");
 };
 

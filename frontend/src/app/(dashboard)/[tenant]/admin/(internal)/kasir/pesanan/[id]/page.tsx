@@ -354,7 +354,14 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       grand_total: order.grand_total,
       paid_amount: order.paid_amount,
       balance_due: order.balance_due,
-      payment_status: order.payment_status === "unpaid" || order.status === "open" ? "Belum dibayar" : "Lunas",
+      payment_status:
+        Number(order.balance_due || 0) <= 0 && Number(order.paid_amount || 0) > 0
+          ? "Lunas"
+          : Number(order.paid_amount || 0) > 0
+            ? "Belum lunas"
+            : order.payment_status === "unpaid" || order.status === "open"
+              ? "Belum dibayar"
+              : "Lunas",
       payment_method: getKasirMethodLabel(order.payment_method || "", order.payment_method_label || ""),
       items_subtotal: Number(order.grand_total || 0) + discount,
       discount_amount: discount,
