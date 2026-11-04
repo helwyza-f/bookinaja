@@ -1316,6 +1316,13 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 	if err := json.Unmarshal(rawResp, &out); err != nil {
 		return "", "", "", err
 	}
+	// Midtrans membalas HTTP 200 dgn status_code di body untuk error bisnis.
+	switch strings.TrimSpace(out.StatusCode) {
+	case "402":
+		return "", "", "", errors.New("Pembayaran QRIS belum aktif di akun Midtrans Bookinaja (mode " + environment + "). Coba lagi nanti atau hubungi admin Bookinaja")
+	case "401":
+		return "", "", "", errors.New("Key Midtrans Bookinaja ditolak (mode " + environment + "). Hubungi admin Bookinaja")
+	}
 	// Core API sukses charge QRIS = 201 (transaksi dibuat, status pending).
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || out.QRString == "" {
 		if len(rawResp) > 0 {

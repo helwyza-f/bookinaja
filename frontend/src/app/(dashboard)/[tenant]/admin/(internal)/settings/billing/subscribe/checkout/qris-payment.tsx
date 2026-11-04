@@ -17,6 +17,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import api from "@/lib/api";
 import { refreshAdminSession } from "@/components/dashboard/use-admin-bootstrap";
 import { formatIDR } from "@/lib/pricing";
@@ -169,13 +177,20 @@ export function QrisPayment({
     }
   };
 
+  // Saat masih menunggu bayar, minta konfirmasi dulu (paritas mobile).
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const requestCancel = () => {
+    if (phase === "waiting") setConfirmCancel(true);
+    else void cancel();
+  };
+
   const lowTime = remaining !== null && remaining < 5 * 60 * 1000;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 p-4 pb-20 sm:p-6">
       <Button
         variant="ghost"
-        onClick={cancel}
+        onClick={requestCancel}
         disabled={cancelling || phase === "paid"}
         className="rounded-lg"
       >
@@ -349,7 +364,7 @@ export function QrisPayment({
           {phase === "waiting" ? (
             <Button
               variant="ghost"
-              onClick={cancel}
+              onClick={requestCancel}
               disabled={cancelling}
               className="w-full rounded-lg text-slate-500 hover:text-red-600"
             >
@@ -359,6 +374,33 @@ export function QrisPayment({
           ) : null}
         </div>
       </div>
+
+      <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Batalkan pembayaran?</DialogTitle>
+            <DialogDescription>
+              Kode QR ini tidak akan dipakai lagi. Kamu bisa membuat tagihan baru kapan saja.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setConfirmCancel(false)} className="rounded-lg">
+              Lanjut bayar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={cancelling}
+              onClick={() => {
+                setConfirmCancel(false);
+                void cancel();
+              }}
+              className="rounded-lg"
+            >
+              Batalkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
