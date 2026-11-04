@@ -961,6 +961,15 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   late BuyUnit _buy = BuyUnit(widget.item.unit, widget.item.unit, 1);
 
   @override
+  void initState() {
+    super.initState();
+    // Perbarui keterangan konversi "= … g" saat mengetik jumlah.
+    _qty.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
     _qty.dispose();
     _cost.dispose();
