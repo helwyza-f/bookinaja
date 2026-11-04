@@ -132,13 +132,20 @@ export function QrisPayment({
     };
   }, [phase, check]);
 
+  // onDone dari parent dibuat ulang tiap render (dan refreshAdminSession memicu
+  // render) → simpan di ref supaya efek "lunas" hanya jalan SEKALI per fase.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
   useEffect(() => {
     if (phase !== "paid") return;
-    toast.success("Pembayaran berhasil, langganan aktif.");
+    toast.success("Pembayaran berhasil, langganan aktif.", { id: `paid-${charge.orderId}` });
     refreshAdminSession();
-    const id = setTimeout(onDone, 2500);
+    const id = setTimeout(() => onDoneRef.current(), 2500);
     return () => clearTimeout(id);
-  }, [phase, onDone]);
+  }, [phase, charge.orderId]);
 
   const downloadQr = () => {
     const canvas = canvasWrap.current?.querySelector("canvas");
