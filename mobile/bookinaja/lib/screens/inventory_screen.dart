@@ -19,6 +19,7 @@ import '../utils/money_input.dart';
 import '../widgets/feature_gate_wall.dart';
 import 'inventory_settings_screen.dart';
 import 'recipe_editor_screen.dart';
+import 'track_items_screen.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
 /// terima stok (restock), kartu stok, dan stock opname. Gated backend
@@ -61,7 +62,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
       if (!mounted) return;
       setState(() {
         _items = all.where((e) => e.trackStock).toList();
-        _untracked = all.where((e) => !e.trackStock).toList();
+        // Kandidat lacak = menu jual yang belum dilacak & belum ber-resep
+        // (bahan baku selalu dilacak; menu resep punya bagiannya sendiri).
+        final recipeIds = menus.map((m) => m.itemId).toSet();
+        _untracked = all
+            .where((e) => !e.trackStock && e.kind != 'ingredient' && !recipeIds.contains(e.id))
+            .toList();
         _recipeMenus = menus;
         _loading = false;
       });
@@ -255,17 +261,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
           children: [
             Expanded(
               child: Text(
-                'MENU BERBASIS RESEP',
+                'MENU BERBASIS RESEP · ${_recipeMenus.length}',
                 style: BKText.hintN.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1,
                 ),
               ),
             ),
-            Text(
-              '${_recipeMenus.length}',
-              style: BKText.hintN.copyWith(fontWeight: FontWeight.w800),
-            ),
+            if (_canAdjust)
+              GestureDetector(
+                onTap: () => _openTrackPicker(recipeMode: true),
+                child: Text('Kelola resep',
+                    style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -414,19 +422,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  // Picker item belum dilacak → nyalakan lacak stok langsung dari sini.
-  Future<void> _openTrackPicker() async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _TrackPickerSheet(
-        items: _untracked,
-        repo: _repo,
-        onChanged: () {
-          if (mounted) _load(); // refresh latar tiap kali item dilacak
-        },
-      ),
+  // Lacak item → layar penuh (paritas web /admin/inventory/lacak), bukan
+  // sheet + dialog bertumpuk. [recipeMode] = kelola resep semua menu.
+  Future<void> _openTrackPicker({bool recipeMode = false}) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => TrackItemsScreen(recipeMode: recipeMode)),
     );
     if (changed == true && mounted) _load();
   }
@@ -1761,254 +1761,3 @@ class _OpnameScreenState extends State<OpnameScreen> {
 }
 
 /// Sheet memilih item yang belum dilacak untuk dinyalakan pelacakan stoknya.
-class _TrackPickerSheet extends StatefulWidget {
-  final List<InventoryItem> items;
-  final InventoryRepository repo;
-  final VoidCallback? onChanged;
-  const _TrackPickerSheet({
-    required this.items,
-    required this.repo,
-    this.onChanged,
-  });
-  @override
-  State<_TrackPickerSheet> createState() => _TrackPickerSheetState();
-}
-
-class _TrackPickerSheetState extends State<_TrackPickerSheet> {
-  late final List<InventoryItem> _list = List.of(widget.items);
-  final _busy = <String>{};
-  bool _changed = false;
-
-  // Pilih tipe stok dulu: satuan (barang jadi) atau berbasis resep (menu olahan).
-  // Center dialog (bukan sheet baru) agar tak menumpuk bottom sheet.
-  Future<String?> _chooseType(InventoryItem it) {
-    return showDialog<String>(
-      context: context,
-      builder: (_) => BkDialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Tipe stok — ${it.name}',
-              style: BKText.title.copyWith(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.',
-              style: BKText.hintN,
-            ),
-            const SizedBox(height: 14),
-            _typeTile(
-              Icons.inventory_2_outlined,
-              'Stok satuan',
-              'Beli jadi, jual jadi (botol, snack)',
-              () => Navigator.pop(context, 'satuan'),
-            ),
-            const SizedBox(height: 10),
-            _typeTile(
-              Icons.receipt_long_outlined,
-              'Berbasis resep',
-              'Menu olahan (kopi, dll) — potong bahan baku',
-              () => Navigator.pop(context, 'resep'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _typeTile(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(BK.rSm),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BK.bg,
-          borderRadius: BorderRadius.circular(BK.rSm),
-          border: Border.all(color: BK.line),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: BK.accent),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: BKText.bodyStrong),
-                  Text(subtitle, style: BKText.hintN),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: BK.ink3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _enable(InventoryItem it) async {
-    final type = await _chooseType(it);
-    if (type == null || !mounted) return;
-    if (type == 'resep') {
-      // Buka editor resep item ini; item jadi berbasis resep (bukan barang jadi).
-      final changed = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => RecipeEditorScreen(itemId: it.id, itemName: it.name),
-        ),
-      );
-      if (changed == true) {
-        _changed = true;
-        widget.onChanged?.call();
-        if (mounted) setState(() => _list.removeWhere((e) => e.id == it.id));
-      }
-      return;
-    }
-    setState(() => _busy.add(it.id));
-    try {
-      await widget.repo.setTracking(itemId: it.id, track: true, unit: 'pcs');
-      _changed = true;
-      widget.onChanged?.call(); // latar (layar Stok) refresh langsung
-      if (!mounted) return;
-      setState(() => _list.removeWhere((e) => e.id == it.id));
-      BkToast.success(context, '${it.name} kini dilacak');
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _busy.remove(it.id));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, controller) => Container(
-        decoration: const BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: BK.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Lacak item',
-              style: BKText.title.copyWith(fontWeight: FontWeight.w900),
-            ),
-            Text(
-              'Pilih item, lalu tentukan tipe: stok satuan atau berbasis resep.',
-              style: BKText.hintN,
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: _list.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Mascot(pose: MascotPose.success, size: 96),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Semua item sudah dilacak',
-                            style: BKText.bodyStrong,
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.separated(
-                      controller: controller,
-                      itemCount: _list.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: BK.line),
-                      itemBuilder: (_, i) {
-                        final it = _list[i];
-                        final busy = _busy.contains(it.id);
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      it.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BKText.bodyStrong,
-                                    ),
-                                    if (it.category.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(it.category, style: BKText.hintN),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: BK.accentSoft,
-                                  foregroundColor: BK.accent,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                  ),
-                                ),
-                                onPressed: busy ? null : () => _enable(it),
-                                child: busy
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Text('Lacak'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(_changed),
-                    child: const Text('Selesai'),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

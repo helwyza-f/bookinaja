@@ -399,6 +399,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           const SizedBox(height: 6),
           _summaryRow('Margin / porsi', 'Rp${_rupiah(margin)}',
               color: margin >= 0 ? BK.live : BK.crit),
+          const SizedBox(height: 6),
+          // Paritas web: porsi modal bahan terhadap harga jual.
+          _summaryRow('HPP dari harga jual',
+              '${(hpp * 100 / _itemPrice).round()}% · Rp${_rupiah(_itemPrice)}'),
         ],
       ]),
     );
@@ -439,6 +443,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
   List<InventoryItem> _items = const [];
   bool _loading = true;
   bool _createMode = false;
+  String _q = ''; // cari bahan (paritas web)
 
   // Form bahan baru.
   final _name = TextEditingController();
@@ -478,7 +483,11 @@ class _IngredientPickerState extends State<_IngredientPicker> {
     }
   }
 
-  void _openCreate() => setState(() => _createMode = true);
+  // Buat baru dari kata cari → nama langsung terisi.
+  void _openCreate() => setState(() {
+        if (_name.text.trim().isEmpty && _q.trim().isNotEmpty) _name.text = _q.trim();
+        _createMode = true;
+      });
   void _cancelCreate() => setState(() => _createMode = false);
 
   Future<void> _saveNew() async {
@@ -579,13 +588,45 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         ]),
       );
     }
-    return ListView.separated(
+    final q = _q.trim().toLowerCase();
+    final shown = q.isEmpty ? _items : _items.where((e) => e.name.toLowerCase().contains(q)).toList();
+    return Column(
       key: const ValueKey('list'),
+      children: [
+        TextField(
+          onChanged: (v) => setState(() => _q = v),
+          style: BKText.bodyN.copyWith(color: BK.ink),
+          decoration: _dec().copyWith(
+            hintText: 'Cari bahan…',
+            hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
+            prefixIcon: const Icon(Icons.search_rounded, size: 20, color: BK.ink3),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (shown.isEmpty)
+          Expanded(
+            child: Center(
+              child: TextButton.icon(
+                onPressed: _openCreate,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(q.isEmpty ? 'Buat bahan baru' : 'Buat bahan "${_q.trim()}"'),
+                style: TextButton.styleFrom(foregroundColor: BK.accent),
+              ),
+            ),
+          )
+        else
+          Expanded(child: _ingredientList(shown, scroll)),
+      ],
+    );
+  }
+
+  Widget _ingredientList(List<InventoryItem> shown, ScrollController scroll) {
+    return ListView.separated(
       controller: scroll,
-      itemCount: _items.length,
+      itemCount: shown.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (_, i) {
-        final it = _items[i];
+        final it = shown[i];
         return InkWell(
           onTap: () => Navigator.of(context).pop(it),
           borderRadius: BorderRadius.circular(BK.rSm),
