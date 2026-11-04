@@ -272,6 +272,18 @@ func (s *Service) starterUpgradeCredit(ctx context.Context, tenantID uuid.UUID, 
 		return 0, 0
 	}
 	credit := int64(float64(starterPrice) / periodDays * float64(days))
+	// Potongan tak boleh melebihi uang Starter yang benar-benar dibayar
+	// (hari bonus — mis. sisa trial yang dulu ditempel — bukan hak potongan).
+	var paidStarter int64
+	_ = s.db.GetContext(ctx, &paidStarter, `
+		SELECT COALESCE(SUM(amount), 0) FROM billing_orders
+		WHERE tenant_id = $1 AND status = 'paid' AND LOWER(plan) = 'starter'
+		  AND created_at > COALESCE((
+		      SELECT MAX(created_at) FROM billing_orders
+		      WHERE tenant_id = $1 AND status = 'paid' AND LOWER(plan) <> 'starter'), 'epoch')`, tenantID)
+	if credit > paidStarter {
+		credit = paidStarter
+	}
 	if maxCredit := proAmount - minUpgradeCharge; credit > maxCredit {
 		credit = maxCredit
 	}
