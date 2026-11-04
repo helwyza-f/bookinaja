@@ -939,7 +939,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 class _AdjustResult {
   final double delta;
   final String reason;
-  final int unitCost;
+  final double unitCost;
   final String note;
   const _AdjustResult(this.delta, this.reason, this.unitCost, this.note);
 }
@@ -957,13 +957,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   final _qty = TextEditingController();
   final _cost = TextEditingController();
   final _note = TextEditingController();
-  late String _unit; // satuan input (bisa beda dari satuan dasar, mis. kg vs g)
-
-  @override
-  void initState() {
-    super.initState();
-    _unit = widget.item.unit;
-  }
+  // Satuan input (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
+  late BuyUnit _buy = BuyUnit(widget.item.unit, widget.item.unit, 1);
 
   @override
   void dispose() {
@@ -974,18 +969,18 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   }
 
   void _submit() {
-    final qty = double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0;
+    final qty = parseIdNum(_qty.text) ?? 0;
     if (qty <= 0) {
       BkToast.warning(context, 'Isi jumlah dulu');
       return;
     }
     // Konversi ke satuan dasar (mis. 1 kg → 1000 g) sebelum simpan.
-    final baseQty = toBaseUnit(qty, _unit);
+    final baseQty = qty * _buy.factor;
     // restock = tambah (+), waste = kurang (−), manual = koreksi (+).
     final delta = _mode == 'waste' ? -baseQty : baseQty;
     // Harga beli diinput per satuan input → konversi ke per satuan dasar.
-    final costInput = parseThousands(_cost.text);
-    final cost = costInput <= 0 ? 0 : (costInput / unitFactor(_unit)).round();
+    final costInput = parseIdNum(_cost.text) ?? 0;
+    final cost = costInput <= 0 ? 0.0 : (costInput / _buy.factor * 100).round() / 100;
     Navigator.of(
       context,
     ).pop(_AdjustResult(delta, _mode, cost, _note.text.trim()));
@@ -1025,61 +1020,30 @@ class _AdjustSheetState extends State<_AdjustSheet> {
             const SizedBox(height: 16),
             _segmented(),
             const SizedBox(height: 14),
-            Builder(
-              builder: (_) {
-                final units = unitsInFamily(widget.item.unit);
-                final qtyField = _field(
-                  _qty,
-                  _mode == 'waste' ? 'Jumlah keluar' : 'Jumlah masuk',
-                  keyboard: true,
-                );
-                if (units.length <= 1) return qtyField;
-                return Row(
-                  children: [
-                    Expanded(flex: 2, child: qtyField),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 1,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: units.contains(_unit)
-                            ? _unit
-                            : units.first,
-                        items: units
-                            .map(
-                              (u) => DropdownMenuItem(
-                                value: u,
-                                child: Text(
-                                  u,
-                                  style: BKText.bodyN.copyWith(color: BK.ink),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() => _unit = v ?? _unit),
-                        dropdownColor: BK.card,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: BK.card2,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 16,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(BK.r10),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+            // Paritas web: isi per satuan BELI (kg/liter/lusin/kemasan isi N).
+            bkFieldLabel('Diisi per'),
+            BuyUnitPicker(
+              base: ['g', 'ml'].contains(widget.item.unit) ? widget.item.unit : 'pcs',
+              value: _buy,
+              onChanged: (u) => setState(() => _buy = u),
             ),
+            const SizedBox(height: 10),
+            _field(
+              _qty,
+              '${_mode == 'waste' ? 'Jumlah keluar' : _mode == 'manual' ? 'Hitungan fisik' : 'Jumlah masuk'} (${_buy.label}) *',
+              keyboard: true,
+            ),
+            if (_buy.factor != 1 && (parseIdNum(_qty.text) ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('= ${fmtNum((parseIdNum(_qty.text) ?? 0) * _buy.factor)} ${widget.item.unit}',
+                    style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+              ),
             if (_mode == 'restock') ...[
               const SizedBox(height: 10),
               _field(
                 _cost,
-                'Harga beli / $_unit (opsional)',
+                'Harga beli / ${_buy.label} (opsional)',
                 keyboard: true,
                 money: true,
               ),

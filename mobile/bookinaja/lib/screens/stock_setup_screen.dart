@@ -10,12 +10,13 @@ import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../utils/ingredient_suggestions.dart';
-import '../utils/money_input.dart';
+import '../widgets/ingredient_create_form.dart';
 import 'recipe_editor_screen.dart';
 
 class _Row {
   final TextEditingController name;
   String unit;
+  late BuyUnit buy = purchaseUnits(unit).first; // satuan saat membeli
   final TextEditingController stock = TextEditingController();
   final TextEditingController cost = TextEditingController();
   _Row(String n, this.unit) : name = TextEditingController(text: n);
@@ -110,8 +111,8 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
         await _repo.createIngredient(
           name: r.name.text.trim(),
           unit: r.unit,
-          initialQty: double.tryParse(r.stock.text.trim().replaceAll(',', '.')) ?? 0,
-          costPrice: parseThousands(r.cost.text),
+          initialQty: (parseIdNum(r.stock.text) ?? 0) * r.buy.factor,
+          costPrice: (((parseIdNum(r.cost.text) ?? 0) / r.buy.factor) * 100).round() / 100,
         );
         ok++;
       } catch (e) {
@@ -243,7 +244,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     return [
       Text('Bahan apa saja yang kamu beli?', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
       const SizedBox(height: 4),
-      Text('Ketuk saran di bawah, lalu isi stok yang ada sekarang & harga belinya.',
+      Text('Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul — isi sesuai satuan saat membeli (mis. per kg), sistem yang mengonversi.',
           style: BKText.bodyMdN.copyWith(color: BK.ink3)),
       const SizedBox(height: 14),
       Wrap(spacing: 6, runSpacing: 6, children: [
@@ -320,7 +321,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
               controller: r.name,
               onChanged: (_) => setState(() {}),
               style: BKText.bodyStrong,
-              decoration: dec('Nama bahan'),
+              decoration: dec('Nama bahan *'),
             ),
           ),
           IconButton(
@@ -337,7 +338,10 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
           for (final u in const ['g', 'ml', 'pcs']) ...[
             Expanded(
               child: GestureDetector(
-                onTap: () => setState(() => r.unit = u),
+                onTap: () => setState(() {
+                  r.unit = u;
+                  r.buy = purchaseUnits(u).first;
+                }),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -356,7 +360,24 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
             if (u != 'pcs') const SizedBox(width: 6),
           ],
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Text('Beli per', style: BKText.small.copyWith(color: BK.ink3)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final b in purchaseUnits(r.unit))
+                bkChoiceChip(b.label, r.buy.key == b.key, () => setState(() => r.buy = b)),
+            ]),
+          ),
+        ]),
         const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: Text('Stok sekarang (opsional)', style: BKText.micro.copyWith(color: BK.ink3))),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Harga beli (opsional)', style: BKText.micro.copyWith(color: BK.ink3))),
+        ]),
+        const SizedBox(height: 4),
         Row(children: [
           Expanded(
             child: TextField(
@@ -365,17 +386,17 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
               style: BKText.bodyN.copyWith(color: BK.ink),
-              decoration: dec('Stok sekarang', suffix: r.unit),
+              decoration: dec('0', suffix: r.buy.label),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: r.cost,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [ThousandsInputFormatter()],
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
               style: BKText.bodyN.copyWith(color: BK.ink),
-              decoration: dec('Harga beli', prefix: 'Rp', suffix: '/${r.unit}'),
+              decoration: dec('0', prefix: 'Rp', suffix: '/${r.buy.label}'),
             ),
           ),
         ]),

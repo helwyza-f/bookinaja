@@ -48,7 +48,7 @@ class InventoryItem {
   final bool trackStock;
   final double stockQty;
   final double? lowStockThreshold;
-  final int costPrice;
+  final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
   final bool isAvailable;
   final String status;
 
@@ -87,7 +87,7 @@ class InventoryItem {
         trackStock: j['track_stock'] == true,
         stockQty: _num(j['stock_qty']),
         lowStockThreshold: j['low_stock_threshold'] == null ? null : _num(j['low_stock_threshold']),
-        costPrice: _int(j['cost_price']),
+        costPrice: _num(j['cost_price']),
         isAvailable: j['is_available'] != false,
         status: _str(j['status']).isEmpty ? 'untracked' : _str(j['status']),
       );
@@ -203,7 +203,7 @@ class RecipeLine {
   final String ingredientName;
   final String ingredientUnit;
   final double stockQty;
-  final int costPrice;
+  final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
 
   const RecipeLine({
     required this.ingredientId,
@@ -224,7 +224,7 @@ class RecipeLine {
         ingredientName: _str(j['ingredient_name']),
         ingredientUnit: _str(j['ingredient_unit']),
         stockQty: _num(j['stock_qty']),
-        costPrice: _int(j['cost_price']),
+        costPrice: _num(j['cost_price']),
       );
 
   Map<String, dynamic> toJson() => {

@@ -33,7 +33,7 @@ class _LineDraft {
   final String name;
   final String ingredientUnit;
   final double stockQty;
-  final int costPrice;
+  final double costPrice;
   final TextEditingController qty;
   String unit;
   _LineDraft({

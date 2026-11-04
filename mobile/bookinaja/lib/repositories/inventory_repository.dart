@@ -36,7 +36,7 @@ class InventoryRepository {
     required String itemId,
     required double delta,
     required String reason, // restock|waste|manual
-    int unitCost = 0,
+    double unitCost = 0,
     String note = '',
   }) async {
     final res = await _api.post('/admin/inventory/movements', body: {
@@ -165,7 +165,7 @@ class InventoryRepository {
     required String name,
     String unit = 'g',
     double initialQty = 0,
-    int costPrice = 0,
+    double costPrice = 0,
     double? lowStockThreshold,
   }) async {
     final res = await _api.post('/admin/inventory/ingredients', body: {
