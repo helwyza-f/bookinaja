@@ -40,6 +40,8 @@ Future<bool?> promptCashPin(
   String subtitle = 'Masukkan PIN laci kas untuk melanjutkan.',
 }) {
   final ctrl = context.read<CashController>();
+  // Sambungkan printer selagi kasir mengetik PIN (paralel, bukan sesudahnya).
+  ctrl.warmUpDrawer();
   return _showPin<bool>(
     context,
     _PinView(
@@ -141,7 +143,7 @@ class _PinViewState extends State<_PinView> with SingleTickerProviderStateMixin 
   Future<void> _submit() async {
     // Jeda singkat: titik ke-terakhir sempat terlihat terisi sebelum transisi.
     setState(() => _busy = true);
-    await Future.delayed(const Duration(milliseconds: 140));
+    await Future.delayed(const Duration(milliseconds: 60));
     if (!mounted) return;
 
     if (!widget.setMode) {

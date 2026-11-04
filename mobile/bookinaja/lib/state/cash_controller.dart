@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart' show ApiException;
@@ -43,6 +44,10 @@ class CashController extends ChangeNotifier {
   /// Verifikasi PIN di server. Return null bila benar, atau pesan error
   /// ('PIN salah' / terkunci / gagal jaringan).
   Future<String?> verifyPin(String pin) async {
+    // PIN yang sudah pernah lolos verifikasi server di sesi ini → cocokkan
+    // lokal (instan, tanpa round-trip). Berbeda → tetap tanya server (PIN
+    // mungkin diganti dari perangkat lain).
+    if (_knownPin.isNotEmpty && pin == _knownPin) return null;
     try {
       await _repo.verifyDrawerPin(pin);
       _knownPin = pin;
@@ -178,12 +183,27 @@ class CashController extends ChangeNotifier {
   Future<bool> openDrawerManual({String reason = 'manual'}) async {
     if (!settings.drawerEnabled) return false;
     final ok = await _printer.openDrawer(pin: settings.drawerPin);
-    // Jejak audit best-effort (tak menggagalkan hasil hardware).
-    try {
-      await _repo.logDrawerOpen(reason: reason);
-    } catch (_) {}
-    if (settings.sessionEnabled) await refreshSession();
+    // Jejak audit + refresh sesi di latar (best-effort) — jangan menahan
+    // umpan balik "Laci dibuka" menunggu round-trip server.
+    unawaited(() async {
+      try {
+        await _repo.logDrawerOpen(reason: reason);
+      } catch (_) {}
+      if (settings.sessionEnabled) {
+        try {
+          await refreshSession();
+        } catch (_) {}
+      }
+    }());
     return ok;
+  }
+
+  /// Panaskan koneksi printer (Bluetooth) di latar — dipanggil saat sheet PIN
+  /// dibuka supaya begitu PIN benar, laci langsung terbuka tanpa menunggu
+  /// sambung-ulang.
+  void warmUpDrawer() {
+    if (!settings.drawerEnabled) return;
+    unawaited(_printer.warmUp());
   }
 
   /// Dipanggil setelah pembayaran TUNAI sukses di POS. Best-effort & senyap:

@@ -109,7 +109,15 @@ class ThermalPrinter {
   /// printer tersimpan → coba sambung ulang senyap (cek izin + BT nyala). False
   /// bila belum pernah dipilih atau sambung-ulang gagal. Idempoten & murah saat
   /// sudah tersambung (jalur cepat), aman dipanggil sebelum tiap cetak.
-  Future<bool> ensureConnected() async {
+  // Satu upaya sambung pada satu waktu: warmUp (saat sheet PIN dibuka) dan
+  // openDrawer bisa memanggil bersamaan — yang kedua menumpang hasil pertama.
+  Future<bool>? _connecting;
+
+  Future<bool> ensureConnected() {
+    return _connecting ??= _ensureConnectedOnce().whenComplete(() => _connecting = null);
+  }
+
+  Future<bool> _ensureConnectedOnce() async {
     if (await isConnected) return true;
     final saved = await savedPrinter();
     if (saved == null) return false;
@@ -286,11 +294,27 @@ class ThermalPrinter {
   /// ESC/POS kick command). [pin] = 2 atau 5 (beda merek). Return false bila
   /// printer tak terhubung — pemanggil menangani fallback secara senyap.
   Future<bool> openDrawer({int pin = 2}) async {
+    // Byte kick laci dibuat sekali & di-cache (CapabilityProfile.load mem-parse
+    // aset JSON — lambat bila diulang tiap buka laci).
+    final bytes = _drawerBytes[pin] ??= await _buildDrawerBytes(pin);
     if (!await ensureConnected()) return false;
-    final profile = await CapabilityProfile.load();
-    final gen = Generator(PaperSize.mm58, profile);
-    final which = pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2;
-    final bytes = gen.drawer(pin: which);
     return _serialize(() => _writeWithRetry(bytes));
+  }
+
+  final Map<int, List<int>> _drawerBytes = {};
+  CapabilityProfile? _profile;
+
+  Future<List<int>> _buildDrawerBytes(int pin) async {
+    final profile = _profile ??= await CapabilityProfile.load();
+    final gen = Generator(PaperSize.mm58, profile);
+    return gen.drawer(pin: pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2);
+  }
+
+  /// Sambungkan printer & siapkan byte laci lebih awal (best-effort, senyap).
+  Future<void> warmUp() async {
+    try {
+      _profile ??= await CapabilityProfile.load();
+      await ensureConnected();
+    } catch (_) {}
   }
 }
