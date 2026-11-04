@@ -58,6 +58,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _active = true;
+  bool _hadRecipe = false; // resep sudah ada di server → tombol bisa "Hapus resep"
   int _itemPrice = 0; // harga jual menu (untuk margin)
   final List<_LineDraft> _lines = [];
 
@@ -83,6 +84,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       if (!mounted) return;
       _lines.clear();
       if (rec != null) {
+        _hadRecipe = true;
         _active = rec.isActive;
         if (rec.itemPrice > 0) _itemPrice = rec.itemPrice;
         for (final ln in rec.lines) {
@@ -148,7 +150,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (_active && _lines.isEmpty) {
+    if (_lines.isEmpty && !_hadRecipe) {
       BkToast.warning(context, 'Tambahkan minimal satu bahan');
       return;
     }
@@ -191,10 +193,120 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     }
   }
 
+  // PARITAS halaman web /admin/inventory/resep: label bagian, empty state
+  // putus-putus, kolom "Tambah bahan", ringkasan 3 angka selalu tampil, kartu
+  // resep aktif, Batal + Simpan. Tablet lebar → dua kolom (bahan | ringkasan).
   @override
   Widget build(BuildContext context) {
     final (portions, hpp) = _estimate();
     final margin = _itemPrice - hpp;
+    final wide = MediaQuery.of(context).size.width >= 900;
+    final deleteMode = _lines.isEmpty && _hadRecipe;
+
+    final ingredients = <Widget>[
+      _sectionLabel('Bahan per 1 porsi ${widget.itemName}'),
+      if (_lines.isEmpty)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: BK.line, width: 1.2),
+            color: BK.card.withValues(alpha: 0.5),
+          ),
+          child: Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Belum ada bahan. Cari atau buat bahan di bawah, mis. '),
+              TextSpan(text: 'Espresso', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              const TextSpan(text: ', '),
+              TextSpan(text: 'Susu', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              const TextSpan(text: ', '),
+              TextSpan(text: 'Gula aren', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              const TextSpan(text: '.'),
+            ]),
+            textAlign: TextAlign.center,
+            style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
+          ),
+        )
+      else
+        ..._lines.asMap().entries.map((e) => _lineCard(e.key, e.value)),
+      const SizedBox(height: 10),
+      // Kolom cari/tambah (buka picker yang sudah berisi pencarian + buat baru).
+      InkWell(
+        onTap: _addIngredient,
+        borderRadius: BorderRadius.circular(BK.r14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            const Icon(Icons.search_rounded, size: 20, color: BK.ink3),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Tambah bahan — cari atau buat baru',
+                  style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+            ),
+            const Icon(Icons.add_circle_outline_rounded, size: 20, color: BK.accent),
+          ]),
+        ),
+      ),
+    ];
+
+    final summary = <Widget>[
+      _sectionLabel('Ringkasan'),
+      _summaryCard(portions, hpp, margin),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.r14),
+          border: Border.all(color: BK.line),
+        ),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          activeThumbColor: BK.accent,
+          value: _active,
+          onChanged: (v) => setState(() => _active = v),
+          title: Text('Resep aktif', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+          subtitle: Text(
+            _active ? 'Tiap terjual memotong bahan baku.' : 'Nonaktif — menu tak memotong bahan.',
+            style: BKText.captionN.copyWith(color: BK.ink3),
+          ),
+        ),
+      ),
+    ];
+
+    final actions = Row(children: [
+      Expanded(
+        child: OutlinedButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: BK.ink,
+            side: const BorderSide(color: BK.line),
+            minimumSize: const Size.fromHeight(50),
+          ),
+          child: Text('Batal', style: BKText.bodyStrong),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: FilledButton(
+          onPressed: _saving || (_lines.isEmpty && !_hadRecipe) ? null : _save,
+          style: FilledButton.styleFrom(
+            backgroundColor: deleteMode ? BK.crit : BK.accent,
+            minimumSize: const Size.fromHeight(50),
+          ),
+          child: _saving
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text(deleteMode ? 'Hapus resep' : 'Simpan resep',
+                  style: BKText.bodyStrong.copyWith(color: Colors.white)),
+        ),
+      ),
+    ]);
+
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -204,70 +316,61 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           elevation: 0,
-          title: Text('Resep — ${widget.itemName}', style: BKText.title, overflow: TextOverflow.ellipsis),
+          titleSpacing: 0,
+          title: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+              child: const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Resep — ${widget.itemName}',
+                    style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Tiap porsi terjual memotong bahan di bawah.',
+                    style: BKText.micro.copyWith(color: BK.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ]),
         ),
         body: _loading
             ? const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: BKInlineListSkeleton(rows: 4))
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                children: [
-                  Text(
-                    'Menu ber-resep memotong stok bahan baku (bukan stok menu) tiap terjual. '
-                    'Ketersediaan dihitung otomatis dari bahan.',
-                    style: BKText.captionN.copyWith(color: BK.ink3),
-                  ),
-                  const SizedBox(height: 14),
-                  ..._lines.asMap().entries.map((e) => _lineCard(e.key, e.value)),
-                  const SizedBox(height: 6),
-                  OutlinedButton.icon(
-                    onPressed: _addIngredient,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Tambah bahan'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: BK.accent,
-                      side: const BorderSide(color: BK.accent),
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                  ),
-                  if (_lines.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _summaryCard(portions, hpp, margin),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: BK.accent,
-                      value: _active,
-                      onChanged: (v) => setState(() => _active = v),
-                      title: Text('Resep aktif', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                        _active
-                            ? 'Penjualan memotong bahan baku'
-                            : 'Nonaktif — menu kembali pakai stok item sendiri',
-                        style: BKText.captionN.copyWith(color: BK.ink3),
+            : wide
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: ingredients)),
+                      const SizedBox(width: 20),
+                      SizedBox(
+                        width: 320,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          ...summary,
+                          const SizedBox(height: 12),
+                          actions,
+                        ]),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-        bottomNavigationBar: _loading
-            ? null
-            : SafeArea(
-                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BK.accent,
-                    minimumSize: const Size.fromHeight(50),
+                    ]),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [...ingredients, const SizedBox(height: 18), ...summary],
                   ),
-                  child: _saving
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(_lines.isEmpty ? 'Hapus resep' : 'Simpan resep',
-                          style: BKText.bodyStrong.copyWith(color: Colors.white)),
-                ),
-              ),
+        bottomNavigationBar: _loading || wide
+            ? null
+            : SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: actions),
       ),
     );
   }
+
+  Widget _sectionLabel(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+        child: Text(t.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1)),
+      );
 
   // ingredientId bahan yang paling membatasi porsi (untuk penanda "pembatas").
   String? _bottleneckId() {
@@ -384,35 +487,38 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Widget _summaryCard(double portions, int hpp, int margin) {
+    final has = _lines.isNotEmpty && hpp > 0;
+    Widget stat(String label, String value, {Color? color}) => Expanded(
+          child: Column(children: [
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: color ?? BK.ink)),
+            const SizedBox(height: 2),
+            Text(label, style: BKText.micro.copyWith(color: BK.ink3)),
+          ]),
+        );
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
       decoration: BoxDecoration(
-        color: BK.accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(BK.rSm),
-        border: Border.all(color: BK.accent.withValues(alpha: 0.3)),
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.r14),
+        border: Border.all(color: BK.line),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _summaryRow('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
-        const SizedBox(height: 6),
-        _summaryRow('HPP / porsi (modal bahan)', hpp > 0 ? 'Rp${_rupiah(hpp)}' : '—'),
-        if (_itemPrice > 0 && hpp > 0) ...[
-          const SizedBox(height: 6),
-          _summaryRow('Margin / porsi', 'Rp${_rupiah(margin)}',
-              color: margin >= 0 ? BK.live : BK.crit),
-          const SizedBox(height: 6),
-          // Paritas web: porsi modal bahan terhadap harga jual.
-          _summaryRow('HPP dari harga jual',
-              '${(hpp * 100 / _itemPrice).round()}% · Rp${_rupiah(_itemPrice)}'),
+      child: Column(children: [
+        Row(children: [
+          stat('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
+          stat('HPP / porsi', has ? 'Rp${_rupiah(hpp)}' : '—'),
+          stat('Margin', has && _itemPrice > 0 ? 'Rp${_rupiah(margin)}' : '—',
+              color: has && _itemPrice > 0 ? (margin >= 0 ? BK.live : BK.crit) : null),
+        ]),
+        if (has && _itemPrice > 0) ...[
+          const SizedBox(height: 10),
+          Text('Harga jual Rp${_rupiah(_itemPrice)} · HPP ${(hpp * 100 / _itemPrice).round()}% dari harga',
+              style: BKText.micro.copyWith(color: BK.ink3)),
         ],
       ]),
     );
-  }
-
-  Widget _summaryRow(String label, String value, {Color? color}) {
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      Text(label, style: BKText.bodyN.copyWith(color: BK.ink2)),
-      Text(value, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: color ?? BK.ink)),
-    ]);
   }
 
   static String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
