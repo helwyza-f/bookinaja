@@ -135,6 +135,7 @@ func TestCheckoutCreatesBillingOrder(t *testing.T) {
 	res, err := svc.Checkout(context.Background(), tenantID, "tenant-alpha", CheckoutReq{
 		Plan:     "pro",
 		Interval: "monthly",
+		Method:   "qris",
 	})
 	if err != nil {
 		t.Fatalf("Checkout() error = %v", err)

@@ -53,7 +53,7 @@ export default function SettingsBillingCheckoutPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.post("/billing/checkout", { plan, interval });
+      const res = await api.post("/billing/checkout", { plan, interval, method: "qris" });
       const d = res.data || {};
       if (d.qr_string) {
         setCharge({

@@ -41,7 +41,7 @@ class BillingRepository {
   }) async {
     final res = await _api.post(
       '/billing/checkout',
-      body: {'plan': plan, 'interval': interval.wire},
+      body: {'plan': plan, 'interval': interval.wire, 'method': 'qris'},
     );
     return res is Map
         ? CheckoutResult.fromJson(Map<String, dynamic>.from(res))

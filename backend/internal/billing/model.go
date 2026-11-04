@@ -9,6 +9,9 @@ import (
 type CheckoutReq struct {
 	Plan     string `json:"plan" binding:"required"`     // starter | pro
 	Interval string `json:"interval" binding:"required"` // monthly | annual
+	// Method: "qris" = Core API QRIS (web & app baru). Kosong = Snap hosted
+	// (app mobile lama di Play Store hanya mengerti redirect_url).
+	Method string `json:"method"`
 }
 
 type BookingCheckoutReq struct {

@@ -141,6 +141,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	// Bereskan tagihan langganan pending yang menggantung, lalu pakai ulang
 	// invoice pending yang masih segar & identik — mencegah checkout berulang
 	// (buka-tutup) menumpuk order "menunggu pembayaran" yatim.
+	useQRIS := strings.EqualFold(strings.TrimSpace(req.Method), "qris")
 	const pendingOrderTTL = 30 * time.Minute
 	_ = s.repo.ExpireStalePendingOrders(ctx, s.db, tenantID, pendingOrderTTL)
 	if reuse, rerr := s.repo.FindReusablePendingOrder(ctx, s.db, tenantID, plan, interval, amount, pendingOrderTTL); rerr == nil && reuse != nil {
@@ -154,8 +155,8 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		if len(reuse.MidtransRaw) > 0 {
 			_ = json.Unmarshal(reuse.MidtransRaw, &meta)
 		}
-		// QRIS (Core API) diprioritaskan; Snap dipertahankan utk reuse order lama.
-		if meta.QRString != "" || meta.SnapToken != "" || meta.RedirectURL != "" {
+		// Reuse hanya bila jenis tagihannya sama dgn yang diminta klien.
+		if (useQRIS && meta.QRString != "") || (!useQRIS && meta.QRString == "" && (meta.SnapToken != "" || meta.RedirectURL != "")) {
 			return CheckoutRes{
 				OrderID:         reuse.OrderID,
 				SnapToken:       meta.SnapToken,
@@ -177,28 +178,28 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 
 	orderID := fmt.Sprintf("sub-%s-%d", tenantSlug, time.Now().UnixNano())
 
-	// === LANGGANAN: Core API QRIS (sekali bayar) menggantikan Snap sementara ===
-	// Balik ke Snap: comment blok QRIS, un-comment blok Snap di bawah.
-	qrString, qrURL, expiryTime, err := CreateGatewayQRISCharge(ctx, s.db, s.http, orderID, amount, display)
-	if err != nil {
-		return CheckoutRes{}, err
-	}
-	rawInit := map[string]any{
-		"qr_string":   qrString,
-		"qr_url":      qrURL,
-		"expiry_time": expiryTime,
+	// Klien baru (method=qris) → Core API QRIS (render QR sendiri). Klien
+	// lama → Snap hosted (redirect_url) agar app lama di Play Store tetap jalan.
+	var qrString, qrURL, expiryTime, snapToken, redirectURL string
+	rawInit := map[string]any{}
+	if useQRIS {
+		qrString, qrURL, expiryTime, err = CreateGatewayQRISCharge(ctx, s.db, s.http, orderID, amount, display)
+		if err != nil {
+			return CheckoutRes{}, err
+		}
+		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qrString, qrURL, expiryTime
+	} else {
+		snapToken, redirectURL, err = CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
+		if err != nil {
+			return CheckoutRes{}, err
+		}
+		rawInit["snap_token"], rawInit["redirect_url"] = snapToken, redirectURL
 	}
 	if credit > 0 {
 		rawInit["base_amount"] = baseAmount
 		rawInit["proration_credit"] = credit
 		rawInit["credit_days"] = creditDays
 	}
-	// --- SNAP (lama, dinonaktifkan sementara) ---
-	// snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
-	// if err != nil {
-	// 	return CheckoutRes{}, err
-	// }
-	// rawInit := map[string]any{"snap_token": snapToken, "redirect_url": redirectURL}
 	rawBytes, _ := json.Marshal(rawInit)
 
 	if err := s.repo.CreateOrder(ctx, s.db, BillingOrder{
@@ -216,6 +217,8 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 
 	return CheckoutRes{
 		OrderID:         orderID,
+		SnapToken:       snapToken,
+		RedirectURL:     redirectURL,
 		QRString:        qrString,
 		QRURL:           qrURL,
 		ExpiryTime:      expiryTime,
