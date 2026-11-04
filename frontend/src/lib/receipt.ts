@@ -156,6 +156,11 @@ export type ReceiptBooking = {
   resource_name?: string;
   cashier_name?: string;
   receipt_kind?: "booking" | "pos";
+  // Kasir (POS): nomor order (SO-…), waktu transaksi & uang tunai diterima —
+  // format nota disamakan dgn mobile (posReceiptBody).
+  order_number?: string;
+  created_at?: string;
+  cash_received?: number | null;
   start_time?: string;
   end_time?: string;
   grand_total?: number;
@@ -348,6 +353,8 @@ const buildReceiptBody = (
       ? `${start.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })} ${start.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}-${end.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
       : "-";
 
+  if (isPos) return buildPosReceiptBody(settings, booking, chars, showCashier, showPayment);
+
   const lines: string[] = [];
   lines.push(`${isPos ? "No. Order  " : "No. Booking"} : ${booking.id.slice(0, 8).toUpperCase()}`);
   if (!isPos) lines.push(`Tanggal     : ${bookingTime}`);
@@ -369,6 +376,76 @@ const buildReceiptBody = (
     lines.push(formatReceiptRow("Metode", booking.payment_method || "Tunai", chars));
     lines.push(formatReceiptRow("Status", booking.payment_status || "-", chars));
   }
+  return lines.join("\n");
+};
+
+// Nota kasir — MIRROR mobile `posReceiptBody` (pos_receipt.dart) agar nota WA/
+// cetak dari web & mobile identik: No. Order SO-…, Tanggal, Kasir, RINCIAN,
+// nominal "Rp125.000", Tunai/Kembalian, "Metode : …" / "Status : …".
+const posIDR = (value?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
+
+const posFmtDate = (value?: string) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+const posClip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, Math.max(max - 1, 1))}…`);
+
+const buildPosReceiptBody = (
+  settings: ReceiptSettings | null | undefined,
+  booking: ReceiptBooking,
+  width: number,
+  showCashier: boolean,
+  showPayment: boolean,
+) => {
+  void settings;
+  const amountRow = (label: string, value: number) => {
+    const right = posIDR(value);
+    return `${label}${" ".repeat(Math.max(width - label.length - right.length, 1))}${right}`;
+  };
+  const signedRow = (label: string, value: number) => {
+    const right = `${value < 0 ? "-" : "+"} ${posIDR(Math.abs(value))}`;
+    return `${label}${" ".repeat(Math.max(width - label.length - right.length, 1))}${right}`;
+  };
+
+  const orderNo = (booking.order_number || "").trim() || booking.id.slice(0, 8).toUpperCase();
+  const date = posFmtDate(booking.created_at);
+  const cashier = (booking.cashier_name || "").trim();
+  const items = Array.isArray(booking.orders) ? booking.orders : [];
+  const rule = Number(booking.rule_adjust || 0);
+  const discount = Number(booking.discount_amount || 0);
+  const hasRule = rule !== 0;
+  const hasPromo = discount > 0;
+  const total = Number(booking.grand_total || 0);
+  const cash = booking.cash_received != null && booking.cash_received > 0 ? Number(booking.cash_received) : null;
+
+  const lines: string[] = [`No. Order   : ${orderNo}`];
+  if (date) lines.push(`Tanggal     : ${date}`);
+  if (showCashier && cashier) lines.push(`Kasir       : ${cashier}`);
+  lines.push("", "RINCIAN");
+  for (const it of items) {
+    const qty = Math.max(Number(it.quantity || 1), 1);
+    const sub = Number(it.subtotal || 0);
+    const unit = Number(it.price_at_purchase || (qty > 0 ? Math.round(sub / qty) : sub));
+    lines.push(amountRow(posClip(String(it.item_name || "Item").trim(), width - 12), sub));
+    lines.push(`  ${qty} x ${posIDR(unit)}`);
+  }
+  lines.push("-".repeat(width));
+  if (hasRule || hasPromo) {
+    lines.push(amountRow("Subtotal", Number(booking.items_subtotal || 0)));
+    if (hasRule) lines.push(signedRow(posClip(booking.rule_label || "Aturan harga", width - 14), rule));
+    if (hasPromo) lines.push(signedRow(posClip(booking.discount_label || "Diskon", width - 14), -discount));
+  }
+  lines.push(amountRow("Total", total));
+  if (cash != null) {
+    lines.push(amountRow("Tunai", cash));
+    lines.push(amountRow("Kembalian", Math.max(cash - total, 0)));
+  }
+  if (showPayment && (booking.payment_method || "").trim()) lines.push(`Metode     : ${booking.payment_method}`);
+  if (showPayment) lines.push(`Status     : ${booking.payment_status || "Lunas"}`);
   return lines.join("\n");
 };
 

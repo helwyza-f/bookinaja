@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
@@ -339,12 +340,16 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   };
 
   // Nota untuk cetak/kirim (mirror snapshot kasir). Bon = item kasir → orders.
+  const { user: sessionUser } = useAdminSession();
   const receiptBooking = useMemo<ReceiptBooking | null>(() => {
     if (!order) return null;
     const discount = Number(order.discount_amount || 0);
     return {
       id: order.id,
       receipt_kind: "pos",
+      order_number: order.order_number,
+      created_at: order.created_at || undefined,
+      cashier_name: sessionUser?.name || "",
       customer_name: order.customer_name,
       grand_total: order.grand_total,
       paid_amount: order.paid_amount,
@@ -361,7 +366,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
         price_at_purchase: it.unit_price,
       })),
     };
-  }, [order]);
+  }, [order, sessionUser?.name]);
 
   const printReceipt = async () => {
     if (!receiptBooking) return;
