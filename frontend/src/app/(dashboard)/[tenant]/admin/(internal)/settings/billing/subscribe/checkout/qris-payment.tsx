@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import api from "@/lib/api";
+import { refreshAdminSession } from "@/components/dashboard/use-admin-bootstrap";
 import { formatIDR } from "@/lib/pricing";
 
 export type QrisCharge = {
@@ -134,6 +135,7 @@ export function QrisPayment({
   useEffect(() => {
     if (phase !== "paid") return;
     toast.success("Pembayaran berhasil, langganan aktif.");
+    refreshAdminSession();
     const id = setTimeout(onDone, 2500);
     return () => clearTimeout(id);
   }, [phase, onDone]);
