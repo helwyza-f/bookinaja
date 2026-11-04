@@ -1,16 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
   ChevronRight,
   ListChecks,
-  Package,
   Plus,
   PlusCircle,
-  ScrollText,
   Boxes,
   ClipboardCheck,
   History,
@@ -42,7 +40,6 @@ import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
-import { RecipeEditorDialog } from "@/components/inventory/recipe-editor-dialog";
 import {
   adjustStock,
   cancelOpname,
@@ -96,6 +93,16 @@ function statusBadge(status: string) {
 
 export default function InventoryPage() {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const [tab, setTab] = useState(
+    tabParam === "opname" || tabParam === "recipe" || tabParam === "report" ? tabParam : "stock",
+  );
+  const recipeHref = (id: string, name: string, price = 0) =>
+    `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
+      `/admin/inventory?tab=${tab}`,
+    )}`;
   const { user, planFeatures, planFeatureMatrix } = useAdminSession();
 
   const canAdjust = hasPermission(user, ["inventory.adjust"]);
@@ -117,7 +124,6 @@ export default function InventoryPage() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "alert">("all");
-  const [showTrackPicker, setShowTrackPicker] = useState(false);
   const [opname, setOpname] = useState<OpnameView>({ session: null, lines: [] });
   const [recipeMenus, setRecipeMenus] = useState<RecipeMenu[]>([]);
 
@@ -126,8 +132,6 @@ export default function InventoryPage() {
   const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
   const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [recipeTarget, setRecipeTarget] = useState<{ id: string; name: string; price: number } | null>(null);
-  const [showMenuPicker, setShowMenuPicker] = useState(false);
 
   const enabled = settings?.inventory_enabled === true;
 
@@ -268,7 +272,7 @@ export default function InventoryPage() {
         }
       />
 
-      <Tabs defaultValue="stock" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList>
           <TabsTrigger value="stock">Stok</TabsTrigger>
           <TabsTrigger value="opname">
@@ -300,7 +304,7 @@ export default function InventoryPage() {
                   </p>
                 </div>
                 {untracked.length > 0 && canAdjust && (
-                  <Button onClick={() => setShowTrackPicker(true)}>
+                  <Button onClick={() => router.push("/admin/inventory/lacak")}>
                     <ListChecks className="mr-2 h-4 w-4" /> Pilih item untuk dilacak ({untracked.length})
                   </Button>
                 )}
@@ -403,11 +407,7 @@ export default function InventoryPage() {
                         <div
                           key={m.item_id}
                           role={canAdjust ? "button" : undefined}
-                          onClick={
-                            canAdjust
-                              ? () => setRecipeTarget({ id: m.item_id, name: m.name, price: m.item_price })
-                              : undefined
-                          }
+                          onClick={canAdjust ? () => router.push(recipeHref(m.item_id, m.name, m.item_price)) : undefined}
                           className={cn("flex items-center gap-3 px-4 py-3", canAdjust && "cursor-pointer transition hover:bg-accent/40")}
                         >
                           <div className="min-w-0 flex-1">
@@ -437,7 +437,7 @@ export default function InventoryPage() {
               )}
 
               {untracked.length > 0 && canAdjust && filter !== "alert" && (
-                <Button variant="outline" className="w-full" onClick={() => setShowTrackPicker(true)}>
+                <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak")}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Lacak item lain ({untracked.length} belum dilacak)
                 </Button>
               )}
@@ -463,7 +463,7 @@ export default function InventoryPage() {
                 Menu yang stoknya dihitung dari bahan baku (resep/BOM).
               </p>
               {canAdjust && (
-                <Button size="sm" variant="outline" onClick={() => setShowMenuPicker(true)}>
+                <Button size="sm" variant="outline" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Kelola resep
                 </Button>
               )}
@@ -479,12 +479,7 @@ export default function InventoryPage() {
                 <Card
                   key={m.item_id}
                   className={cn(canAdjust && "cursor-pointer transition hover:bg-accent/40")}
-                  onClick={
-                    canAdjust
-                      ? () =>
-                          setRecipeTarget({ id: m.item_id, name: m.name, price: m.item_price })
-                      : undefined
-                  }
+                  onClick={canAdjust ? () => router.push(recipeHref(m.item_id, m.name, m.item_price)) : undefined}
                 >
                   <CardContent className="flex items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
@@ -566,92 +561,7 @@ export default function InventoryPage() {
           }}
         />
       )}
-      {showTrackPicker && (
-        <TrackPickerDialog
-          items={untracked}
-          onClose={() => setShowTrackPicker(false)}
-          onTracked={(updated) => setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))}
-          onRecipe={(it) => {
-            setShowTrackPicker(false);
-            setRecipeTarget({ id: it.id, name: it.name, price: 0 });
-          }}
-        />
-      )}
-      {showMenuPicker && (
-        <MenuPickerDialog
-          items={items}
-          onClose={() => setShowMenuPicker(false)}
-          onPick={(it) => {
-            setShowMenuPicker(false);
-            setRecipeTarget({ id: it.id, name: it.name, price: 0 });
-          }}
-        />
-      )}
-      {recipeTarget && (
-        <RecipeEditorDialog
-          itemId={recipeTarget.id}
-          itemName={recipeTarget.name}
-          itemPrice={recipeTarget.price}
-          onClose={() => setRecipeTarget(null)}
-          onSaved={() => {
-            setRecipeTarget(null);
-            void loadCore();
-          }}
-        />
-      )}
     </div>
-  );
-}
-
-// Pilih menu (item non-bahan) untuk dibuatkan/diubah resepnya.
-function MenuPickerDialog({
-  items,
-  onClose,
-  onPick,
-}: {
-  items: InventoryItem[];
-  onClose: () => void;
-  onPick: (it: InventoryItem) => void;
-}) {
-  const [q, setQ] = useState("");
-  const menus = useMemo(
-    () =>
-      items
-        .filter((it) => it.kind !== "ingredient")
-        .filter((it) => it.name.toLowerCase().includes(q.trim().toLowerCase())),
-    [items, q],
-  );
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Pilih menu untuk resep</DialogTitle>
-          <DialogDescription>Menu yang dipilih akan memakai bahan baku (BOM).</DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Cari menu…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <div className="mt-2 max-h-[55vh] space-y-1.5 overflow-y-auto">
-          {menus.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada menu.</p>
-          ) : (
-            menus.map((it) => (
-              <button
-                key={it.id}
-                onClick={() => onPick(it)}
-                className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left hover:bg-accent"
-              >
-                <span className="truncate text-sm font-medium">{it.name}</span>
-                {it.category && (
-                  <span className="shrink-0 text-xs text-muted-foreground">{it.category}</span>
-                )}
-              </button>
-            ))
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -1082,149 +992,6 @@ function TrackingDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ---------------- Picker "Lacak item lain" (mirror mobile _TrackPickerSheet) ----------------
-
-function TrackPickerDialog({
-  items,
-  onClose,
-  onTracked,
-  onRecipe,
-}: {
-  items: InventoryItem[];
-  onClose: () => void;
-  onTracked: (item: InventoryItem) => void;
-  onRecipe: (item: InventoryItem) => void;
-}) {
-  const [list, setList] = useState(items);
-  const [q, setQ] = useState("");
-  const [typeFor, setTypeFor] = useState<InventoryItem | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return t ? list.filter((it) => it.name.toLowerCase().includes(t) || it.category.toLowerCase().includes(t)) : list;
-  }, [list, q]);
-
-  async function trackUnit(it: InventoryItem) {
-    setTypeFor(null);
-    setBusy(it.id);
-    try {
-      const updated = await setTracking(it.id, { track_stock: true, unit: it.unit || "pcs" });
-      onTracked(updated);
-      setList((prev) => prev.filter((p) => p.id !== it.id));
-      toast.success(`${it.name} kini dilacak`, { description: "Isi stok awal lewat tombol + Stok." });
-    } catch {
-      toast.error("Gagal melacak item");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
-        {typeFor ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Tipe stok — {typeFor.name}</DialogTitle>
-              <DialogDescription>
-                Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-              <TypeTile
-                icon={<Package className="h-5 w-5" />}
-                title="Stok satuan"
-                subtitle="Beli jadi, jual jadi (botol, snack, kue titipan)"
-                onClick={() => trackUnit(typeFor)}
-              />
-              <TypeTile
-                icon={<ScrollText className="h-5 w-5" />}
-                title="Berbasis resep"
-                subtitle="Menu olahan (kopi, dll) — potong bahan baku tiap terjual"
-                onClick={() => onRecipe(typeFor)}
-              />
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setTypeFor(null)}>
-                Kembali
-              </Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>Lacak item</DialogTitle>
-              <DialogDescription>Pilih item, lalu tentukan tipe: stok satuan atau berbasis resep.</DialogDescription>
-            </DialogHeader>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-9" placeholder="Cari menu…" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-            <div className="-mx-1 min-h-0 flex-1 divide-y overflow-y-auto px-1">
-              {list.length === 0 ? (
-                <p className="py-10 text-center text-sm font-medium">Semua item sudah dilacak 🎉</p>
-              ) : shown.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted-foreground">Tidak ada yang cocok.</p>
-              ) : (
-                shown.map((it) => (
-                  <div key={it.id} className="flex items-center gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{it.name}</div>
-                      {it.category && <div className="text-xs text-muted-foreground">{it.category}</div>}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="bg-primary/10 text-primary hover:bg-primary/15"
-                      disabled={busy === it.id}
-                      onClick={() => setTypeFor(it)}
-                    >
-                      {busy === it.id ? "…" : "Lacak"}
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" className="w-full sm:w-auto" onClick={onClose}>
-                Selesai
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TypeTile({
-  icon,
-  title,
-  subtitle,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-xl border bg-muted/40 p-3.5 text-left transition hover:bg-accent"
-    >
-      <span className="text-primary">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="block text-xs text-muted-foreground">{subtitle}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-    </button>
   );
 }
 
