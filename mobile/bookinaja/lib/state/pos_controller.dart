@@ -27,6 +27,12 @@ class PosResult {
   final String ruleNames; // nama aturan terpakai (untuk label baris)
   final int promoDiscount; // potongan promo (positif = nilai diskon)
   final String discountLabel; // label baris potongan di nota (mis. "Promo DISKON 10%")
+  // Status di nota: 'Lunas' (default, jalur bayar) atau mis. 'Belum dibayar' /
+  // 'Belum lunas' untuk tagihan bon terbuka. [paidAmount]/[balanceDue] > 0
+  // memunculkan baris Dibayar/Sisa.
+  final String statusLabel;
+  final int paidAmount;
+  final int balanceDue;
   const PosResult({
     required this.orderNumber,
     required this.total,
@@ -39,7 +45,13 @@ class PosResult {
     this.ruleNames = '',
     this.promoDiscount = 0,
     this.discountLabel = '',
+    this.statusLabel = 'Lunas',
+    this.paidAmount = 0,
+    this.balanceDue = 0,
   });
+
+  /// Nota belum lunas (tagihan bon terbuka / sebagian dibayar).
+  bool get isUnpaidBill => statusLabel != 'Lunas';
 
   /// Bangun hasil/nota dari order kasir yang sudah termuat — SATU jalur agar
   /// nota selalu memuat aturan harga & potongan (promo/poin) dan jumlah baris
@@ -64,7 +76,19 @@ class PosResult {
       ruleNames: order.ruleNames,
       promoDiscount: order.discountAmount,
       discountLabel: label,
+      statusLabel: _statusLabelFor(order),
+      paidAmount: order.paidAmount,
+      balanceDue: order.balanceDue,
     );
+  }
+
+  static String _statusLabelFor(PosOrder o) {
+    final s = o.status.toLowerCase();
+    if (s == 'cancelled' || s == 'canceled' || s == 'void') return 'Dibatalkan';
+    if (o.balanceDue <= 0 && (o.paidAmount > 0 || s == 'completed' || s == 'paid')) return 'Lunas';
+    if (o.paidAmount > 0) return 'Belum lunas';
+    if (s == 'open' || s == 'pending_payment') return 'Belum dibayar';
+    return 'Lunas';
   }
 
   /// Jumlah subtotal baris (harga dasar, sebelum aturan & promo).

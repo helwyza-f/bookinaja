@@ -55,8 +55,12 @@ List<String> posReceiptBody(ReceiptSettings s, PosResult r, {String cashierName 
     amountRow('Total', r.total),
     if (r.cashReceived != null) amountRow('Tunai', r.cashReceived!),
     if (r.cashReceived != null) amountRow('Kembalian', r.change),
-    if (s.showPayment && r.paymentMethod.isNotEmpty) 'Metode     : ${r.paymentMethod}',
-    if (s.showPayment) 'Status     : Lunas',
+    // Tagihan belum lunas: tampilkan yang sudah dibayar & sisa tagihan.
+    if (r.isUnpaidBill && r.paidAmount > 0) amountRow('Dibayar', r.paidAmount),
+    if (r.isUnpaidBill && r.balanceDue > 0) amountRow('Sisa', r.balanceDue),
+    if (s.showPayment && r.paymentMethod.isNotEmpty && !(r.isUnpaidBill && r.paidAmount == 0))
+      'Metode     : ${r.paymentMethod}',
+    if (s.showPayment || r.isUnpaidBill) 'Status     : ${r.statusLabel}',
   ];
 }
 
