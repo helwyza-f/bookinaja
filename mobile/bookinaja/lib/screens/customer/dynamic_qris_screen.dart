@@ -1,0 +1,335 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../models/customer_payment.dart';
+import '../../theme.dart';
+import '../../ui/toast.dart';
+
+/// QRIS dinamis "Bookinaja Pay" (Midtrans Core API, akun platform) untuk
+/// pembayaran customer→tenant — PARITAS web `DynamicQrisView`. QR bernominal
+/// pas, lunas OTOMATIS via webhook (tanpa unggah bukti). Layar ini polling
+/// [statusProbe] tiap 4 dtk; begitu nilainya berubah dari awal → lunas → pop(true).
+class DynamicQrisScreen extends StatefulWidget {
+  const DynamicQrisScreen({
+    super.key,
+    required this.initial,
+    required this.amount,
+    required this.title,
+    required this.statusProbe,
+    required this.regenerate,
+  });
+
+  final GatewayCheckout initial;
+  final int amount;
+  final String title;
+
+  /// Sidik status pembayaran (mis. "payment_status|balance_due"). Berubah = lunas.
+  final Future<String> Function() statusProbe;
+
+  /// Buat QR baru saat kedaluwarsa.
+  final Future<GatewayCheckout> Function() regenerate;
+
+  @override
+  State<DynamicQrisScreen> createState() => _DynamicQrisScreenState();
+}
+
+class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
+  late GatewayCheckout _charge = widget.initial;
+  final _qrKey = GlobalKey();
+  Timer? _tick;
+  Timer? _poll;
+  DateTime? _expiresAt;
+  Duration _remaining = Duration.zero;
+  String? _baseline;
+  bool _paid = false;
+  bool _regenerating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyExpiry();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _updateRemaining());
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _check());
+    _check();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  void _applyExpiry() {
+    _expiresAt = DateTime.tryParse(_charge.expiryTime)?.toLocal();
+    _updateRemaining();
+  }
+
+  void _updateRemaining() {
+    if (!mounted || _expiresAt == null) return;
+    final r = _expiresAt!.difference(DateTime.now());
+    setState(() => _remaining = r.isNegative ? Duration.zero : r);
+  }
+
+  bool get _expired => _expiresAt != null && _remaining == Duration.zero;
+
+  Future<void> _check() async {
+    if (_paid || _expired) return;
+    try {
+      final s = await widget.statusProbe();
+      if (!mounted || _paid) return;
+      if (_baseline == null) {
+        _baseline = s;
+        return;
+      }
+      if (s != _baseline) {
+        setState(() => _paid = true);
+        _poll?.cancel();
+        HapticFeedback.mediumImpact();
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        if (mounted) Navigator.of(context).pop(true);
+      }
+    } catch (_) {
+      // jaringan putus sesaat — coba lagi di tick berikutnya
+    }
+  }
+
+  Future<void> _regen() async {
+    setState(() => _regenerating = true);
+    try {
+      final c = await widget.regenerate();
+      if (!mounted) return;
+      if (!c.isQris) throw Exception('QR tidak tersedia');
+      setState(() {
+        _charge = c;
+        _baseline = null;
+        _applyExpiry();
+      });
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal membuat QR baru', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _regenerating = false);
+    }
+  }
+
+  Future<void> _save() async {
+    try {
+      final boundary = _qrKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) return;
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/qris-${_charge.orderId.isEmpty ? 'pembayaran' : _charge.orderId}.png');
+      await file.writeAsBytes(bytes.buffer.asUint8List());
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'QRIS pembayaran'));
+    } catch (_) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan QR');
+    }
+  }
+
+  String _fmt(Duration d) =>
+      '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: BK.bg,
+      appBar: AppBar(
+        backgroundColor: BK.bg,
+        elevation: 0,
+        title: Text(widget.title, style: BKText.title),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(BK.s4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _paid ? _paidBody() : _qrBody(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paidBody() => Column(
+        children: [
+          const SizedBox(height: 40),
+          const Icon(Icons.check_circle_rounded, size: 64, color: BK.live),
+          const SizedBox(height: BK.s3),
+          Text('Pembayaran diterima', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text('Rp${rupiah(widget.amount)} · tercatat otomatis',
+              style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+        ],
+      );
+
+  Widget _qrBody() {
+    final low = _expiresAt != null && _remaining < const Duration(minutes: 5);
+    return Column(
+      children: [
+        RepaintBoundary(
+          key: _qrKey,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(BK.radius),
+              border: Border.all(color: BK.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: BK.s3),
+                  child: Image.asset('assets/payment/qris_standard_logo.webp', height: 26),
+                ),
+                const Divider(height: 1, color: BK.line),
+                const SizedBox(height: BK.s3),
+                Text('Rp${rupiah(widget.amount)}',
+                    style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(BK.s3),
+                      child: QrImageView(
+                        data: _charge.qrString,
+                        version: QrVersions.auto,
+                        size: 232,
+                        backgroundColor: Colors.white,
+                      ),
+                    ),
+                    if (_expired)
+                      Container(
+                        width: 240,
+                        height: 240,
+                        color: Colors.white.withValues(alpha: 0.92),
+                        alignment: Alignment.center,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text('QR kedaluwarsa', style: BKText.bodyStrong),
+                          const SizedBox(height: BK.s2),
+                          FilledButton.icon(
+                            onPressed: _regenerating ? null : _regen,
+                            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                            icon: _regenerating
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Buat QR baru'),
+                          ),
+                        ]),
+                      ),
+                  ],
+                ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: BK.s2),
+                  color: BK.card2,
+                  child: Text('Satu QR untuk semua aplikasi pembayaran',
+                      textAlign: TextAlign.center, style: BKText.small.copyWith(color: BK.ink3)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expiresAt != null && !_expired) ...[
+          const SizedBox(height: BK.s3),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.schedule_rounded, size: 16, color: low ? BK.pend : BK.ink2),
+            const SizedBox(width: 6),
+            Text('Bayar dalam ${_fmt(_remaining)}',
+                style: BKText.bodyStrong.copyWith(
+                  color: low ? BK.pend : BK.ink,
+                  fontFeatures: const [ui.FontFeature.tabularFigures()],
+                )),
+          ]),
+        ],
+        const SizedBox(height: BK.s2),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 8),
+          Text('Menunggu pembayaran…', style: BKText.bodyMdN.copyWith(color: BK.accent)),
+        ]),
+        const SizedBox(height: BK.s4),
+        _steps(),
+        const SizedBox(height: BK.s4),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Simpan QR'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.ink,
+                side: const BorderSide(color: BK.line),
+                minimumSize: const Size.fromHeight(46),
+              ),
+            ),
+          ),
+          const SizedBox(width: BK.s2),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.ink3,
+                side: const BorderSide(color: BK.line),
+                minimumSize: const Size.fromHeight(46),
+              ),
+              child: const Text('Ganti metode'),
+            ),
+          ),
+        ]),
+        if (_charge.qrUrl.contains('sandbox')) ...[
+          const SizedBox(height: BK.s2),
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: _charge.qrUrl));
+              BkToast.success(context, 'URL QR (sandbox) disalin');
+            },
+            child: const Text('Salin URL QR (sandbox)'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _steps() {
+    const steps = [
+      'Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.',
+      'Scan QR di atas — nominal sudah terisi otomatis.',
+      'Selesaikan pembayaran. Status berubah lunas sendiri.',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
+                child: Text('${i + 1}', style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(steps[i], style: BKText.bodyMdN.copyWith(color: BK.ink2))),
+            ]),
+          ),
+      ],
+    );
+  }
+}

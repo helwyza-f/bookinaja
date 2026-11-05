@@ -1,3 +1,4 @@
+import '../models/customer_payment.dart';
 import '../api/api_client.dart';
 import '../models/booking_detail.dart';
 import '../models/catalog.dart';
@@ -104,10 +105,12 @@ class CustomerBookingRepository {
 
   /// POST /user/me/orders/:id/payment-checkout → mulai pembayaran gateway
   /// (Snap/Midtrans). Return URL redirect untuk dibuka di WebView.
-  Future<String> orderPaymentCheckout(String id) async {
-    final res = await _api.post('/user/me/orders/$id/payment-checkout', body: const {});
-    final m = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
-    return '${m['redirect_url'] ?? ''}';
+  Future<GatewayCheckout> orderPaymentCheckout(String id, {String method = ''}) async {
+    final res = await _api.post(
+      '/user/me/orders/$id/payment-checkout',
+      body: {if (method.isNotEmpty) 'method': method},
+    );
+    return GatewayCheckout.fromJson(res);
   }
 
   /// POST /user/me/orders/:id/cancel-payment → tarik pengajuan pembayaran manual

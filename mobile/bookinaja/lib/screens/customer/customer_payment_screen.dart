@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../theme.dart';
+import 'dynamic_qris_screen.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/image_source_sheet.dart';
@@ -161,13 +162,48 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     final myBookings = context.read<MyBookingsController>();
     try {
       if (m.isGateway) {
-        final url = await repo.checkoutGateway(
+        final charge = await repo.checkoutGateway(
           widget.bookingId,
           scope: info.scope,
           method: m.code,
         );
         if (!mounted) return;
         setState(() => _submitting = false);
+        if (charge.isQris) {
+          // QRIS dinamis Bookinaja Pay: tampil QR, lunas otomatis via webhook.
+          final paid = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => DynamicQrisScreen(
+                initial: charge,
+                amount: charge.amount > 0 ? charge.amount : info.amountDue,
+                title: info.scope == 'deposit' ? 'Bayar DP' : 'Bayar booking',
+                statusProbe: () async {
+                  final i = await repo.info(widget.bookingId);
+                  return '${i.paymentStatus}|${i.status}';
+                },
+                regenerate: () => repo.checkoutGateway(
+                  widget.bookingId,
+                  scope: info.scope,
+                  method: m.code,
+                ),
+              ),
+            ),
+          );
+          if (!mounted) return;
+          unawaited(myBookings.loadAll());
+          if (paid == true) {
+            BkToast.success(context, 'Pembayaran diterima');
+            final nav = Navigator.of(context);
+            final bookingId = widget.bookingId;
+            CustomerShellTab.go(CustomerShellTab.bookings);
+            nav.popUntil((r) => r.isFirst);
+            nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId)));
+            return;
+          }
+          setState(() => _future = repo.info(widget.bookingId));
+          return;
+        }
+        final url = charge.redirectUrl;
         if (url.isEmpty) {
           BkToast.info(
             context,
