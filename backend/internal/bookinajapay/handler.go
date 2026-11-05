@@ -73,6 +73,29 @@ func (h *Handler) SaveAccount(c *gin.Context) {
 	c.JSON(http.StatusOK, view)
 }
 
+// SetChannels PUT /admin/bookinaja-pay/channels {online_enabled, kasir_enabled}
+func (h *Handler) SetChannels(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	var req struct {
+		Online *bool `json:"online_enabled"`
+		Kasir  *bool `json:"kasir_enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Online == nil || req.Kasir == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "data tidak valid"})
+		return
+	}
+	label, _ := h.actorOf(c)
+	if err := h.svc.SetChannels(c.Request.Context(), tenantID, label, *req.Online, *req.Kasir); err != nil {
+		fail(c, err, "gagal menyimpan setelan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 // Ledger GET /admin/bookinaja-pay/ledger?limit=&offset=
 func (h *Handler) Ledger(c *gin.Context) {
 	tenantID, ok := tenantIDFrom(c)

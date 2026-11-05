@@ -76,6 +76,8 @@ export async function cancelBPayWithdrawal(id: string): Promise<void> {
 export type BPayOverview = {
   program_enabled: boolean;
   active: boolean;
+  online_enabled: boolean;
+  kasir_enabled: boolean;
   mdr_bps: number;
   fee_bps: number;
   settle_days: number;
@@ -163,3 +165,7 @@ export const BANKS = [
 ];
 
 export const pct = (bps: number) => `${(bps / 100).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
+
+export async function setBPayChannels(online_enabled: boolean, kasir_enabled: boolean): Promise<void> {
+  await api.put("/admin/bookinaja-pay/channels", { online_enabled, kasir_enabled });
+}

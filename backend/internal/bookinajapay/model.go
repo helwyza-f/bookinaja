@@ -107,7 +107,9 @@ type LedgerItem struct {
 // Overview = respons GET /admin/bookinaja-pay.
 type Overview struct {
 	ProgramEnabled bool        `json:"program_enabled"` // tenant ada di program (flag)
-	Active         bool        `json:"active"`          // QRIS tampil ke pelanggan
+	Active         bool        `json:"active"`          // terverifikasi & masuk program
+	OnlineEnabled  bool        `json:"online_enabled"`  // toggle: tampil di bayar online pelanggan
+	KasirEnabled   bool        `json:"kasir_enabled"`   // toggle: tampil di kasir
 	MDRBps         int64       `json:"mdr_bps"`
 	FeeBps         int64       `json:"fee_bps"`
 	SettleDays     int         `json:"settle_days"`

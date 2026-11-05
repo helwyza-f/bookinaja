@@ -70,7 +70,13 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 		return Overview{}, err
 	}
 	view := toView(row)
+	online, kasir := true, true
+	if row != nil {
+		_ = s.db.QueryRowxContext(ctx, `SELECT online_enabled, kasir_enabled FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID).Scan(&online, &kasir)
+	}
 	return Overview{
+		OnlineEnabled:  online,
+		KasirEnabled:   kasir,
 		ProgramEnabled: cfg.EnabledFor(tenantID),
 		Active:         cfg.EnabledFor(tenantID) && view.Status == StatusVerified,
 		MDRBps:         cfg.MDRBps,
@@ -82,6 +88,19 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 		Account:        view,
 		Balance:        bal,
 	}, nil
+}
+
+// SetChannels = toggle tenant: tampilkan QRIS otomatis di online / kasir.
+func (s *Service) SetChannels(ctx context.Context, tenantID uuid.UUID, actor string, online, kasir bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET online_enabled = $2, kasir_enabled = $3, updated_at = NOW() WHERE tenant_id = $1`, tenantID, online, kasir)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return invalid("daftar Bookinaja Pay dulu")
+	}
+	_ = audit(ctx, s.db, tenantID, actor, "account.channels", map[string]any{"online": online, "kasir": kasir})
+	return nil
 }
 
 func max64(a, b int64) int64 {

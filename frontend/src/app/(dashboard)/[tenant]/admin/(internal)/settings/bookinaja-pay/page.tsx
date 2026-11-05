@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,6 +44,7 @@ import {
   listBPayLedger,
   pct,
   saveBPayAccount,
+  setBPayChannels,
   type BPayLedgerItem,
   type BPayOverview,
   type BPaySaveInput,
@@ -114,6 +116,7 @@ export default function BookinajaPayPage() {
       </div>
 
       <StatusCard ov={ov} totalFee={totalFee} />
+      {ov.active ? <ChannelToggles ov={ov} onChange={setOv} /> : null}
 
       {(st === "verified" || ov.balance.tx_count > 0) && !editing ? (
         <>
@@ -136,6 +139,43 @@ export default function BookinajaPayPage() {
         <AccountSummary ov={ov} onEdit={() => setEditing(true)} />
       )}
     </div>
+  );
+}
+
+// Toggle tenant: di mana QRIS otomatis ditampilkan (default dua-duanya nyala).
+function ChannelToggles({ ov, onChange }: { ov: BPayOverview; onChange: (o: BPayOverview) => void }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (online: boolean, kasir: boolean) => {
+    const prev = ov;
+    onChange({ ...ov, online_enabled: online, kasir_enabled: kasir });
+    setBusy(true);
+    try {
+      await setBPayChannels(online, kasir);
+      toast.success("Setelan QRIS disimpan");
+    } catch {
+      onChange(prev);
+      toast.error("Gagal menyimpan setelan");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rows: [string, string, boolean, (v: boolean) => void][] = [
+    ["Pembayaran online pelanggan", "Opsi QRIS saat pelanggan bayar booking/pesanan dari HP.", ov.online_enabled, (v) => save(v, ov.kasir_enabled)],
+    ["Kasir", "Opsi QRIS otomatis di sheet pembayaran kasir — QR tampil di layar.", ov.kasir_enabled, (v) => save(ov.online_enabled, v)],
+  ];
+  return (
+    <Card className="divide-y p-0">
+      <div className="px-4 py-3 text-sm font-semibold">Tampilkan QRIS otomatis di</div>
+      {rows.map(([title, sub, on, set]) => (
+        <label key={title} className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="block text-xs text-muted-foreground">{sub}</span>
+          </span>
+          <Switch checked={on} disabled={busy} onCheckedChange={set} />
+        </label>
+      ))}
+    </Card>
   );
 }
 
@@ -169,7 +209,9 @@ function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
   } else if (st === "verified") {
     headline = ov.active ? "QRIS otomatis aktif" : "Terverifikasi — menunggu aktivasi";
     body = ov.active
-      ? "Pelanggan kini melihat opsi QRIS saat bayar booking/pesanan online. Pembayaran tercatat otomatis."
+      ? !ov.online_enabled && !ov.kasir_enabled
+        ? "QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan."
+        : `QRIS tampil di ${[ov.online_enabled && "pembayaran online pelanggan", ov.kasir_enabled && "kasir"].filter(Boolean).join(" & ")}. Pembayaran tercatat otomatis.`
       : "Datamu sudah lolos verifikasi. QRIS akan aktif begitu program dibuka untuk bisnismu.";
   } else if (st === "rejected") {
     headline = "Data perlu diperbaiki";

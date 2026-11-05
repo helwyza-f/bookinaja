@@ -320,6 +320,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					if h := cfg.BookinajaPayHandler; h != nil {
 						delegAdmin.GET("/bookinaja-pay", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Overview)
 						delegAdmin.PUT("/bookinaja-pay/account", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.SaveAccount)
+						delegAdmin.PUT("/bookinaja-pay/channels", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.SetChannels)
 						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
 						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
 						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)

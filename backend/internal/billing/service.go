@@ -472,7 +472,7 @@ func (s *Service) ListTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 		return items, err
 	}
 	// Bookinaja Pay aktif → QRIS otomatis jadi metode online utama customer.
-	if bpay.Ready(ctx, s.db, tenantID) {
+	if bpay.ReadyFor(ctx, s.db, tenantID, bpay.ChannelOnline) {
 		items = append([]PaymentMethodOption{BookinajaQRISMethod()}, items...)
 	}
 	return items, nil

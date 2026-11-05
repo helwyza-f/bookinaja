@@ -77,6 +77,8 @@ class BPayBalance {
 
 class BPayOverview {
   final bool programEnabled, active;
+  /// Toggle tenant: tampilkan QRIS otomatis di bayar online pelanggan / kasir.
+  final bool onlineEnabled, kasirEnabled;
   final int mdrBps, feeBps, settleDays, minWithdraw;
   final List<String> terms;
   final BPayAccount account;
@@ -84,6 +86,8 @@ class BPayOverview {
   const BPayOverview({
     this.programEnabled = false,
     this.active = false,
+    this.onlineEnabled = true,
+    this.kasirEnabled = true,
     this.mdrBps = 70,
     this.feeBps = 30,
     this.settleDays = 1,
@@ -95,6 +99,8 @@ class BPayOverview {
   factory BPayOverview.fromJson(Map<String, dynamic> j) => BPayOverview(
         programEnabled: j['program_enabled'] == true,
         active: j['active'] == true,
+        onlineEnabled: j['online_enabled'] != false,
+        kasirEnabled: j['kasir_enabled'] != false,
         mdrBps: _int(j['mdr_bps']),
         feeBps: _int(j['fee_bps']),
         settleDays: _int(j['settle_days']),

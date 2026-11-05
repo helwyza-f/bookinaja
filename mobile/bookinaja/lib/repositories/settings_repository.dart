@@ -679,6 +679,10 @@ class SettingsRepository {
     return BPayOverview.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
 
+  Future<void> bpaySetChannels({required bool online, required bool kasir}) async {
+    await _api.put('/admin/bookinaja-pay/channels', body: {'online_enabled': online, 'kasir_enabled': kasir});
+  }
+
   Future<void> bpaySaveAccount(Map<String, dynamic> body) async {
     await _api.put('/admin/bookinaja-pay/account', body: body);
   }

@@ -162,3 +162,32 @@ func Ready(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) bool {
 	}
 	return status == "verified"
 }
+
+// Channel tempat QRIS otomatis ditampilkan (toggle tenant).
+const (
+	ChannelOnline = "online" // halaman bayar pelanggan (booking & pesanan)
+	ChannelKasir  = "kasir"  // sheet pembayaran kasir
+)
+
+// ReadyFor = Ready DAN tenant tak mematikan channel tsb.
+func ReadyFor(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID, channel string) bool {
+	if !Load(ctx, db).EnabledFor(tenantID) {
+		return false
+	}
+	var row struct {
+		Status string `db:"status"`
+		Online bool   `db:"online_enabled"`
+		Kasir  bool   `db:"kasir_enabled"`
+	}
+	if err := db.GetContext(ctx, &row,
+		`SELECT status, online_enabled, kasir_enabled FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID); err != nil {
+		return false
+	}
+	if row.Status != "verified" {
+		return false
+	}
+	if channel == ChannelKasir {
+		return row.Kasir
+	}
+	return row.Online
+}

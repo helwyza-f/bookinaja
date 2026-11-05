@@ -26,6 +26,8 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
   List<BPayWithdrawal> _withdrawals = const [];
   bool _editing = false;
   String? _error;
+  // Toggle channel (lokal, optimistik); sumber: overview.
+  bool _online = true, _kasir = true, _savingCh = false;
 
   @override
   void initState() {
@@ -41,6 +43,8 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       if (!mounted) return;
       setState(() {
         _ov = ov;
+        _online = ov.onlineEnabled;
+        _kasir = ov.kasirEnabled;
         _ledger = ledger;
         _withdrawals = wds;
         _error = null;
@@ -95,6 +99,10 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     return [
       _statusCard(ov),
       const SizedBox(height: BK.s3),
+      if (ov.active && !_editing) ...[
+        _channelCard(),
+        const SizedBox(height: BK.s3),
+      ],
       if ((st == 'verified' || ov.balance.txCount > 0) && !_editing) ...[
         _balanceCards(ov),
         const SizedBox(height: BK.s3),
@@ -128,6 +136,55 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         child: child,
       );
 
+  Future<void> _saveChannels(bool online, bool kasir) async {
+    final prev = (_online, _kasir);
+    setState(() {
+      _online = online;
+      _kasir = kasir;
+      _savingCh = true;
+    });
+    try {
+      await _repo.bpaySetChannels(online: online, kasir: kasir);
+      if (mounted) BkToast.success(context, 'Setelan QRIS disimpan');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _online = prev.$1;
+          _kasir = prev.$2;
+        });
+        BkToast.error(context, 'Gagal menyimpan setelan', subtitle: '$e');
+      }
+    }
+    if (mounted) setState(() => _savingCh = false);
+  }
+
+  /// Toggle tenant: di mana QRIS otomatis ditampilkan (default dua-duanya nyala).
+  Widget _channelCard() {
+    Widget row(String title, String sub, bool on, ValueChanged<bool> set) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(sub, style: BKText.hintN),
+              ]),
+            ),
+            Switch(value: on, onChanged: _savingCh ? null : set),
+          ]),
+        );
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Tampilkan QRIS otomatis di', style: BKText.bodyStrong),
+        const SizedBox(height: 6),
+        row('Pembayaran online pelanggan', 'Saat pelanggan bayar booking/pesanan dari HP.', _online,
+            (v) => _saveChannels(v, _kasir)),
+        row('Kasir', 'Opsi QRIS di sheet pembayaran kasir — QR tampil di layar.', _kasir,
+            (v) => _saveChannels(_online, v)),
+      ]),
+    );
+  }
+
   Widget _statusCard(BPayOverview ov) {
     final st = ov.account.status;
     final total = ov.mdrBps + ov.feeBps;
@@ -147,8 +204,11 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       body = 'Tim Bookinaja memeriksa data & rekeningmu (biasanya 1–2 hari kerja). Kami kabari setelah selesai.';
     } else if (st == 'verified') {
       headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi — menunggu aktivasi';
+      final where = [if (_online) 'pembayaran online pelanggan', if (_kasir) 'kasir'];
       body = ov.active
-          ? 'Pelanggan kini melihat opsi QRIS saat bayar booking/pesanan online. Pembayaran tercatat otomatis.'
+          ? (where.isEmpty
+              ? 'QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan.'
+              : 'QRIS tampil di ${where.join(' & ')}. Pembayaran tercatat otomatis.')
           : 'Datamu sudah lolos verifikasi. QRIS akan aktif begitu program dibuka untuk bisnismu.';
     } else if (st == 'rejected') {
       headline = 'Data perlu diperbaiki';
