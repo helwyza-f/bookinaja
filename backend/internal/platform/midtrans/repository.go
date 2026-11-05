@@ -442,18 +442,18 @@ func (r *Repository) CreateLedgerEntry(ctx context.Context, exec sqlx.ExtContext
 		INSERT INTO tenant_ledger_entries (
 			tenant_id, source_type, source_id, source_ref, midtrans_order_id, midtrans_transaction_id,
 			transaction_status, payment_type, direction, gross_amount, platform_fee, net_amount,
-			balance_after, status, dedupe_key, raw_payload, created_at, updated_at
+			balance_after, status, dedupe_key, raw_payload, created_at, updated_at, provider_fee
 		) VALUES (
-			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,COALESCE($17, NOW()), COALESCE($18, NOW())
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,COALESCE($17, NOW()), COALESCE($18, NOW()), $19
 		)
 		ON CONFLICT (dedupe_key) DO NOTHING`,
 		entry.TenantID, entry.SourceType, entry.SourceID, entry.SourceRef, entry.MidtransOrderID, entry.MidtransTransactionID,
 		entry.TransactionStatus, entry.PaymentType, entry.Direction, entry.GrossAmount, entry.PlatformFee, entry.NetAmount,
 		entry.BalanceAfter, entry.Status, entry.DedupeKey, entry.RawPayload, entry.CreatedAt, entry.UpdatedAt,
+		entry.ProviderFee,
 	)
 	return err
 }
-
 
 func (r *Repository) CurrentTenantBalance(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID) (int64, error) {
 	var balance int64

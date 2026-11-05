@@ -786,9 +786,19 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 	if methodCode == "" {
 		methodCode = "midtrans"
 	}
-	method, err := s.billingRepo.GetTenantPaymentMethod(ctx, s.db, tenantID, methodCode)
-	if err != nil {
-		return PaymentCheckoutRes{}, errors.New("metode pembayaran gateway tidak aktif untuk tenant ini")
+	useBPay := methodCode == billing.MethodBookinajaQRIS
+	var method billing.PaymentMethodOption
+	if useBPay {
+		if !billing.LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+			return PaymentCheckoutRes{}, errors.New("pembayaran QRIS belum aktif untuk bisnis ini")
+		}
+		method = billing.BookinajaQRISMethod()
+	} else {
+		var err error
+		method, err = s.billingRepo.GetTenantPaymentMethod(ctx, s.db, tenantID, methodCode)
+		if err != nil {
+			return PaymentCheckoutRes{}, errors.New("metode pembayaran gateway tidak aktif untuk tenant ini")
+		}
 	}
 	if method.VerificationType != "auto" {
 		return PaymentCheckoutRes{}, errors.New("metode pembayaran ini tidak mendukung verifikasi otomatis")
@@ -807,15 +817,21 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		var meta struct {
 			SnapToken   string `json:"snap_token"`
 			RedirectURL string `json:"redirect_url"`
+			QRString    string `json:"qr_string"`
+			QRURL       string `json:"qr_url"`
+			ExpiryTime  string `json:"expiry_time"`
 		}
 		if len(reuse.Metadata) > 0 {
 			_ = json.Unmarshal(reuse.Metadata, &meta)
 		}
-		if meta.SnapToken != "" || meta.RedirectURL != "" {
+		if meta.SnapToken != "" || meta.RedirectURL != "" || meta.QRString != "" {
 			return PaymentCheckoutRes{
 				OrderID:      reuse.GatewayOrderID,
 				SnapToken:    meta.SnapToken,
 				RedirectURL:  meta.RedirectURL,
+				QRString:     meta.QRString,
+				QRURL:        meta.QRURL,
+				ExpiryTime:   meta.ExpiryTime,
 				Amount:       float64(reuse.Amount),
 				Currency:     "IDR",
 				SalesOrderID: orderID.String(),
@@ -828,12 +844,25 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 	}
 
 	orderRef := midtrans.SalesOrderPaymentOrderID(orderID, "settlement")
-	snapToken, redirectURL, err := billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/orders/"+orderID.String()), orderRef, payAmount, "Pelunasan Direct Sale")
-	if err != nil {
-		return PaymentCheckoutRes{}, err
+	var snapToken, redirectURL string
+	var qr billing.QRISCharge
+	rawInit := map[string]any{}
+	if useBPay {
+		var err error
+		qr, err = billing.CreateBookinajaQRISCharge(ctx, s.db, s.http, orderRef, payAmount, "Pembayaran pesanan")
+		if err != nil {
+			return PaymentCheckoutRes{}, err
+		}
+		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qr.QRString, qr.QRURL, qr.ExpiryTime
+		rawInit["bookinaja_pay"] = true
+	} else {
+		var err error
+		snapToken, redirectURL, err = billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/orders/"+orderID.String()), orderRef, payAmount, "Pelunasan Direct Sale")
+		if err != nil {
+			return PaymentCheckoutRes{}, err
+		}
+		rawInit["snap_token"], rawInit["redirect_url"] = snapToken, redirectURL
 	}
-
-	rawInit := map[string]any{"snap_token": snapToken, "redirect_url": redirectURL}
 	rawBytes, _ := json.Marshal(rawInit)
 	now := time.Now().UTC()
 	attempt := paymentAttemptRecord{
@@ -869,6 +898,9 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		OrderID:      orderRef,
 		SnapToken:    snapToken,
 		RedirectURL:  redirectURL,
+		QRString:     qr.QRString,
+		QRURL:        qr.QRURL,
+		ExpiryTime:   qr.ExpiryTime,
 		Amount:       float64(payAmount),
 		Currency:     "IDR",
 		SalesOrderID: orderID.String(),

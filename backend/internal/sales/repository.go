@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"strings"
 	"time"
 
@@ -362,6 +363,13 @@ func (r *Repository) GetTenantSlug(ctx context.Context, tenantID uuid.UUID) (str
 }
 
 func (r *Repository) HydrateOrderPayments(ctx context.Context, order *Order, methods []OrderPaymentMethod) error {
+	if bpay.Load(ctx, r.db).EnabledFor(order.TenantID) {
+		methods = append([]OrderPaymentMethod{{
+			Code: bpay.Method, DisplayName: bpay.MethodDisplayName, Category: "gateway",
+			VerificationType: "auto", Channel: "online", Provider: "midtrans",
+			Instructions: bpay.MethodInstructions, IsActive: true, SortOrder: -1,
+		}}, methods...)
+	}
 	order.PaymentMethods = methods
 	if order.PaymentMethods == nil {
 		order.PaymentMethods = []OrderPaymentMethod{}

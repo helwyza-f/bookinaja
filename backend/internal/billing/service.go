@@ -325,9 +325,18 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 	if methodCode == "" {
 		methodCode = "midtrans"
 	}
-	method, err := s.repo.GetTenantPaymentMethod(ctx, s.db, tenantID, methodCode)
-	if err != nil {
-		return BookingCheckoutRes{}, errors.New("metode pembayaran gateway tidak aktif untuk tenant ini")
+	useBPay := methodCode == MethodBookinajaQRIS
+	var method PaymentMethodOption
+	if useBPay {
+		if !LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+			return BookingCheckoutRes{}, errors.New("pembayaran QRIS belum aktif untuk bisnis ini")
+		}
+		method = BookinajaQRISMethod()
+	} else {
+		method, err = s.repo.GetTenantPaymentMethod(ctx, s.db, tenantID, methodCode)
+		if err != nil {
+			return BookingCheckoutRes{}, errors.New("metode pembayaran gateway tidak aktif untuk tenant ini")
+		}
 	}
 	if method.VerificationType != "auto" {
 		return BookingCheckoutRes{}, errors.New("metode pembayaran ini tidak mendukung verifikasi otomatis")
@@ -371,15 +380,21 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 		var meta struct {
 			SnapToken   string `json:"snap_token"`
 			RedirectURL string `json:"redirect_url"`
+			QRString    string `json:"qr_string"`
+			QRURL       string `json:"qr_url"`
+			ExpiryTime  string `json:"expiry_time"`
 		}
 		if len(reuse.Metadata) > 0 {
 			_ = json.Unmarshal(reuse.Metadata, &meta)
 		}
-		if meta.SnapToken != "" || meta.RedirectURL != "" {
+		if meta.SnapToken != "" || meta.RedirectURL != "" || meta.QRString != "" {
 			return BookingCheckoutRes{
 				OrderID:      reuse.GatewayOrderID,
 				SnapToken:    meta.SnapToken,
 				RedirectURL:  meta.RedirectURL,
+				QRString:     meta.QRString,
+				QRURL:        meta.QRURL,
+				ExpiryTime:   meta.ExpiryTime,
 				Amount:       amount,
 				Currency:     "IDR",
 				BookingID:    bookingID.String(),
@@ -391,12 +406,23 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 		}
 	}
 
-	snapToken, redirectURL, err := CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/bookings/"+bookingID.String()+"/live"), orderID, int64(amount), display)
-	if err != nil {
-		return BookingCheckoutRes{}, err
+	var snapToken, redirectURL string
+	var qr QRISCharge
+	rawInit := map[string]any{}
+	if useBPay {
+		qr, err = CreateBookinajaQRISCharge(ctx, s.db, s.http, orderID, int64(amount), display)
+		if err != nil {
+			return BookingCheckoutRes{}, err
+		}
+		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qr.QRString, qr.QRURL, qr.ExpiryTime
+		rawInit["bookinaja_pay"] = true
+	} else {
+		snapToken, redirectURL, err = CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/bookings/"+bookingID.String()+"/live"), orderID, int64(amount), display)
+		if err != nil {
+			return BookingCheckoutRes{}, err
+		}
+		rawInit["snap_token"], rawInit["redirect_url"] = snapToken, redirectURL
 	}
-
-	rawInit := map[string]any{"snap_token": snapToken, "redirect_url": redirectURL}
 	rawBytes, _ := json.Marshal(rawInit)
 
 	now := time.Now().UTC()
@@ -426,6 +452,9 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 		OrderID:      orderID,
 		SnapToken:    snapToken,
 		RedirectURL:  redirectURL,
+		QRString:     qr.QRString,
+		QRURL:        qr.QRURL,
+		ExpiryTime:   qr.ExpiryTime,
 		Amount:       amount,
 		Currency:     "IDR",
 		BookingID:    bookingID.String(),
@@ -437,7 +466,15 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 }
 
 func (s *Service) ListTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([]PaymentMethodOption, error) {
-	return s.repo.ListTenantPaymentMethods(ctx, tenantID)
+	items, err := s.repo.ListTenantPaymentMethods(ctx, tenantID)
+	if err != nil {
+		return items, err
+	}
+	// Bookinaja Pay aktif → QRIS otomatis jadi metode online utama customer.
+	if LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+		items = append([]PaymentMethodOption{BookinajaQRISMethod()}, items...)
+	}
+	return items, nil
 }
 
 func (s *Service) ResolveBookingTenantID(ctx context.Context, bookingID uuid.UUID) (uuid.UUID, error) {

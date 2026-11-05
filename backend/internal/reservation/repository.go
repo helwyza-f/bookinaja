@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"math"
 	"strings"
 	"time"
@@ -737,6 +738,13 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	paymentMethods, err := r.loadTenantPaymentMethods(ctx, b.TenantID)
 	if err != nil {
 		return err
+	}
+	if bpay.Load(ctx, r.db).EnabledFor(b.TenantID) {
+		paymentMethods = append([]BookingPaymentMethod{{
+			Code: bpay.Method, DisplayName: bpay.MethodDisplayName, Category: "gateway",
+			VerificationType: "auto", Channel: "online", Provider: "midtrans",
+			Instructions: bpay.MethodInstructions, IsActive: true, SortOrder: -1,
+		}}, paymentMethods...)
 	}
 	b.PaymentMethods = paymentMethods
 	b.ControllerFeatures = resolveControllerFeatures(b.BookingFormConfig)

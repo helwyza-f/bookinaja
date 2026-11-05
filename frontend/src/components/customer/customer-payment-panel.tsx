@@ -15,6 +15,10 @@ import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import { loadTenantSnap, waitForSnap, fetchTenantGatewayConfig } from "@/lib/snap-loader";
 import { cn } from "@/lib/utils";
 import { BkCard, rupiah } from "./customer-kit";
+import { DynamicQrisView, type DynamicQris } from "./dynamic-qris-view";
+
+/** Metode virtual QRIS dinamis Bookinaja Pay (akun platform, lunas otomatis). */
+const BPAY_QRIS = "bookinaja_qris";
 
 export type PaymentMethod = {
   code: string;
@@ -66,7 +70,7 @@ export function PaymentPanel({
   manualExtra?: Record<string, unknown>;
   /** Override checkout gateway (mis. booking pakai /public/bookings/:id/checkout
    *  dengan query mode & method). Bila diisi, dipakai ganti endpoints.checkout. */
-  onCheckout?: (methodCode: string) => Promise<{ redirect_url?: string; snap_token?: string }>;
+  onCheckout?: (methodCode: string) => Promise<{ redirect_url?: string; snap_token?: string; qr_string?: string }>;
   onPaid: () => void;
 }) {
   const [gatewayReady, setGatewayReady] = useState(false);
@@ -75,6 +79,7 @@ export function PaymentPanel({
   const [proofUrl, setProofUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [qris, setQris] = useState<DynamicQris | null>(null);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -99,7 +104,7 @@ export function PaymentPanel({
         (m) =>
           m?.is_active !== false &&
           String(m.channel || "").toLowerCase() !== "offline" &&
-          (m.verification_type === "manual" || gatewayReady),
+          (m.verification_type === "manual" || m.code === BPAY_QRIS || gatewayReady),
       ),
     [methods, gatewayReady],
   );
@@ -162,6 +167,11 @@ export function PaymentPanel({
         const data = onCheckout
           ? await onCheckout(method.code)
           : (await api.post(endpoints.checkout, { method: method.code })).data;
+        if (data?.qr_string) {
+          setQris(data as DynamicQris);
+          setProcessing(false);
+          return;
+        }
         if (data?.redirect_url) {
           window.location.assign(data.redirect_url);
           return;
@@ -213,6 +223,32 @@ export function PaymentPanel({
     );
   }
 
+  if (qris) {
+    return (
+      <BkCard className="space-y-3">
+        <div className="text-[15px] font-extrabold text-[#0D1526] dark:text-white">Bayar dengan QRIS</div>
+        <DynamicQrisView
+          qris={qris}
+          amount={amount}
+          detailEndpoint={endpoints.detail}
+          onPaid={onPaid}
+          onRegenerate={async () => {
+            try {
+              const data = onCheckout
+                ? await onCheckout(BPAY_QRIS)
+                : (await api.post(endpoints.checkout, { method: BPAY_QRIS })).data;
+              if (data?.qr_string) setQris(data as DynamicQris);
+            } catch (err) {
+              const e = err as ApiError;
+              toast.error(e.response?.data?.error || "Gagal membuat QR baru");
+            }
+          }}
+          onCancel={() => setQris(null)}
+        />
+      </BkCard>
+    );
+  }
+
   return (
     <BkCard className="space-y-3">
       <div>
@@ -220,9 +256,11 @@ export function PaymentPanel({
           Bayar {rupiah(amount)}
         </div>
         <p className="mt-0.5 text-[12px] text-[#8A93A8] dark:text-slate-500">
-          {isBookinaja
-            ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan — diverifikasi tim Bookinaja."
-            : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant."}
+          {method?.code === BPAY_QRIS
+            ? "Scan QRIS dari e-wallet/m-banking — status lunas otomatis, tanpa unggah bukti."
+            : isBookinaja
+              ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan — diverifikasi tim Bookinaja."
+              : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant."}
         </p>
       </div>
 
@@ -493,6 +531,7 @@ function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gatewa
 }
 
 function metaOf(m: PaymentMethod) {
+  if (m.code === BPAY_QRIS) return "Semua e-wallet & m-banking • lunas otomatis";
   const kind = manualKindOf(m);
   if (kind === "transfer" || kind === "ewallet") {
     return (

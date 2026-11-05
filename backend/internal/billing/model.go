@@ -54,6 +54,10 @@ type BookingCheckoutRes struct {
 	Instructions string  `json:"instructions,omitempty"`
 	Reference    string  `json:"reference,omitempty"`
 	ProofUpload  bool    `json:"proof_upload"`
+	// QRIS dinamis (Bookinaja Pay): dirender klien, lunas otomatis via webhook.
+	QRString   string `json:"qr_string,omitempty"`
+	QRURL      string `json:"qr_url,omitempty"`
+	ExpiryTime string `json:"expiry_time,omitempty"`
 }
 
 type PaymentMethodOption struct {

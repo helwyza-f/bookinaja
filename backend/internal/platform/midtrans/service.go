@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"math"
 	"strings"
@@ -144,12 +145,14 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 			return errors.New("key midtrans platform belum dikonfigurasi")
 		}
 	} else {
-		serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
-		if err != nil {
+		// Bookinaja Pay (QRIS akun platform) → key platform; BYO lama → key tenant.
+		candidateKeys = platformmidtrans.VerificationKeys(ctx, s.db)
+		if serverKey, err := s.resolveMidtransServerKey(ctx, orderID); err == nil {
+			candidateKeys = append(candidateKeys, serverKey)
+		} else if len(candidateKeys) == 0 {
 			logFailure("gagal resolve server key midtrans: "+err.Error(), false)
 			return err
 		}
-		candidateKeys = []string{serverKey}
 	}
 	verified := false
 	for _, k := range candidateKeys {
@@ -379,10 +382,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				}
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.GrandTotal))
-				nextBalance := currentBalance + netAmount
+				split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
+				nextBalance := currentBalance + split.Net
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              bookingInfo.TenantID,
-					SourceType:            "booking_payment",
+					SourceType:            split.Source,
 					SourceID:              &bookingID,
 					SourceRef:             orderID,
 					MidtransOrderID:       orderID,
@@ -390,11 +394,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TransactionStatus:     newStatus,
 					PaymentType:           paymentType,
 					Direction:             "credit",
-					GrossAmount:           netAmount,
-					NetAmount:             netAmount,
+					GrossAmount:           split.Gross,
+					NetAmount:             split.Net,
+					PlatformFee:           split.Fee,
+					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
 					Status:                "settled",
-					DedupeKey:             buildLedgerDedupeKey("booking_payment", orderID, transactionID, newStatus, paymentType),
+					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
 					UpdatedAt:             receivedAt,
@@ -448,10 +454,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			}
 			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 			netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.DepositAmount))
-			nextBalance := currentBalance + netAmount
+			split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
+			nextBalance := currentBalance + split.Net
 			if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 				TenantID:              bookingInfo.TenantID,
-				SourceType:            "booking_payment",
+				SourceType:            split.Source,
 				SourceID:              &bookingID,
 				SourceRef:             orderID,
 				MidtransOrderID:       orderID,
@@ -459,11 +466,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				TransactionStatus:     newStatus,
 				PaymentType:           paymentType,
 				Direction:             "credit",
-				GrossAmount:           netAmount,
-				NetAmount:             netAmount,
+				GrossAmount:           split.Gross,
+				NetAmount:             split.Net,
+				PlatformFee:           split.Fee,
+				ProviderFee:           split.MDR,
 				BalanceAfter:          nextBalance,
 				Status:                "settled",
-				DedupeKey:             buildLedgerDedupeKey("booking_payment", orderID, transactionID, newStatus, paymentType),
+				DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 				RawPayload:            mustJSON(payload),
 				CreatedAt:             receivedAt,
 				UpdatedAt:             receivedAt,
@@ -524,10 +533,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if attempt != nil && isFinalStatus {
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), attempt.Amount)
-				nextBalance := currentBalance + netAmount
+				split := s.ledgerSplit(ctx, salesMethod, "sales_order_payment", netAmount)
+				nextBalance := currentBalance + split.Net
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              attempt.TenantID,
-					SourceType:            "sales_order_payment",
+					SourceType:            split.Source,
 					SourceID:              &salesOrderID,
 					SourceRef:             orderID,
 					MidtransOrderID:       orderID,
@@ -535,11 +545,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TransactionStatus:     newStatus,
 					PaymentType:           paymentType,
 					Direction:             "credit",
-					GrossAmount:           netAmount,
-					NetAmount:             netAmount,
+					GrossAmount:           split.Gross,
+					NetAmount:             split.Net,
+					PlatformFee:           split.Fee,
+					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
 					Status:                "settled",
-					DedupeKey:             buildLedgerDedupeKey("sales_order_payment", orderID, transactionID, newStatus, paymentType),
+					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
 					UpdatedAt:             receivedAt,
@@ -819,4 +831,25 @@ func (s *Service) withTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error 
 		return err
 	}
 	return tx.Commit()
+}
+
+// ledgerSplitResult = pecahan dana satu pembayaran untuk ledger.
+type ledgerSplitResult struct {
+	Source               string
+	Gross, MDR, Fee, Net int64
+}
+
+// ledgerSplit: pembayaran Bookinaja Pay (QRIS akun platform) dicatat sbg dana
+// milik tenant (source bpay_*) dgn potongan MDR + fee Bookinaja; BYO lama
+// tetap source default tanpa potongan (dana sudah di akun tenant sendiri).
+func (s *Service) ledgerSplit(ctx context.Context, method, defaultSource string, gross int64) ledgerSplitResult {
+	if strings.TrimSpace(method) != bpay.Method {
+		return ledgerSplitResult{Source: defaultSource, Gross: gross, Net: gross}
+	}
+	mdr, fee, net := bpay.Load(ctx, s.db).Fees(gross)
+	src := bpay.LedgerSourceBooking
+	if defaultSource == "sales_order_payment" {
+		src = bpay.LedgerSourceOrder
+	}
+	return ledgerSplitResult{Source: src, Gross: gross, MDR: mdr, Fee: fee, Net: net}
 }

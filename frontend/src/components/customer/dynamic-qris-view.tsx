@@ -1,0 +1,220 @@
+"use client";
+
+// QRIS dinamis "Bookinaja Pay" (Midtrans Core API, akun platform): QR nominal
+// pas, lunas OTOMATIS via webhook — tanpa unggah bukti. Komponen ini cukup
+// polling detail order/booking sampai pembayaran tercatat, lalu onPaid().
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { QRCodeCanvas } from "qrcode.react";
+import { CheckCircle2, Clock, Download, Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/api";
+import { rupiah } from "./customer-kit";
+
+export type DynamicQris = {
+  qr_string: string;
+  qr_url?: string;
+  expiry_time?: string;
+  order_id?: string;
+};
+
+type DetailLike = { balance_due?: number; payment_status?: string; paid_amount?: number };
+
+// Lunas bila sisa tagihan turun / dibayar bertambah / status jadi lunas.
+function settledSince(base: DetailLike | null, now: DetailLike): boolean {
+  const st = String(now.payment_status || "").toLowerCase();
+  if (["paid", "settled", "lunas"].includes(st) && String(base?.payment_status || "").toLowerCase() !== st) return true;
+  if (base == null) return false;
+  if (typeof base.paid_amount === "number" && typeof now.paid_amount === "number" && now.paid_amount > base.paid_amount) return true;
+  if (typeof base.balance_due === "number" && typeof now.balance_due === "number" && now.balance_due < base.balance_due) return true;
+  return false;
+}
+
+function parseExpiry(raw?: string): number | null {
+  if (!raw) return null;
+  // Midtrans: "2026-11-05 10:30:00" (WIB) — tanpa zona.
+  const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + "+07:00";
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : null;
+}
+
+export function DynamicQrisView({
+  qris,
+  amount,
+  detailEndpoint,
+  onPaid,
+  onRegenerate,
+  onCancel,
+}: {
+  qris: DynamicQris;
+  amount: number;
+  /** Endpoint detail order/booking untuk polling status. */
+  detailEndpoint: string;
+  onPaid: () => void;
+  /** Buat QR baru saat kedaluwarsa. */
+  onRegenerate: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const canvasWrap = useRef<HTMLDivElement>(null);
+  const baseline = useRef<DetailLike | null>(null);
+  const doneRef = useRef(false);
+  const onPaidRef = useRef(onPaid);
+  const [now, setNow] = useState(() => Date.now());
+  const [paid, setPaid] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+
+  useEffect(() => {
+    onPaidRef.current = onPaid;
+  }, [onPaid]);
+
+  const expiresAt = parseExpiry(qris.expiry_time);
+  const remaining = expiresAt ? Math.max(0, expiresAt - now) : null;
+  const expired = remaining === 0;
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Polling status (tiap 4 dtk) — berhenti saat lunas / kedaluwarsa.
+  useEffect(() => {
+    if (!detailEndpoint || expired) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const res = await api.get(detailEndpoint);
+        if (!alive || doneRef.current) return;
+        const d = (res.data || {}) as DetailLike;
+        if (baseline.current == null) {
+          baseline.current = d;
+          return;
+        }
+        if (settledSince(baseline.current, d)) {
+          doneRef.current = true;
+          setPaid(true);
+          toast.success("Pembayaran diterima", { id: `qris-paid-${qris.order_id || ""}` });
+          setTimeout(() => onPaidRef.current(), 1200);
+        }
+      } catch {
+        /* jaringan putus sesaat — coba lagi di tick berikutnya */
+      }
+    };
+    void tick();
+    const t = setInterval(() => void tick(), 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [detailEndpoint, expired, qris.order_id]);
+
+  const save = () => {
+    const canvas = canvasWrap.current?.querySelector("canvas");
+    if (!canvas) return;
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `qris-${qris.order_id || "pembayaran"}.png`;
+    a.click();
+  };
+
+  const regen = async () => {
+    setRegenerating(true);
+    try {
+      baseline.current = null;
+      await onRegenerate();
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  const mm = remaining != null ? Math.floor(remaining / 60000) : 0;
+  const ss = remaining != null ? Math.floor((remaining % 60000) / 1000) : 0;
+
+  if (paid) {
+    return (
+      <div className="flex flex-col items-center gap-2 py-8 text-center">
+        <CheckCircle2 className="h-12 w-12 text-emerald-500" />
+        <div className="text-[16px] font-extrabold text-[#0D1526] dark:text-white">Pembayaran diterima</div>
+        <div className="text-[13px] text-[#8A93A8]">{rupiah(amount)} · tercatat otomatis</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-hidden rounded-[1rem] border border-[#E2E6EE] dark:border-white/10">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#1b2b5a] to-[#2F6BFF] px-4 py-2.5 text-white">
+          <span className="rounded-md bg-white px-2 py-1">
+            <Image src="/payment/qris_standard_logo.webp" alt="QRIS" width={64} height={24} className="h-4 w-auto" />
+          </span>
+          <span className="text-[12px] font-bold">{rupiah(amount)}</span>
+        </div>
+        <div className="relative flex justify-center bg-white p-4" ref={canvasWrap}>
+          <QRCodeCanvas value={qris.qr_string} size={232} level="M" includeMargin />
+          {expired ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/90">
+              <span className="text-[13px] font-bold text-[#0D1526]">QR kedaluwarsa</span>
+              <button
+                type="button"
+                onClick={() => void regen()}
+                disabled={regenerating}
+                className="flex h-10 items-center gap-2 rounded-[0.8rem] bg-[#2F6BFF] px-4 text-[13px] font-bold text-white disabled:opacity-60"
+              >
+                {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Buat QR baru
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex items-center justify-between border-t border-[#E2E6EE] px-4 py-2.5 text-[12px] dark:border-white/10">
+          <span className="flex items-center gap-1.5 text-[#475069] dark:text-slate-300">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2F6BFF]" />
+            Menunggu pembayaran…
+          </span>
+          {remaining != null && !expired ? (
+            <span className="flex items-center gap-1 font-bold tabular-nums text-[#0D1526] dark:text-white">
+              <Clock className="h-3.5 w-3.5" />
+              {String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
+        <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
+        <li>2. Scan QR di atas — nominal sudah terisi otomatis.</li>
+        <li>3. Selesaikan pembayaran. Status di halaman ini berubah lunas sendiri.</li>
+      </ol>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={save}
+          className="flex h-11 items-center justify-center gap-2 rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#475069] transition hover:border-slate-300 dark:border-white/10 dark:text-slate-300"
+        >
+          <Download className="h-4 w-4" />
+          Simpan QR
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex h-11 items-center justify-center rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#8A93A8] transition hover:border-slate-300 dark:border-white/10"
+        >
+          Ganti metode
+        </button>
+      </div>
+      {qris.qr_url && qris.qr_url.includes("sandbox") ? (
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(qris.qr_url || "");
+            toast.success("URL QR (sandbox) disalin — tempel di simulator Midtrans");
+          }}
+          className="w-full text-center text-[11px] font-semibold text-[#2F6BFF] underline"
+        >
+          Salin URL QR (sandbox)
+        </button>
+      ) : null}
+    </div>
+  );
+}
