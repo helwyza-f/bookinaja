@@ -13,11 +13,13 @@ import '../ui/toast.dart';
 import 'bookinaja_pay_screen.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/responsive.dart';
 
-/// Layar admin: kelola metode pembayaran tenant. Dikelompokkan per jenis
-/// (tunai / transfer manual / online) dengan status yang jelas. Metode manual
-/// (transfer/e-wallet/QRIS) bisa diedit detail rekening & instruksinya; metode
-/// online (gateway) terkunci sampai gateway di-setup.
+/// Layar admin: kelola metode pembayaran tenant. QRIS otomatis (rekomendasi)
+/// di atas, lalu "Bayar di tempat" & "Transfer & QRIS manual" sebagai baris
+/// ringkas. Toggle tersimpan otomatis; detail metode manual diedit di sheet
+/// (Simpan/Hapus di sana) — tanpa tombol Simpan global. Paritas web.
 class PaymentMethodsSettingsScreen extends StatelessWidget {
   const PaymentMethodsSettingsScreen({super.key});
 
@@ -28,15 +30,6 @@ class PaymentMethodsSettingsScreen extends StatelessWidget {
       child: const _View(),
     );
   }
-}
-
-/// Kelompok tampilan metode.
-enum _Group { cash, manual, gateway }
-
-_Group _groupOf(PaymentMethod m) {
-  if (m.isGateway) return _Group.gateway;
-  if (m.isManual) return _Group.manual;
-  return _Group.cash;
 }
 
 /// Alasan sebuah metode manual AKTIF belum lengkap (null = lengkap/tak relevan).
@@ -76,8 +69,14 @@ class _View extends StatelessWidget {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Metode Pembayaran',
-            style: BKText.title),
+        title: const Text('Metode Pembayaran', style: BKText.title),
+        actions: [
+          if (c.saving)
+            const Padding(
+              padding: EdgeInsets.only(right: 18),
+              child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+            ),
+        ],
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -93,226 +92,237 @@ class _View extends StatelessWidget {
             child: const Text('Coba lagi'),
           ),
         ),
-        data: (items) => items.isEmpty
-            ? const StateView(
-                mascot: MascotPose.empty,
-                icon: Icons.account_balance_wallet_outlined,
-                color: BK.ink3,
-                title: 'Belum ada metode',
-                hint: 'Metode pembayaran akan muncul di sini.')
-            : _list(context, c, items),
-      ),
-      bottomNavigationBar: c.state.hasData ? _saveBar(context, c) : null,
-    );
-  }
-
-  /// Tombol simpan yang sadar konteks: nonaktif selama ada metode aktif yang
-  /// belum lengkap, dengan catatan yang menyebut metode mana & apa kurangnya.
-  Widget _saveBar(BuildContext context, PaymentMethodsController c) {
-    final incomplete = [
-      for (final m in c.items)
-        if (_incompleteReason(m) != null) m,
-    ];
-    final blocked = incomplete.isNotEmpty;
-    final first = blocked ? incomplete.first : null;
-    final firstName = first == null
-        ? ''
-        : (first.displayName.isNotEmpty ? first.displayName : first.code);
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (blocked) ...[
-            Row(children: [
-              const Icon(Icons.error_outline, size: 16, color: BK.crit),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  incomplete.length == 1
-                      ? '$firstName belum lengkap — ${_incompleteReason(first!)!}.'
-                      : '${incomplete.length} metode aktif belum lengkap.',
-                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.crit, height: 1.3),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 10),
-          ],
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: blocked ? BK.ink3 : BK.accent,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-              ),
-              onPressed: c.saving || blocked ? null : () => _save(context, c),
-              child: c.saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(blocked ? 'Lengkapi metode dulu' : 'Simpan', style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ]),
+        data: (items) => _list(context, c, items),
       ),
     );
   }
 
-  Future<void> _save(BuildContext context, PaymentMethodsController c) async {
+  /// Simpan seluruh daftar (API menyimpan list utuh). Dipanggil otomatis tiap
+  /// perubahan — tak ada tombol Simpan global. Gagal → muat ulang agar UI tak
+  /// menampilkan state yang tak tersimpan.
+  static Future<bool> _persist(BuildContext context, PaymentMethodsController c, {String? okMsg}) async {
     final ok = await c.save();
-    if (!context.mounted) return;
+    if (!context.mounted) return ok;
     if (ok) {
-      BkToast.success(context, 'Metode pembayaran disimpan');
+      if (okMsg != null) BkToast.success(context, okMsg);
     } else {
-      BkToast.error(context, c.error ?? 'Gagal menyimpan');
+      BkToast.error(context, 'Gagal menyimpan', subtitle: c.error);
+      await c.load();
     }
+    return ok;
   }
 
   Widget _list(BuildContext context, PaymentMethodsController c, List<PaymentMethod> items) {
     // Index asli dipertahankan agar editAt(i, ...) tetap benar setelah grouping.
     final indexed = [for (int i = 0; i < items.length; i++) (i, items[i])];
-    List<(int, PaymentMethod)> pick(_Group g) =>
-        indexed.where((e) => _groupOf(e.$2) == g).toList();
-
-    final cash = pick(_Group.cash);
-    final manual = pick(_Group.manual);
-    // Metode gateway BYO lama (Midtrans) sudah dipensiunkan → hanya tampil bila
-    // masih aktif; QRIS otomatis kini lewat Bookinaja Pay (banner).
-    final gateway = pick(_Group.gateway).where((e) => e.$2.isActive).toList();
-    final activeCount = items.where((m) => m.isActive).length;
+    // Bayar di tempat = tunai + metode manual OFFLINE (mis. QRIS/Debit EDC).
+    final onsite = indexed.where((e) => e.$2.isCash || (e.$2.isManual && !e.$2.isOnline)).toList();
+    // Transfer & QRIS manual = metode manual ONLINE (customer transfer + unggah bukti).
+    final manual = indexed.where((e) => e.$2.isManual && e.$2.isOnline).toList();
+    // Gateway BYO lama dipensiunkan → hanya tampil bila masih aktif.
+    final legacy = indexed.where((e) => e.$2.isGateway && e.$2.isActive).toList();
+    final active = items.where((m) => m.isActive).toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        _intro(activeCount),
-        const SizedBox(height: 16),
-        if (cash.isNotEmpty) ...[
-          _section('TUNAI', 'Bayar langsung di kasir'),
-          ...cash.map((e) => _cardFor(c, e.$1, e.$2)),
-          const SizedBox(height: 8),
-        ],
-        // Manual selalu tampil dengan tombol tambah — tenant boleh punya lebih
-        // dari satu rekening / QRIS (mis. beberapa bank, atau QR owner & kasir).
-        _section('TRANSFER MANUAL', 'Customer transfer & unggah bukti; kamu verifikasi'),
-        ...manual.map((e) => _cardFor(c, e.$1, e.$2)),
-        _addMethodButton(context, c),
-        const SizedBox(height: 8),
-        _section('QRIS OTOMATIS', 'Lunas otomatis · online & kasir'),
-        _gatewayBanner(context, c),
-        ...gateway.map((e) => _cardFor(c, e.$1, e.$2)),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _summary(c, active),
+              const SizedBox(height: 18),
+              _section('QRIS otomatis', 'Direkomendasikan · lunas otomatis tanpa cek bukti'),
+              _bpayCard(context, c),
+              const SizedBox(height: 18),
+              _section('Bayar di tempat', 'Diterima langsung di kasir'),
+              _group(context, c, onsite),
+              const SizedBox(height: 18),
+              _section('Transfer & QRIS manual', 'Pelanggan transfer lalu unggah bukti — kamu verifikasi'),
+              if (manual.isNotEmpty) ...[
+                _group(context, c, manual),
+                const SizedBox(height: 10),
+              ],
+              _addButton(context, c),
+              if (legacy.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                _section('Gateway lama', 'Akan dipensiunkan — beralih ke QRIS otomatis'),
+                _group(context, c, legacy),
+              ],
+            ]),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _cardFor(PaymentMethodsController c, int index, PaymentMethod m) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Builder(
-          builder: (context) => _MethodCard(
-            key: ValueKey(m.id.isNotEmpty ? m.id : m.code),
-            method: m,
-            gatewayReady: c.gatewayReady,
-            onUpload: c.uploadImage,
-            onChanged: (v) => c.editAt(index, v),
-            // Hanya metode manual (transfer/e-wallet/QRIS) yang bisa dihapus;
-            // cash & gateway bawaan tetap.
-            onDelete: m.isManual ? () => _confirmDelete(context, c, index, m) : null,
-          ),
+  /// Ringkasan: apa saja yang bisa dipakai pelanggan sekarang.
+  Widget _summary(PaymentMethodsController c, List<PaymentMethod> active) {
+    final names = [
+      if (c.bpayActive) 'QRIS otomatis',
+      for (final m in active) m.displayName.isNotEmpty ? m.displayName : m.code,
+    ];
+    final none = names.isEmpty;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: none ? BK.pendSoft : BK.accentSoft,
+        borderRadius: BorderRadius.circular(BK.radius),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(none ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+            size: 18, color: none ? BK.pend : BK.accent),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(none ? 'Belum ada metode aktif' : 'Pelanggan bisa bayar pakai',
+                style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text(
+              none ? 'Aktifkan minimal satu metode di bawah.' : names.join(' · '),
+              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35),
+            ),
+          ]),
         ),
+      ]),
+    );
+  }
+
+  Widget _section(String label, String sub) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, left: 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: BKText.bodyStrong),
+          const SizedBox(height: 1),
+          Text(sub, style: BKText.smallN.copyWith(color: BK.ink3)),
+        ]),
       );
 
-
-  /// Tombol tambah metode manual → sheet pilih subtipe.
-  Widget _addMethodButton(BuildContext context, PaymentMethodsController c) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: BK.accent,
-            side: const BorderSide(color: BK.line),
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            minimumSize: const Size(double.infinity, 0),
-          ),
-          onPressed: () => _showAddSheet(context, c),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Tambah rekening / QRIS', style: TextStyle(fontWeight: FontWeight.w800)),
+  /// Kartu berisi baris-baris metode, dipisah garis tipis.
+  Widget _group(BuildContext context, PaymentMethodsController c, List<(int, PaymentMethod)> rows) => Container(
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.line),
         ),
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 64, color: BK.line),
+            _MethodRow(
+              key: ValueKey(rows[i].$2.id.isNotEmpty ? rows[i].$2.id : rows[i].$2.code),
+              method: rows[i].$2,
+              onToggle: (v) => _toggle(context, c, rows[i].$1, rows[i].$2, v),
+              onEdit: rows[i].$2.isManual ? () => _edit(context, c, rows[i].$1) : null,
+            ),
+          ],
+        ]),
       );
 
-  void _showAddSheet(BuildContext context, PaymentMethodsController c) {
-    showModalBottomSheet<void>(
+  Future<void> _toggle(BuildContext context, PaymentMethodsController c, int index, PaymentMethod m, bool v) async {
+    // Mengaktifkan metode yang detailnya belum lengkap → buka editor dulu.
+    if (v && _incompleteReason(m.copyWith(isActive: true)) != null) {
+      await _edit(context, c, index, activate: true);
+      return;
+    }
+    c.editAt(index, m.copyWith(isActive: v));
+    final name = m.displayName.isNotEmpty ? m.displayName : m.code;
+    await _persist(context, c, okMsg: v ? '$name diaktifkan' : '$name dinonaktifkan');
+  }
+
+  /// Editor detail metode manual (sheet/dialog). Perubahan baru tersimpan saat
+  /// tekan Simpan di editor; Batal membuang perubahan.
+  static Future<void> _edit(BuildContext context, PaymentMethodsController c, int index,
+      {bool activate = false, bool isNew = false}) async {
+    final original = c.items[index];
+    final result = await showAdaptiveSheet<_EditResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
+      builder: (_) => ChangeNotifierProvider<PaymentMethodsController>.value(
+        value: c,
+        child: _MethodEditor(
+          method: activate ? original.copyWith(isActive: true) : original,
+          isNew: isNew,
+          onUpload: c.uploadImage,
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (result == null) {
+      if (isNew) c.removeAt(index); // batal menambah → buang draf
+      return;
+    }
+    if (result.delete) {
+      c.removeAt(index);
+      await _persist(context, c, okMsg: 'Metode dihapus');
+      return;
+    }
+    c.editAt(index, result.method!);
+    await _persist(context, c, okMsg: isNew ? 'Metode ditambahkan' : 'Perubahan disimpan');
+  }
+
+  Widget _addButton(BuildContext context, PaymentMethodsController c) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BK.accent,
+          side: const BorderSide(color: BK.line),
+          backgroundColor: BK.card,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          minimumSize: const Size(double.infinity, 0),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+        ),
+        onPressed: () => _showAddSheet(context, c),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Tambah metode', style: TextStyle(fontWeight: FontWeight.w800)),
+      );
+
+  Future<void> _showAddSheet(BuildContext context, PaymentMethodsController c) async {
+    final kind = await showAdaptiveSheet<PaymentManualKind>(
       context: context,
       backgroundColor: BK.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 10),
-          // Grab handle
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: BK.line,
-              borderRadius: BorderRadius.circular(BK.rPill),
-            ),
-          ),
+          const SizedBox(height: 16),
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Tambah metode manual', style: BKText.title),
+                Text('Tambah metode', style: BKText.title),
                 SizedBox(height: 2),
-                Text('Customer bayar manual lalu unggah bukti — kamu verifikasi.',
-                    style: BKText.hintN),
+                Text('Pilih jenis — detailnya diisi di langkah berikut.', style: BKText.hintN),
               ]),
             ),
           ),
           const SizedBox(height: 6),
-          _addOption(ctx, c,
-              icon: Icons.account_balance_outlined,
-              title: 'Transfer bank',
-              subtitle: 'Rekening bank tujuan transfer',
-              kind: PaymentManualKind.transfer),
-          _addOption(ctx, c,
-              icon: Icons.qr_code_2_rounded,
-              title: 'QRIS',
-              subtitle: 'QR statis untuk di-scan customer',
-              kind: PaymentManualKind.qris),
-          _addOption(ctx, c,
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'E-wallet',
-              subtitle: 'DANA / GoPay / OVO / ShopeePay',
-              kind: PaymentManualKind.ewallet),
-          _addOption(ctx, c,
-              icon: Icons.tune_rounded,
-              title: 'Custom / Lainnya',
-              subtitle: 'Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib.',
-              kind: PaymentManualKind.custom),
+          _addOption(ctx, Icons.account_balance_outlined, 'Transfer bank', 'Rekening tujuan transfer pelanggan',
+              PaymentManualKind.transfer),
+          _addOption(ctx, Icons.qr_code_2_rounded, 'QRIS statis', 'QR cetak milikmu — pelanggan unggah bukti',
+              PaymentManualKind.qris),
+          _addOption(ctx, Icons.account_balance_wallet_outlined, 'E-wallet', 'DANA / GoPay / OVO / ShopeePay',
+              PaymentManualKind.ewallet),
+          _addOption(ctx, Icons.point_of_sale_rounded, 'Mesin EDC / lainnya', 'QRIS EDC, Debit, Kartu kredit di kasir',
+              PaymentManualKind.custom),
           const SizedBox(height: 10),
         ]),
       ),
     );
+    if (kind == null || !context.mounted) return;
+    final index = c.addManual(kind);
+    if (index < 0) return;
+    await _edit(context, c, index, isNew: true);
   }
 
-  /// Satu baris opsi di sheet "Tambah metode manual" — mengikuti bahasa desain
-  /// app: icon-chip lembut + judul + sub + chevron, bukan ListTile Material.
-  Widget _addOption(
-    BuildContext ctx,
-    PaymentMethodsController c, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required PaymentManualKind kind,
-  }) =>
+  Widget _addOption(BuildContext ctx, IconData icon, String title, String subtitle, PaymentManualKind kind) =>
       InkWell(
-        onTap: () => Navigator.pop(ctx, _addAnd(c, kind)),
+        onTap: () => Navigator.pop(ctx, kind),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
           child: Row(children: [
             Container(
               width: 42,
               height: 42,
-              decoration: BoxDecoration(
-                color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(BK.r14),
-              ),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
               child: Icon(icon, size: 21, color: BK.accent),
             ),
             const SizedBox(width: 14),
@@ -323,27 +333,251 @@ class _View extends StatelessWidget {
                 Text(subtitle, style: BKText.hintN),
               ]),
             ),
-            const SizedBox(width: 8),
             const Icon(Icons.chevron_right_rounded, color: BK.ink3),
           ]),
         ),
       );
 
-  // Menambah metode lalu (return apa pun) menutup sheet.
-  Object? _addAnd(PaymentMethodsController c, PaymentManualKind kind) {
-    c.addManual(kind);
-    return null;
+  Widget _bpayCard(BuildContext context, PaymentMethodsController c) {
+    final ready = c.bpayActive;
+    return Material(
+      color: ready ? BK.liveSoft : BK.card,
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () async {
+          await Navigator.of(context).push(adaptiveRoute(const BookinajaPayScreen()));
+          await c.refreshGateway();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: ready ? BK.live.withValues(alpha: 0.3) : BK.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: ready ? BK.live.withValues(alpha: 0.14) : BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Icon(Icons.qr_code_2_rounded, size: 22, color: ready ? BK.live : BK.accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(ready ? 'QRIS otomatis aktif' : 'Aktifkan QRIS otomatis', style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(
+                  ready
+                      ? 'Online & kasir · lunas tercatat sendiri, dana masuk saldo'
+                      : 'Pelanggan scan QRIS, lunas otomatis — tanpa cek bukti transfer',
+                  style: BKText.hintN,
+                ),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hasil editor: metode tersunting, atau permintaan hapus.
+class _EditResult {
+  final PaymentMethod? method;
+  final bool delete;
+  const _EditResult.save(this.method) : delete = false;
+  const _EditResult.delete()
+      : method = null,
+        delete = true;
+}
+
+/// Satu baris ringkas: ikon · nama + ringkasan · toggle · (chevron edit).
+class _MethodRow extends StatelessWidget {
+  final PaymentMethod method;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback? onEdit;
+  const _MethodRow({super.key, required this.method, required this.onToggle, this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = method;
+    final incomplete = _incompleteReason(m);
+    final on = m.isActive;
+    final sub = incomplete != null
+        ? 'Belum lengkap — ${incomplete[0].toUpperCase()}${incomplete.substring(1)}'
+        : !on
+            ? 'Nonaktif'
+            : _summaryOf(m);
+    return InkWell(
+      onTap: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: on ? BK.accentSoft : BK.card2,
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Icon(_methodIcon(m), size: 20, color: on ? BK.accent : BK.ink3),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.displayName.isNotEmpty ? m.displayName : m.code,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyStrong.copyWith(color: on ? BK.ink : BK.ink2)),
+              const SizedBox(height: 1),
+              Text(sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.smallN.copyWith(color: incomplete != null ? BK.crit : BK.ink3)),
+            ]),
+          ),
+          Switch(value: on, activeThumbColor: BK.accent, onChanged: onToggle),
+          if (onEdit != null) const Icon(Icons.chevron_right_rounded, color: BK.ink3, size: 20) else const SizedBox(width: 6),
+        ]),
+      ),
+    );
+  }
+}
+
+String _summaryOf(PaymentMethod m) {
+  if (m.isCash) return 'Tunai di kasir';
+  final meta = m.meta;
+  switch (m.manualKind) {
+    case PaymentManualKind.qris:
+      return meta.qrImageUrl.isNotEmpty ? 'QR terpasang' : 'QRIS statis';
+    case PaymentManualKind.custom:
+      return m.isOnline ? 'Dibayar dari HP pelanggan' : 'Dicatat di kasir';
+    case PaymentManualKind.ewallet:
+    case PaymentManualKind.transfer:
+      final parts = [
+        if (meta.bankName.trim().isNotEmpty) meta.bankName.trim(),
+        if (meta.accountNumber.trim().isNotEmpty) meta.accountNumber.trim(),
+        if (meta.accountName.trim().isNotEmpty) 'a.n. ${meta.accountName.trim()}',
+      ];
+      return parts.isEmpty ? 'Aktif' : parts.join(' · ');
+  }
+}
+
+IconData _methodIcon(PaymentMethod m) {
+  final c = m.category.toLowerCase();
+  final code = m.code.toLowerCase();
+  if (c.contains('cash') || code.contains('cash')) return Icons.payments_outlined;
+  if (m.manualKind == PaymentManualKind.custom) return Icons.point_of_sale_rounded;
+  if (c.contains('qris') || code.contains('qris')) return Icons.qr_code_2_rounded;
+  if (c.contains('ewallet') || c.contains('wallet') || code.contains('ewallet')) {
+    return Icons.account_balance_wallet_outlined;
+  }
+  if (m.isGateway) return Icons.credit_card_rounded;
+  return Icons.account_balance_outlined;
+}
+
+/// Editor detail metode manual dalam sheet: field sesuai jenis + Simpan/Hapus.
+class _MethodEditor extends StatefulWidget {
+  final PaymentMethod method;
+  final bool isNew;
+  final Future<String> Function(String path) onUpload;
+  const _MethodEditor({required this.method, required this.isNew, required this.onUpload});
+
+  @override
+  State<_MethodEditor> createState() => _MethodEditorState();
+}
+
+class _MethodEditorState extends State<_MethodEditor> {
+  late PaymentMethod _m = widget.method;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = _incompleteReason(_m.copyWith(isActive: true));
+    final title = widget.isNew ? 'Tambah ${_m.displayName}' : 'Ubah ${_m.displayName.isNotEmpty ? _m.displayName : _m.code}';
+    return Padding(
+      padding: EdgeInsets.only(bottom: isTabletDevice(context) ? 0 : MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
+            child: Row(children: [
+              Expanded(child: Text(title, style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: _MethodCard(
+                method: _m,
+                gatewayReady: true,
+                editorMode: true,
+                onUpload: widget.onUpload,
+                onChanged: (v) => setState(() => _m = v),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (reason != null) ...[
+                Row(children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: BK.ink3),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Untuk menyimpan: $reason.',
+                        style: BKText.smallN.copyWith(color: BK.ink3)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+              ],
+              Row(children: [
+                if (!widget.isNew)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.crit,
+                        side: const BorderSide(color: BK.line),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      ),
+                      onPressed: _confirmDelete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: const Text('Hapus'),
+                    ),
+                  ),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: reason != null ? null : () => Navigator.pop(context, _EditResult.save(_m)),
+                    child: Text(widget.isNew ? 'Tambah & aktifkan' : 'Simpan',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 
-  Future<void> _confirmDelete(BuildContext context, PaymentMethodsController c, int index, PaymentMethod m) async {
-    final name = m.displayName.isNotEmpty ? m.displayName : m.code;
+  Future<void> _confirmDelete() async {
+    final name = _m.displayName.isNotEmpty ? _m.displayName : _m.code;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
         title: const Text('Hapus metode?', style: BKText.title),
-        content: Text('"$name" akan dihapus. Perubahan berlaku setelah Simpan.',
-            style: BKText.bodyN),
+        content: Text('"$name" tidak akan muncul lagi sebagai pilihan bayar.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -354,75 +588,8 @@ class _View extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) c.removeAt(index);
+    if (ok == true && mounted) Navigator.pop(context, const _EditResult.delete());
   }
-
-  Widget _intro(int activeCount) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.radius)),
-        child: Row(children: [
-          const Icon(Icons.info_outline_rounded, size: 18, color: BK.accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              activeCount == 0
-                  ? 'Belum ada metode aktif. Aktifkan minimal satu agar customer bisa membayar.'
-                  : '$activeCount metode aktif. Aktifkan/nonaktifkan lewat toggle; isi detail untuk metode transfer.',
-              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35),
-            ),
-          ),
-        ]),
-      );
-
-  Widget _gatewayBanner(BuildContext context, PaymentMethodsController c) {
-    final ready = c.bpayActive;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
-        onTap: () async {
-          await Navigator.of(context).push(
-              adaptiveRoute(const BookinajaPayScreen()));
-          await c.refreshGateway();
-        },
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: ready ? BK.liveSoft : BK.card,
-            borderRadius: BorderRadius.circular(BK.radius),
-            border: Border.all(color: ready ? BK.live.withValues(alpha: 0.3) : BK.line),
-          ),
-          child: Row(children: [
-            Icon(ready ? Icons.verified_rounded : Icons.vpn_key_outlined,
-                size: 20, color: ready ? BK.live : BK.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ready ? 'QRIS otomatis aktif' : 'Aktifkan QRIS otomatis',
-                    style: BKText.bodyStrong),
-                const SizedBox(height: 1),
-                Text(
-                    ready
-                        ? 'Muncul saat pelanggan bayar online & di kasir.'
-                        : 'Daftar Bookinaja Pay — pelanggan scan QRIS, lunas otomatis.',
-                    style: BKText.hintN),
-              ]),
-            ),
-            const Icon(Icons.chevron_right, color: BK.ink3),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _section(String label, String sub) => Padding(
-        padding: const EdgeInsets.only(bottom: 10, top: 4, left: 2),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label,
-              style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
-          const SizedBox(height: 2),
-          Text(sub, style: BKText.smallN),
-        ]),
-      );
 }
 
 class _MethodCard extends StatefulWidget {
@@ -430,14 +597,14 @@ class _MethodCard extends StatefulWidget {
   final bool gatewayReady;
   final Future<String> Function(String path) onUpload;
   final ValueChanged<PaymentMethod> onChanged;
-  final VoidCallback? onDelete;
+  /// Dipakai di sheet editor: tanpa kartu/header/toggle, field selalu tampil.
+  final bool editorMode;
   const _MethodCard({
-    super.key,
     required this.method,
     required this.gatewayReady,
     required this.onUpload,
     required this.onChanged,
-    this.onDelete,
+    this.editorMode = false,
   });
 
   @override
@@ -534,6 +701,9 @@ class _MethodCardState extends State<_MethodCard> {
   Widget build(BuildContext context) {
     final m = widget.method;
     final active = m.isActive && !_locked;
+    if (widget.editorMode) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: _manualFields(m));
+    }
     return BKCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,13 +737,6 @@ class _MethodCardState extends State<_MethodCard> {
                 activeThumbColor: BK.accent,
                 onChanged: _locked ? null : (v) => widget.onChanged(m.copyWith(isActive: v)),
               ),
-              if (widget.onDelete != null)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BK.ink3),
-                  tooltip: 'Hapus metode',
-                  onPressed: widget.onDelete,
-                ),
             ],
           ),
           if (_locked) ...[
