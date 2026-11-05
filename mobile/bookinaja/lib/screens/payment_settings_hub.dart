@@ -44,7 +44,7 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               'Transfer, e-wallet, QRIS, tunai',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentMethodsSettingsScreen()))),
           _tile(context, Icons.qr_code_2_rounded, 'QRIS otomatis (Bookinaja Pay)',
-              'Pelanggan bayar online, lunas otomatis · saldo',
+              'Bayar online & di kasir, lunas otomatis · saldo',
               () => Navigator.of(context).push(adaptiveRoute(const BookinajaPayScreen()))),
           // Cash drawer & Nota/struk dipindah ke "Pengaturan" (Lainnya) — itu
           // setelan POS/perangkat, bukan metode/kebijakan pembayaran.

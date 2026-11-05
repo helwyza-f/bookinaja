@@ -25,7 +25,7 @@ type PaymentTile = { href: string; title: string; sub: string; icon: LucideIcon 
 
 const METHODS: PaymentTile[] = [
   { href: "/admin/settings/payment-methods", title: "Metode pembayaran", sub: "Transfer, e-wallet, QRIS, tunai", icon: WalletCards },
-  { href: "/admin/settings/bookinaja-pay", title: "QRIS otomatis (Bookinaja Pay)", sub: "Pelanggan bayar online, lunas otomatis · saldo", icon: QrCode },
+  { href: "/admin/settings/bookinaja-pay", title: "QRIS otomatis (Bookinaja Pay)", sub: "Bayar online & di kasir, lunas otomatis · saldo", icon: QrCode },
 ];
 const POLICIES: PaymentTile[] = [
   { href: "/admin/settings/payment-policy", title: "Kebijakan pembayaran", sub: "Penuh di depan, DP, atau bayar nanti", icon: Wallet },

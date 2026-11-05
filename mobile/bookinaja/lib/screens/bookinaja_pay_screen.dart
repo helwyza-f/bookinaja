@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -282,14 +286,49 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     return '${d.day} ${m[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
+  /// Ekspor riwayat saldo ke CSV lalu bagikan (paritas tombol CSV web).
+  Future<void> _exportCsv() async {
+    try {
+      final items = await _repo.bpayLedger(limit: 1000);
+      String q(Object v) => '"${'$v'.replaceAll('"', '""')}"';
+      final b = StringBuffer('tanggal,jenis,keterangan,referensi,dibayar,mdr,fee,bersih\n');
+      for (final it in items) {
+        b.writeln([
+          it.createdAt?.toIso8601String() ?? '',
+          it.direction == 'debit' ? 'keluar' : 'masuk',
+          it.label,
+          it.reference,
+          it.gross,
+          it.mdr,
+          it.fee,
+          it.net,
+        ].map(q).join(','));
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/bookinaja-pay-riwayat.csv');
+      await file.writeAsString(b.toString());
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'text/csv')], subject: 'Riwayat saldo Bookinaja Pay'));
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal ekspor CSV', subtitle: '$e');
+    }
+  }
+
   Widget _ledgerCard(BPayOverview ov) {
     final now = DateTime.now();
     return _card(
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-          child: Text('Riwayat saldo', style: BKText.bodyStrong),
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 2),
+          child: Row(children: [
+            Expanded(child: Text('Riwayat saldo', style: BKText.bodyStrong)),
+            if (_ledger.isNotEmpty)
+              TextButton.icon(
+                onPressed: _exportCsv,
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('CSV'),
+              ),
+          ]),
         ),
         const Divider(height: 1, color: BK.line),
         if (_ledger.isEmpty)

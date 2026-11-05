@@ -8,7 +8,7 @@
 // (manual), dan switch "bon tetap terbuka" (prabayar). Setelah lunas (bayar &
 // tutup) sheet berganti ke layar sukses (total, tunai, kembalian, cetak struk).
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Loader2,
@@ -36,6 +36,13 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { formatIDR } from "./pos-format";
+import { DynamicQrisView, type DynamicQris } from "@/components/customer/dynamic-qris-view";
+
+// QRIS otomatis Bookinaja Pay — QR dinamis di layar kasir, lunas via webhook.
+const AUTO_QRIS_CODE = "bookinaja_qris";
+function isAutoQris(m: KasirPaymentMethod) {
+  return m.code.toLowerCase() === AUTO_QRIS_CODE;
+}
 
 export type KasirPaymentMethod = {
   code: string;
@@ -114,6 +121,25 @@ export function KasirPaymentSheet({
   /** Cetak struk dari layar sukses (opsional). */
   onPrint?: () => Promise<void> | void;
 }) {
+  // Daftar metode kasir dari server: memuat QRIS otomatis bila tenant
+  // mengaktifkannya untuk kasir (metode order hanya berisi jalur online).
+  const [autoQrisMethod, setAutoQrisMethod] = useState<KasirPaymentMethod | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    api
+      .get("/sales-orders/payment-methods")
+      .then((res) => {
+        const raw: KasirPaymentMethod[] = Array.isArray(res.data?.items) ? res.data.items : Array.isArray(res.data) ? res.data : [];
+        if (alive) setAutoQrisMethod(raw.find((m) => isAutoQris(m)) ?? null);
+      })
+      .catch(() => alive && setAutoQrisMethod(null));
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+  const [qris, setQris] = useState<DynamicQris | null>(null);
+
   const kasirMethods = useMemo(() => {
     const list = methods.filter(
       (m) =>
@@ -132,8 +158,10 @@ export function KasirPaymentSheet({
     }
     // Tunai selalu di atas.
     list.sort((a, b) => (isCashMethod(a) ? 0 : 1) - (isCashMethod(b) ? 0 : 1));
-    return canSettleCash ? list : list.filter((m) => !isCashMethod(m));
-  }, [methods, canSettleCash]);
+    const out = canSettleCash ? list : list.filter((m) => !isCashMethod(m));
+    if (autoQrisMethod) out.splice(canSettleCash ? 1 : 0, 0, { ...autoQrisMethod, display_name: "QRIS otomatis" });
+    return out;
+  }, [methods, canSettleCash, autoQrisMethod]);
 
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [keepOpen, setKeepOpen] = useState(false);
@@ -157,6 +185,7 @@ export function KasirPaymentSheet({
     kasirMethods.find((m) => m.code === selectedCode) || kasirMethods[0];
   const methodIsCash = method ? isCashMethod(method) : false;
   const methodIsManual = method ? isManualMethod(method) : false;
+  const methodIsAutoQris = method ? isAutoQris(method) : false;
 
   const cashReceived = parseThousands(cashInput);
   const change = cashReceived - total;
@@ -173,6 +202,22 @@ export function KasirPaymentSheet({
     setNote("");
     setShowNote(false);
     setProofUrl("");
+    setQris(null);
+  };
+
+  const createQris = async () => {
+    const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+    const d = res.data || {};
+    if (!d.qr_string) throw new Error("QR tidak tersedia");
+    setQris({ qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id });
+  };
+
+  // QR lunas (webhook) → tutup bon, refresh, layar sukses.
+  const onQrisPaid = async () => {
+    await api.post(`/sales-orders/${orderId}/close`).catch(() => {});
+    void Promise.resolve(onDone()).catch(() => {});
+    setQris(null);
+    setSuccess({ total, cash: null, manual: false });
   };
 
   const handleUploadProof = async (file: File) => {
@@ -200,6 +245,10 @@ export function KasirPaymentSheet({
     if (!method || !canConfirm) return;
     setBusy(true);
     try {
+      if (methodIsAutoQris) {
+        await createQris();
+        return;
+      }
       if (methodIsCash) {
         await api.post(`/sales-orders/${orderId}/settle-cash`, {
           payment_method: "cash",
@@ -228,8 +277,8 @@ export function KasirPaymentSheet({
         });
       }
     } catch (error) {
-      const err = error as { response?: { data?: { error?: string } } };
-      toast.error(err.response?.data?.error || "Pembayaran gagal");
+      const err = error as { response?: { data?: { error?: string } }; message?: string };
+      toast.error(err.response?.data?.error || err.message || "Pembayaran gagal");
     } finally {
       setBusy(false);
     }
@@ -243,7 +292,19 @@ export function KasirPaymentSheet({
         if (!v) reset();
       }}
     >
-      {success ? (
+      {qris ? (
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle className="text-base font-semibold">QRIS otomatis</DialogTitle>
+          <DynamicQrisView
+            qris={qris}
+            amount={total}
+            detailEndpoint={`/sales-orders/${orderId}`}
+            onPaid={() => void onQrisPaid()}
+            onRegenerate={createQris}
+            onCancel={() => setQris(null)}
+          />
+        </DialogContent>
+      ) : success ? (
         <DialogContent className="gap-4 sm:max-w-sm">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/15">
             <Check className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -372,7 +433,11 @@ export function KasirPaymentSheet({
                           >
                             {m.display_name}
                           </div>
-                          {!isCashMethod(m) ? (
+                          {isAutoQris(m) ? (
+                            <div className="text-[11px] text-slate-400">
+                              QR tampil di layar · lunas otomatis
+                            </div>
+                          ) : !isCashMethod(m) ? (
                             <div className="text-[11px] text-slate-400">
                               Bukti opsional · langsung lunas
                             </div>
@@ -389,7 +454,8 @@ export function KasirPaymentSheet({
                 </div>
               </div>
 
-              {/* Switch bon tetap terbuka (prabayar) */}
+              {/* Switch bon tetap terbuka (prabayar) — tak berlaku utk QRIS otomatis */}
+              <div className={cn(methodIsAutoQris && "hidden")}>
               <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-slate-900 dark:text-white">
@@ -406,6 +472,7 @@ export function KasirPaymentSheet({
                   onCheckedChange={setKeepOpen}
                   className="mt-0.5"
                 />
+              </div>
               </div>
             </div>
 
@@ -579,9 +646,11 @@ export function KasirPaymentSheet({
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {busy
                 ? "Memproses..."
-                : keepOpen
-                  ? "Bayar, bon tetap buka"
-                  : "Terima pembayaran"}
+                : methodIsAutoQris
+                  ? "Tampilkan QR"
+                  : keepOpen
+                    ? "Bayar, bon tetap buka"
+                    : "Terima pembayaran"}
             </Button>
           </div>
         </DialogContent>
