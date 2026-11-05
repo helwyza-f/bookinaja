@@ -1,3 +1,4 @@
+import '../models/bookinaja_pay.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../models/cancellation_policy.dart';
@@ -670,4 +671,21 @@ class SettingsRepository {
 
   Future<void> deleteBogoPromo(String id) =>
       _api.delete('/admin/bogo-promos/$id');
+
+  // ---- Bookinaja Pay (QRIS otomatis akun platform) ----
+
+  Future<BPayOverview> bpayOverview() async {
+    final res = await _api.get('/admin/bookinaja-pay');
+    return BPayOverview.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<void> bpaySaveAccount(Map<String, dynamic> body) async {
+    await _api.put('/admin/bookinaja-pay/account', body: body);
+  }
+
+  Future<List<BPayLedgerItem>> bpayLedger({int limit = 50}) async {
+    final res = await _api.get('/admin/bookinaja-pay/ledger?limit=$limit');
+    final items = res is Map && res['items'] is List ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
 }

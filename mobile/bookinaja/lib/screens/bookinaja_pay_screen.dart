@@ -1,0 +1,488 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../models/bookinaja_pay.dart';
+import '../repositories/settings_repository.dart';
+import '../theme.dart';
+import '../ui/error_text.dart';
+import '../ui/toast.dart';
+import '../widgets/ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
+
+/// QRIS otomatis · Bookinaja Pay — PARITAS web /admin/settings/bookinaja-pay:
+/// status verifikasi, saldo tersedia/tertahan, riwayat, & formulir penerima
+/// dana (S&K, pemilik, usaha, rekening pencairan).
+class BookinajaPayScreen extends StatefulWidget {
+  const BookinajaPayScreen({super.key});
+
+  @override
+  State<BookinajaPayScreen> createState() => _BookinajaPayScreenState();
+}
+
+class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
+  SettingsRepository get _repo => context.read<SettingsRepository>();
+  BPayOverview? _ov;
+  List<BPayLedgerItem> _ledger = const [];
+  bool _editing = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final ov = await _repo.bpayOverview();
+      final ledger = await _repo.bpayLedger().catchError((_) => <BPayLedgerItem>[]);
+      if (!mounted) return;
+      setState(() {
+        _ov = ov;
+        _ledger = ledger;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ov = _ov;
+    return Scaffold(
+      backgroundColor: BK.bg,
+      appBar: AppBar(
+        backgroundColor: BK.bg,
+        elevation: 0,
+        title: Text('QRIS otomatis', style: BKText.title),
+      ),
+      body: ov == null
+          ? Center(
+              child: _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(BK.s4),
+                      child: Text('Gagal memuat: $_error', textAlign: TextAlign.center),
+                    )
+                  : const CircularProgressIndicator(),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(BK.s4, BK.s2, BK.s4, 40),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _content(ov),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  List<Widget> _content(BPayOverview ov) {
+    final st = ov.account.status;
+    final showForm = _editing || st == 'none' || st == 'draft' || st == 'rejected';
+    return [
+      _statusCard(ov),
+      const SizedBox(height: BK.s3),
+      if ((st == 'verified' || ov.balance.txCount > 0) && !_editing) ...[
+        _balanceCards(ov),
+        const SizedBox(height: BK.s3),
+        _ledgerCard(ov),
+        const SizedBox(height: BK.s3),
+      ],
+      if (showForm)
+        _AccountForm(
+          ov: ov,
+          repo: _repo,
+          onCancel: _editing ? () => setState(() => _editing = false) : null,
+          onSaved: () async {
+            setState(() => _editing = false);
+            await _load();
+          },
+        )
+      else
+        _summary(ov),
+    ];
+  }
+
+  Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) => Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.r14),
+          border: Border.all(color: BK.line),
+        ),
+        child: child,
+      );
+
+  Widget _statusCard(BPayOverview ov) {
+    final st = ov.account.status;
+    final total = ov.mdrBps + ov.feeBps;
+    var (Color color, IconData icon, String badge) = switch (st) {
+      'verified' => (BK.live, Icons.verified_user_rounded, 'Terverifikasi'),
+      'submitted' => (BK.accent, Icons.schedule_rounded, 'Menunggu verifikasi'),
+      'rejected' => (BK.crit, Icons.gpp_maybe_rounded, 'Perlu perbaikan'),
+      'suspended' => (BK.crit, Icons.gpp_maybe_rounded, 'Ditangguhkan'),
+      'draft' => (BK.accent, Icons.qr_code_2_rounded, 'Draf'),
+      _ => (BK.accent, Icons.qr_code_2_rounded, 'Belum daftar'),
+    };
+    var headline = 'Terima pembayaran QRIS otomatis';
+    var body = 'Biaya ${bpayPct(total)} per transaksi (${bpayPct(ov.mdrBps)} QRIS sesuai aturan BI + '
+        '${bpayPct(ov.feeBps)} layanan Bookinaja). Saldo bisa ditarik H+${ov.settleDays}.';
+    if (st == 'submitted') {
+      headline = 'Data sedang diverifikasi';
+      body = 'Tim Bookinaja memeriksa data & rekeningmu (biasanya 1–2 hari kerja). Kami kabari setelah selesai.';
+    } else if (st == 'verified') {
+      headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi — menunggu aktivasi';
+      body = ov.active
+          ? 'Pelanggan kini melihat opsi QRIS saat bayar booking/pesanan online. Pembayaran tercatat otomatis.'
+          : 'Datamu sudah lolos verifikasi. QRIS akan aktif begitu program dibuka untuk bisnismu.';
+    } else if (st == 'rejected') {
+      headline = 'Data perlu diperbaiki';
+      body = ov.account.rejectionReason.isNotEmpty
+          ? ov.account.rejectionReason
+          : 'Periksa kembali data di bawah lalu ajukan ulang.';
+    } else if (st == 'suspended') {
+      headline = 'Bookinaja Pay ditangguhkan';
+      body = ov.account.rejectionReason.isNotEmpty
+          ? ov.account.rejectionReason
+          : 'Hubungi tim Bookinaja untuk informasi lebih lanjut.';
+    }
+    return _card(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r10)),
+          child: Icon(icon, color: color, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(headline, style: BKText.bodyStrong),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+                child: Text(badge, style: BKText.micro.copyWith(color: color, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text(body, style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.35)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _balanceCards(BPayOverview ov) {
+    final b = ov.balance;
+    Widget stat(String label, int value, String sub, {bool big = false}) => _card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Rp${rupiah(value)}',
+                style: (big ? BKText.title : BKText.bodyStrong).copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text(sub, style: BKText.micro.copyWith(color: BK.ink3)),
+          ]),
+        );
+    return Column(children: [
+      stat('Saldo tersedia', b.available, 'Penarikan segera hadir · min. Rp${rupiah(ov.minWithdraw)}', big: true),
+      const SizedBox(height: BK.s2),
+      Row(children: [
+        Expanded(child: stat('Tertahan (H+${ov.settleDays})', b.pending, 'Menunggu settlement')),
+        const SizedBox(width: BK.s2),
+        Expanded(
+          child: stat('Total diterima', b.totalNet,
+              '${b.txCount} transaksi · biaya Rp${rupiah(b.totalMdr + b.totalFee)}'),
+        ),
+      ]),
+    ]);
+  }
+
+  String _fmtDate(DateTime? d) {
+    if (d == null) return '—';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${m[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _ledgerCard(BPayOverview ov) {
+    final now = DateTime.now();
+    return _card(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: Text('Riwayat saldo', style: BKText.bodyStrong),
+        ),
+        const Divider(height: 1, color: BK.line),
+        if (_ledger.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 14),
+            child: Text('Belum ada transaksi. Pembayaran QRIS pelanggan akan muncul di sini.',
+                textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+          )
+        else
+          for (final it in _ledger) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(it.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+                    Text(
+                      '${_fmtDate(it.createdAt)}${it.isCredit ? ' · dibayar Rp${rupiah(it.gross)} · biaya Rp${rupiah(it.mdr + it.fee)}' : ''}',
+                      style: BKText.micro.copyWith(color: BK.ink3),
+                    ),
+                  ]),
+                ),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('${it.isCredit ? '+' : '−'}Rp${rupiah(it.net)}',
+                      style: BKText.bodyStrong.copyWith(color: it.isCredit ? BK.live : BK.crit)),
+                  if (it.isCredit && it.availableAt != null && it.availableAt!.isAfter(now))
+                    Text('tersedia ${_fmtDate(it.availableAt)}', style: BKText.micro.copyWith(color: BK.ink3)),
+                ]),
+              ]),
+            ),
+            const Divider(height: 1, color: BK.line),
+          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          child: Text('Dana tiap transaksi tersedia H+${ov.settleDays} setelah dibayar.',
+              style: BKText.micro.copyWith(color: BK.ink3)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _summary(BPayOverview ov) {
+    final a = ov.account;
+    final rows = <(String, String)>[
+      ('Pemilik', '${a.ownerName} · NIK ••••${a.ownerNikLast4}'),
+      ('Usaha', [a.businessName, if (a.businessNib.isNotEmpty) 'NIB ${a.businessNib}'].join(' · ')),
+      ('Rekening', '${a.bankName} ${a.bankAccountNumber} · a.n. ${a.bankAccountName}'),
+      ('Diajukan', _fmtDate(a.submittedAt)),
+      if (a.verifiedAt != null) ('Terverifikasi', _fmtDate(a.verifiedAt)),
+    ];
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('Data penerima dana', style: BKText.bodyStrong)),
+          OutlinedButton(
+            onPressed: () => setState(() => _editing = true),
+            style: OutlinedButton.styleFrom(foregroundColor: BK.ink, side: const BorderSide(color: BK.line)),
+            child: const Text('Ubah data'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 100, child: Text(r.$1, style: BKText.bodyMdN.copyWith(color: BK.ink3))),
+              Expanded(child: Text(r.$2.isEmpty ? '—' : r.$2, style: BKText.bodyMd)),
+            ]),
+          ),
+        if (a.status == 'verified')
+          Text('Mengubah pemilik atau rekening akan menonaktifkan QRIS sementara sampai diverifikasi ulang.',
+              style: BKText.micro.copyWith(color: BK.ink3)),
+      ]),
+    );
+  }
+}
+
+class _AccountForm extends StatefulWidget {
+  const _AccountForm({required this.ov, required this.repo, required this.onSaved, this.onCancel});
+  final BPayOverview ov;
+  final SettingsRepository repo;
+  final Future<void> Function() onSaved;
+  final VoidCallback? onCancel;
+
+  @override
+  State<_AccountForm> createState() => _AccountFormState();
+}
+
+class _AccountFormState extends State<_AccountForm> {
+  late final BPayAccount a = widget.ov.account;
+  late final _ownerName = TextEditingController(text: a.ownerName);
+  final _nik = TextEditingController();
+  late final _phone = TextEditingController(text: a.ownerPhone);
+  late final _bizName = TextEditingController(text: a.businessName);
+  late final _nib = TextEditingController(text: a.businessNib);
+  late final _address = TextEditingController(text: a.businessAddress);
+  late String _bank = a.bankName;
+  late final _accNo = TextEditingController(text: a.bankAccountNumber);
+  late final _accName = TextEditingController(text: a.bankAccountName);
+  late bool _accept = a.termsCurrent;
+  String? _busy;
+
+  @override
+  void dispose() {
+    for (final c in [_ownerName, _nik, _phone, _bizName, _nib, _address, _accNo, _accName]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save(bool submit) async {
+    setState(() => _busy = submit ? 'submit' : 'draft');
+    try {
+      await widget.repo.bpaySaveAccount({
+        'owner_name': _ownerName.text.trim(),
+        'owner_nik': _nik.text.trim(),
+        'owner_phone': _phone.text.trim(),
+        'business_name': _bizName.text.trim(),
+        'business_nib': _nib.text.trim(),
+        'business_address': _address.text.trim(),
+        'bank_name': _bank,
+        'bank_account_number': _accNo.text.trim(),
+        'bank_account_name': _accName.text.trim(),
+        'accept_terms': _accept,
+        'submit': submit,
+      });
+      if (!mounted) return;
+      BkToast.success(context, submit ? 'Data diajukan untuk verifikasi' : 'Draf tersimpan');
+      await widget.onSaved();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Widget _field(String label, TextEditingController c,
+      {bool required = false, String hint = '', String? helper, TextInputType? kb, int maxLines = 1}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        bkFieldLabel(label, required: required),
+        TextField(
+          controller: c,
+          keyboardType: kb,
+          maxLines: maxLines,
+          inputFormatters: kb == TextInputType.number ? [FilteringTextInputFormatter.digitsOnly] : null,
+          style: BKText.bodyN.copyWith(color: BK.ink),
+          decoration: bkInputDecoration(hint),
+        ),
+        if (helper != null) ...[
+          const SizedBox(height: 4),
+          Text(helper, style: BKText.micro.copyWith(color: BK.ink3)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _section(String t) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Text(t.toUpperCase(),
+            style: BKText.micro.copyWith(color: BK.ink3, fontWeight: FontWeight.w800, letterSpacing: 1)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r14),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Data penerima dana', style: BKText.bodyStrong),
+        const SizedBox(height: 2),
+        Text('Dipakai untuk verifikasi & mencairkan saldo. Rekening sebaiknya atas nama pemilik atau usaha.',
+            style: BKText.small.copyWith(color: BK.ink3)),
+        const SizedBox(height: 10),
+        _section('Pemilik'),
+        _field('Nama sesuai KTP', _ownerName, required: true, hint: 'Nama lengkap'),
+        _field('NIK', _nik,
+            required: true,
+            kb: TextInputType.number,
+            hint: a.ownerNikLast4.isNotEmpty ? '••••••••••••${a.ownerNikLast4}' : '16 digit',
+            helper: a.ownerNikLast4.isNotEmpty
+                ? 'Tersimpan ••••${a.ownerNikLast4}. Kosongkan bila tidak berubah.'
+                : 'Disimpan terenkripsi.'),
+        _field('No. HP / WhatsApp', _phone, required: true, kb: TextInputType.phone, hint: '08xxxxxxxxxx'),
+        _section('Usaha'),
+        _field('Nama usaha', _bizName, required: true),
+        _field('NIB', _nib, kb: TextInputType.number, helper: 'Nomor Induk Berusaha, bila ada.'),
+        _field('Alamat usaha', _address, maxLines: 2),
+        _section('Rekening pencairan'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            bkFieldLabel('Bank', required: true),
+            DropdownButtonFormField<String>(
+              initialValue: bpayBanks.contains(_bank) ? _bank : null,
+              isExpanded: true,
+              hint: const Text('Pilih bank'),
+              items: [for (final b in bpayBanks) DropdownMenuItem(value: b, child: Text(b))],
+              onChanged: (v) => setState(() => _bank = v ?? ''),
+              decoration: bkInputDecoration(''),
+            ),
+          ]),
+        ),
+        _field('Nomor rekening', _accNo, required: true, kb: TextInputType.number),
+        _field('Atas nama', _accName, required: true),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Syarat & ketentuan Bookinaja Pay', style: BKText.small.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            for (var i = 0; i < widget.ov.terms.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${i + 1}. ${widget.ov.terms[i]}', style: BKText.micro.copyWith(color: BK.ink2, height: 1.35)),
+              ),
+            const SizedBox(height: 4),
+            InkWell(
+              onTap: () => setState(() => _accept = !_accept),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Checkbox(
+                  value: _accept,
+                  onChanged: (v) => setState(() => _accept = v ?? false),
+                  visualDensity: VisualDensity.compact,
+                  activeColor: BK.accent,
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text('Saya sudah membaca dan menyetujui syarat & ketentuan di atas.', style: BKText.bodyMdN),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          if (widget.onCancel != null)
+            TextButton(onPressed: _busy == null ? widget.onCancel : null, child: const Text('Batal')),
+          const Spacer(),
+          OutlinedButton(
+            onPressed: _busy == null ? () => _save(false) : null,
+            style: OutlinedButton.styleFrom(foregroundColor: BK.ink, side: const BorderSide(color: BK.line)),
+            child: Text(_busy == 'draft' ? 'Menyimpan…' : 'Simpan draf'),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: _busy == null && _accept ? () => _save(true) : null,
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            child: Text(_busy == 'submit' ? 'Mengajukan…' : 'Ajukan verifikasi'),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
