@@ -74,14 +74,14 @@ type AccountView struct {
 
 // Balance = ringkasan saldo tenant dari ledger bpay_*.
 type Balance struct {
-	Available   int64 `json:"available"`    // bisa ditarik
-	Pending     int64 `json:"pending"`      // menunggu settlement (H+N)
-	TotalGross  int64 `json:"total_gross"`  // total dibayar pelanggan
-	TotalMDR    int64 `json:"total_mdr"`    // total biaya QRIS
-	TotalFee    int64 `json:"total_fee"`    // total biaya layanan Bookinaja
-	TotalNet    int64 `json:"total_net"`    // total masuk ke tenant
-	TotalPayout int64 `json:"total_payout"` // total sudah ditarik/dipotong
-	TxCount     int64 `json:"tx_count"`
+	Available   int64 `db:"available" json:"available"`       // bisa ditarik
+	Pending     int64 `db:"pending" json:"pending"`           // menunggu settlement (H+N)
+	TotalGross  int64 `db:"total_gross" json:"total_gross"`   // total dibayar pelanggan
+	TotalMDR    int64 `db:"total_mdr" json:"total_mdr"`       // total biaya QRIS
+	TotalFee    int64 `db:"total_fee" json:"total_fee"`       // total biaya layanan Bookinaja
+	TotalNet    int64 `db:"total_net" json:"total_net"`       // total masuk ke tenant
+	TotalPayout int64 `db:"total_payout" json:"total_payout"` // total sudah ditarik/dipotong
+	TxCount     int64 `db:"tx_count" json:"tx_count"`
 }
 
 // LedgerItem = satu baris riwayat saldo.
