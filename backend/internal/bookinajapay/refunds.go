@@ -111,49 +111,79 @@ func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, 
 	return &RefundResult{OrderID: src.OrderID, RefundKey: refundKey, Amount: req.Amount, Status: status}, nil
 }
 
-// midtransRefund memanggil Direct Refund (QRIS/e-wallet) lalu fallback ke
-// refund standar, di tiap akun platform sampai order dikenali.
+// midtransRefund mencari dulu akun platform pemilik order lewat Status API,
+// lalu refund HANYA di akun itu (Direct Refund QRIS/e-wallet → fallback refund
+// standar). Error yang dikembalikan berasal dari akun pemilik order, bukan 404
+// dari akun lain yang kebetulan dicoba belakangan.
 func midtransRefund(ctx context.Context, creds []platformmidtrans.Creds, orderID, refundKey string, amount int64, reason string) (string, error) {
 	client := &http.Client{Timeout: 20 * time.Second}
-	body, _ := json.Marshal(map[string]any{"refund_key": refundKey, "amount": amount, "reason": reason})
-	var lastErr error = errors.New("transaksi tidak ditemukan di akun Midtrans")
-	for _, c := range creds {
+	call := func(c platformmidtrans.Creds, method, path string, body []byte) (map[string]any, int, error) {
 		base := "https://api.sandbox.midtrans.com"
 		if strings.EqualFold(c.Environment, "production") {
 			base = "https://api.midtrans.com"
 		}
-		for _, path := range []string{"/refund/online/direct", "/refund"} {
-			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v2/"+orderID+path, bytes.NewReader(body))
-			req.SetBasicAuth(c.ServerKey, "")
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Accept", "application/json")
-			resp, err := client.Do(req)
-			if err != nil {
-				lastErr = err
-				continue
-			}
-			raw, _ := io.ReadAll(resp.Body)
-			resp.Body.Close()
-			var out map[string]any
-			_ = json.Unmarshal(raw, &out)
-			code := fmt.Sprint(out["status_code"])
-			switch code {
-			case "200", "201":
-				return strings.ToLower(fmt.Sprint(out["transaction_status"])), nil
-			case "404", "401":
-				// bukan di akun ini / endpoint tak berlaku → coba berikutnya
-				if m := fmt.Sprint(out["status_message"]); m != "" && m != "<nil>" {
-					lastErr = errors.New(m)
-				}
-				continue
-			default:
-				msg := fmt.Sprint(out["status_message"])
-				if msg == "" || msg == "<nil>" {
-					msg = fmt.Sprintf("http %d", resp.StatusCode)
-				}
-				lastErr = fmt.Errorf("%s (kode %s)", msg, code)
-			}
+		var rd io.Reader
+		if body != nil {
+			rd = bytes.NewReader(body)
 		}
+		req, _ := http.NewRequestWithContext(ctx, method, base+"/v2/"+orderID+path, rd)
+		req.SetBasicAuth(c.ServerKey, "")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		return out, resp.StatusCode, nil
 	}
-	return "", lastErr
+	msgOf := func(out map[string]any, httpCode int) string {
+		m := fmt.Sprint(out["status_message"])
+		if m == "" || m == "<nil>" {
+			m = fmt.Sprintf("http %d", httpCode)
+		}
+		return fmt.Sprintf("%s (kode %v)", m, out["status_code"])
+	}
+
+	// 1) Temukan akun pemilik order.
+	var owner *platformmidtrans.Creds
+	var lookupErr error
+	for i := range creds {
+		out, hc, err := call(creds[i], http.MethodGet, "/status", nil)
+		if err != nil {
+			lookupErr = err
+			continue
+		}
+		if code := fmt.Sprint(out["status_code"]); code == "404" || code == "401" || hc == 401 {
+			continue
+		}
+		owner = &creds[i]
+		break
+	}
+	if owner == nil {
+		if lookupErr != nil {
+			return "", lookupErr
+		}
+		return "", errors.New("transaksi tidak ditemukan di akun Midtrans platform")
+	}
+
+	// 2) Refund di akun pemilik saja.
+	body, _ := json.Marshal(map[string]any{"refund_key": refundKey, "amount": amount, "reason": reason})
+	var errs []string
+	for _, path := range []string{"/refund/online/direct", "/refund"} {
+		out, hc, err := call(*owner, http.MethodPost, path, body)
+		if err != nil {
+			errs = append(errs, path+": "+err.Error())
+			continue
+		}
+		switch fmt.Sprint(out["status_code"]) {
+		case "200", "201":
+			return strings.ToLower(fmt.Sprint(out["transaction_status"])), nil
+		}
+		errs = append(errs, msgOf(out, hc))
+	}
+	return "", fmt.Errorf("[%s] %s", owner.Environment, strings.Join(errs, "; "))
 }
