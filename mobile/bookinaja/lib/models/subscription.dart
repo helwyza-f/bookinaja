@@ -44,7 +44,7 @@ class SubscriptionInfo {
 }
 
 /// Hasil checkout (POST /billing/checkout). [redirectUrl] adalah halaman
-/// pembayaran hosted (Midtrans Snap / invoice Xendit) yang dibuka di WebView.
+/// pembayaran hosted (Midtrans Snap) yang dibuka di WebView.
 class CheckoutResult {
   final String orderId;
   final String redirectUrl;

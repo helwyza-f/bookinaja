@@ -138,7 +138,7 @@ class SettingsRepository {
   }
 
   /// GET /admin/payment-gateway/all → {items:[AdminView], active_provider}.
-  /// Semua provider tersimpan (Midtrans & Xendit berdampingan) + mana yg aktif.
+  /// Semua provider tersimpan (BYO lama; Xendit sudah dipensiunkan) + mana yg aktif.
   Future<({List<PaymentGateway> items, String activeProvider})>
   getPaymentGateways() async {
     final res = await _api.get('/admin/payment-gateway/all');

@@ -10,7 +10,7 @@ import '../repositories/settings_repository.dart';
 import '../state/settings_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
-import 'payment_gateway_settings.dart';
+import 'bookinaja_pay_screen.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -381,7 +381,7 @@ class _View extends StatelessWidget {
       child: GestureDetector(
         onTap: () async {
           await Navigator.of(context).push(
-              adaptiveRoute(const PaymentGatewaySettingsScreen()));
+              adaptiveRoute(const BookinajaPayScreen()));
           await c.refreshGateway();
         },
         child: Container(
@@ -403,7 +403,7 @@ class _View extends StatelessWidget {
                 Text(
                     ready
                         ? 'Metode online di bawah bisa diaktifkan.'
-                        : 'Midtrans / Xendit — perlu untuk metode online.',
+                        : 'QRIS otomatis (Bookinaja Pay) — untuk pembayaran online.',
                     style: BKText.hintN),
               ]),
             ),
@@ -730,7 +730,7 @@ class _MethodCardState extends State<_MethodCard> {
     return GestureDetector(
       onTap: () async {
         await Navigator.of(context)
-            .push(adaptiveRoute(const PaymentGatewaySettingsScreen()));
+            .push(adaptiveRoute(const BookinajaPayScreen()));
         if (!mounted) return;
         // Perbarui status gateway agar metode ter-unlock bila baru di-setup.
         await context.read<PaymentMethodsController>().refreshGateway();

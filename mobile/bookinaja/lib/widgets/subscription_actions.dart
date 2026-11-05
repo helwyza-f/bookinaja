@@ -50,7 +50,7 @@ Future<bool> runSubscriptionCheckout(
       return false;
     }
     // QRIS (Core API): layar render QR + polling status. Fallback WebView utk
-    // gateway hosted (mis. Xendit) bila QR tak tersedia.
+    // gateway hosted (Snap) bila QR tak tersedia.
     final paid = res.hasQris
         ? await Navigator.of(context).push<bool>(
             MaterialPageRoute(

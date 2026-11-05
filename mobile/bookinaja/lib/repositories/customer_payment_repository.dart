@@ -53,7 +53,7 @@ class CustomerPaymentRepository {
   }
 
   /// Mulai checkout gateway booking setelah metode dipilih customer. Backend
-  /// mengembalikan hosted payment page (Midtrans/Xendit) untuk WebView.
+  /// mengembalikan hosted payment page (Midtrans) untuk WebView.
   Future<GatewayCheckout> checkoutGateway(
     String bookingId, {
     required String scope,
