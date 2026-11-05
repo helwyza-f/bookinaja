@@ -1,0 +1,206 @@
+package bookinajapay
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/helwiza/backend/internal/platform/bpay"
+	"github.com/helwiza/backend/internal/platform/platformmidtrans"
+)
+
+// Rekonsiliasi: cocokkan transaksi QRIS Bookinaja Pay kita dgn status di
+// Midtrans (Status API). Lunas di Midtrans tapi belum tercatat (webhook
+// terlewat) → status dari Midtrans diproses ulang lewat pipeline webhook yg
+// sama (verifikasi signature + idempoten). Selisih nominal ditandai.
+
+// NotificationHandler = midtrans.Service.HandleNotification (diinjeksi di main
+// agar paket ini tak bergantung langsung ke paket midtrans).
+type NotificationHandler func(ctx context.Context, payload map[string]any) error
+
+func (s *Service) SetNotificationHandler(fn NotificationHandler) { s.notify = fn }
+
+type ReconcileItem struct {
+	OrderID        string `json:"order_id"`
+	TenantName     string `json:"tenant_name"`
+	Kind           string `json:"kind"` // booking | order
+	OurStatus      string `json:"our_status"`
+	MidtransStatus string `json:"midtrans_status"`
+	Amount         int64  `json:"amount"`
+	MidtransAmount int64  `json:"midtrans_amount"`
+	LedgerGross    int64  `json:"ledger_gross"`
+	Result         string `json:"result"` // ok | recovered | mismatch | unpaid | not_found | error
+	Note           string `json:"note,omitempty"`
+}
+
+type ReconcileReport struct {
+	RanAt     time.Time       `json:"ran_at"`
+	Days      int             `json:"days"`
+	Checked   int             `json:"checked"`
+	OK        int             `json:"ok"`
+	Recovered int             `json:"recovered"`
+	Mismatch  int             `json:"mismatch"`
+	Errors    int             `json:"errors"`
+	Items     []ReconcileItem `json:"items"`
+}
+
+type attemptRow struct {
+	OrderID    string `db:"gateway_order_id"`
+	Kind       string `db:"kind"`
+	Status     string `db:"status"`
+	Amount     int64  `db:"amount"`
+	TenantName string `db:"tenant_name"`
+}
+
+var (
+	lastReportMu sync.Mutex
+	lastReport   *ReconcileReport
+)
+
+// LastReconcile = laporan terakhir (otomatis/manual) untuk admin panel.
+func LastReconcile() *ReconcileReport {
+	lastReportMu.Lock()
+	defer lastReportMu.Unlock()
+	return lastReport
+}
+
+func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, error) {
+	if days <= 0 || days > 31 {
+		days = 3
+	}
+	rep := ReconcileReport{RanAt: time.Now().UTC(), Days: days, Items: []ReconcileItem{}}
+	rows := []attemptRow{}
+	if err := s.db.SelectContext(ctx, &rows, `
+		SELECT a.gateway_order_id, 'booking' AS kind, a.status, a.amount::bigint AS amount, t.name AS tenant_name
+		FROM booking_payment_attempts a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.method_code = $1 AND a.gateway_order_id <> '' AND a.created_at > NOW() - make_interval(days => $2)
+		UNION ALL
+		SELECT a.gateway_order_id, 'order' AS kind, a.status, a.amount::bigint AS amount, t.name AS tenant_name
+		FROM sales_order_payment_attempts a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.method_code = $1 AND a.gateway_order_id <> '' AND a.created_at > NOW() - make_interval(days => $2)
+		ORDER BY 1`, bpay.Method, days); err != nil {
+		return rep, err
+	}
+	creds := platformmidtrans.AllCreds(ctx, s.db)
+	for _, r := range rows {
+		item := ReconcileItem{OrderID: r.OrderID, Kind: r.Kind, OurStatus: r.Status, Amount: r.Amount, TenantName: r.TenantName}
+		status, payload, err := fetchStatus(ctx, creds, r.OrderID)
+		rep.Checked++
+		if err != nil {
+			item.Result, item.Note = "error", err.Error()
+			rep.Errors++
+			rep.Items = append(rep.Items, item)
+			continue
+		}
+		if payload == nil {
+			item.Result = "not_found"
+			rep.Items = append(rep.Items, item)
+			continue
+		}
+		item.MidtransStatus = status
+		item.MidtransAmount = parseAmount(payload["gross_amount"])
+		_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+			WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+
+		paidAtMidtrans := status == "settlement" || status == "capture"
+		switch {
+		case !paidAtMidtrans:
+			item.Result = "unpaid"
+		case item.LedgerGross == 0:
+			// Webhook terlewat → proses ulang status dari Midtrans.
+			if s.notify == nil {
+				item.Result, item.Note = "error", "handler notifikasi belum terpasang"
+				rep.Errors++
+			} else if err := s.notify(ctx, payload); err != nil {
+				item.Result, item.Note = "error", "gagal memproses ulang: "+err.Error()
+				rep.Errors++
+			} else {
+				item.Result = "recovered"
+				rep.Recovered++
+				_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+					WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+			}
+		case item.LedgerGross != item.MidtransAmount:
+			item.Result = "mismatch"
+			item.Note = fmt.Sprintf("ledger %d vs Midtrans %d", item.LedgerGross, item.MidtransAmount)
+			rep.Mismatch++
+		default:
+			item.Result = "ok"
+			rep.OK++
+		}
+		if item.Result != "unpaid" && item.Result != "not_found" {
+			rep.Items = append(rep.Items, item)
+		}
+	}
+	lastReportMu.Lock()
+	lastReport = &rep
+	lastReportMu.Unlock()
+	return rep, nil
+}
+
+// fetchStatus mencoba tiap akun platform (sandbox/production) sampai order
+// dikenali. payload nil = tak ditemukan di akun mana pun.
+func fetchStatus(ctx context.Context, creds []platformmidtrans.Creds, orderID string) (string, map[string]any, error) {
+	client := &http.Client{Timeout: 15 * time.Second}
+	var lastErr error
+	for _, c := range creds {
+		base := "https://api.sandbox.midtrans.com"
+		if strings.EqualFold(c.Environment, "production") {
+			base = "https://api.midtrans.com"
+		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v2/"+orderID+"/status", nil)
+		req.SetBasicAuth(c.ServerKey, "")
+		req.Header.Set("Accept", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			lastErr = fmt.Errorf("respons Midtrans tak terbaca (http %d)", resp.StatusCode)
+			continue
+		}
+		code := fmt.Sprint(out["status_code"])
+		if code == "404" || code == "401" {
+			continue // bukan di akun ini
+		}
+		return strings.ToLower(fmt.Sprint(out["transaction_status"])), out, nil
+	}
+	return "", nil, lastErr
+}
+
+func parseAmount(v any) int64 {
+	var f float64
+	_, _ = fmt.Sscanf(fmt.Sprint(v), "%f", &f)
+	return int64(f + 0.5)
+}
+
+// StartAutoReconcile menjalankan rekonsiliasi berkala (bila program menyala).
+func (s *Service) StartAutoReconcile(every time.Duration) {
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for range t.C {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			if bpay.Load(ctx, s.db).Enabled {
+				rep, err := s.Reconcile(ctx, 2)
+				if err != nil {
+					log.Printf("[BPAY RECONCILE] gagal: %v", err)
+				} else if rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0 {
+					log.Printf("[BPAY RECONCILE] checked=%d recovered=%d mismatch=%d errors=%d",
+						rep.Checked, rep.Recovered, rep.Mismatch, rep.Errors)
+				}
+			}
+			cancel()
+		}
+	}()
+}

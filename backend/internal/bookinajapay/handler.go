@@ -64,11 +64,8 @@ func (h *Handler) SaveAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "data tidak valid"})
 		return
 	}
-	var actor *uuid.UUID
-	if id, err := uuid.Parse(c.GetString("userID")); err == nil {
-		actor = &id
-	}
-	view, err := h.svc.SaveAccount(c.Request.Context(), tenantID, actor, req)
+	label, actor := h.actorOf(c)
+	view, err := h.svc.SaveAccount(c.Request.Context(), tenantID, actor, label, req)
 	if err != nil {
 		fail(c, err, "gagal menyimpan data")
 		return
@@ -158,7 +155,7 @@ func (h *Handler) AdminAction(c *gin.Context) {
 		Reason string `json:"reason"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	by, _ := actorOf(c)
+	by, _ := h.actorOf(c)
 	if err := h.svc.AdminSetStatus(c.Request.Context(), id, c.Param("action"), by, req.Reason); err != nil {
 		fail(c, err, "gagal memperbarui status")
 		return
@@ -186,13 +183,27 @@ func (h *Handler) AdminUpdateConfig(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func actorOf(c *gin.Context) (string, *uuid.UUID) {
+// actorOf = label pelaku utk audit: email user (staff/owner/admin platform),
+// cadangan email akun, terakhir "user:<id>".
+func (h *Handler) actorOf(c *gin.Context) (string, *uuid.UUID) {
 	var id *uuid.UUID
-	if u, err := uuid.Parse(c.GetString("userID")); err == nil {
+	if u, err := uuid.Parse(fmt.Sprint(c.GetString("userID"))); err == nil {
 		id = &u
 	}
-	if e := c.GetString("userEmail"); e != "" {
+	if e := strings.TrimSpace(c.GetString("userEmail")); e != "" {
 		return e, id
+	}
+	ctx := c.Request.Context()
+	var email string
+	if id != nil {
+		if err := h.svc.db.GetContext(ctx, &email, `SELECT email FROM users WHERE id = $1`, *id); err == nil && email != "" {
+			return email, id
+		}
+	}
+	if raw, ok := c.Get("accountID"); ok {
+		if err := h.svc.db.GetContext(ctx, &email, `SELECT email FROM accounts WHERE id::text = $1`, fmt.Sprint(raw)); err == nil && email != "" {
+			return email, id
+		}
 	}
 	if id != nil {
 		return "user:" + id.String(), id
@@ -231,7 +242,7 @@ func (h *Handler) RequestWithdrawal(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "nominal tidak valid"})
 		return
 	}
-	actor, actorID := actorOf(c)
+	actor, actorID := h.actorOf(c)
 	w, err := h.svc.RequestWithdrawal(c.Request.Context(), tenantID, actorID, actor, req.Amount)
 	if err != nil {
 		fail(c, err, "gagal mengajukan penarikan")
@@ -247,7 +258,7 @@ func (h *Handler) CancelWithdrawal(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
 		return
 	}
-	actor, _ := actorOf(c)
+	actor, _ := h.actorOf(c)
 	if err := h.svc.CancelWithdrawal(c.Request.Context(), tenantID, actor, c.Param("id")); err != nil {
 		fail(c, err, "gagal membatalkan")
 		return
@@ -285,7 +296,7 @@ func (h *Handler) AdminListWithdrawals(c *gin.Context) {
 func (h *Handler) AdminProcessWithdrawal(c *gin.Context) {
 	var req ProcessWithdrawalReq
 	_ = c.ShouldBindJSON(&req)
-	actor, _ := actorOf(c)
+	actor, _ := h.actorOf(c)
 	if err := h.svc.ProcessWithdrawal(c.Request.Context(), c.Param("id"), c.Param("action"), actor, req); err != nil {
 		fail(c, err, "gagal memproses penarikan")
 		return
@@ -306,4 +317,41 @@ func (h *Handler) AdminAudit(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminReconcile POST /platform/bookinaja-pay/reconcile?days=
+func (h *Handler) AdminReconcile(c *gin.Context) {
+	days, _ := strconv.Atoi(c.Query("days"))
+	rep, err := h.svc.Reconcile(c.Request.Context(), days)
+	if err != nil {
+		fail(c, err, "gagal rekonsiliasi")
+		return
+	}
+	c.JSON(http.StatusOK, rep)
+}
+
+// AdminLastReconcile GET /platform/bookinaja-pay/reconcile
+func (h *Handler) AdminLastReconcile(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"report": LastReconcile()})
+}
+
+// Refund POST /admin/bookinaja-pay/refunds {ledger_id, amount, reason}
+func (h *Handler) Refund(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	var req RefundReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "data tidak valid"})
+		return
+	}
+	actor, _ := h.actorOf(c)
+	res, err := h.svc.Refund(c.Request.Context(), tenantID, actor, req)
+	if err != nil {
+		fail(c, err, "gagal memproses refund")
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }

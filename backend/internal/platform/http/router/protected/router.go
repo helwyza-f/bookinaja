@@ -63,6 +63,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/bookinaja-pay/accounts/:tenant_id/audit", h.AdminAudit)
 				platformProtected.POST("/bookinaja-pay/accounts/:tenant_id/:action", h.AdminAction)
 				platformProtected.GET("/bookinaja-pay/summary", h.AdminSummary)
+				platformProtected.GET("/bookinaja-pay/reconcile", h.AdminLastReconcile)
+				platformProtected.POST("/bookinaja-pay/reconcile", h.AdminReconcile)
 				platformProtected.GET("/bookinaja-pay/withdrawals", h.AdminListWithdrawals)
 				platformProtected.POST("/bookinaja-pay/withdrawals/:id/:action", h.AdminProcessWithdrawal)
 			}
@@ -323,6 +325,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)
 						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.RequestWithdrawal)
 						delegAdmin.POST("/bookinaja-pay/withdrawals/:id/cancel", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.CancelWithdrawal)
+						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Refund)
 					}
 					// Setelan pembayaran
 					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)

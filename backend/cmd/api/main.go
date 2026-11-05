@@ -276,7 +276,9 @@ func main() {
 	scheduler.SetNotifiers(notificationSvc, notificationSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
-	bookinajaPayHdl := bookinajapay.NewHandler(bookinajapay.NewService(db))
+	bookinajaPaySvc := bookinajapay.NewService(db)
+	bookinajaPaySvc.SetNotificationHandler(midtransSvc.HandleNotification)
+	bookinajaPayHdl := bookinajapay.NewHandler(bookinajaPaySvc)
 
 	// WhatsApp CRM + Leads: engine multi-tenant (Fase 1 Model A). Webhook inbound
 	// diproses ke DB via service; kontak baru auto-jadi lead.
@@ -368,6 +370,7 @@ func main() {
 	}
 	dispatcher.Start()
 	reconciler.Start()
+	bookinajaPaySvc.StartAutoReconcile(30 * time.Minute)
 	scheduler.Start()
 	waBroadcastSender.Start()
 

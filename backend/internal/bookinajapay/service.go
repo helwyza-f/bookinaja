@@ -14,8 +14,9 @@ import (
 )
 
 type Service struct {
-	db   *sqlx.DB
-	repo *Repository
+	db     *sqlx.DB
+	repo   *Repository
+	notify NotificationHandler
 }
 
 func NewService(db *sqlx.DB) *Service { return &Service{db: db, repo: NewRepository(db)} }
@@ -101,7 +102,7 @@ func bankChanged(old *accountRow, n accountRow) bool {
 }
 
 // SaveAccount menyimpan draft atau mengajukan verifikasi.
-func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, req SaveAccountReq) (AccountView, error) {
+func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, actorLabel string, req SaveAccountReq) (AccountView, error) {
 	old, err := s.repo.getAccount(ctx, tenantID)
 	if err != nil {
 		return AccountView{}, err
@@ -176,8 +177,7 @@ func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uu
 	if err := s.repo.upsertAccount(ctx, tenantID, row, actor); err != nil {
 		return AccountView{}, err
 	}
-	actorLabel := ""
-	if actor != nil {
+	if actorLabel == "" && actor != nil {
 		actorLabel = "user:" + actor.String()
 	}
 	action := "account.saved"

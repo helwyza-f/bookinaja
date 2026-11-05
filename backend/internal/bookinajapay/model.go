@@ -101,6 +101,7 @@ type LedgerItem struct {
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
 	AvailableAt time.Time `db:"-" json:"available_at"`
 	Label       string    `db:"label" json:"label"`
+	Refunded    int64     `db:"refunded" json:"refunded"` // utk kredit: total sudah di-refund
 }
 
 // Overview = respons GET /admin/bookinaja-pay.
