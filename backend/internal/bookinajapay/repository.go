@@ -79,9 +79,14 @@ func (r *Repository) setStatus(ctx context.Context, tenantID uuid.UUID, status, 
 // balance menghitung saldo dari ledger bpay_* (kredit net − debit), memisahkan
 // yang masih dalam masa settlement (H+settleDays).
 func (r *Repository) balance(ctx context.Context, tenantID uuid.UUID, settleDays int) (Balance, error) {
+	return balanceWith(ctx, r.db, tenantID, settleDays)
+}
+
+// balanceWith bisa dipanggil dalam tx (penarikan mengunci per tenant dulu).
+func balanceWith(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID, settleDays int) (Balance, error) {
 	var b Balance
 	cutoff := time.Now().Add(-time.Duration(settleDays) * 24 * time.Hour)
-	err := r.db.GetContext(ctx, &b, `
+	err := sqlx.GetContext(ctx, q, &b, `
 		SELECT
 			COALESCE(SUM(net_amount) FILTER (WHERE direction = 'credit' AND created_at <= $3), 0)
 			  - COALESCE(SUM(net_amount) FILTER (WHERE direction = 'debit'), 0)           AS available,
@@ -95,7 +100,17 @@ func (r *Repository) balance(ctx context.Context, tenantID uuid.UUID, settleDays
 		FROM tenant_ledger_entries
 		WHERE tenant_id = $1 AND source_type LIKE $2 AND status = 'settled'`,
 		tenantID, "bpay_%", cutoff)
-	return b, err
+	if err != nil {
+		return b, err
+	}
+	// Penarikan yg masih diproses mencadangkan saldo (belum jadi debit ledger).
+	if err := sqlx.GetContext(ctx, q, &b.Reserved, `
+		SELECT COALESCE(SUM(amount), 0) FROM tenant_bpay_withdrawals
+		WHERE tenant_id = $1 AND status IN ('requested','approved')`, tenantID); err != nil {
+		return b, err
+	}
+	b.Available -= b.Reserved
+	return b, nil
 }
 
 // ledger = riwayat saldo terbaru (dengan label booking/pesanan).

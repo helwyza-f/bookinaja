@@ -158,10 +158,7 @@ func (h *Handler) AdminAction(c *gin.Context) {
 		Reason string `json:"reason"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	by := c.GetString("userEmail")
-	if by == "" {
-		by = c.GetString("userID")
-	}
+	by, _ := actorOf(c)
 	if err := h.svc.AdminSetStatus(c.Request.Context(), id, c.Param("action"), by, req.Reason); err != nil {
 		fail(c, err, "gagal memperbarui status")
 		return
@@ -187,4 +184,126 @@ func (h *Handler) AdminUpdateConfig(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+func actorOf(c *gin.Context) (string, *uuid.UUID) {
+	var id *uuid.UUID
+	if u, err := uuid.Parse(c.GetString("userID")); err == nil {
+		id = &u
+	}
+	if e := c.GetString("userEmail"); e != "" {
+		return e, id
+	}
+	if id != nil {
+		return "user:" + id.String(), id
+	}
+	return "", id
+}
+
+// ---- Penarikan (tenant) ----
+
+// ListWithdrawals GET /admin/bookinaja-pay/withdrawals
+func (h *Handler) ListWithdrawals(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	items, err := h.svc.ListWithdrawals(c.Request.Context(), &tenantID, "", 50)
+	if err != nil {
+		fail(c, err, "gagal memuat penarikan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// RequestWithdrawal POST /admin/bookinaja-pay/withdrawals {amount}
+func (h *Handler) RequestWithdrawal(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	var req struct {
+		Amount int64 `json:"amount"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Amount <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "nominal tidak valid"})
+		return
+	}
+	actor, actorID := actorOf(c)
+	w, err := h.svc.RequestWithdrawal(c.Request.Context(), tenantID, actorID, actor, req.Amount)
+	if err != nil {
+		fail(c, err, "gagal mengajukan penarikan")
+		return
+	}
+	c.JSON(http.StatusOK, w)
+}
+
+// CancelWithdrawal POST /admin/bookinaja-pay/withdrawals/:id/cancel
+func (h *Handler) CancelWithdrawal(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	actor, _ := actorOf(c)
+	if err := h.svc.CancelWithdrawal(c.Request.Context(), tenantID, actor, c.Param("id")); err != nil {
+		fail(c, err, "gagal membatalkan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// ---- Penarikan & ringkasan (admin platform) ----
+
+// AdminSummary GET /platform/bookinaja-pay/summary
+func (h *Handler) AdminSummary(c *gin.Context) {
+	p, err := h.svc.PlatformSummary(c.Request.Context())
+	if err != nil {
+		fail(c, err, "gagal memuat ringkasan")
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// AdminListWithdrawals GET /platform/bookinaja-pay/withdrawals?status=&tenant_id=
+func (h *Handler) AdminListWithdrawals(c *gin.Context) {
+	var tid *uuid.UUID
+	if id, err := uuid.Parse(c.Query("tenant_id")); err == nil {
+		tid = &id
+	}
+	items, err := h.svc.ListWithdrawals(c.Request.Context(), tid, c.Query("status"), 200)
+	if err != nil {
+		fail(c, err, "gagal memuat penarikan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminProcessWithdrawal POST /platform/bookinaja-pay/withdrawals/:id/:action (approve|paid|reject)
+func (h *Handler) AdminProcessWithdrawal(c *gin.Context) {
+	var req ProcessWithdrawalReq
+	_ = c.ShouldBindJSON(&req)
+	actor, _ := actorOf(c)
+	if err := h.svc.ProcessWithdrawal(c.Request.Context(), c.Param("id"), c.Param("action"), actor, req); err != nil {
+		fail(c, err, "gagal memproses penarikan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// AdminAudit GET /platform/bookinaja-pay/accounts/:tenant_id/audit
+func (h *Handler) AdminAudit(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("tenant_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	items, err := h.svc.AuditLog(c.Request.Context(), id, 100)
+	if err != nil {
+		fail(c, err, "gagal memuat audit")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
 }

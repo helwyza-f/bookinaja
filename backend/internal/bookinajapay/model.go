@@ -82,6 +82,7 @@ type Balance struct {
 	TotalNet    int64 `db:"total_net" json:"total_net"`       // total masuk ke tenant
 	TotalPayout int64 `db:"total_payout" json:"total_payout"` // total sudah ditarik/dipotong
 	TxCount     int64 `db:"tx_count" json:"tx_count"`
+	Reserved    int64 `db:"-" json:"reserved"` // penarikan sedang diproses
 }
 
 // LedgerItem = satu baris riwayat saldo.

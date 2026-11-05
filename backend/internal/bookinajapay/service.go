@@ -176,6 +176,18 @@ func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uu
 	if err := s.repo.upsertAccount(ctx, tenantID, row, actor); err != nil {
 		return AccountView{}, err
 	}
+	actorLabel := ""
+	if actor != nil {
+		actorLabel = "user:" + actor.String()
+	}
+	action := "account.saved"
+	if req.Submit {
+		action = "account.submitted"
+	}
+	_ = audit(ctx, s.db, tenantID, actorLabel, action, map[string]any{
+		"status": row.Status, "bank": row.BankName, "account_last4": last4(row.BankAccountNumber),
+		"terms_version": row.TermsVersion,
+	})
 	saved, err := s.repo.getAccount(ctx, tenantID)
 	if err != nil {
 		return AccountView{}, err
@@ -269,8 +281,11 @@ func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action
 	default:
 		return invalid("aksi tidak dikenal")
 	}
-	_, err = s.repo.setStatus(ctx, tenantID, status, by, strings.TrimSpace(reason))
-	return err
+	if _, err = s.repo.setStatus(ctx, tenantID, status, by, strings.TrimSpace(reason)); err != nil {
+		return err
+	}
+	_ = audit(ctx, s.db, tenantID, by, "account."+action, map[string]any{"reason": strings.TrimSpace(reason)})
+	return nil
 }
 
 // AdminConfig / AdminUpdateConfig = setelan program (flag, allowlist, biaya).
@@ -281,4 +296,11 @@ func (s *Service) AdminUpdateConfig(ctx context.Context, cfg bpay.Config) (bpay.
 		return bpay.Config{}, err
 	}
 	return bpay.Load(ctx, s.db), nil
+}
+
+func last4(s string) string {
+	if len(s) <= 4 {
+		return s
+	}
+	return s[len(s)-4:]
 }

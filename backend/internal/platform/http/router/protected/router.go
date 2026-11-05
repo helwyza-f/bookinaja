@@ -60,7 +60,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.PUT("/bookinaja-pay/config", h.AdminUpdateConfig)
 				platformProtected.GET("/bookinaja-pay/accounts", h.AdminList)
 				platformProtected.GET("/bookinaja-pay/accounts/:tenant_id", h.AdminGet)
+				platformProtected.GET("/bookinaja-pay/accounts/:tenant_id/audit", h.AdminAudit)
 				platformProtected.POST("/bookinaja-pay/accounts/:tenant_id/:action", h.AdminAction)
+				platformProtected.GET("/bookinaja-pay/summary", h.AdminSummary)
+				platformProtected.GET("/bookinaja-pay/withdrawals", h.AdminListWithdrawals)
+				platformProtected.POST("/bookinaja-pay/withdrawals/:id/:action", h.AdminProcessWithdrawal)
 			}
 			platformProtected.GET("/payment-gateway/midtrans", cfg.PlatformHandler.GetPlatformMidtrans)
 			platformProtected.PUT("/payment-gateway/midtrans", cfg.PlatformHandler.UpdatePlatformMidtrans)
@@ -316,6 +320,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						delegAdmin.PUT("/bookinaja-pay/account", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.SaveAccount)
 						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
 						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
+						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)
+						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.RequestWithdrawal)
+						delegAdmin.POST("/bookinaja-pay/withdrawals/:id/cancel", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.CancelWithdrawal)
 					}
 					// Setelan pembayaran
 					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
