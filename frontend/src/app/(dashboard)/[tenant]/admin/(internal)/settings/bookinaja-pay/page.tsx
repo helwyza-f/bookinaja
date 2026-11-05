@@ -19,11 +19,24 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { formatIDR } from "@/lib/pricing";
 import {
   BANKS,
   BPAY_STATUS_META,
+  WITHDRAWAL_STATUS,
+  cancelBPayWithdrawal,
+  listBPayWithdrawals,
+  requestBPayWithdrawal,
+  type BPayWithdrawal,
   downloadBPayLedgerCSV,
   getBPayOverview,
   listBPayLedger,
@@ -104,6 +117,7 @@ export default function BookinajaPayPage() {
       {(st === "verified" || ov.balance.tx_count > 0) && !editing ? (
         <>
           <BalanceCards ov={ov} />
+          <WithdrawPanel ov={ov} onChange={load} />
           <LedgerList items={ledger} settleDays={ov.settle_days} />
         </>
       ) : null}
@@ -188,7 +202,7 @@ function BalanceCards({ ov }: { ov: BPayOverview }) {
         </div>
         <div className="mt-1 text-2xl font-bold tabular-nums">{formatIDR(b.available)}</div>
         <div className="mt-0.5 text-[11px] text-muted-foreground">
-          Penarikan segera hadir · min. {formatIDR(ov.min_withdraw)}
+          {b.reserved > 0 ? `${formatIDR(b.reserved)} sedang diproses · ` : ""}min. tarik {formatIDR(ov.min_withdraw)}
         </div>
       </Card>
       <Card className="p-4">
@@ -487,6 +501,170 @@ function AccountForm({
           Ajukan verifikasi
         </Button>
       </div>
+    </Card>
+  );
+}
+
+const W_TONE = {
+  ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  bad: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  muted: "bg-muted text-muted-foreground",
+};
+
+// Tarik saldo ke rekening terverifikasi + riwayat penarikan.
+function WithdrawPanel({ ov, onChange }: { ov: BPayOverview; onChange: () => Promise<void> }) {
+  const [items, setItems] = useState<BPayWithdrawal[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const a = ov.account;
+  const avail = Math.max(ov.balance.available, 0);
+  const canWithdraw = a.status === "verified" && avail >= ov.min_withdraw;
+
+  const reload = useCallback(async () => {
+    setItems(await listBPayWithdrawals().catch(() => []));
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    listBPayWithdrawals()
+      .catch(() => [] as BPayWithdrawal[])
+      .then((l) => alive && setItems(l));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const n = Number(amount.replace(/\D/g, "")) || 0;
+
+  async function submit() {
+    setBusy(true);
+    try {
+      await requestBPayWithdrawal(n);
+      toast.success("Penarikan diajukan", { description: "Dana ditransfer setelah diproses tim Bookinaja." });
+      setOpen(false);
+      setAmount("");
+      await Promise.all([reload(), onChange()]);
+    } catch (err) {
+      toast.error((err as ApiErr).response?.data?.error || "Gagal mengajukan penarikan");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel(id: string) {
+    try {
+      await cancelBPayWithdrawal(id);
+      toast.success("Penarikan dibatalkan");
+      await Promise.all([reload(), onChange()]);
+    } catch (err) {
+      toast.error((err as ApiErr).response?.data?.error || "Gagal membatalkan");
+    }
+  }
+
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <div>
+          <div className="text-sm font-semibold">Tarik saldo</div>
+          <div className="text-[11px] text-muted-foreground">
+            Ke {a.bank_name} {a.bank_account_number} a.n. {a.bank_account_name}
+          </div>
+        </div>
+        <Button size="sm" disabled={!canWithdraw} onClick={() => setOpen(true)}>
+          <Wallet className="mr-1.5 h-3.5 w-3.5" /> Tarik saldo
+        </Button>
+      </div>
+      {!canWithdraw && a.status === "verified" ? (
+        <p className="border-b px-4 py-2 text-[11px] text-muted-foreground">
+          Saldo tersedia minimal {formatIDR(ov.min_withdraw)} untuk bisa ditarik.
+        </p>
+      ) : null}
+      {items == null ? (
+        <Skeleton className="m-4 h-10" />
+      ) : items.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">Belum ada penarikan.</p>
+      ) : (
+        <div className="divide-y">
+          {items.map((w) => {
+            const meta = WITHDRAWAL_STATUS[w.status];
+            return (
+              <div key={w.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold tabular-nums">{formatIDR(w.amount)}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {fmtDate(w.requested_at)}
+                    {w.transfer_ref ? ` · ref ${w.transfer_ref}` : ""}
+                    {w.reason ? ` · ${w.reason}` : ""}
+                  </div>
+                </div>
+                {w.proof_url ? (
+                  <a href={w.proof_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary underline">
+                    Bukti
+                  </a>
+                ) : null}
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", W_TONE[meta.tone])}>
+                  {meta.label}
+                </span>
+                {w.status === "requested" ? (
+                  <Button size="sm" variant="ghost" onClick={() => void cancel(w.id)}>
+                    Batal
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Tarik saldo</DialogTitle>
+            <DialogDescription>
+              Tersedia {formatIDR(avail)} · ke {a.bank_name} {a.bank_account_number}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+              <Input
+                autoFocus
+                inputMode="numeric"
+                className="h-11 pl-9 text-lg font-semibold"
+                value={n ? n.toLocaleString("id-ID") : ""}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" variant="outline" onClick={() => setAmount(String(avail))}>
+                Semua
+              </Button>
+              {[100000, 500000, 1000000].filter((v) => v <= avail).map((v) => (
+                <Button key={v} size="sm" variant="outline" onClick={() => setAmount(String(v))}>
+                  {formatIDR(v)}
+                </Button>
+              ))}
+            </div>
+            {n > 0 && n < ov.min_withdraw ? (
+              <p className="text-[11px] text-rose-600">Minimal {formatIDR(ov.min_withdraw)}</p>
+            ) : n > avail ? (
+              <p className="text-[11px] text-rose-600">Melebihi saldo tersedia</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+              Batal
+            </Button>
+            <Button onClick={() => void submit()} disabled={busy || n < ov.min_withdraw || n > avail}>
+              {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              Ajukan {n ? formatIDR(n) : ""}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -34,7 +34,44 @@ export type BPayBalance = {
   total_net: number;
   total_payout: number;
   tx_count: number;
+  reserved: number;
 };
+
+export type BPayWithdrawal = {
+  id: string;
+  amount: number;
+  status: "requested" | "approved" | "paid" | "rejected" | "cancelled";
+  bank_name: string;
+  bank_account_number: string;
+  bank_account_name: string;
+  requested_at: string;
+  processed_at?: string;
+  transfer_ref?: string;
+  proof_url?: string;
+  reason?: string;
+};
+
+export const WITHDRAWAL_STATUS: Record<BPayWithdrawal["status"], { label: string; tone: "info" | "ok" | "bad" | "muted" }> = {
+  requested: { label: "Diajukan", tone: "info" },
+  approved: { label: "Diproses", tone: "info" },
+  paid: { label: "Ditransfer", tone: "ok" },
+  rejected: { label: "Ditolak", tone: "bad" },
+  cancelled: { label: "Dibatalkan", tone: "muted" },
+};
+
+export async function listBPayWithdrawals(): Promise<BPayWithdrawal[]> {
+  const { data } = await api.get("/admin/bookinaja-pay/withdrawals");
+  return Array.isArray(data?.items) ? (data.items as BPayWithdrawal[]) : [];
+}
+
+export async function requestBPayWithdrawal(amount: number): Promise<BPayWithdrawal> {
+  const { data } = await api.post("/admin/bookinaja-pay/withdrawals", { amount });
+  return data as BPayWithdrawal;
+}
+
+export async function cancelBPayWithdrawal(id: string): Promise<void> {
+  await api.post(`/admin/bookinaja-pay/withdrawals/${id}/cancel`);
+}
 
 export type BPayOverview = {
   program_enabled: boolean;
