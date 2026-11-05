@@ -702,4 +702,8 @@ class SettingsRepository {
   Future<void> bpayCancelWithdrawal(String id) async {
     await _api.post('/admin/bookinaja-pay/withdrawals/$id/cancel', body: const {});
   }
+
+  Future<void> bpayRefund({required String ledgerId, required int amount, required String reason}) async {
+    await _api.post('/admin/bookinaja-pay/refunds', body: {'ledger_id': ledgerId, 'amount': amount, 'reason': reason});
+  }
 }

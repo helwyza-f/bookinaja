@@ -257,6 +257,17 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
                       style: BKText.bodyStrong.copyWith(color: it.isCredit ? BK.live : BK.crit)),
                   if (it.isCredit && it.availableAt != null && it.availableAt!.isAfter(now))
                     Text('tersedia ${_fmtDate(it.availableAt)}', style: BKText.micro.copyWith(color: BK.ink3)),
+                  if (it.refunded > 0)
+                    Text('di-refund Rp${rupiah(it.refunded)}', style: BKText.micro.copyWith(color: BK.crit)),
+                  if (it.refundable > 0)
+                    GestureDetector(
+                      onTap: () => _openRefund(it),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('Refund',
+                            style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
                 ]),
               ]),
             ),
@@ -359,6 +370,19 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           ],
       ]),
     );
+  }
+
+  Future<void> _openRefund(BPayLedgerItem it) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RefundSheet(item: it, repo: _repo),
+    );
+    if (ok == true) {
+      if (mounted) BkToast.success(context, 'Refund diproses', subtitle: 'Dana dikembalikan ke pelanggan melalui Midtrans.');
+      await _load();
+    }
   }
 
   Future<void> _openWithdraw(BPayOverview ov, int avail) async {
@@ -688,6 +712,99 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
               onPressed: _busy || n < min || n > widget.available ? null : _submit,
               style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
               child: Text(_busy ? 'Mengajukan…' : (n > 0 ? 'Ajukan Rp${rupiah(n)}' : 'Ajukan penarikan')),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _RefundSheet extends StatefulWidget {
+  const _RefundSheet({required this.item, required this.repo});
+  final BPayLedgerItem item;
+  final SettingsRepository repo;
+
+  @override
+  State<_RefundSheet> createState() => _RefundSheetState();
+}
+
+class _RefundSheetState extends State<_RefundSheet> {
+  late final _amount = TextEditingController(text: '${widget.item.refundable}');
+  final _reason = TextEditingController();
+  bool _busy = false;
+
+  int get _n => int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _busy = true);
+    try {
+      await widget.repo.bpayRefund(ledgerId: widget.item.id, amount: _n, reason: _reason.text.trim());
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Refund gagal', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.item;
+    final max = it.refundable;
+    final n = _n;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        decoration: const BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Refund ke pelanggan', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text('${it.label} · dibayar Rp${rupiah(it.gross)}', style: BKText.small.copyWith(color: BK.ink3)),
+            const SizedBox(height: 14),
+            bkFieldLabel('Nominal', required: true),
+            TextField(
+              controller: _amount,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              decoration: bkInputDecoration('0', prefix: 'Rp'),
+            ),
+            if (n > max) ...[
+              const SizedBox(height: 4),
+              Text('Maksimal Rp${rupiah(max)}', style: BKText.micro.copyWith(color: BK.crit)),
+            ],
+            const SizedBox(height: 12),
+            bkFieldLabel('Alasan', required: true),
+            TextField(
+              controller: _reason,
+              onChanged: (_) => setState(() {}),
+              decoration: bkInputDecoration('mis. pesanan dibatalkan'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Saldo bisnismu berkurang Rp${rupiah(n)}. Biaya QRIS transaksi awal tidak dikembalikan. '
+              'Status booking/pesanan tidak berubah otomatis.',
+              style: BKText.micro.copyWith(color: BK.ink3),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy || n <= 0 || n > max || _reason.text.trim().isEmpty ? null : _submit,
+              style: FilledButton.styleFrom(backgroundColor: BK.crit, minimumSize: const Size.fromHeight(48)),
+              child: Text(_busy ? 'Memproses…' : 'Refund Rp${rupiah(n)}'),
             ),
           ]),
         ),

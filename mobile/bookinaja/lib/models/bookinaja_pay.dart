@@ -107,9 +107,10 @@ class BPayOverview {
 
 class BPayLedgerItem {
   final String id, direction, label, reference;
-  final int gross, mdr, fee, net;
+  final int gross, mdr, fee, net, refunded;
   final DateTime? createdAt, availableAt;
   const BPayLedgerItem({
+    this.refunded = 0,
     required this.id,
     this.direction = 'credit',
     this.label = '',
@@ -122,6 +123,7 @@ class BPayLedgerItem {
     this.availableAt,
   });
   bool get isCredit => direction == 'credit';
+  int get refundable => isCredit ? gross - refunded : 0;
   factory BPayLedgerItem.fromJson(Map<String, dynamic> j) => BPayLedgerItem(
         id: _s(j['id']),
         direction: _s(j['direction']),
@@ -131,6 +133,7 @@ class BPayLedgerItem {
         mdr: _int(j['mdr']),
         fee: _int(j['fee']),
         net: _int(j['net']),
+        refunded: _int(j['refunded']),
         createdAt: _dt(j['created_at']),
         availableAt: _dt(j['available_at']),
       );
