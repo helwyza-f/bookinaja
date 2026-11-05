@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,6 +305,16 @@ func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action
 		return err
 	}
 	_ = audit(ctx, s.db, tenantID, by, "account."+action, map[string]any{"reason": strings.TrimSpace(reason)})
+	// Verifikasi = siap jalan: masukkan ke allowlist program agar QRIS langsung
+	// aktif tanpa admin mengetik ID manual (tak perlu bila program dibuka utk semua).
+	if status == StatusVerified {
+		if cfg := bpay.Load(ctx, s.db); !cfg.AllTenants && !slices.ContainsFunc(cfg.TenantIDs, func(id string) bool { return strings.EqualFold(strings.TrimSpace(id), tenantID.String()) }) {
+			cfg.TenantIDs = append(cfg.TenantIDs, tenantID.String())
+			if err := bpay.Save(ctx, s.db, cfg); err == nil {
+				_ = audit(ctx, s.db, tenantID, by, "program.allowlisted", nil)
+			}
+		}
+	}
 	return nil
 }
 

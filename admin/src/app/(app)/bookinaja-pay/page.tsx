@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatIDR } from "@/lib/format";
-import { uploadPlatformImage } from "@/lib/platform-admin";
+import { getPlatformTenants, uploadPlatformImage } from "@/lib/platform-admin";
 import {
   ACCOUNT_STATUS_LABEL,
   RECONCILE_RESULT_LABEL,
@@ -541,7 +541,7 @@ function SettingsTab() {
 
 function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () => void }) {
   const [cfg, setCfg] = useState<BPayConfig>({ ...initial, tenant_ids: initial.tenant_ids ?? [] });
-  const [ids, setIds] = useState((initial.tenant_ids ?? []).join("\n"));
+  const [ids, setIds] = useState<string[]>(initial.tenant_ids ?? []);
   const [busy, setBusy] = useState(false);
   const num = (k: keyof BPayConfig) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setCfg((c) => ({ ...c, [k]: Number(e.target.value || 0) }));
@@ -551,10 +551,7 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
     try {
       await saveBPayConfig({
         ...cfg,
-        tenant_ids: ids
-          .split(/[\s,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean),
+        tenant_ids: ids,
       });
       toast.success("Setelan disimpan");
       onSaved();
@@ -582,13 +579,11 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
         </label>
         {!cfg.all_tenants ? (
           <div className="space-y-1.5">
-            <Label>Tenant ID yang diizinkan (satu per baris)</Label>
-            <textarea
-              rows={4}
-              value={ids}
-              onChange={(e) => setIds(e.target.value)}
-              className="w-full rounded-md border bg-background p-2 font-mono text-xs"
-            />
+            <Label>Tenant yang diizinkan</Label>
+            <TenantPicker value={ids} onChange={setIds} />
+            <p className="text-xs text-muted-foreground">
+              Tenant yang diverifikasi otomatis ditambahkan ke daftar ini.
+            </p>
           </div>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-4">
@@ -620,6 +615,67 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// Pemilih tenant: cari nama/slug, klik untuk menambah; chip untuk menghapus.
+function TenantPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const { data: tenants } = useSWR("platform-tenants-all", getPlatformTenants);
+  const [q, setQ] = useState("");
+  const byId = new Map((tenants ?? []).map((t) => [t.id, t]));
+  const query = q.trim().toLowerCase();
+  const results = query
+    ? (tenants ?? [])
+        .filter((t) => !value.includes(t.id))
+        .filter((t) => `${t.name} ${t.slug}`.toLowerCase().includes(query))
+        .slice(0, 8)
+    : [];
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {value.length === 0 ? <span className="text-xs text-muted-foreground">Belum ada tenant.</span> : null}
+        {value.map((id) => {
+          const t = byId.get(id);
+          return (
+            <span key={id} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pl-2.5 pr-1 text-xs">
+              <span className="font-medium">{t?.name ?? id.slice(0, 8)}</span>
+              {t ? <span className="text-muted-foreground">{t.slug}</span> : null}
+              <button
+                type="button"
+                aria-label="Hapus"
+                onClick={() => onChange(value.filter((x) => x !== id))}
+                className="ml-0.5 rounded-full px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari tenant (nama / slug)…" />
+      {results.length ? (
+        <div className="divide-y rounded-md border">
+          {results.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                onChange([...value, t.id]);
+                setQ("");
+              }}
+              className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted/50"
+            >
+              <span>
+                <span className="font-medium">{t.name}</span> <span className="text-muted-foreground">{t.slug}</span>
+              </span>
+              <span className="text-xs text-primary">Tambah</span>
+            </button>
+          ))}
+        </div>
+      ) : query ? (
+        <p className="text-xs text-muted-foreground">Tidak ada tenant cocok.</p>
+      ) : null}
+    </div>
   );
 }
 
