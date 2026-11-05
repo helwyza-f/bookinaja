@@ -117,6 +117,8 @@ export default function PaymentMethodsSettingsPage() {
 
   const [items, setItems] = useState<Method[]>([]);
   const [gatewayReady, setGatewayReady] = useState(false);
+  // QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
+  const [bpayActive, setBpayActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -136,6 +138,10 @@ export default function PaymentMethodsSettingsPage() {
     void (async () => {
       try {
         const [mRes, gRes] = await Promise.allSettled([api.get("/admin/payment-methods"), api.get("/admin/payment-gateway")]);
+        api
+          .get("/admin/bookinaja-pay")
+          .then((r) => setBpayActive(Boolean(r.data?.active)))
+          .catch(() => setBpayActive(false));
         const g = gRes.status === "fulfilled" ? gRes.value.data?.data ?? gRes.value.data : null;
         const ready = Boolean(g?.provider && g?.server_key_set && String(g?.status || "").toLowerCase() !== "disabled");
         setGatewayReady(ready);
@@ -210,7 +216,9 @@ export default function PaymentMethodsSettingsPage() {
   const indexed = items.map((m, i) => [i, m] as const);
   const cash = indexed.filter(([, m]) => !isGateway(m) && !isManual(m));
   const manual = indexed.filter(([, m]) => isManual(m));
-  const gateway = indexed.filter(([, m]) => isGateway(m));
+  // Gateway BYO lama (Midtrans) sudah dipensiunkan → tampil hanya bila masih
+  // aktif; QRIS otomatis kini lewat Bookinaja Pay (banner).
+  const gateway = indexed.filter(([, m]) => isGateway(m) && m.is_active);
   const activeCount = items.filter((m) => m.is_active).length;
   const card = ([i, m]: readonly [number, Method]) => (
     <MethodCard
@@ -255,30 +263,30 @@ export default function PaymentMethodsSettingsPage() {
             Tambah rekening / QRIS
           </Button>
 
-          {gateway.length ? (
+          {(
             <>
-              <Section label="Pembayaran online" sub="Otomatis via payment gateway" />
+              <Section label="QRIS otomatis" sub="Lunas otomatis · online & kasir" />
               <Link
                 href="/admin/settings/bookinaja-pay"
                 className={cn(
                   "flex items-center gap-2.5 rounded-2xl border p-3.5",
-                  gatewayReady
+                  bpayActive
                     ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10"
                     : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
                 )}
               >
-                {gatewayReady ? <BadgeCheck className="h-5 w-5 text-emerald-600" /> : <KeyRound className="h-5 w-5 text-blue-600" />}
+                {bpayActive ? <BadgeCheck className="h-5 w-5 text-emerald-600" /> : <KeyRound className="h-5 w-5 text-blue-600" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-slate-950 dark:text-white">{gatewayReady ? "Gateway aktif" : "Setup payment gateway"}</span>
+                  <span className="block text-sm font-bold text-slate-950 dark:text-white">{bpayActive ? "QRIS otomatis aktif" : "Aktifkan QRIS otomatis"}</span>
                   <span className="block text-xs text-slate-500">
-                    {gatewayReady ? "Metode online di bawah bisa diaktifkan." : "QRIS otomatis (Bookinaja Pay) — perlu untuk metode online."}
+                    {bpayActive ? "Muncul saat pelanggan bayar online & di kasir." : "Daftar Bookinaja Pay — pelanggan scan QRIS, lunas otomatis."}
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 text-slate-400" />
               </Link>
               {gateway.map(card)}
             </>
-          ) : null}
+          )}
 
           <div className="sticky bottom-0 -mx-4 space-y-2.5 bg-gradient-to-t from-[var(--background,#fff)] via-[var(--background,#fff)] to-transparent px-4 pb-4 pt-6">
             {blocked ? (

@@ -174,7 +174,9 @@ class _View extends StatelessWidget {
 
     final cash = pick(_Group.cash);
     final manual = pick(_Group.manual);
-    final gateway = pick(_Group.gateway);
+    // Metode gateway BYO lama (Midtrans) sudah dipensiunkan → hanya tampil bila
+    // masih aktif; QRIS otomatis kini lewat Bookinaja Pay (banner).
+    final gateway = pick(_Group.gateway).where((e) => e.$2.isActive).toList();
     final activeCount = items.where((m) => m.isActive).length;
 
     return ListView(
@@ -193,11 +195,9 @@ class _View extends StatelessWidget {
         ...manual.map((e) => _cardFor(c, e.$1, e.$2)),
         _addMethodButton(context, c),
         const SizedBox(height: 8),
-        if (gateway.isNotEmpty) ...[
-          _section('PEMBAYARAN ONLINE', 'Otomatis via payment gateway'),
-          _gatewayBanner(context, c),
-          ...gateway.map((e) => _cardFor(c, e.$1, e.$2)),
-        ],
+        _section('QRIS OTOMATIS', 'Lunas otomatis · online & kasir'),
+        _gatewayBanner(context, c),
+        ...gateway.map((e) => _cardFor(c, e.$1, e.$2)),
       ],
     );
   }
@@ -375,7 +375,7 @@ class _View extends StatelessWidget {
       );
 
   Widget _gatewayBanner(BuildContext context, PaymentMethodsController c) {
-    final ready = c.gatewayReady;
+    final ready = c.bpayActive;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: GestureDetector(
@@ -397,13 +397,13 @@ class _View extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ready ? 'Gateway aktif' : 'Setup payment gateway',
+                Text(ready ? 'QRIS otomatis aktif' : 'Aktifkan QRIS otomatis',
                     style: BKText.bodyStrong),
                 const SizedBox(height: 1),
                 Text(
                     ready
-                        ? 'Metode online di bawah bisa diaktifkan.'
-                        : 'QRIS otomatis (Bookinaja Pay) — untuk pembayaran online.',
+                        ? 'Muncul saat pelanggan bayar online & di kasir.'
+                        : 'Daftar Bookinaja Pay — pelanggan scan QRIS, lunas otomatis.',
                     style: BKText.hintN),
               ]),
             ),

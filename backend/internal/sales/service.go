@@ -1767,7 +1767,21 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 // ListPaymentMethods mengembalikan metode bayar tenant tanpa perlu membuat
 // order lebih dulu — dipakai kasir mobile agar order hanya dibuat saat bayar.
 func (s *Service) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([]OrderPaymentMethod, error) {
-	return s.listTenantPaymentMethods(ctx, tenantID)
+	methods, err := s.listTenantPaymentMethods(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	// QRIS otomatis Bookinaja Pay juga bisa di kasir: QR dinamis tampil di layar
+	// kasir, lunas lewat webhook (POST /sales-orders/:id/payment-checkout).
+	if bpay.Ready(ctx, s.db, tenantID) {
+		methods = append([]OrderPaymentMethod{{
+			Code: bpay.Method, DisplayName: "QRIS otomatis", Category: "gateway",
+			VerificationType: "auto", Channel: "offline", Provider: "midtrans",
+			Instructions: "Tampilkan QR ke pelanggan. Lunas tercatat otomatis setelah dibayar.",
+			IsActive: true, SortOrder: -1, Metadata: JSONB(`{"kasir_auto":true}`),
+		}}, methods...)
+	}
+	return methods, nil
 }
 
 func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([]OrderPaymentMethod, error) {

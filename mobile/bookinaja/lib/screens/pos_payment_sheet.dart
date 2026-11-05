@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../models/customer_payment.dart';
 import '../models/pos_order.dart';
+import 'customer/dynamic_qris_screen.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
@@ -72,7 +74,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     // platform-managed) dikecualikan: itu untuk pembayaran customer & hanya
     // diverifikasi tim Bookinaja — kasir tak bisa menyelesaikannya.
     final list = source
-        .where((m) => (m.isCash || m.isManual) && !m.isOnline && !m.isBookinajaManaged)
+        .where((m) => m.isAutoQris || ((m.isCash || m.isManual) && !m.isOnline && !m.isBookinajaManaged))
         .toList();
     if (!list.any((m) => m.isCash)) {
       list.insert(0, const PosPaymentMethod(code: 'cash', label: 'Tunai', category: 'cash', verificationType: 'cash'));
@@ -108,6 +110,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         if (!mounted || !opened) return;
       }
     }
+
+    if (m.isAutoQris) return _confirmAutoQris(ctrl);
 
     final orderId = widget.orderId;
     setState(() => _busy = true);
@@ -154,6 +158,45 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         // Label ringkas utk struk (cash → "Tunai"), sama dgn nota cetak-ulang.
         methodLabel: resolvePaymentMethodLabel(m.code, m.label),
       ));
+    }
+  }
+
+  /// QRIS otomatis: buat QR → layar QR (polling) → lunas → tutup bon.
+  Future<void> _confirmAutoQris(PosController ctrl) async {
+    setState(() => _busy = true);
+    String id;
+    GatewayCheckout co;
+    try {
+      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        BkToast.error(context, 'Gagal membuat QR', subtitle: '$e');
+      }
+      return;
+    }
+    if (!mounted) return;
+    final paid = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => DynamicQrisScreen(
+        initial: co,
+        amount: co.amount > 0 ? co.amount : widget.total,
+        title: 'QRIS otomatis',
+        statusProbe: () => ctrl.autoQrisProbe(id),
+        regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
+      ),
+    ));
+    if (!mounted) return;
+    if (paid != true) {
+      setState(() => _busy = false);
+      return;
+    }
+    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      Navigator.of(context).pop(const PosPaymentOutcome(keptOpen: false, methodLabel: 'QRIS'));
+    } else {
+      BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran tercatat, tapi bon gagal ditutup');
     }
   }
 
@@ -254,7 +297,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 if (m != null && m.isCash && !_keepOpen) ...[const SizedBox(height: 16), ..._cashFields()],
                 if (m != null && m.isManual) ...[const SizedBox(height: 16), ..._manualFields()],
                 const SizedBox(height: 12),
-                _keepOpenSwitch(),
+                if (m == null || !m.isAutoQris) _keepOpenSwitch(),
               ]),
             ),
           ),
@@ -270,7 +313,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   child: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : Text(
-                          _keepOpen ? 'Bayar, bon tetap buka' : 'Terima pembayaran',
+                          m != null && m.isAutoQris
+                              ? 'Tampilkan QR'
+                              : _keepOpen ? 'Bayar, bon tetap buka' : 'Terima pembayaran',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -393,7 +438,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(method.label, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
-                if (!method.isCash)
+                if (method.isAutoQris)
+                  const Text('QR tampil di layar · lunas otomatis', style: BKText.smallN)
+                else if (!method.isCash)
                   const Text('Bukti opsional · langsung lunas', style: BKText.smallN),
               ]),
             ),
