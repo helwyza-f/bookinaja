@@ -363,7 +363,7 @@ func (r *Repository) GetTenantSlug(ctx context.Context, tenantID uuid.UUID) (str
 }
 
 func (r *Repository) HydrateOrderPayments(ctx context.Context, order *Order, methods []OrderPaymentMethod) error {
-	if bpay.Load(ctx, r.db).EnabledFor(order.TenantID) {
+	if bpay.Ready(ctx, r.db, order.TenantID) {
 		methods = append([]OrderPaymentMethod{{
 			Code: bpay.Method, DisplayName: bpay.MethodDisplayName, Category: "gateway",
 			VerificationType: "auto", Channel: "online", Provider: "midtrans",

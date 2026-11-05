@@ -1,0 +1,190 @@
+package bookinajapay
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/bpay"
+)
+
+type Handler struct {
+	svc *Service
+}
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func tenantIDFrom(c *gin.Context) (uuid.UUID, bool) {
+	raw, ok := c.Get("tenantID")
+	if !ok {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(fmt.Sprint(raw))
+	return id, err == nil
+}
+
+func fail(c *gin.Context, err error, fallback string) {
+	if errors.Is(err, ErrValidation) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": fallback})
+}
+
+// ---- Tenant ----
+
+// Overview GET /admin/bookinaja-pay
+func (h *Handler) Overview(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	ov, err := h.svc.Overview(c.Request.Context(), tenantID)
+	if err != nil {
+		fail(c, err, "gagal memuat Bookinaja Pay")
+		return
+	}
+	c.JSON(http.StatusOK, ov)
+}
+
+// SaveAccount PUT /admin/bookinaja-pay/account
+func (h *Handler) SaveAccount(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	var req SaveAccountReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "data tidak valid"})
+		return
+	}
+	var actor *uuid.UUID
+	if id, err := uuid.Parse(c.GetString("userID")); err == nil {
+		actor = &id
+	}
+	view, err := h.svc.SaveAccount(c.Request.Context(), tenantID, actor, req)
+	if err != nil {
+		fail(c, err, "gagal menyimpan data")
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
+// Ledger GET /admin/bookinaja-pay/ledger?limit=&offset=
+func (h *Handler) Ledger(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	items, err := h.svc.Ledger(c.Request.Context(), tenantID, limit, offset)
+	if err != nil {
+		fail(c, err, "gagal memuat riwayat saldo")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// LedgerCSV GET /admin/bookinaja-pay/ledger.csv
+func (h *Handler) LedgerCSV(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	items, err := h.svc.Ledger(c.Request.Context(), tenantID, 200, 0)
+	if err != nil {
+		fail(c, err, "gagal mengekspor")
+		return
+	}
+	var b strings.Builder
+	b.WriteString("tanggal,keterangan,referensi,arah,dibayar,biaya_qris,biaya_layanan,diterima,tersedia_mulai\n")
+	for _, it := range items {
+		fmt.Fprintf(&b, "%s,%q,%s,%s,%d,%d,%d,%d,%s\n",
+			it.CreatedAt.Format("2006-01-02 15:04"), it.Label, it.Reference, it.Direction,
+			it.Gross, it.MDR, it.Fee, it.Net, it.AvailableAt.Format("2006-01-02"))
+	}
+	c.Header("Content-Disposition", `attachment; filename="saldo-bookinaja-pay.csv"`)
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", []byte(b.String()))
+}
+
+// ---- Admin platform ----
+
+// AdminList GET /platform/bookinaja-pay/accounts?status=
+func (h *Handler) AdminList(c *gin.Context) {
+	items, err := h.svc.AdminList(c.Request.Context(), c.Query("status"))
+	if err != nil {
+		fail(c, err, "gagal memuat daftar")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminGet GET /platform/bookinaja-pay/accounts/:tenant_id
+func (h *Handler) AdminGet(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("tenant_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	acc, err := h.svc.AdminGet(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err, "gagal memuat akun")
+		return
+	}
+	if acc == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "tenant belum mendaftar"})
+		return
+	}
+	c.JSON(http.StatusOK, acc)
+}
+
+// AdminAction POST /platform/bookinaja-pay/accounts/:tenant_id/:action (verify|reject|suspend)
+func (h *Handler) AdminAction(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("tenant_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	by := c.GetString("userEmail")
+	if by == "" {
+		by = c.GetString("userID")
+	}
+	if err := h.svc.AdminSetStatus(c.Request.Context(), id, c.Param("action"), by, req.Reason); err != nil {
+		fail(c, err, "gagal memperbarui status")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// AdminGetConfig GET /platform/bookinaja-pay/config
+func (h *Handler) AdminGetConfig(c *gin.Context) {
+	c.JSON(http.StatusOK, h.svc.AdminConfig(c.Request.Context()))
+}
+
+// AdminUpdateConfig PUT /platform/bookinaja-pay/config
+func (h *Handler) AdminUpdateConfig(c *gin.Context) {
+	var cfg bpay.Config
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "data tidak valid"})
+		return
+	}
+	out, err := h.svc.AdminUpdateConfig(c.Request.Context(), cfg)
+	if err != nil {
+		fail(c, err, "gagal menyimpan setelan")
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}

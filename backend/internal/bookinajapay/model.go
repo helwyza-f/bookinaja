@@ -1,0 +1,142 @@
+// Package bookinajapay = sisi tenant & admin platform untuk "Bookinaja Pay"
+// (QRIS dinamis Midtrans akun platform, skema Aggregator): pendaftaran
+// penerima dana (S&K, identitas, rekening), verifikasi platform, dan saldo
+// tenant yang dihitung dari tenant_ledger_entries (source bpay_*).
+package bookinajapay
+
+import "time"
+
+// TermsVersion = versi S&K yang disetujui tenant (naikkan bila isi berubah →
+// tenant diminta setuju ulang).
+const TermsVersion = "2026-11-v1"
+
+// Terms = ringkasan S&K yang ditampilkan & disetujui tenant.
+var Terms = []string{
+	"Pembayaran pelanggan melalui QRIS Bookinaja Pay diproses oleh Midtrans dan diterima di akun Bookinaja, lalu dicatat sebagai saldo milik bisnis Anda.",
+	"Setiap transaksi dipotong 1%: 0,7% biaya QRIS (MDR sesuai ketentuan Bank Indonesia) dan 0,3% biaya layanan Bookinaja.",
+	"Saldo tersedia untuk ditarik setelah masa settlement (H+1) dan disalurkan ke rekening yang telah diverifikasi atas nama pemilik/usaha.",
+	"Anda bertanggung jawab atas barang/jasa yang dijual, termasuk pengembalian dana dan sengketa dengan pelanggan.",
+	"Bookinaja dapat menahan pencairan bila ada indikasi penipuan, sengketa, atau permintaan dari Midtrans/otoritas, dan dapat meminta dokumen verifikasi tambahan.",
+	"Data identitas dan rekening digunakan untuk verifikasi dan penyaluran dana, dan dapat diteruskan ke Midtrans sesuai ketentuan skema Aggregator.",
+}
+
+const (
+	StatusNone      = "none" // belum pernah mengisi (tak ada baris)
+	StatusDraft     = "draft"
+	StatusSubmitted = "submitted"
+	StatusVerified  = "verified"
+	StatusRejected  = "rejected"
+	StatusSuspended = "suspended"
+)
+
+// accountRow = baris tenant_bpay_accounts (NIK terenkripsi).
+type accountRow struct {
+	TenantID          string     `db:"tenant_id"`
+	Status            string     `db:"status"`
+	OwnerName         string     `db:"owner_name"`
+	OwnerNIKEnc       []byte     `db:"owner_nik_enc"`
+	OwnerNIKLast4     string     `db:"owner_nik_last4"`
+	OwnerPhone        string     `db:"owner_phone"`
+	BusinessName      string     `db:"business_name"`
+	BusinessNIB       string     `db:"business_nib"`
+	BusinessAddress   string     `db:"business_address"`
+	BankName          string     `db:"bank_name"`
+	BankAccountNumber string     `db:"bank_account_number"`
+	BankAccountName   string     `db:"bank_account_name"`
+	TermsVersion      string     `db:"terms_version"`
+	TermsAcceptedAt   *time.Time `db:"terms_accepted_at"`
+	SubmittedAt       *time.Time `db:"submitted_at"`
+	VerifiedAt        *time.Time `db:"verified_at"`
+	VerifiedBy        string     `db:"verified_by"`
+	RejectionReason   string     `db:"rejection_reason"`
+	UpdatedAt         time.Time  `db:"updated_at"`
+}
+
+// AccountView = data akun untuk tenant (NIK hanya 4 digit terakhir).
+type AccountView struct {
+	Status            string     `json:"status"`
+	OwnerName         string     `json:"owner_name"`
+	OwnerNIKLast4     string     `json:"owner_nik_last4"`
+	OwnerPhone        string     `json:"owner_phone"`
+	BusinessName      string     `json:"business_name"`
+	BusinessNIB       string     `json:"business_nib"`
+	BusinessAddress   string     `json:"business_address"`
+	BankName          string     `json:"bank_name"`
+	BankAccountNumber string     `json:"bank_account_number"`
+	BankAccountName   string     `json:"bank_account_name"`
+	TermsVersion      string     `json:"terms_version"`
+	TermsAcceptedAt   *time.Time `json:"terms_accepted_at,omitempty"`
+	TermsCurrent      bool       `json:"terms_current"` // sudah setuju versi terbaru
+	SubmittedAt       *time.Time `json:"submitted_at,omitempty"`
+	VerifiedAt        *time.Time `json:"verified_at,omitempty"`
+	RejectionReason   string     `json:"rejection_reason,omitempty"`
+}
+
+// Balance = ringkasan saldo tenant dari ledger bpay_*.
+type Balance struct {
+	Available   int64 `json:"available"`    // bisa ditarik
+	Pending     int64 `json:"pending"`      // menunggu settlement (H+N)
+	TotalGross  int64 `json:"total_gross"`  // total dibayar pelanggan
+	TotalMDR    int64 `json:"total_mdr"`    // total biaya QRIS
+	TotalFee    int64 `json:"total_fee"`    // total biaya layanan Bookinaja
+	TotalNet    int64 `json:"total_net"`    // total masuk ke tenant
+	TotalPayout int64 `json:"total_payout"` // total sudah ditarik/dipotong
+	TxCount     int64 `json:"tx_count"`
+}
+
+// LedgerItem = satu baris riwayat saldo.
+type LedgerItem struct {
+	ID          string    `db:"id" json:"id"`
+	SourceType  string    `db:"source_type" json:"source_type"`
+	SourceID    *string   `db:"source_id" json:"source_id,omitempty"`
+	Reference   string    `db:"source_ref" json:"reference"`
+	Direction   string    `db:"direction" json:"direction"`
+	Gross       int64     `db:"gross_amount" json:"gross"`
+	MDR         int64     `db:"provider_fee" json:"mdr"`
+	Fee         int64     `db:"platform_fee" json:"fee"`
+	Net         int64     `db:"net_amount" json:"net"`
+	Status      string    `db:"status" json:"status"`
+	PaymentType string    `db:"payment_type" json:"payment_type"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+	AvailableAt time.Time `db:"-" json:"available_at"`
+	Label       string    `db:"label" json:"label"`
+}
+
+// Overview = respons GET /admin/bookinaja-pay.
+type Overview struct {
+	ProgramEnabled bool        `json:"program_enabled"` // tenant ada di program (flag)
+	Active         bool        `json:"active"`          // QRIS tampil ke pelanggan
+	MDRBps         int64       `json:"mdr_bps"`
+	FeeBps         int64       `json:"fee_bps"`
+	SettleDays     int         `json:"settle_days"`
+	MinWithdraw    int64       `json:"min_withdraw"`
+	TermsVersion   string      `json:"terms_version"`
+	Terms          []string    `json:"terms"`
+	Account        AccountView `json:"account"`
+	Balance        Balance     `json:"balance"`
+}
+
+// SaveAccountReq = simpan draft / ajukan verifikasi.
+type SaveAccountReq struct {
+	OwnerName         string `json:"owner_name"`
+	OwnerNIK          string `json:"owner_nik"` // kosong = pertahankan NIK lama
+	OwnerPhone        string `json:"owner_phone"`
+	BusinessName      string `json:"business_name"`
+	BusinessNIB       string `json:"business_nib"`
+	BusinessAddress   string `json:"business_address"`
+	BankName          string `json:"bank_name"`
+	BankAccountNumber string `json:"bank_account_number"`
+	BankAccountName   string `json:"bank_account_name"`
+	AcceptTerms       bool   `json:"accept_terms"`
+	Submit            bool   `json:"submit"` // true = ajukan verifikasi
+}
+
+// AdminAccount = tampilan akun untuk admin platform (NIK lengkap).
+type AdminAccount struct {
+	TenantID   string      `json:"tenant_id"`
+	TenantName string      `json:"tenant_name"`
+	TenantSlug string      `json:"tenant_slug"`
+	OwnerNIK   string      `json:"owner_nik,omitempty"`
+	Account    AccountView `json:"account"`
+	Balance    Balance     `json:"balance"`
+}

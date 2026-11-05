@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"io"
 	"math"
@@ -328,7 +329,7 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 	useBPay := methodCode == MethodBookinajaQRIS
 	var method PaymentMethodOption
 	if useBPay {
-		if !LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+		if !bpay.Ready(ctx, s.db, tenantID) {
 			return BookingCheckoutRes{}, errors.New("pembayaran QRIS belum aktif untuk bisnis ini")
 		}
 		method = BookinajaQRISMethod()
@@ -471,7 +472,7 @@ func (s *Service) ListTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 		return items, err
 	}
 	// Bookinaja Pay aktif → QRIS otomatis jadi metode online utama customer.
-	if LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+	if bpay.Ready(ctx, s.db, tenantID) {
 		items = append([]PaymentMethodOption{BookinajaQRISMethod()}, items...)
 	}
 	return items, nil

@@ -134,3 +134,31 @@ const (
 	MethodDisplayName  = "QRIS"
 	MethodInstructions = "Scan QRIS dengan aplikasi e-wallet atau m-banking. Status lunas otomatis."
 )
+
+// Save menyimpan setelan program & membuang cache.
+func Save(ctx context.Context, db *sqlx.DB, cfg Config) error {
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('bookinaja_pay', $1::jsonb, NOW())
+		ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`, string(raw))
+	Invalidate()
+	return err
+}
+
+// Ready = QRIS Bookinaja Pay boleh dipakai pelanggan tenant ini: program
+// menyala untuk tenant (flag/allowlist) DAN akun penerima dana terverifikasi.
+func Ready(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) bool {
+	if !Load(ctx, db).EnabledFor(tenantID) {
+		return false
+	}
+	var status string
+	if err := db.GetContext(ctx, &status,
+		`SELECT status FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID); err != nil {
+		return false
+	}
+	return status == "verified"
+}

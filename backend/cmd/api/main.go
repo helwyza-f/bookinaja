@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/helwiza/backend/internal/bookinajapay"
 	"log"
 	stdhttp "net/http"
 	"os"
@@ -275,6 +276,7 @@ func main() {
 	scheduler.SetNotifiers(notificationSvc, notificationSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
+	bookinajaPayHdl := bookinajapay.NewHandler(bookinajapay.NewService(db))
 
 	// WhatsApp CRM + Leads: engine multi-tenant (Fase 1 Model A). Webhook inbound
 	// diproses ke DB via service; kontak baru auto-jadi lead.
@@ -337,6 +339,7 @@ func main() {
 		PushHandler:           pushHdl,
 		RealtimeHandler:       realtimeHdl,
 		PaymentGatewayHandler: paymentGatewayHdl,
+		BookinajaPayHandler:   bookinajaPayHdl,
 		FavoriteHandler:       favoriteHdl,
 		NotificationHandler:   notificationHdl,
 		ReviewHandler:         reviewHdl,

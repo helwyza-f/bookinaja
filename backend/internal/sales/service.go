@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"math"
 	"net/http"
 	"os"
@@ -789,7 +790,7 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 	useBPay := methodCode == billing.MethodBookinajaQRIS
 	var method billing.PaymentMethodOption
 	if useBPay {
-		if !billing.LoadBookinajaPay(ctx, s.db).EnabledFor(tenantID) {
+		if !bpay.Ready(ctx, s.db, tenantID) {
 			return PaymentCheckoutRes{}, errors.New("pembayaran QRIS belum aktif untuk bisnis ini")
 		}
 		method = billing.BookinajaQRISMethod()

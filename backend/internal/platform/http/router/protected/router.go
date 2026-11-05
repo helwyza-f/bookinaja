@@ -55,6 +55,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PATCH("/discovery-feed/settings", cfg.PlatformHandler.UpdateDiscoveryFeedSetting)
 			platformProtected.GET("/payment-gateway", cfg.PlatformHandler.GetPaymentGatewaySetting)
 			platformProtected.PATCH("/payment-gateway", cfg.PlatformHandler.UpdatePaymentGatewaySetting)
+			if h := cfg.BookinajaPayHandler; h != nil {
+				platformProtected.GET("/bookinaja-pay/config", h.AdminGetConfig)
+				platformProtected.PUT("/bookinaja-pay/config", h.AdminUpdateConfig)
+				platformProtected.GET("/bookinaja-pay/accounts", h.AdminList)
+				platformProtected.GET("/bookinaja-pay/accounts/:tenant_id", h.AdminGet)
+				platformProtected.POST("/bookinaja-pay/accounts/:tenant_id/:action", h.AdminAction)
+			}
 			platformProtected.GET("/payment-gateway/midtrans", cfg.PlatformHandler.GetPlatformMidtrans)
 			platformProtected.PUT("/payment-gateway/midtrans", cfg.PlatformHandler.UpdatePlatformMidtrans)
 			platformProtected.POST("/payment-gateway/midtrans/test", cfg.PlatformHandler.TestPlatformMidtrans)
@@ -303,6 +310,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 
 				delegAdmin := adminArea.Group("/admin")
 				{
+					// Bookinaja Pay (QRIS dinamis akun platform): pendaftaran & saldo.
+					if h := cfg.BookinajaPayHandler; h != nil {
+						delegAdmin.GET("/bookinaja-pay", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Overview)
+						delegAdmin.PUT("/bookinaja-pay/account", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.SaveAccount)
+						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
+						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
+					}
 					// Setelan pembayaran
 					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
 					delegAdmin.PUT("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdatePaymentMethods)

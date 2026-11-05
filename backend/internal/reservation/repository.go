@@ -739,7 +739,7 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	if err != nil {
 		return err
 	}
-	if bpay.Load(ctx, r.db).EnabledFor(b.TenantID) {
+	if bpay.Ready(ctx, r.db, b.TenantID) {
 		paymentMethods = append([]BookingPaymentMethod{{
 			Code: bpay.Method, DisplayName: bpay.MethodDisplayName, Category: "gateway",
 			VerificationType: "auto", Channel: "online", Provider: "midtrans",
