@@ -4,6 +4,7 @@ import (
 	"github.com/helwiza/backend/internal/account"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
+	"github.com/helwiza/backend/internal/bookinajapay"
 	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
@@ -57,6 +58,7 @@ type Config struct {
 	RealtimeHandler       *realtime.Handler
 	PromoHandler          *promo.Handler
 	PaymentGatewayHandler *paymentgateway.Handler
+	BookinajaPayHandler   *bookinajapay.Handler
 	FavoriteHandler       *favorite.Handler
 	NotificationHandler   *notification.Handler
 	ReviewHandler         *review.Handler

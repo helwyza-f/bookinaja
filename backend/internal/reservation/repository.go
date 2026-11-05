@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
+	"github.com/helwiza/backend/internal/platform/paymethods"
 	"math"
 	"strings"
 	"time"
@@ -738,6 +740,13 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	if err != nil {
 		return err
 	}
+	if bpay.ReadyFor(ctx, r.db, b.TenantID, bpay.ChannelOnline) {
+		paymentMethods = append([]BookingPaymentMethod{{
+			Code: bpay.Method, DisplayName: bpay.MethodDisplayName, Category: "gateway",
+			VerificationType: "auto", Channel: "online", Provider: "midtrans",
+			Instructions: bpay.MethodInstructions, IsActive: true, SortOrder: -1,
+		}}, paymentMethods...)
+	}
 	b.PaymentMethods = paymentMethods
 	b.ControllerFeatures = resolveControllerFeatures(b.BookingFormConfig)
 
@@ -845,17 +854,13 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 
 func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) error {
 	now := time.Now().UTC()
-	defaults := []BookingPaymentMethod{
-		// Metode gateway online (identifier internal "midtrans" — label & routing
-		// sudah netral: charge dirutekan ke gateway tenant Midtrans/Xendit lewat
-		// CreateTenantCharge). Ketersediaan online untuk customer di-gate oleh
-		// konfigurasi BYO gateway tenant, bukan flag ini. Default tanpa DP
-		// (payment_mode none) membuat jalur online tidak dipakai sampai tenant
-		// mengaktifkan DP + menghubungkan gateway sendiri.
-		{Code: "midtrans", DisplayName: "Pembayaran Online (QRIS, VA, E-wallet)", Category: "gateway", VerificationType: "auto", Channel: "online", Provider: "midtrans", Instructions: "Pembayaran diverifikasi otomatis oleh payment gateway tenant.", IsActive: true, SortOrder: 10, Metadata: JSONB(`{}`)},
-		{Code: "bank_transfer", DisplayName: "Transfer Bank", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "bank_transfer", Instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 20, Metadata: JSONB(`{}`)},
-		{Code: "qris_static", DisplayName: "QRIS Static", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "qris_static", Instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 30, Metadata: JSONB(`{}`)},
-		{Code: "cash", DisplayName: "Cash / Bayar di Tempat", Category: "manual", VerificationType: "manual", Channel: "offline", Provider: "cash", Instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.", IsActive: true, SortOrder: 40, Metadata: JSONB(`{}`)},
+	defaults := []BookingPaymentMethod{}
+	for _, d := range paymethods.Defaults() {
+		defaults = append(defaults, BookingPaymentMethod{
+			Code: d.Code, DisplayName: d.DisplayName, Category: d.Category, VerificationType: d.VerificationType,
+			Channel: d.Channel, Provider: d.Provider, Instructions: d.Instructions,
+			IsActive: d.IsActive, SortOrder: d.SortOrder, Metadata: JSONB(`{}`),
+		})
 	}
 	for _, item := range defaults {
 		if _, err := r.db.ExecContext(ctx, `

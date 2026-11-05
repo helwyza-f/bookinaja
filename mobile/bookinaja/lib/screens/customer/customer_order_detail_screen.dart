@@ -12,6 +12,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../payment_webview_screen.dart';
 import '../../theme.dart';
+import 'dynamic_qris_screen.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/image_source_sheet.dart';
 import '../../ui/mascot.dart';
@@ -614,9 +615,35 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     final repo = context.read<CustomerBookingRepository>();
     setState(() => _busy = true);
     try {
-      final url = await repo.orderPaymentCheckout(widget.orderId);
+      final bpay = o.methods.any((m) => m.code == 'bookinaja_qris' && m.isActive);
+      final charge = await repo.orderPaymentCheckout(
+        widget.orderId,
+        method: bpay ? 'bookinaja_qris' : '',
+      );
       if (!mounted) return;
       setState(() => _busy = false);
+      if (charge.isQris) {
+        // QRIS dinamis Bookinaja Pay: tampil QR, lunas otomatis via webhook.
+        final paid = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => DynamicQrisScreen(
+              initial: charge,
+              amount: charge.amount > 0 ? charge.amount : o.balanceDue,
+              title: 'Bayar pesanan',
+              statusProbe: () async {
+                final d = await repo.orderDetail(widget.orderId);
+                return '${d.paymentStatus}|${d.balanceDue}';
+              },
+              regenerate: () => repo.orderPaymentCheckout(widget.orderId, method: 'bookinaja_qris'),
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (paid == true) BkToast.success(context, 'Pembayaran diterima');
+        await _refresh();
+        return;
+      }
+      final url = charge.redirectUrl;
       if (url.isEmpty) {
         BkToast.info(
           context,

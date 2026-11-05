@@ -1,21 +1,20 @@
 "use client";
 
 // Metode pembayaran — mirror payment_methods_settings.dart mobile:
-// grup TUNAI / TRANSFER MANUAL / PEMBAYARAN ONLINE, form langsung di kartu,
-// tambah metode manual (transfer / QRIS / e-wallet / custom), metode online
-// terkunci sampai gateway siap, satu tombol Simpan yg sadar kelengkapan.
+// QRIS otomatis (rekomendasi) di atas, lalu Bayar di tempat & Transfer/QRIS
+// manual sebagai baris ringkas. Toggle tersimpan otomatis; detail diedit di
+// dialog (Simpan/Hapus di sana). Tanpa tombol Simpan global.
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
 import {
   AlertCircle,
-  BadgeCheck,
+  CheckCircle2,
   ChevronRight,
   Info,
   KeyRound,
   Landmark,
   Loader2,
-  Lock,
   Plus,
   QrCode,
   SlidersHorizontal,
@@ -99,10 +98,10 @@ const incompleteReason = (m: Method): string | null => {
 };
 
 const ADD_OPTIONS: { kind: ManualKind; icon: LucideIcon; title: string; sub: string }[] = [
-  { kind: "transfer", icon: Landmark, title: "Transfer bank", sub: "Rekening bank tujuan transfer" },
-  { kind: "qris", icon: QrCode, title: "QRIS", sub: "QR statis untuk di-scan customer" },
+  { kind: "transfer", icon: Landmark, title: "Transfer bank", sub: "Rekening tujuan transfer pelanggan" },
+  { kind: "qris", icon: QrCode, title: "QRIS statis", sub: "QR cetak milikmu — pelanggan unggah bukti" },
   { kind: "ewallet", icon: Wallet, title: "E-wallet", sub: "DANA / GoPay / OVO / ShopeePay" },
-  { kind: "custom", icon: SlidersHorizontal, title: "Custom / Lainnya", sub: "Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib." },
+  { kind: "custom", icon: SlidersHorizontal, title: "Mesin EDC / lainnya", sub: "QRIS EDC, Debit, Kartu kredit di kasir" },
 ];
 
 export default function PaymentMethodsSettingsPage() {
@@ -117,6 +116,8 @@ export default function PaymentMethodsSettingsPage() {
 
   const [items, setItems] = useState<Method[]>([]);
   const [gatewayReady, setGatewayReady] = useState(false);
+  // QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
+  const [bpayActive, setBpayActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -136,6 +137,10 @@ export default function PaymentMethodsSettingsPage() {
     void (async () => {
       try {
         const [mRes, gRes] = await Promise.allSettled([api.get("/admin/payment-methods"), api.get("/admin/payment-gateway")]);
+        api
+          .get("/admin/bookinaja-pay")
+          .then((r) => setBpayActive(Boolean(r.data?.active)))
+          .catch(() => setBpayActive(false));
         const g = gRes.status === "fulfilled" ? gRes.value.data?.data ?? gRes.value.data : null;
         const ready = Boolean(g?.provider && g?.server_key_set && String(g?.status || "").toLowerCase() !== "disabled");
         setGatewayReady(ready);
@@ -149,22 +154,22 @@ export default function PaymentMethodsSettingsPage() {
     })();
   }, [locked, gated]);
 
-  const editAt = (i: number, patch: Partial<Method> & { metadata?: Meta }) =>
-    setItems((cur) =>
-      cur.map((m, idx) => (idx === i ? { ...m, ...patch, metadata: { ...(m.metadata || {}), ...(patch.metadata || {}) } } : m)),
-    );
+  const [editing, setEditing] = useState<{ index: number; draft: Method; isNew: boolean } | null>(null);
 
+  // Draf metode baru → langsung buka editor (belum masuk daftar sampai disimpan).
   const addManual = (kind: ManualKind) => {
     const suffix = Date.now().toString(36);
     const [code, name, provider] = {
       qris: [`qris_${suffix}`, "QRIS", "qris_static"],
       ewallet: [`ewallet_${suffix}`, "E-wallet", "ewallet"],
       transfer: [`transfer_${suffix}`, "Transfer Bank", "bank_transfer"],
-      custom: [`custom_${suffix}`, "Metode Lainnya", "custom"],
+      custom: [`custom_${suffix}`, "Mesin EDC", "custom"],
     }[kind];
-    setItems((cur) => [
-      ...cur,
-      {
+    setAdding(false);
+    setEditing({
+      index: -1,
+      isNew: true,
+      draft: {
         code,
         display_name: name,
         category: "manual",
@@ -173,28 +178,38 @@ export default function PaymentMethodsSettingsPage() {
         provider,
         instructions: "",
         is_active: true,
-        sort_order: cur.length + 1,
+        sort_order: items.length + 1,
         metadata: {},
       },
-    ]);
-    setAdding(false);
+    });
   };
 
-  const incomplete = items.filter((m) => incompleteReason(m) !== null);
-  const blocked = incomplete.length > 0;
-
-  const save = async () => {
+  // Simpan otomatis: API menyimpan daftar utuh. Gagal → kembalikan state lama.
+  const persist = async (next: Method[], okMsg?: string): Promise<boolean> => {
+    const prev = items;
+    setItems(next);
     setSaving(true);
     try {
-      const res = await api.put("/admin/payment-methods", { items: gated(items, gatewayReady) });
-      const list: Method[] = Array.isArray(res.data?.items) && res.data.items.length ? res.data.items : items;
+      const res = await api.put("/admin/payment-methods", { items: gated(next, gatewayReady) });
+      const list: Method[] = Array.isArray(res.data?.items) && res.data.items.length ? res.data.items : next;
       setItems(gated(list, gatewayReady));
-      toast.success("Metode pembayaran disimpan");
+      if (okMsg) toast.success(okMsg);
+      return true;
     } catch (e) {
+      setItems(prev);
       toast.error((e as AxiosError<{ error?: string }>).response?.data?.error || "Gagal menyimpan");
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const saveEditing = async () => {
+    if (!editing) return;
+    const next = editing.isNew
+      ? [...items, editing.draft]
+      : items.map((m, i) => (i === editing.index ? editing.draft : m));
+    if (await persist(next, editing.isNew ? "Metode ditambahkan" : "Perubahan disimpan")) setEditing(null);
   };
 
   if (loading) {
@@ -208,24 +223,49 @@ export default function PaymentMethodsSettingsPage() {
   }
 
   const indexed = items.map((m, i) => [i, m] as const);
-  const cash = indexed.filter(([, m]) => !isGateway(m) && !isManual(m));
-  const manual = indexed.filter(([, m]) => isManual(m));
-  const gateway = indexed.filter(([, m]) => isGateway(m));
-  const activeCount = items.filter((m) => m.is_active).length;
-  const card = ([i, m]: readonly [number, Method]) => (
-    <MethodCard
-      key={m.code}
-      method={m}
-      gatewayReady={gatewayReady}
-      onChange={(p) => editAt(i, p)}
-      onDelete={isManual(m) ? () => setDeleting(i) : undefined}
-    />
+  // Bayar di tempat = tunai + manual OFFLINE (mis. QRIS/Debit EDC).
+  const onsite = indexed.filter(([, m]) => isCash(m) || (isManual(m) && (m.channel || "").toLowerCase() === "offline"));
+  // Transfer & QRIS manual = manual ONLINE (customer transfer + unggah bukti).
+  const manual = indexed.filter(([, m]) => isManual(m) && (m.channel || "").toLowerCase() !== "offline");
+  // Gateway BYO lama dipensiunkan → hanya tampil bila masih aktif.
+  const legacy = indexed.filter(([, m]) => isGateway(m) && m.is_active);
+  const activeNames = [
+    ...(bpayActive ? ["QRIS otomatis"] : []),
+    ...items.filter((m) => m.is_active).map((m) => m.display_name || m.code),
+  ];
+
+  const toggle = (i: number, v: boolean) => {
+    const m = items[i];
+    if (v && incompleteReason({ ...m, is_active: true })) {
+      setEditing({ index: i, draft: { ...m, is_active: true }, isNew: false });
+      return;
+    }
+    const name = m.display_name || m.code;
+    void persist(
+      items.map((x, idx) => (idx === i ? { ...x, is_active: v } : x)),
+      v ? `${name} diaktifkan` : `${name} dinonaktifkan`,
+    );
+  };
+  const group = (rows: (readonly [number, Method])[]) => (
+    <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
+      {rows.map(([i, m]) => (
+        <MethodRow
+          key={m.code}
+          method={m}
+          onToggle={(v) => toggle(i, v)}
+          onEdit={isManual(m) ? () => setEditing({ index: i, draft: m, isNew: false }) : undefined}
+        />
+      ))}
+    </div>
   );
-  const firstName = blocked ? incomplete[0].display_name || incomplete[0].code : "";
+  const editReason = editing ? incompleteReason({ ...editing.draft, is_active: true }) : null;
 
   return (
-    <div className="mx-auto max-w-xl space-y-3">
-      <h1 className="text-lg font-bold text-slate-950 dark:text-white">Metode Pembayaran</h1>
+    <div className="mx-auto max-w-2xl space-y-5 pb-10">
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-bold text-slate-950 dark:text-white">Metode Pembayaran</h1>
+        {saving ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+      </div>
       <PlanFeatureCallout
         input={user || {}}
         title="Metode bayar"
@@ -234,78 +274,93 @@ export default function PaymentMethodsSettingsPage() {
       />
       {locked ? null : (
         <>
-          <div className="flex items-start gap-2.5 rounded-2xl bg-blue-50 p-3.5 text-sm leading-snug text-slate-600 dark:bg-blue-500/10 dark:text-slate-300">
-            <Info className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-600" />
-            {activeCount === 0
-              ? "Belum ada metode aktif. Aktifkan minimal satu agar customer bisa membayar."
-              : `${activeCount} metode aktif. Aktifkan/nonaktifkan lewat toggle; isi detail untuk metode transfer.`}
+          <div
+            className={cn(
+              "flex items-start gap-2.5 rounded-2xl p-3.5",
+              activeNames.length ? "bg-blue-50 dark:bg-blue-500/10" : "bg-amber-50 dark:bg-amber-500/10",
+            )}
+          >
+            {activeNames.length ? (
+              <CheckCircle2 className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-600" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-amber-600" />
+            )}
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-slate-950 dark:text-white">
+                {activeNames.length ? "Pelanggan bisa bayar pakai" : "Belum ada metode aktif"}
+              </div>
+              <div className="text-sm leading-snug text-slate-600 dark:text-slate-300">
+                {activeNames.length ? activeNames.join(" · ") : "Aktifkan minimal satu metode di bawah."}
+              </div>
+            </div>
           </div>
 
-          {cash.length ? (
-            <>
-              <Section label="Tunai" sub="Bayar langsung di kasir" />
-              {cash.map(card)}
-            </>
-          ) : null}
-
-          <Section label="Transfer manual" sub="Customer transfer & unggah bukti; kamu verifikasi" />
-          {manual.map(card)}
-          <Button variant="outline" onClick={() => setAdding(true)} className="h-12 w-full gap-2 rounded-2xl font-extrabold text-blue-600">
-            <Plus className="h-4 w-4" />
-            Tambah rekening / QRIS
-          </Button>
-
-          {gateway.length ? (
-            <>
-              <Section label="Pembayaran online" sub="Otomatis via payment gateway" />
-              <Link
-                href="/admin/settings/payment-gateway"
+          <div className="space-y-2">
+            <Section label="QRIS otomatis" sub="Direkomendasikan · lunas otomatis tanpa cek bukti" />
+            <Link
+              href="/admin/settings/bookinaja-pay"
+              className={cn(
+                "flex items-center gap-3 rounded-2xl border p-3.5 transition hover:shadow-sm",
+                bpayActive
+                  ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10"
+                  : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
+              )}
+            >
+              <span
                 className={cn(
-                  "flex items-center gap-2.5 rounded-2xl border p-3.5",
-                  gatewayReady
-                    ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10"
-                    : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
+                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                  bpayActive ? "bg-emerald-500/15 text-emerald-600" : "bg-blue-50 text-blue-600 dark:bg-blue-500/10",
                 )}
               >
-                {gatewayReady ? <BadgeCheck className="h-5 w-5 text-emerald-600" /> : <KeyRound className="h-5 w-5 text-blue-600" />}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-slate-950 dark:text-white">{gatewayReady ? "Gateway aktif" : "Setup payment gateway"}</span>
-                  <span className="block text-xs text-slate-500">
-                    {gatewayReady ? "Metode online di bawah bisa diaktifkan." : "Midtrans / Xendit — perlu untuk metode online."}
-                  </span>
+                <QrCode className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-950 dark:text-white">
+                  {bpayActive ? "QRIS otomatis aktif" : "Aktifkan QRIS otomatis"}
                 </span>
-                <ChevronRight className="h-5 w-5 text-slate-400" />
-              </Link>
-              {gateway.map(card)}
-            </>
-          ) : null}
+                <span className="block text-xs text-slate-500">
+                  {bpayActive
+                    ? "Online & kasir · lunas tercatat sendiri, dana masuk saldo"
+                    : "Pelanggan scan QRIS, lunas otomatis — tanpa cek bukti transfer"}
+                </span>
+              </span>
+              <ChevronRight className="h-5 w-5 text-slate-400" />
+            </Link>
+          </div>
 
-          <div className="sticky bottom-0 -mx-4 space-y-2.5 bg-gradient-to-t from-[var(--background,#fff)] via-[var(--background,#fff)] to-transparent px-4 pb-4 pt-6">
-            {blocked ? (
-              <div className="flex items-start gap-2 text-xs font-semibold text-red-600">
-                <AlertCircle className="mt-px h-4 w-4 shrink-0" />
-                {incomplete.length === 1
-                  ? `${firstName} belum lengkap — ${incompleteReason(incomplete[0])}.`
-                  : `${incomplete.length} metode aktif belum lengkap.`}
-              </div>
-            ) : null}
+          <div className="space-y-2">
+            <Section label="Bayar di tempat" sub="Diterima langsung di kasir" />
+            {group(onsite)}
+          </div>
+
+          <div className="space-y-2">
+            <Section label="Transfer & QRIS manual" sub="Pelanggan transfer lalu unggah bukti — kamu verifikasi" />
+            {manual.length ? group(manual) : null}
             <Button
-              onClick={() => void save()}
-              disabled={saving || blocked}
-              className={cn("h-12 w-full rounded-xl text-[15px] font-bold", blocked && "bg-slate-400")}
+              variant="outline"
+              onClick={() => setAdding(true)}
+              className="h-12 w-full gap-2 rounded-2xl bg-white font-extrabold text-blue-600 dark:bg-transparent"
             >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : blocked ? "Lengkapi metode dulu" : "Simpan"}
+              <Plus className="h-4 w-4" />
+              Tambah metode
             </Button>
           </div>
+
+          {legacy.length ? (
+            <div className="space-y-2">
+              <Section label="Gateway lama" sub="Akan dipensiunkan — beralih ke QRIS otomatis" />
+              {group(legacy)}
+            </div>
+          ) : null}
         </>
       )}
 
-      {/* Tambah metode manual */}
+      {/* Pilih jenis metode baru */}
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Tambah metode manual</DialogTitle>
-            <DialogDescription>Customer bayar manual lalu unggah bukti — kamu verifikasi.</DialogDescription>
+            <DialogTitle>Tambah metode</DialogTitle>
+            <DialogDescription>Pilih jenis — detailnya diisi di langkah berikut.</DialogDescription>
           </DialogHeader>
           <div className="-mx-2 space-y-0.5">
             {ADD_OPTIONS.map((o) => (
@@ -329,14 +384,61 @@ export default function PaymentMethodsSettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Editor detail metode */}
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+          {editing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {editing.isNew ? `Tambah ${editing.draft.display_name}` : `Ubah ${editing.draft.display_name || editing.draft.code}`}
+                </DialogTitle>
+              </DialogHeader>
+              <MethodFields
+                method={editing.draft}
+                onChange={(p) =>
+                  setEditing((cur) =>
+                    cur
+                      ? {
+                          ...cur,
+                          draft: { ...cur.draft, ...p, metadata: { ...(cur.draft.metadata || {}), ...(p.metadata || {}) } },
+                        }
+                      : cur,
+                  )
+                }
+              />
+              {editReason ? (
+                <div className="flex items-start gap-1.5 text-xs text-slate-500">
+                  <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+                  Untuk menyimpan: {editReason}.
+                </div>
+              ) : null}
+              <DialogFooter className="gap-2 sm:justify-between">
+                {!editing.isNew ? (
+                  <Button variant="outline" className="text-red-600" onClick={() => setDeleting(editing.index)}>
+                    <Trash2 className="mr-1.5 h-4 w-4" /> Hapus
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button disabled={Boolean(editReason) || saving} onClick={() => void saveEditing()}>
+                  {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                  {editing.isNew ? "Tambah & aktifkan" : "Simpan"}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       {/* Konfirmasi hapus */}
       <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Hapus metode?</DialogTitle>
             <DialogDescription>
-              &ldquo;{deleting !== null ? items[deleting]?.display_name || items[deleting]?.code : ""}&rdquo; akan dihapus. Perubahan berlaku
-              setelah Simpan.
+              &ldquo;{deleting !== null ? items[deleting]?.display_name || items[deleting]?.code : ""}&rdquo; tidak akan muncul lagi
+              sebagai pilihan bayar.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -346,7 +448,14 @@ export default function PaymentMethodsSettingsPage() {
             <Button
               variant="destructive"
               onClick={() => {
-                if (deleting !== null) setItems((cur) => cur.filter((_, i) => i !== deleting));
+                if (deleting !== null) {
+                  const idx = deleting;
+                  setEditing(null);
+                  void persist(
+                    items.filter((_, i) => i !== idx),
+                    "Metode dihapus",
+                  );
+                }
                 setDeleting(null);
               }}
             >
@@ -359,10 +468,61 @@ export default function PaymentMethodsSettingsPage() {
   );
 }
 
+function MethodRow({
+  method: m,
+  onToggle,
+  onEdit,
+}: {
+  method: Method;
+  onToggle: (v: boolean) => void;
+  onEdit?: () => void;
+}) {
+  const reason = incompleteReason(m);
+  const meta = m.metadata || {};
+  const kind = manualKind(m);
+  const summary = isCash(m)
+    ? "Tunai di kasir"
+    : kind === "qris"
+      ? t(meta.qr_image_url) ? "QR terpasang" : "QRIS statis"
+      : kind === "custom"
+        ? (m.channel || "").toLowerCase() === "offline" ? "Dicatat di kasir" : "Dibayar dari HP pelanggan"
+        : [t(meta.bank_name), t(meta.account_number), t(meta.account_name) && `a.n. ${t(meta.account_name)}`].filter(Boolean).join(" · ") ||
+          "Aktif";
+  const sub = reason ? `Belum lengkap — ${reason}` : !m.is_active ? "Nonaktif" : summary;
+  return (
+    <div
+      role={onEdit ? "button" : undefined}
+      tabIndex={onEdit ? 0 : undefined}
+      onClick={onEdit}
+      onKeyDown={(e) => onEdit && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onEdit())}
+      className={cn("flex items-center gap-3 px-3.5 py-3", onEdit && "cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.03]")}
+    >
+      <span
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          m.is_active ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10" : "bg-slate-100 text-slate-400 dark:bg-white/5",
+        )}
+      >
+        {createElement(iconFor(m), { className: "h-5 w-5" })}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className={cn("truncate text-sm font-bold", m.is_active ? "text-slate-950 dark:text-white" : "text-slate-500")}>
+          {m.display_name || m.code}
+        </div>
+        <div className={cn("truncate text-xs", reason ? "text-red-600" : "text-slate-500")}>{sub}</div>
+      </div>
+      <span onClick={(e) => e.stopPropagation()} className="flex items-center">
+        <Switch checked={m.is_active} onCheckedChange={onToggle} />
+      </span>
+      {onEdit ? <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /> : <span className="w-4" />}
+    </div>
+  );
+}
+
 function Section({ label, sub }: { label: string; sub: string }) {
   return (
     <div className="px-0.5 pt-2">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-sm font-bold text-slate-950 dark:text-white">{label}</div>
       <div className="text-xs text-slate-500">{sub}</div>
     </div>
   );
@@ -374,43 +534,14 @@ function iconFor(m: Method): LucideIcon {
   return { qris: QrCode, ewallet: Wallet, transfer: Landmark, custom: SlidersHorizontal }[manualKind(m)];
 }
 
-function StatusPill({ m, locked }: { m: Method; locked: boolean }) {
-  const meta = m.metadata || {};
-  let tone: "pend" | "mut" | "crit" | "live" = "live";
-  let text = "Aktif";
-  if (locked) [tone, text] = ["pend", "Terkunci · perlu gateway"];
-  else if (!m.is_active) [tone, text] = ["mut", "Nonaktif"];
-  else if (isManual(m)) {
-    const kind = manualKind(m);
-    const reason = incompleteReason(m);
-    if (kind === "qris" && reason) [tone, text] = ["crit", "Aktif · unggah QR"];
-    else if (reason && kind !== "custom") [tone, text] = ["crit", "Aktif · lengkapi rekening"];
-    else if (kind === "qris") text = "Aktif · QR terpasang";
-    else if (kind === "custom") text = t(meta.qr_image_url) ? "Aktif · QR terpasang" : "Aktif · dicatat di kasir";
-    else text = [t(meta.bank_name), t(meta.account_number)].filter(Boolean).join(" · ") || "Aktif";
-  }
-  const cls = {
-    live: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
-    mut: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400",
-    crit: "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300",
-    pend: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
-  }[tone];
-  return <span className={cn("inline-block rounded-full px-2 py-0.5 text-[11px] font-bold", cls)}>{text}</span>;
-}
-
-function MethodCard({
+// Field detail metode manual sesuai jenis (dipakai di dialog editor).
+function MethodFields({
   method: m,
-  gatewayReady,
   onChange,
-  onDelete,
 }: {
   method: Method;
-  gatewayReady: boolean;
   onChange: (p: Partial<Method> & { metadata?: Meta }) => void;
-  onDelete?: () => void;
 }) {
-  const locked = isGateway(m) && !gatewayReady;
-  const active = m.is_active && !locked;
   const meta = m.metadata || {};
   const kind = manualKind(m);
   const f = (label: string, value: string, set: (v: string) => void, placeholder: string, opts?: { area?: boolean; inputMode?: "numeric" | "tel" }) => (
@@ -441,43 +572,9 @@ function MethodCard({
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
-      <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-            active ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10" : "bg-slate-100 text-slate-400 dark:bg-white/5",
-          )}
-        >
-          {createElement(iconFor(m), { className: "h-5 w-5" })}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-extrabold text-slate-950 dark:text-white">{m.display_name || m.code}</div>
-          <div className="mt-0.5">
-            <StatusPill m={m} locked={locked} />
-          </div>
-        </div>
-        <Switch checked={active} disabled={locked} onCheckedChange={(v) => onChange({ is_active: v })} />
-        {onDelete ? (
-          <button type="button" aria-label="Hapus metode" onClick={onDelete} className="p-1 text-slate-400 hover:text-red-600">
-            <Trash2 className="h-5 w-5" />
-          </button>
-        ) : null}
-      </div>
-
-      {locked ? (
-        <Link
-          href="/admin/settings/payment-gateway"
-          className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
-        >
-          <Lock className="h-4 w-4" />
-          <span className="flex-1">Setup payment gateway dulu untuk memakai metode ini.</span>
-          <ChevronRight className="h-4 w-4" />
-        </Link>
-      ) : null}
-
-      {isManual(m) && m.is_active ? (
-        <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3 dark:border-white/5">
+    <div>
+      {(
+        <div className="space-y-2.5">
           {kind === "qris" ? (
             <>
               {qr(false)}
@@ -536,7 +633,7 @@ function MethodCard({
             </>
           )}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

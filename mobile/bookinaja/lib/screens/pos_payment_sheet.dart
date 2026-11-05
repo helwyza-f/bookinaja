@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../models/customer_payment.dart';
 import '../models/pos_order.dart';
+import 'customer/dynamic_qris_screen.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
@@ -68,11 +70,10 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
 
   // Kasir hanya menerima tunai + metode manual (butuh bukti). Pastikan tunai selalu ada.
   List<PosPaymentMethod> _buildMethods(List<PosPaymentMethod> source) {
-    // Hanya tunai & manual milik tenant. Metode ONLINE (mis. QRIS Bookinaja
-    // platform-managed) dikecualikan: itu untuk pembayaran customer & hanya
-    // diverifikasi tim Bookinaja — kasir tak bisa menyelesaikannya.
     final list = source
-        .where((m) => (m.isCash || m.isManual) && !m.isOnline && !m.isBookinajaManaged)
+        // Channel online hanya menyaring halaman bayar pelanggan; di kasir semua
+        // metode manual aktif boleh dicatat (mis. pelanggan transfer di tempat).
+        .where((m) => m.isAutoQris || ((m.isCash || m.isManual) && !m.isBookinajaManaged))
         .toList();
     if (!list.any((m) => m.isCash)) {
       list.insert(0, const PosPaymentMethod(code: 'cash', label: 'Tunai', category: 'cash', verificationType: 'cash'));
@@ -108,6 +109,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         if (!mounted || !opened) return;
       }
     }
+
+    if (m.isAutoQris) return _confirmAutoQris(ctrl);
 
     final orderId = widget.orderId;
     setState(() => _busy = true);
@@ -154,6 +157,63 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         // Label ringkas utk struk (cash → "Tunai"), sama dgn nota cetak-ulang.
         methodLabel: resolvePaymentMethodLabel(m.code, m.label),
       ));
+    }
+  }
+
+  /// QRIS otomatis: buat QR → layar QR (polling) → lunas → tutup bon.
+  Future<void> _confirmAutoQris(PosController ctrl) async {
+    setState(() => _busy = true);
+    String id;
+    GatewayCheckout co;
+    try {
+      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        BkToast.error(context, 'Gagal membuat QR', subtitle: '$e');
+      }
+      return;
+    }
+    if (!mounted) return;
+    // Tampil di atas kasir (dialog di tablet, sheet di HP) — paritas web.
+    final qr = DynamicQrisScreen(
+      initial: co,
+      amount: co.amount > 0 ? co.amount : widget.total,
+      title: 'QRIS otomatis',
+      statusProbe: () => ctrl.autoQrisProbe(id),
+      regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
+      kasirMode: true,
+    );
+    final paid = isTabletDevice(context)
+        ? await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => Dialog(
+              backgroundColor: BK.card,
+              insetPadding: const EdgeInsets.all(BK.s4),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: qr),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            isDismissible: false,
+            enableDrag: false,
+            backgroundColor: BK.card,
+            builder: (_) => qr,
+          );
+    if (!mounted) return;
+    if (paid != true) {
+      setState(() => _busy = false);
+      return;
+    }
+    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      Navigator.of(context).pop(const PosPaymentOutcome(keptOpen: false, methodLabel: 'QRIS'));
+    } else {
+      BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran tercatat, tapi bon gagal ditutup');
     }
   }
 
@@ -254,7 +314,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 if (m != null && m.isCash && !_keepOpen) ...[const SizedBox(height: 16), ..._cashFields()],
                 if (m != null && m.isManual) ...[const SizedBox(height: 16), ..._manualFields()],
                 const SizedBox(height: 12),
-                _keepOpenSwitch(),
+                if (m == null || !m.isAutoQris) _keepOpenSwitch(),
               ]),
             ),
           ),
@@ -270,7 +330,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                   child: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : Text(
-                          _keepOpen ? 'Bayar, bon tetap buka' : 'Terima pembayaran',
+                          m != null && m.isAutoQris
+                              ? 'Tampilkan QR'
+                              : _keepOpen ? 'Bayar, bon tetap buka' : 'Terima pembayaran',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -393,7 +455,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(method.label, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
-                if (!method.isCash)
+                if (method.isAutoQris)
+                  const Text('QR tampil di layar · lunas otomatis', style: BKText.smallN)
+                else if (!method.isCash)
                   const Text('Bukti opsional · langsung lunas', style: BKText.smallN),
               ]),
             ),

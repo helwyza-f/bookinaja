@@ -39,7 +39,7 @@ type PaymentMethodItem = {
   metadata?: Record<string, unknown> | null;
 };
 
-const GATEWAY_PATH = "/admin/settings/payment-gateway";
+const GATEWAY_PATH = "/admin/settings/bookinaja-pay";
 const MANUAL_PATH = "/admin/settings/payment-methods";
 
 type View = "choices" | "manual";
@@ -216,11 +216,11 @@ export function PaymentSetupNudge() {
                 <Zap className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-900 dark:text-white">
-                    Verifikasi otomatis (gateway sendiri)
+                    QRIS otomatis (Bookinaja Pay)
                   </span>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    Hubungkan akun Midtrans/Xendit milikmu. Pembayaran masuk &
-                    terverifikasi otomatis; dana langsung ke rekeningmu.
+                    Pelanggan bayar QRIS dari HP, lunas otomatis. Dana masuk ke
+                    saldo bisnismu lalu bisa ditarik ke rekening.
                   </span>
                 </span>
               </button>

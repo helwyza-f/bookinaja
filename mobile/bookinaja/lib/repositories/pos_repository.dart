@@ -1,3 +1,4 @@
+import '../models/customer_payment.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../data/sample_data.dart';
@@ -182,6 +183,13 @@ class PosRepository {
       'quantity': qty,
       'unit_price': unitPrice,
     });
+  }
+
+  /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar
+  /// dengan nominal sama dipakai ulang oleh backend.
+  Future<GatewayCheckout> autoQrisCheckout(String orderId) async {
+    final res = await _api.post('/sales-orders/$orderId/payment-checkout', body: {'method': 'bookinaja_qris'});
+    return GatewayCheckout.fromJson(res);
   }
 
   /// Tutup order yang sudah lunas (balance 0). POST /sales-orders/:id/close.

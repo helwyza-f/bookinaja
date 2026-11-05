@@ -123,3 +123,38 @@ class BookingPaymentInfo {
     );
   }
 }
+
+/// Hasil checkout pembayaran online. Gateway lama → [redirectUrl] (WebView);
+/// QRIS dinamis Bookinaja Pay → [qrString] dirender langsung, lunas otomatis.
+class GatewayCheckout {
+  final String orderId;
+  final String redirectUrl;
+  final String qrString;
+  final String qrUrl;
+  final String expiryTime;
+  final int amount;
+
+  const GatewayCheckout({
+    this.orderId = '',
+    this.redirectUrl = '',
+    this.qrString = '',
+    this.qrUrl = '',
+    this.expiryTime = '',
+    this.amount = 0,
+  });
+
+  bool get isQris => qrString.isNotEmpty;
+
+  factory GatewayCheckout.fromJson(dynamic res) {
+    final j = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    final a = j['amount'];
+    return GatewayCheckout(
+      orderId: '${j['order_id'] ?? ''}',
+      redirectUrl: '${j['redirect_url'] ?? ''}',
+      qrString: '${j['qr_string'] ?? ''}',
+      qrUrl: '${j['qr_url'] ?? ''}',
+      expiryTime: '${j['expiry_time'] ?? ''}',
+      amount: a is num ? a.round() : int.tryParse('$a') ?? 0,
+    );
+  }
+}

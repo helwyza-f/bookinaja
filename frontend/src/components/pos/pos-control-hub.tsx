@@ -2228,7 +2228,7 @@ function DirectSaleControlHub({
       grand_total: grandTotal,
       paid_amount: paidAmount,
       balance_due: balanceDue,
-      payment_status: balanceDue > 0 ? "Belum lunas" : "Lunas",
+      payment_status: balanceDue > 0 ? (paidAmount > 0 ? "Belum lunas" : "Belum dibayar") : "Lunas",
       payment_method: methodLabel,
       items_subtotal: grandTotal + discount,
       discount_amount: discount,
@@ -2254,6 +2254,17 @@ function DirectSaleControlHub({
       setPrintingReceipt(false);
     }
   };
+  // Auto-cetak nota setelah pelunasan: tunggu order ter-refresh (lunas) dulu
+  // supaya status di nota benar, bukan snapshot sebelum bayar.
+  const [autoPrintPending, setAutoPrintPending] = useState(false);
+  useEffect(() => {
+    if (!autoPrintPending || balanceDue > 0) return;
+    setAutoPrintPending(false);
+    api
+      .get("/admin/receipt-settings")
+      .then(({ data }) => (data?.printer_auto_print ? printReceiptBluetooth(data, receiptBooking) : undefined))
+      .catch(() => {});
+  }, [autoPrintPending, balanceDue, receiptBooking]);
   const pendingPaymentAttempts = (order.payment_attempts || []).filter(
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
@@ -2799,6 +2810,7 @@ function DirectSaleControlHub({
         methods={order.payment_methods || []}
         canSettleCash={canSettleCash}
         onDone={() => onRefresh("sales_order", order.id)}
+        onSettled={() => setAutoPrintPending(true)}
         onPrint={printReceipt}
       />
 

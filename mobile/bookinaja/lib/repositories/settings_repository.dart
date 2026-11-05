@@ -1,3 +1,4 @@
+import '../models/bookinaja_pay.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../models/cancellation_policy.dart';
@@ -137,7 +138,7 @@ class SettingsRepository {
   }
 
   /// GET /admin/payment-gateway/all → {items:[AdminView], active_provider}.
-  /// Semua provider tersimpan (Midtrans & Xendit berdampingan) + mana yg aktif.
+  /// Semua provider tersimpan (BYO lama; Xendit sudah dipensiunkan) + mana yg aktif.
   Future<({List<PaymentGateway> items, String activeProvider})>
   getPaymentGateways() async {
     final res = await _api.get('/admin/payment-gateway/all');
@@ -670,4 +671,43 @@ class SettingsRepository {
 
   Future<void> deleteBogoPromo(String id) =>
       _api.delete('/admin/bogo-promos/$id');
+
+  // ---- Bookinaja Pay (QRIS otomatis akun platform) ----
+
+  Future<BPayOverview> bpayOverview() async {
+    final res = await _api.get('/admin/bookinaja-pay');
+    return BPayOverview.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<void> bpaySetChannels({required bool online, required bool kasir}) async {
+    await _api.put('/admin/bookinaja-pay/channels', body: {'online_enabled': online, 'kasir_enabled': kasir});
+  }
+
+  Future<void> bpaySaveAccount(Map<String, dynamic> body) async {
+    await _api.put('/admin/bookinaja-pay/account', body: body);
+  }
+
+  Future<List<BPayLedgerItem>> bpayLedger({int limit = 50}) async {
+    final res = await _api.get('/admin/bookinaja-pay/ledger?limit=$limit');
+    final items = res is Map && res['items'] is List ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<List<BPayWithdrawal>> bpayWithdrawals() async {
+    final res = await _api.get('/admin/bookinaja-pay/withdrawals');
+    final items = res is Map && res['items'] is List ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) => BPayWithdrawal.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<void> bpayRequestWithdrawal(int amount) async {
+    await _api.post('/admin/bookinaja-pay/withdrawals', body: {'amount': amount});
+  }
+
+  Future<void> bpayCancelWithdrawal(String id) async {
+    await _api.post('/admin/bookinaja-pay/withdrawals/$id/cancel', body: const {});
+  }
+
+  Future<void> bpayRefund({required String ledgerId, required int amount, required String reason}) async {
+    await _api.post('/admin/bookinaja-pay/refunds', body: {'ledger_id': ledgerId, 'amount': amount, 'reason': reason});
+  }
 }

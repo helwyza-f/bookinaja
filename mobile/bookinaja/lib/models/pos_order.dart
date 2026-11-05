@@ -35,6 +35,9 @@ class PosPaymentMethod {
       provider.toLowerCase() == 'bookinaja_qris_static' ||
       code.toLowerCase() == 'bookinaja_qris_static';
 
+  /// QRIS otomatis Bookinaja Pay — QR dinamis di layar kasir, lunas via webhook.
+  bool get isAutoQris => code.toLowerCase() == 'bookinaja_qris';
+
   factory PosPaymentMethod.fromJson(Map<String, dynamic> j) {
     return PosPaymentMethod(
       code: '${j['code'] ?? ''}',

@@ -4,7 +4,7 @@
 enum PaymentManualKind { transfer, ewallet, qris, custom }
 
 /// Metode pembayaran tenant (`/admin/payment-methods`). Mencakup tunai,
-/// gateway (Midtrans/Xendit), dan manual (transfer bank / e-wallet / QRIS).
+/// gateway (QRIS Bookinaja Pay / Midtrans), dan manual (transfer bank / e-wallet / QRIS).
 /// Metode manual punya detail rekening di [meta].
 class PaymentMethod {
   final String id;
@@ -51,7 +51,7 @@ class PaymentMethod {
   /// diedit admin. Tunai (cash) & gateway TIDAK termasuk; hanya di-on/off-kan.
   bool get isManual => verificationType.toLowerCase() == 'manual' && !isCash && !isGateway;
 
-  /// Metode berbasis payment gateway (Midtrans/Xendit) — hanya bisa diaktifkan
+  /// Metode berbasis payment gateway (Midtrans / Bookinaja Pay) — hanya bisa diaktifkan
   /// bila gateway tenant sudah di-setup. Backend memakai category 'gateway'
   /// dengan verification_type 'auto' (bukan 'gateway'), jadi deteksi via
   /// category agar metode online terdeteksi benar.

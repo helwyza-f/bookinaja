@@ -26,6 +26,17 @@ class PaymentMethodsController extends ChangeNotifier {
   /// berbasis gateway boleh diaktifkan.
   bool get gatewayReady => gateway.configured;
 
+  /// QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
+  bool bpayActive = false;
+
+  Future<void> _loadBpay() async {
+    try {
+      bpayActive = (await _repo.bpayOverview()).active;
+    } catch (_) {
+      bpayActive = false;
+    }
+  }
+
   /// Upload gambar (QR QRIS) → URL publik.
   Future<String> uploadImage(String filePath) => _repo.uploadImage(filePath);
 
@@ -41,6 +52,7 @@ class PaymentMethodsController extends ChangeNotifier {
       } catch (_) {
         gateway = const PaymentGateway();
       }
+      await _loadBpay();
       state = AsyncValue.data(_gated(methods));
     } catch (e) {
       state = AsyncValue.error(e);
@@ -56,6 +68,7 @@ class PaymentMethodsController extends ChangeNotifier {
     } catch (_) {
       gateway = const PaymentGateway();
     }
+    await _loadBpay();
     if (state.hasData) state = AsyncValue.data(_gated(items));
     notifyListeners();
   }

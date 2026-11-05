@@ -811,8 +811,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       await _load();
     } else {
       // Bayar & tutup → momen menang + opsi cetak nota (sama seperti kasir).
+      // Muat ulang order: `order` masih snapshot SEBELUM bayar → nota akan
+      // tercetak "Belum dibayar". Fallback snapshot bila gagal.
+      final fresh = await ctrl.fetchOrder(order.id).catchError((_) => order);
+      if (!mounted) return;
       final r = PosResult.fromOrder(
-        order,
+        fresh,
         cashReceived: outcome.cashReceived,
         paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethodDisplay : outcome.methodLabel,
       );

@@ -36,6 +36,7 @@ type TenantLedgerEntry struct {
 	Direction             string     `db:"direction" json:"direction"`
 	GrossAmount           int64      `db:"gross_amount" json:"gross_amount"`
 	PlatformFee           int64      `db:"platform_fee" json:"platform_fee"`
+	ProviderFee           int64      `db:"provider_fee" json:"provider_fee"`
 	NetAmount             int64      `db:"net_amount" json:"net_amount"`
 	BalanceAfter          int64      `db:"balance_after" json:"balance_after"`
 	Status                string     `db:"status" json:"status"`

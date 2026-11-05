@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/paymethods"
 	"log"
 	"net/url"
 	"os"
@@ -3461,56 +3462,15 @@ func ReceiptShowsWordmark(hide bool, plan, status string, periodEnd *time.Time) 
 }
 
 func defaultTenantPaymentMethods() []TenantPaymentMethod {
-	return []TenantPaymentMethod{
-		{
-			Code:             "midtrans",
-			DisplayName:      "Pembayaran Online (QRIS, VA, E-wallet)",
-			Category:         "gateway",
-			VerificationType: "auto",
-			Channel:          "online",
-			Provider:         "midtrans",
-			Instructions:     "Pembayaran diverifikasi otomatis oleh gateway pembayaran.",
-			IsActive:         true,
-			SortOrder:        10,
-			Metadata:         JSONB(`{}`),
-		},
-		{
-			Code:             "bank_transfer",
-			DisplayName:      "Transfer Bank",
-			Category:         "manual",
-			VerificationType: "manual",
-			Channel:          "online",
-			Provider:         "bank_transfer",
-			Instructions:     "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-			IsActive:         false,
-			SortOrder:        20,
-			Metadata:         JSONB(`{}`),
-		},
-		{
-			Code:             "qris_static",
-			DisplayName:      "QRIS Static",
-			Category:         "manual",
-			VerificationType: "manual",
-			Channel:          "online",
-			Provider:         "qris_static",
-			Instructions:     "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-			IsActive:         false,
-			SortOrder:        30,
-			Metadata:         JSONB(`{}`),
-		},
-		{
-			Code:             "cash",
-			DisplayName:      "Cash / Bayar di Tempat",
-			Category:         "manual",
-			VerificationType: "manual",
-			Channel:          "offline",
-			Provider:         "cash",
-			Instructions:     "Pembayaran diterima langsung oleh admin atau kasir tenant.",
-			IsActive:         true,
-			SortOrder:        40,
-			Metadata:         JSONB(`{}`),
-		},
+	out := []TenantPaymentMethod{}
+	for _, d := range paymethods.Defaults() {
+		out = append(out, TenantPaymentMethod{
+			Code: d.Code, DisplayName: d.DisplayName, Category: d.Category, VerificationType: d.VerificationType,
+			Channel: d.Channel, Provider: d.Provider, Instructions: d.Instructions,
+			IsActive: d.IsActive, SortOrder: d.SortOrder, Metadata: JSONB(`{}`),
+		})
 	}
+	return out
 }
 
 func normalizeTenantPaymentMethodInput(input TenantPaymentMethodInput) TenantPaymentMethodInput {

@@ -311,9 +311,8 @@ export type PlatformDiscoveryFeedSetting = {
 };
 
 export type PlatformPaymentGatewaySetting = {
-  active_gateway: "midtrans" | "xendit";
+  active_gateway: "midtrans";
   midtrans_configured: boolean;
-  xendit_configured: boolean;
   updated_at?: string;
 };
 
@@ -448,11 +447,10 @@ export function getPlatformPaymentGateway() {
   return safeGet<PlatformPaymentGatewaySetting>("/platform/payment-gateway", {
     active_gateway: "midtrans",
     midtrans_configured: false,
-    xendit_configured: false,
   });
 }
 
-export function updatePlatformPaymentGateway(activeGateway: "midtrans" | "xendit") {
+export function updatePlatformPaymentGateway(activeGateway: "midtrans") {
   return api.patch("/platform/payment-gateway", {
     active_gateway: activeGateway,
   });

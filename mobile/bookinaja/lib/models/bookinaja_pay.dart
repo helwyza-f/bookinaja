@@ -1,0 +1,196 @@
+// Bookinaja Pay — QRIS dinamis akun platform: pelanggan bayar, lunas otomatis,
+// dana jadi saldo tenant. Paritas web lib/bookinaja-pay.ts.
+
+int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+String _s(dynamic v) => v == null ? '' : '$v';
+DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+class BPayAccount {
+  final String status; // none|draft|submitted|verified|rejected|suspended
+  final String ownerName, ownerNikLast4, ownerPhone;
+  final String businessName, businessNib, businessAddress;
+  final String bankName, bankAccountNumber, bankAccountName;
+  final bool termsCurrent;
+  final DateTime? submittedAt, verifiedAt;
+  final String rejectionReason;
+
+  const BPayAccount({
+    this.status = 'none',
+    this.ownerName = '',
+    this.ownerNikLast4 = '',
+    this.ownerPhone = '',
+    this.businessName = '',
+    this.businessNib = '',
+    this.businessAddress = '',
+    this.bankName = '',
+    this.bankAccountNumber = '',
+    this.bankAccountName = '',
+    this.termsCurrent = false,
+    this.submittedAt,
+    this.verifiedAt,
+    this.rejectionReason = '',
+  });
+
+  factory BPayAccount.fromJson(Map<String, dynamic> j) => BPayAccount(
+        status: _s(j['status']).isEmpty ? 'none' : _s(j['status']),
+        ownerName: _s(j['owner_name']),
+        ownerNikLast4: _s(j['owner_nik_last4']),
+        ownerPhone: _s(j['owner_phone']),
+        businessName: _s(j['business_name']),
+        businessNib: _s(j['business_nib']),
+        businessAddress: _s(j['business_address']),
+        bankName: _s(j['bank_name']),
+        bankAccountNumber: _s(j['bank_account_number']),
+        bankAccountName: _s(j['bank_account_name']),
+        termsCurrent: j['terms_current'] == true,
+        submittedAt: _dt(j['submitted_at']),
+        verifiedAt: _dt(j['verified_at']),
+        rejectionReason: _s(j['rejection_reason']),
+      );
+}
+
+class BPayBalance {
+  final int available, pending, totalGross, totalMdr, totalFee, totalNet, totalPayout, txCount, reserved;
+  const BPayBalance({
+    this.reserved = 0,
+    this.available = 0,
+    this.pending = 0,
+    this.totalGross = 0,
+    this.totalMdr = 0,
+    this.totalFee = 0,
+    this.totalNet = 0,
+    this.totalPayout = 0,
+    this.txCount = 0,
+  });
+  factory BPayBalance.fromJson(Map<String, dynamic> j) => BPayBalance(
+        available: _int(j['available']),
+        pending: _int(j['pending']),
+        totalGross: _int(j['total_gross']),
+        totalMdr: _int(j['total_mdr']),
+        totalFee: _int(j['total_fee']),
+        totalNet: _int(j['total_net']),
+        totalPayout: _int(j['total_payout']),
+        txCount: _int(j['tx_count']),
+        reserved: _int(j['reserved']),
+      );
+}
+
+class BPayOverview {
+  final bool programEnabled, active;
+  /// Toggle tenant: tampilkan QRIS otomatis di bayar online pelanggan / kasir.
+  final bool onlineEnabled, kasirEnabled;
+  final int mdrBps, feeBps, settleDays, minWithdraw;
+  final List<String> terms;
+  final BPayAccount account;
+  final BPayBalance balance;
+  const BPayOverview({
+    this.programEnabled = false,
+    this.active = false,
+    this.onlineEnabled = true,
+    this.kasirEnabled = true,
+    this.mdrBps = 70,
+    this.feeBps = 30,
+    this.settleDays = 1,
+    this.minWithdraw = 50000,
+    this.terms = const [],
+    this.account = const BPayAccount(),
+    this.balance = const BPayBalance(),
+  });
+  factory BPayOverview.fromJson(Map<String, dynamic> j) => BPayOverview(
+        programEnabled: j['program_enabled'] == true,
+        active: j['active'] == true,
+        onlineEnabled: j['online_enabled'] != false,
+        kasirEnabled: j['kasir_enabled'] != false,
+        mdrBps: _int(j['mdr_bps']),
+        feeBps: _int(j['fee_bps']),
+        settleDays: _int(j['settle_days']),
+        minWithdraw: _int(j['min_withdraw']),
+        terms: (j['terms'] is List) ? (j['terms'] as List).map((e) => '$e').toList() : const [],
+        account: BPayAccount.fromJson(j['account'] is Map ? Map<String, dynamic>.from(j['account']) : {}),
+        balance: BPayBalance.fromJson(j['balance'] is Map ? Map<String, dynamic>.from(j['balance']) : {}),
+      );
+}
+
+class BPayLedgerItem {
+  final String id, direction, label, reference;
+  final int gross, mdr, fee, net, refunded;
+  final DateTime? createdAt, availableAt;
+  const BPayLedgerItem({
+    this.refunded = 0,
+    required this.id,
+    this.direction = 'credit',
+    this.label = '',
+    this.reference = '',
+    this.gross = 0,
+    this.mdr = 0,
+    this.fee = 0,
+    this.net = 0,
+    this.createdAt,
+    this.availableAt,
+  });
+  bool get isCredit => direction == 'credit';
+  int get refundable => isCredit ? gross - refunded : 0;
+  factory BPayLedgerItem.fromJson(Map<String, dynamic> j) => BPayLedgerItem(
+        id: _s(j['id']),
+        direction: _s(j['direction']),
+        label: _s(j['label']),
+        reference: _s(j['reference']),
+        gross: _int(j['gross']),
+        mdr: _int(j['mdr']),
+        fee: _int(j['fee']),
+        net: _int(j['net']),
+        refunded: _int(j['refunded']),
+        createdAt: _dt(j['created_at']),
+        availableAt: _dt(j['available_at']),
+      );
+}
+
+const bpayBanks = [
+  'BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon',
+  'BTN', 'OCBC', 'Maybank', 'Bank Jago', 'SeaBank', 'Blu (BCA Digital)', 'Lainnya',
+];
+
+String bpayPct(int bps) {
+  final v = bps / 100;
+  final s = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  return '${s.replaceAll('.', ',')}%';
+}
+
+class BPayWithdrawal {
+  final String id, status, bankName, bankAccountNumber, bankAccountName, transferRef, proofUrl, reason;
+  final int amount;
+  final DateTime? requestedAt;
+  const BPayWithdrawal({
+    required this.id,
+    this.status = 'requested',
+    this.bankName = '',
+    this.bankAccountNumber = '',
+    this.bankAccountName = '',
+    this.transferRef = '',
+    this.proofUrl = '',
+    this.reason = '',
+    this.amount = 0,
+    this.requestedAt,
+  });
+  factory BPayWithdrawal.fromJson(Map<String, dynamic> j) => BPayWithdrawal(
+        id: _s(j['id']),
+        status: _s(j['status']),
+        bankName: _s(j['bank_name']),
+        bankAccountNumber: _s(j['bank_account_number']),
+        bankAccountName: _s(j['bank_account_name']),
+        transferRef: _s(j['transfer_ref']),
+        proofUrl: _s(j['proof_url']),
+        reason: _s(j['reason']),
+        amount: _int(j['amount']),
+        requestedAt: _dt(j['requested_at']),
+      );
+
+  String get statusLabel => switch (status) {
+        'requested' => 'Diajukan',
+        'approved' => 'Diproses',
+        'paid' => 'Ditransfer',
+        'rejected' => 'Ditolak',
+        'cancelled' => 'Dibatalkan',
+        _ => status,
+      };
+}

@@ -495,6 +495,14 @@ class _KasirScreenState extends State<KasirScreen> {
   Future<void> _openBon(BuildContext context, PosController ctrl) async {
     final ok = await ctrl.openOrder();
     if (!context.mounted) return;
+    // Auto-cetak nota open bill (status "Belum dibayar") bila diaktifkan —
+    // paritas jalur bayar. Senyap & non-blok.
+    final openedId = ctrl.lastOpenedOrderId;
+    if (ok && openedId != null) {
+      ctrl.fetchOrder(openedId).then((o) {
+        if (context.mounted) autoPrintReceipt(context, PosResult.fromOrder(o, paymentMethod: ''));
+      }).catchError((_) {});
+    }
     ok
         ? BkToast.success(
             context,

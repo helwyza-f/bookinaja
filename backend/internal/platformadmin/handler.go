@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -24,11 +23,6 @@ import (
 type Notifier interface {
 	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
 	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
-}
-
-func xenditConfigured() bool {
-	return strings.TrimSpace(os.Getenv("XENDIT_SECRET_KEY")) != "" &&
-		strings.TrimSpace(os.Getenv("XENDIT_CALLBACK_TOKEN")) != ""
 }
 
 func (h *Handler) midtransConfigured(ctx context.Context) bool {
@@ -138,7 +132,6 @@ func (h *Handler) GetPaymentGatewaySetting(c *gin.Context) {
 		"active_gateway":      data.ActiveGateway,
 		"updated_at":          data.UpdatedAt,
 		"midtrans_configured": h.midtransConfigured(c.Request.Context()),
-		"xendit_configured":   xenditConfigured(),
 	})
 }
 
@@ -151,13 +144,8 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 		return
 	}
 	gateway := strings.ToLower(strings.TrimSpace(req.ActiveGateway))
-	if gateway != "midtrans" && gateway != "xendit" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "gateway tidak dikenal (pilih midtrans atau xendit)"})
-		return
-	}
-	// Cegah mengaktifkan gateway yang key-nya belum ada di server.
-	if gateway == "xendit" && !xenditConfigured() {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Key Xendit belum dikonfigurasi di server (XENDIT_SECRET_KEY & XENDIT_CALLBACK_TOKEN)"})
+	if gateway != "midtrans" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "gateway tidak dikenal (hanya midtrans; Xendit sudah dipensiunkan)"})
 		return
 	}
 	if gateway == "midtrans" && !h.midtransConfigured(c.Request.Context()) {
@@ -181,7 +169,6 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 			"active_gateway":      data.ActiveGateway,
 			"updated_at":          data.UpdatedAt,
 			"midtrans_configured": h.midtransConfigured(c.Request.Context()),
-			"xendit_configured":   xenditConfigured(),
 		},
 	})
 }

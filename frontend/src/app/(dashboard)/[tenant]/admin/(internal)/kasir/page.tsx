@@ -1,5 +1,6 @@
 "use client";
 
+import { DynamicQrisView, type DynamicQris } from "@/components/customer/dynamic-qris-view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -82,6 +83,11 @@ function methodIcon(m: Pick<PaymentMethod, "code" | "category" | "verification_t
   if (key.includes("qris") || key.includes("qr")) return QrCode;
   if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
   return ReceiptText;
+}
+// QRIS otomatis Bookinaja Pay — QR dinamis tampil di layar kasir, lunas via webhook.
+const AUTO_QRIS_CODE = "bookinaja_qris";
+function isAutoQris(m: Pick<PaymentMethod, "code">) {
+  return m.code.toLowerCase() === AUTO_QRIS_CODE;
 }
 function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
   return m.code.toLowerCase() === "cash" || m.verification_type.toLowerCase() === "cash";
@@ -189,7 +195,7 @@ export default function KasirPage() {
     load();
   }, [load]);
 
-  // Metode bayar tenant yang boleh di kasir (tunai + manual offline).
+  // Metode bayar tenant yang boleh di kasir (tunai + semua manual aktif).
   useEffect(() => {
     api
       .get("/sales-orders/payment-methods")
@@ -213,7 +219,9 @@ export default function KasirPage() {
           }))
           .filter((m) => {
             if (!m.code) return false;
-            if (m.channel.toLowerCase() === "online") return false;
+            if (isAutoQris(m)) return true;
+            // Channel hanya menyaring halaman bayar PELANGGAN. Di kasir semua
+            // metode manual aktif boleh dicatat (mis. pelanggan transfer di tempat).
             if (m.provider.toLowerCase().startsWith("bookinaja")) return false;
             const cash = isCashMethod(m);
             return cash || m.verification_type.toLowerCase() === "manual";
@@ -625,12 +633,26 @@ export default function KasirPage() {
 
   // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
   // (tak dikirim — settle-cash tak butuh). Mirror PosController.pay* mobile.
+  const [autoQris, setAutoQris] = useState<{ orderId: string; amount: number; qris: DynamicQris } | null>(null);
+
   const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean; cashReceived: number }) => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
       // Pakai ulang pending order (promo/reward sudah menempel di sana) atau buat baru.
       const orderId = await ensureOrder();
+      if (opts.methodCode === AUTO_QRIS_CODE) {
+        const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+        const d = res.data || {};
+        if (!d.qr_string) throw new Error("QR tidak tersedia");
+        setPaySheetOpen(false);
+        setAutoQris({
+          orderId,
+          amount: Number(d.amount) || effectiveTotal,
+          qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id },
+        });
+        return;
+      }
       if (opts.isCash) {
         await api.post(`/sales-orders/${orderId}/settle-cash`, {
           payment_method: opts.methodCode,
@@ -647,14 +669,28 @@ export default function KasirPage() {
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
-      // Simpan snapshot nota (sebelum keranjang dikosongkan) → layar sukses +
-      // opsi kirim via WA. Hanya untuk pembayaran final (bukan bon tetap buka).
-      if (!opts.keepOpen) {
+      if (!opts.keepOpen) finishSale(orderId, opts.methodCode, opts.isCash, opts.cashReceived, opts.isCash ? "Lunas" : "Menunggu verifikasi");
+      afterCheckout();
+    } catch (error) {
+      const msg =
+        (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        (error as Error)?.message;
+      toast.error(msg || "Gagal memproses order");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Snapshot nota (sebelum keranjang dikosongkan) → layar sukses + opsi kirim
+  // via WA + auto-print. Dipakai tunai/manual & QRIS otomatis.
+  const finishSale = (orderId: string, methodCode: string, isCash: boolean, cashReceived: number, paymentStatus: string) => {
+    const opts = { methodCode, isCash, cashReceived };
+    {
         // Label ringkas utk struk (cash → "Tunai"), sama dgn mobile.
-        const methodLabel = getKasirMethodLabel(
-          opts.methodCode,
-          methods.find((m) => m.code === opts.methodCode)?.label ?? "",
-        );
+        const methodLabel =
+          opts.methodCode === AUTO_QRIS_CODE
+            ? "QRIS"
+            : getKasirMethodLabel(opts.methodCode, methods.find((m) => m.code === opts.methodCode)?.label ?? "");
         const saleBooking: ReceiptBooking = {
           id: orderId,
           receipt_kind: "pos",
@@ -665,7 +701,7 @@ export default function KasirPage() {
           grand_total: effectiveTotal,
           paid_amount: effectiveTotal,
           balance_due: 0,
-          payment_status: opts.isCash ? "Lunas" : "Menunggu verifikasi",
+          payment_status: paymentStatus,
           payment_method: methodLabel,
           items_subtotal: total,
           discount_amount: promoDiscount,
@@ -686,14 +722,17 @@ export default function KasirPage() {
         if (receiptSettingsRef.current?.printer_auto_print) {
           void printReceiptBluetooth(receiptSettingsRef.current, saleBooking).catch(() => {});
         }
-      }
-      afterCheckout();
-    } catch (error) {
-      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(msg || "Gagal memproses order");
-    } finally {
-      setSaving(false);
     }
+  };
+
+  // QRIS otomatis lunas (webhook) → tutup bon, nota, kosongkan keranjang.
+  const onAutoQrisPaid = async () => {
+    const cur = autoQris;
+    if (!cur) return;
+    await api.post(`/sales-orders/${cur.orderId}/close`).catch(() => {});
+    finishSale(cur.orderId, AUTO_QRIS_CODE, false, 0, "Lunas");
+    setAutoQris(null);
+    afterCheckout();
   };
 
   // Cetak struk transaksi terakhir ke printer Bluetooth (layar sukses). Web
@@ -717,7 +756,33 @@ export default function KasirPage() {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
-      await ensureOrder();
+      const openedId = await ensureOrder();
+      // Auto-cetak nota open bill ("Belum dibayar") bila diaktifkan — paritas mobile.
+      if (receiptSettingsRef.current?.printer_auto_print) {
+        const bill: ReceiptBooking = {
+          id: openedId,
+          receipt_kind: "pos",
+          order_number: pendingOrderNumber.current || undefined,
+          cashier_name: sessionUser?.name || "",
+          created_at: new Date().toISOString(),
+          grand_total: effectiveTotal,
+          paid_amount: 0,
+          balance_due: effectiveTotal,
+          payment_status: "Belum dibayar",
+          items_subtotal: total,
+          discount_amount: promoDiscount,
+          discount_label: promoCode ? `Promo ${promoCode}` : "Diskon",
+          rule_adjust: effectiveTotal - total + promoDiscount,
+          rule_label: preview?.rules[0]?.name || "Aturan harga",
+          orders: cartLines.map((l) => ({
+            item_name: l.item.name,
+            quantity: l.qty,
+            subtotal: l.lineTotal,
+            price_at_purchase: l.item.price,
+          })),
+        };
+        void printReceiptBluetooth(receiptSettingsRef.current, bill).catch(() => {});
+      }
       toast.success("Pesanan dibuka", { description: "Tersimpan di Pesanan terbuka." });
       // Order dibiarkan terbuka di server — jangan cancel, cukup lepas referensi lokal.
       afterCheckout();
@@ -1050,6 +1115,33 @@ export default function KasirPage() {
           onClose={() => setPromoOpen(false)}
           onApply={applyPromo}
         />
+      ) : null}
+      {autoQris ? (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-slate-900/40" />
+          <div className="relative max-h-[94vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-[#0f0f17] md:max-w-md md:rounded-3xl">
+            <div className="mb-3 text-base font-bold text-slate-900 dark:text-white">QRIS otomatis</div>
+            <DynamicQrisView
+              kasirMode
+              qris={autoQris.qris}
+              amount={autoQris.amount}
+              detailEndpoint={`/sales-orders/${autoQris.orderId}`}
+              onPaid={() => void onAutoQrisPaid()}
+              onRegenerate={async () => {
+                const res = await api.post(`/sales-orders/${autoQris.orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+                const d = res.data || {};
+                setAutoQris((cur) =>
+                  cur ? { ...cur, qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id } } : cur,
+                );
+              }}
+              onCancel={() => {
+                // Bon tetap tersimpan (pending order) — kasir bisa pilih metode lain.
+                setAutoQris(null);
+                setPaySheetOpen(true);
+              }}
+            />
+          </div>
+        </div>
       ) : null}
       {paySheetOpen ? (
         <PaymentSheet
@@ -1671,6 +1763,7 @@ function PaymentSheet({
 
   const method = methods.find((m) => m.code === methodCode) || methods[0] || CASH_METHOD;
   const isCash = isCashMethod(method);
+  const autoQris = isAutoQris(method);
   const cashReceived = Number(cashDigits || 0);
   const change = cashReceived - total;
   // Tunai bayar-tutup: uang diketik tapi kurang → blokir. Kosong = tak dilacak, boleh.
@@ -1680,7 +1773,9 @@ function PaymentSheet({
 
   const confirmLabel = saving
     ? "Memproses…"
-    : keepOpen
+    : autoQris
+      ? "Tampilkan QR"
+      : keepOpen
       ? "Bayar, bon tetap buka"
       : isCash
         ? "Terima pembayaran"
@@ -1737,7 +1832,9 @@ function PaymentSheet({
                     <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
                       {m.label}
                     </span>
-                    {!cash ? (
+                    {isAutoQris(m) ? (
+                      <span className="block text-[11px] text-slate-400">QR tampil di layar · lunas otomatis</span>
+                    ) : !cash ? (
                       <span className="block text-[11px] text-slate-400">Bukti opsional · langsung lunas</span>
                     ) : null}
                   </span>
@@ -1818,7 +1915,7 @@ function PaymentSheet({
           ) : null}
 
           {/* Manual: catatan + bukti. */}
-          {!isCash ? (
+          {!isCash && !autoQris ? (
             <div className="mt-4 space-y-2">
               <input
                 value={note}
@@ -1859,7 +1956,8 @@ function PaymentSheet({
             </div>
           ) : null}
 
-          {/* Bon tetap buka (prabayar). */}
+          {/* Bon tetap buka (prabayar) — tak berlaku utk QRIS otomatis. */}
+          {!autoQris ? (
           <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">
@@ -1878,12 +1976,13 @@ function PaymentSheet({
               className="mt-0.5 h-4 w-4 shrink-0 accent-blue-500"
             />
           </label>
+          ) : null}
         </div>
 
         <div className="border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
           <button
             type="button"
-            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen, cashReceived: isCash ? cashReceived : 0 })}
+            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen: autoQris ? false : keepOpen, cashReceived: isCash ? cashReceived : 0 })}
             disabled={!canConfirm || saving}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >

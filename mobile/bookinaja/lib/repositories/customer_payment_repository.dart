@@ -53,8 +53,8 @@ class CustomerPaymentRepository {
   }
 
   /// Mulai checkout gateway booking setelah metode dipilih customer. Backend
-  /// mengembalikan hosted payment page (Midtrans/Xendit) untuk WebView.
-  Future<String> checkoutGateway(
+  /// mengembalikan hosted payment page (Midtrans) untuk WebView.
+  Future<GatewayCheckout> checkoutGateway(
     String bookingId, {
     required String scope,
     required String method,
@@ -64,9 +64,6 @@ class CustomerPaymentRepository {
       '/public/bookings/$bookingId/checkout?$query',
       body: const {},
     );
-    final data = res is Map
-        ? Map<String, dynamic>.from(res)
-        : const <String, dynamic>{};
-    return '${data['redirect_url'] ?? ''}';
+    return GatewayCheckout.fromJson(res);
   }
 }

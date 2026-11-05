@@ -74,7 +74,7 @@ export default function SubscriptionPaymentsPage() {
         <CardHeader>
           <CardTitle>Pembayaran Langganan</CardTitle>
           <CardDescription>
-            Langganan tenant→Bookinaja ditagih lewat payment gateway (Xendit)
+            Langganan tenant→Bookinaja ditagih lewat payment gateway (Midtrans)
             akun platform. Aktifkan jalur gateway dan pastikan tidak dalam mode
             sandbox saat sudah produksi.
           </CardDescription>
@@ -85,7 +85,7 @@ export default function SubscriptionPaymentsPage() {
           ) : (
             <>
               <Toggle
-                label="Payment gateway (Xendit)"
+                label="Payment gateway (Midtrans)"
                 desc="Tampilkan jalur gateway otomatis ke tenant untuk bayar langganan."
                 value={cfg.gateway_enabled}
                 disabled={saving}

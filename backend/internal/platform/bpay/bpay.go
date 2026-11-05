@@ -1,0 +1,193 @@
+package bpay
+
+// Paket netral "Bookinaja Pay" (QRIS dinamis Midtrans akun platform, skema
+// Aggregator) — dipakai billing, sales, & webhook midtrans tanpa siklus import.
+//
+// Diatur dari platform_feature_settings key 'bookinaja_pay':
+//
+//	{"enabled": true, "all_tenants": false, "tenant_ids": ["<uuid>"],
+//	 "mdr_bps": 70, "fee_bps": 30, "settle_days": 1, "min_withdraw": 50000}
+//
+// Default (baris belum ada) = MATI untuk semua tenant. fee_bps -1 = gratis.
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"math"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+)
+
+// MethodBookinajaQRIS = kode metode virtual (tak disimpan di tenant_payment_methods).
+const Method = "bookinaja_qris"
+
+// Source type ledger utk dana Bookinaja Pay (dipisah dari BYO lama yg
+// tercatat 'booking_payment'/'sales_order_payment' — dana BYO bukan saldo kita).
+const (
+	LedgerSourceBooking = "bpay_booking"
+	LedgerSourceOrder   = "bpay_order"
+)
+
+type Config struct {
+	Enabled     bool     `json:"enabled"`
+	AllTenants  bool     `json:"all_tenants"`
+	TenantIDs   []string `json:"tenant_ids"`
+	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI) — default 70 = 0,7%
+	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja — default 30 = 0,3%
+	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N — default 1
+	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik — default 50.000
+}
+
+func (c Config) withDefaults() Config {
+	if c.MDRBps <= 0 {
+		c.MDRBps = 70
+	}
+	if c.FeeBps == 0 {
+		c.FeeBps = 30 // belum diatur → 0,3%; -1 = gratis (tetap -1, dihitung 0)
+	}
+	if c.SettleDays <= 0 {
+		c.SettleDays = 1
+	}
+	if c.MinWithdraw <= 0 {
+		c.MinWithdraw = 50000
+	}
+	return c
+}
+
+// EnabledFor: fitur nyala global DAN (semua tenant ATAU tenant ada di allowlist).
+func (c Config) EnabledFor(tenantID uuid.UUID) bool {
+	if !c.Enabled {
+		return false
+	}
+	if c.AllTenants {
+		return true
+	}
+	id := tenantID.String()
+	for _, t := range c.TenantIDs {
+		if strings.EqualFold(strings.TrimSpace(t), id) {
+			return true
+		}
+	}
+	return false
+}
+
+// Fees memecah gross → (MDR, fee Bookinaja, net tenant). Pembulatan ke atas
+// per komponen (rupiah utuh) agar platform tak pernah nombok MDR.
+func (c Config) Fees(gross int64) (mdr, fee, net int64) {
+	c = c.withDefaults()
+	if gross <= 0 {
+		return 0, 0, 0
+	}
+	mdr = int64(math.Ceil(float64(gross) * float64(c.MDRBps) / 10000))
+	if c.FeeBps > 0 {
+		fee = int64(math.Ceil(float64(gross) * float64(c.FeeBps) / 10000))
+	}
+	net = gross - mdr - fee
+	if net < 0 {
+		net = 0
+	}
+	return mdr, fee, net
+}
+
+var (
+	bpayMu    sync.Mutex
+	bpayCache Config
+	bpayAt    time.Time
+)
+
+const bpayTTL = 30 * time.Second
+
+// LoadBookinajaPay membaca konfigurasi (cache 30 dtk). Error/kosong → mati.
+func Load(ctx context.Context, db *sqlx.DB) Config {
+	bpayMu.Lock()
+	defer bpayMu.Unlock()
+	if !bpayAt.IsZero() && time.Since(bpayAt) < bpayTTL {
+		return bpayCache
+	}
+	var cfg Config
+	if db != nil {
+		var raw sql.NullString
+		if err := db.GetContext(ctx, &raw,
+			`SELECT value_json::text FROM platform_feature_settings WHERE key = 'bookinaja_pay' LIMIT 1`); err == nil && raw.Valid {
+			_ = json.Unmarshal([]byte(raw.String), &cfg)
+		}
+	}
+	cfg = cfg.withDefaults()
+	bpayCache, bpayAt = cfg, time.Now()
+	return cfg
+}
+
+// InvalidateBookinajaPay membuang cache (dipanggil saat setelan diubah).
+func Invalidate() {
+	bpayMu.Lock()
+	bpayAt = time.Time{}
+	bpayMu.Unlock()
+}
+
+// Label & instruksi metode virtual QRIS (dipakai semua daftar metode customer).
+const (
+	MethodDisplayName  = "QRIS"
+	MethodInstructions = "Scan QRIS dengan aplikasi e-wallet atau m-banking. Status lunas otomatis."
+)
+
+// Save menyimpan setelan program & membuang cache.
+func Save(ctx context.Context, db *sqlx.DB, cfg Config) error {
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('bookinaja_pay', $1::jsonb, NOW())
+		ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`, string(raw))
+	Invalidate()
+	return err
+}
+
+// Ready = QRIS Bookinaja Pay boleh dipakai pelanggan tenant ini: program
+// menyala untuk tenant (flag/allowlist) DAN akun penerima dana terverifikasi.
+func Ready(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) bool {
+	if !Load(ctx, db).EnabledFor(tenantID) {
+		return false
+	}
+	var status string
+	if err := db.GetContext(ctx, &status,
+		`SELECT status FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID); err != nil {
+		return false
+	}
+	return status == "verified"
+}
+
+// Channel tempat QRIS otomatis ditampilkan (toggle tenant).
+const (
+	ChannelOnline = "online" // halaman bayar pelanggan (booking & pesanan)
+	ChannelKasir  = "kasir"  // sheet pembayaran kasir
+)
+
+// ReadyFor = Ready DAN tenant tak mematikan channel tsb.
+func ReadyFor(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID, channel string) bool {
+	if !Load(ctx, db).EnabledFor(tenantID) {
+		return false
+	}
+	var row struct {
+		Status string `db:"status"`
+		Online bool   `db:"online_enabled"`
+		Kasir  bool   `db:"kasir_enabled"`
+	}
+	if err := db.GetContext(ctx, &row,
+		`SELECT status, online_enabled, kasir_enabled FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID); err != nil {
+		return false
+	}
+	if row.Status != "verified" {
+		return false
+	}
+	if channel == ChannelKasir {
+		return row.Kasir
+	}
+	return row.Online
+}

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../state/async_value.dart';
-import 'payment_gateway_settings.dart';
+import 'bookinaja_pay_screen.dart';
 import 'payment_methods_settings.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
@@ -114,10 +114,10 @@ class _View extends StatelessWidget {
         _stepCard(
           icon: Icons.bolt_outlined,
           title: 'Payment gateway otomatis',
-          description: 'Midtrans / Xendit memverifikasi pembayaran otomatis, tanpa cek manual. Fitur lanjutan (Pro).',
+          description: 'QRIS otomatis (Bookinaja Pay): pelanggan bayar dari HP, lunas otomatis tanpa cek manual.',
           completed: status.hasGateway,
           optional: true,
-          onTap: () => openThenReload(const PaymentGatewaySettingsScreen()),
+          onTap: () => openThenReload(const BookinajaPayScreen()),
         ),
       ],
     );
@@ -180,7 +180,7 @@ class _View extends StatelessWidget {
 // --- Models ---
 
 class PaymentSetupStatus {
-  final bool hasGateway; // gateway BYO (Midtrans/Xendit) siap dipakai
+  final bool hasGateway; // gateway online (Bookinaja Pay / BYO lama) siap dipakai
   final bool hasPaymentMethod; // ≥1 metode manual (transfer/QRIS) siap dipakai
   final bool isReady; // minimal satu jalur pembayaran online aktif
 

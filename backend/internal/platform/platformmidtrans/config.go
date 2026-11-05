@@ -291,3 +291,25 @@ func Update(ctx context.Context, db *sqlx.DB, in UpdateInput) (View, error) {
 func ServerKeyFor(ctx context.Context, db *sqlx.DB, mode string) string {
 	return load(ctx, db).keysFor(mode).serverKey()
 }
+
+// AllCreds = semua pasangan key+environment platform yg terkonfigurasi
+// (sandbox & production dari admin panel, lalu fallback env). Dipakai
+// rekonsiliasi/refund yg harus mencoba akun tempat transaksi dibuat.
+func AllCreds(ctx context.Context, db *sqlx.DB) []Creds {
+	s := load(ctx, db)
+	seen := map[string]bool{}
+	var out []Creds
+	add := func(key, env string) {
+		key = strings.TrimSpace(key)
+		if key == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, Creds{ServerKey: key, Environment: env})
+	}
+	cur := Resolve(ctx, db)
+	add(cur.ServerKey, cur.Environment)
+	add(s.Sandbox.serverKey(), "sandbox")
+	add(s.Production.serverKey(), "production")
+	return out
+}

@@ -2,11 +2,11 @@ package midtrans
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 	"math"
 	"strings"
@@ -132,6 +132,16 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 		return errors.New("invalid midtrans payload")
 	}
 
+	// Order booking/pesanan yg tak ada di database INI (mis. notifikasi sandbox
+	// dikirim ke prod & staging sekaligus) → abaikan dgn 200 agar Midtrans tak
+	// terus mengirim ulang. Dulu: nil pointer → panic → 500 berulang.
+	if strings.HasPrefix(orderID, "bk-") || strings.HasPrefix(orderID, "so-") {
+		if _, err := s.resolveOrderTenant(ctx, orderID); errors.Is(err, ErrUnknownOrder) {
+			logFailure("order tidak dikenal di lingkungan ini (diabaikan)", false)
+			return ErrUnknownOrder
+		}
+	}
+
 	// Kunci verifikasi tergantung "siapa yang menagih":
 	// - order subscription (sub-) → akun platform (env).
 	// - order booking (bk-) / sales (so-) → akun MILIK TENANT (BYO gateway).
@@ -144,12 +154,14 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 			return errors.New("key midtrans platform belum dikonfigurasi")
 		}
 	} else {
-		serverKey, err := s.resolveMidtransServerKey(ctx, orderID)
-		if err != nil {
+		// Bookinaja Pay (QRIS akun platform) → key platform; BYO lama → key tenant.
+		candidateKeys = platformmidtrans.VerificationKeys(ctx, s.db)
+		if serverKey, err := s.resolveMidtransServerKey(ctx, orderID); err == nil {
+			candidateKeys = append(candidateKeys, serverKey)
+		} else if len(candidateKeys) == 0 {
 			logFailure("gagal resolve server key midtrans: "+err.Error(), false)
 			return err
 		}
-		candidateKeys = []string{serverKey}
 	}
 	verified := false
 	for _, k := range candidateKeys {
@@ -165,6 +177,9 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 
 	return s.processNotification(ctx, orderID, transactionStatus, fraudStatus, paymentType, transactionID, grossAmount, payload)
 }
+
+// ErrUnknownOrder = order_id tak ada di database lingkungan ini (diabaikan, 200).
+var ErrUnknownOrder = errors.New("order tidak dikenal di lingkungan ini")
 
 // resolveMidtransServerKey memilih server key untuk verifikasi signature
 // berdasarkan prefix order_id. Untuk pembayaran customer→tenant, key diambil
@@ -201,34 +216,27 @@ func (s *Service) resolveOrderTenant(ctx context.Context, orderID string) (uuid.
 		}
 		var tid uuid.UUID
 		if err := s.db.GetContext(ctx, &tid, `SELECT tenant_id FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return uuid.Nil, ErrUnknownOrder
+			}
 			return uuid.Nil, err
 		}
 		return tid, nil
 	case strings.HasPrefix(orderID, "so-"):
 		att, err := s.repo.GetSalesOrderPaymentAttemptByGatewayOrderID(ctx, s.db, orderID)
 		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return uuid.Nil, ErrUnknownOrder
+			}
 			return uuid.Nil, err
+		}
+		if att == nil {
+			return uuid.Nil, ErrUnknownOrder
 		}
 		return att.TenantID, nil
 	default:
 		return uuid.Nil, fmt.Errorf("order id tidak dikenal: %s", orderID)
 	}
-}
-
-// VerifyTenantXenditToken memverifikasi header x-callback-token webhook Xendit
-// terhadap callback secret milik tenant (constant-time).
-func (s *Service) VerifyTenantXenditToken(ctx context.Context, tenantID uuid.UUID, token string) error {
-	cred, err := paymentgateway.NewRepository(s.db).GetCredential(ctx, tenantID)
-	if err != nil {
-		return err
-	}
-	if cred == nil || cred.Provider != paymentgateway.ProviderXendit || strings.TrimSpace(cred.CallbackSecret) == "" {
-		return errors.New("callback xendit tenant belum dikonfigurasi")
-	}
-	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(token)), []byte(strings.TrimSpace(cred.CallbackSecret))) != 1 {
-		return errors.New("invalid callback token")
-	}
-	return nil
 }
 
 // processNotification menjalankan pipeline settlement yang provider-agnostic
@@ -379,10 +387,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				}
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.GrandTotal))
-				nextBalance := currentBalance + netAmount
+				split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
+				nextBalance := currentBalance + split.Net
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              bookingInfo.TenantID,
-					SourceType:            "booking_payment",
+					SourceType:            split.Source,
 					SourceID:              &bookingID,
 					SourceRef:             orderID,
 					MidtransOrderID:       orderID,
@@ -390,11 +399,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TransactionStatus:     newStatus,
 					PaymentType:           paymentType,
 					Direction:             "credit",
-					GrossAmount:           netAmount,
-					NetAmount:             netAmount,
+					GrossAmount:           split.Gross,
+					NetAmount:             split.Net,
+					PlatformFee:           split.Fee,
+					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
 					Status:                "settled",
-					DedupeKey:             buildLedgerDedupeKey("booking_payment", orderID, transactionID, newStatus, paymentType),
+					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
 					UpdatedAt:             receivedAt,
@@ -448,10 +459,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			}
 			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 			netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.DepositAmount))
-			nextBalance := currentBalance + netAmount
+			split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
+			nextBalance := currentBalance + split.Net
 			if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 				TenantID:              bookingInfo.TenantID,
-				SourceType:            "booking_payment",
+				SourceType:            split.Source,
 				SourceID:              &bookingID,
 				SourceRef:             orderID,
 				MidtransOrderID:       orderID,
@@ -459,11 +471,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				TransactionStatus:     newStatus,
 				PaymentType:           paymentType,
 				Direction:             "credit",
-				GrossAmount:           netAmount,
-				NetAmount:             netAmount,
+				GrossAmount:           split.Gross,
+				NetAmount:             split.Net,
+				PlatformFee:           split.Fee,
+				ProviderFee:           split.MDR,
 				BalanceAfter:          nextBalance,
 				Status:                "settled",
-				DedupeKey:             buildLedgerDedupeKey("booking_payment", orderID, transactionID, newStatus, paymentType),
+				DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 				RawPayload:            mustJSON(payload),
 				CreatedAt:             receivedAt,
 				UpdatedAt:             receivedAt,
@@ -524,10 +538,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if attempt != nil && isFinalStatus {
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), attempt.Amount)
-				nextBalance := currentBalance + netAmount
+				split := s.ledgerSplit(ctx, salesMethod, "sales_order_payment", netAmount)
+				nextBalance := currentBalance + split.Net
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              attempt.TenantID,
-					SourceType:            "sales_order_payment",
+					SourceType:            split.Source,
 					SourceID:              &salesOrderID,
 					SourceRef:             orderID,
 					MidtransOrderID:       orderID,
@@ -535,11 +550,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TransactionStatus:     newStatus,
 					PaymentType:           paymentType,
 					Direction:             "credit",
-					GrossAmount:           netAmount,
-					NetAmount:             netAmount,
+					GrossAmount:           split.Gross,
+					NetAmount:             split.Net,
+					PlatformFee:           split.Fee,
+					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
 					Status:                "settled",
-					DedupeKey:             buildLedgerDedupeKey("sales_order_payment", orderID, transactionID, newStatus, paymentType),
+					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
 					UpdatedAt:             receivedAt,
@@ -589,50 +606,6 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		s.emitSalesOrderRealtime(eventType, *salesOrderNotify)
 	}
 	return nil
-}
-
-// HandleXenditNotification memetakan callback invoice Xendit ke pipeline
-// settlement bersama (processNotification). Verifikasi x-callback-token
-// dilakukan di handler sebelum fungsi ini dipanggil.
-func (s *Service) HandleXenditNotification(ctx context.Context, payload map[string]any) error {
-	orderID, _ := payload["external_id"].(string)
-	orderID = strings.TrimSpace(orderID)
-	xStatus := strings.ToUpper(strings.TrimSpace(fmt.Sprintf("%v", payload["status"])))
-
-	transactionID := strings.TrimSpace(fmt.Sprintf("%v", payload["id"]))
-	if transactionID == "<nil>" {
-		transactionID = ""
-	}
-
-	paymentType := strings.TrimSpace(fmt.Sprintf("%v", payload["payment_channel"]))
-	if paymentType == "" || paymentType == "<nil>" {
-		paymentType = strings.TrimSpace(fmt.Sprintf("%v", payload["payment_method"]))
-	}
-	if paymentType == "<nil>" {
-		paymentType = ""
-	}
-
-	grossAmount := strings.TrimSpace(fmt.Sprintf("%v", payload["amount"]))
-	if grossAmount == "" || grossAmount == "<nil>" {
-		grossAmount = strings.TrimSpace(fmt.Sprintf("%v", payload["paid_amount"]))
-	}
-
-	// Normalisasi status invoice Xendit -> kosakata Midtrans yang dipahami
-	// downstream (processNotification + mapMidtransStatus).
-	var transactionStatus string
-	switch xStatus {
-	case "PAID", "SETTLED":
-		transactionStatus = "settlement"
-	case "EXPIRED":
-		transactionStatus = "expire"
-	default:
-		transactionStatus = "pending"
-	}
-
-	if orderID == "" {
-		return errors.New("invalid xendit payload: external_id kosong")
-	}
-	return s.processNotification(ctx, orderID, transactionStatus, "accept", paymentType, transactionID, grossAmount, payload)
 }
 
 type SalesOrderRealtimeContext struct {
@@ -819,4 +792,25 @@ func (s *Service) withTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error 
 		return err
 	}
 	return tx.Commit()
+}
+
+// ledgerSplitResult = pecahan dana satu pembayaran untuk ledger.
+type ledgerSplitResult struct {
+	Source               string
+	Gross, MDR, Fee, Net int64
+}
+
+// ledgerSplit: pembayaran Bookinaja Pay (QRIS akun platform) dicatat sbg dana
+// milik tenant (source bpay_*) dgn potongan MDR + fee Bookinaja; BYO lama
+// tetap source default tanpa potongan (dana sudah di akun tenant sendiri).
+func (s *Service) ledgerSplit(ctx context.Context, method, defaultSource string, gross int64) ledgerSplitResult {
+	if strings.TrimSpace(method) != bpay.Method {
+		return ledgerSplitResult{Source: defaultSource, Gross: gross, Net: gross}
+	}
+	mdr, fee, net := bpay.Load(ctx, s.db).Fees(gross)
+	src := bpay.LedgerSourceBooking
+	if defaultSource == "sales_order_payment" {
+		src = bpay.LedgerSourceOrder
+	}
+	return ledgerSplitResult{Source: src, Gross: gross, MDR: mdr, Fee: fee, Net: net}
 }

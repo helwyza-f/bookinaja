@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../models/customer_payment.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
 import '../models/pos_promo_option.dart';
@@ -863,6 +864,47 @@ class PosController extends ChangeNotifier {
     });
   }
 
+  /// QRIS otomatis (Bookinaja Pay): pastikan order ada (dari keranjang bila
+  /// [orderId] null) lalu buat QR dinamis. Melempar exception bila gagal.
+  Future<(String, GatewayCheckout)> startAutoQris({String? orderId}) async {
+    final id = orderId ?? await _ensureOrder();
+    if (orderId == null) _confirmOrderPrice(await _repo.getOrder(id));
+    return (id, await _repo.autoQrisCheckout(id));
+  }
+
+  /// Sidik status utk polling layar QR (berubah = lunas).
+  Future<String> autoQrisProbe(String orderId) async {
+    final o = await _repo.getOrder(orderId);
+    return '${o.paymentStatus}|${o.balanceDue}';
+  }
+
+  /// QR sudah lunas (webhook) → tutup bon; dari keranjang juga finalisasi nota.
+  Future<bool> finishAutoQris(String orderId, {required bool fromCart}) async {
+    return _run(() async {
+      await _repo.closeOrder(orderId).catchError((_) {});
+      RealtimeBus.instance.publish(
+        RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+      );
+      if (!fromCart) return;
+      final order = await _repo.getOrder(orderId);
+      _finalize(
+        PosResult(
+          orderNumber: order.orderNumber,
+          total: order.grandTotal,
+          items: order.items,
+          paymentMethod: 'QRIS',
+          createdAt: order.createdAt,
+          ruleDiscount: order.ruleDiscount,
+          ruleNames: order.ruleNames,
+          promoDiscount: order.discountAmount,
+          discountLabel: order.promoCode.isNotEmpty
+              ? 'Promo ${order.promoName.isNotEmpty ? order.promoName : order.promoCode}'
+              : (order.loyaltyPointsUsed > 0 ? 'Tukar poin' : 'Diskon'),
+        ),
+      );
+    });
+  }
+
   /// Bayar non-tunai: buat order, (opsional) unggah bukti, lalu kirim sebagai
   /// pembayaran manual — semuanya dalam satu aksi konfirmasi.
   Future<bool> payManual({
@@ -909,6 +951,12 @@ class PosController extends ChangeNotifier {
   /// Simpan keranjang sebagai **pesanan terbuka** (open) tanpa membayar —
   /// dipakai untuk bon berjalan (dine-in / self-order). Order dibiarkan open
   /// (tidak di-cancel) lalu keranjang dikosongkan.
+  /// ID bon terbuka terakhir (untuk auto-cetak nota open bill).
+  String? lastOpenedOrderId;
+
+  /// Ambil order terbaru dari server (status/sisa tagihan pasca-bayar).
+  Future<PosOrder> fetchOrder(String orderId) => _repo.getOrder(orderId);
+
   Future<bool> openOrder({String? notes}) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
@@ -932,6 +980,7 @@ class PosController extends ChangeNotifier {
           tableId: tableId,
         );
       }
+      lastOpenedOrderId = id;
       _pendingOrderId =
           null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
