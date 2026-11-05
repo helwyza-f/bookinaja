@@ -1,9 +1,9 @@
 "use client";
 
 // Sheet pembayaran kasir — paritas dengan mobile PosPaymentSheet.
-// Metode dibatasi ke TUNAI + MANUAL milik tenant; metode ONLINE (gateway /
-// QRIS Bookinaja platform-managed) dikecualikan karena itu jalur pembayaran
-// customer yang diverifikasi tim Bookinaja — kasir tak bisa menyelesaikannya.
+// Metode: TUNAI + semua MANUAL aktif milik tenant (online maupun offline —
+// channel hanya menyaring halaman bayar pelanggan) + QRIS otomatis bila aktif.
+// Gateway & QRIS platform-managed lama dikecualikan.
 // Menyediakan uang-diterima + kembalian (tunai), unggah bukti + catatan
 // (manual), dan switch "bon tetap terbuka" (prabayar). Setelah lunas (bayar &
 // tutup) sheet berganti ke layar sukses (total, tunai, kembalian, cetak struk).
@@ -64,9 +64,6 @@ function isManualMethod(m: KasirPaymentMethod) {
   return (
     !isCashMethod(m) && (m.verification_type || "").toLowerCase() === "manual"
   );
-}
-function isOnlineMethod(m: KasirPaymentMethod) {
-  return (m.channel || "").toLowerCase() === "online";
 }
 function isManagedMethod(m: KasirPaymentMethod) {
   const p = (m.provider || "").toLowerCase();
@@ -148,7 +145,8 @@ export function KasirPaymentSheet({
       (m) =>
         m.is_active !== false &&
         (isCashMethod(m) || isManualMethod(m)) &&
-        !isOnlineMethod(m) &&
+        // Channel online hanya menyaring halaman bayar pelanggan; di kasir
+        // transfer/QRIS statis tetap boleh dicatat (pelanggan bayar di tempat).
         !isManagedMethod(m),
     );
     if (!list.some(isCashMethod)) {

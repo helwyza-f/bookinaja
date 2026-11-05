@@ -195,7 +195,7 @@ export default function KasirPage() {
     load();
   }, [load]);
 
-  // Metode bayar tenant yang boleh di kasir (tunai + manual offline).
+  // Metode bayar tenant yang boleh di kasir (tunai + semua manual aktif).
   useEffect(() => {
     api
       .get("/sales-orders/payment-methods")
@@ -220,7 +220,8 @@ export default function KasirPage() {
           .filter((m) => {
             if (!m.code) return false;
             if (isAutoQris(m)) return true;
-            if (m.channel.toLowerCase() === "online") return false;
+            // Channel hanya menyaring halaman bayar PELANGGAN. Di kasir semua
+            // metode manual aktif boleh dicatat (mis. pelanggan transfer di tempat).
             if (m.provider.toLowerCase().startsWith("bookinaja")) return false;
             const cash = isCashMethod(m);
             return cash || m.verification_type.toLowerCase() === "manual";
