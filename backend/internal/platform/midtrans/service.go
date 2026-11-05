@@ -133,6 +133,16 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 		return errors.New("invalid midtrans payload")
 	}
 
+	// Order booking/pesanan yg tak ada di database INI (mis. notifikasi sandbox
+	// dikirim ke prod & staging sekaligus) → abaikan dgn 200 agar Midtrans tak
+	// terus mengirim ulang. Dulu: nil pointer → panic → 500 berulang.
+	if strings.HasPrefix(orderID, "bk-") || strings.HasPrefix(orderID, "so-") {
+		if _, err := s.resolveOrderTenant(ctx, orderID); errors.Is(err, ErrUnknownOrder) {
+			logFailure("order tidak dikenal di lingkungan ini (diabaikan)", false)
+			return ErrUnknownOrder
+		}
+	}
+
 	// Kunci verifikasi tergantung "siapa yang menagih":
 	// - order subscription (sub-) → akun platform (env).
 	// - order booking (bk-) / sales (so-) → akun MILIK TENANT (BYO gateway).
@@ -169,6 +179,9 @@ func (s *Service) HandleNotification(ctx context.Context, payload map[string]any
 	return s.processNotification(ctx, orderID, transactionStatus, fraudStatus, paymentType, transactionID, grossAmount, payload)
 }
 
+// ErrUnknownOrder = order_id tak ada di database lingkungan ini (diabaikan, 200).
+var ErrUnknownOrder = errors.New("order tidak dikenal di lingkungan ini")
+
 // resolveMidtransServerKey memilih server key untuk verifikasi signature
 // berdasarkan prefix order_id. Untuk pembayaran customer→tenant, key diambil
 // dari kredensial BYO milik tenant (uang tidak lewat akun platform).
@@ -204,13 +217,22 @@ func (s *Service) resolveOrderTenant(ctx context.Context, orderID string) (uuid.
 		}
 		var tid uuid.UUID
 		if err := s.db.GetContext(ctx, &tid, `SELECT tenant_id FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return uuid.Nil, ErrUnknownOrder
+			}
 			return uuid.Nil, err
 		}
 		return tid, nil
 	case strings.HasPrefix(orderID, "so-"):
 		att, err := s.repo.GetSalesOrderPaymentAttemptByGatewayOrderID(ctx, s.db, orderID)
 		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return uuid.Nil, ErrUnknownOrder
+			}
 			return uuid.Nil, err
+		}
+		if att == nil {
+			return uuid.Nil, ErrUnknownOrder
 		}
 		return att.TenantID, nil
 	default:
