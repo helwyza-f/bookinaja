@@ -2,6 +2,7 @@ package paymentgateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -23,7 +24,13 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID) (*AdminView, erro
 	return s.repo.GetAdminView(ctx, tenantID)
 }
 
+// errXenditRetired: Xendit dipensiunkan (2026-11) — tak bisa disimpan/diaktifkan lagi.
+var errXenditRetired = errors.New("Xendit tidak lagi didukung. Gunakan QRIS otomatis (Bookinaja Pay)")
+
 func (s *Service) Save(ctx context.Context, tenantID uuid.UUID, in UpsertInput) (*AdminView, error) {
+	if strings.EqualFold(strings.TrimSpace(in.Provider), ProviderXendit) {
+		return nil, errXenditRetired
+	}
 	if !MasterKeyReady() {
 		return nil, ErrNoMasterKey
 	}
@@ -60,6 +67,9 @@ func (s *Service) GetByProvider(ctx context.Context, tenantID uuid.UUID, provide
 
 // SetActive memilih provider aktif tanpa isi ulang kredensial.
 func (s *Service) SetActive(ctx context.Context, tenantID uuid.UUID, provider string) (*AdminView, error) {
+	if strings.EqualFold(strings.TrimSpace(provider), ProviderXendit) {
+		return nil, errXenditRetired
+	}
 	if err := s.repo.SetActive(ctx, tenantID, normalizeProvider(provider)); err != nil {
 		return nil, err
 	}
@@ -85,7 +95,7 @@ func (s *Service) TestConnection(ctx context.Context, tenantID uuid.UUID, provid
 
 	var testErr error
 	if cred.Provider == ProviderXendit {
-		testErr = s.pingXendit(ctx, cred.ServerKey)
+		testErr = errXenditRetired
 	} else {
 		testErr = s.pingMidtrans(ctx, cred.ServerKey, cred.IsProduction())
 	}
@@ -98,27 +108,6 @@ func (s *Service) TestConnection(ctx context.Context, tenantID uuid.UUID, provid
 		return nil, err
 	}
 	return s.repo.GetAdminViewByProvider(ctx, tenantID, cred.Provider)
-}
-
-// pingXendit: GET /balance. 200 = key valid; 401 = key salah.
-func (s *Service) pingXendit(ctx context.Context, secret string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.xendit.co/balance", nil)
-	if err != nil {
-		return err
-	}
-	req.SetBasicAuth(strings.TrimSpace(secret), "")
-	resp, err := s.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("gagal menghubungi Xendit: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return fmt.Errorf("secret key Xendit ditolak (HTTP %d)", resp.StatusCode)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("Xendit membalas HTTP %d", resp.StatusCode)
-	}
-	return nil
 }
 
 // pingMidtrans: GET status order acak di Core API. 404 = key valid (order tidak

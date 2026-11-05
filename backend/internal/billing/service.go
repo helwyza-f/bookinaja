@@ -1077,9 +1077,7 @@ func ActiveGateway(ctx context.Context, db *sqlx.DB) string {
 			FROM platform_feature_settings
 			WHERE key = 'payment_gateway'
 			LIMIT 1`)
-		if v.Valid && strings.ToLower(strings.TrimSpace(v.String)) == "xendit" {
-			gateway = "xendit"
-		}
+		_ = v // Xendit sudah dipensiunkan (2026-11): gateway platform selalu Midtrans.
 	}
 	gatewayCacheVal = gateway
 	gatewayCacheAt = time.Now()
@@ -1096,7 +1094,7 @@ func InvalidateGatewayCache() {
 
 // gatewayCreds adalah kredensial efektif untuk satu charge.
 type gatewayCreds struct {
-	provider    string // "midtrans" | "xendit"
+	provider    string // "midtrans"
 	serverKey   string
 	environment string // "sandbox" | "production" (relevan untuk Midtrans)
 }
@@ -1114,9 +1112,6 @@ var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal — semua fit
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)
 // dari env. HANYA untuk penagihan subscription (tenant→Bookinaja).
 func platformGatewayCreds(ctx context.Context, db *sqlx.DB) gatewayCreds {
-	if ActiveGateway(ctx, db) == "xendit" {
-		return gatewayCreds{provider: "xendit", serverKey: strings.TrimSpace(os.Getenv("XENDIT_SECRET_KEY"))}
-	}
 	// Key & mode Midtrans platform diatur dari admin panel (fallback env).
 	c := platformmidtrans.Resolve(ctx, db)
 	return gatewayCreds{provider: "midtrans", serverKey: c.ServerKey, environment: c.Environment}
@@ -1125,10 +1120,6 @@ func platformGatewayCreds(ctx context.Context, db *sqlx.DB) gatewayCreds {
 func chargeWithCreds(ctx context.Context, client *http.Client, creds gatewayCreds, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {
 	if client == nil {
 		client = http.DefaultClient
-	}
-	if creds.provider == "xendit" {
-		url, err := createXenditInvoice(ctx, client, creds.serverKey, redirectURL, orderID, amount, itemName)
-		return "", url, err
 	}
 	return createSnapTransaction(ctx, client, creds.serverKey, creds.environment, orderID, amount, itemName)
 }
@@ -1148,7 +1139,8 @@ func CreateTenantCharge(ctx context.Context, db *sqlx.DB, client *http.Client, t
 	if err != nil {
 		return "", "", err
 	}
-	if cred == nil || !cred.Usable() {
+	if cred == nil || !cred.Usable() || cred.Provider != paymentgateway.ProviderMidtrans {
+		// Xendit BYO dipensiunkan → anggap belum terkonfigurasi.
 		return "", "", ErrTenantGatewayNotConfigured
 	}
 	return chargeWithCreds(ctx, client, gatewayCreds{
@@ -1156,59 +1148,6 @@ func CreateTenantCharge(ctx context.Context, db *sqlx.DB, client *http.Client, t
 		serverKey:   cred.ServerKey,
 		environment: cred.Environment,
 	}, redirectURL, orderID, amount, itemName)
-}
-
-// createXenditInvoice membuat invoice via Xendit Invoice API dan mengembalikan
-// invoice_url untuk di-redirect. external_id = orderID kita (dipakai lagi saat
-// callback untuk memetakan ke booking/sales/subscription). secret = server/
-// secret key milik akun yang menagih (platform atau tenant).
-func createXenditInvoice(ctx context.Context, client *http.Client, secret, redirectURL, orderID string, amount int64, itemName string) (string, error) {
-	secret = strings.TrimSpace(secret)
-	if secret == "" {
-		return "", errors.New("XENDIT secret key is required")
-	}
-
-	if strings.TrimSpace(redirectURL) == "" {
-		redirectURL = env.PlatformURL("/user")
-	}
-	body := map[string]any{
-		"external_id":          orderID,
-		"amount":               amount,
-		"description":          itemName,
-		"currency":             "IDR",
-		"success_redirect_url": redirectURL,
-		"failure_redirect_url": redirectURL,
-	}
-	b, _ := json.Marshal(body)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.xendit.co/v2/invoices", bytes.NewReader(b))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.SetBasicAuth(secret, "")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	rawResp, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("xendit invoice error: http %d: %s", resp.StatusCode, strings.TrimSpace(string(rawResp)))
-	}
-
-	var out struct {
-		InvoiceURL string `json:"invoice_url"`
-	}
-	if err := json.Unmarshal(rawResp, &out); err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(out.InvoiceURL) == "" {
-		return "", errors.New("xendit invoice error: invoice_url kosong")
-	}
-	return out.InvoiceURL, nil
 }
 
 func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, environment, orderID string, amount int64, itemName string) (string, string, error) {

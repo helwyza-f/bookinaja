@@ -30,7 +30,7 @@ type PaymentSetupStatus = {
 };
 
 const MANUAL_PATH = "/admin/settings/payment-methods";
-const GATEWAY_PATH = "/admin/settings/payment-gateway";
+const GATEWAY_PATH = "/admin/settings/bookinaja-pay";
 
 export default function PaymentSetupWizardPage() {
   const [status, setStatus] = useState<PaymentSetupStatus | null>(null);
@@ -158,7 +158,7 @@ export default function PaymentSetupWizardPage() {
             href={GATEWAY_PATH}
             icon={<Zap className="h-5 w-5" />}
             title="Payment gateway otomatis"
-            description="Midtrans / Xendit memverifikasi pembayaran otomatis, tanpa cek manual. Fitur lanjutan (Pro)."
+            description="QRIS otomatis (Bookinaja Pay): pelanggan bayar dari HP, lunas otomatis tanpa cek manual."
             completed={status.gateway_usable}
             optional
           />

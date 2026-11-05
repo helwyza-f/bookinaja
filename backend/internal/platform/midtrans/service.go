@@ -2,7 +2,6 @@ package midtrans
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -238,22 +237,6 @@ func (s *Service) resolveOrderTenant(ctx context.Context, orderID string) (uuid.
 	default:
 		return uuid.Nil, fmt.Errorf("order id tidak dikenal: %s", orderID)
 	}
-}
-
-// VerifyTenantXenditToken memverifikasi header x-callback-token webhook Xendit
-// terhadap callback secret milik tenant (constant-time).
-func (s *Service) VerifyTenantXenditToken(ctx context.Context, tenantID uuid.UUID, token string) error {
-	cred, err := paymentgateway.NewRepository(s.db).GetCredential(ctx, tenantID)
-	if err != nil {
-		return err
-	}
-	if cred == nil || cred.Provider != paymentgateway.ProviderXendit || strings.TrimSpace(cred.CallbackSecret) == "" {
-		return errors.New("callback xendit tenant belum dikonfigurasi")
-	}
-	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(token)), []byte(strings.TrimSpace(cred.CallbackSecret))) != 1 {
-		return errors.New("invalid callback token")
-	}
-	return nil
 }
 
 // processNotification menjalankan pipeline settlement yang provider-agnostic
@@ -623,50 +606,6 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		s.emitSalesOrderRealtime(eventType, *salesOrderNotify)
 	}
 	return nil
-}
-
-// HandleXenditNotification memetakan callback invoice Xendit ke pipeline
-// settlement bersama (processNotification). Verifikasi x-callback-token
-// dilakukan di handler sebelum fungsi ini dipanggil.
-func (s *Service) HandleXenditNotification(ctx context.Context, payload map[string]any) error {
-	orderID, _ := payload["external_id"].(string)
-	orderID = strings.TrimSpace(orderID)
-	xStatus := strings.ToUpper(strings.TrimSpace(fmt.Sprintf("%v", payload["status"])))
-
-	transactionID := strings.TrimSpace(fmt.Sprintf("%v", payload["id"]))
-	if transactionID == "<nil>" {
-		transactionID = ""
-	}
-
-	paymentType := strings.TrimSpace(fmt.Sprintf("%v", payload["payment_channel"]))
-	if paymentType == "" || paymentType == "<nil>" {
-		paymentType = strings.TrimSpace(fmt.Sprintf("%v", payload["payment_method"]))
-	}
-	if paymentType == "<nil>" {
-		paymentType = ""
-	}
-
-	grossAmount := strings.TrimSpace(fmt.Sprintf("%v", payload["amount"]))
-	if grossAmount == "" || grossAmount == "<nil>" {
-		grossAmount = strings.TrimSpace(fmt.Sprintf("%v", payload["paid_amount"]))
-	}
-
-	// Normalisasi status invoice Xendit -> kosakata Midtrans yang dipahami
-	// downstream (processNotification + mapMidtransStatus).
-	var transactionStatus string
-	switch xStatus {
-	case "PAID", "SETTLED":
-		transactionStatus = "settlement"
-	case "EXPIRED":
-		transactionStatus = "expire"
-	default:
-		transactionStatus = "pending"
-	}
-
-	if orderID == "" {
-		return errors.New("invalid xendit payload: external_id kosong")
-	}
-	return s.processNotification(ctx, orderID, transactionStatus, "accept", paymentType, transactionID, grossAmount, payload)
 }
 
 type SalesOrderRealtimeContext struct {

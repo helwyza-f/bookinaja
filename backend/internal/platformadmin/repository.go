@@ -102,9 +102,7 @@ func (r *Repository) GetPaymentGatewaySetting(ctx context.Context) (*PaymentGate
 	}
 	_ = json.Unmarshal(row.ValueJSON, &payload)
 	gateway := strings.ToLower(strings.TrimSpace(payload.Active))
-	if gateway != "xendit" {
-		gateway = "midtrans"
-	}
+	gateway = "midtrans" // Xendit dipensiunkan (2026-11)
 	return &PaymentGatewaySetting{ActiveGateway: gateway, UpdatedAt: row.UpdatedAt}, nil
 }
 

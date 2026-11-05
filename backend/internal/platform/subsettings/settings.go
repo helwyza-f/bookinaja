@@ -1,6 +1,6 @@
 // Package subsettings menyimpan konfigurasi metode pembayaran LANGGANAN
 // (subscription tenant→platform) di platform_feature_settings key
-// 'subscription_payment'. Langganan ditagih lewat payment gateway (Xendit)
+// 'subscription_payment'. Langganan ditagih lewat payment gateway (Midtrans)
 // akun platform; flag sandbox hanya untuk peringatan "demo" di UI tenant.
 package subsettings
 
@@ -17,7 +17,7 @@ const settingKey = "subscription_payment"
 
 type Config struct {
 	// GatewayEnabled: tampilkan jalur bayar langganan via payment gateway
-	// (Xendit) akun platform.
+	// (Midtrans) akun platform.
 	GatewayEnabled bool `json:"gateway_enabled"`
 	// GatewayIsSandbox: gateway masih sandbox → UI tenant beri peringatan jelas
 	// "masih demo, belum bisa dipakai" dan jalur gateway tidak benar-benar
@@ -25,7 +25,7 @@ type Config struct {
 	GatewayIsSandbox bool `json:"gateway_is_sandbox"`
 }
 
-// Default: langganan ditagih via payment gateway produksi (Xendit).
+// Default: langganan ditagih via payment gateway produksi (Midtrans).
 func defaults() Config {
 	return Config{GatewayEnabled: true, GatewayIsSandbox: false}
 }

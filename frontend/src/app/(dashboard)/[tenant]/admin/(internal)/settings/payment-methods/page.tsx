@@ -259,7 +259,7 @@ export default function PaymentMethodsSettingsPage() {
             <>
               <Section label="Pembayaran online" sub="Otomatis via payment gateway" />
               <Link
-                href="/admin/settings/payment-gateway"
+                href="/admin/settings/bookinaja-pay"
                 className={cn(
                   "flex items-center gap-2.5 rounded-2xl border p-3.5",
                   gatewayReady
@@ -271,7 +271,7 @@ export default function PaymentMethodsSettingsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-slate-950 dark:text-white">{gatewayReady ? "Gateway aktif" : "Setup payment gateway"}</span>
                   <span className="block text-xs text-slate-500">
-                    {gatewayReady ? "Metode online di bawah bisa diaktifkan." : "Midtrans / Xendit — perlu untuk metode online."}
+                    {gatewayReady ? "Metode online di bawah bisa diaktifkan." : "QRIS otomatis (Bookinaja Pay) — perlu untuk metode online."}
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 text-slate-400" />
@@ -467,7 +467,7 @@ function MethodCard({
 
       {locked ? (
         <Link
-          href="/admin/settings/payment-gateway"
+          href="/admin/settings/bookinaja-pay"
           className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
         >
           <Lock className="h-4 w-4" />

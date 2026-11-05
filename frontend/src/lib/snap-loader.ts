@@ -96,7 +96,7 @@ export async function fetchTenantGatewayConfig(
 /**
  * Load Snap.js using a tenant's BYO gateway credentials.
  * Returns null if the tenant hasn't configured Midtrans, or if the provider
- * is Xendit (which uses redirect, not Snap widget).
+ * is not Midtrans (BYO lama; Xendit sudah dipensiunkan).
  */
 export async function loadTenantSnap(
   tenantId: string,
@@ -105,7 +105,7 @@ export async function loadTenantSnap(
 
   const config = await fetchTenantGatewayConfig(tenantId);
   if (!config?.configured || !config.client_key) return null;
-  if (config.provider !== "midtrans") return null; // Xendit uses redirect
+  if (config.provider !== "midtrans") return null; // non-Midtrans: redirect
 
   const clientKey = config.client_key;
   const isProduction = config.environment === "production";
