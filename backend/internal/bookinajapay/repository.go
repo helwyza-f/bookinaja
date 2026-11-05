@@ -64,10 +64,10 @@ func (r *Repository) upsertAccount(ctx context.Context, tenantID uuid.UUID, row 
 
 func (r *Repository) setStatus(ctx context.Context, tenantID uuid.UUID, status, by, reason string) (bool, error) {
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE tenant_bpay_accounts SET status = $2,
-			verified_at = CASE WHEN $2 = 'verified' THEN NOW() ELSE verified_at END,
-			verified_by = CASE WHEN $2 = 'verified' THEN $3 ELSE verified_by END,
-			rejection_reason = $4, updated_at = NOW()
+		UPDATE tenant_bpay_accounts SET status = $2::text,
+			verified_at = CASE WHEN $2::text = 'verified' THEN NOW() ELSE verified_at END,
+			verified_by = CASE WHEN $2::text = 'verified' THEN $3::text ELSE verified_by END,
+			rejection_reason = $4::text, updated_at = NOW()
 		WHERE tenant_id = $1`, tenantID, status, by, reason)
 	if err != nil {
 		return false, err
