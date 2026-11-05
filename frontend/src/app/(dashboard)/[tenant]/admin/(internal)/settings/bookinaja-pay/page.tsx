@@ -35,6 +35,7 @@ import {
   WITHDRAWAL_STATUS,
   cancelBPayWithdrawal,
   listBPayWithdrawals,
+  refundBPay,
   requestBPayWithdrawal,
   type BPayWithdrawal,
   downloadBPayLedgerCSV,
@@ -118,7 +119,7 @@ export default function BookinajaPayPage() {
         <>
           <BalanceCards ov={ov} />
           <WithdrawPanel ov={ov} onChange={load} />
-          <LedgerList items={ledger} settleDays={ov.settle_days} />
+          <LedgerList items={ledger} settleDays={ov.settle_days} onRefunded={load} />
         </>
       ) : null}
 
@@ -223,8 +224,17 @@ function BalanceCards({ ov }: { ov: BPayOverview }) {
   );
 }
 
-function LedgerList({ items, settleDays }: { items: BPayLedgerItem[]; settleDays: number }) {
+function LedgerList({
+  items,
+  settleDays,
+  onRefunded,
+}: {
+  items: BPayLedgerItem[];
+  settleDays: number;
+  onRefunded: () => Promise<void>;
+}) {
   const [now] = useState(() => Date.now());
+  const [refundItem, setRefundItem] = useState<BPayLedgerItem | null>(null);
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between border-b px-4 py-3">
@@ -270,6 +280,18 @@ function LedgerList({ items, settleDays }: { items: BPayLedgerItem[]; settleDays
                   {held ? (
                     <div className="text-[10px] text-muted-foreground">tersedia {fmtDate(it.available_at)}</div>
                   ) : null}
+                  {it.direction === "credit" && it.refunded > 0 ? (
+                    <div className="text-[10px] text-rose-600">di-refund {formatIDR(it.refunded)}</div>
+                  ) : null}
+                  {it.direction === "credit" && it.gross - (it.refunded || 0) > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setRefundItem(it)}
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      Refund
+                    </button>
+                  ) : null}
                 </div>
               </div>
             );
@@ -279,6 +301,16 @@ function LedgerList({ items, settleDays }: { items: BPayLedgerItem[]; settleDays
       <div className="border-t px-4 py-2 text-[11px] text-muted-foreground">
         Dana tiap transaksi tersedia H+{settleDays} setelah dibayar.
       </div>
+      {refundItem ? (
+        <RefundDialog
+          item={refundItem}
+          onClose={() => setRefundItem(null)}
+          onDone={async () => {
+            setRefundItem(null);
+            await onRefunded();
+          }}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -666,5 +698,86 @@ function WithdrawPanel({ ov, onChange }: { ov: BPayOverview; onChange: () => Pro
         </DialogContent>
       </Dialog>
     </Card>
+  );
+}
+
+// Refund ke pelanggan: dana kembali ke e-wallet/m-banking pelanggan via
+// Midtrans, saldo bisnis berkurang sebesar nominal refund.
+function RefundDialog({
+  item,
+  onClose,
+  onDone,
+}: {
+  item: BPayLedgerItem;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const max = item.gross - (item.refunded || 0);
+  const [amount, setAmount] = useState(String(max));
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const n = Number(amount.replace(/\D/g, "")) || 0;
+
+  async function submit() {
+    setBusy(true);
+    try {
+      await refundBPay({ ledger_id: item.id, amount: n, reason: reason.trim() });
+      toast.success("Refund diproses", { description: "Dana dikembalikan ke pelanggan melalui Midtrans." });
+      await onDone();
+    } catch (err) {
+      toast.error((err as ApiErr).response?.data?.error || "Refund gagal");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Refund ke pelanggan</DialogTitle>
+          <DialogDescription>
+            {item.label} · dibayar {formatIDR(item.gross)}
+            {item.refunded > 0 ? ` · sudah di-refund ${formatIDR(item.refunded)}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold">
+              Nominal <span className="text-rose-600">*</span>
+            </div>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+              <Input
+                inputMode="numeric"
+                className="pl-9"
+                value={n ? n.toLocaleString("id-ID") : ""}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            {n > max ? <p className="text-[11px] text-rose-600">Maksimal {formatIDR(max)}</p> : null}
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold">
+              Alasan <span className="text-rose-600">*</span>
+            </div>
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. pesanan dibatalkan" />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Saldo bisnismu berkurang {formatIDR(n)}. Biaya QRIS transaksi awal tidak dikembalikan. Status
+            booking/pesanan tidak berubah otomatis.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Batal
+          </Button>
+          <Button variant="destructive" onClick={() => void submit()} disabled={busy || n <= 0 || n > max || !reason.trim()}>
+            {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+            Refund {n ? formatIDR(n) : ""}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

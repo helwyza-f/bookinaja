@@ -101,7 +101,13 @@ export type BPayLedgerItem = {
   created_at: string;
   available_at: string;
   label: string;
+  refunded: number;
 };
+
+export async function refundBPay(input: { ledger_id: string; amount: number; reason: string }) {
+  const { data } = await api.post("/admin/bookinaja-pay/refunds", input);
+  return data as { order_id: string; refund_key: string; amount: number; status: string };
+}
 
 export type BPaySaveInput = {
   owner_name: string;
