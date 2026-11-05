@@ -23,6 +23,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
   SettingsRepository get _repo => context.read<SettingsRepository>();
   BPayOverview? _ov;
   List<BPayLedgerItem> _ledger = const [];
+  List<BPayWithdrawal> _withdrawals = const [];
   bool _editing = false;
   String? _error;
 
@@ -36,10 +37,12 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     try {
       final ov = await _repo.bpayOverview();
       final ledger = await _repo.bpayLedger().catchError((_) => <BPayLedgerItem>[]);
+      final wds = await _repo.bpayWithdrawals().catchError((_) => <BPayWithdrawal>[]);
       if (!mounted) return;
       setState(() {
         _ov = ov;
         _ledger = ledger;
+        _withdrawals = wds;
         _error = null;
       });
     } catch (e) {
@@ -94,6 +97,8 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       const SizedBox(height: BK.s3),
       if ((st == 'verified' || ov.balance.txCount > 0) && !_editing) ...[
         _balanceCards(ov),
+        const SizedBox(height: BK.s3),
+        _withdrawCard(ov),
         const SizedBox(height: BK.s3),
         _ledgerCard(ov),
         const SizedBox(height: BK.s3),
@@ -196,7 +201,9 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           ]),
         );
     return Column(children: [
-      stat('Saldo tersedia', b.available, 'Penarikan segera hadir · min. Rp${rupiah(ov.minWithdraw)}', big: true),
+      stat('Saldo tersedia', b.available,
+          '${b.reserved > 0 ? 'Rp${rupiah(b.reserved)} sedang diproses · ' : ''}min. tarik Rp${rupiah(ov.minWithdraw)}',
+          big: true),
       const SizedBox(height: BK.s2),
       Row(children: [
         Expanded(child: stat('Tertahan (H+${ov.settleDays})', b.pending, 'Menunggu settlement')),
@@ -262,6 +269,109 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         ),
       ]),
     );
+  }
+
+  Widget _withdrawCard(BPayOverview ov) {
+    final a = ov.account;
+    final avail = ov.balance.available < 0 ? 0 : ov.balance.available;
+    final can = a.status == 'verified' && avail >= ov.minWithdraw;
+    Color tone(String st) => switch (st) {
+          'paid' => BK.live,
+          'rejected' => BK.crit,
+          'cancelled' => BK.ink3,
+          _ => BK.accent,
+        };
+    return _card(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Tarik saldo', style: BKText.bodyStrong),
+                Text('Ke ${a.bankName} ${a.bankAccountNumber} a.n. ${a.bankAccountName}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.micro.copyWith(color: BK.ink3)),
+              ]),
+            ),
+            FilledButton.icon(
+              onPressed: can ? () => _openWithdraw(ov, avail) : null,
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              icon: const Icon(Icons.account_balance_wallet_rounded, size: 18),
+              label: const Text('Tarik'),
+            ),
+          ]),
+        ),
+        if (!can && a.status == 'verified')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Text('Saldo tersedia minimal Rp${rupiah(ov.minWithdraw)} untuk bisa ditarik.',
+                style: BKText.micro.copyWith(color: BK.ink3)),
+          ),
+        const Divider(height: 1, color: BK.line),
+        if (_withdrawals.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Text('Belum ada penarikan.',
+                textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+          )
+        else
+          for (final w in _withdrawals) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Rp${rupiah(w.amount)}', style: BKText.bodyStrong),
+                    Text(
+                      [
+                        _fmtDate(w.requestedAt),
+                        if (w.transferRef.isNotEmpty) 'ref ${w.transferRef}',
+                        if (w.reason.isNotEmpty) w.reason,
+                      ].join(' · '),
+                      style: BKText.micro.copyWith(color: BK.ink3),
+                    ),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: tone(w.status).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+                  child: Text(w.statusLabel,
+                      style: BKText.micro.copyWith(color: tone(w.status), fontWeight: FontWeight.w800)),
+                ),
+                if (w.status == 'requested')
+                  TextButton(
+                    onPressed: () async {
+                      try {
+                        await _repo.bpayCancelWithdrawal(w.id);
+                        if (mounted) BkToast.success(context, 'Penarikan dibatalkan');
+                        await _load();
+                      } catch (e) {
+                        if (mounted) BkToast.error(context, 'Gagal membatalkan', subtitle: friendlyError(e));
+                      }
+                    },
+                    child: const Text('Batal'),
+                  ),
+              ]),
+            ),
+            const Divider(height: 1, color: BK.line),
+          ],
+      ]),
+    );
+  }
+
+  Future<void> _openWithdraw(BPayOverview ov, int avail) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _WithdrawSheet(ov: ov, available: avail, repo: _repo),
+    );
+    if (ok == true) {
+      if (mounted) BkToast.success(context, 'Penarikan diajukan', subtitle: 'Dana ditransfer setelah diproses tim Bookinaja.');
+      await _load();
+    }
   }
 
   Widget _summary(BPayOverview ov) {
@@ -483,6 +593,105 @@ class _AccountFormState extends State<_AccountForm> {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+class _WithdrawSheet extends StatefulWidget {
+  const _WithdrawSheet({required this.ov, required this.available, required this.repo});
+  final BPayOverview ov;
+  final int available;
+  final SettingsRepository repo;
+
+  @override
+  State<_WithdrawSheet> createState() => _WithdrawSheetState();
+}
+
+class _WithdrawSheetState extends State<_WithdrawSheet> {
+  final _amount = TextEditingController();
+  bool _busy = false;
+
+  int get _n => int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _busy = true);
+    try {
+      await widget.repo.bpayRequestWithdrawal(_n);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mengajukan', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.ov.account;
+    final min = widget.ov.minWithdraw;
+    final n = _n;
+    final err = n > 0 && n < min
+        ? 'Minimal Rp${rupiah(min)}'
+        : n > widget.available
+            ? 'Melebihi saldo tersedia'
+            : null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        decoration: const BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Tarik saldo', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text('Tersedia Rp${rupiah(widget.available)} · ke ${a.bankName} ${a.bankAccountNumber}',
+                style: BKText.small.copyWith(color: BK.ink3)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _amount,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              style: BKText.title.copyWith(fontWeight: FontWeight.w900),
+              decoration: bkInputDecoration('0', prefix: 'Rp'),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ActionChip(
+                label: const Text('Semua'),
+                onPressed: () => setState(() => _amount.text = '${widget.available}'),
+              ),
+              for (final v in const [100000, 500000, 1000000])
+                if (v <= widget.available)
+                  ActionChip(
+                    label: Text('Rp${rupiah(v)}'),
+                    onPressed: () => setState(() => _amount.text = '$v'),
+                  ),
+            ]),
+            if (err != null) ...[
+              const SizedBox(height: 6),
+              Text(err, style: BKText.micro.copyWith(color: BK.crit, fontWeight: FontWeight.w700)),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy || n < min || n > widget.available ? null : _submit,
+              style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
+              child: Text(_busy ? 'Mengajukan…' : (n > 0 ? 'Ajukan Rp${rupiah(n)}' : 'Ajukan penarikan')),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

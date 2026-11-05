@@ -50,8 +50,9 @@ class BPayAccount {
 }
 
 class BPayBalance {
-  final int available, pending, totalGross, totalMdr, totalFee, totalNet, totalPayout, txCount;
+  final int available, pending, totalGross, totalMdr, totalFee, totalNet, totalPayout, txCount, reserved;
   const BPayBalance({
+    this.reserved = 0,
     this.available = 0,
     this.pending = 0,
     this.totalGross = 0,
@@ -70,6 +71,7 @@ class BPayBalance {
         totalNet: _int(j['total_net']),
         totalPayout: _int(j['total_payout']),
         txCount: _int(j['tx_count']),
+        reserved: _int(j['reserved']),
       );
 }
 
@@ -143,4 +145,43 @@ String bpayPct(int bps) {
   final v = bps / 100;
   final s = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
   return '${s.replaceAll('.', ',')}%';
+}
+
+class BPayWithdrawal {
+  final String id, status, bankName, bankAccountNumber, bankAccountName, transferRef, proofUrl, reason;
+  final int amount;
+  final DateTime? requestedAt;
+  const BPayWithdrawal({
+    required this.id,
+    this.status = 'requested',
+    this.bankName = '',
+    this.bankAccountNumber = '',
+    this.bankAccountName = '',
+    this.transferRef = '',
+    this.proofUrl = '',
+    this.reason = '',
+    this.amount = 0,
+    this.requestedAt,
+  });
+  factory BPayWithdrawal.fromJson(Map<String, dynamic> j) => BPayWithdrawal(
+        id: _s(j['id']),
+        status: _s(j['status']),
+        bankName: _s(j['bank_name']),
+        bankAccountNumber: _s(j['bank_account_number']),
+        bankAccountName: _s(j['bank_account_name']),
+        transferRef: _s(j['transfer_ref']),
+        proofUrl: _s(j['proof_url']),
+        reason: _s(j['reason']),
+        amount: _int(j['amount']),
+        requestedAt: _dt(j['requested_at']),
+      );
+
+  String get statusLabel => switch (status) {
+        'requested' => 'Diajukan',
+        'approved' => 'Diproses',
+        'paid' => 'Ditransfer',
+        'rejected' => 'Ditolak',
+        'cancelled' => 'Dibatalkan',
+        _ => status,
+      };
 }
