@@ -25,6 +25,10 @@ import { formatDateTime, formatIDR } from "@/lib/format";
 import { uploadPlatformImage } from "@/lib/platform-admin";
 import {
   ACCOUNT_STATUS_LABEL,
+  RECONCILE_RESULT_LABEL,
+  getLastReconcile,
+  runReconcile,
+  type ReconcileReport,
   WITHDRAWAL_STATUS_LABEL,
   bpayAccountAction,
   bpayWithdrawalAction,
@@ -88,6 +92,7 @@ export default function BookinajaPayAdminPage() {
         <TabsList>
           <TabsTrigger value="withdrawals">Penarikan</TabsTrigger>
           <TabsTrigger value="accounts">Verifikasi tenant</TabsTrigger>
+          <TabsTrigger value="reconcile">Rekonsiliasi</TabsTrigger>
           <TabsTrigger value="settings">Setelan</TabsTrigger>
         </TabsList>
         <TabsContent value="withdrawals">
@@ -95,6 +100,9 @@ export default function BookinajaPayAdminPage() {
         </TabsContent>
         <TabsContent value="accounts">
           <AccountsTab onChange={() => void refreshSum()} />
+        </TabsContent>
+        <TabsContent value="reconcile">
+          <ReconcileTab onChange={() => void refreshSum()} />
         </TabsContent>
         <TabsContent value="settings">
           <SettingsTab />
@@ -610,6 +618,118 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
             Simpan setelan
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------- Rekonsiliasi ----------------
+
+function ReconcileTab({ onChange }: { onChange: () => void }) {
+  const { data: last, mutate } = useSWR("bpay-reconcile-last", getLastReconcile);
+  const [days, setDays] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<ReconcileReport | null>(null);
+  const rep = report ?? last ?? null;
+
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await runReconcile(days);
+      setReport(r);
+      await mutate();
+      onChange();
+      toast.success(
+        r.recovered > 0
+          ? `${r.recovered} transaksi dipulihkan`
+          : r.mismatch > 0
+            ? `${r.mismatch} selisih ditemukan`
+            : "Semua transaksi cocok",
+      );
+    } catch (e) {
+      toast.error(errMsg(e, "Rekonsiliasi gagal"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const resultTone = (r: string): "default" | "secondary" | "destructive" | "outline" =>
+    r === "ok" ? "outline" : r === "recovered" ? "default" : r === "mismatch" || r === "error" ? "destructive" : "secondary";
+
+  return (
+    <Card className="mt-3">
+      <CardContent className="space-y-4 pt-6">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label>Periode (hari ke belakang)</Label>
+            <Input type="number" min={1} max={31} className="w-28" value={days} onChange={(e) => setDays(Number(e.target.value || 3))} />
+          </div>
+          <Button onClick={() => void run()} disabled={busy}>
+            {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+            Jalankan rekonsiliasi
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Mencocokkan transaksi QRIS dengan status di Midtrans. Otomatis tiap 30 menit (2 hari terakhir).
+            Pembayaran lunas yang terlewat webhook-nya akan dicatat ulang.
+          </p>
+        </div>
+        {!rep ? (
+          <p className="text-sm text-muted-foreground">Belum ada laporan sejak server terakhir dijalankan.</p>
+        ) : (
+          <>
+            <div className="grid gap-2 sm:grid-cols-5">
+              {[
+                ["Dicek", rep.checked],
+                ["Cocok", rep.ok],
+                ["Dipulihkan", rep.recovered],
+                ["Selisih", rep.mismatch],
+                ["Gagal cek", rep.errors],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="rounded-lg border p-3">
+                  <div className="text-xs text-muted-foreground">{k}</div>
+                  <div className="text-xl font-semibold tabular-nums">{v}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Terakhir {formatDateTime(rep.ran_at)} · {rep.days} hari
+            </p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Tenant</TableHead>
+                  <TableHead>Midtrans</TableHead>
+                  <TableHead className="text-right">Nominal</TableHead>
+                  <TableHead className="text-right">Tercatat</TableHead>
+                  <TableHead>Hasil</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rep.items.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                      Tidak ada transaksi lunas di periode ini.
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+                {rep.items.map((it) => (
+                  <TableRow key={it.order_id}>
+                    <TableCell className="font-mono text-xs">{it.order_id}</TableCell>
+                    <TableCell className="text-sm">{it.tenant_name}</TableCell>
+                    <TableCell className="text-sm">{it.midtrans_status || "-"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatIDR(it.midtrans_amount || it.amount)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatIDR(it.ledger_gross)}</TableCell>
+                    <TableCell>
+                      <Badge variant={resultTone(it.result)}>{RECONCILE_RESULT_LABEL[it.result] || it.result}</Badge>
+                      {it.note ? <div className="mt-1 text-xs text-muted-foreground">{it.note}</div> : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        )}
       </CardContent>
     </Card>
   );

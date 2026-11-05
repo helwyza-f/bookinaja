@@ -128,3 +128,41 @@ export const WITHDRAWAL_STATUS_LABEL: Record<string, string> = {
   rejected: "Ditolak",
   cancelled: "Dibatalkan",
 };
+
+export type ReconcileItem = {
+  order_id: string;
+  tenant_name: string;
+  kind: "booking" | "order";
+  our_status: string;
+  midtrans_status: string;
+  amount: number;
+  midtrans_amount: number;
+  ledger_gross: number;
+  result: "ok" | "recovered" | "mismatch" | "unpaid" | "not_found" | "error";
+  note?: string;
+};
+
+export type ReconcileReport = {
+  ran_at: string;
+  days: number;
+  checked: number;
+  ok: number;
+  recovered: number;
+  mismatch: number;
+  errors: number;
+  items: ReconcileItem[];
+};
+
+export const getLastReconcile = async () =>
+  ((await api.get("/platform/bookinaja-pay/reconcile")).data?.report ?? null) as ReconcileReport | null;
+export const runReconcile = async (days: number) =>
+  (await api.post("/platform/bookinaja-pay/reconcile", null, { params: { days } })).data as ReconcileReport;
+
+export const RECONCILE_RESULT_LABEL: Record<string, string> = {
+  ok: "Cocok",
+  recovered: "Dipulihkan",
+  mismatch: "Selisih",
+  error: "Gagal cek",
+  unpaid: "Belum dibayar",
+  not_found: "Tak ada di Midtrans",
+};
