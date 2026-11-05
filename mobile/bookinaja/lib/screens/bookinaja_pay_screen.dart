@@ -200,6 +200,11 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       'draft' => (BK.accent, Icons.qr_code_2_rounded, 'Draf'),
       _ => (BK.accent, Icons.qr_code_2_rounded, 'Belum daftar'),
     };
+    if (st == 'verified') {
+      (color, icon, badge) = ov.active
+          ? (BK.live, Icons.qr_code_2_rounded, 'Aktif')
+          : (BK.pend, Icons.hourglass_top_rounded, 'Belum aktif');
+    }
     var headline = 'Terima pembayaran QRIS otomatis';
     var body = 'Biaya ${bpayPct(total)} per transaksi (${bpayPct(ov.mdrBps)} QRIS sesuai aturan BI + '
         '${bpayPct(ov.feeBps)} layanan Bookinaja). Saldo bisa ditarik H+${ov.settleDays}.';
@@ -213,7 +218,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           ? (where.isEmpty
               ? 'QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan.'
               : 'QRIS tampil di ${where.join(' & ')}. Pembayaran tercatat otomatis.')
-          : 'Datamu sudah lolos verifikasi. QRIS akan aktif begitu program dibuka untuk bisnismu.';
+          : 'Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu — kamu akan dikabari.';
     } else if (st == 'rejected') {
       headline = 'Data perlu diperbaiki';
       body = ov.account.rejectionReason.isNotEmpty
@@ -246,38 +251,124 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             ]),
             const SizedBox(height: 4),
             Text(body, style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.35)),
+            if (!ov.active) ...[
+              const SizedBox(height: 12),
+              _stepper(ov),
+            ],
+            if (st == 'verified' || ov.active) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Biaya ${bpayPct(total)} per transaksi (${bpayPct(ov.mdrBps)} QRIS + ${bpayPct(ov.feeBps)} layanan) · dana tersedia H+${ov.settleDays}',
+                style: BKText.micro.copyWith(color: BK.ink3),
+              ),
+            ],
           ]),
         ),
       ]),
     );
   }
 
+  /// Progres aktivasi: Daftar → Diverifikasi → Aktif.
+  Widget _stepper(BPayOverview ov) {
+    final st = ov.account.status;
+    final steps = [
+      ('Daftar', st != 'none' && st != 'draft'),
+      ('Diverifikasi', st == 'verified'),
+      ('Aktif', ov.active),
+    ];
+    final current = steps.indexWhere((e) => !e.$2);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var i = 0; i < steps.length; i++) ...[
+        if (i > 0)
+          Expanded(
+            child: Container(
+              height: 2,
+              margin: const EdgeInsets.only(top: 10),
+              color: steps[i - 1].$2 ? BK.live : BK.line,
+            ),
+          ),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: steps[i].$2 ? BK.live : (i == current ? BK.accentSoft : BK.card2),
+              border: Border.all(color: steps[i].$2 ? BK.live : (i == current ? BK.accent : BK.line)),
+            ),
+            child: steps[i].$2
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                : Text('${i + 1}',
+                    style: BKText.micro.copyWith(
+                        color: i == current ? BK.accent : BK.ink3, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 4),
+          Text(steps[i].$1,
+              style: BKText.micro.copyWith(
+                  color: steps[i].$2 || i == current ? BK.ink : BK.ink3, fontWeight: FontWeight.w700)),
+        ]),
+      ],
+    ]);
+  }
+
+  /// Kartu dompet: saldo tersedia (hero) + Tarik, lalu tertahan & total.
   Widget _balanceCards(BPayOverview ov) {
     final b = ov.balance;
-    Widget stat(String label, int value, String sub, {bool big = false}) => _card(
+    final avail = b.available < 0 ? 0 : b.available;
+    final can = ov.account.status == 'verified' && avail >= ov.minWithdraw;
+    Widget mini(String label, int value, String sub) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text('Rp${rupiah(value)}',
-                style: (big ? BKText.title : BKText.bodyStrong).copyWith(fontWeight: FontWeight.w900)),
+            Text(label, style: BKText.micro.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(sub, style: BKText.micro.copyWith(color: BK.ink3)),
+            Text('Rp${rupiah(value)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900)),
+            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.micro.copyWith(color: BK.ink3)),
           ]),
         );
-    return Column(children: [
-      stat('Saldo tersedia', b.available,
-          '${b.reserved > 0 ? 'Rp${rupiah(b.reserved)} sedang diproses · ' : ''}min. tarik Rp${rupiah(ov.minWithdraw)}',
-          big: true),
-      const SizedBox(height: BK.s2),
-      Row(children: [
-        Expanded(child: stat('Tertahan (H+${ov.settleDays})', b.pending, 'Menunggu settlement')),
-        const SizedBox(width: BK.s2),
-        Expanded(
-          child: stat('Total diterima', b.totalNet,
-              '${b.txCount} transaksi · biaya Rp${rupiah(b.totalMdr + b.totalFee)}'),
+    return _card(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          decoration: const BoxDecoration(color: BK.accentSoft),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.account_balance_wallet_rounded, size: 16, color: BK.accent),
+                  const SizedBox(width: 6),
+                  Text('Saldo tersedia', style: BKText.small.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
+                ]),
+                const SizedBox(height: 6),
+                Text('Rp${rupiah(avail)}',
+                    style: BKText.title.copyWith(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1)),
+                const SizedBox(height: 4),
+                Text(
+                  can
+                      ? '${b.reserved > 0 ? 'Rp${rupiah(b.reserved)} sedang diproses · ' : ''}Siap ditarik ke rekeningmu'
+                      : 'Bisa ditarik mulai Rp${rupiah(ov.minWithdraw)}',
+                  style: BKText.micro.copyWith(color: BK.ink2),
+                ),
+              ]),
+            ),
+            FilledButton.icon(
+              onPressed: can ? () => _openWithdraw(ov, avail) : null,
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              icon: const Icon(Icons.north_east_rounded, size: 18),
+              label: const Text('Tarik'),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Row(children: [
+            mini('Tertahan (H+${ov.settleDays})', b.pending, 'Masuk saldo setelah settlement'),
+            Container(width: 1, height: 36, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+            mini('Total diterima', b.totalNet, '${b.txCount} transaksi · biaya Rp${rupiah(b.totalMdr + b.totalFee)}'),
+          ]),
         ),
       ]),
-    ]);
+    );
   }
 
   String _fmtDate(DateTime? d) {
@@ -333,9 +424,20 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         const Divider(height: 1, color: BK.line),
         if (_ledger.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 14),
-            child: Text('Belum ada transaksi. Pembayaran QRIS pelanggan akan muncul di sini.',
-                textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 14),
+            child: Column(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
+                child: const Icon(Icons.receipt_long_rounded, color: BK.accent, size: 22),
+              ),
+              const SizedBox(height: 10),
+              Text('Belum ada transaksi', style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('Pembayaran QRIS pelanggan akan muncul di sini.',
+                  textAlign: TextAlign.center, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+            ]),
           )
         else
           for (final it in _ledger) ...[
@@ -383,8 +485,6 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
 
   Widget _withdrawCard(BPayOverview ov) {
     final a = ov.account;
-    final avail = ov.balance.available < 0 ? 0 : ov.balance.available;
-    final can = a.status == 'verified' && avail >= ov.minWithdraw;
     Color tone(String st) => switch (st) {
           'paid' => BK.live,
           'rejected' => BK.crit,
@@ -396,28 +496,13 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Tarik saldo', style: BKText.bodyStrong),
-                Text('Ke ${a.bankName} ${a.bankAccountNumber} a.n. ${a.bankAccountName}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.micro.copyWith(color: BK.ink3)),
-              ]),
-            ),
-            FilledButton.icon(
-              onPressed: can ? () => _openWithdraw(ov, avail) : null,
-              style: FilledButton.styleFrom(backgroundColor: BK.accent),
-              icon: const Icon(Icons.account_balance_wallet_rounded, size: 18),
-              label: const Text('Tarik'),
-            ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Penarikan', style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text('Ke ${a.bankName} ${a.bankAccountNumber} a.n. ${a.bankAccountName}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.micro.copyWith(color: BK.ink3)),
           ]),
         ),
-        if (!can && a.status == 'verified')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-            child: Text('Saldo tersedia minimal Rp${rupiah(ov.minWithdraw)} untuk bisa ditarik.',
-                style: BKText.micro.copyWith(color: BK.ink3)),
-          ),
         const Divider(height: 1, color: BK.line),
         if (_withdrawals.isEmpty)
           Padding(

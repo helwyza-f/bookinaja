@@ -5,11 +5,14 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  ArrowUpRight,
   BadgeCheck,
+  Check,
   Clock,
   Download,
   Loader2,
   QrCode,
+  ReceiptText,
   ShieldAlert,
   ShieldCheck,
   Wallet,
@@ -120,7 +123,6 @@ export default function BookinajaPayPage() {
 
       {(st === "verified" || ov.balance.tx_count > 0) && !editing ? (
         <>
-          <BalanceCards ov={ov} />
           <WithdrawPanel ov={ov} onChange={load} />
           <LedgerList items={ledger} settleDays={ov.settle_days} onRefunded={load} />
         </>
@@ -181,7 +183,13 @@ function ChannelToggles({ ov, onChange }: { ov: BPayOverview; onChange: (o: BPay
 
 function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
   const st = ov.account.status;
-  const meta = BPAY_STATUS_META[st];
+  const baseMeta = BPAY_STATUS_META[st];
+  const meta =
+    st === "verified"
+      ? ov.active
+        ? { ...baseMeta, label: "Aktif", tone: "ok" as const }
+        : { ...baseMeta, label: "Belum aktif", tone: "warn" as const }
+      : baseMeta;
   const icon =
     st === "verified" ? (
       <ShieldCheck className="h-5 w-5" />
@@ -197,7 +205,8 @@ function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
     info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
     bad: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
     muted: "bg-primary/10 text-primary",
-  }[meta.tone];
+    warn: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  }[meta.tone as "ok" | "info" | "bad" | "muted" | "warn"];
 
   let headline = "Terima pembayaran QRIS otomatis";
   let body = `Biaya ${pct(totalFee)} per transaksi (${pct(ov.mdr_bps)} QRIS sesuai aturan BI + ${pct(
@@ -212,7 +221,7 @@ function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
       ? !ov.online_enabled && !ov.kasir_enabled
         ? "QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan."
         : `QRIS tampil di ${[ov.online_enabled && "pembayaran online pelanggan", ov.kasir_enabled && "kasir"].filter(Boolean).join(" & ")}. Pembayaran tercatat otomatis.`
-      : "Datamu sudah lolos verifikasi. QRIS akan aktif begitu program dibuka untuk bisnismu.";
+      : "Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu — kamu akan dikabari.";
   } else if (st === "rejected") {
     headline = "Data perlu diperbaiki";
     body = ov.account.rejection_reason || "Periksa kembali data di bawah lalu ajukan ulang.";
@@ -230,39 +239,96 @@ function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", tone)}>{meta.label}</span>
         </div>
         <p className="mt-0.5 text-sm text-muted-foreground">{body}</p>
+        {!ov.active ? <ActivationStepper ov={ov} /> : null}
+        {st === "verified" ? (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Biaya {pct(totalFee)} per transaksi ({pct(ov.mdr_bps)} QRIS + {pct(ov.fee_bps)} layanan) · dana tersedia H+
+            {ov.settle_days}
+          </p>
+        ) : null}
       </div>
     </Card>
   );
 }
 
-function BalanceCards({ ov }: { ov: BPayOverview }) {
-  const b = ov.balance;
+// Progres aktivasi: Daftar → Diverifikasi → Aktif.
+function ActivationStepper({ ov }: { ov: BPayOverview }) {
+  const st = ov.account.status;
+  const steps: [string, boolean][] = [
+    ["Daftar", st !== "none" && st !== "draft"],
+    ["Diverifikasi", st === "verified"],
+    ["Aktif", ov.active],
+  ];
+  const current = steps.findIndex(([, done]) => !done);
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
-      <Card className="p-4 sm:col-span-1">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Wallet className="h-3.5 w-3.5" /> Saldo tersedia
+    <div className="mt-3 flex max-w-sm items-start">
+      {steps.map(([label, done], i) => (
+        <div key={label} className={cn("flex items-start", i > 0 && "flex-1")}>
+          {i > 0 ? (
+            <div className={cn("mt-[10px] h-0.5 flex-1", steps[i - 1][1] ? "bg-emerald-500" : "bg-border")} />
+          ) : null}
+          <div className="flex w-16 flex-col items-center">
+            <span
+              className={cn(
+                "flex h-[22px] w-[22px] items-center justify-center rounded-full border text-[11px] font-bold",
+                done
+                  ? "border-emerald-500 bg-emerald-500 text-white"
+                  : i === current
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground",
+              )}
+            >
+              {done ? <Check className="h-3 w-3" /> : i + 1}
+            </span>
+            <span className={cn("mt-1 text-[11px] font-semibold", done || i === current ? "" : "text-muted-foreground")}>
+              {label}
+            </span>
+          </div>
         </div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{formatIDR(b.available)}</div>
-        <div className="mt-0.5 text-[11px] text-muted-foreground">
-          {b.reserved > 0 ? `${formatIDR(b.reserved)} sedang diproses · ` : ""}min. tarik {formatIDR(ov.min_withdraw)}
-        </div>
-      </Card>
-      <Card className="p-4">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Clock className="h-3.5 w-3.5" /> Tertahan (H+{ov.settle_days})
-        </div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{formatIDR(b.pending)}</div>
-        <div className="mt-0.5 text-[11px] text-muted-foreground">Masuk saldo tersedia setelah settlement</div>
-      </Card>
-      <Card className="p-4">
-        <div className="text-xs font-medium text-muted-foreground">Total diterima</div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{formatIDR(b.total_net)}</div>
-        <div className="mt-0.5 text-[11px] text-muted-foreground">
-          {b.tx_count} transaksi · dibayar {formatIDR(b.total_gross)} · biaya {formatIDR(b.total_mdr + b.total_fee)}
-        </div>
-      </Card>
+      ))}
     </div>
+  );
+}
+
+// Kartu dompet: saldo tersedia (hero) + Tarik, lalu tertahan & total diterima.
+function BalanceCards({ ov, canWithdraw, onWithdraw }: { ov: BPayOverview; canWithdraw: boolean; onWithdraw: () => void }) {
+  const b = ov.balance;
+  const avail = Math.max(b.available, 0);
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-end justify-between gap-3 bg-primary/[0.06] px-5 py-5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <Wallet className="h-3.5 w-3.5 text-primary" /> Saldo tersedia
+          </div>
+          <div className="mt-1 text-3xl font-black tabular-nums tracking-tight">{formatIDR(avail)}</div>
+          <div className="mt-1 text-[11px] text-muted-foreground">
+            {canWithdraw
+              ? `${b.reserved > 0 ? `${formatIDR(b.reserved)} sedang diproses · ` : ""}Siap ditarik ke rekeningmu`
+              : `Bisa ditarik mulai ${formatIDR(ov.min_withdraw)}`}
+          </div>
+        </div>
+        <Button disabled={!canWithdraw} onClick={onWithdraw}>
+          <ArrowUpRight className="mr-1.5 h-4 w-4" /> Tarik saldo
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 divide-x">
+        <div className="px-5 py-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+            <Clock className="h-3 w-3" /> Tertahan (H+{ov.settle_days})
+          </div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums">{formatIDR(b.pending)}</div>
+          <div className="text-[11px] text-muted-foreground">Masuk saldo setelah settlement</div>
+        </div>
+        <div className="px-5 py-3.5">
+          <div className="text-[11px] font-semibold text-muted-foreground">Total diterima</div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums">{formatIDR(b.total_net)}</div>
+          <div className="truncate text-[11px] text-muted-foreground">
+            {b.tx_count} transaksi · biaya {formatIDR(b.total_mdr + b.total_fee)}
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -291,9 +357,13 @@ function LedgerList({
         </Button>
       </div>
       {items.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-          Belum ada transaksi. Pembayaran QRIS pelanggan akan muncul di sini.
-        </p>
+        <div className="flex flex-col items-center px-4 py-10 text-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <ReceiptText className="h-5 w-5" />
+          </span>
+          <div className="mt-2.5 text-sm font-semibold">Belum ada transaksi</div>
+          <div className="text-xs text-muted-foreground">Pembayaran QRIS pelanggan akan muncul di sini.</div>
+        </div>
       ) : (
         <div className="divide-y">
           {items.map((it) => {
@@ -638,23 +708,17 @@ function WithdrawPanel({ ov, onChange }: { ov: BPayOverview; onChange: () => Pro
   }
 
   return (
+    <>
+    <BalanceCards ov={ov} canWithdraw={canWithdraw} onWithdraw={() => setOpen(true)} />
     <Card className="overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <div>
-          <div className="text-sm font-semibold">Tarik saldo</div>
+          <div className="text-sm font-semibold">Penarikan</div>
           <div className="text-[11px] text-muted-foreground">
             Ke {a.bank_name} {a.bank_account_number} a.n. {a.bank_account_name}
           </div>
         </div>
-        <Button size="sm" disabled={!canWithdraw} onClick={() => setOpen(true)}>
-          <Wallet className="mr-1.5 h-3.5 w-3.5" /> Tarik saldo
-        </Button>
       </div>
-      {!canWithdraw && a.status === "verified" ? (
-        <p className="border-b px-4 py-2 text-[11px] text-muted-foreground">
-          Saldo tersedia minimal {formatIDR(ov.min_withdraw)} untuk bisa ditarik.
-        </p>
-      ) : null}
       {items == null ? (
         <Skeleton className="m-4 h-10" />
       ) : items.length === 0 ? (
@@ -740,6 +804,7 @@ function WithdrawPanel({ ov, onChange }: { ov: BPayOverview; onChange: () => Pro
         </DialogContent>
       </Dialog>
     </Card>
+    </>
   );
 }
 
