@@ -58,6 +58,7 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/promo", permissions: ["promos.read"] },
   { prefix: "/admin/settings/payment-methods", permissions: ["settings.payments"], anyFeatures: ["payment_method_management", "manual_payment_verification"] },
   { prefix: "/admin/settings/payment-gateway", permissions: ["settings.payments"], anyFeatures: ["payment_method_management"] },
+  { prefix: "/admin/settings/bookinaja-pay", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/pembayaran", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-policy", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-setup", permissions: ["settings.payments"] },
