@@ -755,7 +755,33 @@ export default function KasirPage() {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
-      await ensureOrder();
+      const openedId = await ensureOrder();
+      // Auto-cetak nota open bill ("Belum dibayar") bila diaktifkan — paritas mobile.
+      if (receiptSettingsRef.current?.printer_auto_print) {
+        const bill: ReceiptBooking = {
+          id: openedId,
+          receipt_kind: "pos",
+          order_number: pendingOrderNumber.current || undefined,
+          cashier_name: sessionUser?.name || "",
+          created_at: new Date().toISOString(),
+          grand_total: effectiveTotal,
+          paid_amount: 0,
+          balance_due: effectiveTotal,
+          payment_status: "Belum dibayar",
+          items_subtotal: total,
+          discount_amount: promoDiscount,
+          discount_label: promoCode ? `Promo ${promoCode}` : "Diskon",
+          rule_adjust: effectiveTotal - total + promoDiscount,
+          rule_label: preview?.rules[0]?.name || "Aturan harga",
+          orders: cartLines.map((l) => ({
+            item_name: l.item.name,
+            quantity: l.qty,
+            subtotal: l.lineTotal,
+            price_at_purchase: l.item.price,
+          })),
+        };
+        void printReceiptBluetooth(receiptSettingsRef.current, bill).catch(() => {});
+      }
       toast.success("Pesanan dibuka", { description: "Tersimpan di Pesanan terbuka." });
       // Order dibiarkan terbuka di server — jangan cancel, cukup lepas referensi lokal.
       afterCheckout();

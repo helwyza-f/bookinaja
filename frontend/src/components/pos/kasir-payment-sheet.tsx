@@ -110,6 +110,7 @@ export function KasirPaymentSheet({
   canSettleCash,
   onDone,
   onPrint,
+  onSettled,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -120,6 +121,8 @@ export function KasirPaymentSheet({
   onDone: () => Promise<void> | void;
   /** Cetak struk dari layar sukses (opsional). */
   onPrint?: () => Promise<void> | void;
+  /** Lunas & bon ditutup (bukan prabayar) — dipakai pemanggil utk auto-cetak. */
+  onSettled?: () => void;
 }) {
   // Daftar metode kasir dari server: memuat QRIS otomatis bila tenant
   // mengaktifkannya untuk kasir (metode order hanya berisi jalur online).
@@ -217,6 +220,7 @@ export function KasirPaymentSheet({
     await api.post(`/sales-orders/${orderId}/close`).catch(() => {});
     void Promise.resolve(onDone()).catch(() => {});
     setQris(null);
+    onSettled?.();
     setSuccess({ total, cash: null, manual: false });
   };
 
@@ -270,6 +274,7 @@ export function KasirPaymentSheet({
         onOpenChange(false);
         reset();
       } else {
+        onSettled?.();
         setSuccess({
           total,
           cash: methodIsCash && cashReceived > 0 ? cashReceived : null,

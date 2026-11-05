@@ -951,6 +951,12 @@ class PosController extends ChangeNotifier {
   /// Simpan keranjang sebagai **pesanan terbuka** (open) tanpa membayar —
   /// dipakai untuk bon berjalan (dine-in / self-order). Order dibiarkan open
   /// (tidak di-cancel) lalu keranjang dikosongkan.
+  /// ID bon terbuka terakhir (untuk auto-cetak nota open bill).
+  String? lastOpenedOrderId;
+
+  /// Ambil order terbaru dari server (status/sisa tagihan pasca-bayar).
+  Future<PosOrder> fetchOrder(String orderId) => _repo.getOrder(orderId);
+
   Future<bool> openOrder({String? notes}) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
@@ -974,6 +980,7 @@ class PosController extends ChangeNotifier {
           tableId: tableId,
         );
       }
+      lastOpenedOrderId = id;
       _pendingOrderId =
           null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
