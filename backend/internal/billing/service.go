@@ -1328,6 +1328,9 @@ func createQRISCharge(ctx context.Context, client *http.Client, serverKey, envir
 
 // normalizeMidtransTime: Midtrans mengirim "2006-01-02 15:04:05" (WIB) tanpa
 // zona → ubah ke RFC3339 agar klien bisa hitung mundur dengan benar.
+// NormalizeMidtransTime = waktu Midtrans (WIB tanpa zona) → RFC3339.
+func NormalizeMidtransTime(v string) string { return normalizeMidtransTime(v) }
+
 func normalizeMidtransTime(v string) string {
 	v = strings.TrimSpace(v)
 	if v == "" {

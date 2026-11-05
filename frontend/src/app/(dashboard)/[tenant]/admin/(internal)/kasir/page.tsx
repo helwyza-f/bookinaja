@@ -1095,6 +1095,7 @@ export default function KasirPage() {
           <div className="relative max-h-[94vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-[#0f0f17] md:max-w-md md:rounded-3xl">
             <div className="mb-3 text-base font-bold text-slate-900 dark:text-white">QRIS otomatis</div>
             <DynamicQrisView
+              kasirMode
               qris={autoQris.qris}
               amount={autoQris.amount}
               detailEndpoint={`/sales-orders/${autoQris.orderId}`}

@@ -46,6 +46,7 @@ export function DynamicQrisView({
   onPaid,
   onRegenerate,
   onCancel,
+  kasirMode = false,
 }: {
   qris: DynamicQris;
   amount: number;
@@ -55,6 +56,8 @@ export function DynamicQrisView({
   /** Buat QR baru saat kedaluwarsa. */
   onRegenerate: () => Promise<void>;
   onCancel: () => void;
+  /** Mode kasir: QR & nominal besar, tanpa langkah pelanggan/Simpan QR, tombol Batal. */
+  kasirMode?: boolean;
 }) {
   const canvasWrap = useRef<HTMLDivElement>(null);
   const baseline = useRef<DetailLike | null>(null);
@@ -147,10 +150,10 @@ export function DynamicQrisView({
           <span className="rounded-md bg-white px-2 py-1">
             <Image src="/payment/qris_standard_logo.webp" alt="QRIS" width={64} height={24} className="h-4 w-auto" />
           </span>
-          <span className="text-[12px] font-bold">{rupiah(amount)}</span>
+          <span className={kasirMode ? "text-[22px] font-black" : "text-[12px] font-bold"}>{rupiah(amount)}</span>
         </div>
         <div className="relative flex justify-center bg-white p-4" ref={canvasWrap}>
-          <QRCodeCanvas value={qris.qr_string} size={232} level="M" includeMargin />
+          <QRCodeCanvas value={qris.qr_string} size={kasirMode ? 280 : 232} level="M" includeMargin />
           {expired ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/90">
               <span className="text-[13px] font-bold text-[#0D1526]">QR kedaluwarsa</span>
@@ -180,6 +183,16 @@ export function DynamicQrisView({
         </div>
       </div>
 
+      {kasirMode ? (
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex h-11 w-full items-center justify-center rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#475069] transition hover:border-slate-300 dark:border-white/10 dark:text-slate-300"
+        >
+          Batal · pilih metode lain
+        </button>
+      ) : (
+      <>
       <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
         <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
         <li>2. Scan QR di atas — nominal sudah terisi otomatis.</li>
@@ -203,6 +216,8 @@ export function DynamicQrisView({
           Ganti metode
         </button>
       </div>
+      </>
+      )}
       {qris.qr_url && qris.qr_url.includes("sandbox") ? (
         <button
           type="button"

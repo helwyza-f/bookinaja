@@ -296,6 +296,7 @@ export function KasirPaymentSheet({
         <DialogContent className="sm:max-w-md">
           <DialogTitle className="text-base font-semibold">QRIS otomatis</DialogTitle>
           <DynamicQrisView
+              kasirMode
             qris={qris}
             amount={total}
             detailEndpoint={`/sales-orders/${orderId}`}

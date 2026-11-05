@@ -53,5 +53,7 @@ func CreateBookinajaQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Cl
 	if err != nil {
 		return QRISCharge{}, err
 	}
-	return QRISCharge{QRString: qr, QRURL: url, ExpiryTime: exp}, nil
+	// Midtrans kirim "YYYY-MM-DD HH:MM:SS" (WIB, tanpa zona) → RFC3339 agar
+	// klien di zona lain tak salah hitung mundur.
+	return QRISCharge{QRString: qr, QRURL: url, ExpiryTime: normalizeMidtransTime(exp)}, nil
 }

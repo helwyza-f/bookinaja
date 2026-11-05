@@ -25,7 +25,13 @@ class DynamicQrisScreen extends StatefulWidget {
     required this.title,
     required this.statusProbe,
     required this.regenerate,
+    this.kasirMode = false,
   });
+
+  /// Mode kasir: tampil sebagai dialog/sheet di atas kasir (tanpa Scaffold),
+  /// QR & nominal lebih besar, tanpa Simpan QR/Salin URL/langkah pelanggan,
+  /// tombol Batal kembali ke pilihan metode (pop false).
+  final bool kasirMode;
 
   final GatewayCheckout initial;
   final int amount;
@@ -69,7 +75,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
   }
 
   void _applyExpiry() {
-    _expiresAt = DateTime.tryParse(_charge.expiryTime)?.toLocal();
+    _expiresAt = parseMidtransExpiry(_charge.expiryTime);
     _updateRemaining();
   }
 
@@ -141,6 +147,26 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.kasirMode) {
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(BK.s4, BK.s3, BK.s4, BK.s4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(child: Text(widget.title, style: BKText.title)),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Batal',
+              ),
+            ]),
+            const SizedBox(height: BK.s2),
+            _paid ? _paidBody() : _qrBody(),
+          ]),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -196,7 +222,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                 const Divider(height: 1, color: BK.line),
                 const SizedBox(height: BK.s3),
                 Text('Rp${rupiah(widget.amount)}',
-                    style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                    style: BKText.title.copyWith(fontWeight: FontWeight.w900, fontSize: widget.kasirMode ? 28 : null)),
                 Stack(
                   alignment: Alignment.center,
                   children: [
@@ -205,14 +231,14 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                       child: QrImageView(
                         data: _charge.qrString,
                         version: QrVersions.auto,
-                        size: 232,
+                        size: widget.kasirMode ? 280 : 232,
                         backgroundColor: Colors.white,
                       ),
                     ),
                     if (_expired)
                       Container(
-                        width: 240,
-                        height: 240,
+                        width: widget.kasirMode ? 288 : 240,
+                        height: widget.kasirMode ? 288 : 240,
                         color: Colors.white.withValues(alpha: 0.92),
                         alignment: Alignment.center,
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -262,6 +288,21 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
           const SizedBox(width: 8),
           Text('Menunggu pembayaran…', style: BKText.bodyMdN.copyWith(color: BK.accent)),
         ]),
+        if (widget.kasirMode) ...[
+          const SizedBox(height: BK.s4),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.ink,
+                side: const BorderSide(color: BK.line),
+                minimumSize: const Size.fromHeight(46),
+              ),
+              child: const Text('Batal · pilih metode lain'),
+            ),
+          ),
+        ] else ...[
         const SizedBox(height: BK.s4),
         _steps(),
         const SizedBox(height: BK.s4),
@@ -291,6 +332,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             ),
           ),
         ]),
+        ],
         if (_charge.qrUrl.contains('sandbox')) ...[
           const SizedBox(height: BK.s2),
           TextButton(
@@ -332,4 +374,14 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
       ],
     );
   }
+}
+
+/// Waktu kedaluwarsa Midtrans: RFC3339 (backend baru) atau "YYYY-MM-DD HH:MM:SS"
+/// tanpa zona = WIB. Tanpa ini perangkat di zona lain salah hitung mundur.
+DateTime? parseMidtransExpiry(String raw) {
+  final v = raw.trim();
+  if (v.isEmpty) return null;
+  final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(v);
+  final iso = hasZone ? v : '${v.replaceFirst(' ', 'T')}+07:00';
+  return DateTime.tryParse(iso)?.toLocal();
 }

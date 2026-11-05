@@ -832,7 +832,7 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 				RedirectURL:  meta.RedirectURL,
 				QRString:     meta.QRString,
 				QRURL:        meta.QRURL,
-				ExpiryTime:   meta.ExpiryTime,
+				ExpiryTime:   billing.NormalizeMidtransTime(meta.ExpiryTime),
 				Amount:       float64(reuse.Amount),
 				Currency:     "IDR",
 				SalesOrderID: orderID.String(),

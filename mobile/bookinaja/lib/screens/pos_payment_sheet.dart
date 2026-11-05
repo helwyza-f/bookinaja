@@ -176,15 +176,33 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       return;
     }
     if (!mounted) return;
-    final paid = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => DynamicQrisScreen(
-        initial: co,
-        amount: co.amount > 0 ? co.amount : widget.total,
-        title: 'QRIS otomatis',
-        statusProbe: () => ctrl.autoQrisProbe(id),
-        regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
-      ),
-    ));
+    // Tampil di atas kasir (dialog di tablet, sheet di HP) — paritas web.
+    final qr = DynamicQrisScreen(
+      initial: co,
+      amount: co.amount > 0 ? co.amount : widget.total,
+      title: 'QRIS otomatis',
+      statusProbe: () => ctrl.autoQrisProbe(id),
+      regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
+      kasirMode: true,
+    );
+    final paid = isTabletDevice(context)
+        ? await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => Dialog(
+              backgroundColor: BK.card,
+              insetPadding: const EdgeInsets.all(BK.s4),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: qr),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            isDismissible: false,
+            enableDrag: false,
+            backgroundColor: BK.card,
+            builder: (_) => qr,
+          );
     if (!mounted) return;
     if (paid != true) {
       setState(() => _busy = false);
