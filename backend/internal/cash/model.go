@@ -23,6 +23,9 @@ type Settings struct {
 	// PinSet & PinLength = info non-rahasia untuk UI (keypad auto-submit).
 	PinSet    bool `db:"-" json:"cash_drawer_pin_set"`
 	PinLength int  `db:"-" json:"cash_drawer_pin_length"`
+	// ActionsRaw = aksi berpelindung PIN Manajer (koma). Actions = versi list utk UI.
+	ActionsRaw string   `db:"manager_pin_actions" json:"-"`
+	Actions    []string `db:"-" json:"manager_pin_actions"`
 }
 
 // Session = satu shift kas. Hanya satu yang berstatus 'open' per tenant.

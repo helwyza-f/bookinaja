@@ -9,9 +9,9 @@ import {
   KeyRound,
   Lock,
   LockOpen,
-  Pencil,
   ChevronRight,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -153,20 +153,6 @@ export default function CashDrawerSettingsPage() {
     }
   };
 
-  const removePin = () => {
-    // Konfirmasi hapus lewat toast action (ringan; setara AlertDialog mobile).
-    toast("Hapus PIN laci?", {
-      description: "Setelah dihapus, buka laci & setelan tak lagi minta PIN.",
-      action: { label: "Hapus", onClick: () => void persistPin("") },
-      cancel: { label: "Batal", onClick: () => {} },
-    });
-  };
-
-  const onTogglePin = (v: boolean) => {
-    if (v) setPinDialog({ mode: "create" });
-    else removePin();
-  };
-
   const forgotPin = async () => {
     const pw = forgotPw.trim();
     if (!pw) return;
@@ -271,7 +257,7 @@ export default function CashDrawerSettingsPage() {
             Setelan terkunci PIN
           </h1>
           <p className="mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-            Masukkan PIN laci kas untuk membuka setelan ini.
+            Masukkan PIN Manajer untuk membuka setelan ini.
           </p>
           <Button
             className="mt-5 gap-2"
@@ -294,7 +280,7 @@ export default function CashDrawerSettingsPage() {
           <CashPinDialog
             mode={pinDialog.mode}
             pinLength={pinLengthOf(settings.cash_drawer_pin_code)}
-            title="PIN laci kas"
+            title="PIN Manajer"
             subtitle="Masukkan PIN untuk membuka setelan."
             verify={verifyAndRemember}
             onDone={onPinDone}
@@ -409,51 +395,28 @@ export default function CashDrawerSettingsPage() {
         </div>
       </Card>
 
-      {/* KEAMANAN (PIN) */}
-      <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">
-        <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Keamanan</p>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
-            <div className="flex items-start gap-3">
-              <KeyRound
-                className={cn(
-                  "mt-0.5 h-5 w-5 shrink-0",
-                  pinActive ? "text-blue-600 dark:text-blue-300" : "text-slate-400",
-                )}
-              />
-              <div>
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Kunci dengan PIN
-                </div>
-                <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Buka laci (kasir &amp; tes) dan setelan ini butuh PIN. Keypad angka di aplikasi,
-                  aman dari sembarang staf.
-                </div>
-              </div>
+      {/* PIN dipindah ke halaman global "PIN Manajer" */}
+      <Link
+        href="/admin/settings/manager-pin"
+        className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-slate-300 dark:border-white/10 dark:bg-[#0f0f17]"
+      >
+        <div className="flex items-start gap-3">
+          <KeyRound
+            className={cn("mt-0.5 h-5 w-5 shrink-0", pinActive ? "text-blue-600 dark:text-blue-300" : "text-slate-400")}
+          />
+          <div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">
+              {pinActive ? "Buka laci manual dilindungi PIN Manajer" : "Buka laci belum dilindungi PIN"}
             </div>
-            <Switch checked={pinActive} onCheckedChange={onTogglePin} />
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Atur PIN &amp; aksi yang dilindungi di halaman PIN Manajer.
+            </div>
           </div>
-
-          {pinActive && (
-            <button
-              type="button"
-              onClick={() => setPinDialog({ mode: "create" })}
-              className="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 text-left transition-colors hover:border-slate-300 dark:border-white/10"
-            >
-              <div className="flex items-start gap-3">
-                <Pencil className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
-                <div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">Ubah PIN</div>
-                  <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Ganti PIN laci kas dengan yang baru.
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-            </button>
-          )}
         </div>
-      </Card>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-blue-600 dark:text-blue-300">
+          Atur <ChevronRight className="h-4 w-4" />
+        </span>
+      </Link>
 
       {/* SESI KAS / SHIFT */}
       <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">

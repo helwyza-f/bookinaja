@@ -17,6 +17,10 @@ class CashSettings {
   /// POST /admin/cash/drawer/pin/verify ([CashController.verifyPin]).
   final String pinCode;
 
+  /// PIN Manajer melindungi buka laci manual (aksi drawer_open di
+  /// manager_pin_actions). Field absen (server lama) = dilindungi.
+  final bool drawerProtected;
+
   const CashSettings({
     this.drawerEnabled = false,
     this.drawerPin = 2,
@@ -25,6 +29,7 @@ class CashSettings {
     this.sessionEnabled = false,
     this.requireDailyClose = false,
     this.pinCode = '',
+    this.drawerProtected = true,
   });
 
   /// PIN aktif.
@@ -43,6 +48,9 @@ class CashSettings {
         pinCode: j['cash_drawer_pin_set'] == true
             ? ((j['cash_drawer_pin_length'] is num && (j['cash_drawer_pin_length'] as num).toInt() == 4) ? '4' : '6')
             : '',
+        drawerProtected: j['manager_pin_actions'] is List
+            ? (j['manager_pin_actions'] as List).contains('drawer_open')
+            : true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -71,6 +79,7 @@ class CashSettings {
         sessionEnabled: sessionEnabled ?? this.sessionEnabled,
         requireDailyClose: requireDailyClose ?? this.requireDailyClose,
         pinCode: pinCode ?? this.pinCode,
+        drawerProtected: drawerProtected,
       );
 }
 
@@ -409,4 +418,35 @@ class OpenBillsSummary {
       items: items,
     );
   }
+}
+
+
+/// Status PIN Manajer (GET /admin/manager-pin). Aksi: drawer_open,
+/// order_delete, order_cancel.
+class ManagerPinState {
+  final bool pinSet;
+  final int pinLength;
+  final List<String> actions;
+  final bool drawerEnabled;
+
+  const ManagerPinState({
+    this.pinSet = false,
+    this.pinLength = 6,
+    this.actions = const [],
+    this.drawerEnabled = false,
+  });
+
+  factory ManagerPinState.fromJson(Map<String, dynamic> j) => ManagerPinState(
+        pinSet: j['pin_set'] == true,
+        pinLength: (j['pin_length'] is num && (j['pin_length'] as num).toInt() == 4) ? 4 : 6,
+        actions: j['actions'] is List ? (j['actions'] as List).map((e) => e.toString()).toList() : const [],
+        drawerEnabled: j['drawer_enabled'] == true,
+      );
+
+  ManagerPinState copyWith({bool? pinSet, int? pinLength, List<String>? actions}) => ManagerPinState(
+        pinSet: pinSet ?? this.pinSet,
+        pinLength: pinLength ?? this.pinLength,
+        actions: actions ?? this.actions,
+        drawerEnabled: drawerEnabled,
+      );
 }

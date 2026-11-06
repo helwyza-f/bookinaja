@@ -766,6 +766,8 @@ type Tenant struct {
 	// PIN laci kas ter-hash "saltHex:sha256Hex" (migration 000150); '' = tanpa PIN.
 	// WAJIB dipetakan (sqlx safe-mode, lihat catatan cash_drawer_enabled di atas).
 	CashDrawerPinCode string `db:"cash_drawer_pin_code" json:"-"`
+	// Aksi yang dilindungi PIN Manajer (migration 000158), dipisah koma.
+	ManagerPinActions string `db:"manager_pin_actions" json:"-"`
 
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field

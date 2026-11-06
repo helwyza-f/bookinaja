@@ -45,6 +45,7 @@ func (s *Service) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings
 // fillPinInfo mengisi PinSet/PinLength dari hash tersimpan (hash tetap json:"-").
 func fillPinInfo(st *Settings) {
 	st.PinSet = strings.TrimSpace(st.PinCode) != ""
+	st.Actions = parseManagerPinActions(st.ActionsRaw)
 	st.PinLength = 0
 	if st.PinSet {
 		st.PinLength = 6
@@ -72,6 +73,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 	cur, err := s.repo.GetSettings(ctx, tenantID)
 	if err == nil {
 		in.PinCode = cur.PinCode
+		in.ActionsRaw = cur.ActionsRaw
 	}
 	fillPinInfo(&in)
 	return in, nil

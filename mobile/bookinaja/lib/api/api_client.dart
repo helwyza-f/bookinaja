@@ -64,6 +64,12 @@ class ApiClient {
   /// null memicu [onUnauthorized]. Lihat SessionRefresher.
   Future<String?> Function()? tokenRefresher;
 
+  /// PIN Manajer: server menolak aksi berpelindung (hapus/batal transaksi) dgn
+  /// 403 code MANAGER_PIN_REQUIRED/WRONG_PIN. Prompter menampilkan keypad dan
+  /// mengembalikan PIN yang SUDAH terverifikasi (null = batal) → request diulang
+  /// dgn header X-Manager-Pin. Dipasang di main.dart.
+  Future<String?> Function(String action)? managerPinPrompter;
+
   // Single-flight: banyak request yang 401 berbarengan hanya memicu SATU refresh.
   Future<String?>? _refreshInFlight;
 
@@ -87,7 +93,8 @@ class ApiClient {
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
   Future<dynamic> get(String path) => _request('GET', path);
-  Future<dynamic> post(String path, {Object? body}) => _request('POST', path, body: body);
+  Future<dynamic> post(String path, {Object? body, bool skipManagerPin = false}) =>
+      _request('POST', path, body: body, skipManagerPin: skipManagerPin);
   Future<dynamic> put(String path, {Object? body}) => _request('PUT', path, body: body);
   Future<dynamic> patch(String path, {Object? body}) => _request('PATCH', path, body: body);
   Future<dynamic> delete(String path, {Object? body}) => _request('DELETE', path, body: body);
@@ -148,9 +155,17 @@ class ApiClient {
     throw ApiException(res.statusCode, 'Perbarui sesi gagal (${res.statusCode}).', code: code);
   }
 
-  Future<dynamic> _request(String method, String path, {Object? body, bool allowRefresh = true}) async {
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Object? body,
+    bool allowRefresh = true,
+    bool skipManagerPin = false,
+    String? managerPin,
+  }) async {
     final uri = _uri(path);
     final headers = _headers();
+    if (managerPin != null) headers['X-Manager-Pin'] = managerPin;
     final bodyStr = body == null ? null : jsonEncode(body);
     final sw = Stopwatch()..start();
 
@@ -183,7 +198,8 @@ class ApiClient {
     if (res.statusCode == 401) {
       final refreshed = await _handleUnauthorized(allowRefresh);
       if (refreshed) {
-        return _request(method, path, body: body, allowRefresh: false);
+        return _request(method, path,
+            body: body, allowRefresh: false, skipManagerPin: skipManagerPin, managerPin: managerPin);
       }
     }
 
@@ -191,6 +207,22 @@ class ApiClient {
         ? parsed['error'] as String
         : 'Terjadi kesalahan (${res.statusCode}).';
     final code = (parsed is Map && parsed['code'] is String) ? parsed['code'] as String : null;
+    // Aksi berpelindung PIN Manajer → keypad, lalu ulang SEKALI dgn header PIN.
+    if (res.statusCode == 403 &&
+        (code == 'MANAGER_PIN_REQUIRED' || code == 'WRONG_PIN') &&
+        !skipManagerPin &&
+        managerPin == null &&
+        managerPinPrompter != null) {
+      final action = (parsed is Map && parsed['action'] is String) ? parsed['action'] as String : '';
+      final pin = await managerPinPrompter!(action);
+      if (pin != null && pin.isNotEmpty) {
+        return _request(method, path, body: body, allowRefresh: allowRefresh, skipManagerPin: true, managerPin: pin);
+      }
+      throw ApiException(403, 'Dibatalkan — butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');
+    }
+    if (code == 'MANAGER_PIN_REQUIRED' || code == 'WRONG_PIN') {
+      throw ApiException(res.statusCode, msg, code: code);
+    }
     // 403 dari gating izin/owner: ganti pesan teknis backend dengan yang ramah,
     // KECUALI 402 (paywall) yang punya alur sendiri. Fitur belum aktif di plan
     // tetap pakai pesan aslinya.

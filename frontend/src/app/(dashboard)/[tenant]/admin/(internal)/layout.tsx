@@ -1,5 +1,6 @@
 "use client";
 
+import { ManagerPinGate } from "@/components/pos/manager-pin-gate";
 import { memo, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -235,6 +236,7 @@ export default function DashboardInternalLayout({
           </div>
 
           <UpgradePlanDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} />
+          <ManagerPinGate />
         </div>
       </TooltipProvider>
     </AdminSessionProvider>

@@ -11,6 +11,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import 'cash_pin_sheet.dart';
+import 'manager_pin_screen.dart';
 import 'cash_session_sheet.dart' show CashScreen;
 
 /// Setelan Cash Drawer & Sesi Kas. Sepenuhnya opt-in — default MATI. Ditemukan
@@ -54,7 +55,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
   /// Batal/salah-berulang → keluar dari layar.
   Future<void> _unlock() async {
     final ok = await promptCashPin(context,
-        title: 'PIN laci kas', subtitle: 'Masukkan PIN untuk membuka setelan.');
+        title: 'PIN Manajer', subtitle: 'Masukkan PIN Manajer untuk membuka setelan.');
     if (!mounted) return;
     if (ok == true) setState(() => _locked = false);
     // Batal → tetap di layar terkunci (ada opsi coba lagi / lupa PIN). Keluar
@@ -185,7 +186,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
 
   Future<void> _testDrawer() async {
     // PIN aktif → minta PIN tiap tes buka laci (gerbang terpisah dari masuk layar).
-    if (_ctrl.settings.hasPin) {
+    if (_ctrl.drawerPinRequired) {
       final ok = await promptCashPin(context,
           subtitle: 'Masukkan PIN untuk tes buka laci.');
       if (ok != true || !mounted) return;
@@ -205,50 +206,6 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
     }
   }
 
-  Future<void> _persistPin(String pin) async {
-    try {
-      await _ctrl.setDrawerPin(pin);
-      if (!mounted) return;
-      setState(() => _draft = _draft.copyWith(pinCode: _ctrl.settings.pinCode));
-      BkToast.success(context, pin.isEmpty ? 'PIN dihapus' : 'PIN disimpan');
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
-    }
-  }
-
-  Future<void> _createPin() async {
-    final pin = await inputCashPin(context);
-    if (pin == null || !mounted) return;
-    await _persistPin(pin);
-  }
-
-  Future<void> _removePin() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dctx) => AlertDialog(
-        backgroundColor: BK.card,
-        title: const Text('Hapus PIN laci?', style: BKText.title),
-        content: Text(
-          'Setelah dihapus, buka laci & setelan tak lagi minta PIN.',
-          style: BKText.bodyN.copyWith(height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dctx, false),
-            style: TextButton.styleFrom(foregroundColor: BK.ink3),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dctx, true),
-            style: TextButton.styleFrom(foregroundColor: BK.crit),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (yes == true) await _persistPin('');
-  }
-
   Widget _lockedView() => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -257,7 +214,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
             const SizedBox(height: 14),
             const Text('Setelan terkunci PIN', style: BKText.title),
             const SizedBox(height: 6),
-            Text('Masukkan PIN laci kas untuk membuka setelan ini.',
+            Text('Masukkan PIN Manajer untuk membuka setelan ini.',
                 style: BKText.bodySmN, textAlign: TextAlign.center),
             const SizedBox(height: 18),
             FilledButton.icon(
@@ -301,8 +258,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
                     _label('LACI KAS (HARDWARE)'),
                     _drawerCard(),
                     const SizedBox(height: 18),
-                    _label('KEAMANAN'),
-                    _pinCard(),
+                    _pinLink(),
                     const SizedBox(height: 18),
                     _label('SESI KAS / SHIFT'),
                     _sessionCard(),
@@ -409,31 +365,24 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
     );
   }
 
-  Widget _pinCard() {
-    final hasPin = _draft.hasPin;
+  /// PIN pindah ke layar global "PIN Manajer" — di sini cukup status + tautan.
+  Widget _pinLink() {
+    final on = _ctrl.drawerPinRequired;
     return BKCard(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: Column(children: [
-        _switch(
-          icon: Icons.password_rounded,
-          title: 'Kunci dengan PIN',
-          subtitle: 'Buka laci (kasir & tes) dan setelan ini butuh PIN. '
-              'Keypad angka di aplikasi, aman dari sembarang staf.',
-          value: hasPin,
-          onChanged: (v) => v ? _createPin() : _removePin(),
-        ),
-        if (hasPin) ...[
-          _divider(),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            leading: const Icon(Icons.pin_rounded, size: 20, color: BK.ink3),
-            title: const Text('Ubah PIN', style: BKText.bodyStrong),
-            subtitle: const Text('Ganti PIN laci kas dengan yang baru.', style: BKText.smallN),
-            trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-            onTap: _createPin,
-          ),
-        ],
-      ]),
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Icon(on ? Icons.lock_rounded : Icons.lock_open_rounded,
+            size: 20, color: on ? BK.accent : BK.ink3),
+        title: Text(on ? 'Buka laci manual dilindungi PIN Manajer' : 'Buka laci belum dilindungi PIN',
+            style: BKText.bodyStrong),
+        subtitle: const Text('Atur PIN & aksi yang dilindungi di PIN Manajer.', style: BKText.smallN),
+        trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagerPinScreen()));
+          if (mounted) setState(() {});
+        },
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -899,4 +900,27 @@ func (h *Handler) SetFulfillment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, order)
+}
+
+// CancelNeedsManagerPin dipakai gerbang PIN Manajer (aksi order_cancel). Draft
+// kasir yang baru dibuat & belum dibayar dibatalkan otomatis oleh klien saat
+// keranjang berubah — itu tak perlu PIN. PIN wajib bila order sudah ada
+// pembayaran ATAU sudah "hidup" > 30 menit (open bill yang sudah jalan).
+func (h *Handler) CancelNeedsManagerPin(c *gin.Context) bool {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		return true
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return true
+	}
+	order, err := h.service.repo.GetByID(c.Request.Context(), tenantID, orderID)
+	if err != nil || order == nil {
+		return false // biar handler yang membalas "not found"
+	}
+	if order.Status == "cancelled" {
+		return false
+	}
+	return order.PaidAmount > 0 || time.Since(order.CreatedAt) > 30*time.Minute
 }

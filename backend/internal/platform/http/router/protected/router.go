@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/middleware"
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/http/routecfg"
@@ -592,9 +593,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
-				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
+				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.CancelNeedsManagerPin), cfg.SalesHandler.Cancel)
 				// Hapus (soft-delete) order dari laporan/daftar — owner-only default.
-				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.SalesHandler.SoftDelete)
+				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.SalesHandler.SoftDelete)
 				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) — dapur/kasir.
 				salesOrders.POST("/:id/fulfillment", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.SetFulfillment)
 			}
@@ -602,6 +603,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			pos := adminArea.Group("/pos")
 			{
 				pos.GET("/action-feed", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ActionFeed)
+			}
+
+			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).
+			managerPin := adminArea.Group("/admin/manager-pin")
+			{
+				managerPin.GET("", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetManagerPin)
+				managerPin.PUT("", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetDrawerPin)
+				managerPin.POST("/verify", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.VerifyDrawerPin)
+				managerPin.POST("/forgot", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.ForgotDrawerPin)
+				managerPin.PUT("/actions", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetManagerPinActions)
 			}
 
 			// Cash drawer & sesi kas (opt-in; setelan MATI by default).
@@ -756,7 +767,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
 				bookings.GET("/:id", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.GetDetail)
 				bookings.GET("/:id/payment-attempts", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.BillingHandler.ListBookingPaymentAttempts)
-				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.ReservationHandler.Delete)
+				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.Delete)
 				bookings.PUT("/:id/status", middleware.RequireBookingStatusPermission(), cfg.ReservationHandler.UpdateStatus)
 				bookings.PUT("/:id/reschedule", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.Reschedule)
 				bookings.PUT("/:id/note", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateNote)

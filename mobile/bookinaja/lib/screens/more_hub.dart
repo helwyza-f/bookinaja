@@ -31,6 +31,7 @@ import 'loyalty_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
+import 'manager_pin_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
@@ -246,6 +247,14 @@ class MoreHubScreen extends StatelessWidget {
           'Cash drawer',
           'Laci kas & sesi shift (opsional)',
           () => go(const CashDrawerSettingsScreen()),
+        ),
+      if (auth.can(Perm.posCashSettle))
+        _tile(
+          context,
+          Icons.verified_user_outlined,
+          'PIN Manajer',
+          'Kunci hapus & batal transaksi dengan PIN',
+          () => go(const ManagerPinScreen()),
         ),
       if (auth.can(Perm.staffManage))
         _tile(

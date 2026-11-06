@@ -32,6 +32,7 @@ import {
   Utensils,
   Wallet,
   type LucideIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -123,6 +124,7 @@ function buildTiles(
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
     { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
+    { section: "settings", href: "/admin/settings/manager-pin", label: "PIN Manajer", hint: "Kunci hapus & batal transaksi dengan PIN", icon: ShieldCheck },
     // Mode Aplikasi, Akun owner & Log aktivitas diciutkan ke "Pengaturan
     // lanjutan" (mirror advanced_settings_screen mobile).
     { section: "settings", href: "/admin/settings/lanjutan", label: "Pengaturan lanjutan", hint: "Mode aplikasi, akun owner, log aktivitas", icon: SlidersHorizontal },

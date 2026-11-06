@@ -1,4 +1,5 @@
 import axios from "axios";
+import { resolveManagerPinRetry } from "@/lib/manager-pin";
 import { getCookie } from "cookies-next";
 import {
   getCentralAdminAuthUrl,
@@ -101,7 +102,12 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  async (err) => {
+    // Aksi berpelindung PIN Manajer → keypad, lalu ulang dgn header PIN.
+    if (typeof window !== "undefined") {
+      const retry = await resolveManagerPinRetry(err);
+      if (retry) return api.request(retry);
+    }
     if (isCrossTenantSessionError(err) && typeof window !== "undefined") {
       const hasAdminToken = Boolean(getCookie("auth_token") || getCookie("account_token"));
       const hasCustomerToken = Boolean(getCookie("customer_auth"));

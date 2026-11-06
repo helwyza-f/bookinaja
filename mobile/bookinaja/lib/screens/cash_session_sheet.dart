@@ -86,7 +86,7 @@ class _CashBody extends StatelessWidget {
                   foregroundColor: BK.accent, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),
               onPressed: () async {
                 // PIN aktif → verifikasi dulu sebelum buka laci manual.
-                if (ctrl.pinEnabled) {
+                if (ctrl.drawerPinRequired) {
                   final ok = await promptCashPin(context,
                       subtitle: 'Masukkan PIN untuk membuka laci kas.');
                   if (ok != true || !context.mounted) return;
