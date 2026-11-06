@@ -379,7 +379,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
         subtitle: const Text('Atur PIN & aksi yang dilindungi di PIN Manajer.', style: BKText.smallN),
         trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
         onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagerPinScreen()));
+          await Navigator.of(context).push(adaptiveRoute(const ManagerPinScreen()));
           if (mounted) setState(() {});
         },
       ),
