@@ -9,7 +9,14 @@ import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 
 export const MANAGER_PIN_HEADER = "X-Manager-Pin";
 
-export type ManagerPinAction = "drawer_open" | "order_delete" | "order_cancel";
+export type ManagerPinAction =
+  | "drawer_open"
+  | "order_delete"
+  | "order_cancel"
+  | "cash_out"
+  | "payment_verify"
+  | "shift_adjust"
+  | "bpay_payout";
 
 export const MANAGER_PIN_ACTIONS: {
   key: ManagerPinAction;
@@ -24,12 +31,24 @@ export const MANAGER_PIN_ACTIONS: {
     desc: "Batal pesanan yang sudah ada pembayaran atau open bill yang sudah berjalan > 30 menit.",
   },
   { key: "drawer_open", title: "Buka laci manual", desc: "Tombol buka laci tanpa transaksi.", needsDrawer: true },
+  { key: "cash_out", title: "Kas keluar dari laci", desc: "Catat uang keluar dari laci saat shift berjalan." },
+  {
+    key: "payment_verify",
+    title: "Verifikasi pembayaran manual",
+    desc: "Tandai lunas transfer/QRIS manual. Pastikan uang benar-benar masuk.",
+  },
+  { key: "shift_adjust", title: "Koreksi hitung kas shift", desc: "Ubah hitungan kas fisik shift yang sudah ditutup." },
+  { key: "bpay_payout", title: "Refund & tarik saldo", desc: "Refund pembayaran & tarik saldo Bookinaja Pay." },
 ];
 
 export const ACTION_LABEL: Record<string, string> = {
   order_delete: "Hapus transaksi",
   order_cancel: "Batalkan pesanan",
   drawer_open: "Buka laci",
+  cash_out: "Kas keluar",
+  payment_verify: "Verifikasi pembayaran",
+  shift_adjust: "Koreksi hitung kas",
+  bpay_payout: "Refund / tarik saldo",
 };
 
 /** Prompter mengembalikan PIN yang SUDAH terverifikasi, atau null bila batal. */

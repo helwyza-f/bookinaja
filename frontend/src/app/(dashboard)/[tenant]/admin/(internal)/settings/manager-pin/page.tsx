@@ -9,7 +9,20 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
-import { ShieldCheck, ShieldOff, Trash2, XCircle, Archive, Lock, LockOpen, ChevronRight } from "lucide-react";
+import {
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+  XCircle,
+  Archive,
+  Lock,
+  LockOpen,
+  ChevronRight,
+  ArrowUpFromLine,
+  BadgeCheck,
+  Calculator,
+  Undo2,
+} from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -36,6 +49,10 @@ const ICONS: Record<ManagerPinAction, typeof Trash2> = {
   order_delete: Trash2,
   order_cancel: XCircle,
   drawer_open: Archive,
+  cash_out: ArrowUpFromLine,
+  payment_verify: BadgeCheck,
+  shift_adjust: Calculator,
+  bpay_payout: Undo2,
 };
 
 type PinDialog = { mode: "verify" } | { mode: "create" } | null;

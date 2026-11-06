@@ -38,6 +38,14 @@ const _actions = [
       'Batal pesanan yang sudah ada pembayaran atau open bill yang sudah berjalan > 30 menit.'),
   _ActionDef('drawer_open', Icons.point_of_sale_outlined, 'Buka laci manual',
       'Tombol buka laci tanpa transaksi.', needsDrawer: true),
+  _ActionDef('cash_out', Icons.outbox_outlined, 'Kas keluar dari laci',
+      'Catat uang keluar dari laci saat shift berjalan.'),
+  _ActionDef('payment_verify', Icons.verified_outlined, 'Verifikasi pembayaran manual',
+      'Tandai lunas transfer/QRIS manual. Pastikan uang benar-benar masuk.'),
+  _ActionDef('shift_adjust', Icons.calculate_outlined, 'Koreksi hitung kas shift',
+      'Ubah hitungan kas fisik shift yang sudah ditutup.'),
+  _ActionDef('bpay_payout', Icons.undo_rounded, 'Refund & tarik saldo',
+      'Refund pembayaran & tarik saldo Bookinaja Pay.'),
 ];
 
 class _ManagerPinScreenState extends State<ManagerPinScreen> {

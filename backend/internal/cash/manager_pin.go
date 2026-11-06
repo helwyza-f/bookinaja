@@ -1,8 +1,11 @@
 package cash
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,15 +21,22 @@ import (
 //
 // Aksi yang bisa dilindungi (disimpan koma di tenants.manager_pin_actions):
 const (
-	ManagerActionDrawerOpen  = "drawer_open"  // buka laci manual (dicek di klien + server verify)
-	ManagerActionOrderDelete = "order_delete" // hapus transaksi POS / booking
-	ManagerActionOrderCancel = "order_cancel" // batalkan pesanan (lihat CancelNeedsPin di sales)
+	ManagerActionDrawerOpen  = "drawer_open"    // buka laci manual (dicek di klien + server verify)
+	ManagerActionOrderDelete = "order_delete"   // hapus transaksi POS / booking
+	ManagerActionOrderCancel = "order_cancel"   // batalkan pesanan (lihat CancelNeedsPin di sales)
+	ManagerActionCashOut     = "cash_out"       // catat kas keluar dari laci (sesi kas)
+	ManagerActionPayVerify   = "payment_verify" // tandai lunas transfer/QRIS manual
+	ManagerActionShiftAdjust = "shift_adjust"   // koreksi hitung kas shift yang sudah ditutup
+	ManagerActionBpayPayout  = "bpay_payout"    // refund & tarik saldo Bookinaja Pay
 )
 
 // ManagerPinHeader = header tempat klien mengirim PIN untuk aksi berpelindung.
 const ManagerPinHeader = "X-Manager-Pin"
 
-var managerActions = []string{ManagerActionDrawerOpen, ManagerActionOrderDelete, ManagerActionOrderCancel}
+var managerActions = []string{
+	ManagerActionDrawerOpen, ManagerActionOrderDelete, ManagerActionOrderCancel,
+	ManagerActionCashOut, ManagerActionPayVerify, ManagerActionShiftAdjust, ManagerActionBpayPayout,
+}
 
 var ErrUnknownAction = errors.New("aksi PIN Manajer tidak dikenal")
 
@@ -187,4 +197,19 @@ func (h *Handler) RequireManagerPin(action string, needed func(c *gin.Context) b
 		h.service.repo.LogAudit(ctx, tenantID, actor, "manager_pin_used", "manager_pin", resID, meta)
 		c.Next()
 	}
+}
+
+// MovementNeedsManagerPin: PIN hanya untuk kas KELUAR (kas masuk tak berisiko).
+// Body dibaca lalu dikembalikan agar handler tetap bisa bind JSON.
+func MovementNeedsManagerPin(c *gin.Context) bool {
+	raw, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		return true
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
+	var req struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.Unmarshal(raw, &req)
+	return strings.TrimSpace(req.Kind) == "cash_out"
 }

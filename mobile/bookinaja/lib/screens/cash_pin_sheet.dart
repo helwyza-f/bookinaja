@@ -57,6 +57,10 @@ Future<bool?> promptCashPin(
 String managerPinActionPrompt(String action) => switch (action) {
       'order_delete' => 'Hapus transaksi butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
       'order_cancel' => 'Batalkan pesanan butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'cash_out' => 'Kas keluar butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'payment_verify' => 'Verifikasi pembayaran butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'shift_adjust' => 'Koreksi hitung kas butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'bpay_payout' => 'Refund / tarik saldo butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
       _ => 'Aksi ini butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
     };
 

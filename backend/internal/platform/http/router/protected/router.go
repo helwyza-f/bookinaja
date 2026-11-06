@@ -325,9 +325,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
 						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
 						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)
-						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.RequestWithdrawal)
+						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.RequestWithdrawal)
 						delegAdmin.POST("/bookinaja-pay/withdrawals/:id/cancel", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.CancelWithdrawal)
-						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Refund)
+						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.Refund)
 					}
 					// Setelan pembayaran
 					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
@@ -578,7 +578,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
-				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.VerifyManualPayment)
+				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.SalesHandler.VerifyManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
 				// Apply promo di kasir = paritas dgn promo Create (butuh langganan aktif).
 				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
@@ -628,12 +628,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
 				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
 				// Koreksi hitung fisik shift yang sudah ditutup (owner salah ketik saat closing).
-				cashGroup.POST("/session/:id/adjust-count", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.AdjustCount)
+				cashGroup.POST("/session/:id/adjust-count", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionShiftAdjust, nil), cfg.CashHandler.AdjustCount)
 				cashGroup.GET("/session/:id/report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.SessionReport)
 				cashGroup.GET("/sessions", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.ListSessions)
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
 				cashGroup.GET("/daily-report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.DailyReport)
-				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
+				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionCashOut, cash.MovementNeedsManagerPin), cfg.CashHandler.RecordMovement)
 			}
 
 			// Membership / kartu stempel (Loyalty Fase 2). Di-gate fitur plan Pro+
@@ -778,7 +778,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/:id/upload-proof", middleware.RequirePermission(tenant.PermissionPosCashSettle), func(c *gin.Context) {
 					upload.HandleSingleUpload(c, "payments/proofs")
 				})
-				bookings.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.VerifyManualBookingPayment)
+				bookings.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.BillingHandler.VerifyManualBookingPayment)
 				bookings.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.RejectManualBookingPayment)
 				bookings.POST("/:id/receipt/send", middleware.RequirePermission(tenant.PermissionReceiptsSend), cfg.ReservationHandler.SendReceiptWhatsApp)
 				bookings.POST("/manual", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionBookingsCreate), cfg.ReservationHandler.Create)
