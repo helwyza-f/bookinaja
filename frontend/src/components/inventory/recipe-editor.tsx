@@ -13,6 +13,7 @@ import { formatIDR } from "@/lib/pricing";
 import {
   deleteRecipe,
   getRecipe,
+  setTracking,
   listIngredients,
   toBaseUnit,
   unitsInFamily,
@@ -159,7 +160,19 @@ export function RecipeEditorPanel({
       setSaving(true);
       try {
         await deleteRecipe(itemId);
-        toast.success("Resep dihapus");
+        // Menu tak lagi memotong bahan — tawarkan lacak sbg barang jadi (stok mulai 0).
+        toast.success("Resep dihapus", {
+          description: `Dijual sebagai barang jadi? Lacak stok ${itemName}.`,
+          duration: 10000,
+          action: {
+            label: "Lacak stok",
+            onClick: () => {
+              setTracking(itemId, { track_stock: true })
+                .then(() => toast.success(`${itemName} kini dilacak sebagai barang jadi`))
+                .catch(() => toast.error("Gagal melacak stok"));
+            },
+          },
+        });
         onSaved();
       } catch {
         toast.error("Gagal menghapus resep");

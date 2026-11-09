@@ -599,6 +599,7 @@ export default function InventoryPage() {
         <TrackingDialog
           item={trackTarget}
           onClose={() => setTrackTarget(null)}
+          onConvert={() => router.push(recipeHref(trackTarget.id, trackTarget.name))}
           onSaved={(updated) => {
             setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             setTrackTarget(null);
@@ -1315,10 +1316,12 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
 function TrackingDialog({
   item,
   onClose,
+  onConvert,
   onSaved,
 }: {
   item: InventoryItem;
   onClose: () => void;
+  onConvert: () => void;
   onSaved: (item: InventoryItem) => void;
 }) {
   const [unit, setUnit] = useState(item.unit || "pcs");
@@ -1327,6 +1330,7 @@ function TrackingDialog({
   );
   const [saving, setSaving] = useState<"save" | "stop" | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
+  const [confirmConvert, setConfirmConvert] = useState(false);
   const customUnit = !TRACK_UNITS.includes(unit);
 
   async function save(track: boolean) {
@@ -1361,7 +1365,23 @@ function TrackingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {confirmStop ? (
+        {confirmConvert ? (
+          <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+            <p className="font-semibold">Ubah {item.name} jadi menu resep?</p>
+            <p className="text-muted-foreground">
+              Sisa stok <span className="font-semibold text-foreground">{stockQtyLabel(item)}</span> akan dinolkan saat
+              resep disimpan (tercatat di kartu stok). Setelah itu tiap terjual memotong stok bahan baku.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmConvert(false)}>
+                Batal
+              </Button>
+              <Button size="sm" onClick={onConvert}>
+                Lanjut isi resep
+              </Button>
+            </div>
+          </div>
+        ) : confirmStop ? (
           <div className="space-y-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm">
             <p className="font-semibold">Berhenti melacak {item.name}?</p>
             <p className="text-muted-foreground">
@@ -1425,7 +1445,23 @@ function TrackingDialog({
           </div>
         )}
 
-        {!confirmStop && (
+        {!confirmStop && !confirmConvert && (
+          <button
+            type="button"
+            onClick={() => (item.stock_qty !== 0 ? setConfirmConvert(true) : onConvert())}
+            disabled={saving !== null}
+            className="flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition hover:bg-accent"
+          >
+            <Blend className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="flex-1">
+              <span className="block font-semibold">Ubah jadi menu resep</span>
+              <span className="block text-xs text-muted-foreground">Untuk menu racikan — stok dihitung dari bahan baku.</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </button>
+        )}
+
+        {!confirmStop && !confirmConvert && (
           <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
             <Button
               variant="ghost"

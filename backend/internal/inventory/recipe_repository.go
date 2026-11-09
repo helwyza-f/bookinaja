@@ -265,6 +265,21 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 	// Matikan track_stock item komposit agar tak muncul di layar Stok & tak
 	// terpotong ganda. Nonaktifkan resep → biarkan owner set ulang manual.
 	if isActive {
+		// Barang jadi yang diubah jadi menu resep: nolkan sisa stok lewat mutasi
+		// agar tercatat di kartu stok & angka lama tak muncul lagi bila kelak
+		// dilacak ulang sebagai barang jadi.
+		var leftover float64
+		if err := tx.GetContext(ctx, &leftover,
+			`SELECT CASE WHEN track_stock THEN stock_qty ELSE 0 END FROM fnb_items WHERE id = $1 AND tenant_id = $2`,
+			itemID, tenantID); err != nil {
+			return nil, err
+		}
+		if leftover != 0 {
+			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep — sisa stok dinolkan"}
+			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, false); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE fnb_items SET track_stock = false WHERE id = $1 AND tenant_id = $2`,
 			itemID, tenantID); err != nil {

@@ -944,6 +944,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.restaurant_menu_rounded, color: BK.ink2),
+            title: const Text('Ubah jadi menu resep', style: BKText.bodyN),
+            subtitle: const Text('Untuk menu racikan — stok dihitung dari bahan baku.', style: BKText.smallN),
+            onTap: () => Navigator.pop(ctx, 'recipe'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history_rounded, color: BK.ink2),
             title: const Text('Lihat kartu stok', style: BKText.bodyN),
             onTap: () => Navigator.pop(ctx, 'history'),
@@ -961,6 +968,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
     if (!mounted || act == null) return;
     if (act == 'history') return _showMovements(it);
+    if (act == 'recipe') return _convertToRecipe(it);
     if (act == 'settings') {
       final saved = await showAdaptiveSheet<bool>(
         context: context,
@@ -1001,6 +1009,35 @@ class _InventoryScreenState extends State<InventoryScreen> {
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     }
+  }
+
+  // --- Barang jadi → menu resep ---
+  Future<void> _convertToRecipe(InventoryItem it) async {
+    if (it.stockQty != 0) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: BK.card,
+          title: Text('Ubah ${it.name} jadi menu resep?', style: BKText.title),
+          content: Text(
+              'Sisa stok ${it.qtyLabel} akan dinolkan saat resep disimpan (tercatat di kartu stok). '
+              'Setelah itu tiap terjual memotong stok bahan baku.',
+              style: BKText.bodyN.copyWith(height: 1.4)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(d, false),
+                style: TextButton.styleFrom(foregroundColor: BK.ink3),
+                child: const Text('Batal')),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Lanjut isi resep')),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+    }
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: it.id, itemName: it.name)),
+    );
+    if (changed == true && mounted) _load();
   }
 
   // --- Edit konfigurasi bahan ---
