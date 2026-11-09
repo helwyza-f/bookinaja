@@ -190,7 +190,8 @@ class MoreHubScreen extends StatelessWidget {
           'Pendapatan & transaksi',
           () => go(const ReportsScreen()),
         ),
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+      // Analitik lanjutan = data booking (jam sibuk, retensi) → tak ada di pos_only.
+      if (auth.bookingEnabled && auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
         _tile(
           context,
           Icons.insights_outlined,
@@ -214,7 +215,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.credit_card_outlined,
           'Pembayaran & kebijakan',
-          'Metode, gateway, QRIS, DP & pembatalan',
+          auth.bookingEnabled ? 'Metode, gateway, QRIS, DP & pembatalan' : 'Metode, gateway & QRIS',
           () => go(const PaymentSettingsHubScreen()),
         ),
     ];
@@ -250,7 +251,8 @@ class MoreHubScreen extends StatelessWidget {
           'Laci kas & sesi shift (opsional)',
           () => go(const CashDrawerSettingsScreen()),
         ),
-      if (auth.isOwner)
+      // WA pengirim & Google Calendar isinya notifikasi/sinkron booking.
+      if (auth.isOwner && auth.bookingEnabled)
         _tile(
           context,
           Icons.chat_outlined,
@@ -258,7 +260,7 @@ class MoreHubScreen extends StatelessWidget {
           'Kirim notifikasi booking dari nomor bisnismu',
           () => go(const WaSenderScreen()),
         ),
-      if (auth.isOwner)
+      if (auth.isOwner && auth.bookingEnabled)
         _tile(
           context,
           Icons.event_available_outlined,

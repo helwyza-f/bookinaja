@@ -96,6 +96,7 @@ function buildTiles(
   selfOrderLabel: string,
   selfOrder: boolean,
   inventoryOn: boolean,
+  bookingOn: boolean,
 ): TileDef[] {
   return [
     // ── KELOLA ──
@@ -117,17 +118,17 @@ function buildTiles(
 
     // ── KEUANGAN ──
     { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },
-    { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam & hari sibuk, retensi pelanggan", icon: LineChart },
+    { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam & hari sibuk, retensi pelanggan", icon: LineChart, mode: "booking" },
     { section: "finance", href: "/admin/expenses", label: "Biaya operasional", hint: "Catat pengeluaran", icon: Banknote },
-    { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: "Metode, gateway, QRIS, DP & pembatalan", icon: Wallet },
+    { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: bookingOn ? "Metode, gateway, QRIS, DP & pembatalan" : "Metode, gateway & QRIS", icon: Wallet },
 
     // ── PENGATURAN ── (mobile: profil bisnis, nota, cash drawer, staff, lanjutan)
     { section: "settings", href: "/admin/brand", label: "Profil bisnis", hint: "Identitas, jam, branding, tema, landing", icon: Store },
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
     { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
-    { section: "settings", href: "/admin/settings/whatsapp-sender", label: "Nomor WhatsApp", hint: "Kirim notifikasi booking dari nomor bisnismu", icon: MessageCircle },
-    { section: "settings", href: "/admin/settings/google-calendar", label: "Google Calendar", hint: "Sinkron booking ke kalender", icon: CalendarCheck2 },
+    { section: "settings", href: "/admin/settings/whatsapp-sender", label: "Nomor WhatsApp", hint: "Kirim notifikasi booking dari nomor bisnismu", icon: MessageCircle, mode: "booking" },
+    { section: "settings", href: "/admin/settings/google-calendar", label: "Google Calendar", hint: "Sinkron booking ke kalender", icon: CalendarCheck2, mode: "booking" },
     { section: "settings", href: "/admin/settings/manager-pin", label: "PIN Manajer", hint: "Kunci hapus & batal transaksi dengan PIN", icon: ShieldCheck },
     // Mode Aplikasi, Akun owner & Log aktivitas diciutkan ke "Pengaturan
     // lanjutan" (mirror advanced_settings_screen mobile).
@@ -171,7 +172,7 @@ export default function AdminMoreHubPage() {
   // "$spotCap / $boardLabel", mis. "Titik / Pesan Mandiri" / "Meja / Pesan di Meja").
   const selfOrderLabel = `${selfOrderSpotCap(tenantCategory)} / ${selfOrderBoardLabel(tenantCategory)}`;
 
-  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel, Boolean(offersSelfOrder), inventoryOn)
+  const resolved: ResolvedTile[] = buildTiles(catalogTitle, selfOrderLabel, Boolean(offersSelfOrder), inventoryOn, isBooking)
     .filter((tile) => {
       if (tile.mode === "booking" && !isBooking) return false;
       if (tile.mode === "pos" && !isPos) return false;

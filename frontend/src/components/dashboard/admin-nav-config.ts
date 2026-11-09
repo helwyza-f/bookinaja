@@ -112,7 +112,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
   { label: "Scan Loyalti", icon: QrCode, href: "/admin/loyalty/scan", group: "manage", secondary: true, hint: "Tambah stempel / tebus hadiah pelanggan" },
-  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", secondary: true, hint: "Jam & hari sibuk, retensi pelanggan" },
+  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", modes: ["booking_only", "booking_pos"], secondary: true, hint: "Jam & hari sibuk, retensi pelanggan" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
 
@@ -313,6 +313,7 @@ export const settingsNavItems: AdminNavItem[] = [
     icon: MessageCircle,
     hint: "Kirim notifikasi booking dari nomor bisnismu",
     group: "system",
+    modes: ["booking_only", "booking_pos"],
   },
   {
     label: "Google Calendar",
@@ -320,6 +321,7 @@ export const settingsNavItems: AdminNavItem[] = [
     icon: CalendarCheck2,
     hint: "Sinkron booking ke kalender",
     group: "system",
+    modes: ["booking_only", "booking_pos"],
   },
   {
     label: "PIN Manajer",
