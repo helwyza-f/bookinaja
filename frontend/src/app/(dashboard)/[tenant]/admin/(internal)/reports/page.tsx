@@ -77,7 +77,8 @@ export default function ReportsIndexPage() {
         outstanding: Number(rs.outstanding || 0),
         entries: Number(rs.entries || 0),
       });
-      setExpense({ total: Number(es.total || 0) });
+      // Pembelian stok (restock) sudah dihitung lewat HPP → bukan biaya operasional.
+      setExpense({ total: Number(es.total || 0) - Number(es.stock_total || 0) });
     } catch {
       // Diamkan: hero/KPI opsional; daftar laporan tetap bisa dibuka.
     } finally {

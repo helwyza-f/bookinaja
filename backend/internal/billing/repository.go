@@ -1892,9 +1892,14 @@ func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.
 		return TenantReportRowsRes{}, err
 	}
 	summary := map[string]any{}
-	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(jumlah), 0) AS total, COUNT(*) AS entries FROM report`+whereSQL, args...).MapScan(summary); err != nil {
+	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(jumlah), 0) AS total, COUNT(*) AS entries,
+			COALESCE(SUM(jumlah) FILTER (WHERE ref IN (
+				SELECT id::text FROM expenses WHERE tenant_id = $1 AND source = 'inventory_restock')), 0) AS stock_total
+		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
 		return TenantReportRowsRes{}, err
 	}
+	// stock_total = bagian total dari pembelian stok (sudah via HPP; jangan
+	// dikurangkan lagi saat menghitung laba).
 	res.Summary = normalizeReportRow(summary)
 	return res, nil
 }

@@ -590,7 +590,8 @@ class ReportBundle {
   final int diterima; // sudah dibayar
   final int piutang; // sisa tagihan
   final int transaksi; // jumlah transaksi
-  final int biaya; // total biaya operasional
+  final int biaya; // total biaya (termasuk pembelian stok)
+  final int biayaStok; // bagian biaya dari pembelian stok (restock) — sudah via HPP
   final int bookingRevenue; // by_channel (Fase 2)
   final int posRevenue; // by_channel (Fase 2)
   final int customersCount; // pelanggan unik (Fase 2)
@@ -612,6 +613,7 @@ class ReportBundle {
     this.piutang = 0,
     this.transaksi = 0,
     this.biaya = 0,
+    this.biayaStok = 0,
     this.bookingRevenue = 0,
     this.posRevenue = 0,
     this.customersCount = 0,
@@ -633,8 +635,12 @@ class ReportBundle {
   /// Ada selisih kotor→omzet yang perlu dijelaskan di laporan.
   bool get hasReconciliation => grossTotal > 0 && (discountTotal > 0 || ruleAdjust != 0);
 
-  /// Laba kotor = pendapatan diterima − biaya operasional.
-  int get laba => diterima - biaya;
+  /// Biaya operasional = biaya − pembelian stok.
+  int get biayaOperasional => biaya - biayaStok;
+
+  /// Laba kotor = pendapatan diterima − biaya operasional (pembelian stok tak
+  /// dikurangkan — biayanya masuk HPP saat barang terjual).
+  int get laba => diterima - biayaOperasional;
 
   /// Nilai rata-rata transaksi (AOV). Pakai nilai server bila ada; else hitung
   /// lokal. Null bila tak ada transaksi (guard bagi-nol).
@@ -649,6 +655,7 @@ class ReportBundle {
         piutang: summaryInt(revSummary, 'outstanding'),
         transaksi: summaryInt(revSummary, 'entries'),
         biaya: summaryInt(expSummary, 'total'),
+        biayaStok: summaryInt(expSummary, 'stock_total'),
         bookingRevenue: summaryInt(revSummary, 'booking_total'),
         posRevenue: summaryInt(revSummary, 'pos_total'),
         customersCount: summaryInt(revSummary, 'customers_count'),

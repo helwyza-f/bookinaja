@@ -1,5 +1,7 @@
 import '../api/api_client.dart';
 import '../models/inventory.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 
 /// Akses endpoint modul Inventory (/admin/inventory/*). Gated backend via
 /// inventory.read/adjust/opname. Endpoint balikan 409 bila modul mati.
@@ -53,6 +55,10 @@ class InventoryRepository {
       'purchase_factor': purchaseFactor,
       'purchase': ?purchase,
     });
+    // Restock dicatat sbg pembelian → laporan Biaya/Laba-Rugi ikut segar.
+    if (purchase != null) {
+      RealtimeBus.instance.publish(const RealtimeEvent(type: 'expense.created'));
+    }
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
 
