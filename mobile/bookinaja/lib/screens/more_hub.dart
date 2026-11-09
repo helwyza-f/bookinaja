@@ -33,6 +33,7 @@ import 'advanced_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
 import 'manager_pin_screen.dart';
 import 'google_calendar_screen.dart';
+import 'wa_sender_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
@@ -248,6 +249,14 @@ class MoreHubScreen extends StatelessWidget {
           'Cash drawer',
           'Laci kas & sesi shift (opsional)',
           () => go(const CashDrawerSettingsScreen()),
+        ),
+      if (auth.isOwner)
+        _tile(
+          context,
+          Icons.chat_outlined,
+          'Nomor WhatsApp',
+          'Kirim notifikasi booking dari nomor bisnismu',
+          () => go(const WaSenderScreen()),
         ),
       if (auth.isOwner)
         _tile(

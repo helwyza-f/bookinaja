@@ -45,6 +45,7 @@ import (
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
+	"github.com/helwiza/backend/internal/wasender"
 	"github.com/joho/godotenv"
 )
 
@@ -276,6 +277,8 @@ func main() {
 	gcalSvc := gcalendar.NewService(db)
 	reservationSvc.SetCalendarKicker(gcalSvc)
 	gcalSvc.StartWorker(2 * time.Minute)
+	// Nomor WA pengirim per tenant — memasang resolver token di paket fonnte.
+	waSenderSvc := wasender.NewService(db)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).
 	scheduler.SetNotifiers(notificationSvc, notificationSvc)
@@ -334,6 +337,7 @@ func main() {
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
 		GCalHandler:           gcalendar.NewHandler(gcalSvc),
+		WASenderHandler:       wasender.NewHandler(waSenderSvc),
 		InventoryHandler:      inventoryHdl,
 		SalesHandler:          salesHdl,
 		BillingHandler:        billingHdl,

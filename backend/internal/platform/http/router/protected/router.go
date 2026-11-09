@@ -615,6 +615,17 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				gcal.POST("/sync", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.GCalHandler.SyncNow)
 			}
 
+			// Nomor WhatsApp pengirim per tenant (notif booking dari nomor bisnis).
+			if cfg.WASenderHandler != nil {
+				ws := adminArea.Group("/admin/wa-sender")
+				ws.GET("", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Status)
+				ws.POST("/connect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Connect)
+				ws.GET("/qr", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.QR)
+				ws.PUT("/enabled", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetEnabled)
+				ws.POST("/test", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Test)
+				ws.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Disconnect)
+			}
+
 			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).
 			managerPin := adminArea.Group("/admin/manager-pin")
 			{

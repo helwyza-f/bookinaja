@@ -703,7 +703,7 @@ func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNo
 	detailURL := env.PlatformURL("/user/verify?code=" + info.AccessToken.String())
 	pay := wamsg.Payment{GrandTotal: info.GrandTotal, Deposit: info.DepositAmount, Paid: info.PaidAmount}
 	msg := wamsg.PaymentReceived(info.CustomerName, wamsg.PaymentNote(mode), info.BookingID.String(), info.ResourceName, pay, detailURL)
-	_, _ = fonnte.SendMessage(info.CustomerPhone, msg)
+	_, _ = fonnte.SendForTenant(info.TenantID.String(), info.CustomerPhone, msg)
 	return nil
 }
 

@@ -30,6 +30,7 @@ import (
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
+	"github.com/helwiza/backend/internal/wasender"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -46,6 +47,7 @@ type Config struct {
 	ExpenseHandler        *expense.Handler
 	CashHandler           *cash.Handler
 	GCalHandler           *gcalendar.Handler
+	WASenderHandler       *wasender.Handler
 	InventoryHandler      *inventory.Handler
 	SalesHandler          *sales.Handler
 	BillingHandler        *billing.Handler
