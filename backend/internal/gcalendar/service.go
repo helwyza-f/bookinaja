@@ -95,6 +95,7 @@ type oauthState struct {
 	UserID   string    `json:"u"`
 	ReturnTo string    `json:"r"`
 	Redirect string    `json:"d"`
+	Force    bool      `json:"f,omitempty"`
 	Exp      int64     `json:"e"`
 }
 
@@ -149,21 +150,62 @@ func SafeReturnTo(u string) string {
 	return ""
 }
 
-// AuthURL membuat URL persetujuan Google untuk tenant.
-func (s *Service) AuthURL(tenantID uuid.UUID, userID, returnTo, redirectURL string) (string, error) {
+// AuthURL membuat URL persetujuan Google untuk tenant. Agar tak redundant:
+//   - login_hint = akun Google yang terakhir terhubung, atau email login owner
+//     (Google langsung memilih akun itu bila sedang login; "Gunakan akun lain"
+//     tetap tersedia — akun kalender boleh beda dgn akun login Bookinaja);
+//   - layar izin TIDAK dipaksa: Google cuma bertanya bila izin belum pernah
+//     diberikan. Koneksi pertama pakai prompt=select_account supaya owner sadar
+//     memilih akun mana. [force] (=prompt=consent) dipakai sbg fallback bila
+//     Google tak mengirim refresh token.
+func (s *Service) AuthURL(ctx context.Context, tenantID uuid.UUID, userID, accountID, returnTo, redirectURL string, force bool) (string, error) {
 	if !Configured() {
 		return "", ErrNotConfigured
 	}
 	st := signState(oauthState{
 		TenantID: tenantID, UserID: userID, ReturnTo: SafeReturnTo(returnTo),
-		Redirect: redirectURL, Exp: time.Now().Add(15 * time.Minute).Unix(),
+		Redirect: redirectURL, Force: force, Exp: time.Now().Add(15 * time.Minute).Unix(),
 	})
-	return oauthConfig(redirectURL).AuthCodeURL(st,
+	prevEmail := ""
+	_ = s.db.QueryRowxContext(ctx, `SELECT google_email FROM tenant_google_calendar WHERE tenant_id=$1`, tenantID).Scan(&prevEmail)
+	hint := strings.TrimSpace(prevEmail)
+	if hint == "" {
+		hint = s.ownerEmail(ctx, userID, accountID)
+	}
+	opts := []oauth2.AuthCodeOption{
 		oauth2.AccessTypeOffline,
-		oauth2.SetAuthURLParam("prompt", "consent"), // selalu dapat refresh token
 		oauth2.SetAuthURLParam("include_granted_scopes", "true"),
-	), nil
+	}
+	if hint != "" {
+		opts = append(opts, oauth2.SetAuthURLParam("login_hint", hint))
+	}
+	switch {
+	case force:
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "consent"))
+	case prevEmail == "":
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "select_account"))
+	}
+	return oauthConfig(redirectURL).AuthCodeURL(st, opts...), nil
 }
+
+func (s *Service) ownerEmail(ctx context.Context, userID, accountID string) string {
+	var email string
+	if id, err := uuid.Parse(strings.TrimSpace(accountID)); err == nil {
+		_ = s.db.QueryRowxContext(ctx, `SELECT COALESCE(email,'') FROM accounts WHERE id=$1`, id).Scan(&email)
+	}
+	if email == "" {
+		if id, err := uuid.Parse(strings.TrimSpace(userID)); err == nil {
+			_ = s.db.QueryRowxContext(ctx, `SELECT COALESCE(email,'') FROM users WHERE id=$1`, id).Scan(&email)
+		}
+	}
+	return strings.TrimSpace(email)
+}
+
+// ErrNeedConsent: Google tak mengirim refresh token & tak ada token lama yang
+// bisa dipakai → handler mengulang otomatis dgn prompt=consent.
+type ErrNeedConsent struct{ URL string }
+
+func (e *ErrNeedConsent) Error() string { return "perlu persetujuan ulang Google" }
 
 // HandleCallback menukar code → token, membuat kalender, menyimpan koneksi.
 // Mengembalikan returnTo (bisa kosong).
@@ -180,11 +222,32 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 	if err != nil {
 		return st.ReturnTo, fmt.Errorf("gagal menukar kode Google: %w", err)
 	}
-	if tok.RefreshToken == "" {
-		return st.ReturnTo, errors.New("Google tak mengirim refresh token — coba hubungkan ulang")
-	}
 	client := cfg.Client(ctx, tok)
 	email := fetchEmail(ctx, client)
+
+	// Tanpa prompt=consent, Google tak mengirim refresh token untuk akun yang
+	// sudah pernah memberi izin. Pakai token lama bila akunnya sama & koneksi
+	// masih sehat (token error/dicabut jangan dipakai ulang); selain itu
+	// ulang sekali dgn prompt=consent.
+	refreshToken := tok.RefreshToken
+	if refreshToken == "" {
+		var oldEnc []byte
+		var oldEmail string
+		_ = s.db.QueryRowxContext(ctx, `SELECT refresh_token_enc, google_email FROM tenant_google_calendar WHERE tenant_id=$1 AND status='active'`, st.TenantID).Scan(&oldEnc, &oldEmail)
+		if len(oldEnc) > 0 && email != "" && strings.EqualFold(oldEmail, email) {
+			refreshToken, _ = paymentgateway.DecryptSecret(oldEnc)
+		}
+	}
+	if refreshToken == "" {
+		if st.Force {
+			return st.ReturnTo, errors.New("Google tak mengirim refresh token — coba hubungkan ulang")
+		}
+		u, err := s.AuthURL(ctx, st.TenantID, st.UserID, "", st.ReturnTo, st.Redirect, true)
+		if err != nil {
+			return st.ReturnTo, err
+		}
+		return st.ReturnTo, &ErrNeedConsent{URL: u}
+	}
 
 	svc, err := calendar.NewService(ctx, option.WithHTTPClient(client))
 	if err != nil {
@@ -219,7 +282,7 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 		_, _ = s.db.ExecContext(ctx, `DELETE FROM booking_gcal_events WHERE tenant_id=$1`, st.TenantID)
 	}
 
-	enc, err := paymentgateway.EncryptSecret(tok.RefreshToken)
+	enc, err := paymentgateway.EncryptSecret(refreshToken)
 	if err != nil {
 		return st.ReturnTo, err
 	}

@@ -1,6 +1,7 @@
 package gcalendar
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -72,7 +73,7 @@ func (h *Handler) Connect(c *gin.Context) {
 		ReturnTo string `json:"return_to"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	u, err := h.svc.AuthURL(tid, c.GetString("userID"), req.ReturnTo, redirectURL(c))
+	u, err := h.svc.AuthURL(c.Request.Context(), tid, c.GetString("userID"), c.GetString("accountID"), req.ReturnTo, redirectURL(c), false)
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
 		return
@@ -115,6 +116,11 @@ func (h *Handler) Callback(c *gin.Context) {
 		return
 	}
 	ret, err := h.svc.HandleCallback(c.Request.Context(), c.Query("state"), c.Query("code"))
+	var need *ErrNeedConsent
+	if errors.As(err, &need) {
+		c.Redirect(http.StatusFound, need.URL) // ulang sekali dgn layar izin
+		return
+	}
 	if err != nil {
 		h.finish(c, ret, "error", err.Error())
 		return
