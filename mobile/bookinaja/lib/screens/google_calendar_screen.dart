@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -54,9 +55,13 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
     try {
       final url = await _repo.googleCalendarConnectUrl();
       if (url.isEmpty) throw Exception('URL koneksi kosong');
-      // Tab browser di dalam app (Custom Tabs / Safari View) — Google melarang
-      // WebView, tapi tab ini browser sungguhan. Kembali via bookinaja://gcal.
-      await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
+      // Android: Custom Tabs (pakai browser default + sesinya). iOS: Safari View
+      // selalu pakai cookie Safari, bukan browser default — akun Google user
+      // yg login di Chrome tak terbawa. Jadi iOS dibuka di browser default.
+      // Kembali ke app via bookinaja://gcal (callback juga punya tombol cadangan).
+      final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+      await launchUrl(Uri.parse(url),
+          mode: isIOS ? LaunchMode.externalApplication : LaunchMode.inAppBrowserView);
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal memulai koneksi', subtitle: '$e');
     } finally {
