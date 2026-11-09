@@ -538,6 +538,7 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 			END AS status
 		FROM fnb_items
 		WHERE tenant_id = $1
+		  AND COALESCE(kind, '') <> 'archived'
 		  AND id NOT IN (SELECT item_id FROM recipes WHERE tenant_id = $1 AND is_active)`
 	if includeSellable {
 		q += ` AND (is_sellable = false OR track_stock = true)`

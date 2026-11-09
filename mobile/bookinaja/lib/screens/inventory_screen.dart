@@ -1299,6 +1299,43 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Hapus ${widget.item.name}?', style: BKText.title),
+        content: Text(
+            'Bahan hilang dari daftar stok. Riwayat mutasi & HPP penjualan lama tetap tersimpan. '
+            'Bahan yang masih dipakai di resep harus dihapus dari resep dulu.',
+            style: BKText.bodyN.copyWith(height: 1.4)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3),
+              child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              style: TextButton.styleFrom(foregroundColor: BK.crit),
+              child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await widget.repo.deleteIngredient(widget.item.id);
+      if (mounted) {
+        BkToast.success(context, 'Bahan dihapus');
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Tidak bisa dihapus', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.of(context).viewInsets.bottom;
@@ -1404,6 +1441,16 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
                             strokeWidth: 2, color: Colors.white),
                       )
                     : const Text('Simpan perubahan'),
+              ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: BK.crit),
+                onPressed: _saving ? null : _delete,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Hapus bahan'),
               ),
             ),
           ],

@@ -85,6 +85,10 @@ func (s *Service) UpdateIngredient(ctx context.Context, tenantID, itemID uuid.UU
 	return s.repo.UpdateIngredient(ctx, tenantID, itemID, req)
 }
 
+func (s *Service) DeleteIngredient(ctx context.Context, tenantID, itemID uuid.UUID) (bool, []string, error) {
+	return s.repo.DeleteIngredient(ctx, tenantID, itemID)
+}
+
 func (s *Service) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([]RecipeMenu, error) {
 	return s.repo.ListRecipeMenus(ctx, tenantID)
 }

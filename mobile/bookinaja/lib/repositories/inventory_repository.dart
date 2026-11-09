@@ -223,4 +223,11 @@ class InventoryRepository {
     final res = await _api.put('/admin/inventory/ingredients/$itemId', body: body);
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
+
+  /// Hapus bahan. true = diarsipkan (punya riwayat mutasi), false = terhapus.
+  /// Gagal (409) bila masih dipakai resep — pesan menyebut menunya.
+  Future<bool> deleteIngredient(String itemId) async {
+    final res = await _api.delete('/admin/inventory/ingredients/$itemId');
+    return res is Map && res['archived'] == true;
+  }
 }

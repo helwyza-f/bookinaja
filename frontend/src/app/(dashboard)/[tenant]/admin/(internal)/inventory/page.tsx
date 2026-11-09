@@ -59,6 +59,7 @@ import {
   stockQtyLabel,
   unitsInFamily,
   updateIngredient,
+  deleteIngredient,
   updateInventorySettings,
   fmtNum,
   purchaseUnits,
@@ -561,6 +562,10 @@ export default function InventoryPage() {
             setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             setEditIngredientTarget(null);
           }}
+          onDeleted={(id) => {
+            setItems((prev) => prev.filter((p) => p.id !== id));
+            setEditIngredientTarget(null);
+          }}
         />
       )}
       {trackTarget && (
@@ -917,10 +922,12 @@ function EditIngredientDialog({
   item,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   item: InventoryItem;
   onClose: () => void;
   onSaved: (item: InventoryItem) => void;
+  onDeleted: (id: string) => void;
 }) {
   const [name, setName] = useState(item.name);
   const [unit, setUnit] = useState(item.unit || "g");
@@ -936,6 +943,26 @@ function EditIngredientDialog({
   // Ganti keluarga satuan (mis. pcs → gram) hanya bila bahan belum punya mutasi
   // stok / belum dipakai resep — backend yang menolak; di sini cuma peringatan.
   const familyChanged = !unitsInFamily(item.unit).includes(unit.trim().toLowerCase());
+
+  async function remove() {
+    if (
+      !window.confirm(
+        `Hapus ${item.name}? Bahan hilang dari daftar stok; riwayat mutasi & HPP penjualan lama tetap tersimpan.`,
+      )
+    )
+      return;
+    setSaving(true);
+    try {
+      await deleteIngredient(item.id);
+      toast.success("Bahan dihapus");
+      onDeleted(item.id);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
+      toast.error(msg || "Gagal menghapus bahan");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function submit() {
     const trimmed = name.trim();
@@ -1030,13 +1057,18 @@ function EditIngredientDialog({
             />
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            Batal
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" className="text-rose-600" onClick={() => void remove()} disabled={saving}>
+            Hapus bahan
           </Button>
-          <Button onClick={() => void submit()} disabled={saving}>
-            {saving ? "Menyimpan..." : "Simpan perubahan"}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose} disabled={saving}>
+              Batal
+            </Button>
+            <Button onClick={() => void submit()} disabled={saving}>
+              {saving ? "Menyimpan..." : "Simpan perubahan"}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -381,6 +381,13 @@ export async function createIngredient(body: {
 // tidak diubah. clear_threshold=true menghapus ambang pengingat. Backend
 // menolak ganti satuan lintas-keluarga bila bahan sudah punya mutasi/dipakai
 // di resep. Mirror repo.updateIngredient mobile.
+/** Hapus bahan baku. archived=true bila punya riwayat mutasi (diarsipkan agar
+ *  HPP lampau utuh). 409 INGREDIENT_IN_USE bila masih dipakai resep. */
+export async function deleteIngredient(itemId: string): Promise<{ archived: boolean }> {
+  const { data } = await api.delete(`/admin/inventory/ingredients/${itemId}`);
+  return { archived: data?.archived === true };
+}
+
 export async function updateIngredient(
   itemId: string,
   body: {

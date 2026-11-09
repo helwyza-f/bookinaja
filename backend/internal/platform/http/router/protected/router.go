@@ -723,6 +723,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.GET("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListIngredients)
 						op.POST("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.CreateIngredient)
 						op.PUT("/ingredients/:id", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.UpdateIngredient)
+						op.DELETE("/ingredients/:id", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.DeleteIngredient)
 					}
 				}
 			}
