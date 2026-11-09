@@ -30,6 +30,9 @@ import {
   LifeBuoy,
   Settings,
   type LucideIcon,
+  MessageCircle,
+  CalendarCheck2,
+  ShieldCheck,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
 import { catalogLabels } from "@/lib/category-taxonomy";
@@ -302,6 +305,27 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/log-aktivitas",
     icon: History,
     hint: "Siapa mengubah apa & kapan",
+    group: "system",
+  },
+  {
+    label: "Nomor WhatsApp",
+    href: "/admin/settings/whatsapp-sender",
+    icon: MessageCircle,
+    hint: "Kirim notifikasi booking dari nomor bisnismu",
+    group: "system",
+  },
+  {
+    label: "Google Calendar",
+    href: "/admin/settings/google-calendar",
+    icon: CalendarCheck2,
+    hint: "Sinkron booking ke kalender",
+    group: "system",
+  },
+  {
+    label: "PIN Manajer",
+    href: "/admin/settings/manager-pin",
+    icon: ShieldCheck,
+    hint: "Kunci aksi krusial dengan PIN",
     group: "system",
   },
   {
