@@ -157,7 +157,13 @@ func QR(token string) (qr string, connected bool, err error) {
 		return "", false, err
 	}
 	if m["status"] != true {
-		if strings.Contains(strings.ToLower(str(m, "reason")), "already connect") {
+		reason := strings.ToLower(str(m, "reason"))
+		if strings.Contains(reason, "free device") {
+			// Akun Fonnte hanya boleh 1 device gratis tersambung → device ini
+			// perlu paket berbayar dulu.
+			return "", false, fmt.Errorf("nomor ini perlu diaktifkan paketnya oleh tim Bookinaja sebelum bisa disambungkan. Hubungi tim Bookinaja")
+		}
+		if strings.Contains(reason, "device already connect") {
 			return "", true, nil
 		}
 		return "", false, failReason(m)
