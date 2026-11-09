@@ -926,3 +926,17 @@ func (h *Handler) UpdateAppVersion(c *gin.Context) {
 	cfg, _ := h.repo.GetAppVersionConfig(c.Request.Context())
 	c.JSON(http.StatusOK, gin.H{"message": "versi aplikasi diperbarui", "data": cfg})
 }
+
+// POST /platform/tenants/:tenant_id/unarchive — pulihkan workspace yg diarsipkan.
+func (h *Handler) UnarchiveTenant(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant id tidak valid"})
+		return
+	}
+	if err := h.repo.UnarchiveTenant(c.Request.Context(), tenantID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "workspace dipulihkan"})
+}

@@ -526,8 +526,28 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
             (SELECT COUNT(*) FROM customers c WHERE c.tenant_id = t.id) AS customers_count,
             (SELECT COUNT(*) FROM bookings b WHERE b.tenant_id = t.id) AS bookings_count,
             COALESCE((SELECT SUM(COALESCE(bo.amount,0)) FROM billing_orders bo WHERE bo.tenant_id = t.id AND bo.status IN ('settlement','capture','paid')), 0) AS revenue,
-            COALESCE((SELECT COUNT(*) FROM billing_orders bo WHERE bo.tenant_id = t.id), 0) AS transactions_count
+            COALESCE((SELECT COUNT(*) FROM billing_orders bo WHERE bo.tenant_id = t.id), 0) AS transactions_count,
+            -- Sinyal "workspace tak aktif" (dinilai di UI admin): publish, arsip,
+            -- aktivitas terakhir (booking/transaksi kasir), & jumlah workspace
+            -- milik owner yg sama (deteksi workspace dobel).
+            COALESCE(t.is_published, false) AS is_published,
+            ws.archived_at,
+            GREATEST(
+                (SELECT MAX(b.created_at) FROM bookings b WHERE b.tenant_id = t.id),
+                (SELECT MAX(so.created_at) FROM sales_orders so WHERE so.tenant_id = t.id)
+            ) AS last_activity_at,
+            COALESCE((
+                SELECT COUNT(*) FROM workspace_memberships om
+                JOIN workspaces ow ON ow.id = om.workspace_id
+                WHERE om.account_id = ws.owner_account_id AND om.role = 'owner' AND om.status = 'active'
+            ), 0) AS owner_workspace_count
         FROM tenants t
+        LEFT JOIN LATERAL (
+            SELECT w.archived_at,
+                (SELECT wm.account_id FROM workspace_memberships wm
+                 WHERE wm.workspace_id = w.id AND wm.role = 'owner' ORDER BY wm.created_at LIMIT 1) AS owner_account_id
+            FROM workspaces w WHERE w.tenant_id = t.id LIMIT 1
+        ) ws ON true
         LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'owner'
         LEFT JOIN (
             SELECT
@@ -2268,4 +2288,18 @@ func (r *Repository) UpdateAppVersionConfig(ctx context.Context, cfg AppVersionC
 		mustJSON(payload),
 	)
 	return err
+}
+
+// UnarchiveTenant memulihkan workspace yg diarsipkan owner (tetap unpublished;
+// owner mempublikasikan ulang sendiri).
+func (r *Repository) UnarchiveTenant(ctx context.Context, tenantID uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE workspaces SET archived_at = NULL, updated_at = NOW() WHERE tenant_id = $1 AND archived_at IS NOT NULL`, tenantID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("workspace tidak diarsipkan")
+	}
+	return nil
 }

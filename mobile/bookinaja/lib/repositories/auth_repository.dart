@@ -286,6 +286,12 @@ class AuthRepository {
     return '${ws['slug'] ?? ''}';
   }
 
+  /// POST /app/workspaces/:id/archive — owner mengarsipkan workspace tak
+  /// terpakai. [confirmName] = nama workspace yang diketik ulang.
+  Future<void> archiveWorkspace(String workspaceId, String confirmName) async {
+    await _api.post('/app/workspaces/$workspaceId/archive', body: {'confirm_name': confirmName.trim()});
+  }
+
   /// Set override kapabilitas self-order tenant. [enabled]=null → ikut default
   /// kategori; true/false → override manual. PUT /admin/tenant/self-order.
   Future<void> setSelfOrderEnabled(bool? enabled) async {

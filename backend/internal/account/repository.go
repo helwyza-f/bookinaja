@@ -307,6 +307,7 @@ func (r *Repository) ListWorkspacesByAccountID(ctx context.Context, accountID uu
 		JOIN tenants t ON t.id = w.tenant_id
 		WHERE wm.account_id = $1
 		  AND wm.status = 'active'
+		  AND w.archived_at IS NULL
 		ORDER BY wm.created_at ASC
 	`, accountID)
 	if err != nil {
@@ -458,10 +459,12 @@ func (r *Repository) AccountCanAccessWorkspace(ctx context.Context, accountID, w
 	err := r.db.GetContext(ctx, &exists, `
 		SELECT EXISTS (
 			SELECT 1
-			FROM workspace_memberships
-			WHERE account_id = $1
-			  AND workspace_id = $2
-			  AND status = 'active'
+			FROM workspace_memberships wm
+			JOIN workspaces w ON w.id = wm.workspace_id
+			WHERE wm.account_id = $1
+			  AND wm.workspace_id = $2
+			  AND wm.status = 'active'
+			  AND w.archived_at IS NULL
 		)
 	`, accountID, workspaceID)
 	return exists, err
@@ -1058,6 +1061,7 @@ func (r *Repository) GetWorkspaceAdminContext(ctx context.Context, accountID uui
 		WHERE wm.account_id = $1
 		  AND w.tenant_id = $2
 		  AND wm.status = 'active'
+		  AND w.archived_at IS NULL
 		LIMIT 1
 	`, accountID, tenantID)
 	if err != nil {
@@ -1167,4 +1171,68 @@ func generateWorkspaceReferralCode(slug string) string {
 		base = base[:8]
 	}
 	return fmt.Sprintf("%s%s", base, strings.ToUpper(uuid.NewString()[:4]))
+}
+
+// ErrArchiveNotOwner / ErrArchivePaid: alasan arsip ditolak (dipetakan ke 403/409).
+var (
+	ErrArchiveNotOwner = errors.New("hanya owner yang bisa mengarsipkan workspace")
+	ErrArchivePaid     = errors.New("workspace masih punya langganan berbayar aktif — hubungi admin Bookinaja untuk mengarsipkan")
+	ErrArchiveName     = errors.New("nama konfirmasi tidak cocok")
+)
+
+// ArchiveWorkspace mengarsipkan workspace milik account (owner saja). Data tetap
+// utuh; tenant di-unpublish & keluar dari Discover agar halaman publik offline.
+// Langganan berbayar aktif (termasuk lifetime) ditolak — tak boleh hilang diam-diam.
+func (r *Repository) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var row struct {
+		TenantID uuid.UUID `db:"tenant_id"`
+		Role     string    `db:"role"`
+		Name     string    `db:"name"`
+		Slug     string    `db:"slug"`
+		SubStat  string    `db:"subscription_status"`
+	}
+	err = tx.GetContext(ctx, &row, `
+		SELECT w.tenant_id, wm.role, COALESCE(NULLIF(BTRIM(t.name), ''), w.name) AS name, w.slug,
+			COALESCE(t.subscription_status, '') AS subscription_status
+		FROM workspace_memberships wm
+		JOIN workspaces w ON w.id = wm.workspace_id
+		JOIN tenants t ON t.id = w.tenant_id
+		WHERE wm.account_id = $1 AND w.id = $2 AND wm.status = 'active' AND w.archived_at IS NULL
+		FOR UPDATE OF w`, accountID, workspaceID)
+	if err == sql.ErrNoRows {
+		return errors.New("workspace tidak ditemukan")
+	}
+	if err != nil {
+		return err
+	}
+	if role := strings.TrimSpace(row.Role); role != "" && role != "owner" {
+		return ErrArchiveNotOwner
+	}
+	// Konfirmasi: ketik nama workspace (atau slug bila nama kosong).
+	want := strings.TrimSpace(row.Name)
+	if want == "" {
+		want = row.Slug
+	}
+	if !strings.EqualFold(strings.TrimSpace(confirmName), want) {
+		return ErrArchiveName
+	}
+	if row.SubStat == "active" {
+		return ErrArchivePaid
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE workspaces SET archived_at = NOW(), updated_at = NOW() WHERE id = $1`, workspaceID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE tenants SET is_published = false, discover_listed = false, updated_at = NOW() WHERE id = $1`,
+		row.TenantID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

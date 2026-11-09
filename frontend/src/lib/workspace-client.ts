@@ -124,3 +124,8 @@ export async function updateWorkspaceOnboardingStep(
   );
   return res.data;
 }
+
+/** Arsipkan workspace (owner). [confirmName] = nama workspace yg diketik ulang. */
+export async function archiveWorkspace(workspaceId: string, confirmName: string) {
+  await api.post(`/app/workspaces/${workspaceId}/archive`, { confirm_name: confirmName });
+}

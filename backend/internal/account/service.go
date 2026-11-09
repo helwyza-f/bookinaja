@@ -1007,3 +1007,8 @@ func nextOnboardingStep(current string) string {
 	}
 	return "workspace"
 }
+
+// ArchiveWorkspace — owner mengarsipkan workspace tak terpakai (lihat repo).
+func (s *Service) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
+	return s.repo.ArchiveWorkspace(ctx, accountID, workspaceID, confirmName)
+}

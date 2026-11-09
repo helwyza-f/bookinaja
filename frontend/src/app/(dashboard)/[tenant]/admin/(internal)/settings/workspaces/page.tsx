@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Archive, Check, Plus } from "lucide-react";
+import { ArchiveWorkspaceDialog } from "@/components/workspace/archive-workspace-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { WorkspaceSummary } from "@/components/dashboard/admin-session-context";
@@ -60,6 +61,7 @@ export default function WorkspacesSettingsPage() {
   }, []);
 
   const items = globalWorkspaces.length > 0 ? globalWorkspaces : sessionItems;
+  const [archiveTarget, setArchiveTarget] = useState<WorkspaceSummary | null>(null);
 
   const handleSwitch = (slug?: string) => {
     if (!slug || slug === currentWorkspace?.slug) return;
@@ -114,6 +116,28 @@ export default function WorkspacesSettingsPage() {
                 </div>
               </div>
               {active ? <Check className="h-4 w-4 shrink-0 text-slate-950 dark:text-white" /> : null}
+              {/* Workspace yg sedang dibuka tak bisa diarsip — pindah dulu. */}
+              {!active && workspace.id && (!workspace.role || workspace.role === "owner") ? (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title="Arsipkan workspace"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setArchiveTarget(workspace);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      setArchiveTarget(workspace);
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-rose-500/10 hover:text-rose-600"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  Arsipkan
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -124,6 +148,15 @@ export default function WorkspacesSettingsPage() {
           </Card>
         ) : null}
       </div>
+
+      <ArchiveWorkspaceDialog
+        target={archiveTarget?.id ? { id: archiveTarget.id, name: archiveTarget.name, slug: archiveTarget.slug } : null}
+        onClose={() => setArchiveTarget(null)}
+        onArchived={(id) => {
+          setArchiveTarget(null);
+          setGlobalWorkspaces((prev) => prev.filter((w) => w.id !== id));
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

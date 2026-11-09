@@ -30,8 +30,11 @@ export type PlatformTenant = {
   created_at?: string;
   updated_at?: string;
   owner_registered_at?: string;
+  is_published?: boolean;
+  archived_at?: string | null;
+  last_activity_at?: string | null;
+  owner_workspace_count?: number;
   first_activity_at?: string;
-  last_activity_at?: string;
   discovery_headline?: string;
   discovery_subheadline?: string;
   promo_label?: string;
@@ -434,6 +437,23 @@ export function updatePlatformDiscoveryFeedSetting(enableDiscoveryPosts: boolean
   return api.patch("/platform/discovery-feed/settings", {
     enable_discovery_posts: enableDiscoveryPosts,
   });
+}
+
+// Workspace dianggap "tidak aktif" bila belum publish & tak ada aktivitas
+// (booking/transaksi) dalam DORMANT_DAYS hari, atau namanya kosong.
+export const DORMANT_DAYS = 14;
+
+export function tenantFlags(t: PlatformTenant) {
+  const archived = Boolean(t.archived_at);
+  const last = t.last_activity_at || t.created_at;
+  const idleDays = last ? (Date.now() - new Date(last).getTime()) / 86_400_000 : Infinity;
+  const nameless = !String(t.name || "").trim();
+  const dormant = !archived && !t.is_published && (nameless || idleDays >= DORMANT_DAYS);
+  return { archived, dormant, nameless, duplicateOwner: (t.owner_workspace_count ?? 0) > 1 };
+}
+
+export function unarchivePlatformTenant(tenantId: string) {
+  return api.post(`/platform/tenants/${tenantId}/unarchive`);
 }
 
 export function setPlatformTenantPlan(

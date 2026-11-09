@@ -30,6 +30,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				appArea.GET("/workspaces/:workspaceId/onboarding", cfg.AccountHandler.GetOnboarding)
 				appArea.PUT("/workspaces/:workspaceId/onboarding/:step", cfg.AccountHandler.UpdateOnboardingStep)
 				appArea.POST("/workspaces/:workspaceId/upload", cfg.AccountHandler.UploadWorkspaceAsset)
+				appArea.POST("/workspaces/:workspaceId/archive", cfg.AccountHandler.ArchiveWorkspace)
 			}
 		}
 
@@ -90,6 +91,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PATCH("/tenants/:tenant_id/discovery", cfg.PlatformHandler.UpdateTenantDiscoveryEditorial)
 			platformProtected.GET("/tenants/:tenant_id", cfg.PlatformHandler.TenantDetail)
 			platformProtected.PATCH("/tenants/:tenant_id/subscription", cfg.PlatformHandler.SetTenantPlan)
+			platformProtected.POST("/tenants/:tenant_id/unarchive", cfg.PlatformHandler.UnarchiveTenant)
 			platformProtected.GET("/tenants/:tenant_id/customers", cfg.PlatformHandler.TenantCustomers)
 			platformProtected.GET("/tenants/:tenant_id/activity/daily", cfg.PlatformHandler.TenantDailyActivity)
 			platformProtected.GET("/tenants/:tenant_id/transactions", cfg.PlatformHandler.TenantTransactions)
