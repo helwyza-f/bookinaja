@@ -220,13 +220,16 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 			tagline, about_us, primary_color, referral_code, referred_by_tenant_id,
 			booking_form_config, created_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + INTERVAL '14 days', $8, $9, $10, $11, $12, $13, $14, $15, NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + make_interval(days => $16), $8, $9, $10, $11, $12, $13, $14, $15, NOW())
 	`, tenantID, workspace.Name, workspace.Slug, workspace.BusinessCategory, workspace.BusinessType,
 		workspace.Plan, workspace.SubscriptionStatus, workspace.Timezone, workspace.WhatsappNumber,
 		// Tagline & about_us SENGAJA kosong — biar tampil placeholder, bukan teks
 		// default yang harus dihapus dulu (selaras tenant.service CreateWorkspace).
 		"", "", "#2563eb", referralCode, workspace.ReferredByTenantID,
-		string(bookingFormConfig)); err != nil {
+		string(bookingFormConfig),
+		// Lama trial ikut setelan lifecycle (default 60, bisa diubah di panel admin)
+		// — dulu hardcode 14 hari sehingga tak sesuai janji "gratis 60 hari".
+		access.TrialDays()); err != nil {
 		return nil, nil, nil, err
 	}
 

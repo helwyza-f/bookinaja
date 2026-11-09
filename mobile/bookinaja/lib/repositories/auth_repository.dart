@@ -270,7 +270,7 @@ class AuthRepository {
 
   /// POST /app/workspaces (bearer account token) → buat workspace baru di bawah
   /// account yang login. Backend auto-generate slug dari nama, default kategori,
-  /// dan set trial Pro 14 hari. Mengembalikan slug workspace baru agar bisa
+  /// dan set trial Pro (lama sesuai setelan server, default 60 hari). Mengembalikan slug workspace baru agar bisa
   /// di-auto-pilih setelah daftar dimuat ulang.
   /// [appMode] = Mode Aplikasi awal (booking_pos | booking_only | pos_only).
   /// Ditulis ke booking_form_config tenant sejak dibuat, jadi setup & onboarding
