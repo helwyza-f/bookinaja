@@ -781,6 +781,10 @@ type Tenant struct {
 	// MenuPublic = tampilkan section menu/produk di halaman publik. Terpisah dari
 	// fnb_published (terima self-order) & is_published (tayang seluruh halaman).
 	MenuPublic bool `db:"menu_public" json:"menu_public"`
+	// DiscoverListed = tampil di Jelajah Bookinaja (migration 000160). false =
+	// unlisted: halaman tetap bisa dibuka lewat link, tapi tak masuk direktori.
+	// WAJIB dipetakan (SELECT * + sqlx mode aman).
+	DiscoverListed bool `db:"discover_listed" json:"discover_listed"`
 
 	// Alur bayar self-order (migration 000088): 'pay_first' (default) | 'pay_later'.
 	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.
@@ -828,6 +832,8 @@ type PublicTenantProfile struct {
 	FnbPublished     bool           `db:"fnb_published" json:"fnb_published"`
 	// MenuPublic = gate tampil section menu/produk di landing publik.
 	MenuPublic       bool           `db:"menu_public" json:"menu_public"`
+	// DiscoverListed false = unlisted → halaman publik diberi noindex.
+	DiscoverListed   bool           `db:"discover_listed" json:"discover_listed"`
 	BusinessCategory string         `db:"business_category" json:"business_category"`
 	BusinessType     string         `db:"business_type" json:"business_type"`
 	Slogan           string         `db:"slogan" json:"slogan"`

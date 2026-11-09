@@ -34,6 +34,9 @@ class BusinessProfileHubScreen extends StatefulWidget {
 class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
   bool _canPreview = false;
   bool _loading = true;
+  bool? _published; // null = belum termuat
+  bool _discoverListed = true;
+  bool _listingBusy = false;
 
   @override
   void initState() {
@@ -42,8 +45,9 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
   }
 
   Future<void> _load() async {
+    final repo = context.read<SettingsRepository>();
     try {
-      final o = await context.read<SettingsRepository>().getOnboardingProgress();
+      final o = await repo.getOnboardingProgress();
       // Pratinjau butuh Identitas & kontak + Branding benar-benar terisi —
       // pakai flag top-level summary (selalu ada, tak tergantung mode/steps).
       // Default false bila key tak ada (mis. gagal muat) → aman: jangan buka
@@ -51,10 +55,16 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
       final ok = o['has_business_identity'] == true &&
           o['has_business_contact'] == true &&
           o['has_visual_identity'] == true;
+      Map<String, dynamic> p = const {};
+      try {
+        p = await repo.getProfile();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _canPreview = ok;
         _loading = false;
+        _published = (p['is_published'] ?? o['is_published']) == true;
+        _discoverListed = p['discover_listed'] != false;
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -93,6 +103,46 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
     ));
   }
 
+  Future<void> _toggleListed(bool v) async {
+    setState(() {
+      _listingBusy = true;
+      _discoverListed = v;
+    });
+    try {
+      await context.read<SettingsRepository>().setDiscoverListed(v);
+      if (mounted) {
+        BkToast.success(context, v ? 'Tampil di Jelajah Bookinaja' : 'Disembunyikan dari Jelajah',
+            subtitle: v ? null : 'Link booking tetap aktif untuk dibagikan.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _discoverListed = !v);
+        BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _listingBusy = false);
+    }
+  }
+
+  Widget _listingCard() => BKCard(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          activeThumbColor: BK.accent,
+          value: _discoverListed,
+          onChanged: _listingBusy ? null : _toggleListed,
+          secondary: Icon(_discoverListed ? Icons.travel_explore_rounded : Icons.link_rounded,
+              size: 22, color: _discoverListed ? BK.accent : BK.ink3),
+          title: const Text('Tampil di Jelajah Bookinaja', style: BKText.bodyStrong),
+          subtitle: Text(
+            _discoverListed
+                ? 'Bisnismu bisa ditemukan pelanggan baru di Jelajah Bookinaja & Google.'
+                : 'Disembunyikan dari Jelajah & Google. Pelanggan tetap bisa booking lewat link yang kamu bagikan (IG, WA).',
+            style: BKText.smallN,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final hasPreview = _previewUrl() != null;
@@ -115,6 +165,10 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
           ),
           if (hasPreview) ...[
             _previewCard(),
+            const SizedBox(height: 16),
+          ],
+          if (_published == true) ...[
+            _listingCard(),
             const SizedBox(height: 16),
           ],
           _tile(

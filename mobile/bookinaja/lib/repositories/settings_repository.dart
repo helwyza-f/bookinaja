@@ -484,6 +484,11 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// POST /admin/tenant/discover-listed {listed} → tampil/sembunyikan bisnis dari
+  /// Jelajah Bookinaja (unlisted). Halaman & link booking tetap aktif.
+  Future<void> setDiscoverListed(bool listed) =>
+      _api.post('/admin/tenant/discover-listed', body: {'listed': listed});
+
   /// POST /admin/tenant/menu-public {public} → tampil/sembunyikan section
   /// menu/produk di halaman publik (terpisah dari fnb_published & is_published).
   Future<void> setMenuPublic(bool public) =>

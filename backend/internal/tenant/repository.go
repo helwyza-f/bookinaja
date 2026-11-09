@@ -355,6 +355,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(owner.email, '') AS owner_email,
 			COALESCE(t.fnb_published, false) AS fnb_published,
 			COALESCE(t.menu_public, true) AS menu_public,
+			COALESCE(t.discover_listed, true) AS discover_listed,
 			COALESCE(t.business_category, '') AS business_category,
 			COALESCE(t.business_type, '') AS business_type,
 			COALESCE(t.slogan, '') AS slogan,
@@ -819,6 +820,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 				)
 			)
 		)
+		AND COALESCE(tenants.discover_listed, true) = true
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
 	if err != nil {
 		if isDiscoverySchemaError(err) {
@@ -950,6 +952,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 				)
 			)
 		)
+		AND COALESCE(tenants.discover_listed, true) = true
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)
 	return items, err
 }
@@ -2284,6 +2287,31 @@ func (r *Repository) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, publ
 	return nil
 }
 
+// SetDiscoverListed mengatur tampil/tidaknya tenant di Jelajah Bookinaja
+// (direktori, discover feed, sitemap). Halaman via link tetap jalan. Bust cache
+// direktori + feed + profil agar langsung terasa.
+func (r *Repository) SetDiscoverListed(ctx context.Context, tenantID uuid.UUID, listed bool) error {
+	var slug string
+	if err := r.db.GetContext(ctx, &slug,
+		`UPDATE tenants SET discover_listed = $2, updated_at = NOW() WHERE id = $1 RETURNING slug`,
+		tenantID, listed,
+	); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		slugKey := strings.ToLower(strings.TrimSpace(slug))
+		r.rdb.Del(ctx,
+			r.getPublicTenantsCacheKey(),
+			r.getPublicDiscoverFeedCacheKey(),
+			r.getProfileByIDCacheKey(tenantID.String()),
+			r.getProfileCacheKey(slugKey),
+			r.getPublicProfileCacheKey(slugKey),
+			r.getLandingCacheKey(slugKey),
+		)
+	}
+	return nil
+}
+
 // IsFnbPublished melaporkan status tayang "Makan di tempat" tenant saat ini.
 func (r *Repository) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	var published bool
@@ -2332,6 +2360,7 @@ func (r *Repository) DineInDiscoverFeed(ctx context.Context, lat, lng *float64, 
 			t.latitude, t.longitude`
 	const whereClause = `
 		WHERE COALESCE(t.fnb_published, false) = true
+		  AND COALESCE(t.discover_listed, true) = true
 		  AND COALESCE(t.booking_form_config->>'app_mode', '') <> 'booking_only'`
 
 	if lat != nil && lng != nil {
@@ -2527,6 +2556,7 @@ func (r *Repository) ListActiveDiscoveryPosts(ctx context.Context) ([]TenantPost
 		FROM tenant_posts
 		WHERE status = 'published'
 		  AND visibility IN ('feed', 'highlight')
+		  AND tenant_id IN (SELECT id FROM tenants WHERE COALESCE(discover_listed, true) = true)
 		  AND (starts_at IS NULL OR starts_at <= NOW())
 		  AND (ends_at IS NULL OR ends_at >= NOW())
 		ORDER BY COALESCE(published_at, updated_at, created_at) DESC,

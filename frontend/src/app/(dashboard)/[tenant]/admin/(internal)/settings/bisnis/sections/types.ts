@@ -72,6 +72,8 @@ export type TenantProfile = {
     };
   };
   [key: string]: unknown;
+  /** Tampil di Jelajah Bookinaja (false = unlisted, hanya via link). */
+  discover_listed?: boolean;
 };
 
 export const defaultTenantProfile: TenantProfile = {

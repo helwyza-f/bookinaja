@@ -3296,6 +3296,11 @@ func (s *Service) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool,
 }
 
 // SetMenuPublic mengubah visibilitas section menu/produk di halaman publik.
+// SetDiscoverListed: tampil di Jelajah Bookinaja (unlisted bila false).
+func (s *Service) SetDiscoverListed(ctx context.Context, tenantID uuid.UUID, listed bool) error {
+	return s.repo.SetDiscoverListed(ctx, tenantID, listed)
+}
+
 func (s *Service) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, public bool) error {
 	return s.repo.SetMenuPublic(ctx, tenantID, public)
 }

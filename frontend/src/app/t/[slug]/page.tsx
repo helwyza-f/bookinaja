@@ -22,6 +22,8 @@ type SiteProfile = BuilderProfile & {
   id?: string;
   is_published?: boolean;
   fnb_published?: boolean;
+  /** false = unlisted: tetap bisa dibuka lewat link, tapi tak diindeks. */
+  discover_listed?: boolean;
 };
 
 async function publicGet(path: string, slug: string): Promise<unknown> {
@@ -85,7 +87,8 @@ export async function generateMetadata({
       description,
       images: image ? [image] : undefined,
     },
-    robots: { index: true, follow: true },
+    // Unlisted (tak tampil di Jelajah) → jangan diindeks mesin pencari juga.
+    robots: p.discover_listed === false ? { index: false, follow: false } : { index: true, follow: true },
   };
 }
 
