@@ -935,34 +935,36 @@ class _InventoryScreenState extends State<InventoryScreen> {
         title: it.name,
         subtitle: 'Stok ${it.qtyLabel}',
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.tune_rounded, color: BK.ink2),
-            title: const Text('Pengaturan lacak', style: BKText.bodyN),
-            subtitle: const Text('Satuan & batas pengingat stok menipis.', style: BKText.smallN),
-            onTap: () => Navigator.pop(ctx, 'settings'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.restaurant_menu_rounded, color: BK.ink2),
-            title: const Text('Ubah jadi menu resep', style: BKText.bodyN),
-            subtitle: const Text('Untuk menu racikan — stok dihitung dari bahan baku.', style: BKText.smallN),
-            onTap: () => Navigator.pop(ctx, 'recipe'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.history_rounded, color: BK.ink2),
-            title: const Text('Lihat kartu stok', style: BKText.bodyN),
-            onTap: () => Navigator.pop(ctx, 'history'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.remove_circle_outline_rounded, color: BK.crit),
-            title: Text('Berhenti lacak stok', style: BKText.bodyN.copyWith(color: BK.crit)),
-            subtitle: const Text('Produk tetap dijual seperti biasa, hanya stoknya tidak dihitung lagi.',
-                style: BKText.smallN),
-            onTap: () => Navigator.pop(ctx, 'untrack'),
-          ),
+          _MenuGroup(children: [
+            _MenuAction(
+              icon: Icons.tune_rounded,
+              title: 'Pengaturan lacak',
+              subtitle: 'Satuan & batas pengingat stok menipis',
+              onTap: () => Navigator.pop(ctx, 'settings'),
+            ),
+            _MenuAction(
+              icon: Icons.history_rounded,
+              title: 'Lihat kartu stok',
+              subtitle: 'Riwayat stok masuk & keluar',
+              onTap: () => Navigator.pop(ctx, 'history'),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          _MenuGroup(children: [
+            _MenuAction(
+              icon: Icons.restaurant_menu_rounded,
+              title: 'Ubah jadi menu resep',
+              subtitle: 'Stok dihitung dari bahan baku',
+              onTap: () => Navigator.pop(ctx, 'recipe'),
+            ),
+            _MenuAction(
+              icon: Icons.do_not_disturb_on_outlined,
+              title: 'Berhenti lacak stok',
+              subtitle: 'Tetap dijual, stok tak dihitung lagi',
+              danger: true,
+              onTap: () => Navigator.pop(ctx, 'untrack'),
+            ),
+          ]),
         ]),
       ),
     );
@@ -2330,6 +2332,76 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
                 : const Text('Simpan'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Kelompok baris aksi dalam kartu bergaris (menu produk Stok).
+class _MenuGroup extends StatelessWidget {
+  final List<Widget> children;
+  const _MenuGroup({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        border: Border.all(color: BK.line),
+        borderRadius: BorderRadius.circular(BK.r14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(height: 1, thickness: 1, indent: 64, color: BK.line),
+          children[i],
+        ],
+      ]),
+    );
+  }
+}
+
+class _MenuAction extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool danger;
+  final VoidCallback onTap;
+  const _MenuAction({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? BK.crit : BK.accent;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: danger ? BK.crit.withValues(alpha: 0.10) : BK.accentSoft,
+              borderRadius: BorderRadius.circular(BK.r10),
+            ),
+            child: Icon(icon, size: 20, color: fg),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: BKText.bodyLg.copyWith(color: danger ? BK.crit : BK.ink)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: BKText.captionN),
+            ]),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 20, color: danger ? BK.crit.withValues(alpha: 0.6) : BK.ink3),
+        ]),
       ),
     );
   }
