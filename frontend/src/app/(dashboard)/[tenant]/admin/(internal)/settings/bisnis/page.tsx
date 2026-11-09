@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BasicProfileSection } from "./sections/basic-profile-section";
@@ -154,24 +153,6 @@ export default function BusinessSettingsPage() {
     if (!profile.slug) return "";
     return `https://${profile.slug}.bookinaja.com`;
   }, [profile.slug]);
-
-  // Tampil di Jelajah Bookinaja (unlisted bila mati): halaman tetap bisa dibuka
-  // lewat link (IG/WA), tapi tak muncul di Jelajah & tak diindeks Google.
-  const discoverListed = profile.discover_listed !== false;
-  const [listingBusy, setListingBusy] = useState(false);
-  const toggleDiscoverListed = useCallback(async (value: boolean) => {
-    setListingBusy(true);
-    setProfile((p) => ({ ...p, discover_listed: value }));
-    try {
-      await api.post("/admin/tenant/discover-listed", { listed: value });
-      toast.success(value ? "Bisnis tampil di Jelajah Bookinaja" : "Bisnis disembunyikan dari Jelajah — link tetap aktif");
-    } catch {
-      setProfile((p) => ({ ...p, discover_listed: !value }));
-      toast.error("Gagal menyimpan");
-    } finally {
-      setListingBusy(false);
-    }
-  }, []);
 
   const isPublished = Boolean(summary?.is_published);
   const canPublish = Boolean(summary?.can_publish);
@@ -322,20 +303,6 @@ export default function BusinessSettingsPage() {
           {isPublished ? <EyeOff className="ml-1.5 h-4 w-4" /> : <Send className="ml-1.5 h-4 w-4" />}
         </Button>
       </div>
-
-      {isPublished && (
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 dark:text-white">Tampil di Jelajah Bookinaja</div>
-            <div className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              {discoverListed
-                ? "Bisnismu bisa ditemukan pelanggan baru di Jelajah Bookinaja & Google."
-                : "Disembunyikan dari Jelajah & Google. Pelanggan tetap bisa booking lewat link yang kamu bagikan (IG, WA)."}
-            </div>
-          </div>
-          <Switch checked={discoverListed} disabled={listingBusy} onCheckedChange={(v) => void toggleDiscoverListed(v)} />
-        </div>
-      )}
 
       {/* Kartu Pratinjau halaman — gradient saat siap, grey saat belum. */}
       {canPreview && publicUrl ? (

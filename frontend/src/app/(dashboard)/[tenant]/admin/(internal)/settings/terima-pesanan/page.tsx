@@ -135,6 +135,9 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
   const [timing, setTiming] = useState<Timing>("pay_first");
   const [menuPublic, setMenuPublic] = useState(true);
   const [menuBusy, setMenuBusy] = useState(false);
+  // Tampil di Jelajah Bookinaja (discover_listed); false = unlisted (hanya via link/QR).
+  const [listed, setListed] = useState(true);
+  const [listingBusy, setListingBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -175,6 +178,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
 
       if (pRes.status === "fulfilled") {
         setMenuPublic(pRes.value.data?.menu_public !== false);
+        setListed(pRes.value.data?.discover_listed !== false);
       }
     } catch (e) {
       toast.error("Gagal memuat status", { description: errText(e, "Coba lagi.") });
@@ -200,6 +204,21 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
       await load();
     } finally {
       setEtalaseBusy(false);
+    }
+  };
+
+  const toggleListed = async (value: boolean) => {
+    if (listingBusy) return;
+    setListingBusy(true);
+    setListed(value); // optimistik
+    try {
+      await api.post("/admin/tenant/discover-listed", { listed: value });
+      toast.success(value ? "Tampil di Jelajah Bookinaja" : "Disembunyikan dari Jelajah — link & QR tetap aktif");
+    } catch (e) {
+      setListed(!value);
+      toast.error("Gagal menyimpan", { description: errText(e, "Coba lagi.") });
+    } finally {
+      setListingBusy(false);
     }
   };
 
@@ -344,6 +363,28 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
             disabled={menuBusy}
             onCheckedChange={(v) => void toggleMenuPublic(v)}
           />
+        </div>
+      </Card>
+
+      {/* Tampil di Jelajah Bookinaja (discover_listed) */}
+      <Card
+        className={cn(
+          "rounded-2xl border p-5 dark:bg-[#0f0f17]",
+          listed ? "border-blue-300 dark:border-blue-500/40" : "border-slate-200 dark:border-white/10",
+        )}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Tampil di Jelajah Bookinaja</div>
+            <div className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {listingBusy
+                ? "Menyimpan…"
+                : listed
+                  ? "Bisnismu bisa ditemukan pelanggan baru di Jelajah Bookinaja & Google."
+                  : "Disembunyikan dari Jelajah & Google. Pelanggan tetap bisa buka lewat link/QR yang kamu bagikan (IG, WA)."}
+            </div>
+          </div>
+          <Switch checked={listed} disabled={listingBusy} onCheckedChange={(v) => void toggleListed(v)} />
         </div>
       </Card>
 

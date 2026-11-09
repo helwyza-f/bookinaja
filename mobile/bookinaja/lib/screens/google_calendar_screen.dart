@@ -207,6 +207,18 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
                 ),
               ],
             ]),
+            if ((!connected || hasError) && available) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.radius)),
+                child: Text(
+                  'Di layar Google nanti, centang izin "Make secondary Google Calendars…" lalu tekan Continue. '
+                  'Tanpa centang itu, kalender tidak bisa dibuat.',
+                  style: BKText.smallN.copyWith(color: BK.accentDeep, height: 1.4),
+                ),
+              ),
+            ],
             if (!available) ...[
               const SizedBox(height: 6),
               const Text('Integrasi belum tersedia di server ini.', style: BKText.smallN),

@@ -184,6 +184,12 @@ export default function GoogleCalendarSettingsPage() {
                 </>
               )}
             </div>
+            {(!st.connected || hasError) && st.available && (
+              <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs leading-relaxed text-blue-800 dark:bg-blue-500/10 dark:text-blue-200">
+                Di layar Google nanti, <b>centang izin &ldquo;Make secondary Google Calendars…&rdquo;</b> lalu tekan
+                Continue. Tanpa centang itu, kalender tidak bisa dibuat.
+              </p>
+            )}
             {!st.available && (
               <p className="mt-3 text-xs text-slate-500">Integrasi belum tersedia di server ini.</p>
             )}

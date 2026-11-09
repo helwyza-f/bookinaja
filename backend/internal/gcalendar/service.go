@@ -48,6 +48,8 @@ var (
 	ErrNotConfigured = errors.New("integrasi Google Calendar belum dikonfigurasi di server")
 	ErrNotConnected  = errors.New("Google Calendar belum terhubung")
 	ErrBadState      = errors.New("tautan koneksi tidak valid atau kedaluwarsa")
+	// ErrCalendarNotGranted: owner tak mencentang izin kalender di layar Google.
+	ErrCalendarNotGranted = errors.New("izin kalender belum dicentang. Di layar Google, centang \"Make secondary Google Calendars…\" lalu tekan Continue")
 )
 
 type Connection struct {
@@ -180,6 +182,11 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 	tok, err := cfg.Exchange(ctx, code)
 	if err != nil {
 		return st.ReturnTo, fmt.Errorf("gagal menukar kode Google: %w", err)
+	}
+	// Granular consent: owner bisa klik Continue tanpa mencentang izin kalender.
+	// Scope yang benar-benar diberikan ada di respons token ("scope").
+	if granted, _ := tok.Extra("scope").(string); granted != "" && !strings.Contains(granted, scopeCalendar) {
+		return st.ReturnTo, ErrCalendarNotGranted
 	}
 	if tok.RefreshToken == "" {
 		return st.ReturnTo, errors.New("Google tak mengirim refresh token — coba hubungkan ulang")

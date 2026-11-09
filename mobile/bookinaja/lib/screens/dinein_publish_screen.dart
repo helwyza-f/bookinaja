@@ -46,6 +46,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // Visibilitas section menu/produk di halaman publik (menu_public). Terpisah
   // dari etalase (is_published) & terima pesanan (fnb_published).
   bool _menuPublic = true;
+  // Tampil di Jelajah Bookinaja (discover_listed). false = unlisted: halaman &
+  // pesanan tetap jalan lewat link/QR, tapi tak muncul di Jelajah & Google.
+  bool _discoverListed = true;
+  bool _listingBusy = false;
   bool _menuBusy = false;
   // Katalog bisa ditayangkan? (semua setup wajib lengkap). Menyalakan "Terima
   // pesanan" ikut menayangkan katalog, jadi ini juga syarat untuk terima order.
@@ -89,14 +93,17 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         timing = await repo.getSelfOrderTiming();
       } catch (_) {}
       bool menuPublic = true;
+      bool listed = true;
       try {
         final p = await repo.getProfile();
         menuPublic = p['menu_public'] != false;
+        listed = p['discover_listed'] != false;
       } catch (_) {}
       if (!mounted) return;
       setState(() {
         _published = r['published'] == true;
         _menuPublic = menuPublic;
+        _discoverListed = listed;
         _ready = r['ready'] == true;
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
@@ -139,6 +146,28 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _etalaseBusy = false);
+    }
+  }
+
+  Future<void> _toggleListed(bool value) async {
+    if (_listingBusy) return;
+    setState(() {
+      _listingBusy = true;
+      _discoverListed = value; // optimistik
+    });
+    final repo = context.read<SettingsRepository>();
+    try {
+      await repo.setDiscoverListed(value);
+      if (!mounted) return;
+      BkToast.success(context, value ? 'Tampil di Jelajah Bookinaja' : 'Disembunyikan dari Jelajah',
+          subtitle: value ? null : 'Link & QR tetap aktif untuk dibagikan.');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _discoverListed = !value);
+        BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _listingBusy = false);
     }
   }
 
@@ -309,6 +338,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ],
                 const SizedBox(height: 14),
                 _menuPublicCard(),
+                const SizedBox(height: 14),
+                _listingCard(),
                 const SizedBox(height: 16),
                 _selfOrderCard(auth),
                 if (selfOrderOn) ...[
@@ -460,6 +491,34 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     : effectiveOn
                         ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat ${catalogLabels(_cat).noun} (belum bisa pesan online).'
                         : 'Tampilkan katalog ${catalogLabels(_cat).noun} di halaman publik (slug.bookinaja.com), tanpa order online.',
+            style: BKText.captionN.copyWith(height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _listingCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: _discoverListed ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: _discoverListed,
+        onChanged: _listingBusy ? null : (v) => _toggleListed(v),
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: const Text('Tampil di Jelajah Bookinaja', style: BKText.t145),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _listingBusy
+                ? 'Menyimpan…'
+                : _discoverListed
+                    ? 'Bisnismu bisa ditemukan pelanggan baru di Jelajah Bookinaja & Google.'
+                    : 'Disembunyikan dari Jelajah & Google. Pelanggan tetap bisa buka lewat link/QR yang kamu bagikan (IG, WA).',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
