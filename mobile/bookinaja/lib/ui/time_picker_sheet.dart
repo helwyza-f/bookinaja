@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'responsive.dart';
 
 import '../theme.dart';
 import 'adaptive_sheet.dart';
@@ -15,6 +16,7 @@ Future<TimeOfDay?> showBkTimePicker({
 }) {
   return showAdaptiveSheet<TimeOfDay>(
     context: context,
+    maxWidth: kCompactDialogWidth,
     isScrollControlled: true,
     backgroundColor: BK.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),

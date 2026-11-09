@@ -929,6 +929,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Future<void> _productMenu(InventoryItem it) async {
     final act = await showAdaptiveSheet<String>(
       context: context,
+      maxWidth: kCompactDialogWidth,
       backgroundColor: Colors.transparent,
       builder: (ctx) => BkSheetFrame(
         title: it.name,
