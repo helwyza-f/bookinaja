@@ -29,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/paymentgateway"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -417,31 +418,58 @@ type mapRow struct {
 	ContentHash string    `db:"content_hash"`
 }
 
+func statusLabel(st string) string {
+	switch st {
+	case "pending":
+		return "Menunggu konfirmasi"
+	case "confirmed":
+		return "Terkonfirmasi"
+	case "active", "ongoing":
+		return "Sedang berjalan"
+	case "completed":
+		return "Selesai"
+	case "":
+		return "-"
+	}
+	return st
+}
+
+func (b bookingRow) paid() bool { return b.GrandTotal > 0 && b.BalanceDue <= 0 }
+
+func (b bookingRow) payLabel() string {
+	switch {
+	case b.paid():
+		return "Lunas"
+	case b.PaymentStatus != "" && b.PaymentStatus != "unpaid" && b.PaymentStatus != "pending":
+		return "DP masuk — sisa " + wamsg.Rupiah(b.BalanceDue)
+	}
+	return "Belum bayar"
+}
+
 func (b bookingRow) event(tz, slug string) *calendar.Event {
+	// Ikon judul: ▶ berjalan, ✓ selesai, ⏳ HANYA bila menunggu & belum lunas
+	// (booking lunas yang masih pending tak diberi jam pasir agar tak membingungkan).
 	prefix := ""
 	switch {
 	case b.Status == "active" || b.Status == "ongoing":
 		prefix = "▶ "
 	case b.Status == "completed":
 		prefix = "✓ "
-	case b.Status == "pending":
+	case b.Status == "pending" && !b.paid():
 		prefix = "⏳ "
 	}
 	title := fmt.Sprintf("%s[%s] %s", prefix, strings.TrimSpace(b.ResourceName), strings.TrimSpace(b.CustomerName))
-	pay := "Belum bayar"
-	switch {
-	case b.BalanceDue <= 0 && b.GrandTotal > 0:
-		pay = "Lunas"
-	case b.PaymentStatus != "" && b.PaymentStatus != "unpaid" && b.PaymentStatus != "pending":
-		pay = fmt.Sprintf("DP masuk — sisa Rp%.0f", b.BalanceDue)
-	}
 	desc := []string{
 		"Pelanggan: " + strings.TrimSpace(b.CustomerName),
 	}
 	if p := strings.TrimSpace(b.CustomerPhone); p != "" {
 		desc = append(desc, "WhatsApp: "+p)
 	}
-	desc = append(desc, fmt.Sprintf("Total: Rp%.0f · %s", b.GrandTotal, pay), "Status: "+b.Status)
+	desc = append(desc,
+		"Total: "+wamsg.Rupiah(b.GrandTotal),
+		"Pembayaran: "+b.payLabel(),
+		"Status: "+statusLabel(b.Status),
+	)
 	if n := strings.TrimSpace(b.Note); n != "" {
 		desc = append(desc, "Catatan: "+n)
 	}
@@ -468,7 +496,7 @@ func tenantAdminURL(slug, path string) string {
 }
 
 func (b bookingRow) hash() string {
-	h := md5.Sum([]byte(fmt.Sprintf("%s|%s|%s|%s|%.0f|%.0f|%s|%s|%s|%s", b.Status, b.PaymentStatus,
+	h := md5.Sum([]byte(fmt.Sprintf("v2|%s|%s|%s|%s|%.0f|%.0f|%s|%s|%s|%s", b.Status, b.PaymentStatus,
 		b.StartTime.UTC().Format(time.RFC3339), b.EndTime.UTC().Format(time.RFC3339), b.GrandTotal, b.BalanceDue,
 		b.ResourceName, b.CustomerName, b.CustomerPhone, b.Note)))
 	return hex.EncodeToString(h[:])
