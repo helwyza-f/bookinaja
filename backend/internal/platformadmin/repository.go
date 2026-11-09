@@ -2303,3 +2303,82 @@ func (r *Repository) UnarchiveTenant(ctx context.Context, tenantID uuid.UUID) er
 	}
 	return nil
 }
+
+// SetTenantPeriodEnd mengubah tanggal berakhir langganan (perpanjang/koreksi
+// manual oleh admin platform). Paket & status tetap; tenant Free ditolak (tak
+// punya masa langganan). Status yg sudah lewat/inactive pada paket berbayar
+// dihidupkan lagi jadi active bila tanggal baru di masa depan.
+func (r *Repository) SetTenantPeriodEnd(ctx context.Context, tenantID uuid.UUID, end time.Time) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE tenants
+		SET subscription_current_period_end = $2,
+			subscription_current_period_start = COALESCE(subscription_current_period_start, NOW()),
+			subscription_status = CASE
+				WHEN subscription_status IN ('trial', 'suspended') THEN subscription_status
+				WHEN $2 > NOW() THEN 'active'
+				ELSE subscription_status
+			END
+		WHERE id = $1 AND plan <> 'free'`, tenantID, end)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("tenant tidak ditemukan atau masih paket Free — ubah paket dulu")
+	}
+	return nil
+}
+
+// LogPlatformSubscriptionChange mencatat perubahan langganan oleh admin platform
+// ke tenant_audit_logs (actor_user_id NULL; identitas admin di metadata).
+func (r *Repository) LogPlatformSubscriptionChange(ctx context.Context, tenantID uuid.UUID, action string, meta map[string]any) {
+	raw, _ := json.Marshal(meta)
+	_, _ = r.db.ExecContext(ctx, `
+		INSERT INTO tenant_audit_logs (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata, created_at)
+		VALUES ($1, $2, NULL, $3, 'subscription', NULL, $4, NOW())`,
+		uuid.New(), tenantID, action, raw)
+}
+
+// TenantSubscriptionHistory = order langganan (billing_orders) + perubahan
+// manual admin platform, masing-masing terbaru dulu.
+func (r *Repository) TenantSubscriptionHistory(ctx context.Context, tenantID uuid.UUID) (map[string]any, error) {
+	orders := []map[string]any{}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT order_id, plan, billing_interval, amount, status,
+			COALESCE(payment_method, 'gateway') AS payment_method,
+			COALESCE(midtrans_payment_type, '') AS payment_type,
+			created_at, updated_at, reviewed_at
+		FROM billing_orders WHERE tenant_id = $1
+		ORDER BY created_at DESC LIMIT 100`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		m := map[string]any{}
+		if err := rows.MapScan(m); err != nil {
+			return nil, err
+		}
+		orders = append(orders, normalizeRow(m))
+	}
+	changes := []map[string]any{}
+	crow, err := r.db.QueryxContext(ctx, `
+		SELECT action, metadata, created_at FROM tenant_audit_logs
+		WHERE tenant_id = $1 AND action LIKE 'platform_subscription_%'
+		ORDER BY created_at DESC LIMIT 100`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer crow.Close()
+	for crow.Next() {
+		var action string
+		var meta []byte
+		var at time.Time
+		if err := crow.Scan(&action, &meta, &at); err != nil {
+			return nil, err
+		}
+		var md map[string]any
+		_ = json.Unmarshal(meta, &md)
+		changes = append(changes, map[string]any{"action": action, "metadata": md, "created_at": at})
+	}
+	return map[string]any{"orders": orders, "admin_changes": changes}, nil
+}

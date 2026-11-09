@@ -456,6 +456,31 @@ export function unarchivePlatformTenant(tenantId: string) {
   return api.post(`/platform/tenants/${tenantId}/unarchive`);
 }
 
+export type TenantSubscriptionHistory = {
+  orders: {
+    order_id: string;
+    plan: string;
+    billing_interval: string;
+    amount: number;
+    status: string;
+    payment_method: string;
+    payment_type: string;
+    created_at: string;
+    reviewed_at?: string | null;
+  }[];
+  admin_changes: { action: string; metadata?: Record<string, unknown>; created_at: string }[];
+};
+
+export async function getPlatformTenantSubscriptions(tenantId: string) {
+  const res = await api.get<{ data: TenantSubscriptionHistory }>(`/platform/tenants/${tenantId}/subscriptions`);
+  return res.data.data;
+}
+
+/** periodEnd = "YYYY-MM-DD" (akhir hari WIB). */
+export function setPlatformTenantPeriodEnd(tenantId: string, periodEnd: string) {
+  return api.patch(`/platform/tenants/${tenantId}/subscription/period`, { period_end: periodEnd });
+}
+
 export function setPlatformTenantPlan(
   tenantId: string,
   plan: "free" | "trial" | "starter" | "pro" | "lifetime",

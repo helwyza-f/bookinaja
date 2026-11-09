@@ -5,15 +5,14 @@ import useSWR from "swr";
 import Link from "next/link";
 import { Activity, ArrowLeft, Building2, CalendarDays, Receipt, UserRoundPlus, Users, Wallet } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { toast } from "sonner";
 import {
   getPlatformTenantDetail,
   getPlatformTenantDailyActivity,
   getPlatformTenantCustomers,
   getPlatformTenantTransactionsPage,
   getPlatformTenantNotificationsPage,
-  setPlatformTenantPlan,
 } from "@/lib/platform-admin";
+import { TenantSubscriptionCard } from "@/components/tenant-subscription-card";
 import { formatIDR, formatNumber, formatDate, formatDateTime } from "@/lib/format";
 import { StatCard } from "@/components/stat-card";
 import { StatusBadge } from "@/components/status-badge";
@@ -38,8 +37,6 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 
-// "lifetime" = Pro tanpa tanggal berakhir (dijual manual via konsultasi).
-const PLANS = ["free", "trial", "starter", "pro", "lifetime"] as const;
 
 export default function TenantDetailPage({
   params,
@@ -65,7 +62,6 @@ export default function TenantDetailPage({
     ["tenant-daily-activity", id, activityDays],
     () => getPlatformTenantDailyActivity(id, activityDays),
   );
-  const [saving, setSaving] = useState(false);
   const activityRows = Array.isArray(dailyActivity) ? dailyActivity : [];
   const activitySummary = useMemo(
     () => activityRows.reduce(
@@ -80,26 +76,6 @@ export default function TenantDetailPage({
     [activityRows],
   );
   const chartRows = useMemo(() => [...activityRows].reverse(), [activityRows]);
-
-  // Lifetime tak punya kolom sendiri: Pro aktif tanpa tanggal berakhir.
-  function planValue(x?: { plan?: string; subscription_status?: string; subscription_current_period_end?: string }) {
-    if (!x?.plan) return "";
-    if (x.subscription_status === "active" && !x.subscription_current_period_end) return "lifetime";
-    return x.plan;
-  }
-
-  async function changePlan(plan: string) {
-    setSaving(true);
-    try {
-      await setPlatformTenantPlan(id, plan as (typeof PLANS)[number]);
-      toast.success(`Paket diubah ke ${plan}`);
-      mutate();
-    } catch {
-      toast.error("Gagal mengubah paket");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,25 +99,6 @@ export default function TenantDetailPage({
               {t?.slug} · {t?.owner_email}
             </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Paket</span>
-          <Select
-            value={planValue(t) || undefined}
-            onValueChange={changePlan}
-            disabled={saving}
-          >
-            <SelectTrigger className="w-36 capitalize">
-              <SelectValue placeholder="Pilih paket" />
-            </SelectTrigger>
-            <SelectContent>
-              {PLANS.map((p) => (
-                <SelectItem key={p} value={p} className="capitalize">
-                  {p}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
@@ -181,6 +138,7 @@ export default function TenantDetailPage({
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
+          <TenantSubscriptionCard tenantId={id} sub={t} onChanged={() => void mutate()} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
