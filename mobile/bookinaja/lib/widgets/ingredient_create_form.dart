@@ -157,10 +157,22 @@ InputDecoration bkInputDecoration(String hint, {String? prefix, String? suffix})
       isDense: true,
       hintText: hint,
       hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
-      prefixText: prefix == null ? null : '$prefix ',
-      prefixStyle: BKText.small.copyWith(color: BK.ink3),
-      suffixText: suffix,
-      suffixStyle: BKText.small.copyWith(color: BK.ink3),
+      // Ikon (bukan prefixText/suffixText) agar "Rp" & satuan selalu tampil,
+      // juga saat kolom kosong & belum difokus.
+      prefixIcon: prefix == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 12, right: 6),
+              child: Text(prefix, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+            ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+      suffixIcon: suffix == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 6, right: 12),
+              child: Text(suffix, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+            ),
+      suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       filled: true,
       fillColor: BK.card,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
