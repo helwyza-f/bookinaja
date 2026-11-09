@@ -739,11 +739,6 @@ class SettingsRepository {
   // ── Nomor WhatsApp pengirim per tenant ──
   Future<Map<String, dynamic>> waSenderStatus() async => _map(await _api.get('/admin/wa-sender'));
 
-  Future<Map<String, dynamic>> waSenderConnect(String number) async =>
-      _map(await _api.post('/admin/wa-sender/connect', body: {'number': number}));
-
-  Future<Map<String, dynamic>> waSenderQr() async => _map(await _api.get('/admin/wa-sender/qr'));
-
   Future<Map<String, dynamic>> waSenderSetEnabled(bool on) async =>
       _map(await _api.put('/admin/wa-sender/enabled', body: {'enabled': on}));
 

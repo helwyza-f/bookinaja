@@ -182,7 +182,6 @@ func (s *Service) ConnectWABA(ctx context.Context, tid uuid.UUID, code, wabaID, 
 		ON CONFLICT (tenant_id) DO UPDATE SET provider='waba', device_number=$2, token_enc=NULL, status='connected', enabled=true,
 		  last_error=$3, connected_at=NOW(), waba_account_id=$4, template_status=$5, coexist=$6, updated_at=NOW()`,
 		tid, fonnte.NormalizeNumber(display), lastErr, accID, strings.ToUpper(tstatus), coexist)
-	s.invalidate(tid)
 	s.invalidateWABA(tid)
 	return err
 }
