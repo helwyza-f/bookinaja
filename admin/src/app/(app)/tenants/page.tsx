@@ -61,6 +61,9 @@ export default function TenantsPage() {
         t.slug?.toLowerCase().includes(q.toLowerCase()) ||
         t.owner_email?.toLowerCase().includes(q.toLowerCase());
       const f = tenantFlags(t);
+      // Workspace diarsipkan hanya tampil di filter "Diarsipkan" agar daftar
+      // utama tetap bersih (tetap bisa dipulihkan dari sana).
+      if (f.archived && status !== "archived") return false;
       const matchStatus =
         status === "all" ||
         (status === "dormant" ? f.dormant : status === "archived" ? f.archived : t.status === status);
