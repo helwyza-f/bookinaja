@@ -370,7 +370,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // Kartu harian (paritas web AttentionCards): Perlu dibeli & Menu hampir habis.
   List<Widget> _attention() {
-    final buy = [..._ingredients, ..._items].where((e) => e.status == 'low' || e.status == 'out').toList();
+    final buy = [..._ingredients, ..._items]
+        .where((e) => (e.status == 'low' || e.status == 'out') && !_fresh(e))
+        .toList();
     final menus = _recipeMenus.where((m) => m.portions >= 0 && m.portions <= 5).toList();
     if (buy.isEmpty && menus.isEmpty) return const [];
     Widget chip(String t, bool bad) => Container(
@@ -404,7 +406,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         );
     return [
       if (buy.isNotEmpty)
-        card('⚠️ Perlu dibeli (${buy.length})', 'Restock', () => setState(() => _tab = 'bahan'), [
+        card('⚠️ Perlu dibeli (${buy.length})', 'Restock', () => setState(() => _tab = buy.first.kind == 'ingredient' ? 'bahan' : 'produk'), [
           for (final e in buy.take(8)) chip('${e.name} · ${e.qtyLabel}', e.status == 'out'),
           if (buy.length > 8) Text('+${buy.length - 8} lagi', style: BKText.micro.copyWith(color: BK.ink3)),
         ], BK.pend.withValues(alpha: 0.35)),
@@ -562,36 +564,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   List<Widget> _menuBody({required bool produk}) {
     if (produk && _items.isEmpty) return [_emptyState()];
     if (!produk && _recipeMenus.isEmpty) return [_recipeEmpty()];
-    final lowOut = produk
-        ? _items.where((e) => e.status == 'low' || e.status == 'out').length
-        : _recipeMenus.where((m) => m.portions == 0).length;
     return [
-      if (lowOut > 0) ...[
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: BK.pend.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(BK.rSm),
-            border: Border.all(color: BK.pend.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded, size: 18, color: BK.pend),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '$lowOut item perlu perhatian (menipis / habis)',
-                  style: BKText.bodySm.copyWith(
-                    color: BK.ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-      ],
       if (produk && _items.isNotEmpty) ...[
         Row(
           children: [
@@ -821,8 +794,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (changed == true && mounted) _load();
   }
 
+  // Baru dilacak & belum pernah diisi (stok 0, tanpa harga) → bukan "Habis".
+  static bool _fresh(InventoryItem it) => it.stockQty == 0 && it.costPrice == 0;
+
   Widget _itemRow(InventoryItem it) {
-    final (color, label) = _statusStyle(it.status);
+    final fresh = _fresh(it);
+    final (color, label) = fresh ? (BK.ink3, 'Belum diisi') : _statusStyle(it.status);
     return InkWell(
       onTap: () => _showMovements(it),
       child: Padding(
@@ -911,7 +888,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 ),
                 onPressed: () => _restock(it),
                 icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Stok'),
+                label: Text(fresh ? 'Isi stok' : 'Stok'),
               ),
             ],
           ],
