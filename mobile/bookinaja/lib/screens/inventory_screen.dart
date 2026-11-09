@@ -541,9 +541,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
               const SizedBox(height: 12),
               Text('Tambah bahan baku', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 12),
-              IngredientCreateForm(
-                onCreated: (it) => Navigator.of(ctx).pop(it),
-                onCancel: () => Navigator.of(ctx).pop(),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: IngredientCreateForm(
+                    onCreated: (it) => Navigator.of(ctx).pop(it),
+                    onCancel: () => Navigator.of(ctx).pop(),
+                  ),
+                ),
               ),
             ]),
           ),

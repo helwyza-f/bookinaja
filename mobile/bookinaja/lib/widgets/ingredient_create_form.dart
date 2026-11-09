@@ -215,6 +215,8 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
   String _base = 'g';
   BuyUnit _buy = purchaseUnits('g').first;
   bool _busy = false;
+  // Batas menipis diisi otomatis (20% stok sekarang) sampai owner mengubahnya.
+  bool _minAuto = true;
 
   static const _bases = [('g', 'gram', 'berat'), ('ml', 'ml', 'cairan'), ('pcs', 'pcs', 'hitungan')];
 
@@ -264,6 +266,23 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  // Saran batas menipis = 20% stok sekarang, dibulatkan wajar.
+  void _onStockChanged() {
+    if (!_minAuto) return;
+    final s = parseIdNum(_stock.text) ?? 0;
+    if (s <= 0) {
+      _min.text = '';
+      return;
+    }
+    final v = s * 0.2;
+    _min.text = v >= 10 ? v.round().toString() : fmtNum((v * 10).round() / 10);
+  }
+
+  Widget _desc(String t) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(t, style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
+      );
 
   Widget _hint(String t) => Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -315,39 +334,40 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
               style: BKText.micro.copyWith(color: BK.ink3)),
         ],
         const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              bkFieldLabel('Stok sekarang'),
-              _num(_stock, '0', suffix: _buy.label),
-              if (!same && _stockBase > 0) _hint('= ${fmtNum(_stockBase)} $_base'),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              bkFieldLabel('Harga beli'),
-              _num(_cost, '0', prefix: 'Rp', suffix: '/${_buy.label}'),
-              if (_costBase > 0) _hint('= Rp${fmtNum(_costBase)}/$_base'),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 10),
+        bkFieldLabel('Stok sekarang'),
+        TextField(
+          controller: _stock,
+          onChanged: (_) => setState(_onStockChanged),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+          style: BKText.bodyN.copyWith(color: BK.ink),
+          decoration: bkInputDecoration('mis. 2', suffix: _buy.label),
+        ),
+        if (!same && _stockBase > 0) _hint('= ${fmtNum(_stockBase)} $_base'),
+        _desc('Berapa yang ada di tempat sekarang? Tiap menu terjual, stok ini berkurang otomatis sesuai resep.'),
+        const SizedBox(height: 12),
+        bkFieldLabel('Harga beli'),
+        _num(_cost, 'mis. 180.000', prefix: 'Rp', suffix: '/${_buy.label}'),
+        if (_costBase > 0) _hint('= Rp${fmtNum(_costBase)}/$_base'),
+        _desc('Untuk menghitung modal per porsi (HPP) & laba. Bisa juga diisi nanti saat restock.'),
+        const SizedBox(height: 12),
         bkFieldLabel('Ingatkan bila tinggal'),
-        _num(_min, '0', suffix: _buy.label),
+        TextField(
+          controller: _min,
+          onChanged: (_) => setState(() => _minAuto = false),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+          style: BKText.bodyN.copyWith(color: BK.ink),
+          decoration: bkInputDecoration('mis. 0,5', suffix: _buy.label),
+        ),
         if (!same && _minBase != null) _hint('= ${fmtNum(_minBase!)} $_base'),
-        const SizedBox(height: 10),
+        _desc(_minAuto && _minBase != null
+            ? 'Disarankan 20% dari stok sekarang — ubah bila perlu. Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'
+            : 'Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'),
+        const SizedBox(height: 12),
         if (_stockBase <= 0)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.warning_amber_rounded, size: 15, color: BK.pend),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text('Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.',
-                  style: BKText.micro.copyWith(color: BK.pend, fontWeight: FontWeight.w700)),
-            ),
-          ])
-        else
-          Text('Harga beli dipakai menghitung modal per porsi (HPP).', style: BKText.micro.copyWith(color: BK.ink3)),
+          _warn('Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.'),
+        if (_costBase <= 0) _warn('Harga beli kosong — HPP & laba belum terhitung untuk bahan ini.', quiet: true),
         const SizedBox(height: 14),
         Row(children: [
           if (widget.onCancel != null) ...[
@@ -379,6 +399,20 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
       ],
     );
   }
+
+  Widget _warn(String t, {bool quiet = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(quiet ? Icons.info_outline_rounded : Icons.warning_amber_rounded,
+              size: 15, color: quiet ? BK.ink3 : BK.pend),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(t,
+                style: BKText.micro.copyWith(
+                    color: quiet ? BK.ink3 : BK.pend, fontWeight: quiet ? FontWeight.w500 : FontWeight.w700)),
+          ),
+        ]),
+      );
 
   Widget _num(TextEditingController c, String hint, {String? prefix, String? suffix}) => TextField(
         controller: c,
