@@ -7,6 +7,8 @@ import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import 'create_workspace_screen.dart';
 import '../ui/mascot.dart';
+import '../ui/toast.dart';
+import '../api/api_client.dart';
 
 /// Langkah 2: pilih workspace setelah login account.
 class WorkspacePickerScreen extends StatefulWidget {
@@ -48,6 +50,27 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
       MaterialPageRoute(builder: (_) => const CreateWorkspaceScreen()),
     );
     if (mounted) context.read<AuthController>().loadWorkspaces();
+  }
+
+  bool _isOwner(Workspace w) => w.role.trim().isEmpty || w.role.trim().toLowerCase() == 'owner';
+
+  /// Arsipkan workspace tak terpakai/dobel: konfirmasi ketik nama. Data tetap
+  /// tersimpan; hilang dari daftar & halaman publik offline (paritas web).
+  Future<void> _archive(Workspace w) async {
+    final expected = w.name.trim().isNotEmpty ? w.name.trim() : w.slug;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ArchiveDialog(expected: expected),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AuthController>().archiveWorkspace(w, expected);
+      if (mounted) BkToast.success(context, '$expected diarsipkan');
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mengarsipkan', subtitle: e.message);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mengarsipkan', subtitle: '$e');
+    }
   }
 
   @override
@@ -134,6 +157,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                         busy: _entering == w.slug,
                         disabled: _entering != null && _entering != w.slug,
                         onTap: () => _enter(w),
+                        onArchive: _isOwner(w) ? () => _archive(w) : null,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -277,9 +301,10 @@ class _EmptyState extends StatelessWidget {
 class _WorkspaceCard extends StatelessWidget {
   final Workspace w;
   final VoidCallback onTap;
+  final VoidCallback? onArchive;
   final bool busy;
   final bool disabled;
-  const _WorkspaceCard(this.w, {required this.onTap, this.busy = false, this.disabled = false});
+  const _WorkspaceCard(this.w, {required this.onTap, this.onArchive, this.busy = false, this.disabled = false});
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +345,26 @@ class _WorkspaceCard extends StatelessWidget {
                 ]),
               ]),
             ),
-            const SizedBox(width: 6),
+            if (onArchive != null && !busy)
+              PopupMenuButton<String>(
+                tooltip: 'Opsi workspace',
+                enabled: !disabled,
+                color: BK.card,
+                icon: const Icon(Icons.more_vert_rounded, size: 20, color: BK.ink3),
+                onSelected: (_) => onArchive!(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'archive',
+                    child: Row(children: [
+                      const Icon(Icons.archive_outlined, size: 18, color: BK.crit),
+                      const SizedBox(width: 10),
+                      Text('Arsipkan workspace', style: BKText.bodyN.copyWith(color: BK.crit)),
+                    ]),
+                  ),
+                ],
+              )
+            else
+              const SizedBox(width: 6),
             Container(
               width: 30, height: 30,
               decoration: BoxDecoration(color: busy ? BK.accentSoft : BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
@@ -428,4 +472,61 @@ class _DashedRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedRectPainter old) => old.color != color || old.radius != radius;
+}
+
+/// Konfirmasi arsip: ketik ulang nama workspace.
+class _ArchiveDialog extends StatefulWidget {
+  final String expected;
+  const _ArchiveDialog({required this.expected});
+  @override
+  State<_ArchiveDialog> createState() => _ArchiveDialogState();
+}
+
+class _ArchiveDialogState extends State<_ArchiveDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  bool get _match => _c.text.trim().toLowerCase() == widget.expected.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: BK.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+      title: const Text('Arsipkan workspace?', style: BKText.t17),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          '${widget.expected} akan hilang dari daftar workspace dan halaman publiknya offline. '
+          'Data booking & transaksi tetap tersimpan — hubungi admin Bookinaja bila ingin memulihkannya.',
+          style: BKText.bodyN.copyWith(height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        Text('Ketik "${widget.expected}" untuk konfirmasi', style: BKText.smallN.copyWith(color: BK.ink2)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _c,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: widget.expected,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10)),
+          ),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.crit),
+          onPressed: _match ? () => Navigator.pop(context, true) : null,
+          child: const Text('Arsipkan'),
+        ),
+      ],
+    );
+  }
 }

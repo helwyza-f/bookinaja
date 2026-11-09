@@ -436,16 +436,6 @@ export function TenantFooter({
                   <Button variant="outline" className={cn("border-2 bg-transparent", socialButtonClass)}>Hubungi via WhatsApp</Button>
                 </a>
               ) : null}
-              <Link
-                href={getCentralAdminAuthUrl({
-                  tenantSlug: profile.slug,
-                  next: "/admin/dashboard",
-                })}
-              >
-                <Button variant="outline" className={cn("border-2 bg-transparent", socialButtonClass)}>
-                  Login Owner / Admin
-                </Button>
-              </Link>
             </div>
 
             <div className="space-y-1.5">
@@ -458,11 +448,17 @@ export function TenantFooter({
                 Buka bookinaja.com
                 <ArrowUpRight size={14} />
               </a>
-              {profile.owner_email ? (
-                <p className={cn("text-sm", lowContrastTextClass)}>
-                  {profile.owner_email}
-                </p>
-              ) : null}
+              {/* Email owner TIDAK ditampilkan ke publik (privasi). Login owner jadi
+                  link kecil, bukan tombol utama. */}
+              <Link
+                href={getCentralAdminAuthUrl({
+                  tenantSlug: profile.slug,
+                  next: "/admin/dashboard",
+                })}
+                className={cn("block text-xs hover:underline", lowContrastTextClass)}
+              >
+                Masuk sebagai pemilik
+              </Link>
             </div>
           </div>
         </div>

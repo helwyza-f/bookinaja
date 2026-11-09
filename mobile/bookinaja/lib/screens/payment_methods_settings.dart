@@ -128,7 +128,7 @@ class _View extends StatelessWidget {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _summary(c, active),
               const SizedBox(height: 18),

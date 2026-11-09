@@ -32,9 +32,17 @@ func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Setti
 	err := r.db.GetContext(ctx, &s, `
 		SELECT cash_drawer_enabled, cash_drawer_pin, cash_drawer_open_on_cash,
 		       cash_drawer_open_on_print, cash_session_enabled,
-		       cash_session_require_daily_close, cash_drawer_pin_code
+		       cash_session_require_daily_close, cash_drawer_pin_code,
+		       manager_pin_actions
 		FROM tenants WHERE id = $1`, tenantID)
 	return s, err
+}
+
+// SetManagerPinActions menyimpan daftar aksi berpelindung PIN Manajer.
+func (r *Repository) SetManagerPinActions(ctx context.Context, tenantID uuid.UUID, actions string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET manager_pin_actions = $2 WHERE id = $1`, tenantID, actions)
+	return err
 }
 
 // SetDrawerPin menyimpan (atau menghapus bila code kosong) hash PIN laci kas.

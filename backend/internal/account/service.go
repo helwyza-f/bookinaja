@@ -752,8 +752,8 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		BusinessCategory: category,
 		BusinessType:     "",
 		Status:           "onboarding",
-		// Trial-of-Pro: tenant baru mencicipi fitur Pro selama 14 hari
-		// (subscription_current_period_end di-set +14 hari saat insert), lalu
+		// Trial-of-Pro: tenant baru mencicipi fitur Pro selama access.TrialDays() hari
+		// (subscription_current_period_end di-set saat insert, default 60), lalu
 		// otomatis turun ke tier Free saat trial lewat (entitlement mati sendiri
 		// via IsSubscriptionActive; tampilan billing menampilkan "Free").
 		Plan:               "pro",
@@ -1006,4 +1006,9 @@ func nextOnboardingStep(current string) string {
 		}
 	}
 	return "workspace"
+}
+
+// ArchiveWorkspace — owner mengarsipkan workspace tak terpakai (lihat repo).
+func (s *Service) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
+	return s.repo.ArchiveWorkspace(ctx, accountID, workspaceID, confirmName)
 }

@@ -37,7 +37,14 @@ type Service struct {
 	staffNotifier   staffNotifier
 	loyaltyFlusher  loyaltyFlusher
 	pricing         *pricing.Engine
+	calendarKicker  calendarKicker
 }
+
+// calendarKicker memicu sinkron Google Calendar tenant (gcalendar.Service).
+type calendarKicker interface{ KickString(tenantID string) }
+
+// SetCalendarKicker menyuntik pemicu sinkron Google Calendar. Best-effort.
+func (s *Service) SetCalendarKicker(k calendarKicker) { s.calendarKicker = k }
 
 // loyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
 // setelah booking lunas/selesai. Diimplementasi loyalty.Service. Best-effort.
@@ -116,7 +123,7 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 	}
 
 	message := buildReceiptMessage(receipt)
-	ok, err := fonnte.SendMessage(receipt.CustomerPhone, message)
+	ok, err := fonnte.SendForTenant(tenantID.String(), receipt.CustomerPhone, message)
 	if err != nil || !ok {
 		if err != nil {
 			return nil, err
@@ -1466,11 +1473,14 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 			msg += "\n\n" + line
 		}
 	}
-	_, _ = fonnte.SendMessage(detail.CustomerPhone, msg)
+	_, _ = fonnte.SendAutoForTenant(detail.TenantID.String(), detail.CustomerPhone, msg)
 	return nil
 }
 
 func (s *Service) emitBookingRealtime(ctx context.Context, eventType string, booking *BookingDetail, meta map[string]any) {
+	if booking != nil && s.calendarKicker != nil {
+		s.calendarKicker.KickString(booking.TenantID.String())
+	}
 	if s.realtime == nil || booking == nil {
 		return
 	}
@@ -2233,7 +2243,7 @@ func (s *Service) SendBookingConfirmation(ctx context.Context, booking *Booking,
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
 		fmt.Printf("[WA BOOKING] event=booking_created tenant=%s booking=%s phone=%s message_len=%d url=%s\n", tenantSlug, booking.ID.String(), cust.Phone, len(msg), detailURL)
 	}
-	_, _ = fonnte.SendMessage(cust.Phone, msg)
+	_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), cust.Phone, msg)
 	return nil
 }
 
@@ -2304,7 +2314,7 @@ func (s *Service) sendSessionStarted(ctx context.Context, booking *BookingDetail
 		formatBookingWindow(booking.StartTime, booking.EndTime, timezone),
 		url,
 	)
-	_, _ = fonnte.SendMessage(phone, msg)
+	_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
 	return nil
 }
 
@@ -2324,13 +2334,13 @@ func (s *Service) sendSessionReminders(ctx context.Context, booking *BookingDeta
 
 	if due <= 20*time.Minute && due > 19*time.Minute && booking.Reminder20MSentAt == nil {
 		msg := waSessionReminderMessage(booking.CustomerName, booking.TenantName, booking.ResourceName, 20, booking.StartTime, url, timezone)
-		_, _ = fonnte.SendMessage(phone, msg)
+		_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
 		_ = s.repo.MarkReminderSent(ctx, booking.ID, booking.TenantID, "reminder_20m_sent_at")
 	}
 
 	if due <= 5*time.Minute && due > 4*time.Minute && booking.Reminder5MSentAt == nil {
 		msg := waSessionReminderMessage(booking.CustomerName, booking.TenantName, booking.ResourceName, 5, booking.StartTime, url, timezone)
-		_, _ = fonnte.SendMessage(phone, msg)
+		_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
 		_ = s.repo.MarkReminderSent(ctx, booking.ID, booking.TenantID, "reminder_5m_sent_at")
 	}
 	return nil

@@ -279,7 +279,7 @@ func (s *Scheduler) sendReminder(job sessionJob, minutes int) error {
 	}
 	url := bookingVerifyURL(tenantSlug, job.AccessToken)
 	msg := waSessionReminderMessage(job.CustomerName, job.TenantName, job.ResourceName, minutes, job.StartTime, url, job.Timezone)
-	_, sendErr := fonnte.SendMessage(job.CustomerPhone, msg)
+	_, sendErr := fonnte.SendAutoForTenant(job.TenantID, job.CustomerPhone, msg)
 	return sendErr
 }
 

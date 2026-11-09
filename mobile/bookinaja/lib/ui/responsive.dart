@@ -15,6 +15,9 @@ const double kDesktopBreakpoint = 1024;
 /// Lebar konten maksimum di layar lebar supaya teks/konten tak melar penuh.
 const double kContentMaxWidth = 820;
 
+/// Lebar dialog utk picker kecil (jumlah, jam, kalender, menu aksi) di tablet.
+const double kCompactDialogWidth = 480;
+
 /// Ruang yang disisakan di bawah konten untuk floating pill nav (HP) supaya
 /// item terakhir tak tertutup pill. ~tinggi pill + jarak melayang.
 const double kFloatingNavReserve = 96;

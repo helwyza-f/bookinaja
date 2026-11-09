@@ -1,5 +1,7 @@
 import '../api/api_client.dart';
 import '../models/expense.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 
 String _d(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -35,6 +37,7 @@ class ExpenseRepository {
 
   Future<Expense> create(Expense e) async {
     final res = await _api.post('/expenses', body: e.toInput());
+    _changed('expense.created');
     return res is Map ? Expense.fromJson(Map<String, dynamic>.from(res)) : e;
   }
 
@@ -42,11 +45,18 @@ class ExpenseRepository {
   /// memuat ulang daftar.
   Future<void> update(String id, Expense e) async {
     await _api.put('/expenses/$id', body: e.toInput());
+    _changed('expense.updated', id);
   }
 
   Future<void> delete(String id) async {
     await _api.delete('/expenses/$id');
+    _changed('expense.deleted', id);
   }
+
+  /// Server tak memancarkan event biaya → umumkan lokal agar laporan Biaya /
+  /// Laba-Rugi yang sedang terbuka memuat ulang tanpa pull-to-refresh.
+  static void _changed(String type, [String? id]) =>
+      RealtimeBus.instance.publish(RealtimeEvent(type: type, entityId: id));
 
   /// Unggah foto struk → kembalikan URL publik.
   Future<String> uploadReceipt(String filePath) async {

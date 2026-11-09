@@ -881,7 +881,7 @@ func (s *Service) BlastAnnouncement(ctx context.Context, actorUserID uuid.UUID, 
 			continue
 		}
 
-		ok, sendErr := fonnte.SendMessage(recipient.Phone, msg)
+		ok, sendErr := fonnte.SendForTenant(tenantID, recipient.Phone, msg)
 		if sendErr != nil || !ok {
 			result.Failed++
 			continue

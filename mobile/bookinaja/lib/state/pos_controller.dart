@@ -766,7 +766,7 @@ class PosController extends ChangeNotifier {
     final id = _pendingOrderId;
     _pendingOrderId = null;
     _resetPromo();
-    if (id != null) _repo.cancelOrder(id).catchError((_) {});
+    if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
   }
 
   /// Rollback order pending yg BARU dibuat dalam percobaan apply promo/reward yg
@@ -777,7 +777,7 @@ class PosController extends ChangeNotifier {
   void _rollbackFreshOrder() {
     final id = _pendingOrderId;
     _pendingOrderId = null;
-    if (id != null) _repo.cancelOrder(id).catchError((_) {});
+    if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
   }
 
   /// [silent] = refresh di latar tanpa mengosongkan menu (hindari kedip saat
@@ -970,7 +970,7 @@ class PosController extends ChangeNotifier {
         id = _pendingOrderId!;
       } else {
         if (_pendingOrderId != null)
-          _repo.cancelOrder(_pendingOrderId!).catchError((_) {});
+          _repo.cancelOrder(_pendingOrderId!, background: true).catchError((_) {});
         id = await _repo.createMenuOrder(
           cart,
           notes: notes,

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
 import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/bk_sheet_frame.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/ingredient_suggestions.dart';
@@ -134,7 +136,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _addIngredient() async {
-    final picked = await showModalBottomSheet<InventoryItem>(
+    final picked = await showAdaptiveSheet<InventoryItem>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -156,6 +158,36 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     });
   }
 
+  /// Setelah resep dihapus, menu tak lagi memotong bahan — tawarkan lacak
+  /// sebagai barang jadi (stok mulai 0, diisi lewat Terima stok).
+  Future<void> _offerTrackAsGoods() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Lacak ${widget.itemName} sebagai barang jadi?', style: BKText.title),
+        content: Text(
+            'Menu ini tak lagi memotong bahan. Bila dijual sebagai barang jadi (mis. minuman botol), '
+            'lacak stoknya — mulai dari 0, isi lewat Terima stok.',
+            style: BKText.bodyN.copyWith(height: 1.4)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3),
+              child: const Text('Tidak usah')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Lacak stok')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await _repo.setTracking(itemId: widget.itemId, track: true);
+      if (mounted) BkToast.success(context, '${widget.itemName} kini dilacak sebagai barang jadi');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal melacak stok', subtitle: '$e');
+    }
+  }
+
   Future<void> _save() async {
     if (_lines.isEmpty && !_hadRecipe) {
       BkToast.warning(context, 'Tambahkan minimal satu bahan');
@@ -166,10 +198,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       setState(() => _saving = true);
       try {
         await _repo.deleteRecipe(widget.itemId);
-        if (mounted) {
-          BkToast.success(context, 'Resep dihapus');
-          Navigator.of(context).pop(true);
-        }
+        if (!mounted) return;
+        BkToast.success(context, 'Resep dihapus');
+        await _offerTrackAsGoods();
+        if (mounted) Navigator.of(context).pop(true);
       } catch (e) {
         if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
       } finally {
@@ -626,33 +658,23 @@ class _IngredientPickerState extends State<_IngredientPicker> {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, scroll) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Container(
-          decoration: BoxDecoration(
-            color: BK.bg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(height: 12),
-              _header(),
-              const SizedBox(height: 8),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: _createMode ? _createForm() : _listView(scroll),
-                ),
+    // BK.bg (bukan card) agar kartu bahan ber-BK.card tetap kontras.
+    return BkDraggableSheet(
+      builder: (_, scroll) => BkSheetFrame(
+        color: BK.bg,
+        scrollable: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(),
+            const SizedBox(height: 8),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: _createMode ? _createForm() : _listView(scroll),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -53,6 +53,37 @@ Future<bool?> promptCashPin(
   );
 }
 
+/// Teks keypad per aksi PIN Manajer.
+String managerPinActionPrompt(String action) => switch (action) {
+      'order_delete' => 'Hapus transaksi butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'order_cancel' => 'Batalkan pesanan butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'cash_out' => 'Kas keluar butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'payment_verify' => 'Verifikasi pembayaran butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'shift_adjust' => 'Koreksi hitung kas butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'bpay_payout' => 'Refund / tarik saldo butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      _ => 'Aksi ini butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+    };
+
+/// Keypad PIN Manajer (aksi krusial: hapus/batal transaksi). Return PIN yang
+/// sudah lolos [verify] (null = benar), atau null bila batal.
+Future<String?> promptManagerPin(
+  BuildContext context, {
+  required int length,
+  required Future<String?> Function(String pin) verify,
+  String subtitle = 'Aksi ini butuh PIN Manajer.',
+}) {
+  return _showPin<String>(
+    context,
+    _PinView(
+      title: 'PIN Manajer',
+      subtitle: subtitle,
+      length: length,
+      verify: verify,
+      returnPin: true,
+    ),
+  );
+}
+
 /// Pilih panjang PIN (4/6), ketik + konfirmasi. Return PIN bila cocok; null batal.
 Future<String?> inputCashPin(
   BuildContext context, {
@@ -74,6 +105,7 @@ class _PinView extends StatefulWidget {
     this.length = 6,
     this.verify,
     this.setMode = false,
+    this.returnPin = false,
   });
 
   final String title;
@@ -82,6 +114,7 @@ class _PinView extends StatefulWidget {
   /// Mode verifikasi: null = benar, selain itu pesan error untuk ditampilkan.
   final Future<String?> Function(String pin)? verify;
   final bool setMode; // mode buat PIN (pilih panjang + ketik + konfirmasi)
+  final bool returnPin; // mode verifikasi: pop PIN (String) alih-alih true
 
   @override
   State<_PinView> createState() => _PinViewState();
@@ -150,7 +183,7 @@ class _PinViewState extends State<_PinView> with SingleTickerProviderStateMixin 
       final err = await widget.verify!(_pin);
       if (!mounted) return;
       if (err == null) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop(widget.returnPin ? _pin : true);
       } else {
         _wrong(err);
       }

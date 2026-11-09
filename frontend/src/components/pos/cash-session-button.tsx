@@ -35,7 +35,7 @@ import {
   CashPinDialog,
   hasPin,
   pinLengthOf,
-  pinMarkerFrom,
+  drawerPinMarkerFrom,
   verifyDrawerPin,
 } from "@/components/pos/cash-pin-dialog";
 
@@ -108,7 +108,7 @@ export function useCashSession() {
         const d = settingsRes.value.data || {};
         setSessionEnabled(Boolean(d.cash_session_enabled));
         setDrawerEnabled(Boolean(d.cash_drawer_enabled));
-        setPinCode(pinMarkerFrom(d));
+        setPinCode(drawerPinMarkerFrom(d));
       } else {
         setSessionEnabled(false);
         setDrawerEnabled(false);

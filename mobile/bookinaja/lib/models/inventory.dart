@@ -53,6 +53,8 @@ class InventoryItem {
   final String purchaseUnit;
   final double purchaseFactor;
   final bool isAvailable;
+  /// Pernah ada mutasi stok. false = baru dilacak & belum pernah diisi.
+  final bool hasMovements;
   final String status;
 
   const InventoryItem({
@@ -69,6 +71,7 @@ class InventoryItem {
     this.purchaseUnit = '',
     this.purchaseFactor = 1,
     this.isAvailable = true,
+    this.hasMovements = true,
     this.status = 'untracked',
   });
 
@@ -96,6 +99,7 @@ class InventoryItem {
         purchaseUnit: _str(j['purchase_unit']),
         purchaseFactor: _num(j['purchase_factor']) > 0 ? _num(j['purchase_factor']) : 1,
         isAvailable: j['is_available'] != false,
+        hasMovements: j['has_movements'] != false,
         status: _str(j['status']).isEmpty ? 'untracked' : _str(j['status']),
       );
 }

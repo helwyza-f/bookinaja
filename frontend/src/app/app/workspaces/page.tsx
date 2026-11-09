@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Infinity as InfinityIcon, LogOut, Plus } from "lucide-react";
+import { Archive, ArrowRight, Building2, Infinity as InfinityIcon, LogOut, Plus } from "lucide-react";
+import { ArchiveWorkspaceDialog } from "@/components/workspace/archive-workspace-dialog";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { getAccountMe, type AuthMeResponse } from "@/lib/auth-client";
@@ -15,6 +16,7 @@ export default function WorkspacesPage() {
   const [items, setItems] = useState<AuthMeResponse["workspaces"]>([]);
   const [account, setAccount] = useState<AuthMeResponse["account"] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [archiveTarget, setArchiveTarget] = useState<AuthMeResponse["workspaces"][number] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -137,15 +139,42 @@ export default function WorkspacesPage() {
                     {item.onboarding_state?.is_completed ? "live" : "onboarding"}
                   </div>
                 </div>
-                <div className="inline-flex items-center text-sm font-semibold text-[#174ea6]">
-                  {item.onboarding_state?.is_completed ? "Buka admin" : "Lanjut onboarding"}
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                <div className="flex items-center gap-4">
+                  {/* Arsip hanya owner; workspace tak terpakai/dobel. */}
+                  {(!item.role || item.role === "owner") && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setArchiveTarget(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-rose-600"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      Arsipkan
+                    </button>
+                  )}
+                  <div className="inline-flex items-center text-sm font-semibold text-[#174ea6]">
+                    {item.onboarding_state?.is_completed ? "Buka admin" : "Lanjut onboarding"}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </div>
                 </div>
               </a>
             ))}
           </div>
         )}
       </section>
+      <ArchiveWorkspaceDialog
+        target={archiveTarget ? { id: archiveTarget.id, name: archiveTarget.name, slug: archiveTarget.slug } : null}
+        onClose={() => setArchiveTarget(null)}
+        onArchived={(id) => {
+          setArchiveTarget(null);
+          const rest = items.filter((w) => w.id !== id);
+          setItems(rest);
+          if (rest.length === 0) router.replace("/app/workspaces/new");
+        }}
+      />
     </main>
   );
 }

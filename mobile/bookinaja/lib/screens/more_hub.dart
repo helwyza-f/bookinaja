@@ -31,8 +31,14 @@ import 'loyalty_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
+import 'manager_pin_screen.dart';
+import 'google_calendar_screen.dart';
+import 'wa_sender_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
+
+// CRM Retensi disembunyikan sementara (belum matang). Nyalakan lagi = true.
+const bool kCrmRetentionVisible = false;
 
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
@@ -146,7 +152,7 @@ class MoreHubScreen extends StatelessWidget {
           proFeatures: const ['membership_enabled'],
         ),
       // CRM Retensi — segmentasi pelanggan (Loyalty Fase 3, Pro+).
-      if (auth.can(Perm.customersRead))
+      if (kCrmRetentionVisible && auth.can(Perm.customersRead))
         _tile(
           context,
           Icons.groups_2_outlined,
@@ -187,7 +193,8 @@ class MoreHubScreen extends StatelessWidget {
           'Pendapatan & transaksi',
           () => go(const ReportsScreen()),
         ),
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+      // Analitik lanjutan = data booking (jam sibuk, retensi) → tak ada di pos_only.
+      if (auth.bookingEnabled && auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
         _tile(
           context,
           Icons.insights_outlined,
@@ -211,7 +218,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.credit_card_outlined,
           'Pembayaran & kebijakan',
-          'Metode, gateway, QRIS, DP & pembatalan',
+          auth.bookingEnabled ? 'Metode, gateway, QRIS, DP & pembatalan' : 'Metode, gateway & QRIS',
           () => go(const PaymentSettingsHubScreen()),
         ),
     ];
@@ -246,6 +253,31 @@ class MoreHubScreen extends StatelessWidget {
           'Cash drawer',
           'Laci kas & sesi shift (opsional)',
           () => go(const CashDrawerSettingsScreen()),
+        ),
+      // WA pengirim & Google Calendar isinya notifikasi/sinkron booking.
+      if (auth.isOwner && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.chat_outlined,
+          'Nomor WhatsApp',
+          'Kirim notifikasi booking dari nomor bisnismu',
+          () => go(const WaSenderScreen()),
+        ),
+      if (auth.isOwner && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.event_available_outlined,
+          'Google Calendar',
+          'Sinkron booking ke kalender',
+          () => go(const GoogleCalendarScreen()),
+        ),
+      if (auth.can(Perm.posCashSettle))
+        _tile(
+          context,
+          Icons.verified_user_outlined,
+          'PIN Manajer',
+          'Kunci hapus & batal transaksi dengan PIN',
+          () => go(const ManagerPinScreen()),
         ),
       if (auth.can(Perm.staffManage))
         _tile(

@@ -339,3 +339,36 @@ func workspaceIDFromParam(c *gin.Context) (uuid.UUID, bool) {
 	}
 	return id, true
 }
+
+// POST /app/workspaces/:workspaceId/archive — body {"confirm_name": "..."}.
+// Owner mengarsipkan workspace; hilang dari picker, halaman publik offline,
+// data tetap tersimpan (dipulihkan dari admin platform).
+func (h *Handler) ArchiveWorkspace(c *gin.Context) {
+	accountID, ok := accountIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak valid"})
+		return
+	}
+	workspaceID, ok := workspaceIDFromParam(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "workspace tidak valid"})
+		return
+	}
+	var req struct {
+		ConfirmName string `json:"confirm_name"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	err := h.service.ArchiveWorkspace(c.Request.Context(), accountID, workspaceID, req.ConfirmName)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, gin.H{"message": "workspace diarsipkan"})
+	case errors.Is(err, ErrArchiveNotOwner):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrArchivePaid):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrArchiveName):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+}

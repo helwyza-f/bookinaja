@@ -88,6 +88,21 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
     }
   }
 
+  // Undo "Per unit": berhenti melacak lagi (salah tekan).
+  Future<void> _untrack(InventoryItem it) async {
+    setState(() => _busy = it.id);
+    try {
+      await _repo.setTracking(itemId: it.id, track: false);
+      if (!mounted) return;
+      setState(() => _done.remove(it.id));
+      BkToast.success(context, '${it.name} batal dilacak');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal membatalkan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
   Future<void> _openRecipe(InventoryItem it) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: it.id, itemName: it.name)),
@@ -116,22 +131,32 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
             scrolledUnderElevation: 0,
             elevation: 0,
             title: Text(_recipeMode ? 'Kelola resep menu' : 'Lacak item', style: BKText.title),
-            actions: [
-              if (_done.isNotEmpty)
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: Text('Selesai (${_done.length})',
-                      style: BKText.bodyStrong.copyWith(color: BK.accent)),
-                ),
-            ],
           ),
+          // Tombol Selesai jelas di bawah (bukan teks kecil di app bar).
+          bottomNavigationBar: _done.isEmpty
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BK.accent,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: () => Navigator.of(context).pop(true),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: Text('Selesai · ${_done.length} item dilacak'),
+                    ),
+                  ),
+                ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
               _modeSwitch(),
               const SizedBox(height: 12),
               if (!_recipeMode) ...[
-                _hint(Icons.inventory_2_outlined, 'Stok satuan',
+                _hint(Icons.inventory_2_outlined, 'Per unit',
                     'Beli jadi, jual jadi (botol, snack, kue titipan).'),
                 const SizedBox(height: 8),
                 _hint(Icons.receipt_long_outlined, 'Pakai resep',
@@ -286,20 +311,26 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
           ]),
         ),
         const SizedBox(width: 8),
-        if (tracked)
+        if (tracked) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.r20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.check_rounded, size: 14, color: BK.live),
               const SizedBox(width: 4),
-              Text('Dilacak', style: BKText.small.copyWith(color: BK.live, fontWeight: FontWeight.w800)),
+              Text('Dilacak per unit', style: BKText.small.copyWith(color: BK.live, fontWeight: FontWeight.w800)),
             ]),
-          )
-        else ...[
+          ),
+          const SizedBox(width: 4),
+          TextButton(
+            onPressed: _busy == null ? () => _untrack(it) : null,
+            style: TextButton.styleFrom(foregroundColor: BK.ink3, visualDensity: VisualDensity.compact),
+            child: Text(_busy == it.id ? '…' : 'Batalkan'),
+          ),
+        ] else ...[
           if (!_recipeMode) ...[
             _pill(
-              label: 'Satuan',
+              label: 'Per unit',
               icon: Icons.inventory_2_outlined,
               busy: _busy == it.id,
               onTap: _busy == null ? () => _trackUnit(it) : null,
@@ -307,7 +338,7 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
             const SizedBox(width: 6),
           ],
           _pill(
-            label: hasRecipe ? 'Ubah resep' : 'Resep',
+            label: hasRecipe ? 'Ubah resep' : 'Pakai resep',
             icon: Icons.receipt_long_outlined,
             filled: true,
             onTap: () => _openRecipe(it),

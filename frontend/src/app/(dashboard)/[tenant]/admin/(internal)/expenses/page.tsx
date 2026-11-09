@@ -48,6 +48,8 @@ import {
 type ExpenseSummary = {
   total: number;
   entries: number;
+  /** Bagian total dari pembelian stok (restock modul Stok). */
+  stock_total?: number;
 };
 
 const categoryOptions = [
@@ -57,6 +59,7 @@ const categoryOptions = [
   "Marketing",
   "Maintenance",
   "Inventory",
+  "Pembelian stok",
   "Lainnya",
 ];
 
@@ -211,11 +214,18 @@ export default function ExpensesPage() {
 
   const stats = [
     {
-      label: "Pengeluaran",
-      value: `Rp ${formatIDR(Number(summary.total || 0))}`,
+      label: "Biaya operasional",
+      value: `Rp ${formatIDR(Number(summary.total || 0) - Number(summary.stock_total || 0))}`,
       icon: Banknote,
       tone: "indigo" as const,
-      hint: "Filter",
+      hint: "Mengurangi laba",
+    },
+    {
+      label: "Belanja stok",
+      value: `Rp ${formatIDR(Number(summary.stock_total || 0))}`,
+      icon: ReceiptText,
+      tone: "amber" as const,
+      hint: "Sudah lewat HPP",
     },
     {
       label: "Catatan",
@@ -223,13 +233,6 @@ export default function ExpensesPage() {
       icon: ReceiptText,
       tone: "emerald" as const,
       hint: "Catatan",
-    },
-    {
-      label: "Kategori",
-      value: category === "all" ? "Semua" : category,
-      icon: Search,
-      tone: "amber" as const,
-      hint: "Aktif",
     },
   ];
 

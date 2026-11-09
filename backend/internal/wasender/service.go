@@ -1,0 +1,98 @@
+// Package wasender: nomor WhatsApp pengirim per tenant lewat WhatsApp Business
+// resmi (WABA, Embedded Signup — Bookinaja = Tech Provider). Notifikasi booking
+// ke pelanggan dikirim dari nomor tenant bila tersambung & template disetujui;
+// selain itu fallback ke nomor platform (lihat fonnte.SendForTenant).
+package wasender
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/fonnte"
+	"github.com/jmoiron/sqlx"
+)
+
+type Sender struct {
+	TenantID      uuid.UUID  `db:"tenant_id" json:"-"`
+	Provider      string     `db:"provider" json:"provider"`
+	DeviceNumber  string     `db:"device_number" json:"device_number"`
+	Status        string     `db:"status" json:"status"`
+	Enabled       bool       `db:"enabled" json:"enabled"`
+	LastError     string     `db:"last_error" json:"last_error"`
+	ConnectedAt   *time.Time `db:"connected_at" json:"connected_at"`
+	LastCheckedAt *time.Time `db:"last_checked_at" json:"last_checked_at"`
+	WABAAccountID *uuid.UUID `db:"waba_account_id" json:"-"`
+	TemplateStat  string     `db:"template_status" json:"template_status"`
+	Coexist       bool       `db:"coexist" json:"coexist"`
+}
+
+type Service struct{ db *sqlx.DB }
+
+func NewService(db *sqlx.DB) *Service {
+	s := &Service{db: db}
+	fonnte.TenantPreSend = s.sendViaWABA
+	fonnte.TenantAutoMuted = s.autoMuted
+	return s
+}
+
+var ErrNotFound = errors.New("nomor pengirim belum diatur")
+
+// Get: hanya baris WABA (sisa uji coba Fonnte diabaikan).
+func (s *Service) Get(ctx context.Context, tid uuid.UUID) (*Sender, error) {
+	var x Sender
+	err := s.db.GetContext(ctx, &x, `SELECT tenant_id, provider, device_number, status, enabled, last_error, connected_at, last_checked_at, waba_account_id, template_status, coexist
+		FROM tenant_wa_sender WHERE tenant_id=$1 AND provider='waba'`, tid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &x, err
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// Refresh: perbarui status template WABA.
+func (s *Service) Refresh(ctx context.Context, tid uuid.UUID) error {
+	x, err := s.Get(ctx, tid)
+	if err != nil {
+		return err
+	}
+	return s.refreshWABA(ctx, x)
+}
+
+func (s *Service) SetEnabled(ctx context.Context, tid uuid.UUID, on bool) error {
+	r, err := s.db.ExecContext(ctx, `UPDATE tenant_wa_sender SET enabled=$2, updated_at=NOW() WHERE tenant_id=$1 AND provider='waba'`, tid, on)
+	s.invalidateWABA(tid)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Service) Test(ctx context.Context, tid uuid.UUID, target string) error {
+	x, err := s.Get(ctx, tid)
+	if err != nil {
+		return err
+	}
+	if target == "" {
+		target = x.DeviceNumber
+	}
+	return s.testWABA(ctx, x, target, "✅ Tes dari Bookinaja: nomor ini sudah tersambung. Notifikasi booking pelanggan akan dikirim dari nomor ini.")
+}
+
+// Disconnect: berhenti memakai WABA tenant (akun di Meta tidak dihapus).
+func (s *Service) Disconnect(ctx context.Context, tid uuid.UUID) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM tenant_wa_sender WHERE tenant_id=$1`, tid)
+	s.invalidateWABA(tid)
+	return err
+}

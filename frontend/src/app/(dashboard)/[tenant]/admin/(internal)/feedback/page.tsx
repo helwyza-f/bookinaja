@@ -12,7 +12,7 @@ export default function AdminFeedbackPage() {
         {
           title: "Request fitur",
           description: "Catat kebutuhan operasional yang belum tertutup oleh flow sekarang.",
-          href: "/admin/settings/crm",
+          href: "/admin/settings/feedback",
           icon: Sparkles,
         },
         {

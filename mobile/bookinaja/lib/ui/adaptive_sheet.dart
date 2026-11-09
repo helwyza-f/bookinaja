@@ -9,7 +9,9 @@ import 'responsive.dart';
 ///
 /// API-nya meniru [showModalBottomSheet] agar bisa drop-in: cukup ganti nama
 /// pemanggilan. Argumen khusus sheet (shape/enableDrag/dll) diabaikan di jalur
-/// dialog, dan [constraints.maxHeight] dihormati bila di-set.
+/// dialog, dan [constraints.maxHeight] dihormati bila di-set. Lebar dialog
+/// default = [kContentMaxWidth] (sama dgn lebar konten global); picker kecil
+/// pakai [maxWidth]: [kCompactDialogWidth].
 Future<T?> showAdaptiveSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -22,6 +24,7 @@ Future<T?> showAdaptiveSheet<T>({
   ShapeBorder? shape,
   BoxConstraints? constraints,
   Clip? clipBehavior,
+  double maxWidth = kContentMaxWidth,
 }) {
   if (isTabletDevice(context)) {
     final h = MediaQuery.of(context).size.height;
@@ -38,7 +41,7 @@ Future<T?> showAdaptiveSheet<T>({
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r20)),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 480, maxHeight: maxH),
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxH),
           // Keyboard sudah ditangani oleh Dialog (menambah viewInsets ke
           // insetPadding-nya). JANGAN menambah padding lagi di sini — dulu bikin
           // isi terdorong dobel tinggi keyboard (field & tombol janggal/ketutup).

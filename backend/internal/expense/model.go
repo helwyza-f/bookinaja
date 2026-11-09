@@ -17,6 +17,9 @@ type Expense struct {
 	Vendor        string    `db:"vendor" json:"vendor"`
 	Notes         string    `db:"notes" json:"notes"`
 	ReceiptURL    string    `db:"receipt_url" json:"receipt_url"`
+	// Source: '' = dicatat manual; 'inventory_restock' = pembelian stok dari
+	// modul Stok (tak dihitung sbg biaya operasional di Laba-Rugi).
+	Source string `db:"source" json:"source"`
 	// Pencatat biaya (akuntabilitas staff). NULL untuk data lama.
 	CreatedByUserID *uuid.UUID `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
@@ -26,4 +29,8 @@ type Expense struct {
 type Summary struct {
 	Total   int64 `db:"total" json:"total"`
 	Entries int64 `db:"entries" json:"entries"`
+	// StockTotal = bagian Total yg berasal dari pembelian stok.
+	StockTotal int64 `db:"stock_total" json:"stock_total"`
 }
+
+const SourceInventoryRestock = "inventory_restock"

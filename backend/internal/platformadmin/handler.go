@@ -119,6 +119,8 @@ func (h *Handler) SetTenantPlan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	h.repo.LogPlatformSubscriptionChange(c.Request.Context(), tenantID, "platform_subscription_plan",
+		map[string]any{"plan": req.Plan, "admin": c.GetString("userID")})
 	c.JSON(http.StatusOK, gin.H{"message": "plan tenant diperbarui"})
 }
 
@@ -925,4 +927,68 @@ func (h *Handler) UpdateAppVersion(c *gin.Context) {
 	}
 	cfg, _ := h.repo.GetAppVersionConfig(c.Request.Context())
 	c.JSON(http.StatusOK, gin.H{"message": "versi aplikasi diperbarui", "data": cfg})
+}
+
+// POST /platform/tenants/:tenant_id/unarchive — pulihkan workspace yg diarsipkan.
+func (h *Handler) UnarchiveTenant(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant id tidak valid"})
+		return
+	}
+	if err := h.repo.UnarchiveTenant(c.Request.Context(), tenantID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "workspace dipulihkan"})
+}
+
+// PATCH /platform/tenants/:tenant_id/subscription/period — body {"period_end":"YYYY-MM-DD"}
+// (akhir hari itu WIB) atau RFC3339.
+func (h *Handler) SetTenantPeriodEnd(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant id tidak valid"})
+		return
+	}
+	var req struct {
+		PeriodEnd string `json:"period_end"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	raw := strings.TrimSpace(req.PeriodEnd)
+	end, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		wib := time.FixedZone("WIB", 7*3600)
+		d, derr := time.ParseInLocation("2006-01-02", raw, wib)
+		if derr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "format tanggal harus YYYY-MM-DD"})
+			return
+		}
+		end = d.Add(24*time.Hour - time.Second) // akhir hari
+	}
+	if err := h.repo.SetTenantPeriodEnd(c.Request.Context(), tenantID, end); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	h.repo.LogPlatformSubscriptionChange(c.Request.Context(), tenantID, "platform_subscription_period",
+		map[string]any{"period_end": end, "admin": c.GetString("userID")})
+	c.JSON(http.StatusOK, gin.H{"message": "tanggal berakhir langganan diperbarui"})
+}
+
+// GET /platform/tenants/:tenant_id/subscriptions — riwayat order + perubahan admin.
+func (h *Handler) TenantSubscriptionHistory(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant id tidak valid"})
+		return
+	}
+	data, err := h.repo.TenantSubscriptionHistory(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, data)
 }

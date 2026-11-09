@@ -1503,7 +1503,7 @@ func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q R
 			SELECT e.expense_date AS tanggal,
 				COALESCE(NULLIF(e.category, ''), 'Lainnya') AS kategori,
 				COALESCE(e.amount, 0)::numeric AS jumlah
-			FROM expenses e WHERE e.tenant_id = $1
+			FROM expenses e WHERE e.tenant_id = $1 AND e.source <> 'inventory_restock'
 		)`
 	ew, eargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
 	rows, err := r.db.QueryxContext(ctx, expBase+` SELECT kategori AS category, COALESCE(SUM(jumlah), 0) AS amount
@@ -1517,6 +1517,17 @@ func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q R
 	for _, c := range out.ExpenseByCategory {
 		out.Expenses += f(c, "amount")
 	}
+	spBase := `
+		WITH report AS (
+			SELECT e.expense_date AS tanggal, COALESCE(e.amount, 0)::numeric AS jumlah
+			FROM expenses e WHERE e.tenant_id = $1 AND e.source = 'inventory_restock'
+		)`
+	sw, sargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	sp := map[string]any{}
+	if err := r.db.QueryRowxContext(ctx, spBase+` SELECT COALESCE(SUM(jumlah), 0) AS total FROM report`+sw, sargs...).MapScan(sp); err != nil {
+		return out, err
+	}
+	out.StockPurchases = f(normalizeReportRow(sp), "total")
 
 	// HPP & susut dari ledger stok. unit_cost = snapshot saat mutasi; mutasi lama
 	// (sebelum snapshot) memakai harga beli item saat ini.
@@ -1881,9 +1892,14 @@ func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.
 		return TenantReportRowsRes{}, err
 	}
 	summary := map[string]any{}
-	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(jumlah), 0) AS total, COUNT(*) AS entries FROM report`+whereSQL, args...).MapScan(summary); err != nil {
+	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(jumlah), 0) AS total, COUNT(*) AS entries,
+			COALESCE(SUM(jumlah) FILTER (WHERE ref IN (
+				SELECT id::text FROM expenses WHERE tenant_id = $1 AND source = 'inventory_restock')), 0) AS stock_total
+		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
 		return TenantReportRowsRes{}, err
 	}
+	// stock_total = bagian total dari pembelian stok (sudah via HPP; jangan
+	// dikurangkan lagi saat menghitung laba).
 	res.Summary = normalizeReportRow(summary)
 	return res, nil
 }

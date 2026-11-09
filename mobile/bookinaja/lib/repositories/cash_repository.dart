@@ -33,6 +33,24 @@ class CashRepository {
     await _api.post('/admin/cash/drawer/pin/forgot', body: {'password': password});
   }
 
+  // --- PIN Manajer (global per tenant; hash = PIN laci) ---
+
+  Future<ManagerPinState> getManagerPin() async {
+    final res = await _api.get('/admin/manager-pin');
+    return ManagerPinState.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<void> verifyManagerPin(String pin) async {
+    await _api.post('/admin/manager-pin/verify', body: {'pin': pin}, skipManagerPin: true);
+  }
+
+  /// Ganti aksi berpelindung. [pin] wajib benar bila PIN aktif.
+  Future<List<String>> setManagerPinActions(List<String> actions, String pin) async {
+    final res = await _api.put('/admin/manager-pin/actions', body: {'actions': actions, 'pin': pin});
+    final a = res is Map ? res['actions'] : null;
+    return a is List ? a.map((e) => e.toString()).toList() : actions;
+  }
+
   /// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
   /// [date] format YYYY-MM-DD; kosong = hari ini (timezone tenant).
   Future<DailyReport> dailyReport({String date = ''}) async {

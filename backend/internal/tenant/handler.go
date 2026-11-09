@@ -985,6 +985,32 @@ func (h *Handler) SetFnbPublished(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
 }
 
+// SetDiscoverListed — POST /admin/tenant/discover-listed {"listed": bool}.
+func (h *Handler) SetDiscoverListed(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Listed bool `json:"listed"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	if err := h.service.SetDiscoverListed(c.Request.Context(), tID, req.Listed); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui tampilan Jelajah"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"discover_listed": req.Listed})
+}
+
 // SetMenuPublic mengubah visibilitas section menu/produk di halaman publik.
 func (h *Handler) SetMenuPublic(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")

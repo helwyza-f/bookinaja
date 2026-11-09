@@ -2116,6 +2116,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
 		  AND b.deleted_at IS NULL
+		  AND b.status <> 'cancelled' -- booking batal bukan omzet (paritas laporan revenue)
 			AND COALESCE(b.start_time, b.created_at) >= $2
 	`, tenantID, startAt); err != nil {
 		return nil, err
@@ -2143,6 +2144,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			FROM bookings b
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
+			  AND b.status <> 'cancelled'
 				AND COALESCE(b.start_time, b.created_at) >= $2
 			GROUP BY 1
 		)
@@ -2181,6 +2183,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
+			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
 		ORDER BY COALESCE(b.start_time, b.created_at) DESC, b.created_at DESC
 		LIMIT 8
@@ -2211,6 +2214,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
+			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(ot.total_fnb, 0) > 0
 		ORDER BY ot.total_fnb DESC, COALESCE(b.start_time, b.created_at) DESC
@@ -2230,6 +2234,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		FROM bookings b
 		JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1
+			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
 		GROUP BY b.resource_id, r.name
 		ORDER BY revenue DESC, bookings_count DESC

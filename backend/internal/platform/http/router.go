@@ -80,6 +80,10 @@ func NewRouter(cfg routecfg.Config, db *sqlx.DB, rdb *redis.Client) *gin.Engine 
 		r.POST("/api/webhooks/whatsapp", cfg.WhatsAppHandler.Receive)
 	}
 	r.POST("/api/webhooks/midtrans", cfg.MidtransHandler.Webhook)
+	// Google Calendar OAuth callback (publik, tanpa tenant) — lihat gcalendar.
+	if cfg.GCalHandler != nil {
+		r.GET("/api/v1/integrations/google-calendar/callback", cfg.GCalHandler.Callback)
+	}
 	platformrouter.RegisterPlatformRoutes(r, cfg)
 
 	v1 := r.Group("/api/v1")

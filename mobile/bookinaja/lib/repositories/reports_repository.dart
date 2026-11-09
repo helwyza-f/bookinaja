@@ -53,6 +53,7 @@ class ReportsRepository {
       piutang: base.piutang,
       transaksi: base.transaksi,
       biaya: base.biaya,
+      biayaStok: base.biayaStok,
       bookingRevenue: base.bookingRevenue,
       posRevenue: base.posRevenue,
       customersCount: base.customersCount,

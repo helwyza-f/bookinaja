@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +47,9 @@ var ErrInsufficientStock = errors.New("stok tidak mencukupi")
 
 // ErrItemNotTracked dikembalikan bila mencoba mutasi item yang tak dilacak stok.
 var ErrItemNotTracked = errors.New("item tidak dilacak stok")
+
+// ErrIngredientInUse: bahan masih dipakai resep menu — hapus dari resep dulu.
+var ErrIngredientInUse = errors.New("bahan masih dipakai di resep")
 
 type Repository struct {
 	db  *sqlx.DB
@@ -111,6 +116,7 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -119,6 +125,7 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 			END AS status
 		FROM fnb_items
 		WHERE tenant_id = $1
+		  AND COALESCE(kind, '') <> 'archived'
 		  AND id NOT IN (SELECT item_id FROM recipes WHERE tenant_id = $1 AND is_active)`
 	args := []any{tenantID}
 	if onlyTracked {
@@ -138,6 +145,7 @@ func (r *Repository) getItemByID(ctx context.Context, tenantID, itemID uuid.UUID
 	err := r.db.GetContext(ctx, &it, `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -279,6 +287,16 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 		uc := req.UnitCost
 		m.UnitCost = &uc
 	}
+	// Catat sebagai pembelian (Pengeluaran kategori "Pembelian stok"). Mutasi
+	// ditautkan ke baris pengeluaran via ref_type='purchase'.
+	if p := req.Purchase; p != nil && p.Record && reason == ReasonRestock && req.Delta > 0 && req.UnitCost > 0 {
+		expID, err := insertPurchaseExpenseTx(ctx, tx, tenantID, itemID, actorID, req)
+		if err != nil {
+			return Item{}, err
+		}
+		rt := "purchase"
+		m.RefType, m.RefID = &rt, &expID
+	}
 	if _, err := r.applyMovementTx(ctx, tx, tenantID, m, settings.AllowNegative, settings.AutoOutOfStock); err != nil {
 		return Item{}, err
 	}
@@ -299,7 +317,10 @@ func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID
 		UPDATE fnb_items
 		SET track_stock = $3,
 			unit = COALESCE(NULLIF($4, ''), unit),
-			low_stock_threshold = $5
+			low_stock_threshold = $5,
+			-- Berhenti lacak: item yg disembunyikan "otomatis habis" (stok <= 0)
+			-- dimunculkan lagi di kasir; stok tak lagi jadi alasan menyembunyikan.
+			is_available = CASE WHEN NOT $3 AND stock_qty <= 0 THEN true ELSE is_available END
 		WHERE id = $1 AND tenant_id = $2`,
 		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold)
 	if err != nil {
@@ -869,4 +890,90 @@ func rememberPurchaseUnitTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID u
 		`UPDATE fnb_items SET purchase_unit = $3, purchase_factor = $4 WHERE id = $1 AND tenant_id = $2`,
 		itemID, tenantID, label, factor)
 	return err
+}
+
+// insertPurchaseExpenseTx mencatat restock sebagai pembelian di tabel expenses.
+func insertPurchaseExpenseTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID uuid.UUID, actorID *uuid.UUID, req AdjustReq) (uuid.UUID, error) {
+	p := req.Purchase
+	var item struct {
+		Name string `db:"name"`
+		Unit string `db:"unit"`
+	}
+	if err := tx.GetContext(ctx, &item, `SELECT name, COALESCE(unit, '') AS unit FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		return uuid.Nil, err
+	}
+	amount := p.Amount
+	if amount <= 0 {
+		amount = int64(math.Round(req.Delta * req.UnitCost))
+	}
+	if amount <= 0 {
+		return uuid.Nil, fmt.Errorf("total pembelian harus lebih dari 0")
+	}
+	method := strings.TrimSpace(p.PaymentMethod)
+	if method == "" {
+		method = "Cash"
+	}
+	qty := strconv.FormatFloat(req.Delta, 'f', -1, 64)
+	if f := req.PurchaseFactor; f > 1 && strings.TrimSpace(req.PurchaseUnit) != "" {
+		qty = strconv.FormatFloat(req.Delta/f, 'f', -1, 64) + " " + strings.TrimSpace(req.PurchaseUnit)
+	} else if item.Unit != "" {
+		qty += " " + item.Unit
+	}
+	notes := "Stok masuk " + qty
+	if n := strings.TrimSpace(req.Note); n != "" {
+		notes += " — " + n
+	}
+	id := uuid.New()
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO expenses (id, tenant_id, title, category, amount, expense_date, payment_method,
+			vendor, notes, receipt_url, created_by_user_id, source)
+		VALUES ($1,$2,$3,'Pembelian stok',$4,NOW(),$5,$6,$7,$8,$9,'inventory_restock')`,
+		id, tenantID, "Pembelian stok: "+item.Name, amount, method,
+		strings.TrimSpace(p.Vendor), notes, strings.TrimSpace(p.ReceiptURL), actorID)
+	return id, err
+}
+
+// DeleteIngredient menghapus bahan baku. Ditolak bila masih dipakai resep
+// (ErrIngredientInUse + daftar menu). Tanpa riwayat mutasi → hapus permanen;
+// ada riwayat → diarsipkan (kind='archived', tak dilacak, tersembunyi) agar
+// HPP penjualan lampau yang dihitung dari ledger tetap utuh.
+func (r *Repository) DeleteIngredient(ctx context.Context, tenantID, itemID uuid.UUID) (archived bool, menus []string, err error) {
+	var sellable bool
+	if err := r.db.GetContext(ctx, &sellable,
+		`SELECT is_sellable FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		if err == sql.ErrNoRows {
+			return false, nil, fmt.Errorf("bahan tidak ditemukan")
+		}
+		return false, nil, err
+	}
+	if sellable {
+		return false, nil, fmt.Errorf("item ini menu/produk — hapus dari halaman Menu")
+	}
+	if err := r.db.SelectContext(ctx, &menus, `
+		SELECT DISTINCT fi.name FROM recipe_lines rl
+		JOIN recipes rc ON rc.id = rl.recipe_id
+		JOIN fnb_items fi ON fi.id = rc.item_id
+		WHERE rl.ingredient_id = $1 AND rc.tenant_id = $2
+		ORDER BY fi.name`, itemID, tenantID); err != nil {
+		return false, nil, err
+	}
+	if len(menus) > 0 {
+		return false, menus, ErrIngredientInUse
+	}
+	var moves int
+	if err := r.db.GetContext(ctx, &moves,
+		`SELECT COUNT(*) FROM stock_movements WHERE item_id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		return false, nil, err
+	}
+	if moves == 0 {
+		_, err = r.db.ExecContext(ctx, `DELETE FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID)
+	} else {
+		archived = true
+		_, err = r.db.ExecContext(ctx, `UPDATE fnb_items SET kind = 'archived', track_stock = false, is_available = false
+			WHERE id = $1 AND tenant_id = $2`, itemID, tenantID)
+	}
+	if err == nil {
+		r.invalidateMenuCache(ctx, tenantID)
+	}
+	return archived, nil, err
 }

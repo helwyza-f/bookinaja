@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/middleware"
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/http/routecfg"
@@ -29,6 +30,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				appArea.GET("/workspaces/:workspaceId/onboarding", cfg.AccountHandler.GetOnboarding)
 				appArea.PUT("/workspaces/:workspaceId/onboarding/:step", cfg.AccountHandler.UpdateOnboardingStep)
 				appArea.POST("/workspaces/:workspaceId/upload", cfg.AccountHandler.UploadWorkspaceAsset)
+				appArea.POST("/workspaces/:workspaceId/archive", cfg.AccountHandler.ArchiveWorkspace)
 			}
 		}
 
@@ -89,6 +91,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PATCH("/tenants/:tenant_id/discovery", cfg.PlatformHandler.UpdateTenantDiscoveryEditorial)
 			platformProtected.GET("/tenants/:tenant_id", cfg.PlatformHandler.TenantDetail)
 			platformProtected.PATCH("/tenants/:tenant_id/subscription", cfg.PlatformHandler.SetTenantPlan)
+			platformProtected.PATCH("/tenants/:tenant_id/subscription/period", cfg.PlatformHandler.SetTenantPeriodEnd)
+			platformProtected.GET("/tenants/:tenant_id/subscriptions", cfg.PlatformHandler.TenantSubscriptionHistory)
+			platformProtected.POST("/tenants/:tenant_id/unarchive", cfg.PlatformHandler.UnarchiveTenant)
 			platformProtected.GET("/tenants/:tenant_id/customers", cfg.PlatformHandler.TenantCustomers)
 			platformProtected.GET("/tenants/:tenant_id/activity/daily", cfg.PlatformHandler.TenantDailyActivity)
 			platformProtected.GET("/tenants/:tenant_id/transactions", cfg.PlatformHandler.TenantTransactions)
@@ -324,9 +329,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
 						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
 						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)
-						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.RequestWithdrawal)
+						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.RequestWithdrawal)
 						delegAdmin.POST("/bookinaja-pay/withdrawals/:id/cancel", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.CancelWithdrawal)
-						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Refund)
+						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.Refund)
 					}
 					// Setelan pembayaran
 					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
@@ -402,6 +407,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.POST("/tenant/unpublish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UnpublishTenant)
 					delegAdmin.POST("/tenant/fnb-publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetFnbPublished)
 					delegAdmin.POST("/tenant/menu-public", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetMenuPublic)
+					delegAdmin.POST("/tenant/discover-listed", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetDiscoverListed)
 					delegAdmin.PUT("/tenant/self-order", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetSelfOrderEnabled)
 					delegAdmin.GET("/tenant/dinein-readiness", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DineInReadiness)
 					delegAdmin.GET("/growth/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetGrowthSettings)
@@ -577,7 +583,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
-				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.VerifyManualPayment)
+				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.SalesHandler.VerifyManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
 				// Apply promo di kasir = paritas dgn promo Create (butuh langganan aktif).
 				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
@@ -592,9 +598,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
-				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
+				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.CancelNeedsManagerPin), cfg.SalesHandler.Cancel)
 				// Hapus (soft-delete) order dari laporan/daftar — owner-only default.
-				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.SalesHandler.SoftDelete)
+				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.SalesHandler.SoftDelete)
 				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) — dapur/kasir.
 				salesOrders.POST("/:id/fulfillment", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.SetFulfillment)
 			}
@@ -602,6 +608,36 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			pos := adminArea.Group("/pos")
 			{
 				pos.GET("/action-feed", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ActionFeed)
+			}
+
+			// Integrasi Google Calendar (sinkron booking → kalender owner).
+			if cfg.GCalHandler != nil {
+				gcal := adminArea.Group("/admin/integrations/google-calendar")
+				gcal.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.GCalHandler.Status)
+				gcal.POST("/connect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.GCalHandler.Connect)
+				gcal.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.GCalHandler.Disconnect)
+				gcal.POST("/sync", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.GCalHandler.SyncNow)
+			}
+
+			// Nomor WhatsApp pengirim per tenant (notif booking dari nomor bisnis).
+			if cfg.WASenderHandler != nil {
+				ws := adminArea.Group("/admin/wa-sender")
+				ws.GET("", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Status)
+				ws.PUT("/enabled", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetEnabled)
+				ws.POST("/test", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Test)
+				ws.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Disconnect)
+				ws.POST("/waba", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.ConnectWABA)
+				ws.PUT("/customer-notif", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetCustomerNotif)
+			}
+
+			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).
+			managerPin := adminArea.Group("/admin/manager-pin")
+			{
+				managerPin.GET("", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetManagerPin)
+				managerPin.PUT("", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetDrawerPin)
+				managerPin.POST("/verify", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.VerifyDrawerPin)
+				managerPin.POST("/forgot", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.ForgotDrawerPin)
+				managerPin.PUT("/actions", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.SetManagerPinActions)
 			}
 
 			// Cash drawer & sesi kas (opt-in; setelan MATI by default).
@@ -617,12 +653,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
 				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
 				// Koreksi hitung fisik shift yang sudah ditutup (owner salah ketik saat closing).
-				cashGroup.POST("/session/:id/adjust-count", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.AdjustCount)
+				cashGroup.POST("/session/:id/adjust-count", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionShiftAdjust, nil), cfg.CashHandler.AdjustCount)
 				cashGroup.GET("/session/:id/report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.SessionReport)
 				cashGroup.GET("/sessions", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.ListSessions)
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
 				cashGroup.GET("/daily-report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.DailyReport)
-				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
+				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionCashOut, cash.MovementNeedsManagerPin), cfg.CashHandler.RecordMovement)
 			}
 
 			// Membership / kartu stempel (Loyalty Fase 2). Di-gate fitur plan Pro+
@@ -691,6 +727,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.GET("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListIngredients)
 						op.POST("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.CreateIngredient)
 						op.PUT("/ingredients/:id", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.UpdateIngredient)
+						op.DELETE("/ingredients/:id", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.DeleteIngredient)
 					}
 				}
 			}
@@ -756,7 +793,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
 				bookings.GET("/:id", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.GetDetail)
 				bookings.GET("/:id/payment-attempts", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.BillingHandler.ListBookingPaymentAttempts)
-				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.ReservationHandler.Delete)
+				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.Delete)
 				bookings.PUT("/:id/status", middleware.RequireBookingStatusPermission(), cfg.ReservationHandler.UpdateStatus)
 				bookings.PUT("/:id/reschedule", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.Reschedule)
 				bookings.PUT("/:id/note", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateNote)
@@ -767,7 +804,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/:id/upload-proof", middleware.RequirePermission(tenant.PermissionPosCashSettle), func(c *gin.Context) {
 					upload.HandleSingleUpload(c, "payments/proofs")
 				})
-				bookings.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.VerifyManualBookingPayment)
+				bookings.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.BillingHandler.VerifyManualBookingPayment)
 				bookings.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.RejectManualBookingPayment)
 				bookings.POST("/:id/receipt/send", middleware.RequirePermission(tenant.PermissionReceiptsSend), cfg.ReservationHandler.SendReceiptWhatsApp)
 				bookings.POST("/manual", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionBookingsCreate), cfg.ReservationHandler.Create)

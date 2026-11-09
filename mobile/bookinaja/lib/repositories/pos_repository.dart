@@ -229,8 +229,9 @@ class PosRepository {
     await _api.delete('/sales-orders/$orderId', body: {'reason': reason});
   }
 
-  Future<void> cancelOrder(String orderId) async {
-    await _api.post('/sales-orders/$orderId/cancel');
+  /// [background]=true untuk buang draft kasir di latar (tanpa keypad PIN Manajer).
+  Future<void> cancelOrder(String orderId, {bool background = false}) async {
+    await _api.post('/sales-orders/$orderId/cancel', skipManagerPin: background);
   }
 
   /// Kirim pembayaran manual (transfer/QRIS) → menunggu verifikasi.

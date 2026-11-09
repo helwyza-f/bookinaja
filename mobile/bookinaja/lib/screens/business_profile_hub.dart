@@ -35,6 +35,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
   bool _canPreview = false;
   bool _loading = true;
 
+
   @override
   void initState() {
     super.initState();
@@ -42,8 +43,9 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
   }
 
   Future<void> _load() async {
+    final repo = context.read<SettingsRepository>();
     try {
-      final o = await context.read<SettingsRepository>().getOnboardingProgress();
+      final o = await repo.getOnboardingProgress();
       // Pratinjau butuh Identitas & kontak + Branding benar-benar terisi —
       // pakai flag top-level summary (selalu ada, tak tergantung mode/steps).
       // Default false bila key tak ada (mis. gagal muat) → aman: jangan buka

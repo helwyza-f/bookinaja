@@ -303,7 +303,10 @@ type ProfitLossRes struct {
 	InventoryEnabled  bool             `json:"inventory_enabled"`
 	ItemsWithoutCost  int              `json:"items_without_cost"` // item terjual tanpa harga beli
 	ExpenseByCategory []map[string]any `json:"expense_by_category"`
-	Trend             []map[string]any `json:"trend,omitempty"`
+	// StockPurchases = belanja stok periode ini (info arus kas, BUKAN pengurang
+	// laba — biayanya sudah masuk HPP saat barang terjual).
+	StockPurchases float64          `json:"stock_purchases"`
+	Trend          []map[string]any `json:"trend,omitempty"`
 }
 
 // TransactionFilterOptionsRes — pilihan filter dinamis daftar transaksi.

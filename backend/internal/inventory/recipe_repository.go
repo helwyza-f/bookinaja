@@ -265,6 +265,21 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 	// Matikan track_stock item komposit agar tak muncul di layar Stok & tak
 	// terpotong ganda. Nonaktifkan resep → biarkan owner set ulang manual.
 	if isActive {
+		// Barang jadi yang diubah jadi menu resep: nolkan sisa stok lewat mutasi
+		// agar tercatat di kartu stok & angka lama tak muncul lagi bila kelak
+		// dilacak ulang sebagai barang jadi.
+		var leftover float64
+		if err := tx.GetContext(ctx, &leftover,
+			`SELECT CASE WHEN track_stock THEN stock_qty ELSE 0 END FROM fnb_items WHERE id = $1 AND tenant_id = $2`,
+			itemID, tenantID); err != nil {
+			return nil, err
+		}
+		if leftover != 0 {
+			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep — sisa stok dinolkan"}
+			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, false); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE fnb_items SET track_stock = false WHERE id = $1 AND tenant_id = $2`,
 			itemID, tenantID); err != nil {
@@ -530,6 +545,7 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -538,6 +554,7 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 			END AS status
 		FROM fnb_items
 		WHERE tenant_id = $1
+		  AND COALESCE(kind, '') <> 'archived'
 		  AND id NOT IN (SELECT item_id FROM recipes WHERE tenant_id = $1 AND is_active)`
 	if includeSellable {
 		q += ` AND (is_sellable = false OR track_stock = true)`

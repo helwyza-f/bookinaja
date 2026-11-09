@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'responsive.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
@@ -15,6 +16,7 @@ Future<int?> showQtyInput(
 }) {
   return showAdaptiveSheet<int>(
     context: context,
+    maxWidth: kCompactDialogWidth,
     isScrollControlled: true,
     builder: (_) => _QtyInputSheet(name: name, current: current, max: max),
   );

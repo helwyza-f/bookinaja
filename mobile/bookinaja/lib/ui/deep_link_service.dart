@@ -27,6 +27,7 @@ import 'toast.dart';
 ///
 /// Pola tautan yang dikenali:
 ///   - `bookinaja://order/<id>`  atau data FCM {order_id}      → detail order kasir
+///   - `bookinaja://gcal?gcal=ok|cancelled|error` → kembali dari izin Google Calendar
 ///   - `.../verify-email?token=` (akun) / `.../admin/verify-email?token=` (owner)
 ///   - `.../reset-password?token=`                       → set password baru
 class DeepLinkService {
@@ -100,6 +101,27 @@ class DeepLinkService {
         ShellNav.instance.requestTab('Home');
       } else {
         CustomerShellTab.go(CustomerShellTab.discover);
+      }
+      return;
+    }
+
+    // Kembali dari izin Google Calendar (callback backend → bookinaja://gcal).
+    // Tutup tab browser in-app; layar Google Calendar memuat ulang status
+    // sendiri saat app aktif lagi.
+    if (segs.first == 'gcal') {
+      // ignore: discarded_futures
+      closeInAppWebView().catchError((_) {});
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        final status = uri.queryParameters['gcal'] ?? '';
+        if (status == 'ok') {
+          BkToast.success(ctx, 'Google Calendar terhubung');
+        } else if (status == 'cancelled') {
+          BkToast.warning(ctx, 'Koneksi Google Calendar dibatalkan');
+        } else {
+          BkToast.error(ctx, 'Gagal menghubungkan Google Calendar',
+              subtitle: uri.queryParameters['gcal_msg']);
+        }
       }
       return;
     }

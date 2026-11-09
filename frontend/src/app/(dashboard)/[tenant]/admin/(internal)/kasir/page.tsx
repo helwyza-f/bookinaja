@@ -354,7 +354,7 @@ export default function KasirPage() {
     cartGen.current += 1;
     orderInflight.current = null;
     resetOrderState();
-    if (id) api.post(`/sales-orders/${id}/cancel`).catch(() => {});
+    if (id) api.post(`/sales-orders/${id}/cancel`, undefined, { skipManagerPin: true }).catch(() => {});
   }, [resetOrderState]);
 
   // Pastikan ada order pending untuk cart sekarang (promo/reward/pelunasan butuh
@@ -377,7 +377,7 @@ export default function KasirPage() {
       if (!id) throw new Error("Order gagal dibuat");
       if (gen !== cartGen.current) {
         // Keranjang berubah selama order dibuat → order ini basi, buang.
-        api.post(`/sales-orders/${id}/cancel`).catch(() => {});
+        api.post(`/sales-orders/${id}/cancel`, undefined, { skipManagerPin: true }).catch(() => {});
         throw new Error("Keranjang berubah, coba lagi");
       }
       pendingOrderId.current = id;

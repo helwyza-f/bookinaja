@@ -526,8 +526,28 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
             (SELECT COUNT(*) FROM customers c WHERE c.tenant_id = t.id) AS customers_count,
             (SELECT COUNT(*) FROM bookings b WHERE b.tenant_id = t.id) AS bookings_count,
             COALESCE((SELECT SUM(COALESCE(bo.amount,0)) FROM billing_orders bo WHERE bo.tenant_id = t.id AND bo.status IN ('settlement','capture','paid')), 0) AS revenue,
-            COALESCE((SELECT COUNT(*) FROM billing_orders bo WHERE bo.tenant_id = t.id), 0) AS transactions_count
+            COALESCE((SELECT COUNT(*) FROM billing_orders bo WHERE bo.tenant_id = t.id), 0) AS transactions_count,
+            -- Sinyal "workspace tak aktif" (dinilai di UI admin): publish, arsip,
+            -- aktivitas terakhir (booking/transaksi kasir), & jumlah workspace
+            -- milik owner yg sama (deteksi workspace dobel).
+            COALESCE(t.is_published, false) AS is_published,
+            ws.archived_at,
+            GREATEST(
+                (SELECT MAX(b.created_at) FROM bookings b WHERE b.tenant_id = t.id),
+                (SELECT MAX(so.created_at) FROM sales_orders so WHERE so.tenant_id = t.id)
+            ) AS last_activity_at,
+            COALESCE((
+                SELECT COUNT(*) FROM workspace_memberships om
+                JOIN workspaces ow ON ow.id = om.workspace_id
+                WHERE om.account_id = ws.owner_account_id AND om.role = 'owner' AND om.status = 'active'
+            ), 0) AS owner_workspace_count
         FROM tenants t
+        LEFT JOIN LATERAL (
+            SELECT w.archived_at,
+                (SELECT wm.account_id FROM workspace_memberships wm
+                 WHERE wm.workspace_id = w.id AND wm.role = 'owner' ORDER BY wm.created_at LIMIT 1) AS owner_account_id
+            FROM workspaces w WHERE w.tenant_id = t.id LIMIT 1
+        ) ws ON true
         LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'owner'
         LEFT JOIN (
             SELECT
@@ -2268,4 +2288,97 @@ func (r *Repository) UpdateAppVersionConfig(ctx context.Context, cfg AppVersionC
 		mustJSON(payload),
 	)
 	return err
+}
+
+// UnarchiveTenant memulihkan workspace yg diarsipkan owner (tetap unpublished;
+// owner mempublikasikan ulang sendiri).
+func (r *Repository) UnarchiveTenant(ctx context.Context, tenantID uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE workspaces SET archived_at = NULL, updated_at = NOW() WHERE tenant_id = $1 AND archived_at IS NOT NULL`, tenantID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("workspace tidak diarsipkan")
+	}
+	return nil
+}
+
+// SetTenantPeriodEnd mengubah tanggal berakhir langganan (perpanjang/koreksi
+// manual oleh admin platform). Paket & status tetap; tenant Free ditolak (tak
+// punya masa langganan). Status yg sudah lewat/inactive pada paket berbayar
+// dihidupkan lagi jadi active bila tanggal baru di masa depan.
+func (r *Repository) SetTenantPeriodEnd(ctx context.Context, tenantID uuid.UUID, end time.Time) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE tenants
+		SET subscription_current_period_end = $2,
+			subscription_current_period_start = COALESCE(subscription_current_period_start, NOW()),
+			subscription_status = CASE
+				WHEN subscription_status IN ('trial', 'suspended') THEN subscription_status
+				WHEN $2 > NOW() THEN 'active'
+				ELSE subscription_status
+			END
+		WHERE id = $1 AND plan <> 'free'`, tenantID, end)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("tenant tidak ditemukan atau masih paket Free — ubah paket dulu")
+	}
+	return nil
+}
+
+// LogPlatformSubscriptionChange mencatat perubahan langganan oleh admin platform
+// ke tenant_audit_logs (actor_user_id NULL; identitas admin di metadata).
+func (r *Repository) LogPlatformSubscriptionChange(ctx context.Context, tenantID uuid.UUID, action string, meta map[string]any) {
+	raw, _ := json.Marshal(meta)
+	_, _ = r.db.ExecContext(ctx, `
+		INSERT INTO tenant_audit_logs (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata, created_at)
+		VALUES ($1, $2, NULL, $3, 'subscription', NULL, $4, NOW())`,
+		uuid.New(), tenantID, action, raw)
+}
+
+// TenantSubscriptionHistory = order langganan (billing_orders) + perubahan
+// manual admin platform, masing-masing terbaru dulu.
+func (r *Repository) TenantSubscriptionHistory(ctx context.Context, tenantID uuid.UUID) (map[string]any, error) {
+	orders := []map[string]any{}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT order_id, plan, billing_interval, amount, status,
+			COALESCE(payment_method, 'gateway') AS payment_method,
+			COALESCE(midtrans_payment_type, '') AS payment_type,
+			created_at, updated_at, reviewed_at
+		FROM billing_orders WHERE tenant_id = $1
+		ORDER BY created_at DESC LIMIT 100`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		m := map[string]any{}
+		if err := rows.MapScan(m); err != nil {
+			return nil, err
+		}
+		orders = append(orders, normalizeRow(m))
+	}
+	changes := []map[string]any{}
+	crow, err := r.db.QueryxContext(ctx, `
+		SELECT action, metadata, created_at FROM tenant_audit_logs
+		WHERE tenant_id = $1 AND action LIKE 'platform_subscription_%'
+		ORDER BY created_at DESC LIMIT 100`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer crow.Close()
+	for crow.Next() {
+		var action string
+		var meta []byte
+		var at time.Time
+		if err := crow.Scan(&action, &meta, &at); err != nil {
+			return nil, err
+		}
+		var md map[string]any
+		_ = json.Unmarshal(meta, &md)
+		changes = append(changes, map[string]any{"action": action, "metadata": md, "created_at": at})
+	}
+	return map[string]any{"orders": orders, "admin_changes": changes}, nil
 }

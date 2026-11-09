@@ -22,6 +22,8 @@ import 'repositories/pos_feed_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/cash_repository.dart';
+import 'screens/cash_pin_sheet.dart' show promptManagerPin, managerPinActionPrompt;
+import 'ui/nav_key.dart';
 import 'repositories/inventory_repository.dart';
 import 'dart:async';
 
@@ -144,6 +146,34 @@ void main() async {
   // Muat config runtime (mis. nomor WA support dari admin panel) — best-effort.
   AppRuntimeConfig.instance.load();
 
+  final cashRepo = CashRepository(api);
+  // PIN Manajer: aksi berpelindung (hapus/batal transaksi) → keypad global,
+  // PIN diverifikasi server lalu request diulang dgn header X-Manager-Pin.
+  api.managerPinPrompter = (action) async {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null) return null;
+    var length = 6;
+    try {
+      length = (await cashRepo.getManagerPin()).pinLength;
+    } catch (_) {}
+    if (!ctx.mounted) return null;
+    return promptManagerPin(
+      ctx,
+      length: length,
+      subtitle: managerPinActionPrompt(action),
+      verify: (pin) async {
+        try {
+          await cashRepo.verifyManagerPin(pin);
+          return null;
+        } on ApiException catch (e) {
+          return e.statusCode == 400 ? 'PIN salah' : e.message;
+        } catch (_) {
+          return 'Gagal memverifikasi PIN';
+        }
+      },
+    );
+  };
+
   runApp(
     BookinajaAdmin(
       authController: authController,
@@ -154,7 +184,7 @@ void main() async {
       posFeedRepo: PosFeedRepository(api),
       catalogRepo: CatalogRepository(api),
       settingsRepo: SettingsRepository(api),
-      cashRepo: CashRepository(api),
+      cashRepo: cashRepo,
       inventoryRepo: InventoryRepository(api),
       fnbRepo: FnbRepository(api),
       dineInRepo: DineInRepository(api),

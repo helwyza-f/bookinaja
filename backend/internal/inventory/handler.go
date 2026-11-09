@@ -427,3 +427,32 @@ func (h *Handler) CancelOpname(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+// DELETE /admin/inventory/ingredients/:id → {deleted|archived}; 409 bila
+// masih dipakai resep (+ daftar menu).
+func (h *Handler) DeleteIngredient(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id invalid"})
+		return
+	}
+	archived, menus, err := h.service.DeleteIngredient(c.Request.Context(), tenantID, itemID)
+	if errors.Is(err, ErrIngredientInUse) {
+		c.JSON(http.StatusConflict, gin.H{
+			"error": "Bahan masih dipakai di resep: " + strings.Join(menus, ", ") + ". Hapus dari resep dulu.",
+			"code":  "INGREDIENT_IN_USE",
+			"menus": menus,
+		})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "archived": archived})
+}

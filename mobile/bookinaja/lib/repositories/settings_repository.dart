@@ -484,6 +484,11 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// POST /admin/tenant/discover-listed {listed} → tampil/sembunyikan bisnis dari
+  /// Jelajah Bookinaja (unlisted). Halaman & link booking tetap aktif.
+  Future<void> setDiscoverListed(bool listed) =>
+      _api.post('/admin/tenant/discover-listed', body: {'listed': listed});
+
   /// POST /admin/tenant/menu-public {public} → tampil/sembunyikan section
   /// menu/produk di halaman publik (terpisah dari fnb_published & is_published).
   Future<void> setMenuPublic(bool public) =>
@@ -710,4 +715,42 @@ class SettingsRepository {
   Future<void> bpayRefund({required String ledgerId, required int amount, required String reason}) async {
     await _api.post('/admin/bookinaja-pay/refunds', body: {'ledger_id': ledgerId, 'amount': amount, 'reason': reason});
   }
+
+  // --- Integrasi Google Calendar (/admin/integrations/google-calendar) ---
+
+  Map<String, dynamic> _map(dynamic r) => r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+
+  Future<Map<String, dynamic>> googleCalendarStatus() async =>
+      _map(await _api.get('/admin/integrations/google-calendar'));
+
+  /// URL persetujuan Google (dibuka di browser eksternal).
+  Future<String> googleCalendarConnectUrl() async {
+    final r = _map(await _api.post('/admin/integrations/google-calendar/connect',
+        // Setelah izin Google, callback membuka app lagi via deep link ini.
+        body: const {'return_to': 'bookinaja://gcal'}));
+    return '${r['auth_url'] ?? ''}';
+  }
+
+  Future<Map<String, dynamic>> googleCalendarSync() async =>
+      _map(await _api.post('/admin/integrations/google-calendar/sync', body: const {}));
+
+  Future<void> googleCalendarDisconnect() async {
+    await _api.post('/admin/integrations/google-calendar/disconnect', body: const {});
+  }
+
+  // ── Nomor WhatsApp pengirim per tenant ──
+  Future<Map<String, dynamic>> waSenderStatus() async => _map(await _api.get('/admin/wa-sender'));
+
+  Future<Map<String, dynamic>> waSenderSetEnabled(bool on) async =>
+      _map(await _api.put('/admin/wa-sender/enabled', body: {'enabled': on}));
+
+  Future<Map<String, dynamic>> waSenderSetCustomerNotif(bool on) async =>
+      _map(await _api.put('/admin/wa-sender/customer-notif', body: {'enabled': on}));
+
+  Future<void> waSenderTest() async {
+    await _api.post('/admin/wa-sender/test', body: const {});
+  }
+
+  Future<Map<String, dynamic>> waSenderDisconnect() async =>
+      _map(await _api.post('/admin/wa-sender/disconnect', body: const {}));
 }

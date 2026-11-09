@@ -24,6 +24,16 @@ export function pinMarkerFrom(d: Record<string, unknown> | null | undefined): st
   return Number(d.cash_drawer_pin_length) === 4 ? "4" : "6";
 }
 
+/**
+ * Penanda PIN khusus buka laci manual: kosong bila PIN Manajer tak melindungi
+ * aksi "drawer_open" (manager_pin_actions). Field absen (server lama) = dilindungi.
+ */
+export function drawerPinMarkerFrom(d: Record<string, unknown> | null | undefined): string {
+  const actions = d?.manager_pin_actions;
+  if (Array.isArray(actions) && !actions.includes("drawer_open")) return "";
+  return pinMarkerFrom(d);
+}
+
 /** Verifikasi PIN di server. 400 = salah; 429 = terkunci (toast). */
 export async function verifyDrawerPin(pin: string): Promise<boolean> {
   try {

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'responsive.dart';
 import 'package:flutter/services.dart' show NetworkAssetBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -46,6 +47,7 @@ Future<void> shareReceiptViaWa(
 }) async {
   final mode = await showAdaptiveSheet<String>(
     context: context,
+    maxWidth: kCompactDialogWidth,
     builder: (_) => const _ShareModeSheet(),
   );
   if (mode == null || !context.mounted) return;

@@ -52,6 +52,7 @@ import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
 import { BookingLiveController, type BookingLiveHandle } from "@/components/customer/booking-live-controller";
 import { ReviewDialog } from "@/components/customer/review-dialog";
 import { RescheduleDialog } from "@/components/customer/reschedule-dialog";
+import { AddToCalendar } from "@/components/customer/add-to-calendar";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { customerBookingChannel } from "@/lib/realtime/channels";
 import {
@@ -894,6 +895,23 @@ export default function CustomerBookingDetail() {
             <CalendarDays className="mr-2 h-4 w-4" />
             Ubah jadwal
           </Button>
+        ) : null}
+
+        {/* Simpan ke kalender pelanggan — hanya booking yang masih akan datang. */}
+        {booking &&
+        !["cancelled", "completed", "expired", "no_show"].includes(String(booking.status)) &&
+        new Date(booking.end_time).getTime() > Date.now() ? (
+          <AddToCalendar
+            filename={`booking-${bookingReference}.ics`}
+            event={{
+              uid: String(booking.id),
+              title: `${booking.resource_name} · ${booking.tenant_name || "Bookinaja"}`,
+              start: booking.start_time,
+              end: booking.end_time,
+              details: `Booking ${bookingReference} di ${booking.tenant_name || "Bookinaja"}.\nDetail: ${typeof window !== "undefined" ? window.location.href : ""}`,
+              location: booking.tenant_name || undefined,
+            }}
+          />
         ) : null}
 
         <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">

@@ -1022,7 +1022,12 @@ class _DetailHero extends StatelessWidget {
         return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}',
             aging == null ? 'Nota belum lunas' : '${aging.totalCount} nota belum lunas', null);
       case ReportKind.biaya:
-        return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran',
+        return _hero(
+            'Total biaya',
+            'Rp ${rupiah(b.biaya)}',
+            b.biayaStok > 0
+                ? '${b.expenses.length} pengeluaran · termasuk belanja stok Rp ${rupiah(b.biayaStok)}'
+                : '${b.expenses.length} pengeluaran',
             ReportBundle.deltaPct(b.biaya, prev?.biaya ?? 0));
       case ReportKind.pelanggan:
         final list = context.watch<ReportsController>().customers.data;
@@ -1502,7 +1507,7 @@ class _RingkasanHeader extends StatelessWidget {
           Text('Rp ${rupiah(b.laba)}',
               style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text('Diterima Rp ${rupiah(b.diterima)} − Biaya Rp ${rupiah(b.biaya)}',
+          Text('Diterima Rp ${rupiah(b.diterima)} − Biaya Rp ${rupiah(b.biayaOperasional)}',
               style: BKText.hintN.copyWith(color: Colors.white70)),
         ],
       ),

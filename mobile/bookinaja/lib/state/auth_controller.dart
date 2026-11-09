@@ -443,6 +443,12 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Arsipkan workspace (owner) lalu segarkan daftar picker.
+  Future<void> archiveWorkspace(Workspace w, String confirmName) async {
+    await _repo.archiveWorkspace(w.id, confirmName);
+    await loadWorkspaces(silent: true);
+  }
+
   /// Langkah 3: pilih workspace → masuk operasional.
   Future<void> selectWorkspace(Workspace w) async {
     await _repo.selectWorkspace(w);

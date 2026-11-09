@@ -36,6 +36,8 @@ type Item struct {
 	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit"`
 	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor"`
 	IsAvailable    bool    `db:"is_available" json:"is_available"`
+	// Pernah ada mutasi stok (restock/jual/opname). false = baru dilacak, belum diisi.
+	HasMovements bool `db:"has_movements" json:"has_movements"`
 	// Status turunan: 'ok' | 'low' | 'out' (dihitung di query).
 	Status string `db:"status" json:"status"`
 }
@@ -80,6 +82,18 @@ type AdjustReq struct {
 	// Opsional: ingat satuan beli yg dipakai (restock berikutnya default ke sini).
 	PurchaseUnit   string  `json:"purchase_unit"`
 	PurchaseFactor float64 `json:"purchase_factor"`
+	// Opsional (restock): catat juga sebagai pembelian di Pengeluaran
+	// (kategori "Pembelian stok", tak mengurangi laba — sudah via HPP).
+	Purchase *PurchaseReq `json:"purchase"`
+}
+
+// PurchaseReq = detail pembelian yg menyertai restock.
+type PurchaseReq struct {
+	Record        bool   `json:"record"`
+	Amount        int64  `json:"amount"` // total dibayar; 0 = delta × unit_cost
+	Vendor        string `json:"vendor"`
+	PaymentMethod string `json:"payment_method"` // Cash|Transfer|QRIS|Belum dibayar
+	ReceiptURL    string `json:"receipt_url"`
 }
 
 // OpnameSession = satu sesi stock opname.

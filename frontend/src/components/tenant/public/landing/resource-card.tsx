@@ -38,7 +38,7 @@ export function ResourceCard({
   const bookHref = `/bookings/${res.id}`;
   const bookLabel = "Booking sekarang";
   const timedDescription =
-    res.description || "Resource siap ditampilkan untuk booking customer.";
+    res.description || "Pilih jadwal & booking online.";
   const resolvedPriceUnitLabel = rawUnit || priceUnitLabel;
 
   const cardRadiusClass =
@@ -72,8 +72,15 @@ export function ResourceCard({
                 className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs font-black uppercase tracking-[0.2em] text-white/35">
-                No Image
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-200 to-slate-100 dark:from-white/10 dark:to-white/5">
+                <span className="text-4xl font-[1000] uppercase tracking-tight text-slate-400 dark:text-white/30">
+                  {res.name
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join("")}
+                </span>
               </div>
             )}
 

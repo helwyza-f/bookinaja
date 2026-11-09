@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../utils/calendar_link.dart';
 
 import '../../theme.dart';
 import '../../ui/mascot.dart';
@@ -209,6 +212,17 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                     onPressed: () => _rescheduleSheet(d),
                     icon: const Icon(Icons.edit_calendar_outlined, size: 18),
                     label: const Text('Ubah jadwal', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ],
+                // Simpan jadwal ke Google Calendar pelanggan (booking yang akan datang).
+                if (_canAddToCalendar(d)) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.ink2, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),
+                    onPressed: () => _addToCalendar(d),
+                    icon: const Icon(Icons.event_available_outlined, size: 18),
+                    label: const Text('Simpan ke Google Calendar', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
                 // Satu baris "langkah berikutnya" untuk booking terkonfirmasi yang
@@ -610,6 +624,25 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   // Label seksi seragam (detail_kit) — dipakai di atas kartu.
+  bool _canAddToCalendar(BookingDetail d) {
+    if (const ['cancelled', 'completed', 'expired', 'no_show'].contains(d.statusRaw)) return false;
+    final end = DateTime.tryParse(d.endTime);
+    return end != null && end.isAfter(DateTime.now()) && DateTime.tryParse(d.startTime) != null;
+  }
+
+  Future<void> _addToCalendar(BookingDetail d) async {
+    final uri = googleCalendarUri(
+      title: '${d.resourceName} · ${d.tenantName.isEmpty ? 'Bookinaja' : d.tenantName}',
+      start: DateTime.parse(d.startTime),
+      end: DateTime.parse(d.endTime),
+      details: 'Booking di ${d.tenantName.isEmpty ? 'Bookinaja' : d.tenantName}.',
+      location: d.tenantName,
+    );
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      BkToast.error(context, 'Gagal membuka Google Calendar');
+    }
+  }
+
   Widget _sectionLabel(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 22, 2, 12),
         child: DetailSectionHeader(t),

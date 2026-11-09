@@ -38,6 +38,8 @@ class CashController extends ChangeNotifier {
   bool get drawerEnabled => settingsLoaded && settings.drawerEnabled;
   // PIN laci aktif → buka laci manual, tes, & ubah setelan wajib verifikasi.
   bool get pinEnabled => settingsLoaded && settings.hasPin;
+  // Buka laci manual butuh PIN: PIN aktif & aksi drawer_open dilindungi.
+  bool get drawerPinRequired => pinEnabled && settings.drawerProtected;
   // PIN terakhir yang lolos verifikasi/diset — dikirim sbg current_pin saat ubah/hapus.
   String _knownPin = '';
 
@@ -121,6 +123,14 @@ class CashController extends ChangeNotifier {
     _knownPin = pin;
     settings = await _repo.getSettings();
     notifyListeners();
+  }
+
+  /// Ganti aksi berpelindung PIN Manajer (pakai PIN terverifikasi terakhir).
+  Future<List<String>> setManagerPinActions(List<String> actions) async {
+    final out = await _repo.setManagerPinActions(actions, _knownPin);
+    settings = await _repo.getSettings();
+    notifyListeners();
+    return out;
   }
 
   /// Reset PIN via password pemilik (lupa PIN), lalu tarik ulang setelan.
