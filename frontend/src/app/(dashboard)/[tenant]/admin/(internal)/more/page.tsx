@@ -33,6 +33,7 @@ import {
   Wallet,
   type LucideIcon,
   ShieldCheck,
+  CalendarCheck2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -124,6 +125,7 @@ function buildTiles(
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
     { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
+    { section: "settings", href: "/admin/settings/google-calendar", label: "Google Calendar", hint: "Sinkron booking ke kalender", icon: CalendarCheck2 },
     { section: "settings", href: "/admin/settings/manager-pin", label: "PIN Manajer", hint: "Kunci hapus & batal transaksi dengan PIN", icon: ShieldCheck },
     // Mode Aplikasi, Akun owner & Log aktivitas diciutkan ke "Pengaturan
     // lanjutan" (mirror advanced_settings_screen mobile).

@@ -32,6 +32,7 @@ import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
 import 'manager_pin_screen.dart';
+import 'google_calendar_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
@@ -247,6 +248,14 @@ class MoreHubScreen extends StatelessWidget {
           'Cash drawer',
           'Laci kas & sesi shift (opsional)',
           () => go(const CashDrawerSettingsScreen()),
+        ),
+      if (auth.isOwner)
+        _tile(
+          context,
+          Icons.event_available_outlined,
+          'Google Calendar',
+          'Sinkron booking ke kalender',
+          () => go(const GoogleCalendarScreen()),
         ),
       if (auth.can(Perm.posCashSettle))
         _tile(

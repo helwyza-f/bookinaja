@@ -37,7 +37,14 @@ type Service struct {
 	staffNotifier   staffNotifier
 	loyaltyFlusher  loyaltyFlusher
 	pricing         *pricing.Engine
+	calendarKicker  calendarKicker
 }
+
+// calendarKicker memicu sinkron Google Calendar tenant (gcalendar.Service).
+type calendarKicker interface{ KickString(tenantID string) }
+
+// SetCalendarKicker menyuntik pemicu sinkron Google Calendar. Best-effort.
+func (s *Service) SetCalendarKicker(k calendarKicker) { s.calendarKicker = k }
 
 // loyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
 // setelah booking lunas/selesai. Diimplementasi loyalty.Service. Best-effort.
@@ -1471,6 +1478,9 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 }
 
 func (s *Service) emitBookingRealtime(ctx context.Context, eventType string, booking *BookingDetail, meta map[string]any) {
+	if booking != nil && s.calendarKicker != nil {
+		s.calendarKicker.KickString(booking.TenantID.String())
+	}
 	if s.realtime == nil || booking == nil {
 		return
 	}

@@ -605,6 +605,15 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				pos.GET("/action-feed", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ActionFeed)
 			}
 
+			// Integrasi Google Calendar (sinkron booking → kalender owner).
+			if cfg.GCalHandler != nil {
+				gcal := adminArea.Group("/admin/integrations/google-calendar")
+				gcal.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.GCalHandler.Status)
+				gcal.POST("/connect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.GCalHandler.Connect)
+				gcal.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.GCalHandler.Disconnect)
+				gcal.POST("/sync", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.GCalHandler.SyncNow)
+			}
+
 			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).
 			managerPin := adminArea.Group("/admin/manager-pin")
 			{

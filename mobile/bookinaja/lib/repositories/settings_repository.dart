@@ -710,4 +710,24 @@ class SettingsRepository {
   Future<void> bpayRefund({required String ledgerId, required int amount, required String reason}) async {
     await _api.post('/admin/bookinaja-pay/refunds', body: {'ledger_id': ledgerId, 'amount': amount, 'reason': reason});
   }
+
+  // --- Integrasi Google Calendar (/admin/integrations/google-calendar) ---
+
+  Map<String, dynamic> _map(dynamic r) => r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+
+  Future<Map<String, dynamic>> googleCalendarStatus() async =>
+      _map(await _api.get('/admin/integrations/google-calendar'));
+
+  /// URL persetujuan Google (dibuka di browser eksternal).
+  Future<String> googleCalendarConnectUrl() async {
+    final r = _map(await _api.post('/admin/integrations/google-calendar/connect', body: const {}));
+    return '${r['auth_url'] ?? ''}';
+  }
+
+  Future<Map<String, dynamic>> googleCalendarSync() async =>
+      _map(await _api.post('/admin/integrations/google-calendar/sync', body: const {}));
+
+  Future<void> googleCalendarDisconnect() async {
+    await _api.post('/admin/integrations/google-calendar/disconnect', body: const {});
+  }
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/gcalendar"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
 	"github.com/helwiza/backend/internal/loyalty"
@@ -44,6 +45,7 @@ type Config struct {
 	FnbHandler            *fnb.Handler
 	ExpenseHandler        *expense.Handler
 	CashHandler           *cash.Handler
+	GCalHandler           *gcalendar.Handler
 	InventoryHandler      *inventory.Handler
 	SalesHandler          *sales.Handler
 	BillingHandler        *billing.Handler

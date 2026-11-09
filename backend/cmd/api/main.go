@@ -20,6 +20,7 @@ import (
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/gcalendar"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
 	"github.com/helwiza/backend/internal/loyalty"
@@ -271,6 +272,10 @@ func main() {
 	// Order POS/self-order lunas via gateway (midtrans/xendit) → earn + tukar poin.
 	midtransSvc.SetOrderAccrualHook(salesRepo.AccrueOrderRewards)
 	reservationSvc.SetStaffNotifier(notificationSvc)
+	// Google Calendar: sinkron booking → kalender owner (real-time + worker 2 mnt).
+	gcalSvc := gcalendar.NewService(db)
+	reservationSvc.SetCalendarKicker(gcalSvc)
+	gcalSvc.StartWorker(2 * time.Minute)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).
 	scheduler.SetNotifiers(notificationSvc, notificationSvc)
@@ -328,6 +333,7 @@ func main() {
 		LoyaltyHandler:        loyaltyHdl,
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
+		GCalHandler:           gcalendar.NewHandler(gcalSvc),
 		InventoryHandler:      inventoryHdl,
 		SalesHandler:          salesHdl,
 		BillingHandler:        billingHdl,
