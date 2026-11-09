@@ -878,6 +878,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   tooltip: 'Edit bahan',
                   icon: const Icon(Icons.edit_outlined, size: 18, color: BK.ink2),
                 ),
+              ] else ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: () => _productMenu(it),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Lainnya',
+                  icon: const Icon(Icons.more_horiz_rounded, size: 20, color: BK.ink2),
+                ),
               ],
               const SizedBox(width: 4),
               OutlinedButton.icon(
@@ -932,6 +940,69 @@ class _InventoryScreenState extends State<InventoryScreen> {
       );
       if (!mounted) return;
       BkToast.success(context, result.purchase != null ? 'Stok diperbarui & pembelian dicatat' : 'Stok diperbarui');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    }
+  }
+
+  // --- Menu produk dilacak: kartu stok / berhenti lacak (salah pilih) ---
+  Future<void> _productMenu(InventoryItem it) async {
+    final act = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text(it.name, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.history_rounded, color: BK.ink2),
+              title: const Text('Lihat kartu stok', style: BKText.bodyN),
+              onTap: () => Navigator.pop(ctx, 'history'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.remove_circle_outline_rounded, color: BK.crit),
+              title: Text('Berhenti lacak stok', style: BKText.bodyN.copyWith(color: BK.crit)),
+              subtitle: const Text('Produk tetap dijual seperti biasa, hanya stoknya tidak dihitung lagi.',
+                  style: BKText.smallN),
+              onTap: () => Navigator.pop(ctx, 'untrack'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || act == null) return;
+    if (act == 'history') return _showMovements(it);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Berhenti lacak ${it.name}?', style: BKText.title),
+        content: Text(
+            'Stok produk ini tidak lagi dihitung & tidak muncul di daftar Stok. Riwayat mutasinya tetap tersimpan, dan bisa dilacak lagi kapan saja.',
+            style: BKText.bodyN.copyWith(height: 1.4)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3),
+              child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              style: TextButton.styleFrom(foregroundColor: BK.crit),
+              child: const Text('Berhenti lacak')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await _repo.setTracking(itemId: it.id, track: false);
+      if (!mounted) return;
+      BkToast.success(context, '${it.name} tidak dilacak lagi');
       await _load();
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
