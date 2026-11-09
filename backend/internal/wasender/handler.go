@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/fonnte"
+	"github.com/helwiza/backend/internal/platform/whatsapp"
 )
 
 type Handler struct{ svc *Service }
@@ -30,23 +31,28 @@ func (h *Handler) Status(c *gin.Context) {
 		return
 	}
 	available := fonnte.AccountToken() != ""
+	appID, cfgID := whatsapp.ESConfig()
+	waba := gin.H{"available": whatsapp.ESReady(), "app_id": appID, "config_id": cfgID}
 	x, err := h.svc.Get(c.Request.Context(), tid)
 	if errors.Is(err, ErrNotFound) {
-		c.JSON(http.StatusOK, gin.H{"configured": false, "available": available})
+		c.JSON(http.StatusOK, gin.H{"configured": false, "available": available, "waba": waba})
 		return
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	res := gin.H{"configured": true, "available": available}
+	res := gin.H{"configured": true, "available": available, "waba": waba}
 	if info, rerr := h.svc.Refresh(c.Request.Context(), tid); rerr == nil {
-		res["package"], res["quota"], res["expired"] = info.Package, info.Quota, info.Expired
+		if info != nil {
+			res["package"], res["quota"], res["expired"] = info.Package, info.Quota, info.Expired
+		}
 		x, _ = h.svc.Get(c.Request.Context(), tid)
 	}
+	res["template_status"], res["coexist"] = x.TemplateStat, x.Coexist
 	res["provider"], res["device_number"], res["status"] = x.Provider, x.DeviceNumber, x.Status
 	res["enabled"], res["last_error"], res["connected_at"] = x.Enabled, x.LastError, x.ConnectedAt
-	res["active"] = x.Enabled && x.Status == "connected"
+	res["active"] = x.Enabled && x.Status == "connected" && (x.Provider != "waba" || x.TemplateStat == "APPROVED")
 	c.JSON(http.StatusOK, res)
 }
 
@@ -127,6 +133,30 @@ func (h *Handler) Disconnect(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Disconnect(c.Request.Context(), tid); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	h.Status(c)
+}
+
+// POST /admin/wa-sender/waba {code, waba_id, phone_number_id, coexist}
+// — hasil Embedded Signup dari web.
+func (h *Handler) ConnectWABA(c *gin.Context) {
+	tid, ok := tenantID(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Code          string `json:"code"`
+		WABAID        string `json:"waba_id"`
+		PhoneNumberID string `json:"phone_number_id"`
+		Coexist       bool   `json:"coexist"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "body invalid"})
+		return
+	}
+	if err := h.svc.ConnectWABA(c.Request.Context(), tid, req.Code, req.WABAID, req.PhoneNumberID, req.Coexist); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

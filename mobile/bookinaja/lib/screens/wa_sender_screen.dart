@@ -3,6 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
+import '../state/auth_controller.dart';
 
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
@@ -189,7 +193,10 @@ class _WaSenderScreenState extends State<WaSenderScreen> {
     final configured = st['configured'] == true;
     final connected = configured && st['status'] == 'connected';
     final active = st['active'] == true;
-    final canSetup = st['available'] == true || configured;
+    final isWaba = st['provider'] == 'waba';
+    final wabaReady = (st['waba'] is Map) && (st['waba'] as Map)['available'] == true;
+    final tmpl = '${st['template_status'] ?? ''}'.toUpperCase();
+    final canSetup = st['available'] == true || (configured && !isWaba);
     final num = '${st['device_number'] ?? ''}';
     final digits = _number.text.replaceAll(RegExp(r'\D'), '');
 
@@ -206,7 +213,8 @@ class _WaSenderScreenState extends State<WaSenderScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(connected ? 'Terhubung: +$num' : 'Kirim notifikasi dari nomor bisnismu', style: BKText.title),
+              Text(connected ? '${isWaba ? 'WhatsApp Business resmi' : 'Terhubung'}: +$num' : 'Kirim notifikasi dari nomor bisnismu',
+                  style: BKText.title),
               const SizedBox(height: 4),
               Text(
                 connected
@@ -234,6 +242,19 @@ class _WaSenderScreenState extends State<WaSenderScreen> {
                     style: BKText.smallN),
               ),
             ]),
+          ),
+        ],
+        if (connected && isWaba && tmpl != 'APPROVED') ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.radius)),
+            child: Text(
+              tmpl == 'REJECTED'
+                  ? 'Template pesan ditolak Meta. Tim Bookinaja akan membantu — sementara notifikasi lewat nomor Bookinaja.'
+                  : 'Template pesan sedang ditinjau Meta (biasanya beberapa menit, maks. 24 jam). Sementara itu notifikasi tetap lewat nomor Bookinaja.',
+              style: BKText.smallN,
+            ),
           ),
         ],
         if (connected) ...[
@@ -276,7 +297,22 @@ class _WaSenderScreenState extends State<WaSenderScreen> {
             ),
           ),
         ],
-        if (!canSetup) ...[
+        if (!connected && wabaReady && _qr == null) ...[
+          const SizedBox(height: 16),
+          const Text('Atau: WhatsApp Business resmi (Meta)', style: BKText.bodyN),
+          const SizedBox(height: 4),
+          const Text(
+              'Jalur resmi, aman dari blokir. Prosesnya lewat login Facebook, jadi dibuka di dashboard web (sekitar 10 menit).',
+              style: BKText.smallN),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
+            onPressed: _openWeb,
+            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            label: const Text('Hubungkan di web'),
+          ),
+        ],
+        if (!canSetup && !wabaReady) ...[
           const SizedBox(height: 10),
           const Text('Fitur ini belum aktif di server. Hubungi tim Bookinaja untuk mengaktifkannya.',
               style: BKText.smallN),
@@ -284,6 +320,13 @@ class _WaSenderScreenState extends State<WaSenderScreen> {
         if (_qr != null && !connected) ..._qrBlock(digits),
       ]),
     );
+  }
+
+  Future<void> _openWeb() async {
+    final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
+    if (slug.isEmpty) return;
+    await launchUrl(Uri.parse('https://$slug.${AppConfig.linkHost}/admin/settings/whatsapp-sender'),
+        mode: LaunchMode.externalApplication);
   }
 
   List<Widget> _qrBlock(String digits) {

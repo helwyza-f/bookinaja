@@ -28,6 +28,9 @@ type Sender struct {
 	LastError     string     `db:"last_error" json:"last_error"`
 	ConnectedAt   *time.Time `db:"connected_at" json:"connected_at"`
 	LastCheckedAt *time.Time `db:"last_checked_at" json:"last_checked_at"`
+	WABAAccountID *uuid.UUID `db:"waba_account_id" json:"-"`
+	TemplateStat  string     `db:"template_status" json:"template_status"`
+	Coexist       bool       `db:"coexist" json:"coexist"`
 }
 
 type cached struct {
@@ -45,6 +48,7 @@ func NewService(db *sqlx.DB) *Service {
 	s := &Service{db: db, cache: map[string]cached{}}
 	fonnte.TenantTokenResolver = s.resolve
 	fonnte.TenantSendFailed = s.onSendFailed
+	fonnte.TenantPreSend = s.sendViaWABA
 	return s
 }
 
@@ -52,7 +56,7 @@ var ErrNotFound = errors.New("nomor pengirim belum diatur")
 
 func (s *Service) Get(ctx context.Context, tid uuid.UUID) (*Sender, error) {
 	var x Sender
-	err := s.db.GetContext(ctx, &x, `SELECT tenant_id, provider, device_number, token_enc, status, enabled, last_error, connected_at, last_checked_at FROM tenant_wa_sender WHERE tenant_id=$1`, tid)
+	err := s.db.GetContext(ctx, &x, `SELECT tenant_id, provider, device_number, token_enc, status, enabled, last_error, connected_at, last_checked_at, waba_account_id, template_status, coexist FROM tenant_wa_sender WHERE tenant_id=$1`, tid)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -125,6 +129,9 @@ func (s *Service) Refresh(ctx context.Context, tid uuid.UUID) (*fonnte.DeviceInf
 	if err != nil {
 		return nil, err
 	}
+	if x.Provider == "waba" {
+		return nil, s.refreshWABA(ctx, x)
+	}
 	tok := x.token()
 	if tok == "" {
 		return nil, errors.New("token device kosong")
@@ -176,7 +183,7 @@ func (s *Service) Connect(ctx context.Context, tid uuid.UUID, number, manualToke
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO tenant_wa_sender (tenant_id, provider, device_number, token_enc, status, enabled, last_error)
 		VALUES ($1,'fonnte',$2,$3,'pending',true,'')
-		ON CONFLICT (tenant_id) DO UPDATE SET provider='fonnte', device_number=$2, token_enc=$3, status='pending', enabled=true, last_error='', updated_at=NOW()`,
+		ON CONFLICT (tenant_id) DO UPDATE SET provider='fonnte', device_number=$2, token_enc=$3, status='pending', enabled=true, last_error='', waba_account_id=NULL, template_status='', coexist=false, updated_at=NOW()`,
 		tid, number, enc)
 	s.invalidate(tid)
 	if err != nil {
@@ -220,7 +227,11 @@ func (s *Service) Test(ctx context.Context, tid uuid.UUID, target string) error 
 	if strings.TrimSpace(target) == "" {
 		target = x.DeviceNumber
 	}
-	_, err = fonnte.SendMessageWithToken(x.token(), target, "✅ Tes dari Bookinaja: nomor ini sudah tersambung. Notifikasi booking pelanggan akan dikirim dari nomor ini.")
+	const testMsg = "✅ Tes dari Bookinaja: nomor ini sudah tersambung. Notifikasi booking pelanggan akan dikirim dari nomor ini."
+	if x.Provider == "waba" {
+		return s.testWABA(ctx, x, target, testMsg)
+	}
+	_, err = fonnte.SendMessageWithToken(x.token(), target, testMsg)
 	return err
 }
 
@@ -230,7 +241,7 @@ func (s *Service) Disconnect(ctx context.Context, tid uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if tok := x.token(); tok != "" {
+	if tok := x.token(); tok != "" && x.Provider == "fonnte" {
 		_ = fonnte.Disconnect(tok)
 	}
 	_, err = s.db.ExecContext(ctx, `UPDATE tenant_wa_sender SET status='disconnected', updated_at=NOW() WHERE tenant_id=$1`, tid)

@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { WabaEmbeddedSignup } from "@/components/admin/waba-embedded-signup";
 
 type Status = {
   configured: boolean;
@@ -27,6 +28,10 @@ type Status = {
   package?: string;
   quota?: string;
   expired?: string;
+  provider?: "fonnte" | "waba";
+  template_status?: string;
+  coexist?: boolean;
+  waba?: { available: boolean; app_id: string; config_id: string };
 };
 
 const errMsg = (e: unknown, f: string) => (e as AxiosError<{ error?: string }>).response?.data?.error || f;
@@ -153,7 +158,10 @@ export default function WhatsAppSenderPage() {
   }
 
   const connected = st.configured && st.status === "connected";
-  const canSetup = st.available || st.configured;
+  const isWaba = st.provider === "waba";
+  const wabaReady = !!st.waba?.available;
+  const canSetup = st.available || (st.configured && !isWaba);
+  const tmpl = (st.template_status || "").toUpperCase();
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -178,7 +186,9 @@ export default function WhatsAppSenderPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-semibold text-slate-950 dark:text-white">
-              {connected ? `Terhubung: +${st.device_number}` : "Kirim notifikasi dari nomor bisnismu"}
+              {connected
+                ? `${isWaba ? "WhatsApp Business resmi" : "Terhubung"}: +${st.device_number}`
+                : "Kirim notifikasi dari nomor bisnismu"}
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {connected
@@ -194,6 +204,17 @@ export default function WhatsAppSenderPage() {
                 <span>
                   Nomor +{st.device_number} terputus. Notifikasi sementara dikirim dari nomor Bookinaja — scan ulang QR
                   untuk menyambungkan lagi.
+                </span>
+              </div>
+            )}
+
+            {connected && isWaba && tmpl !== "APPROVED" && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {tmpl === "REJECTED"
+                    ? "Template pesan ditolak Meta. Tim Bookinaja akan membantu — sementara notifikasi lewat nomor Bookinaja."
+                    : "Template pesan sedang ditinjau Meta (biasanya beberapa menit, maks. 24 jam). Sementara itu notifikasi tetap dikirim lewat nomor Bookinaja."}
                 </span>
               </div>
             )}
@@ -219,6 +240,9 @@ export default function WhatsAppSenderPage() {
 
             {!connected && canSetup && !qr && (
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                {wabaReady && (
+                  <p className="w-full text-xs font-semibold uppercase tracking-wide text-slate-400 sm:hidden">Cara cepat · scan QR</p>
+                )}
                 <Input
                   inputMode="tel"
                   placeholder="Nomor WhatsApp, mis. 0812xxxx"
@@ -237,7 +261,18 @@ export default function WhatsAppSenderPage() {
               </div>
             )}
 
-            {!canSetup && (
+            {!connected && wabaReady && !qr && (
+              <div className="mt-5 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">Atau: WhatsApp Business resmi (Meta)</p>
+                <p className="mb-3 mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  Jalur resmi, aman dari blokir. Login Facebook, pilih akun bisnis, lalu verifikasi nomor — sekitar 10 menit.
+                  Biaya pesan dari Meta ditagih langsung ke akun bisnismu.
+                </p>
+                <WabaEmbeddedSignup appId={st.waba!.app_id} configId={st.waba!.config_id} onDone={load} />
+              </div>
+            )}
+
+            {!canSetup && !wabaReady && (
               <p className="mt-3 text-xs text-slate-500">
                 Fitur ini belum aktif di server. Hubungi tim Bookinaja untuk mengaktifkannya.
               </p>

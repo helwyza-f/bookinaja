@@ -23,10 +23,17 @@ var TenantTokenResolver func(ctx context.Context, tenantID string) string
 // terputus) — dipakai utk menandai status. Opsional.
 var TenantSendFailed func(tenantID string, err error)
 
+// TenantPreSend: jalur kirim lain milik tenant (mis. WABA resmi). true =
+// terkirim, tak perlu Fonnte.
+var TenantPreSend func(tenantID, target, message string) bool
+
 // SendForTenant: kirim dari nomor tenant bila ada; gagal → fallback nomor
 // platform supaya pelanggan tetap menerima notifikasi.
 func SendForTenant(tenantID, target, message string) (bool, error) {
 	tenantID = strings.TrimSpace(tenantID)
+	if tenantID != "" && TenantPreSend != nil && TenantPreSend(tenantID, target, message) {
+		return true, nil
+	}
 	if tenantID != "" && TenantTokenResolver != nil {
 		if tok := TenantTokenResolver(context.Background(), tenantID); tok != "" {
 			ok, err := SendMessageWithToken(tok, target, message)
