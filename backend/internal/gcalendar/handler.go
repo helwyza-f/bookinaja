@@ -123,6 +123,18 @@ func (h *Handler) Callback(c *gin.Context) {
 }
 
 func (h *Handler) finish(c *gin.Context, returnTo, status, msg string) {
+	// Dari aplikasi mobile: tampilkan halaman yg langsung membuka app lagi
+	// (redirect 302 ke custom scheme kadang diblok browser tanpa gestur), plus
+	// tombol cadangan "Kembali ke aplikasi".
+	if returnTo == AppReturnTo {
+		q := url.Values{}
+		q.Set("gcal", status)
+		if msg != "" {
+			q.Set("gcal_msg", msg)
+		}
+		h.page(c, status, msg, AppReturnTo+"?"+q.Encode())
+		return
+	}
 	if returnTo != "" {
 		u, err := url.Parse(returnTo)
 		if err == nil {
@@ -136,18 +148,29 @@ func (h *Handler) finish(c *gin.Context, returnTo, status, msg string) {
 			return
 		}
 	}
-	// Tanpa return_to (mis. dari aplikasi mobile): halaman sederhana.
+	// Tanpa return_to (klien lama): halaman sederhana.
+	h.page(c, status, msg, "")
+}
+
+// page = halaman hasil sederhana; appLink != "" → buka app otomatis + tombol.
+func (h *Handler) page(c *gin.Context, status, msg, appLink string) {
 	title := "Google Calendar terhubung ✅"
 	body := "Booking akan muncul di kalender \"Bookinaja\" dalam beberapa detik. Silakan kembali ke aplikasi Bookinaja."
 	if status != "ok" {
 		title = "Gagal menghubungkan Google Calendar"
 		body = msg + " Silakan kembali ke aplikasi dan coba lagi."
 	}
+	extraHead, button := "", ""
+	if appLink != "" {
+		esc := htmlEscape(appLink)
+		extraHead = `<meta http-equiv="refresh" content="0;url=` + esc + `">`
+		button = `<a class="b" href="` + esc + `">Kembali ke aplikasi</a>`
+	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusOK, `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bookinaja</title>
+	c.String(http.StatusOK, `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bookinaja</title>`+extraHead+`
 <style>body{font-family:system-ui,-apple-system,sans-serif;background:#eef1f6;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
-.c{background:#fff;border-radius:20px;padding:28px;max-width:380px;text-align:center;box-shadow:0 8px 30px rgba(13,21,38,.08)}h1{font-size:18px;color:#0d1526;margin:0 0 8px}p{color:#5b6475;font-size:14px;line-height:1.5;margin:0}</style>
-</head><body><div class="c"><h1>`+htmlEscape(title)+`</h1><p>`+htmlEscape(body)+`</p></div></body></html>`)
+.c{background:#fff;border-radius:20px;padding:28px;max-width:380px;text-align:center;box-shadow:0 8px 30px rgba(13,21,38,.08)}h1{font-size:18px;color:#0d1526;margin:0 0 8px}p{color:#5b6475;font-size:14px;line-height:1.5;margin:0}.b{display:inline-block;margin-top:18px;background:#2f6bff;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px}</style>
+</head><body><div class="c"><h1>`+htmlEscape(title)+`</h1><p>`+htmlEscape(body)+`</p>`+button+`</div></body></html>`)
 }
 
 func htmlEscape(s string) string {

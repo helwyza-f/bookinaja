@@ -134,9 +134,16 @@ func parseState(s string) (oauthState, error) {
 }
 
 // SafeReturnTo: hanya izinkan kembali ke domain bookinaja (atau localhost dev).
+// AppReturnTo = deep link aplikasi mobile; callback mengarahkan balik ke app
+// (tab browser in-app tertutup & layar Google Calendar memuat ulang status).
+const AppReturnTo = "bookinaja://gcal"
+
 func SafeReturnTo(u string) string {
 	u = strings.TrimSpace(u)
 	low := strings.ToLower(u)
+	if low == AppReturnTo {
+		return AppReturnTo
+	}
 	for _, p := range []string{"https://", "http://localhost", "http://127.0.0.1"} {
 		if strings.HasPrefix(low, p) {
 			host := strings.TrimPrefix(strings.TrimPrefix(low, "https://"), "http://")

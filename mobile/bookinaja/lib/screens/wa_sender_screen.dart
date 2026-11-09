@@ -56,7 +56,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
     final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
     if (slug.isEmpty) return;
     await launchUrl(Uri.parse('https://$slug.${AppConfig.linkHost}/admin/settings/whatsapp-sender'),
-        mode: LaunchMode.externalApplication);
+        mode: LaunchMode.inAppBrowserView);
   }
 
   Future<void> _test() async {

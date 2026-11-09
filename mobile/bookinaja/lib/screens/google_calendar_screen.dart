@@ -54,7 +54,9 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
     try {
       final url = await _repo.googleCalendarConnectUrl();
       if (url.isEmpty) throw Exception('URL koneksi kosong');
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      // Tab browser di dalam app (Custom Tabs / Safari View) — Google melarang
+      // WebView, tapi tab ini browser sungguhan. Kembali via bookinaja://gcal.
+      await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal memulai koneksi', subtitle: '$e');
     } finally {

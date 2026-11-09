@@ -725,7 +725,9 @@ class SettingsRepository {
 
   /// URL persetujuan Google (dibuka di browser eksternal).
   Future<String> googleCalendarConnectUrl() async {
-    final r = _map(await _api.post('/admin/integrations/google-calendar/connect', body: const {}));
+    final r = _map(await _api.post('/admin/integrations/google-calendar/connect',
+        // Setelah izin Google, callback membuka app lagi via deep link ini.
+        body: const {'return_to': 'bookinaja://gcal'}));
     return '${r['auth_url'] ?? ''}';
   }
 
