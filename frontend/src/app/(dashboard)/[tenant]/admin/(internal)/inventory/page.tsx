@@ -1057,6 +1057,11 @@ function AdjustDialog({
   const [unitCost, setUnitCost] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // Catat sbg pembelian (default nyala) — masuk Pengeluaran "Pembelian stok",
+  // tak mengurangi laba (biaya sudah lewat HPP saat terjual).
+  const [recordPurchase, setRecordPurchase] = useState(true);
+  const [vendor, setVendor] = useState("");
+  const [payMethod, setPayMethod] = useState("Cash");
   // Satuan beli (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
   const familyBase = ["g", "ml"].includes(item.unit) ? item.unit : "pcs";
   // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
@@ -1064,6 +1069,8 @@ function AdjustDialog({
   const qtyN = parseNum(qty) ?? 0;
   const costN = parseNum(unitCost) ?? 0;
   const qtyBase = qtyN * buy.factor;
+  const purchaseTotal = Math.round(qtyN * costN);
+  const showPurchase = reason === "restock" && costN > 0 && qtyN > 0;
 
   async function submit() {
     const n = qtyBase;
@@ -1088,8 +1095,13 @@ function AdjustDialog({
         note,
         purchase_unit: buy.label,
         purchase_factor: buy.factor,
+        purchase: showPurchase && recordPurchase
+          ? { record: true, amount: purchaseTotal, vendor, payment_method: payMethod }
+          : undefined,
       });
-      toast.success("Stok diperbarui");
+      toast.success(
+        showPurchase && recordPurchase ? "Stok diperbarui & pembelian dicatat" : "Stok diperbarui",
+      );
       onSaved(updated);
     } catch {
       toast.error("Gagal menyimpan perubahan");
@@ -1163,6 +1175,49 @@ function AdjustDialog({
                 <p className="text-[11px] font-medium text-primary">
                   = Rp{fmtNum(costN / buy.factor)} / {item.unit}
                 </p>
+              )}
+            </div>
+          )}
+          {showPurchase && (
+            <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">Catat sebagai pembelian</p>
+                  <p className="text-xs text-muted-foreground">
+                    Total <b>Rp{formatIDR(purchaseTotal)}</b> masuk ke Pengeluaran (Pembelian stok). Tidak mengurangi
+                    laba dua kali — biayanya sudah dihitung sebagai HPP saat barang terjual.
+                  </p>
+                </div>
+                <Switch checked={recordPurchase} onCheckedChange={setRecordPurchase} />
+              </div>
+              {recordPurchase && (
+                <>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Supplier (opsional)</Label>
+                    <Input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="mis. Toko Biji Kopi Jaya" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Dibayar dengan</Label>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { v: "Cash", l: "Tunai" },
+                        { v: "Transfer", l: "Transfer" },
+                        { v: "QRIS", l: "QRIS" },
+                        { v: "Belum dibayar", l: "Belum" },
+                      ].map((m) => (
+                        <Button
+                          key={m.v}
+                          type="button"
+                          size="sm"
+                          variant={payMethod === m.v ? "default" : "outline"}
+                          onClick={() => setPayMethod(m.v)}
+                        >
+                          {m.l}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           )}

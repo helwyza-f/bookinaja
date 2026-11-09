@@ -1503,7 +1503,7 @@ func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q R
 			SELECT e.expense_date AS tanggal,
 				COALESCE(NULLIF(e.category, ''), 'Lainnya') AS kategori,
 				COALESCE(e.amount, 0)::numeric AS jumlah
-			FROM expenses e WHERE e.tenant_id = $1
+			FROM expenses e WHERE e.tenant_id = $1 AND e.source <> 'inventory_restock'
 		)`
 	ew, eargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
 	rows, err := r.db.QueryxContext(ctx, expBase+` SELECT kategori AS category, COALESCE(SUM(jumlah), 0) AS amount
@@ -1517,6 +1517,17 @@ func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q R
 	for _, c := range out.ExpenseByCategory {
 		out.Expenses += f(c, "amount")
 	}
+	spBase := `
+		WITH report AS (
+			SELECT e.expense_date AS tanggal, COALESCE(e.amount, 0)::numeric AS jumlah
+			FROM expenses e WHERE e.tenant_id = $1 AND e.source = 'inventory_restock'
+		)`
+	sw, sargs := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	sp := map[string]any{}
+	if err := r.db.QueryRowxContext(ctx, spBase+` SELECT COALESCE(SUM(jumlah), 0) AS total FROM report`+sw, sargs...).MapScan(sp); err != nil {
+		return out, err
+	}
+	out.StockPurchases = f(normalizeReportRow(sp), "total")
 
 	// HPP & susut dari ledger stok. unit_cost = snapshot saat mutasi; mutasi lama
 	// (sebelum snapshot) memakai harga beli item saat ini.

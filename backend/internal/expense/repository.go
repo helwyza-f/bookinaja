@@ -135,7 +135,8 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, from, to s
 	query := `
 		SELECT
 			COALESCE(SUM(amount), 0) AS total,
-			COUNT(*) AS entries
+			COUNT(*) AS entries,
+			COALESCE(SUM(amount) FILTER (WHERE source = 'inventory_restock'), 0) AS stock_total
 		FROM expenses
 		WHERE tenant_id = $1`
 	args := []any{tenantID}

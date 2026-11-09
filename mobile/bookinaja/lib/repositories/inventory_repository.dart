@@ -40,6 +40,8 @@ class InventoryRepository {
     String note = '',
     String purchaseUnit = '',
     double purchaseFactor = 1,
+    // Restock: catat juga sbg pembelian (Pengeluaran "Pembelian stok").
+    Map<String, dynamic>? purchase,
   }) async {
     final res = await _api.post('/admin/inventory/movements', body: {
       'item_id': itemId,
@@ -49,6 +51,7 @@ class InventoryRepository {
       'note': note,
       'purchase_unit': purchaseUnit,
       'purchase_factor': purchaseFactor,
+      'purchase': ?purchase,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }

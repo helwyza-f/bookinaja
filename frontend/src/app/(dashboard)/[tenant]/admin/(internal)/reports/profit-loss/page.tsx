@@ -45,6 +45,7 @@ type PL = {
   net_profit: number;
   inventory_enabled: boolean;
   items_without_cost: number;
+  stock_purchases: number;
   expense_by_category: { category: string; amount: number }[];
   trend: TrendPoint[];
 };
@@ -66,6 +67,7 @@ function parsePL(d: Record<string, unknown>): PL {
     net_profit: num(d.net_profit),
     inventory_enabled: Boolean(d.inventory_enabled),
     items_without_cost: num(d.items_without_cost),
+    stock_purchases: num(d.stock_purchases),
     expense_by_category: arr(d.expense_by_category).map((c) => ({
       category: String(c.category || "Lainnya"),
       amount: num(c.amount),
@@ -169,6 +171,16 @@ export default function ProfitLossReportPage() {
                 <Mini label="Sudah diterima" value={formatIDR(d.received)} />
                 <Mini label="Piutang" value={formatIDR(d.outstanding)} />
               </Card>
+
+              {/* Belanja stok — info arus kas, bukan pengurang laba */}
+              {d.stock_purchases > 0 ? (
+                <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+                  <Mini label="Belanja stok periode ini" value={formatIDR(d.stock_purchases)} />
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    Uang keluar untuk restock. Tidak dikurangkan lagi dari laba — biayanya masuk HPP saat barang terjual.
+                  </p>
+                </Card>
+              ) : null}
 
               {/* Biaya per kategori */}
               {d.expense_by_category.length > 0 ? (

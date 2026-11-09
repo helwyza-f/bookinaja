@@ -899,9 +899,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
         note: result.note,
         purchaseUnit: result.buy.label,
         purchaseFactor: result.buy.factor,
+        purchase: result.purchase,
       );
       if (!mounted) return;
-      BkToast.success(context, 'Stok diperbarui');
+      BkToast.success(context, result.purchase != null ? 'Stok diperbarui & pembelian dicatat' : 'Stok diperbarui');
       await _load();
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
@@ -944,7 +945,8 @@ class _AdjustResult {
   final double unitCost;
   final String note;
   final BuyUnit buy;
-  const _AdjustResult(this.delta, this.reason, this.unitCost, this.note, this.buy);
+  final Map<String, dynamic>? purchase;
+  const _AdjustResult(this.delta, this.reason, this.unitCost, this.note, this.buy, [this.purchase]);
 }
 
 /// Sheet terima stok / penyesuaian: pilih jenis (masuk/keluar/koreksi) + jumlah.
@@ -960,6 +962,11 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   final _qty = TextEditingController();
   final _cost = TextEditingController();
   final _note = TextEditingController();
+  final _vendor = TextEditingController();
+  // Catat sbg pembelian (default nyala) → Pengeluaran "Pembelian stok"; tak
+  // mengurangi laba dua kali (biaya sudah lewat HPP saat terjual).
+  bool _record = true;
+  String _payMethod = 'Cash';
   // Satuan input (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
   // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
   late BuyUnit _buy = savedBuyUnit(widget.item.unit, widget.item.purchaseUnit, widget.item.purchaseFactor);
@@ -971,6 +978,9 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     _qty.addListener(() {
       if (mounted) setState(() {});
     });
+    _cost.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -978,6 +988,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     _qty.dispose();
     _cost.dispose();
     _note.dispose();
+    _vendor.dispose();
     super.dispose();
   }
 
@@ -994,9 +1005,60 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     // Harga beli diinput per satuan input → konversi ke per satuan dasar.
     final costInput = parseIdNum(_cost.text) ?? 0;
     final cost = costInput <= 0 ? 0.0 : (costInput / _buy.factor * 100).round() / 100;
+    final purchase = _showPurchase && _record
+        ? <String, dynamic>{
+            'record': true,
+            'amount': (qty * costInput).round(),
+            'vendor': _vendor.text.trim(),
+            'payment_method': _payMethod,
+          }
+        : null;
     Navigator.of(
       context,
-    ).pop(_AdjustResult(delta, _mode, cost, _note.text.trim(), _buy));
+    ).pop(_AdjustResult(delta, _mode, cost, _note.text.trim(), _buy, purchase));
+  }
+
+  bool get _showPurchase =>
+      _mode == 'restock' && (parseIdNum(_qty.text) ?? 0) > 0 && (parseIdNum(_cost.text) ?? 0) > 0;
+
+  Widget _purchaseBlock() {
+    final total = ((parseIdNum(_qty.text) ?? 0) * (parseIdNum(_cost.text) ?? 0)).round();
+    final rp = total.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+    const methods = [('Cash', 'Tunai'), ('Transfer', 'Transfer'), ('QRIS', 'QRIS'), ('Belum dibayar', 'Belum')];
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 12),
+      decoration: BoxDecoration(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _record,
+          activeTrackColor: BK.accent,
+          onChanged: (v) => setState(() => _record = v),
+          title: const Text('Catat sebagai pembelian', style: BKText.bodyN),
+          subtitle: Text('Rp$rp masuk ke Pengeluaran (Pembelian stok). Tidak mengurangi laba dua kali.',
+              style: BKText.smallN),
+        ),
+        if (_record) ...[
+          _field(_vendor, 'Supplier (opsional)'),
+          const SizedBox(height: 10),
+          bkFieldLabel('Dibayar dengan'),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in methods)
+              ChoiceChip(
+                label: Text(m.$2),
+                selected: _payMethod == m.$1,
+                onSelected: (_) => setState(() => _payMethod = m.$1),
+                selectedColor: BK.accentSoft,
+              ),
+          ]),
+        ],
+      ]),
+    );
   }
 
   @override
@@ -1010,7 +1072,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1060,6 +1123,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
                 keyboard: true,
                 money: true,
               ),
+              if (_showPurchase) _purchaseBlock(),
             ],
             const SizedBox(height: 10),
             _field(_note, 'Catatan (opsional)'),
@@ -1076,6 +1140,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

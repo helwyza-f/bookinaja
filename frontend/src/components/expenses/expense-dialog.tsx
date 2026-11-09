@@ -46,6 +46,8 @@ export type ExpenseRecord = {
   vendor?: string;
   notes?: string;
   receipt_url?: string;
+  /** "inventory_restock" = dicatat otomatis dari restock modul Stok. */
+  source?: string;
   created_at?: string;
   updated_at?: string;
 };

@@ -176,6 +176,8 @@ export async function adjustStock(body: {
   note?: string;
   purchase_unit?: string;
   purchase_factor?: number;
+  /** Restock: catat juga sbg pembelian (Pengeluaran "Pembelian stok"). */
+  purchase?: { record: boolean; amount?: number; vendor?: string; payment_method?: string };
 }): Promise<InventoryItem> {
   const { data } = await api.post("/admin/inventory/movements", {
     unit_cost: 0,

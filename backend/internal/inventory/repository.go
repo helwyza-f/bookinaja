@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -278,6 +280,16 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 	if reason == ReasonRestock && req.UnitCost > 0 {
 		uc := req.UnitCost
 		m.UnitCost = &uc
+	}
+	// Catat sebagai pembelian (Pengeluaran kategori "Pembelian stok"). Mutasi
+	// ditautkan ke baris pengeluaran via ref_type='purchase'.
+	if p := req.Purchase; p != nil && p.Record && reason == ReasonRestock && req.Delta > 0 && req.UnitCost > 0 {
+		expID, err := insertPurchaseExpenseTx(ctx, tx, tenantID, itemID, actorID, req)
+		if err != nil {
+			return Item{}, err
+		}
+		rt := "purchase"
+		m.RefType, m.RefID = &rt, &expID
 	}
 	if _, err := r.applyMovementTx(ctx, tx, tenantID, m, settings.AllowNegative, settings.AutoOutOfStock); err != nil {
 		return Item{}, err
@@ -869,4 +881,45 @@ func rememberPurchaseUnitTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID u
 		`UPDATE fnb_items SET purchase_unit = $3, purchase_factor = $4 WHERE id = $1 AND tenant_id = $2`,
 		itemID, tenantID, label, factor)
 	return err
+}
+
+// insertPurchaseExpenseTx mencatat restock sebagai pembelian di tabel expenses.
+func insertPurchaseExpenseTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID uuid.UUID, actorID *uuid.UUID, req AdjustReq) (uuid.UUID, error) {
+	p := req.Purchase
+	var item struct {
+		Name string `db:"name"`
+		Unit string `db:"unit"`
+	}
+	if err := tx.GetContext(ctx, &item, `SELECT name, COALESCE(unit, '') AS unit FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		return uuid.Nil, err
+	}
+	amount := p.Amount
+	if amount <= 0 {
+		amount = int64(math.Round(req.Delta * req.UnitCost))
+	}
+	if amount <= 0 {
+		return uuid.Nil, fmt.Errorf("total pembelian harus lebih dari 0")
+	}
+	method := strings.TrimSpace(p.PaymentMethod)
+	if method == "" {
+		method = "Cash"
+	}
+	qty := strconv.FormatFloat(req.Delta, 'f', -1, 64)
+	if f := req.PurchaseFactor; f > 1 && strings.TrimSpace(req.PurchaseUnit) != "" {
+		qty = strconv.FormatFloat(req.Delta/f, 'f', -1, 64) + " " + strings.TrimSpace(req.PurchaseUnit)
+	} else if item.Unit != "" {
+		qty += " " + item.Unit
+	}
+	notes := "Stok masuk " + qty
+	if n := strings.TrimSpace(req.Note); n != "" {
+		notes += " — " + n
+	}
+	id := uuid.New()
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO expenses (id, tenant_id, title, category, amount, expense_date, payment_method,
+			vendor, notes, receipt_url, created_by_user_id, source)
+		VALUES ($1,$2,$3,'Pembelian stok',$4,NOW(),$5,$6,$7,$8,$9,'inventory_restock')`,
+		id, tenantID, "Pembelian stok: "+item.Name, amount, method,
+		strings.TrimSpace(p.Vendor), notes, strings.TrimSpace(p.ReceiptURL), actorID)
+	return id, err
 }
