@@ -31,8 +31,17 @@ export type InventoryItem = {
   purchase_unit: string;
   purchase_factor: number;
   is_available: boolean;
+  /** Pernah ada mutasi stok. false = baru dilacak & belum pernah diisi. */
+  has_movements: boolean;
   status: string;
 };
+
+/** Baru dilacak & belum pernah diisi → tampil "Belum diisi", bukan "Habis". */
+export const isFreshTracked = (it: InventoryItem) => !it.has_movements && it.stock_qty === 0;
+
+/** Menipis/habis yang perlu ditindak (item baru dilacak tidak dihitung). */
+export const needsRestock = (it: InventoryItem) =>
+  (it.status === "low" || it.status === "out") && !isFreshTracked(it);
 
 export type StockMovement = {
   id: string;
@@ -100,6 +109,7 @@ function toItem(j: Record<string, unknown>): InventoryItem {
     purchase_unit: str(j.purchase_unit),
     purchase_factor: num(j.purchase_factor) || 1,
     is_available: j.is_available !== false,
+    has_movements: j.has_movements !== false,
     status: str(j.status) || "untracked",
   };
 }

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   CheckCircle2,
   Circle,
-  AlertTriangle,
   ChevronRight,
   ListChecks,
   Plus,
@@ -55,6 +54,8 @@ import {
   openOpname,
   saveOpnameLine,
   setTracking,
+  isFreshTracked,
+  needsRestock,
   statusMeta,
   stockQtyLabel,
   unitsInFamily,
@@ -80,6 +81,17 @@ const REASON_LABELS: Record<string, string> = {
   waste: "Waste / rusak",
   manual: "Koreksi manual",
 };
+
+function itemBadge(it: InventoryItem) {
+  if (isFreshTracked(it)) {
+    return (
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-500/15 dark:text-slate-400">
+        Belum diisi
+      </span>
+    );
+  }
+  return statusBadge(it.status);
+}
 
 function statusBadge(status: string) {
   const meta = statusMeta(status);
@@ -130,7 +142,6 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "alert">("all");
   const [opname, setOpname] = useState<OpnameView>({ session: null, lines: [] });
   const [recipeMenus, setRecipeMenus] = useState<RecipeMenu[]>([]);
 
@@ -182,18 +193,10 @@ export default function InventoryPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tracked.filter((it) => {
-      if (filter === "alert" && it.status !== "low" && it.status !== "out") return false;
       if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [tracked, search, filter]);
-
-  const alertTotal = useMemo(
-    () =>
-      tracked.filter((it) => it.status === "low" || it.status === "out").length +
-      recipeMenus.filter((m) => m.portions === 0).length,
-    [tracked, recipeMenus],
-  );
+  }, [tracked, search]);
 
   async function toggleEnabled(next: boolean) {
     if (!canSettings) {
@@ -331,7 +334,7 @@ export default function InventoryPage() {
         ingredients={ingredients}
         trackedMenus={tracked}
         recipeMenus={recipeMenus}
-        onRestock={() => setTab("bahan")}
+        onRestock={(kind) => setTab(kind === "ingredient" ? "bahan" : "stock")}
         onMenus={() => setTab("stock")}
       />
 
@@ -339,7 +342,7 @@ export default function InventoryPage() {
         <TabsList>
           <TabsTrigger value="bahan">
             Bahan baku
-            {ingredients.some((i) => i.status === "low" || i.status === "out") && (
+            {ingredients.some(needsRestock) && (
               <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
             )}
           </TabsTrigger>
@@ -395,20 +398,6 @@ export default function InventoryPage() {
             </Card>
           ) : (
             <>
-              {alertTotal > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFilter(filter === "alert" ? "all" : "alert")}
-                  className="flex w-full items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-left text-sm font-semibold text-amber-900 dark:text-amber-200"
-                >
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span className="flex-1">{alertTotal} item perlu perhatian (menipis / habis)</span>
-                  <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                    {filter === "alert" ? "Tampilkan semua" : "Lihat"}
-                  </span>
-                </button>
-              )}
-
               {tracked.length > 3 && (
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -423,7 +412,7 @@ export default function InventoryPage() {
 
               {tracked.length > 0 && (
                 <section className="space-y-2">
-                  <SectionLabel label={filter === "alert" ? "Perlu perhatian" : "Item dilacak"} count={filtered.length} />
+                  <SectionLabel label="Item dilacak" count={filtered.length} />
                   {filtered.length === 0 ? (
                     <Card>
                       <CardContent className="py-8 text-center text-sm text-muted-foreground">
@@ -451,7 +440,7 @@ export default function InventoryPage() {
                               )}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                              {statusBadge(it.status)}
+                              {itemBadge(it)}
                               <span className="font-medium text-foreground">{stockQtyLabel(it)}</span>
                               {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
                               {it.category && <span className="hidden sm:inline">· {it.category}</span>}
@@ -469,7 +458,7 @@ export default function InventoryPage() {
                                 </Button>
                               )}
                               <Button variant="outline" size="sm" onClick={() => setAdjustTarget(it)}>
-                                <Plus className="mr-1 h-3.5 w-3.5" /> Stok
+                                <Plus className="mr-1 h-3.5 w-3.5" /> {isFreshTracked(it) ? "Isi stok" : "Stok"}
                               </Button>
                             </div>
                           )}
@@ -480,7 +469,7 @@ export default function InventoryPage() {
                 </section>
               )}
 
-              {recipeMenus.length > 0 && filter !== "alert" && (
+              {recipeMenus.length > 0 && (
                 <section className="space-y-2">
                   <SectionLabel label="Menu berbasis resep" count={recipeMenus.length} />
                   <Card className="divide-y overflow-hidden p-0">
@@ -519,7 +508,7 @@ export default function InventoryPage() {
                 </section>
               )}
 
-              {untracked.length > 0 && canAdjust && filter !== "alert" && (
+              {untracked.length > 0 && canAdjust && (
                 <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak")}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Lacak item lain ({untracked.length} belum dilacak)
                 </Button>
@@ -736,7 +725,7 @@ function IngredientsPanel({
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{it.name}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {statusBadge(it.status)}
+                    {itemBadge(it)}
                     <span className="font-medium text-foreground">{stockQtyLabel(it)}</span>
                     {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
                     {it.cost_price > 0 && <span>· {formatIDR(it.cost_price)}/{it.unit}</span>}
@@ -836,10 +825,10 @@ function AttentionCards({
   ingredients: InventoryItem[];
   trackedMenus: InventoryItem[];
   recipeMenus: RecipeMenu[];
-  onRestock: () => void;
+  onRestock: (kind: string) => void;
   onMenus: () => void;
 }) {
-  const buy = [...ingredients, ...trackedMenus].filter((i) => i.status === "low" || i.status === "out");
+  const buy = [...ingredients, ...trackedMenus].filter(needsRestock);
   const menus = [
     ...recipeMenus.filter((m) => m.portions >= 0 && m.portions <= 5).map((m) => ({ name: m.name, label: m.portions === 0 ? "habis" : `${m.portions} porsi` })),
   ];
@@ -861,7 +850,7 @@ function AttentionCards({
         <Card className="space-y-2 border-amber-500/30 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="text-sm font-semibold">⚠️ Perlu dibeli ({buy.length})</div>
-            <Button size="sm" variant="outline" onClick={onRestock}>
+            <Button size="sm" variant="outline" onClick={() => onRestock(buy[0].kind)}>
               Restock
             </Button>
           </div>

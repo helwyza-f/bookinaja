@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -144,6 +144,8 @@ export function IngredientCreateForm({
   const [stock, setStock] = useState("");
   const [cost, setCost] = useState("");
   const [min, setMin] = useState("");
+  // Batas menipis diisi otomatis (20% stok) sampai owner mengubahnya sendiri.
+  const [minAuto, setMinAuto] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const stockN = parseNum(stock);
@@ -153,6 +155,18 @@ export function IngredientCreateForm({
   const costBase = costN && costN > 0 ? costN / buy.factor : 0;
   const minBase = minN && minN > 0 ? minN * buy.factor : undefined;
   const sameUnit = buy.factor === 1;
+
+  function changeStock(v: string) {
+    setStock(v);
+    if (!minAuto) return;
+    const s = parseNum(v);
+    if (!s || Number.isNaN(s) || s <= 0) {
+      setMin("");
+      return;
+    }
+    const m = s * 0.2;
+    setMin(m >= 10 ? String(Math.round(m)) : fmtNum(Math.round(m * 10) / 10));
+  }
 
   function changeBase(b: string) {
     setBase(b);
@@ -234,31 +248,53 @@ export function IngredientCreateForm({
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <FieldLabel>Stok sekarang</FieldLabel>
-          <SuffixInput value={stock} onChange={setStock} placeholder="0" suffix={buy.label} />
-          {!sameUnit && stockBase > 0 && <Hint>= {fmtNum(stockBase)} {base}</Hint>}
-        </div>
-        <div className="space-y-1.5">
-          <FieldLabel>Harga beli</FieldLabel>
-          <SuffixInput value={cost} onChange={setCost} placeholder="0" prefix="Rp" suffix={`/${buy.label}`} />
-          {costBase > 0 && <Hint>= Rp{fmtNum(costBase)} / {base}</Hint>}
-        </div>
-        <div className="space-y-1.5">
-          <FieldLabel>Ingatkan bila tinggal</FieldLabel>
-          <SuffixInput value={min} onChange={setMin} placeholder="0" suffix={buy.label} />
-          {!sameUnit && minBase != null && <Hint>= {fmtNum(minBase)} {base}</Hint>}
-        </div>
+      <div className="space-y-1.5">
+        <FieldLabel>Stok sekarang</FieldLabel>
+        <SuffixInput value={stock} onChange={changeStock} placeholder="mis. 2" suffix={buy.label} />
+        {!sameUnit && stockBase > 0 && <Hint>= {fmtNum(stockBase)} {base}</Hint>}
+        <Desc>Berapa yang ada di tempat sekarang? Tiap menu terjual, stok ini berkurang otomatis sesuai resep.</Desc>
       </div>
 
-      {stockBase <= 0 ? (
-        <p className="flex items-start gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
-          Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.
-        </p>
-      ) : (
-        <p className="text-[11px] text-muted-foreground">Harga beli dipakai menghitung modal per porsi (HPP).</p>
+      <div className="space-y-1.5">
+        <FieldLabel>Harga beli</FieldLabel>
+        <SuffixInput value={cost} onChange={setCost} placeholder="mis. 180.000" prefix="Rp" suffix={`/${buy.label}`} />
+        {costBase > 0 && <Hint>= Rp{fmtNum(costBase)} / {base}</Hint>}
+        <Desc>Untuk menghitung modal per porsi (HPP) & laba. Bisa juga diisi nanti saat restock.</Desc>
+      </div>
+
+      <div className="space-y-1.5">
+        <FieldLabel>Ingatkan bila tinggal</FieldLabel>
+        <SuffixInput
+          value={min}
+          onChange={(v) => {
+            setMin(v);
+            setMinAuto(false);
+          }}
+          placeholder="mis. 0,5"
+          suffix={buy.label}
+        />
+        {!sameUnit && minBase != null && <Hint>= {fmtNum(minBase)} {base}</Hint>}
+        <Desc>
+          {minAuto && minBase != null ? "Disarankan 20% dari stok sekarang — ubah bila perlu. " : ""}
+          Di bawah angka ini bahan ditandai &quot;Menipis&quot; & masuk daftar belanja.
+        </Desc>
+      </div>
+
+      {(stockBase <= 0 || costBase <= 0) && (
+        <div className="space-y-1">
+          {stockBase <= 0 && (
+            <p className="flex items-start gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+              Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.
+            </p>
+          )}
+          {costBase <= 0 && (
+            <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+              <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+              Harga beli kosong — HPP & laba belum terhitung untuk bahan ini.
+            </p>
+          )}
+        </div>
       )}
 
       <div className="flex justify-end gap-2">
@@ -274,6 +310,10 @@ export function IngredientCreateForm({
       </div>
     </div>
   );
+}
+
+function Desc({ children }: { children: React.ReactNode }) {
+  return <p className="text-[11px] leading-snug text-muted-foreground">{children}</p>;
 }
 
 function Hint({ children }: { children: React.ReactNode }) {

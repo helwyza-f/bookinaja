@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Loader2, Package, ScrollText, Search } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Package, ScrollText, Search, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -80,6 +80,24 @@ export default function TrackItemsPage() {
     }
   }
 
+  // Undo "Per unit": berhenti melacak lagi (salah klik).
+  async function untrack(it: InventoryItem) {
+    setBusy(it.id);
+    try {
+      await setTracking(it.id, { track_stock: false, unit: it.unit || "pcs" });
+      setDone((prev) => {
+        const next = new Set(prev);
+        next.delete(it.id);
+        return next;
+      });
+      toast.success(`${it.name} batal dilacak`);
+    } catch {
+      toast.error("Gagal membatalkan");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const recipeHref = (it: InventoryItem) =>
     `/admin/inventory/resep/${it.id}?name=${encodeURIComponent(it.name)}&back=${encodeURIComponent(
       `/admin/inventory/lacak${mode === "recipe" ? "?mode=recipe" : ""}`,
@@ -99,11 +117,6 @@ export default function TrackItemsPage() {
               : "Pilih cara menghitung stok tiap menu: per unit, atau dari bahan baku (resep)."}
           </p>
         </div>
-        {done.size > 0 && (
-          <Button size="sm" onClick={() => router.push("/admin/inventory")}>
-            <Check className="mr-1.5 h-4 w-4" /> Selesai ({done.size})
-          </Button>
-        )}
       </div>
 
       {/* Segmen dgn indikator yang menggeser (bukan fade) — paritas mobile. */}
@@ -140,7 +153,7 @@ export default function TrackItemsPage() {
           <div className="flex items-start gap-2 rounded-xl border p-3">
             <Package className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <span>
-              <b className="text-foreground">Stok satuan</b> — beli jadi, jual jadi (botol, snack, kue titipan).
+              <b className="text-foreground">Per unit</b> — beli jadi, jual jadi (botol, snack, kue titipan).
             </span>
           </div>
           <div className="flex items-start gap-2 rounded-xl border p-3">
@@ -185,9 +198,25 @@ export default function TrackItemsPage() {
                       {hasRecipe && <div className="text-[11px] text-primary">Sudah punya resep</div>}
                     </div>
                     {tracked ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                        <Check className="h-3.5 w-3.5" /> Dilacak
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          <Check className="h-3.5 w-3.5" /> Dilacak per unit
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-muted-foreground"
+                          disabled={busy !== null}
+                          onClick={() => untrack(it)}
+                        >
+                          {busy === it.id ? (
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Undo2 className="mr-1.5 h-3.5 w-3.5" />
+                          )}
+                          Batalkan
+                        </Button>
+                      </div>
                     ) : (
                       <div className="flex shrink-0 gap-1.5">
                         {mode === "track" && (
@@ -197,7 +226,7 @@ export default function TrackItemsPage() {
                             ) : (
                               <Package className="mr-1.5 h-3.5 w-3.5" />
                             )}
-                            Stok satuan
+                            Per unit
                           </Button>
                         )}
                         <Button size="sm" variant={mode === "recipe" ? "outline" : "secondary"} asChild>
@@ -214,6 +243,15 @@ export default function TrackItemsPage() {
             </Card>
           </section>
         ))
+      )}
+
+      {/* Tombol Selesai jelas & menempel di bawah (paritas mobile). */}
+      {done.size > 0 && (
+        <div className="sticky bottom-4 z-10">
+          <Button size="lg" className="w-full shadow-lg" onClick={() => router.push("/admin/inventory")}>
+            <Check className="mr-1.5 h-4 w-4" /> Selesai · {done.size} item dilacak
+          </Button>
+        </div>
       )}
     </div>
   );
