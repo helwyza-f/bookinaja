@@ -795,7 +795,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   // Baru dilacak & belum pernah diisi (stok 0, tanpa harga) → bukan "Habis".
-  static bool _fresh(InventoryItem it) => it.stockQty == 0 && it.costPrice == 0;
+  static bool _fresh(InventoryItem it) => !it.hasMovements && it.stockQty == 0;
 
   Widget _itemRow(InventoryItem it) {
     final fresh = _fresh(it);

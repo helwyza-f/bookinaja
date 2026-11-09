@@ -36,6 +36,8 @@ type Item struct {
 	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit"`
 	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor"`
 	IsAvailable    bool    `db:"is_available" json:"is_available"`
+	// Pernah ada mutasi stok (restock/jual/opname). false = baru dilacak, belum diisi.
+	HasMovements bool `db:"has_movements" json:"has_movements"`
 	// Status turunan: 'ok' | 'low' | 'out' (dihitung di query).
 	Status string `db:"status" json:"status"`
 }

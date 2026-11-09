@@ -116,6 +116,7 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
@@ -144,6 +145,7 @@ func (r *Repository) getItemByID(ctx context.Context, tenantID, itemID uuid.UUID
 	err := r.db.GetContext(ctx, &it, `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
 				WHEN stock_qty <= 0 THEN 'out'
