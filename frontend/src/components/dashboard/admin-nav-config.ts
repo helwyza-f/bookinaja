@@ -174,6 +174,9 @@ export const SETTINGS_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; la
   { key: "system", label: "Sistem & Akun" },
 ];
 
+/** CRM Retensi disembunyikan sementara (belum matang). Nyalakan lagi = true. */
+export const CRM_RETENTION_VISIBLE = false;
+
 export const settingsNavItems: AdminNavItem[] = [
   {
     label: "Akun",
@@ -203,13 +206,18 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Staf & hak akses",
     group: "system",
   },
-  {
-    label: "CRM",
-    href: "/admin/settings/crm",
-    icon: Megaphone,
-    hint: "Blast & migrasi pelanggan",
-    group: "manage",
-  },
+  // CRM disembunyikan sementara (belum matang) — lihat CRM_RETENTION_VISIBLE.
+  ...(CRM_RETENTION_VISIBLE
+    ? [
+        {
+          label: "CRM",
+          href: "/admin/settings/crm",
+          icon: Megaphone,
+          hint: "Blast & migrasi pelanggan",
+          group: "manage",
+        } as AdminNavItem,
+      ]
+    : []),
   {
     // Master switch fnb_published (mirror dinein_publish_screen mobile) — hanya
     // relevan saat mode jual F&B (kasir / hibrida).

@@ -37,6 +37,9 @@ import 'wa_sender_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
+// CRM Retensi disembunyikan sementara (belum matang). Nyalakan lagi = true.
+const bool kCrmRetentionVisible = false;
+
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
 
@@ -149,7 +152,7 @@ class MoreHubScreen extends StatelessWidget {
           proFeatures: const ['membership_enabled'],
         ),
       // CRM Retensi — segmentasi pelanggan (Loyalty Fase 3, Pro+).
-      if (auth.can(Perm.customersRead))
+      if (kCrmRetentionVisible && auth.can(Perm.customersRead))
         _tile(
           context,
           Icons.groups_2_outlined,

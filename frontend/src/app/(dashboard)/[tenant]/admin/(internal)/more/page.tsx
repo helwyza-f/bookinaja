@@ -49,6 +49,7 @@ import {
 } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import { getInventorySettings } from "@/lib/inventory";
+import { CRM_RETENTION_VISIBLE } from "@/components/dashboard/admin-nav-config";
 import {
   getCentralAdminAuthUrl,
   getGlobalAuthLoginUrl,
@@ -112,7 +113,10 @@ function buildTiles(
     // ── PERTUMBUHAN ──
     { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent },
     { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan — pilih tipe (stempel dst.)", icon: Award },
-    { section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone },
+    // CRM Retensi disembunyikan sementara (belum matang) — lihat CRM_RETENTION_VISIBLE.
+    ...(CRM_RETENTION_VISIBLE
+      ? [{ section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone } as TileDef]
+      : []),
     { section: "growth", href: "/admin/settings/pricing-rules", label: "Aturan harga", hint: "Happy hour / peak per jam & hari", icon: Clock3, mode: "booking" },
     { section: "growth", href: "/admin/settings/bogo-promos", label: "Promo BOGO", hint: "Beli 1 gratis 1 di jam sama", icon: Gift, mode: "booking" },
 
