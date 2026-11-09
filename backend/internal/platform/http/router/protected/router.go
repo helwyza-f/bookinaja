@@ -623,6 +623,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				ws.POST("/test", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Test)
 				ws.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Disconnect)
 				ws.POST("/waba", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.ConnectWABA)
+				ws.PUT("/customer-notif", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetCustomerNotif)
 			}
 
 			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).

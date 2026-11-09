@@ -83,6 +83,21 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
     }
   }
 
+  Future<void> _toggleAuto(bool on) async {
+    setState(() => _busy = 'auto');
+    try {
+      final r = await _repo.waSenderSetCustomerNotif(on);
+      if (mounted) {
+        setState(() => _st = r);
+        BkToast.success(context, on ? 'Notifikasi ke pelanggan dinyalakan' : 'Notifikasi ke pelanggan dimatikan');
+      }
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
   Future<void> _disconnect() async {
     final yes = await showDialog<bool>(
       context: context,
@@ -141,11 +156,37 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
                     shrinkWrap: true,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    children: [_statusCard(st), const SizedBox(height: 18), _infoCard()],
+                    children: [
+                      _autoCard(st),
+                      const SizedBox(height: 18),
+                      _statusCard(st),
+                      const SizedBox(height: 18),
+                      _infoCard(),
+                    ],
                   ),
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _autoCard(Map<String, dynamic> st) {
+    final on = st['customer_auto_notif'] != false;
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      child: SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        value: on,
+        activeTrackColor: BK.accent,
+        onChanged: _busy != null ? null : _toggleAuto,
+        title: const Text('Kirim notifikasi WhatsApp otomatis ke pelanggan', style: BKText.bodyN),
+        subtitle: Text(
+          on
+              ? 'Konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.'
+              : 'Sedang dimatikan — pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa.',
+          style: BKText.smallN,
+        ),
+      ),
     );
   }
 

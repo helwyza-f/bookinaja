@@ -19,6 +19,21 @@ func SendForTenant(tenantID, target, message string) (bool, error) {
 	return SendMessage(target, message)
 }
 
+// TenantAutoMuted: true bila tenant mematikan notifikasi WA otomatis ke
+// pelanggan (dipasang dari package wasender).
+var TenantAutoMuted func(tenantID string) bool
+
+// SendAutoForTenant: notifikasi OTOMATIS ke pelanggan (konfirmasi, pengingat,
+// sesi dimulai, pembayaran). Dilewati — dianggap terkirim agar tak di-retry —
+// bila tenant mematikannya. Aksi manual (kirim nota, broadcast) pakai
+// SendForTenant.
+func SendAutoForTenant(tenantID, target, message string) (bool, error) {
+	if TenantAutoMuted != nil && TenantAutoMuted(strings.TrimSpace(tenantID)) {
+		return true, nil
+	}
+	return SendForTenant(tenantID, target, message)
+}
+
 // NormalizeNumber: hanya digit, awalan 0/8 → 62.
 func NormalizeNumber(n string) string {
 	var b strings.Builder

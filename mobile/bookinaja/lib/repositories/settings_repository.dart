@@ -742,6 +742,9 @@ class SettingsRepository {
   Future<Map<String, dynamic>> waSenderSetEnabled(bool on) async =>
       _map(await _api.put('/admin/wa-sender/enabled', body: {'enabled': on}));
 
+  Future<Map<String, dynamic>> waSenderSetCustomerNotif(bool on) async =>
+      _map(await _api.put('/admin/wa-sender/customer-notif', body: {'enabled': on}));
+
   Future<void> waSenderTest() async {
     await _api.post('/admin/wa-sender/test', body: const {});
   }

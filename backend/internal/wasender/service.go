@@ -34,6 +34,7 @@ type Service struct{ db *sqlx.DB }
 func NewService(db *sqlx.DB) *Service {
 	s := &Service{db: db}
 	fonnte.TenantPreSend = s.sendViaWABA
+	fonnte.TenantAutoMuted = s.autoMuted
 	return s
 }
 

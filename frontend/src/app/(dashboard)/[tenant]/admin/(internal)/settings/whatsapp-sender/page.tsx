@@ -27,6 +27,7 @@ type Status = {
   template_status?: string;
   coexist?: boolean;
   waba?: { available: boolean; app_id: string; config_id: string };
+  customer_auto_notif?: boolean;
 };
 
 const errMsg = (e: unknown, f: string) => (e as AxiosError<{ error?: string }>).response?.data?.error || f;
@@ -72,6 +73,19 @@ export default function WhatsAppSenderPage() {
     }
   };
 
+  const toggleAuto = async (on: boolean) => {
+    setBusy("auto");
+    try {
+      const res = await api.put<Status>("/admin/wa-sender/customer-notif", { enabled: on });
+      setSt(res.data);
+      toast.success(on ? "Notifikasi WhatsApp ke pelanggan dinyalakan" : "Notifikasi WhatsApp ke pelanggan dimatikan");
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal menyimpan"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const disconnect = () =>
     toast("Putuskan WhatsApp Business?", {
       description: "Notifikasi pelanggan kembali dikirim dari nomor Bookinaja. Kamu bisa menghubungkan lagi kapan saja.",
@@ -107,6 +121,25 @@ export default function WhatsAppSenderPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f0f17]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-950 dark:text-white">Kirim notifikasi WhatsApp otomatis ke pelanggan</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.{" "}
+              {st.customer_auto_notif === false
+                ? "Sedang dimatikan — pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa."
+                : "Matikan bila kamu tidak ingin pelanggan menerima pesan otomatis."}
+            </p>
+          </div>
+          <Switch
+            checked={st.customer_auto_notif !== false}
+            disabled={busy !== null}
+            onCheckedChange={(v) => void toggleAuto(v)}
+          />
+        </div>
+      </Card>
+
       <Card
         className={cn(
           "rounded-[1.75rem] p-6",

@@ -31,9 +31,10 @@ func (h *Handler) Status(c *gin.Context) {
 	}
 	appID, cfgID := whatsapp.ESConfig()
 	waba := gin.H{"available": whatsapp.ESReady(), "app_id": appID, "config_id": cfgID}
+	autoOn, _ := h.svc.CustomerAutoNotif(c.Request.Context(), tid.String())
 	x, err := h.svc.Get(c.Request.Context(), tid)
 	if errors.Is(err, ErrNotFound) {
-		c.JSON(http.StatusOK, gin.H{"configured": false, "waba": waba})
+		c.JSON(http.StatusOK, gin.H{"configured": false, "waba": waba, "customer_auto_notif": autoOn})
 		return
 	}
 	if err != nil {
@@ -46,7 +47,7 @@ func (h *Handler) Status(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"configured": true, "waba": waba, "provider": x.Provider,
+		"configured": true, "waba": waba, "provider": x.Provider, "customer_auto_notif": autoOn,
 		"device_number": x.DeviceNumber, "status": x.Status, "enabled": x.Enabled,
 		"last_error": x.LastError, "connected_at": x.ConnectedAt,
 		"template_status": x.TemplateStat, "coexist": x.Coexist,
@@ -123,6 +124,27 @@ func (h *Handler) ConnectWABA(c *gin.Context) {
 	}
 	if err := h.svc.ConnectWABA(c.Request.Context(), tid, req.Code, req.WABAID, req.PhoneNumberID, req.Coexist); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	h.Status(c)
+}
+
+// PUT /admin/wa-sender/customer-notif {enabled} — saklar notifikasi WA
+// otomatis ke pelanggan.
+func (h *Handler) SetCustomerNotif(c *gin.Context) {
+	tid, ok := tenantID(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "body invalid"})
+		return
+	}
+	if err := h.svc.SetCustomerAutoNotif(c.Request.Context(), tid, req.Enabled); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 	h.Status(c)
