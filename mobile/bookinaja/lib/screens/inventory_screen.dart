@@ -937,6 +937,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.tune_rounded, color: BK.ink2),
+            title: const Text('Pengaturan lacak', style: BKText.bodyN),
+            subtitle: const Text('Satuan & batas pengingat stok menipis.', style: BKText.smallN),
+            onTap: () => Navigator.pop(ctx, 'settings'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history_rounded, color: BK.ink2),
             title: const Text('Lihat kartu stok', style: BKText.bodyN),
             onTap: () => Navigator.pop(ctx, 'history'),
@@ -954,6 +961,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
     if (!mounted || act == null) return;
     if (act == 'history') return _showMovements(it);
+    if (act == 'settings') {
+      final saved = await showAdaptiveSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        maxWidth: kCompactDialogWidth,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _TrackSettingsSheet(item: it, repo: _repo),
+      );
+      if (saved == true && mounted) _load();
+      return;
+    }
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -2155,3 +2173,127 @@ class _OpnameScreenState extends State<OpnameScreen> {
 }
 
 /// Sheet memilih item yang belum dilacak untuk dinyalakan pelacakan stoknya.
+
+/// Pengaturan lacak produk: satuan & ambang "Menipis" (paritas web).
+class _TrackSettingsSheet extends StatefulWidget {
+  final InventoryItem item;
+  final InventoryRepository repo;
+  const _TrackSettingsSheet({required this.item, required this.repo});
+
+  @override
+  State<_TrackSettingsSheet> createState() => _TrackSettingsSheetState();
+}
+
+class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
+  static const _units = ['pcs', 'porsi', 'cup', 'botol', 'gelas', 'pack', 'kaleng', 'slice'];
+
+  late String _unit;
+  late final TextEditingController _custom;
+  late final TextEditingController _threshold;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _unit = widget.item.unit.trim().isEmpty ? 'pcs' : widget.item.unit.trim();
+    _custom = TextEditingController(text: _units.contains(_unit) ? '' : _unit);
+    final th = widget.item.lowStockThreshold;
+    _threshold = TextEditingController(
+      text: th == null ? '' : (th == th.roundToDouble() ? th.toStringAsFixed(0) : th.toStringAsFixed(2)),
+    );
+    _custom.addListener(() {
+      final v = _custom.text.trim();
+      setState(() => _unit = v.isEmpty ? (_units.contains(_unit) ? _unit : 'pcs') : v);
+    });
+  }
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    _threshold.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final t = _threshold.text.trim().replaceAll(',', '.');
+    final n = t.isEmpty ? null : double.tryParse(t);
+    if (t.isNotEmpty && (n == null || n < 0)) {
+      BkToast.warning(context, '"Ingatkan bila tinggal" harus angka ≥ 0');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.repo.setTracking(
+        itemId: widget.item.id,
+        track: true,
+        unit: _unit.trim().isEmpty ? 'pcs' : _unit.trim(),
+        lowStockThreshold: n,
+      );
+      if (mounted) {
+        BkToast.success(context, 'Pengaturan lacak disimpan');
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BkSheetFrame(
+      title: 'Pengaturan lacak',
+      subtitle: '${widget.item.name} · stok ${widget.item.qtyLabel}',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          bkFieldLabel('Satuan'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final u in _units)
+                ChoiceChip(
+                  label: Text(u),
+                  selected: _unit == u,
+                  showCheckmark: false,
+                  selectedColor: BK.accent,
+                  labelStyle: BKText.smallN.copyWith(
+                    color: _unit == u ? Colors.white : BK.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: _saving
+                      ? null
+                      : (_) {
+                          _custom.text = '';
+                          setState(() => _unit = u);
+                        },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          bkTextField(_custom, 'Satuan lain (opsional), mis. bungkus', enabled: !_saving),
+          const SizedBox(height: 14),
+          bkFieldLabel('Ingatkan bila tinggal'),
+          bkTextField(_threshold, 'mis. 5', number: true, suffix: _unit, enabled: !_saving),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Status jadi "Menipis" saat stok ≤ angka ini. Kosongkan bila tidak perlu.',
+                style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
+            onPressed: _saving ? null : _submit,
+            child: _saving
+                ? const SizedBox(
+                    width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+}
