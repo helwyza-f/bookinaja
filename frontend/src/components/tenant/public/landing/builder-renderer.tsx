@@ -470,7 +470,7 @@ function renderSection({
             <div
               className={cn(
                 "w-full",
-                sectionVariant === "list" ? "mx-auto max-w-4xl" : "mx-auto max-w-[1180px]",
+                sectionVariant === "list" ? "mx-auto flex max-w-4xl flex-col gap-4 md:gap-5" : "mx-auto max-w-[1180px]",
               )}
             >
               {resources.length ? (
@@ -486,8 +486,8 @@ function renderSection({
                         : "Produk siap dibeli langsung.");
                     return (
                       <Link key={resource.id} href={href} className="block h-full">
-                        <Card className={cn(themeVisuals.cardClass, "group h-full overflow-hidden p-4 transition-transform duration-300 hover:-translate-y-1")}>
-                          <div className="flex h-full flex-col gap-4 sm:flex-row">
+                        <Card className={cn(themeVisuals.cardClass, "group h-full overflow-hidden p-4 transition-transform duration-300 hover:-translate-y-1 sm:p-5")}>
+                          <div className="flex h-full flex-col gap-4 sm:flex-row sm:gap-6">
                             <div className={cn("overflow-hidden sm:w-44", themeVisuals.mediaClass)}>
                               {resource.image_url ? (
                                 <div className="relative aspect-[4/3] h-full w-full">
