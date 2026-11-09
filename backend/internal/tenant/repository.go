@@ -1292,11 +1292,14 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
 	// 1. Database Update
 	query := `
         UPDATE tenants SET 
-            name=:name, slogan=:slogan, tagline=:tagline, about_us=:about_us, 
+            -- Nama & kategori tak boleh tertimpa kosong: klien yg mengirim
+            -- profil parsial / state basi (mis. token masih ter-scope ke
+            -- workspace lama) pernah mengosongkan nama tenant aktif.
+            name=COALESCE(NULLIF(BTRIM(:name), ''), name), slogan=:slogan, tagline=:tagline, about_us=:about_us, 
             features=:features, address=:address, open_time=:open_time,
             close_time=:close_time, is_24h=:is_24h, timezone=:timezone,
             province=:province, city=:city, district=:district, business_age=:business_age, logo_url=:logo_url, banner_url=:banner_url,
-            gallery=:gallery, business_category=:business_category, primary_color=:primary_color, 
+            gallery=:gallery, business_category=COALESCE(NULLIF(BTRIM(:business_category), ''), business_category), primary_color=:primary_color, 
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
             whatsapp_number=:whatsapp_number, phone=:phone, business_email=:business_email,
             location_note=:location_note, instagram_url=:instagram_url,
