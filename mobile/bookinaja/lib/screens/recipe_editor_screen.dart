@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
 import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/bk_sheet_frame.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/ingredient_suggestions.dart';
@@ -134,7 +136,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _addIngredient() async {
-    final picked = await showModalBottomSheet<InventoryItem>(
+    final picked = await showAdaptiveSheet<InventoryItem>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -626,33 +628,23 @@ class _IngredientPickerState extends State<_IngredientPicker> {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, scroll) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Container(
-          decoration: BoxDecoration(
-            color: BK.bg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(height: 12),
-              _header(),
-              const SizedBox(height: 8),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: _createMode ? _createForm() : _listView(scroll),
-                ),
+    // BK.bg (bukan card) agar kartu bahan ber-BK.card tetap kontras.
+    return BkDraggableSheet(
+      builder: (_, scroll) => BkSheetFrame(
+        color: BK.bg,
+        scrollable: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(),
+            const SizedBox(height: 8),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: _createMode ? _createForm() : _listView(scroll),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

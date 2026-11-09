@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../utils/money_input.dart';
 import 'package:provider/provider.dart';
 
 import '../models/inventory.dart';
@@ -179,6 +180,33 @@ InputDecoration bkInputDecoration(String hint, {String? prefix, String? suffix})
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
       enabledBorder:
           OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+    );
+
+/// Kolom input standar modul Stok (judul kolom pakai [bkFieldLabel] di atasnya,
+/// bukan hint — hint hilang saat mengetik). number = angka desimal; money =
+/// pemisah ribuan (Rp).
+Widget bkTextField(
+  TextEditingController c,
+  String hint, {
+  bool number = false,
+  bool money = false,
+  String? prefix,
+  String? suffix,
+  bool enabled = true,
+  ValueChanged<String>? onChanged,
+}) =>
+    TextField(
+      controller: c,
+      enabled: enabled,
+      onChanged: onChanged,
+      keyboardType: (number || money) ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      inputFormatters: money
+          ? const [ThousandsInputFormatter()]
+          : number
+              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+              : null,
+      style: BKText.bodyN.copyWith(color: BK.ink),
+      decoration: bkInputDecoration(hint, prefix: prefix, suffix: suffix),
     );
 
 /// Label kolom: "*" merah utk wajib, "(opsional)" abu utk opsional.

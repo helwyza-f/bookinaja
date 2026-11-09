@@ -9,6 +9,8 @@ import '../repositories/inventory_repository.dart';
 import '../state/auth_controller.dart';
 import '../state/inventory_controller.dart';
 import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/bk_sheet_frame.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
@@ -521,38 +523,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
   // Tambah bahan: satu sheet berisi form yang sama dgn web (tanpa tumpukan).
   Future<void> _addIngredient() async {
     setState(() => _tab = 'bahan');
-    final created = await showModalBottomSheet<InventoryItem>(
+    final created = await showAdaptiveSheet<InventoryItem>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: BK.bg,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: SafeArea(
-            top: false,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(
-                child: Container(
-                    width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-              ),
-              const SizedBox(height: 12),
-              Text('Tambah bahan baku', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 12),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: IngredientCreateForm(
-                    onCreated: (it) => Navigator.of(ctx).pop(it),
-                    onCancel: () => Navigator.of(ctx).pop(),
-                  ),
-                ),
-              ),
-            ]),
-          ),
+      builder: (ctx) => BkSheetFrame(
+        title: 'Tambah bahan baku',
+        child: IngredientCreateForm(
+          onCreated: (it) => Navigator.of(ctx).pop(it),
+          onCancel: () => Navigator.of(ctx).pop(),
         ),
       ),
     );
@@ -920,7 +899,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // --- Restock / adjust ---
   Future<void> _restock(InventoryItem it) async {
-    final result = await showModalBottomSheet<_AdjustResult>(
+    final result = await showAdaptiveSheet<_AdjustResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -948,32 +927,28 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // --- Menu produk dilacak: kartu stok / berhenti lacak (salah pilih) ---
   Future<void> _productMenu(InventoryItem it) async {
-    final act = await showModalBottomSheet<String>(
+    final act = await showAdaptiveSheet<String>(
       context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Text(it.name, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.history_rounded, color: BK.ink2),
-              title: const Text('Lihat kartu stok', style: BKText.bodyN),
-              onTap: () => Navigator.pop(ctx, 'history'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.remove_circle_outline_rounded, color: BK.crit),
-              title: Text('Berhenti lacak stok', style: BKText.bodyN.copyWith(color: BK.crit)),
-              subtitle: const Text('Produk tetap dijual seperti biasa, hanya stoknya tidak dihitung lagi.',
-                  style: BKText.smallN),
-              onTap: () => Navigator.pop(ctx, 'untrack'),
-            ),
-          ]),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BkSheetFrame(
+        title: it.name,
+        subtitle: 'Stok ${it.qtyLabel}',
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.history_rounded, color: BK.ink2),
+            title: const Text('Lihat kartu stok', style: BKText.bodyN),
+            onTap: () => Navigator.pop(ctx, 'history'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.remove_circle_outline_rounded, color: BK.crit),
+            title: Text('Berhenti lacak stok', style: BKText.bodyN.copyWith(color: BK.crit)),
+            subtitle: const Text('Produk tetap dijual seperti biasa, hanya stoknya tidak dihitung lagi.',
+                style: BKText.smallN),
+            onTap: () => Navigator.pop(ctx, 'untrack'),
+          ),
+        ]),
       ),
     );
     if (!mounted || act == null) return;
@@ -1011,7 +986,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // --- Edit konfigurasi bahan ---
   Future<void> _editIngredient(InventoryItem it) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showAdaptiveSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1022,7 +997,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // --- Kartu stok ---
   Future<void> _showMovements(InventoryItem it) async {
-    showModalBottomSheet(
+    showAdaptiveSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1144,7 +1119,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
               style: BKText.smallN),
         ),
         if (_record) ...[
-          _field(_vendor, 'Supplier (opsional)'),
+          bkFieldLabel('Supplier'),
+          bkTextField(_vendor, 'mis. Toko Makmur'),
           const SizedBox(height: 10),
           bkFieldLabel('Dibayar dengan'),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1163,85 +1139,55 @@ class _AdjustSheetState extends State<_AdjustSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pad = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: pad),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: SingleChildScrollView(
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: BK.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+    final qtyLabel = _mode == 'waste'
+        ? 'Jumlah keluar'
+        : _mode == 'manual'
+            ? 'Hitungan fisik'
+            : 'Jumlah masuk';
+    return BkSheetFrame(
+      title: widget.item.name,
+      subtitle: 'Stok saat ini: ${widget.item.qtyLabel}',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _segmented(),
+          const SizedBox(height: 16),
+          // Paritas web: isi per satuan BELI (kg/liter/lusin/kemasan isi N).
+          bkFieldLabel('Diisi per', required: true),
+          BuyUnitPicker(
+            base: ['g', 'ml'].contains(widget.item.unit) ? widget.item.unit : 'pcs',
+            value: _buy,
+            onChanged: (u) => setState(() => _buy = u),
+          ),
+          const SizedBox(height: 12),
+          bkFieldLabel(qtyLabel, required: true),
+          bkTextField(_qty, 'mis. 2', number: true, suffix: _buy.label),
+          if (_buy.factor != 1 && (parseIdNum(_qty.text) ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('= ${fmtNum((parseIdNum(_qty.text) ?? 0) * _buy.factor)} ${widget.item.unit}',
+                  style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
             ),
-            const SizedBox(height: 14),
-            Text(
-              widget.item.name,
-              style: BKText.title.copyWith(fontWeight: FontWeight.w900),
-            ),
-            Text('Stok saat ini: ${widget.item.qtyLabel}', style: BKText.hintN),
-            const SizedBox(height: 16),
-            _segmented(),
-            const SizedBox(height: 14),
-            // Paritas web: isi per satuan BELI (kg/liter/lusin/kemasan isi N).
-            bkFieldLabel('Diisi per'),
-            BuyUnitPicker(
-              base: ['g', 'ml'].contains(widget.item.unit) ? widget.item.unit : 'pcs',
-              value: _buy,
-              onChanged: (u) => setState(() => _buy = u),
-            ),
-            const SizedBox(height: 10),
-            _field(
-              _qty,
-              '${_mode == 'waste' ? 'Jumlah keluar' : _mode == 'manual' ? 'Hitungan fisik' : 'Jumlah masuk'} (${_buy.label}) *',
-              keyboard: true,
-            ),
-            if (_buy.factor != 1 && (parseIdNum(_qty.text) ?? 0) > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('= ${fmtNum((parseIdNum(_qty.text) ?? 0) * _buy.factor)} ${widget.item.unit}',
-                    style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-              ),
-            if (_mode == 'restock') ...[
-              const SizedBox(height: 10),
-              _field(
-                _cost,
-                'Harga beli / ${_buy.label} (opsional)',
-                keyboard: true,
-                money: true,
-              ),
-              if (_showPurchase) _purchaseBlock(),
-            ],
-            const SizedBox(height: 10),
-            _field(_note, 'Catatan (opsional)'),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accent,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: _submit,
-                child: const Text('Simpan'),
-              ),
-            ),
+          if (_mode == 'restock') ...[
+            const SizedBox(height: 12),
+            bkFieldLabel('Harga beli'),
+            bkTextField(_cost, 'mis. 180.000', money: true, prefix: 'Rp', suffix: '/${_buy.label}'),
+            if (_showPurchase) _purchaseBlock(),
           ],
-        ),
-        ),
+          const SizedBox(height: 12),
+          bkFieldLabel('Catatan'),
+          bkTextField(_note, _mode == 'waste' ? 'mis. tumpah, kedaluwarsa' : 'mis. nota #123'),
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accent,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: _submit,
+            child: const Text('Simpan'),
+          ),
+        ],
       ),
     );
   }
@@ -1280,34 +1226,6 @@ class _AdjustSheetState extends State<_AdjustSheet> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _field(
-    TextEditingController c,
-    String hint, {
-    bool keyboard = false,
-    bool money = false,
-  }) {
-    return TextField(
-      controller: c,
-      keyboardType: (keyboard || money)
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      inputFormatters: money
-          ? const [ThousandsInputFormatter()]
-          : keyboard
-          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-          : null,
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: BK.card2,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.r10),
-          borderSide: BorderSide.none,
-        ),
-      ),
     );
   }
 }
@@ -1438,159 +1356,90 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pad = MediaQuery.of(context).viewInsets.bottom;
     final units = [
       ..._unitOpts,
       if (!_unitOpts.any((o) => o.$1 == _unit)) (_unit, _unit),
     ];
-    return Padding(
-      padding: EdgeInsets.only(bottom: pad),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: BK.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return BkSheetFrame(
+      title: 'Edit bahan',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          bkFieldLabel('Nama bahan', required: true),
+          bkTextField(_name, 'mis. Susu UHT', enabled: !_saving),
+          const SizedBox(height: 12),
+          bkFieldLabel('Satuan', required: true),
+          DropdownButtonFormField<String>(
+            initialValue: _unit,
+            isExpanded: true,
+            dropdownColor: BK.card,
+            items: units
+                .map((o) => DropdownMenuItem(
+                      value: o.$1,
+                      child: Text(o.$2, style: BKText.bodyN.copyWith(color: BK.ink)),
+                    ))
+                .toList(),
+            onChanged: _saving ? null : (v) => setState(() => _unit = v ?? _unit),
+            decoration: bkInputDecoration('Pilih satuan'),
+          ),
+          if (_familyChanged) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: BK.pend.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(BK.r10),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text('Edit bahan', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 14),
-            _label('Nama bahan'),
-            _field(_name, 'mis. Susu UHT'),
-            const SizedBox(height: 12),
-            _label('Satuan'),
-            DropdownButtonFormField<String>(
-              initialValue: _unit,
-              isExpanded: true,
-              dropdownColor: BK.card,
-              items: units
-                  .map((o) => DropdownMenuItem(
-                        value: o.$1,
-                        child: Text(o.$2,
-                            style: BKText.bodyN.copyWith(color: BK.ink)),
-                      ))
-                  .toList(),
-              onChanged: _saving ? null : (v) => setState(() => _unit = v ?? _unit),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: BK.card2,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            if (_familyChanged) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: BK.pend.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(BK.r10),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.info_outline, size: 16, color: BK.pend),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Mengubah jenis satuan (mis. pcs → gram) hanya bisa bila bahan belum punya mutasi stok atau belum dipakai di resep.',
-                        style: BKText.small.copyWith(color: BK.ink2),
-                      ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline, size: 16, color: BK.pend),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Mengubah jenis satuan (mis. pcs → gram) hanya bisa bila bahan belum punya mutasi stok atau belum dipakai di resep.',
+                      style: BKText.small.copyWith(color: BK.ink2),
                     ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            _label('Harga beli / $_unit (opsional)'),
-            _field(_cost, 'mis. 120', keyboard: true, money: true),
-            const SizedBox(height: 12),
-            _label('Ingatkan bila stok menipis (opsional)'),
-            _field(_threshold, 'mis. 200', keyboard: true),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accent,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: _saving ? null : _submit,
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Simpan perubahan'),
-              ),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: BK.crit),
-                onPressed: _saving ? null : _delete,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Hapus bahan'),
+                  ),
+                ],
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t,
-            style: BKText.small.copyWith(
-                color: BK.ink2, fontWeight: FontWeight.w700)),
-      );
-
-  Widget _field(
-    TextEditingController c,
-    String hint, {
-    bool keyboard = false,
-    bool money = false,
-  }) {
-    return TextField(
-      controller: c,
-      enabled: !_saving,
-      keyboardType: (keyboard || money)
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      inputFormatters: money
-          ? const [ThousandsInputFormatter()]
-          : keyboard
-              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-              : null,
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: BK.card2,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.r10),
-          borderSide: BorderSide.none,
-        ),
+          const SizedBox(height: 12),
+          bkFieldLabel('Harga beli'),
+          bkTextField(_cost, 'mis. 120', money: true, prefix: 'Rp', suffix: '/$_unit', enabled: !_saving),
+          const SizedBox(height: 12),
+          bkFieldLabel('Ingatkan bila tinggal'),
+          bkTextField(_threshold, 'mis. 200', number: true, suffix: _unit, enabled: !_saving),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.',
+                style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accent,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: _saving ? null : _submit,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : const Text('Simpan perubahan'),
+          ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: _saving ? null : _delete,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Hapus bahan'),
+          ),
+        ],
       ),
     );
   }
@@ -1645,37 +1494,14 @@ class _MovementsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, controller) => Container(
-        decoration: const BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+    return BkDraggableSheet(
+      builder: (_, controller) => BkSheetFrame(
+        title: item.name,
+        subtitle: 'Kartu stok · ${item.qtyLabel}',
+        scrollable: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: BK.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              item.name,
-              style: BKText.title.copyWith(fontWeight: FontWeight.w900),
-            ),
-            Text('Kartu stok · ${item.qtyLabel}', style: BKText.hintN),
-            const SizedBox(height: 12),
             Expanded(
               child: FutureBuilder<List<StockMovement>>(
                 future: repo.movements(item.id),
