@@ -148,23 +148,18 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
           ? const BKSettingsSkeleton()
           : RefreshIndicator(
               onRefresh: _load,
-              child: Center(
-                heightFactor: 1,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: ListView(
-                    shrinkWrap: true,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    children: [
-                      _autoCard(st),
-                      const SizedBox(height: 18),
-                      _statusCard(st),
-                      const SizedBox(height: 18),
-                      _infoCard(),
-                    ],
-                  ),
-                ),
+              // Lebar ikut kontainer global (kContentMaxWidth) — jangan cap sendiri,
+              // nanti kartu lebih sempit dari app bar di tablet.
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  _autoCard(st),
+                  const SizedBox(height: 18),
+                  _statusCard(st),
+                  const SizedBox(height: 18),
+                  _infoCard(),
+                ],
               ),
             ),
     );
