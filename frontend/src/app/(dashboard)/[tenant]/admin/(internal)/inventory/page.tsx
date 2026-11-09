@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
-  CheckCircle2,
-  Circle,
+  Blend,
+  Lightbulb,
+  Package,
   ChevronRight,
   ListChecks,
   Plus,
@@ -36,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { isFnbCategory } from "@/lib/category-taxonomy";
 import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -115,14 +117,19 @@ export default function InventoryPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  // Tab isi (PRD onboarding Stok): Produk | Bahan baku | Menu — tab kosong
+  // disembunyikan. Kunci lama ?tab=stock → produk, ?tab=recipe → menu.
   const [tab, setTab] = useState(
-    tabParam === "opname" || tabParam === "report" || tabParam === "stock" ? tabParam : tabParam === "recipe" ? "stock" : "bahan",
+    tabParam === "stock" ? "produk" : tabParam === "recipe" ? "menu" : tabParam ?? "",
   );
+  const [hideNext, setHideNext] = useState(false);
+  const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
     `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
       `/admin/inventory?tab=${tab}`,
     )}`;
-  const { user, planFeatures, planFeatureMatrix } = useAdminSession();
+  const { user, planFeatures, planFeatureMatrix, tenantCategory } = useAdminSession();
+  const isFnb = isFnbCategory(tenantCategory);
 
   const canAdjust = hasPermission(user, ["inventory.adjust"]);
   const canOpname = hasPermission(user, ["inventory.opname"]);
@@ -197,6 +204,33 @@ export default function InventoryPage() {
       return true;
     });
   }, [tracked, search]);
+
+  const contentTabs = [
+    ...(tracked.length > 0 ? [["produk", "Produk"] as const] : []),
+    ...(ingredients.length > 0 ? [["bahan", "Bahan baku"] as const] : []),
+    ...(ingredients.length > 0 || recipeMenus.length > 0 ? [["menu", "Menu"] as const] : []),
+  ];
+  const validTabs: string[] = [...contentTabs.map(([k]) => k), "opname", "report"];
+  const curTab = validTabs.includes(tab) ? tab : (contentTabs[0]?.[0] ?? "opname");
+
+  const ingredientDialog = (
+    <Dialog open={addIngredientOpen} onOpenChange={setAddIngredientOpen}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Tambah bahan baku</DialogTitle>
+        </DialogHeader>
+        <IngredientCreateForm
+          compact
+          onCreated={(it) => {
+            setItems((prev) => [...prev, it]);
+            setAddIngredientOpen(false);
+            setTab("bahan");
+          }}
+          onCancel={() => setAddIngredientOpen(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
 
   async function toggleEnabled(next: boolean) {
     if (!canSettings) {
@@ -283,11 +317,14 @@ export default function InventoryPage() {
             ) : undefined
           }
         />
-        <FirstRunChoice
+        <EmptyStart
           canAdjust={canAdjust}
-          onProcessed={() => router.push("/admin/inventory/mulai?step=1")}
-          onFinished={() => router.push("/admin/inventory/lacak")}
+          isFnb={isFnb}
+          hasCatalog={untracked.length > 0}
+          onPickProducts={() => router.push("/admin/inventory/lacak")}
+          onAddIngredient={() => setAddIngredientOpen(true)}
         />
+        {ingredientDialog}
         {showSettings && settings && (
           <SettingsDialog
             settings={settings}
@@ -321,32 +358,33 @@ export default function InventoryPage() {
         }
       />
 
-      <SetupChecklist
-        ingredients={ingredients}
-        recipeCount={recipeMenus.length}
-        canAdjust={canAdjust}
-        onAddIngredient={() => router.push("/admin/inventory/mulai?step=1")}
-        onRecipes={() => router.push("/admin/inventory/mulai?step=2")}
-        onRestock={() => setTab("bahan")}
-      />
+      {!hideNext && canAdjust && ingredients.length > 0 && untracked.length > 0 && (
+        <NextStepBanner
+          noRecipe={recipeMenus.length === 0}
+          remaining={untracked.length}
+          onLater={() => setHideNext(true)}
+          onGo={() => router.push("/admin/inventory/lacak?mode=recipe")}
+        />
+      )}
 
       <AttentionCards
         ingredients={ingredients}
         trackedMenus={tracked}
         recipeMenus={recipeMenus}
-        onRestock={(kind) => setTab(kind === "ingredient" ? "bahan" : "stock")}
-        onMenus={() => setTab("stock")}
+        onRestock={(kind) => setTab(kind === "ingredient" ? "bahan" : "produk")}
+        onMenus={() => setTab("menu")}
       />
 
-      <Tabs value={tab} onValueChange={setTab} className="w-full">
+      <Tabs value={curTab} onValueChange={setTab} className="w-full">
         <TabsList>
-          <TabsTrigger value="bahan">
-            Bahan baku
-            {ingredients.some(needsRestock) && (
-              <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="stock">Menu</TabsTrigger>
+          {contentTabs.map(([k, label]) => (
+            <TabsTrigger key={k} value={k}>
+              {label}
+              {((k === "bahan" && ingredients.some(needsRestock)) || (k === "produk" && tracked.some(needsRestock))) && (
+                <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
+              )}
+            </TabsTrigger>
+          ))}
           <TabsTrigger value="opname">
             Hitung stok
             {opname.session?.status === "open" && (
@@ -373,31 +411,8 @@ export default function InventoryPage() {
           />
         </TabsContent>
 
-        {/* ---------- MENU ---------- (mirror mobile InventoryScreen) */}
-        <TabsContent value="stock" className="space-y-4">
-          {tracked.length === 0 && recipeMenus.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <PackagePlus className="h-7 w-7" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold">Belum ada item dilacak</h2>
-                  <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-                    {untracked.length > 0
-                      ? "Pilih produk/menu yang ingin dihitung stoknya. Setelah dilacak, stok berkurang otomatis tiap terjual."
-                      : "Belum ada produk/menu. Tambahkan item di Menu dulu, lalu lacak stoknya di sini."}
-                  </p>
-                </div>
-                {untracked.length > 0 && canAdjust && (
-                  <Button onClick={() => router.push("/admin/inventory/lacak")}>
-                    <ListChecks className="mr-2 h-4 w-4" /> Pilih item untuk dilacak ({untracked.length})
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ) : (
-            <>
+        {/* ---------- PRODUK (stok per unit) ---------- */}
+        <TabsContent value="produk" className="space-y-4">
               {tracked.length > 3 && (
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -469,8 +484,39 @@ export default function InventoryPage() {
                 </section>
               )}
 
-              {recipeMenus.length > 0 && (
-                <section className="space-y-2">
+              {untracked.length > 0 && canAdjust && (
+                <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak")}>
+                  <PlusCircle className="mr-2 h-4 w-4" /> Lacak item lain ({untracked.length} belum dilacak)
+                </Button>
+              )}
+          {canAdjust && ingredients.length === 0 && (
+            <div className="text-center">
+              <Button variant="link" size="sm" onClick={() => setAddIngredientOpen(true)}>
+                Mengolah bahan sendiri? Tambah bahan
+              </Button>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ---------- MENU (berbasis resep) ---------- */}
+        <TabsContent value="menu" className="space-y-4">
+          {recipeMenus.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+                <ListChecks className="h-8 w-8 text-primary" />
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold">Belum ada menu pakai resep</div>
+                  <p className="mx-auto max-w-sm text-xs text-muted-foreground">
+                    Pasang resep ke menu supaya stok bahan terpotong otomatis tiap menu terjual.
+                  </p>
+                </div>
+                {canAdjust && (
+                  <Button onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>Pasang resep</Button>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <section className="space-y-2">
                   <SectionLabel label="Menu berbasis resep" count={recipeMenus.length} />
                   <Card className="divide-y overflow-hidden p-0">
                     {recipeMenus.map((m) => {
@@ -506,14 +552,6 @@ export default function InventoryPage() {
                     })}
                   </Card>
                 </section>
-              )}
-
-              {untracked.length > 0 && canAdjust && (
-                <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak")}>
-                  <PlusCircle className="mr-2 h-4 w-4" /> Lacak item lain ({untracked.length} belum dilacak)
-                </Button>
-              )}
-            </>
           )}
         </TabsContent>
 
@@ -570,6 +608,7 @@ export default function InventoryPage() {
       {cardTarget && (
         <MovementsDialog item={cardTarget} onClose={() => setCardTarget(null)} />
       )}
+      {ingredientDialog}
       {showSettings && settings && (
         <SettingsDialog
           settings={settings}
@@ -589,67 +628,6 @@ export default function InventoryPage() {
   );
 }
 
-// ---------- Panduan awal (3 langkah) — paritas mobile ----------
-function SetupChecklist({
-  ingredients,
-  recipeCount,
-  canAdjust,
-  onAddIngredient,
-  onRecipes,
-  onRestock,
-}: {
-  ingredients: InventoryItem[];
-  recipeCount: number;
-  canAdjust: boolean;
-  onAddIngredient: () => void;
-  onRecipes: () => void;
-  onRestock: () => void;
-}) {
-  const s1 = ingredients.length > 0;
-  const s2 = recipeCount > 0;
-  const s3 = s1 && ingredients.every((i) => i.stock_qty > 0);
-  // Hanya untuk jalur menu olahan yang sudah dimulai (barang jadi tak butuh ini).
-  if ((s1 && s2 && s3) || !canAdjust || (!s1 && !s2)) return null;
-  const steps = [
-    { done: s1, title: "Tambah bahan baku", hint: "Biji kopi, susu, cup, botol — yang kamu beli.", action: "Tambah bahan", onClick: onAddIngredient },
-    { done: s2, title: "Susun resep menu", hint: "Takaran bahan per porsi tiap menu.", action: "Atur resep", onClick: onRecipes },
-    { done: s3, title: "Isi stok bahan", hint: "Restock bahan agar porsi menu terhitung.", action: "Isi stok", onClick: onRestock },
-  ];
-  const next = steps.findIndex((x) => !x.done);
-  return (
-    <Card className="overflow-hidden p-0">
-      <div className="border-b bg-primary/5 px-4 py-3">
-        <div className="text-sm font-semibold">Mulai pakai Stok · {steps.filter((x) => x.done).length}/3</div>
-        <div className="text-xs text-muted-foreground">Setelah 3 langkah ini, stok bahan berkurang otomatis tiap menu terjual.</div>
-      </div>
-      <div className="divide-y">
-        {steps.map((st, i) => (
-          <div key={st.title} className="flex items-center gap-3 px-4 py-3">
-            {st.done ? (
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-            ) : (
-              <Circle className={cn("h-5 w-5 shrink-0", i === next ? "text-primary" : "text-muted-foreground/40")} />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className={cn("text-sm font-semibold", st.done && "text-muted-foreground line-through")}>
-                {i + 1}. {st.title}
-              </div>
-              <div className="text-xs text-muted-foreground">{st.hint}</div>
-            </div>
-            {!st.done && i === next && (
-              <Button size="sm" onClick={st.onClick}>
-                {st.action}
-              </Button>
-            )}
-            {!st.done && i !== next && <span className="text-[11px] text-muted-foreground">Setelah langkah {next + 1}</span>}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-// ---------- Tab Bahan baku — daftar, tambah (inline), restock, edit ----------
 function IngredientsPanel({
   ingredients,
   canAdjust,
@@ -750,68 +728,129 @@ function IngredientsPanel({
   );
 }
 
-// ---------- Pertama kali: "Apa yang kamu jual?" ----------
-function FirstRunChoice({
+// ---------- Layar kosong: dua jalur setara (paritas mobile _emptyStart) ----------
+// Urutan ikut kategori usaha: F&B → bahan dulu; toko → produk dulu (bahan jadi link kecil).
+function EmptyStart({
   canAdjust,
-  onProcessed,
-  onFinished,
+  isFnb,
+  hasCatalog,
+  onPickProducts,
+  onAddIngredient,
 }: {
   canAdjust: boolean;
-  onProcessed: () => void;
-  onFinished: () => void;
+  isFnb: boolean;
+  hasCatalog: boolean;
+  onPickProducts: () => void;
+  onAddIngredient: () => void;
 }) {
+  const option = (
+    key: string,
+    icon: React.ReactNode,
+    title: string,
+    body: string,
+    cta: string,
+    onClick: () => void,
+    primary: boolean,
+  ) => (
+    <div
+      key={key}
+      className={cn("flex flex-col gap-3 rounded-2xl border p-4", primary ? "border-primary/35 bg-primary/5" : "bg-card")}
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="text-primary">{icon}</span>
+        <span className="font-semibold">{title}</span>
+      </div>
+      <p className="flex-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+      <Button variant={primary ? "default" : "outline"} onClick={onClick}>
+        <Plus className="mr-1.5 h-4 w-4" /> {cta}
+      </Button>
+    </div>
+  );
+  const produk = option(
+    "produk",
+    <Package className="h-5 w-5" />,
+    "Produk yang dijual langsung",
+    hasCatalog
+      ? "Air mineral, snack, kue titipan, sabun, sparepart. Stok dihitung per unit."
+      : "Belum ada produk di katalog. Tambahkan produk dulu, lalu lacak stoknya di sini.",
+    "Pilih produk",
+    onPickProducts,
+    !isFnb,
+  );
+  const bahan = option(
+    "bahan",
+    <Blend className="h-5 w-5" />,
+    "Bahan yang diolah jadi menu",
+    "Biji kopi, susu, tepung, daging. Stok bahan terpotong sesuai resep tiap menu terjual.",
+    "Tambah bahan",
+    onAddIngredient,
+    isFnb,
+  );
   return (
-    <Card className="overflow-hidden p-0">
+    <Card className="p-0">
       <div className="space-y-1 px-6 pb-2 pt-8 text-center">
         <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Boxes className="h-7 w-7" />
         </div>
-        <h2 className="text-lg font-semibold">Tahu kapan harus belanja & menu apa yang hampir habis</h2>
+        <h2 className="text-lg font-semibold">Stok kamu masih kosong</h2>
         <p className="mx-auto max-w-md text-sm text-muted-foreground">
-          Stok berkurang otomatis tiap transaksi di kasir. Mulai dengan memilih apa yang kamu jual.
+          Lacak barang yang kamu jual atau bahan yang kamu olah. Stoknya berkurang otomatis tiap transaksi di kasir.
         </p>
       </div>
-      <div className="grid gap-3 p-5 sm:grid-cols-2">
-        {[
-          {
-            icon: <ScrollTextIcon />,
-            title: "Menu olahan",
-            body: "Kopi, minuman, makanan — dihitung dari bahan baku (resep).",
-            onClick: onProcessed,
-          },
-          {
-            icon: <PackageIcon />,
-            title: "Barang jadi",
-            body: "Air mineral, snack, kue titipan — dihitung per unit.",
-            onClick: onFinished,
-          },
-        ].map((c) => (
-          <button
-            key={c.title}
-            type="button"
-            disabled={!canAdjust}
-            onClick={c.onClick}
-            className="group flex items-start gap-3 rounded-2xl border p-4 text-left transition hover:border-primary hover:bg-primary/5 disabled:opacity-50"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{c.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{c.title}</span>
-              <span className="block text-xs text-muted-foreground">{c.body}</span>
-            </span>
-            <ChevronRight className="mt-2 h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
-          </button>
-        ))}
+      <div className="p-5">
+        {!canAdjust ? (
+          <p className="text-center text-sm text-muted-foreground">
+            Minta owner atau manajer menambahkan produk atau bahan untuk dilacak.
+          </p>
+        ) : isFnb ? (
+          <div className="grid gap-3 sm:grid-cols-2">{[bahan, produk]}</div>
+        ) : (
+          <div className="mx-auto max-w-md space-y-2">
+            {produk}
+            <div className="text-center">
+              <Button variant="link" size="sm" onClick={onAddIngredient}>
+                Mengolah bahan sendiri? Tambah bahan
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
-      <p className="px-5 pb-5 text-center text-[11px] text-muted-foreground">Jual keduanya? Mulai dari menu olahan — barang jadi bisa ditambah kapan saja.</p>
     </Card>
   );
 }
 
-function ScrollTextIcon() {
-  return <ListChecks className="h-5 w-5" />;
-}
-function PackageIcon() {
-  return <PackagePlus className="h-5 w-5" />;
+// ---------- Satu banner langkah berikutnya (pengganti checklist 1/3) ----------
+function NextStepBanner({
+  noRecipe,
+  remaining,
+  onLater,
+  onGo,
+}: {
+  noRecipe: boolean;
+  remaining: number;
+  onLater: () => void;
+  onGo: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 sm:flex-row sm:items-center">
+      <div className="flex flex-1 items-start gap-2 text-sm">
+        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <span>
+          {noRecipe
+            ? "Bahan sudah dicatat. Pasang resep ke menu supaya stok bahan terpotong otomatis saat menu terjual."
+            : `${remaining} menu lagi belum pakai resep atau belum dilacak.`}
+        </span>
+      </div>
+      <div className="flex shrink-0 justify-end gap-1">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onLater}>
+          Nanti saja
+        </Button>
+        <Button size="sm" onClick={onGo}>
+          {noRecipe ? "Pasang resep" : "Lanjutkan"}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 // ---------- Kartu harian: Perlu dibeli & Menu hampir habis ----------
