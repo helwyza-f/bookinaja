@@ -207,6 +207,14 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
                   onPressed: _busy != null ? null : _sync,
                   child: Text(_busy == 'sync' ? 'Menyinkron…' : 'Sinkron sekarang'),
                 ),
+                if ('${st['calendar_url'] ?? ''}'.isNotEmpty)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
+                    // Eksternal: buka app Google Calendar bila terpasang, else browser.
+                    onPressed: () => launchUrl(Uri.parse('${st['calendar_url']}'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Buka kalender'),
+                  ),
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: BK.crit),
                   onPressed: _busy != null ? null : _disconnect,

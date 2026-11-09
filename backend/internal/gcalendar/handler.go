@@ -48,6 +48,12 @@ func (h *Handler) Status(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"connected": false, "available": Configured()})
 		return
 	}
+	// authuser=email → buka akun Google yg terhubung (bukan akun pertama /u/0
+	// di browser, yg bisa beda dari akun pemilik kalender).
+	calURL := "https://calendar.google.com/calendar/r?cid=" + url.QueryEscape(conn.CalendarID)
+	if conn.GoogleEmail != "" {
+		calURL += "&authuser=" + url.QueryEscape(conn.GoogleEmail)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"connected":      true,
 		"available":      Configured(),
@@ -56,7 +62,7 @@ func (h *Handler) Status(c *gin.Context) {
 		"last_error":     conn.LastError,
 		"last_synced_at": conn.LastSyncedAt,
 		"connected_at":   conn.CreatedAt,
-		"calendar_url":   "https://calendar.google.com/calendar/u/0/r?cid=" + url.QueryEscape(conn.CalendarID),
+		"calendar_url":   calURL,
 	})
 }
 
