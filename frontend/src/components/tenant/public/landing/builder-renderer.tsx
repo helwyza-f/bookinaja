@@ -229,6 +229,9 @@ export function LandingBuilderRenderer({
                 getBestPrice,
                 previewMode,
                 showFieldHints,
+                // Section kosong (menu/testimoni tanpa isi) hanya ditampilkan di
+                // editor/pratinjau owner — pelanggan tak melihat placeholder.
+                showEmpty: isEditorPreview || showFieldHints,
               }),
             );
             // Banner aturan harga aktif: sekali, mode-aware (booking-only, kasir-only,
@@ -292,6 +295,7 @@ function renderSection({
   getBestPrice,
   previewMode,
   showFieldHints,
+  showEmpty = false,
 }: {
   section: BuilderSection;
   profile: BuilderProfile;
@@ -308,6 +312,7 @@ function renderSection({
   getBestPrice: (resource: BuilderResource) => { value: number; unit: string } | null;
   previewMode: "desktop" | "mobile";
   showFieldHints: boolean;
+  showEmpty?: boolean;
 }) {
   const sectionVariant = section.variant || "";
   const testimonials = readObjectArray(section.props?.items);
@@ -441,6 +446,7 @@ function renderSection({
         </section>
       );
     case "catalog":
+      if (!resources.length && !showEmpty) return null;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -476,7 +482,7 @@ function renderSection({
                     const summary =
                       resource.description ||
                       (isTimed
-                        ? "Resource siap dibooking."
+                        ? "Pilih jadwal & booking online."
                         : "Produk siap dibeli langsung.");
                     return (
                       <Link key={resource.id} href={href} className="block h-full">
@@ -494,7 +500,25 @@ function renderSection({
                                   />
                                 </div>
                               ) : (
-                                <div className="aspect-[4/3] h-full w-full" />
+                                // Tanpa foto: placeholder berinisial (bukan kotak kosong).
+                                <div
+                                  className="flex aspect-[4/3] h-full w-full items-center justify-center"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${theme.primary_color || "#2563eb"}1f, ${theme.primary_color || "#2563eb"}0a)`,
+                                  }}
+                                >
+                                  <span
+                                    className="text-3xl font-[1000] uppercase tracking-tight opacity-70"
+                                    style={{ color: theme.primary_color || "#2563eb" }}
+                                  >
+                                    {resource.name
+                                      .split(/\s+/)
+                                      .filter(Boolean)
+                                      .slice(0, 2)
+                                      .map((w) => w[0])
+                                      .join("")}
+                                  </span>
+                                </div>
                               )}
                             </div>
                             <div className="flex flex-1 flex-col justify-between gap-4">
@@ -542,7 +566,7 @@ function renderSection({
                 )
               ) : (
                 <Card className={cn(themeVisuals.emptyStateClass, "col-span-full p-8 text-center text-sm")}>
-                  Resource tenant belum ada. Tambahkan resource agar katalog tampil di landing.
+                  Belum ada layanan yang bisa dibooking. Tambahkan resource agar katalog tampil di landing.
                 </Card>
               )}
             </div>
@@ -550,6 +574,7 @@ function renderSection({
         </section>
       );
     case "menu": {
+      if (!menuItems.length && !showEmpty) return null;
       // Default adaptif jenis bisnis: F&B → "Menu/Pilih menu favoritmu";
       // non-F&B (bengkel/cuci/retail) → "Katalog/Produk". Tetap bisa di-override
       // lewat section.props di Page Builder.
@@ -732,6 +757,7 @@ function renderSection({
         </div>
       );
     case "testimonials":
+      if (!testimonials.some((t) => String(t?.quote || "").trim()) && !showEmpty) return null;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="px-6 py-16 md:px-8 md:py-24">
           <div className="mx-auto max-w-6xl">
@@ -1098,9 +1124,9 @@ function CatalogGrid({
       {timedResources.length > 0 && (
         <div className="space-y-5">
           <div className="space-y-1">
-            <div className={themeVisuals.eyebrowClass}>Booking timed</div>
+            <div className={themeVisuals.eyebrowClass}>Booking per sesi</div>
             <p className={cn("text-sm", themeVisuals.bodyClass)}>
-              Resource per jam, sesi, atau durasi.
+              Pilih jadwal & durasi sesuai kebutuhanmu.
             </p>
           </div>
           {renderCards(timedResources)}
@@ -1110,9 +1136,9 @@ function CatalogGrid({
       {nonTimedResources.length > 0 && (
         <div className="space-y-5">
           <div className="space-y-1">
-            <div className={themeVisuals.eyebrowClass}>Produk & non-timed</div>
+            <div className={themeVisuals.eyebrowClass}>Beli langsung</div>
             <p className={cn("text-sm", themeVisuals.bodyClass)}>
-              Resource yang dijual langsung tanpa booking durasi.
+              Dijual langsung tanpa perlu memilih jadwal.
             </p>
           </div>
           {renderCards(nonTimedResources)}
