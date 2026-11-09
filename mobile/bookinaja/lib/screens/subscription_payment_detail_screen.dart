@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/responsive.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
@@ -133,7 +134,7 @@ class _SubscriptionPaymentDetailScreenState
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
