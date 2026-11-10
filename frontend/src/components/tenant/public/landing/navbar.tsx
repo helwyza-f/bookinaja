@@ -125,7 +125,7 @@ export function TenantNavbar({
               sizes="56px"
               className={cn(
                 "object-center",
-                profile.logo_url ? "object-contain p-0.5" : "object-contain p-1.5",
+                profile.logo_url ? "object-cover" : "object-contain p-1.5",
               )}
             />
           </div>
