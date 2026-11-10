@@ -129,6 +129,47 @@ func (h *Handler) ConnectWABA(c *gin.Context) {
 	h.Status(c)
 }
 
+// POST /admin/wa-sender/waba/ticket → {ticket, app_id, config_id}
+// Tiket untuk halaman Embedded Signup di domain utama (lihat ticket.go).
+func (h *Handler) SignupTicket(c *gin.Context) {
+	tid, ok := tenantID(c)
+	if !ok {
+		return
+	}
+	if !whatsapp.ESReady() {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Integrasi WhatsApp Business belum tersedia"})
+		return
+	}
+	appID, cfgID := whatsapp.ESConfig()
+	c.JSON(http.StatusOK, gin.H{"ticket": SignTicket(tid, c.GetString("userID")), "app_id": appID, "config_id": cfgID})
+}
+
+// POST /api/v1/integrations/whatsapp-signup/complete (publik, tanpa tenant)
+// {ticket, code, waba_id, phone_number_id, coexist}
+func (h *Handler) CompleteSignup(c *gin.Context) {
+	var req struct {
+		Ticket        string `json:"ticket"`
+		Code          string `json:"code"`
+		WABAID        string `json:"waba_id"`
+		PhoneNumberID string `json:"phone_number_id"`
+		Coexist       bool   `json:"coexist"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "body invalid"})
+		return
+	}
+	t, err := ParseTicket(req.Ticket)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.svc.ConnectWABA(c.Request.Context(), t.TenantID, req.Code, req.WABAID, req.PhoneNumberID, req.Coexist); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 // PUT /admin/wa-sender/customer-notif {enabled} — saklar notifikasi WA
 // otomatis ke pelanggan.
 func (h *Handler) SetCustomerNotif(c *gin.Context) {

@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../repositories/settings_repository.dart';
-import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
@@ -52,11 +51,21 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
     }
   }
 
+  // Embedded Signup jalan di halaman tetap domain utama (hanya domain itu yg
+  // terdaftar di Meta). Tiket sekali pakai mewakili tenant → tak perlu login web.
   Future<void> _openWeb() async {
-    final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
-    if (slug.isEmpty) return;
-    await launchUrl(Uri.parse('https://$slug.${AppConfig.linkHost}/admin/settings/whatsapp-sender'),
-        mode: LaunchMode.inAppBrowserView);
+    try {
+      final t = await _repo.waSenderSignupTicket();
+      final hash = Uri(queryParameters: {
+        't': '${t['ticket'] ?? ''}',
+        'app': '${t['app_id'] ?? ''}',
+        'cfg': '${t['config_id'] ?? ''}',
+      }).query;
+      await launchUrl(Uri.parse('https://${AppConfig.linkHost}/connect/whatsapp?mode=coexist#$hash'),
+          mode: LaunchMode.inAppBrowserView);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal membuka koneksi WhatsApp Business', subtitle: '$e');
+    }
   }
 
   Future<void> _test() async {
@@ -261,7 +270,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
         if (!connected && ready) ...[
           const SizedBox(height: 14),
           const Text(
-              'Prosesnya lewat login Facebook, jadi dibuka di dashboard web (sekitar 10 menit). Setelah selesai, kembali ke aplikasi ini.',
+              'Prosesnya lewat login Facebook di browser (sekitar 10 menit). Setelah selesai, kembali ke aplikasi ini lalu tarik untuk memuat ulang.',
               style: BKText.smallN),
           const SizedBox(height: 10),
           SizedBox(
@@ -270,7 +279,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
               style: FilledButton.styleFrom(backgroundColor: BK.accent),
               onPressed: _openWeb,
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: const Text('Hubungkan di web'),
+              label: const Text('Hubungkan WhatsApp Business'),
             ),
           ),
         ],
