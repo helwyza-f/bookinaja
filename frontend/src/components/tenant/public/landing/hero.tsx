@@ -182,12 +182,11 @@ export function TenantHero({ profile, content, theme, variant = "immersive" }: T
               className={cn(
                 "font-semibold uppercase leading-[0.98] tracking-normal",
                 tone.title,
-                isCompact
-                  ? "text-[11vw] md:text-[5rem]"
-                  : isSplit
-                    ? "text-[11vw] md:text-[5.4rem]"
-                    : "text-[12vw] md:text-[5.8rem]",
+                // Mobile: ukuran dari var (menyusut utk kata panjang), desktop tetap.
+                "text-[length:var(--hero-name-fs)]",
+                isCompact ? "md:text-[5rem]" : isSplit ? "md:text-[5.4rem]" : "md:text-[5.8rem]",
               )}
+              style={{ ["--hero-name-fs" as string]: heroNameMobileSize(`${firstName} ${otherNames ?? ""}`, isCompact || isSplit ? 11 : 12) }}
             >
               <span className="block">{firstName}</span>
               {!singleWordName ? (
@@ -329,4 +328,13 @@ export function TenantHero({ profile, content, theme, variant = "immersive" }: T
 
     </section>
   );
+}
+
+// Kata terpanjang harus muat 1 baris di layar HP (~0.68em/huruf kapital, lebar
+// konten ~86vw). Nama pendek tetap pakai ukuran besar default.
+function heroNameMobileSize(name: string, maxVw: number): string {
+  const longest = name.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
+  if (longest === 0) return `${maxVw}vw`;
+  const fit = 86 / (longest * 0.68);
+  return `${Math.min(maxVw, Math.round(fit * 10) / 10)}vw`;
 }
