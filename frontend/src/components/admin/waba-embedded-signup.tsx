@@ -1,8 +1,9 @@
 "use client";
 
-// Embedded Signup Meta (Bookinaja = Tech Provider). Popup Meta → owner login
-// Facebook, pilih/buat akun bisnis, verifikasi nomor. Hasil: code (FB.login) +
-// waba_id & phone_number_id (postMessage WA_EMBEDDED_SIGNUP) → backend.
+// Tombol hubungkan WhatsApp Business. Alur FB SDK TIDAK jalan di sini (subdomain
+// tenant tak terdaftar di Meta) — kita minta tiket ke backend lalu membuka
+// halaman tetap bookinaja.com/connect/whatsapp di jendela baru. Halaman itu
+// mengabari lewat postMessage saat selesai; bila jendela ditutup, status dimuat ulang.
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Loader2 } from "lucide-react";
@@ -10,120 +11,68 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-
-type FBLoginResponse = { authResponse?: { code?: string } | null };
-type FBSDK = {
-  init: (o: Record<string, unknown>) => void;
-  login: (cb: (r: FBLoginResponse) => void, o: Record<string, unknown>) => void;
-};
-declare global {
-  interface Window {
-    FB?: FBSDK;
-    fbAsyncInit?: () => void;
-  }
-}
-
-const SDK_VERSION = "v21.0";
-
-function loadSDK(appId: string): Promise<FBSDK> {
-  return new Promise((resolve, reject) => {
-    if (window.FB) {
-      window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: SDK_VERSION });
-      return resolve(window.FB);
-    }
-    window.fbAsyncInit = () => {
-      window.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version: SDK_VERSION });
-      resolve(window.FB!);
-    };
-    const s = document.createElement("script");
-    s.src = "https://connect.facebook.net/en_US/sdk.js";
-    s.async = true;
-    s.defer = true;
-    s.crossOrigin = "anonymous";
-    s.onerror = () => reject(new Error("Gagal memuat Facebook SDK"));
-    document.body.appendChild(s);
-  });
-}
+import { signupOrigin, WABA_DONE_MESSAGE } from "@/lib/waba-embedded-signup";
 
 export function WabaEmbeddedSignup({
-  appId,
-  configId,
   onDone,
 }: {
-  appId: string;
-  configId: string;
+  appId?: string;
+  configId?: string;
   onDone: () => void | Promise<void>;
 }) {
   const [busy, setBusy] = useState<"coexist" | "new" | null>(null);
-  const session = useRef<{ waba_id?: string; phone_number_id?: string }>({});
+  const popupRef = useRef<Window | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
-      try {
-        const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-        if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
-        if (String(d.event || "").startsWith("FINISH")) {
-          session.current = { waba_id: d.data?.waba_id, phone_number_id: d.data?.phone_number_id };
-        } else if (d.event === "CANCEL") {
-          session.current = {};
-        }
-      } catch {
-        /* pesan lain dari facebook.com */
-      }
+      if (e.origin !== signupOrigin()) return;
+      if (e.data?.type !== WABA_DONE_MESSAGE) return;
+      toast.success("WhatsApp Business terhubung", {
+        description: "Template pesan sedang ditinjau Meta — biasanya beberapa menit.",
+      });
+      void onDoneRef.current();
     };
     window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
+    return () => {
+      window.removeEventListener("message", onMsg);
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, []);
 
   const start = async (coexist: boolean) => {
+    // Buka jendela dulu (sinkron dgn klik) supaya tidak diblok popup blocker.
+    const win = window.open("about:blank", "bk-waba-signup", "width=560,height=760");
     setBusy(coexist ? "coexist" : "new");
-    session.current = {};
     try {
-      const FB = await loadSDK(appId);
-      FB.login(
-        (resp) => {
-          const code = resp.authResponse?.code;
-          if (!code) {
-            setBusy(null);
-            toast("Proses dibatalkan");
-            return;
-          }
-          // Info sesi (postMessage) bisa tiba sesaat setelah callback login.
-          const finish = async (tries = 0): Promise<void> => {
-            const s = session.current;
-            if ((!s.waba_id || !s.phone_number_id) && tries < 10) {
-              await new Promise((r) => setTimeout(r, 300));
-              return finish(tries + 1);
-            }
-            try {
-              await api.post("/admin/wa-sender/waba", { code, ...s, coexist });
-              toast.success("WhatsApp Business terhubung", {
-                description: "Template pesan sedang ditinjau Meta — biasanya beberapa menit.",
-              });
-              await onDone();
-            } catch (error) {
-              const err = error as AxiosError<{ error?: string }>;
-              toast.error(err.response?.data?.error || "Gagal menghubungkan WhatsApp Business");
-            } finally {
-              setBusy(null);
-            }
-          };
-          void finish();
-        },
-        {
-          config_id: configId,
-          response_type: "code",
-          override_default_response_type: true,
-          extras: {
-            setup: {},
-            featureType: coexist ? "whatsapp_business_app_onboarding" : "",
-            sessionInfoVersion: "3",
-          },
-        },
-      );
-    } catch (e) {
-      toast.error((e as Error).message);
+      const { data } = await api.post<{ ticket: string; app_id: string; config_id: string }>("/admin/wa-sender/waba/ticket");
+      // Tiket di fragment (#) → tak terkirim ke server / log akses.
+      const hash = new URLSearchParams({ t: data.ticket, app: data.app_id, cfg: data.config_id }).toString();
+      const url = `${signupOrigin()}/connect/whatsapp?mode=${coexist ? "coexist" : "new"}#${hash}`;
+      if (win) {
+        win.location.href = url;
+        popupRef.current = win;
+      } else {
+        window.location.href = url; // popup diblok → pindah halaman
+        return;
+      }
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = setInterval(() => {
+        if (popupRef.current?.closed) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          popupRef.current = null;
+          setBusy(null);
+          void onDoneRef.current();
+        }
+      }, 800);
+    } catch (error) {
+      win?.close();
+      const err = error as AxiosError<{ error?: string }>;
+      toast.error(err.response?.data?.error || "Gagal memulai koneksi WhatsApp Business");
       setBusy(null);
     }
   };

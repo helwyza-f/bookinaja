@@ -751,6 +751,11 @@ class SettingsRepository {
     await _api.post('/admin/wa-sender/test', body: const {});
   }
 
+  /// Tiket utk halaman Embedded Signup tetap (bookinaja.com/connect/whatsapp):
+  /// {ticket, app_id, config_id}.
+  Future<Map<String, dynamic>> waSenderSignupTicket() async =>
+      _map(await _api.post('/admin/wa-sender/waba/ticket', body: const {}));
+
   Future<Map<String, dynamic>> waSenderDisconnect() async =>
       _map(await _api.post('/admin/wa-sender/disconnect', body: const {}));
 }
