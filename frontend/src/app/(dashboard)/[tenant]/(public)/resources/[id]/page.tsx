@@ -23,7 +23,7 @@ import { id as idLocale } from "date-fns/locale";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
-import { cn, resolveMapEmbedSrc } from "@/lib/utils";
+import { cn, resolveMapEmbedSrc, mapEmbedFromCoords } from "@/lib/utils";
 import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -259,8 +259,31 @@ export default function ResourceDetailPage() {
     };
   }, [peekDate, params.id, isDirectSale]);
 
+  // Sama dgn footer landing: koordinat pemilih lokasi dulu, lalu link maps.
+  // Tak bisa di-embed (mis. short link) → section peta disembunyikan.
+  const resourceMapSrc =
+    mapEmbedFromCoords(profile?.latitude, profile?.longitude) ||
+    resolveMapEmbedSrc(profile?.map_iframe_url);
+
+  // Paket harian (/hari): sesi 24 jam tak pernah muat di jam buka → tampilkan
+  // status per-hari (kosong/terisi), bukan grid jam.
+  const isDailyPeek = bestPrice?.price_unit === "day" || (bestPrice?.unit_duration ?? 0) >= 1440;
+  const peekDayStatus = useMemo<"open" | "booked" | "closed" | "past">(() => {
+    if (peekWindow.isClosed) return "closed";
+    const now = new Date();
+    if (isSameDay(peekDate, now)) {
+      const { closeMinutes } = getOperatingWindow(
+        peekWindow.open ?? profile?.open_time,
+        peekWindow.close ?? profile?.close_time,
+        peekWindow.is24h,
+      );
+      if (now.getHours() * 60 + now.getMinutes() >= closeMinutes) return "past";
+    }
+    return peekBusy.length > 0 ? "booked" : "open";
+  }, [peekWindow, peekBusy, peekDate, profile?.open_time, profile?.close_time]);
+
   const peekSlots = useMemo<PeekSlot[]>(() => {
-    if (isDirectSale) return [];
+    if (isDirectSale || isDailyPeek) return [];
     if (peekWindow.isClosed) return []; // hari libur / weekday tutup
     // Window = durasi 1 sesi (dicek overlap & harus muat sebelum tutup).
     // Stride jam-mulai TERPISAH = interval per resource (default 30m) → slot
@@ -292,7 +315,7 @@ export default function ResourceDetailPage() {
       slots.push({ time: minutesToClock(start), available: !startBusy && !inPast });
     }
     return slots;
-  }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekWindow, peekBusy, peekDate, peekIntervalMin]);
+  }, [isDirectSale, isDailyPeek, bestPrice, profile?.open_time, profile?.close_time, peekWindow, peekBusy, peekDate, peekIntervalMin]);
 
   const peekAvailableCount = useMemo(
     () => peekSlots.filter((s) => s.available).length,
@@ -622,10 +645,31 @@ export default function ResourceDetailPage() {
                 <div className={cn("flex items-center gap-2 text-sm", themeVisuals.mutedClass)}>
                   <Loader2 className="h-4 w-4 animate-spin" /> Memuat jadwal...
                 </div>
+              ) : isDailyPeek ? (
+                <div className={cn("flex items-start gap-2 rounded-2xl border px-3 py-3 text-sm", themeVisuals.infoRowClass)}>
+                  <CalendarDays className={cn("mt-0.5 h-4 w-4 shrink-0", themeVisuals.mutedClass)} />
+                  <span className={themeVisuals.bodyClass}>
+                    {format(peekDate, "EEEE, d MMM", { locale: idLocale })}
+                    {" · "}
+                    {peekDayStatus === "open" ? (
+                      <span className="font-semibold" style={{ color: activeTheme.primary_color }}>Tersedia</span>
+                    ) : peekDayStatus === "booked" ? (
+                      "Sudah ada booking di tanggal ini — cek detailnya di langkah booking"
+                    ) : peekDayStatus === "closed" ? (
+                      "Tutup"
+                    ) : (
+                      "Sudah lewat jam operasional — coba hari lain"
+                    )}
+                  </span>
+                </div>
               ) : peekSlots.length === 0 ? (
                 <div className={cn("flex items-start gap-2 rounded-2xl border px-3 py-3 text-sm", themeVisuals.infoRowClass)}>
                   <CalendarDays className={cn("mt-0.5 h-4 w-4 shrink-0", themeVisuals.mutedClass)} />
-                  <span className={themeVisuals.bodyClass}>Jam operasional belum diatur. Lanjut ke booking untuk cek jadwal.</span>
+                  <span className={themeVisuals.bodyClass}>
+                    {peekWindow.isClosed
+                      ? `Tutup pada ${format(peekDate, "EEEE, d MMM", { locale: idLocale })} — coba hari lain`
+                      : "Tidak ada slot yang muat di jam operasional. Lanjut ke booking untuk cek jadwal."}
+                  </span>
                 </div>
               ) : (
                 <>
@@ -677,10 +721,10 @@ export default function ResourceDetailPage() {
                 />
               ) : null}
             </div>
-            {resolveMapEmbedSrc(profile?.map_iframe_url) ? (
+            {resourceMapSrc ? (
               <div className="overflow-hidden rounded-2xl border border-white/10">
                 <iframe
-                  src={resolveMapEmbedSrc(profile?.map_iframe_url)}
+                  src={resourceMapSrc}
                   className="h-56 w-full"
                   loading="lazy"
                   title="Lokasi"

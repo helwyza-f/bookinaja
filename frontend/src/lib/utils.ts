@@ -45,8 +45,26 @@ export function resolveMapEmbedSrc(value?: string | null): string {
     return match ? match[1].trim() : ""
   }
 
-  // Sudah berupa URL polos.
-  if (/^https?:\/\//i.test(raw)) return raw
+  if (!/^https?:\/\//i.test(raw)) return ""
+  // Link embed resmi → pakai apa adanya.
+  if (/\/maps\/embed|output=embed/i.test(raw)) return raw
+
+  // Link Google Maps biasa (place/dir/@lat,lng) ditolak di iframe → ubah ke
+  // bentuk embed. Prioritas koordinat tujuan (!1d lng !2d lat), lalu @lat,lng,
+  // lalu nama tempat.
+  if (/google\.[^/]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(raw)) {
+    let q = ""
+    const dest = raw.match(/!1d(-?\d+(?:\.\d+)?)!2d(-?\d+(?:\.\d+)?)/)
+    const at = raw.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+    const named = raw.match(/\/maps\/(?:place|dir\/[^/]*)\/([^/@?]+)/)
+    if (dest) q = `${dest[2]},${dest[1]}`
+    else if (named) q = decodeURIComponent(named[1].replace(/\+/g, " "))
+    else if (at) q = `${at[1]},${at[2]}`
+    // Short link (maps.app.goo.gl) tak bisa diurai di klien → tanpa peta.
+    if (!q) return ""
+    return `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed`
+  }
+  return raw
 
   return ""
 }
