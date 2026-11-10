@@ -141,9 +141,21 @@ export default function GoogleCalendarSettingsPage() {
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {st.connected
-                ? `Booking disinkronkan otomatis ke kalender "Bookinaja" di akun ${st.google_email || "Google"}. Bagikan kalender itu ke staf dari Google Calendar supaya semua bisa melihat jadwal.`
+                ? `Booking disinkronkan otomatis ke kalender "Bookinaja" di akun Google di bawah. Bagikan kalender itu ke staf dari Google Calendar supaya semua bisa melihat jadwal.`
                 : "Setiap booking baru, jadwal ulang, atau batal langsung muncul di Google Calendar dalam hitungan detik. Bookinaja membuat kalender khusus — kalender pribadimu tidak disentuh."}
             </p>
+
+            {st.connected && st.google_email && (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-sm font-semibold uppercase text-white">
+                  {st.google_email.charAt(0)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Akun Google terhubung</p>
+                  <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">{st.google_email}</p>
+                </div>
+              </div>
+            )}
 
             {hasError && (
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
