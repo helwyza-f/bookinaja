@@ -23,7 +23,7 @@ import { id as idLocale } from "date-fns/locale";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
-import { cn, resolveMapEmbedSrc } from "@/lib/utils";
+import { cn, resolveMapEmbedSrc, mapEmbedFromCoords } from "@/lib/utils";
 import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -258,6 +258,12 @@ export default function ResourceDetailPage() {
       alive = false;
     };
   }, [peekDate, params.id, isDirectSale]);
+
+  // Sama dgn footer landing: koordinat pemilih lokasi dulu, lalu link maps.
+  // Tak bisa di-embed (mis. short link) → section peta disembunyikan.
+  const resourceMapSrc =
+    mapEmbedFromCoords(profile?.latitude, profile?.longitude) ||
+    resolveMapEmbedSrc(profile?.map_iframe_url);
 
   // Paket harian (/hari): sesi 24 jam tak pernah muat di jam buka → tampilkan
   // status per-hari (kosong/terisi), bukan grid jam.
@@ -715,10 +721,10 @@ export default function ResourceDetailPage() {
                 />
               ) : null}
             </div>
-            {resolveMapEmbedSrc(profile?.map_iframe_url) ? (
+            {resourceMapSrc ? (
               <div className="overflow-hidden rounded-2xl border border-white/10">
                 <iframe
-                  src={resolveMapEmbedSrc(profile?.map_iframe_url)}
+                  src={resourceMapSrc}
                   className="h-56 w-full"
                   loading="lazy"
                   title="Lokasi"
