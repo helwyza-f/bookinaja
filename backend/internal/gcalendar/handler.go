@@ -33,6 +33,16 @@ func redirectURL(c *gin.Context) string {
 	if strings.HasPrefix(host, "localhost") || strings.HasPrefix(host, "127.0.0.1") {
 		scheme = "http"
 	}
+	// API bisa dipanggil lewat host apa saja (bookinaja.com, <slug>.bookinaja.com,
+	// dev.bookinaja.com, ...) tapi OAuth client hanya mendaftarkan api./dev-api.
+	// → patok ke host resmi supaya tidak redirect_uri_mismatch.
+	h := strings.ToLower(strings.Split(host, ":")[0])
+	switch {
+	case h == "dev.bookinaja.com" || strings.HasSuffix(h, ".dev.bookinaja.com"):
+		host = "dev-api.bookinaja.com"
+	case h == "bookinaja.com" || (strings.HasSuffix(h, ".bookinaja.com") && h != "dev-api.bookinaja.com"):
+		host = "api.bookinaja.com"
+	}
 	return scheme + "://" + host + CallbackPath
 }
 
