@@ -821,6 +821,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			)
 		)
 		AND COALESCE(tenants.discover_listed, true) = true
+		AND TRIM(COALESCE(tenants.name, '')) <> ''
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
 	if err != nil {
 		if isDiscoverySchemaError(err) {
@@ -953,6 +954,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			)
 		)
 		AND COALESCE(tenants.discover_listed, true) = true
+		AND TRIM(COALESCE(tenants.name, '')) <> ''
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)
 	return items, err
 }
@@ -2364,6 +2366,7 @@ func (r *Repository) DineInDiscoverFeed(ctx context.Context, lat, lng *float64, 
 	const whereClause = `
 		WHERE COALESCE(t.fnb_published, false) = true
 		  AND COALESCE(t.discover_listed, true) = true
+		  AND TRIM(COALESCE(t.name, '')) <> ''
 		  AND COALESCE(t.booking_form_config->>'app_mode', '') <> 'booking_only'`
 
 	if lat != nil && lng != nil {

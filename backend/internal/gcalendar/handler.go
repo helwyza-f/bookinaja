@@ -58,11 +58,12 @@ func (h *Handler) Status(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"connected": false, "available": Configured()})
 		return
 	}
-	// authuser=email → buka akun Google yg terhubung (bukan akun pertama /u/0
-	// di browser, yg bisa beda dari akun pemilik kalender).
-	calURL := "https://calendar.google.com/calendar/r?cid=" + url.QueryEscape(conn.CalendarID)
+	// Tanpa ?cid= — kalender buatan app sudah ada di daftar akun pemilik; cid
+	// memicu dialog "Tambahkan kalender?" di app Google Calendar.
+	// authuser=email → buka akun Google yg terhubung (bukan akun pertama /u/0).
+	calURL := "https://calendar.google.com/calendar/r"
 	if conn.GoogleEmail != "" {
-		calURL += "&authuser=" + url.QueryEscape(conn.GoogleEmail)
+		calURL += "?authuser=" + url.QueryEscape(conn.GoogleEmail)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"connected":      true,

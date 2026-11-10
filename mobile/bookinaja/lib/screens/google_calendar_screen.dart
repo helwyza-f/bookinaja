@@ -171,12 +171,38 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
             const SizedBox(height: 4),
             Text(
               connected
-                  ? 'Booking disinkronkan otomatis ke kalender "Bookinaja" di akun ${email.isEmpty ? 'Google' : email}. '
+                  ? 'Booking disinkronkan otomatis ke kalender "Bookinaja" di akun Google di bawah. '
                       'Bagikan kalender itu ke staf dari Google Calendar supaya semua bisa melihat jadwal.'
                   : 'Setiap booking baru, jadwal ulang, atau batal langsung muncul di Google Calendar dalam '
                       'hitungan detik. Bookinaja membuat kalender khusus — kalender pribadimu tidak disentuh.',
               style: BKText.bodySmN.copyWith(height: 1.4),
             ),
+            if (connected && email.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: BK.card2,
+                  borderRadius: BorderRadius.circular(BK.radius),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Row(children: [
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: BK.accent,
+                    child: Text(email[0].toUpperCase(), style: BKText.title.copyWith(color: Colors.white, fontSize: 15)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('AKUN GOOGLE TERHUBUNG', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 0.8)),
+                      const SizedBox(height: 2),
+                      Text(email, style: BKText.title.copyWith(fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ]),
+                  ),
+                ]),
+              ),
+            ],
             if (hasError) ...[
               const SizedBox(height: 10),
               Container(
