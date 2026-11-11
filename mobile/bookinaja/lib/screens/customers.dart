@@ -127,15 +127,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 }
 
-Pill tierPill(String tier) {
-  switch (tier) {
-    case 'vip':
-      return Pill.acc('VIP');
-    case 'baru':
-      return Pill.mut('Baru');
-    default:
-      return Pill.mut('Reguler');
-  }
+// Tier pelanggan (VIP/Gold/…) dipensiunkan — loyalti lewat Kartu Stempel.
+String _ago(DateTime t) {
+  final d = DateTime.now().difference(t).inDays;
+  if (d <= 0) return 'Hari ini';
+  if (d == 1) return 'Kemarin';
+  if (d < 30) return '$d hari lalu';
+  return '${t.day}/${t.month}/${t.year}';
 }
 
 class _CustomerRow extends StatelessWidget {
@@ -159,10 +157,11 @@ class _CustomerRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.name, style: BKText.bodyStrong),
               const SizedBox(height: 2),
-              Text('${c.sessions} sesi · ${c.phone}', style: BKText.hintN),
+              Text('${c.sessions} kunjungan · ${c.phone}', style: BKText.hintN),
             ]),
           ),
-          tierPill(c.tier),
+          if (c.lastVisit != null)
+            Text(_ago(c.lastVisit!), style: BKText.hintN),
         ]),
       ),
     );

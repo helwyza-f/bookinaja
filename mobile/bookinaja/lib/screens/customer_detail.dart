@@ -8,7 +8,6 @@ import '../ui/responsive.dart' show kCompactDialogWidth;
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
-import 'customers.dart' show tierPill;
 import 'customer_form.dart';
 
 /// Profil pelanggan (CRM). Memperkaya objek ringkas dari list dengan detail
@@ -299,7 +298,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text(c.phone, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-            tierPill(c.tier),
             if ((_membership?.rewardAvailable ?? 0) > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

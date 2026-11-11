@@ -20,7 +20,6 @@ Future<Customer?> showCustomerForm(BuildContext context, {Customer? existing}) {
 }
 
 const _tiers = ['NEW', 'REGULAR', 'GOLD', 'VIP'];
-const _tierLabel = {'NEW': 'Baru', 'REGULAR': 'Reguler', 'GOLD': 'Gold', 'VIP': 'VIP'};
 
 class _CustomerFormSheet extends StatefulWidget {
   final Customer? existing;
@@ -163,10 +162,7 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
                   if (!_alias) ...[
                   const SizedBox(height: 14),
                   _field('Email (opsional)', _email, hint: 'nama@email.com', keyboard: TextInputType.emailAddress),
-                  const SizedBox(height: 14),
-                  _label('Tier'),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _tiers) _chip(_tierLabel[t]!, _tier == t, () => setState(() => _tier = t))]),
+                  // Pilihan Tier (VIP/Gold/…) dipensiunkan; nilai lama dipertahankan.
                   const SizedBox(height: 14),
                   _field('Kota (opsional)', _city, hint: 'mis. Bandung'),
                   const SizedBox(height: 14),
