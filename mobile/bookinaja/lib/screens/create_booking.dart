@@ -22,6 +22,7 @@ import '../widgets/adaptive_page.dart';
 import '../widgets/pos_promo_picker.dart';
 import '../ui/adaptive_sheet.dart';
 import 'resources_screen.dart';
+import 'booking_detail.dart';
 import '../ui/time_picker_sheet.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
@@ -198,7 +199,11 @@ class _FlowState extends State<_Flow> {
     if (booking != null) {
       context.read<BookingsController>().addLocal(booking);
       AnalyticsService.instance.log('booking_created', {'source': 'admin'});
-      Navigator.of(context).pop();
+      // Langsung ke detail booking baru (paritas web): catat DP, salin link
+      // pelanggan, konfirmasi — tanpa harus mencari di daftar dulu.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: booking)),
+      );
       _snack('Booking ${booking.customer} dibuat', BK.live);
       // Aksi bernilai → mungkin minta rating (throttled, sistem yg memutuskan).
       RateService.instance.registerPositiveActionAndMaybeAsk();
