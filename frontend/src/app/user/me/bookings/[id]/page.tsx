@@ -418,11 +418,13 @@ export default function CustomerBookingDetail() {
     if (paymentStatus === "awaiting_verification") return "Menunggu Verifikasi";
     if (paymentStatus === "partial_paid") return balanceDue > 0 ? "Menunggu pelunasan" : "DP masuk";
     if (paymentStatus === "paid") return balanceDue > 0 ? "Menunggu pelunasan" : "Lunas";
+    // Admin "jalankan tanpa DP" → tagihan dibayar di lokasi (paritas mobile).
+    if (paymentStatus === "pending" && booking?.deposit_override_active) return "Bayar di tempat";
     if (paymentStatus === "pending") return "Menunggu Pembayaran";
     if (paymentStatus === "expired") return "Kadaluarsa";
     if (paymentStatus === "failed") return "Gagal";
     return "Menunggu Pembayaran";
-  }, [paymentStatus, balanceDue]);
+  }, [paymentStatus, balanceDue, booking?.deposit_override_active]);
 
   const sessionLabel = useMemo(() => {
     if (sessionStatus === "active" || sessionStatus === "ongoing") return "Berjalan";

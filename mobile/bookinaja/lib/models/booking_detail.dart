@@ -418,7 +418,8 @@ class BookingDetail {
     // A2: mode none = kebijakan tanpa DP, tapi tagihan penuh masih terutang →
     // "Bayar di tempat" lebih jelas dari "Tanpa DP" (yang terkesan tak ada tagihan).
     if (isNoneMode) return 'Bayar di tempat';
-    if (depositOverrideActive) return 'Tanpa DP (override)';
+    // Override admin: DP dilewati, tagihan dibayar di lokasi (paritas web).
+    if (depositOverrideActive) return 'Bayar di tempat';
     return 'Menunggu pembayaran';
   }
 
