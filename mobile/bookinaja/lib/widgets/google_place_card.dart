@@ -10,8 +10,11 @@ import '../ui/toast.dart';
 /// + titik pin ("Apakah ini bisnis kamu?") → 1 ketuk sambung. Fallback: cari
 /// manual / tempel link / belum punya. Tanpa sambungan peta tetap pakai pin.
 class GooglePlaceCard extends StatefulWidget {
-  const GooglePlaceCard({super.key, required this.hasPin});
+  const GooglePlaceCard({super.key, required this.hasPin, this.onLocationChanged});
   final bool hasPin;
+
+  /// Dipanggil saat pin ikut dipindah ke lokasi Google (lat, lng, alamat Google).
+  final void Function(double lat, double lng, String address)? onLocationChanged;
 
   @override
   State<GooglePlaceCard> createState() => _GooglePlaceCardState();
@@ -26,6 +29,9 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
   List<Map<String, dynamic>>? _places;
   _Mode _mode = _Mode.guess;
   bool _busy = false;
+  Map<String, dynamic>? _confirmMove; // pin jauh dari lokasi Google → tanya
+
+  static const _pinFarM = 200;
 
   SettingsRepository get _repo => context.read<SettingsRepository>();
 
@@ -69,23 +75,47 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
     }
   }
 
-  Future<void> _save(Map<String, dynamic>? p) async {
+  // Belum ada pin → lokasi ikut dari Google tanpa ditanya. Pin jauh → tanya.
+  void _choose(Map<String, dynamic> p) {
+    final dist = (p['distance_m'] as num?)?.toInt() ?? 0;
+    if (!widget.hasPin) {
+      _save(p, useLocation: true);
+    } else if (dist > _pinFarM) {
+      setState(() => _confirmMove = p);
+    } else {
+      _save(p);
+    }
+  }
+
+  Future<void> _save(Map<String, dynamic>? p, {bool useLocation = false}) async {
     setState(() => _busy = true);
+    final lat = (p?['lat'] as num?)?.toDouble();
+    final lng = (p?['lng'] as num?)?.toDouble();
+    final move = useLocation && lat != null && lng != null;
     try {
       await _repo.setGooglePlace(
         placeId: p == null ? '' : '${p['place_id']}',
         name: p == null ? '' : '${p['name'] ?? ''}',
         address: p == null ? '' : '${p['address'] ?? ''}',
+        lat: move ? lat : null,
+        lng: move ? lng : null,
       );
       if (!mounted) return;
       setState(() {
         _placeId = p == null ? '' : '${p['place_id']}';
         _name = p == null ? '' : '${p['name'] ?? ''}';
         _places = null;
+        _confirmMove = null;
         _mode = _Mode.guess;
         _q.clear();
       });
-      BkToast.success(context, p == null ? 'Sambungan Google diputus' : 'Tersambung ke Google');
+      if (move) widget.onLocationChanged?.call(lat, lng, '${p!['address'] ?? ''}');
+      BkToast.success(
+        context,
+        p == null
+            ? 'Sambungan Google diputus'
+            : (move ? 'Tersambung ke Google · titik lokasi ikut diperbarui' : 'Tersambung ke Google'),
+      );
     } catch (e) {
       if (mounted) BkToast.error(context, '$e');
     } finally {
@@ -98,6 +128,8 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
     if (v.isEmpty) return;
     _run(() => _mode == _Mode.link ? _repo.resolveGooglePlaceLink(v) : _repo.searchGooglePlace(v));
   }
+
+  String _distLabel(int m) => m >= 1000 ? '${(m / 1000).toStringAsFixed(1)} km' : '$m m';
 
   BoxDecoration get _box => BoxDecoration(
         color: BK.card,
@@ -165,7 +197,41 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
           Text('Sambungkan supaya pelanggan bisa lihat rating dan langsung kasih ulasan di Google.',
               style: BKText.captionN),
           const SizedBox(height: 10),
-          if (_mode == _Mode.none) ...[
+          if (!widget.hasPin && _mode != _Mode.none) ...[
+            Text('Cari nama bisnismu di Google — titik lokasi & alamat ikut terisi otomatis.',
+                style: BKText.captionN),
+            const SizedBox(height: 8),
+          ],
+          if (_confirmMove != null) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: BK.pendSoft,
+                borderRadius: BorderRadius.circular(BK.r10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Titik lokasimu berjarak ±${_distLabel((_confirmMove!['distance_m'] as num?)?.toInt() ?? 0)} dari lokasi ${_confirmMove!['name'] ?? ''} di Google. Pakai lokasi Google?',
+                    style: BKText.captionN,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                      onPressed: _busy ? null : () => _save(_confirmMove, useLocation: true),
+                      child: const Text('Pakai lokasi Google'),
+                    ),
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _save(_confirmMove),
+                      child: const Text('Tetap titik saya'),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          ] else if (_mode == _Mode.none) ...[
             Text('Tidak apa-apa, peta tetap memakai titik lokasimu.', style: BKText.captionN),
             Wrap(spacing: 16, children: [
               _link('Daftar Google Bisnis gratis', () => launchUrl(
@@ -234,7 +300,7 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
                           backgroundColor: BK.accent,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
-                        onPressed: _busy ? null : () => _save(p),
+                        onPressed: _busy ? null : () => _choose(p),
                         child: const Text('Ya, ini'),
                       ),
                     ],

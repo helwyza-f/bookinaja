@@ -1156,19 +1156,32 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 
 // UpdateGooglePlace menyimpan/memutus sambungan profil Google Bisnis
 // (endpoint khusus — jangan lewat Update profil yg menimpa kolom lain).
-func (r *Repository) UpdateGooglePlace(ctx context.Context, tenantID uuid.UUID, placeID, name, address string) error {
+// loc != nil → pin (lat,lng) ikut dipindah ke lokasi Google; alamat tenant
+// hanya diisi bila masih kosong (tak menimpa alamat yang ditulis tenant).
+func (r *Repository) UpdateGooglePlace(ctx context.Context, tenantID uuid.UUID, placeID, name, address string, loc *[2]float64) error {
 	var slug string
+	var lat, lng *float64
+	if loc != nil {
+		lat, lng = &loc[0], &loc[1]
+	}
 	if err := r.db.QueryRowContext(ctx, `
-		UPDATE tenants SET google_place_id = $2, google_place_name = $3, google_place_address = $4
+		UPDATE tenants SET google_place_id = $2, google_place_name = $3, google_place_address = $4,
+			latitude  = COALESCE($5, latitude),
+			longitude = COALESCE($6, longitude),
+			address   = CASE WHEN $5::float8 IS NOT NULL AND BTRIM(COALESCE(address, '')) = '' THEN $4 ELSE address END
 		WHERE id = $1
-		RETURNING slug`, tenantID, placeID, name, address).Scan(&slug); err != nil {
+		RETURNING slug`, tenantID, placeID, name, address, lat, lng).Scan(&slug); err != nil {
 		return err
 	}
 	if r.rdb != nil {
 		slug = strings.ToLower(strings.TrimSpace(slug))
 		_ = r.rdb.Del(ctx,
+			r.getLandingCacheKey(slug),
 			r.getProfileCacheKey(slug),
 			r.getPublicProfileCacheKey(slug),
+			r.getProfileByIDCacheKey(tenantID.String()),
+			r.getPublicTenantsCacheKey(),
+			r.getPublicDiscoverFeedCacheKey(),
 		).Err()
 	}
 	return nil

@@ -36,8 +36,20 @@ class SettingsRepository {
       _places(await _api.post('/admin/google-place/resolve', body: {'url': url.trim()}));
 
   /// placeId kosong = putuskan sambungan.
-  Future<void> setGooglePlace({String placeId = '', String name = '', String address = ''}) async {
-    await _api.put('/admin/google-place', body: {'place_id': placeId, 'name': name, 'address': address});
+  /// [lat]/[lng] diisi → pin tenant ikut dipindah ke lokasi Google.
+  Future<void> setGooglePlace({
+    String placeId = '',
+    String name = '',
+    String address = '',
+    double? lat,
+    double? lng,
+  }) async {
+    await _api.put('/admin/google-place', body: {
+      'place_id': placeId,
+      'name': name,
+      'address': address,
+      if (lat != null && lng != null) ...{'use_location': true, 'lat': lat, 'lng': lng},
+    });
   }
 
   List<Map<String, dynamic>> _places(dynamic res) {

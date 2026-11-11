@@ -38,18 +38,21 @@ func (s *Service) GooglePlaceStatus(ctx context.Context, tenantID uuid.UUID) (Go
 	}, t, nil
 }
 
-func (s *Service) SetGooglePlace(ctx context.Context, actorUserID, tenantID uuid.UUID, placeID, name, address string) error {
+func (s *Service) SetGooglePlace(ctx context.Context, actorUserID, tenantID uuid.UUID, placeID, name, address string, loc *[2]float64) error {
 	placeID, name, address = strings.TrimSpace(placeID), strings.TrimSpace(name), strings.TrimSpace(address)
 	if placeID == "" {
-		name, address = "", ""
+		name, address, loc = "", "", nil
+	}
+	if loc != nil && (loc[0] < -90 || loc[0] > 90 || loc[1] < -180 || loc[1] > 180 || (loc[0] == 0 && loc[1] == 0)) {
+		loc = nil
 	}
 	if len(placeID) > 300 || len(name) > 300 || len(address) > 500 {
 		return errors.New("data tempat tidak valid")
 	}
-	if err := s.repo.UpdateGooglePlace(ctx, tenantID, placeID, name, address); err != nil {
+	if err := s.repo.UpdateGooglePlace(ctx, tenantID, placeID, name, address, loc); err != nil {
 		return err
 	}
-	metadata, _ := json.Marshal(map[string]any{"place_id": placeID, "name": name})
+	metadata, _ := json.Marshal(map[string]any{"place_id": placeID, "name": name, "moved_pin": loc != nil})
 	action := "connect_google_place"
 	if placeID == "" {
 		action = "disconnect_google_place"
@@ -163,12 +166,20 @@ func (h *Handler) UpdateGooglePlace(c *gin.Context) {
 		PlaceID string `json:"place_id"`
 		Name    string `json:"name"`
 		Address string `json:"address"`
+		// UseLocation true → pin tenant dipindah ke koordinat Google (Lat/Lng).
+		UseLocation bool    `json:"use_location"`
+		Lat         float64 `json:"lat"`
+		Lng         float64 `json:"lng"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
 		return
 	}
-	if err := h.service.SetGooglePlace(c.Request.Context(), actorID, tID, req.PlaceID, req.Name, req.Address); err != nil {
+	var loc *[2]float64
+	if req.UseLocation {
+		loc = &[2]float64{req.Lat, req.Lng}
+	}
+	if err := h.service.SetGooglePlace(c.Request.Context(), actorID, tID, req.PlaceID, req.Name, req.Address, loc); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

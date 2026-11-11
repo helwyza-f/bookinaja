@@ -15,6 +15,8 @@ type Place = {
   rating_count: number;
   maps_url: string;
   distance_m: number;
+  lat: number;
+  lng: number;
 };
 type Status = { enabled: boolean; place_id: string; name: string; address: string };
 
@@ -26,12 +28,17 @@ const errMsg = (e: unknown, fb: string) =>
  * bisnis + pin ("Apakah ini bisnis kamu?") → 1 klik sambung. Fallback: cari
  * manual / tempel link / belum punya. Tanpa sambungan semua tetap jalan (pin).
  */
-export function GooglePlaceCard({ hasPin }: { hasPin: boolean }) {
+// Pin dianggap "beda" dari lokasi Google bila lebih jauh dari ini.
+const PIN_FAR_M = 200;
+
+export function GooglePlaceCard({ hasPin, onLocationChanged }: { hasPin: boolean; onLocationChanged?: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [mode, setMode] = useState<"guess" | "search" | "link" | "none">("guess");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  // Kandidat dipilih tapi pin tenant jauh dari lokasi Google → tanya sekali.
+  const [confirmMove, setConfirmMove] = useState<Place | null>(null);
 
   const search = useCallback(async (query?: string) => {
     setBusy(true);
@@ -71,15 +78,30 @@ export function GooglePlaceCard({ hasPin }: { hasPin: boolean }) {
     }
   };
 
-  const save = async (p: Place | null) => {
+  // Belum ada pin → lokasi & alamat ikut diisi dari Google tanpa ditanya.
+  // Pin ada tapi jauh → tanya. Pin dekat → pin tenant dipertahankan.
+  const choose = (p: Place) => {
+    if (!hasPin) void save(p, true);
+    else if (p.distance_m > PIN_FAR_M) setConfirmMove(p);
+    else void save(p, false);
+  };
+
+  const save = async (p: Place | null, useLocation = false) => {
     setBusy(true);
     try {
-      await api.put("/admin/google-place", p ? { place_id: p.place_id, name: p.name, address: p.address } : { place_id: "" });
+      await api.put(
+        "/admin/google-place",
+        p
+          ? { place_id: p.place_id, name: p.name, address: p.address, use_location: useLocation, lat: p.lat, lng: p.lng }
+          : { place_id: "" },
+      );
+      setConfirmMove(null);
       setStatus((s) => s && { ...s, place_id: p?.place_id ?? "", name: p?.name ?? "", address: p?.address ?? "" });
       setPlaces(null);
       setMode("guess");
       setQ("");
-      toast.success(p ? "Tersambung ke Google" : "Sambungan Google diputus");
+      toast.success(p ? (useLocation ? "Tersambung ke Google · titik lokasi ikut diperbarui" : "Tersambung ke Google") : "Sambungan Google diputus");
+      if (useLocation) onLocationChanged?.();
     } catch (e) {
       toast.error(errMsg(e, "Gagal menyimpan"));
     } finally {
@@ -139,8 +161,10 @@ export function GooglePlaceCard({ hasPin }: { hasPin: boolean }) {
         </p>
       ) : (
         <>
-          {mode === "guess" && !hasPin && !places && (
-            <p className="text-xs text-muted-foreground">Atur titik lokasi dulu, atau cari nama bisnismu di Google.</p>
+          {!hasPin && (
+            <p className="text-xs text-muted-foreground">
+              Cari nama bisnismu di Google — titik lokasi & alamat ikut terisi otomatis.
+            </p>
           )}
           {(mode === "search" || mode === "link" || (mode === "guess" && !hasPin)) && (
             <div className="flex gap-2">
@@ -164,7 +188,24 @@ export function GooglePlaceCard({ hasPin }: { hasPin: boolean }) {
 
           {busy && !places && <p className="text-xs text-muted-foreground">Mencari di Google…</p>}
 
-          {places && places.length > 0 && (
+          {confirmMove && (
+            <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-500/40 dark:bg-amber-500/10">
+              <p>
+                Titik lokasimu berjarak ±{confirmMove.distance_m >= 1000 ? `${(confirmMove.distance_m / 1000).toFixed(1)} km` : `${confirmMove.distance_m} m`} dari
+                lokasi <b>{confirmMove.name}</b> di Google. Pakai lokasi Google?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={busy} onClick={() => void save(confirmMove, true)}>
+                  Pakai lokasi Google
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void save(confirmMove, false)}>
+                  Tetap titik saya
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {!confirmMove && places && places.length > 0 && (
             <div className="space-y-2">
               {mode === "guess" && <p className="text-xs font-medium">Apakah ini bisnis kamu?</p>}
               {places.map((p) => (
@@ -178,7 +219,7 @@ export function GooglePlaceCard({ hasPin }: { hasPin: boolean }) {
                       </p>
                     )}
                   </div>
-                  <Button size="sm" disabled={busy} onClick={() => void save(p)}>
+                  <Button size="sm" disabled={busy} onClick={() => choose(p)}>
                     Ya, ini
                   </Button>
                 </div>

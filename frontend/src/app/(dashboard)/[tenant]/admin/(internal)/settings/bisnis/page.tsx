@@ -219,7 +219,7 @@ export default function BusinessSettingsPage() {
           return (
             <div className="space-y-4">
               <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />
-              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} />
+              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} onLocationChanged={() => void fetchData("refresh")} />
             </div>
           );
         case "landing-header":
@@ -242,7 +242,7 @@ export default function BusinessSettingsPage() {
           return null;
       }
     },
-    [profile, savingKey, saveSection],
+    [profile, savingKey, saveSection, fetchData],
   );
 
   if (loading) {

@@ -44,6 +44,20 @@ export function BusinessInfoSection({ profile, saving, onSave }: SectionProps) {
   });
   const [draft, setDraft] = useState(makeDraft);
 
+  // Pin/alamat bisa berubah dari luar (sambung profil Google) → ikutkan ke
+  // draft yang sedang diedit supaya Simpan tidak menimpa dengan titik lama.
+  const locKey = `${profile.latitude ?? ""},${profile.longitude ?? ""},${profile.address ?? ""}`;
+  const [seenLocKey, setSeenLocKey] = useState(locKey);
+  if (seenLocKey !== locKey) {
+    setSeenLocKey(locKey);
+    setDraft((d) => ({
+      ...d,
+      latitude: profile.latitude ?? null,
+      longitude: profile.longitude ?? null,
+      address: d.address.trim() ? d.address : profile.address || "",
+    }));
+  }
+
   // Muat dataset wilayah sekali saat editor dibuka (best-effort).
   useEffect(() => {
     if (regions || !editing) return;
