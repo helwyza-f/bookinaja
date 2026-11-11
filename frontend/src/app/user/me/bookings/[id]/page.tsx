@@ -660,15 +660,20 @@ export default function CustomerBookingDetail() {
     depositAmount > 0
       ? paymentStatus === "awaiting_verification"
         ? `${depositText} menunggu verifikasi. Ref ${pendingManualDpAttempt?.reference_code || "-"}.`
-        : paymentStatus === "pending"
-          ? `${depositText} Rp ${depositAmount.toLocaleString("id-ID")} belum dibayar.`
+        : paymentStatus === "pending" && booking?.deposit_override_active
+          ? `Admin mengizinkan booking ini tanpa ${depositText}. Bayar Rp ${Math.max(Number(booking?.grand_total || 0) - paidAmount, 0).toLocaleString("id-ID")} langsung di tempat saat datang.`
+          : paymentStatus === "pending" && sessionStatus === "confirmed"
+            ? `Booking sudah dikonfirmasi admin. Bayar ${depositText} Rp ${depositAmount.toLocaleString("id-ID")} untuk mengamankan jadwalmu.`
+            : paymentStatus === "pending"
+              ? `${depositText} Rp ${depositAmount.toLocaleString("id-ID")} belum dibayar.`
           : `${depositText} sudah masuk.`
       : `Tanpa ${depositText}.`;
 
   // Surface pembayaran inline (mirror mobile): DP saat menunggu, pelunasan saat
   // sesi selesai. Bila tak ada, panel tak muncul (fokus ke sesi).
   const paySurface =
-    paymentStatus === "pending" && depositAmount > 0
+    // DP di-override admin → tak ada pembayaran di muka (bayar di tempat).
+    paymentStatus === "pending" && depositAmount > 0 && !booking?.deposit_override_active
       ? {
           scope: "deposit" as const,
           amount: depositAmount,
