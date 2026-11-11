@@ -45,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { GoogleReviewRequest } from "@/components/admin/google-review-request";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
@@ -150,6 +151,8 @@ type BookingDetail = {
   deposit_override_at?: string;
   customer_name?: string;
   customer_phone?: string;
+  tenant_name?: string;
+  tenant_google_place_id?: string;
   resource_name?: string;
   start_time: string;
   end_time: string;
@@ -1530,6 +1533,14 @@ export default function BookingDetailPage() {
               <p className="mt-1 text-xs">
                 Masih ada sisa tagihan Rp{formatIDR(Number(booking.balance_due || 0))} — lunasi di bawah.
               </p>
+            ) : null}
+            {status === "completed" ? (
+              <GoogleReviewRequest
+                placeId={booking.tenant_google_place_id}
+                customerName={booking.customer_name}
+                customerPhone={booking.customer_phone}
+                tenantName={booking.tenant_name}
+              />
             ) : null}
           </div>
         ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ExternalLink, Link2, Loader2, Search, Star } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Link2, Loader2, Search, Star } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -120,13 +120,24 @@ export function GooglePlaceCard({ hasPin, onLocationChanged }: { hasPin: boolean
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">Terhubung ke Google: {status.name}</p>
             <p className="text-xs text-muted-foreground">
-              Peta & &quot;Buka di Maps&quot; mengarah ke profil Google kamu, dan pelanggan bisa memberi ulasan.
+              Peta & &quot;Buka di Maps&quot; mengarah ke profil Google kamu. Minta ulasan dari booking yang selesai, atau salin link-nya.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" asChild>
                 <a href={`https://www.google.com/maps/place/?q=place_id:${status.place_id}`} target="_blank" rel="noreferrer">
                   <ExternalLink className="mr-1 h-3.5 w-3.5" /> Lihat
                 </a>
+              </Button>
+              <Button
+                size="sm"
+                onClick={() =>
+                  void navigator.clipboard
+                    .writeText(`https://search.google.com/local/writereview?placeid=${status.place_id}`)
+                    .then(() => toast.success("Link ulasan disalin — tempel di WA, IG bio, atau struk"))
+                    .catch(() => toast.error("Gagal menyalin"))
+                }
+              >
+                <Copy className="mr-1 h-3.5 w-3.5" /> Salin link ulasan
               </Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => { setStatus({ ...status, place_id: "" }); setMode("search"); setPlaces(null); }}>
                 Ganti

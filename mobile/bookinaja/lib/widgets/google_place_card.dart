@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/google_review_request.dart';
 
 /// Sambungan opsional ke profil Google Bisnis. Sistem menebak dari nama bisnis
 /// + titik pin ("Apakah ini bisnis kamu?") → 1 ketuk sambung. Fallback: cari
@@ -164,8 +165,9 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
                 children: [
                   Text('Terhubung ke Google: $_name', style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text('Pelanggan bisa lihat rating & kasih ulasan di Google.', style: BKText.captionN),
+                  Text('Minta ulasan dari booking yang selesai, atau salin link-nya.', style: BKText.captionN),
                   Wrap(spacing: 16, children: [
+                    _link('Salin link ulasan', () => copyGoogleReview(context, googleReviewUrl(_placeId), 'Link ulasan')),
                     _link('Lihat', () => launchUrl(
                           Uri.parse('https://www.google.com/maps/place/?q=place_id:$_placeId'),
                           mode: LaunchMode.externalApplication,
