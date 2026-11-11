@@ -216,6 +216,7 @@ class BookingDetail {
   final String customerPhone;
   final String resourceName;
   final String tenantSlug; // untuk "Booking lagi" balik ke tenant landing
+  final String tenantGooglePlaceId; // profil Google Bisnis tenant → tombol ulas di Google
   final String tenantId; // untuk ambil kartu loyalti tenant (strip progres)
   final String tenantName;
   final String startTime;
@@ -274,6 +275,7 @@ class BookingDetail {
     required this.customerPhone,
     required this.resourceName,
     this.tenantSlug = '',
+    this.tenantGooglePlaceId = '',
     this.tenantId = '',
     this.tenantName = '',
     required this.startTime,
@@ -427,6 +429,7 @@ class BookingDetail {
       customerPhone: '${j['customer_phone'] ?? ''}',
       resourceName: '${j['resource_name'] ?? '-'}',
       tenantSlug: '${j['tenant_slug'] ?? ''}',
+      tenantGooglePlaceId: '${j['tenant_google_place_id'] ?? ''}',
       tenantId: '${j['tenant_id'] ?? ''}',
       tenantName: '${j['tenant_name'] ?? ''}',
       startTime: '${j['start_time'] ?? ''}',
