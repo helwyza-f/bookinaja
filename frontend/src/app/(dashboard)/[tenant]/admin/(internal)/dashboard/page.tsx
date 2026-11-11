@@ -1370,7 +1370,7 @@ export default function DashboardPage() {
                       return (
                         <Link
                           key={txn.id || txn.ref || title}
-                          href={txn.id ? `/admin/pos?active=${txn.id}` : "/admin/pos"}
+                          href={txn.id ? `/admin/kasir/pesanan/${txn.id}` : "/admin/pos"}
                           prefetch={false}
                           className="block"
                         >
@@ -1483,7 +1483,7 @@ export default function DashboardPage() {
                     return txn.id ? (
                       <Link
                         key={txn.id}
-                        href={`/admin/pos?active=${txn.id}`}
+                        href={`/admin/kasir/pesanan/${txn.id}`}
                         prefetch={false}
                         className={cn(rowClass, "transition hover:border-slate-300 dark:hover:border-white/20")}
                       >
