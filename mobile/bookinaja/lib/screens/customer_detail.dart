@@ -206,6 +206,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ),
           const SizedBox(height: 10),
           Text(c.name, style: BKText.t20),
+          if (c.globalName.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text('Nama di akun Bookinaja: ${c.globalName}', style: BKText.captionN),
+          ],
           const SizedBox(height: 2),
           Text(c.phone, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
           const SizedBox(height: 8),

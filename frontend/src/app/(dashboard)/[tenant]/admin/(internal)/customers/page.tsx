@@ -30,6 +30,8 @@ import { cn } from "@/lib/utils";
 import {
   ArrowUpRight,
   Coins,
+  Pencil,
+  Plus,
   Loader2,
   Phone,
   Search,
@@ -38,6 +40,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CustomerFormDialog, type EditableCustomer } from "./customer-form-dialog";
 
 type CustomerRow = {
   id: string;
@@ -54,6 +57,8 @@ type CustomerRow = {
 
 type CustomerDetail = CustomerRow & {
   loyalty_points?: number;
+  global_name?: string;
+  name_scope?: string;
 };
 
 type CustomerHistoryItem = {
@@ -289,6 +294,9 @@ export default function CustomersPage() {
   // (endpoint 403) → toggle disembunyikan.
   const [memberStatus, setMemberStatus] = useState<boolean | null>(null);
   const [memberBusy, setMemberBusy] = useState(false);
+  // Form tambah/edit: null = tambah baru.
+  const [formOpen, setFormOpen] = useState(false);
+  const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
   const fetchCustomers = async () => {
     try {
@@ -399,14 +407,25 @@ export default function CustomersPage() {
               Customers
             </h1>
           </div>
-          <div className="relative w-full lg:max-w-sm">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Cari nama / WA / email"
-              className="h-10 rounded-lg border-slate-200 bg-slate-50 pl-10 text-sm dark:border-slate-800 dark:bg-slate-900/30"
-            />
+          <div className="flex w-full gap-2 lg:max-w-md">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Cari nama / WA / email"
+                className="h-10 rounded-lg border-slate-200 bg-slate-50 pl-10 text-sm dark:border-slate-800 dark:bg-slate-900/30"
+              />
+            </div>
+            <Button
+              className="h-10 shrink-0 rounded-lg"
+              onClick={() => {
+                setFormCustomer(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" /> Tambah
+            </Button>
           </div>
         </div>
       </div>
@@ -607,7 +626,23 @@ export default function CustomersPage() {
                         {customerDetail.name || "Customer"}
                       </h2>
                       <TierBadge tier={customerDetail.tier} />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-lg px-2 text-xs"
+                        onClick={() => {
+                          setFormCustomer(customerDetail as EditableCustomer);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="mr-1 h-3 w-3" /> Edit
+                      </Button>
                     </div>
+                    {customerDetail.global_name ? (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        Nama di akun Bookinaja: {customerDetail.global_name}
+                      </p>
+                    ) : null}
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
                       <span>{customerDetail.phone || "-"}</span>
                       <span>{customerDetail.email || "Email belum ada"}</span>
@@ -827,6 +862,16 @@ export default function CustomersPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <CustomerFormDialog
+        open={formOpen}
+        customer={formCustomer}
+        onOpenChange={setFormOpen}
+        onSaved={(saved) => {
+          void fetchCustomers();
+          if (selectedId && saved?.id === selectedId) void fetchDetail(selectedId);
+        }}
+      />
     </div>
   );
 }

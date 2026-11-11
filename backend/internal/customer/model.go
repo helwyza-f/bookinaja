@@ -1,6 +1,7 @@
 package customer
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,14 @@ type Customer struct {
 	City               *string    `db:"city" json:"city,omitempty"`
 	Province           *string    `db:"province" json:"province,omitempty"`
 	CountryCode        string     `db:"country_code" json:"country_code"`
+
+	// Nama versi tenant (customer_tenant_names). Diisi query tenant-scoped;
+	// ApplyTenantAlias memindahkan ke Name & menyimpan nama asli di GlobalName.
+	TenantAlias *string `db:"tenant_alias" json:"-"`
+	GlobalName  string  `db:"-" json:"global_name,omitempty"`
+	// NameScope: "global" = tenant boleh mengubah nama asli (customer belum
+	// punya akun & hanya dipakai tenant ini); "tenant" = edit jadi nama alias.
+	NameScope string `db:"name_scope" json:"name_scope,omitempty"`
 
 	LoyaltyPoints int       `db:"loyalty_points" json:"loyalty_points"`
 	Notes         string    `db:"notes" json:"notes"`
@@ -151,9 +160,9 @@ type GoogleAuthResponse struct {
 	Token        string    `json:"token,omitempty"`
 	RefreshToken string    `json:"refresh_token,omitempty"`
 	Customer     *Customer `json:"customer,omitempty"`
-	ClaimToken string    `json:"claim_token,omitempty"`
-	Profile    any       `json:"profile,omitempty"`
-	Message    string    `json:"message,omitempty"`
+	ClaimToken   string    `json:"claim_token,omitempty"`
+	Profile      any       `json:"profile,omitempty"`
+	Message      string    `json:"message,omitempty"`
 }
 
 type RegisterStartResponse struct {
@@ -317,4 +326,15 @@ type LegacyCustomerContact struct {
 	BlastCount  int        `db:"blast_count" json:"blast_count"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+// ApplyTenantAlias: bila tenant punya nama alias, tampilkan alias sbg Name.
+func (c *Customer) ApplyTenantAlias() {
+	if c == nil || c.TenantAlias == nil {
+		return
+	}
+	if a := strings.TrimSpace(*c.TenantAlias); a != "" && a != c.Name {
+		c.GlobalName = c.Name
+		c.Name = a
+	}
 }

@@ -651,6 +651,25 @@ func (r *Repository) UpdateProfile(ctx context.Context, id uuid.UUID, req Update
 
 // AdminUpdateCustomer — edit customer dari sisi owner (CRM). name & phone wajib;
 // field lain di-update bila dikirim. Mengembalikan customer + stats per-tenant.
+// SetTenantName menyimpan/menghapus nama alias pelanggan di tenant ini.
+func (r *Repository) SetTenantName(ctx context.Context, customerID, tenantID uuid.UUID, name string) error {
+	name = strings.TrimSpace(name)
+	var err error
+	if name == "" {
+		_, err = r.db.ExecContext(ctx, `DELETE FROM customer_tenant_names WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	} else {
+		_, err = r.db.ExecContext(ctx, `
+			INSERT INTO customer_tenant_names (tenant_id, customer_id, name, updated_at)
+			VALUES ($1, $2, $3, NOW())
+			ON CONFLICT (tenant_id, customer_id) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()`,
+			tenantID, customerID, name)
+	}
+	if err == nil {
+		r.InvalidateTenantCache(ctx, tenantID)
+	}
+	return err
+}
+
 func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
 	set := []string{"updated_at = NOW()", "name = $1", "phone = $2"}
 	args := []any{strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone)}
@@ -1096,6 +1115,11 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 	query := `
 		SELECT
 			c.*,
+			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_alias,
+			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
+				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $1)
+				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $1)
+			THEN 'global' ELSE 'tenant' END AS name_scope,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
 			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
@@ -1123,9 +1147,14 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 			SELECT 1 FROM bookings b WHERE b.customer_id = c.id AND b.tenant_id = $1
 		) OR EXISTS (
 			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
-		)
+		) OR EXISTS (
+			SELECT 1 FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = $1
+		) OR c.tenant_id = $1
 		ORDER BY (COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0)) DESC, c.updated_at DESC`
 	err := r.db.SelectContext(ctx, &customers, query, tenantID)
+	for i := range customers {
+		customers[i].ApplyTenantAlias()
+	}
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
 	}
@@ -1272,6 +1301,11 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 	query := `
 		SELECT
 			c.*,
+			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $2) AS tenant_alias,
+			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
+				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $2)
+				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $2)
+			THEN 'global' ELSE 'tenant' END AS name_scope,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
 			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
@@ -1304,6 +1338,7 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 	if err != nil {
 		return nil, wrapCustomerRepoErr("repo: gagal cari customer by id tenant", err)
 	}
+	c.ApplyTenantAlias()
 	return &c, nil
 }
 

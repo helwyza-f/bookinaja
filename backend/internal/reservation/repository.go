@@ -710,7 +710,7 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
-			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 			COALESCE(ri.price, 0) as unit_price, 
 			COALESCE(ri.unit_duration, 60) as unit_duration,
 			-- Subquery tetap yang paling akurat buat totalan biaya
@@ -1384,7 +1384,7 @@ func (r *Repository) FindActiveSessions(ctx context.Context, tenantID uuid.UUID)
 		SELECT 
 			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
-			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 			COALESCE(ot.total_resource, 0) as total_resource,
 			COALESCE(ft.total_fnb, 0) as total_fnb
 		FROM bookings b
@@ -2060,7 +2060,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 	query := `
 		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
-		c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 		COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) as total_resource,
 		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb
 		FROM bookings b
@@ -2177,7 +2177,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		)
 		SELECT
 			b.id,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			r.name AS resource_name,
 			b.start_time,
 			b.created_at,
@@ -2208,7 +2208,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		)
 		SELECT
 			b.id,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			r.name AS resource_name,
 			b.start_time,
 			b.created_at,
@@ -2396,7 +2396,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			t.receipt_template,
 			t.receipt_show_addons,
 			COALESCE(NULLIF(pm.display_name, ''), b.payment_method) AS payment_method_label,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			c.phone AS customer_phone,
 			res.name AS resource_name,
 			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) AS total_resource,

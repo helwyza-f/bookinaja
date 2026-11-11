@@ -17,6 +17,10 @@ class Customer {
   final String gender; // '', 'male', 'female'
   final bool marketingOptIn;
   final String notes; // catatan owner (CRM)
+  // 'global' = data dibuat bisnis ini & belum punya akun → edit data asli;
+  // 'tenant' = punya akun / dipakai bisnis lain → nama jadi nama panggilan.
+  final String nameScope;
+  final String globalName; // nama di akun Bookinaja bila beda dari nama panggilan
 
   const Customer({
     required this.id,
@@ -36,6 +40,8 @@ class Customer {
     this.gender = '',
     this.marketingOptIn = false,
     this.notes = '',
+    this.nameScope = '',
+    this.globalName = '',
   });
 
   /// Rata-rata belanja per kunjungan (null bila belum ada kunjungan).
@@ -63,6 +69,8 @@ class Customer {
       gender: s(j['gender']),
       marketingOptIn: j['marketing_opt_in'] == true,
       notes: s(j['notes']),
+      nameScope: s(j['name_scope']),
+      globalName: s(j['global_name']),
     );
   }
 
@@ -134,6 +142,8 @@ class Customer {
         gender: d.gender.isNotEmpty ? d.gender : gender,
         marketingOptIn: d.marketingOptIn,
         notes: d.notes,
+        nameScope: d.nameScope.isNotEmpty ? d.nameScope : nameScope,
+        globalName: d.globalName,
       );
 }
 

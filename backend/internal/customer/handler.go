@@ -2,6 +2,7 @@ package customer
 
 import (
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -893,6 +894,13 @@ func (h *Handler) SearchByPhone(c *gin.Context) {
 	if cust == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Customer belum terdaftar"})
 		return
+	}
+	// Tampilkan versi tenant (alias) bila ada — admin mengisi form booking
+	// dengan nama yang dikenal tenant itu.
+	if tid, ok := c.Get("tenantID"); ok {
+		if tenantCust, err := h.service.GetForTenant(c.Request.Context(), cust.ID, fmt.Sprint(tid)); err == nil && tenantCust != nil {
+			cust = tenantCust
+		}
 	}
 
 	c.JSON(http.StatusOK, cust)
