@@ -32,6 +32,8 @@ import {
   Coins,
   Pencil,
   Plus,
+  Store,
+  UserCheck,
   Loader2,
   Phone,
   Search,
@@ -639,6 +641,24 @@ export default function CustomersPage() {
                         <Pencil className="mr-1 h-3 w-3" /> Edit
                       </Button>
                     </div>
+                    {customerDetail.name_scope ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                        {customerDetail.name_scope === "tenant" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-200">
+                            <UserCheck className="h-3 w-3" /> Akun milik pelanggan
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200">
+                            <Store className="h-3 w-3" /> Dikelola bisnismu
+                          </span>
+                        )}
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {customerDetail.name_scope === "tenant"
+                            ? "Kamu hanya bisa ubah nama panggilan & catatan."
+                            : "Belum punya akun Bookinaja — data bisa kamu ubah penuh."}
+                        </span>
+                      </div>
+                    ) : null}
                     {customerDetail.global_name ? (
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Nama di akun Bookinaja: {customerDetail.global_name}

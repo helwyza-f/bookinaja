@@ -93,6 +93,33 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   void _editNotes() => _openEditForm();
 
+  // Siapa pemilik data pelanggan: akun pelanggan (hanya nama panggilan &
+  // catatan) vs dikelola bisnis ini (edit penuh). Paritas web.
+  Widget _ownershipChip(bool owned) => Column(children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: owned ? BK.accentSoft : BK.liveSoft,
+            borderRadius: BorderRadius.circular(BK.rPill),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(owned ? Icons.verified_user_outlined : Icons.storefront_outlined,
+                size: 13, color: owned ? BK.accent : BK.live),
+            const SizedBox(width: 4),
+            Text(owned ? 'Akun milik pelanggan' : 'Dikelola bisnismu',
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: owned ? BK.accent : BK.live)),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          owned
+              ? 'Kamu hanya bisa ubah nama panggilan & catatan.'
+              : 'Belum punya akun Bookinaja — data bisa kamu ubah penuh.',
+          textAlign: TextAlign.center,
+          style: BKText.captionN,
+        ),
+      ]);
+
   void _snack(String m) => BkToast.info(context, m);
 
   String _waNumber(String raw) {
@@ -209,6 +236,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           if (c.globalName.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text('Nama di akun Bookinaja: ${c.globalName}', style: BKText.captionN),
+          ],
+          if (c.nameScope.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _ownershipChip(c.nameScope == 'tenant'),
           ],
           const SizedBox(height: 2),
           Text(c.phone, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
