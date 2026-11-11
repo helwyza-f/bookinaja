@@ -378,6 +378,8 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.tiktok_url, '') AS tiktok_url,
 			COALESCE(t.socials, '[]'::jsonb) AS socials,
 			COALESCE(t.map_iframe_url, '') AS map_iframe_url,
+			COALESCE(t.google_place_id, '') AS google_place_id,
+			COALESCE(t.google_place_name, '') AS google_place_name,
 			COALESCE(t.meta_title, '') AS meta_title,
 			COALESCE(t.meta_description, '') AS meta_description,
 			COALESCE(t.landing_page_config, '{}'::jsonb) AS landing_page_config,
@@ -1140,6 +1142,26 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 		UPDATE tenants SET terms_content = $2, privacy_content = $3
 		WHERE id = $1
 		RETURNING slug`, tenantID, terms, privacy).Scan(&slug); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		slug = strings.ToLower(strings.TrimSpace(slug))
+		_ = r.rdb.Del(ctx,
+			r.getProfileCacheKey(slug),
+			r.getPublicProfileCacheKey(slug),
+		).Err()
+	}
+	return nil
+}
+
+// UpdateGooglePlace menyimpan/memutus sambungan profil Google Bisnis
+// (endpoint khusus — jangan lewat Update profil yg menimpa kolom lain).
+func (r *Repository) UpdateGooglePlace(ctx context.Context, tenantID uuid.UUID, placeID, name, address string) error {
+	var slug string
+	if err := r.db.QueryRowContext(ctx, `
+		UPDATE tenants SET google_place_id = $2, google_place_name = $3, google_place_address = $4
+		WHERE id = $1
+		RETURNING slug`, tenantID, placeID, name, address).Scan(&slug); err != nil {
 		return err
 	}
 	if r.rdb != nil {

@@ -1032,6 +1032,20 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
             address: p.address,
             onOpenMaps: mapsUri == null ? null : () => _launchExternalUrl(mapsUri),
           ),
+        if (p.googlePlaceId.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: BK.accent),
+              onPressed: () => _launchExternalUrl(Uri.parse(
+                'https://search.google.com/local/writereview?placeid=${Uri.encodeQueryComponent(p.googlePlaceId)}',
+              )),
+              icon: const Icon(Icons.star_rounded, size: 18, color: BK.gold),
+              label: const Text('Beri ulasan di Google', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [
@@ -1287,6 +1301,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   Uri? _mapsExternalUri(TenantProfile p) {
+    // Profil Google Bisnis tersambung → buka profilnya (rating, ulasan, arah).
+    if (p.googlePlaceId.isNotEmpty) {
+      final name = Uri.encodeQueryComponent(p.googlePlaceName.isNotEmpty ? p.googlePlaceName : p.name);
+      return Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=$name&query_place_id=${Uri.encodeQueryComponent(p.googlePlaceId)}',
+      );
+    }
     // Prioritas koordinat → buka Google Maps langsung ke titik.
     final lat = p.latitude, lng = p.longitude;
     if (lat != null && lng != null) {

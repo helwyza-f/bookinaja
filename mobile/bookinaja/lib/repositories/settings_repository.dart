@@ -17,6 +17,35 @@ class SettingsRepository {
   SettingsRepository(this._api);
   final ApiClient _api;
 
+  // --- Profil Google Bisnis (opsional) ---
+
+  Future<Map<String, dynamic>> googlePlaceStatus() async {
+    final res = await _api.get('/admin/google-place');
+    return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+  }
+
+  /// [q] kosong = tebak dari nama bisnis + titik pin.
+  Future<List<Map<String, dynamic>>> searchGooglePlace([String q = '']) async {
+    final path = q.trim().isEmpty
+        ? '/admin/google-place/search'
+        : '/admin/google-place/search?q=${Uri.encodeQueryComponent(q.trim())}';
+    return _places(await _api.get(path));
+  }
+
+  Future<List<Map<String, dynamic>>> resolveGooglePlaceLink(String url) async =>
+      _places(await _api.post('/admin/google-place/resolve', body: {'url': url.trim()}));
+
+  /// placeId kosong = putuskan sambungan.
+  Future<void> setGooglePlace({String placeId = '', String name = '', String address = ''}) async {
+    await _api.put('/admin/google-place', body: {'place_id': placeId, 'name': name, 'address': address});
+  }
+
+  List<Map<String, dynamic>> _places(dynamic res) {
+    final list = res is Map ? res['places'] : null;
+    if (list is! List) return const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
   // --- Metode pembayaran ---
 
   Future<List<PaymentMethod>> getPaymentMethods() async {

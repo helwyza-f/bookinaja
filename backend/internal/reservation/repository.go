@@ -707,7 +707,7 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 	// Kita pake versi asli lo yang stabil, tapi kita lock DISTINCT biar gak duplikat item
 	query := `
 		SELECT 
-			b.*, t.name as tenant_name, t.slug as tenant_slug,
+			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
 			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
@@ -896,7 +896,7 @@ func (r *Repository) GetByToken(ctx context.Context, token uuid.UUID) (*BookingD
 
 	var b BookingDetail
 	query := `
-		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug,
+		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 		COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
 		c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
@@ -935,7 +935,7 @@ func (r *Repository) FindByIDForCustomer(ctx context.Context, id, tenantID, cust
 	var b BookingDetail
 	query := `
 		SELECT 
-			b.*, t.name as tenant_name, t.slug as tenant_slug,
+			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
 			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
@@ -975,7 +975,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 	var b BookingDetail
 	query := `
 		SELECT 
-			b.*, t.name as tenant_name, t.slug as tenant_slug,
+			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
 			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
@@ -1382,7 +1382,7 @@ func (r *Repository) FindActiveSessions(ctx context.Context, tenantID uuid.UUID)
 			GROUP BY booking_id
 		)
 		SELECT 
-			b.*, t.name as tenant_name, t.slug as tenant_slug,
+			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
 			COALESCE(ot.total_resource, 0) as total_resource,
@@ -2058,7 +2058,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 
 	var res []BookingDetail
 	query := `
-		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug,
+		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 		c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
 		COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) as total_resource,

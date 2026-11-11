@@ -670,6 +670,10 @@ type Tenant struct {
 	// field tujuan menggagalkan seluruh scan.
 	Latitude  *float64 `db:"latitude" json:"latitude"`
 	Longitude *float64 `db:"longitude" json:"longitude"`
+	// Profil Google Bisnis tersambung (migration 000167); kosong = belum.
+	GooglePlaceID      string `db:"google_place_id" json:"google_place_id"`
+	GooglePlaceName    string `db:"google_place_name" json:"google_place_name"`
+	GooglePlaceAddress string `db:"google_place_address" json:"google_place_address"`
 
 	// --- SEO METADATA ---
 	MetaTitle       string `db:"meta_title" json:"meta_title"`
@@ -857,6 +861,8 @@ type PublicTenantProfile struct {
 	// Sosial lain [{platform,handle}] (migration 000096) — ditampilkan di footer.
 	Socials            JSONB  `db:"socials" json:"socials"`
 	MapIframeURL       string `db:"map_iframe_url" json:"map_iframe_url"`
+	GooglePlaceID      string `db:"google_place_id" json:"google_place_id"`
+	GooglePlaceName    string `db:"google_place_name" json:"google_place_name"`
 	MetaTitle          string `db:"meta_title" json:"meta_title"`
 	MetaDescription    string `db:"meta_description" json:"meta_description"`
 	LandingPageConfig  JSONB  `db:"landing_page_config" json:"landing_page_config"`

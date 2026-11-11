@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/google_place_card.dart';
 import '../widgets/region_picker.dart';
 import 'location_picker_screen.dart';
 
@@ -248,6 +249,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                           style: BKText.captionN),
                       const SizedBox(height: 12),
                       _mapCard(),
+                      const SizedBox(height: 12),
+                      GooglePlaceCard(hasPin: _lat != null && _lng != null),
                       const SizedBox(height: 16),
                       _label('ALAMAT'),
                       const SizedBox(height: 8),

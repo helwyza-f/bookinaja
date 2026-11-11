@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/sheet";
 import api from "@/lib/api";
 import { PaymentPanel } from "@/components/customer/customer-payment-panel";
-import { cn } from "@/lib/utils";
+import { cn, googleReviewUrl } from "@/lib/utils";
 import { format, differenceInSeconds, differenceInMinutes, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { setCookie } from "cookies-next";
@@ -1288,6 +1288,16 @@ export default function CustomerBookingDetail() {
               <Star className="mr-2 h-4 w-4" />
               {existingReview ? "Ubah ulasan" : "Beri ulasan"}
             </Button>
+            {booking?.tenant_google_place_id ? (
+              <a
+                href={googleReviewUrl(booking.tenant_google_place_id)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 flex h-11 w-full items-center justify-center rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+              >
+                Ulas juga di Google Maps ↗
+              </a>
+            ) : null}
           </Card>
         ) : null}
 

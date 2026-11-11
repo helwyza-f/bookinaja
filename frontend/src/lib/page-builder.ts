@@ -77,6 +77,8 @@ export type BuilderProfile = {
   socials?: { platform?: string; handle?: string }[];
   map_iframe_url?: string;
   latitude?: number | null;
+  google_place_id?: string;
+  google_place_name?: string;
   longitude?: number | null;
   meta_title?: string;
   meta_description?: string;

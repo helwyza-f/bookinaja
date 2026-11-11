@@ -32,6 +32,7 @@ import { BusinessInfoSection } from "./sections/business-info-section";
 import { ThemeSection } from "./sections/theme-section";
 import { LegalSection } from "./sections/legal-section";
 import { ContactLocationSection } from "./sections/contact-location-section";
+import { GooglePlaceCard } from "./sections/google-place-card";
 import { LandingContentSection } from "./sections/landing-content-section";
 import { MediaSection } from "./sections/media-section";
 import { OperationsSection } from "./sections/operations-section";
@@ -222,7 +223,12 @@ export default function BusinessSettingsPage() {
         case "basic-profile":
           return <BasicProfileSection {...common} saving={savingKey === "basic"} onSave={(patch) => void saveSection("basic", patch)} />;
         case "contact-location":
-          return <ContactLocationSection {...common} saving={savingKey === "contact"} onSave={(patch) => void saveSection("contact", patch)} />;
+          return (
+            <div className="space-y-4">
+              <ContactLocationSection {...common} saving={savingKey === "contact"} onSave={(patch) => void saveSection("contact", patch)} />
+              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} />
+            </div>
+          );
         case "operations":
           return <OperationsSection {...common} saving={savingKey === "operations"} onSave={(patch) => void saveSection("operations", patch)} />;
         case "seo":
