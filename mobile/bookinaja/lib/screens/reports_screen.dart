@@ -1148,7 +1148,7 @@ class _PeriodHeader extends StatelessWidget implements PreferredSizeWidget {
     final picked = await showRangeCalendarSheet(
       context,
       firstDate: DateTime(now.year - 3),
-      lastDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day), // boleh lihat omzet event mendatang
       initial: DateTimeRange(start: controller.range.from, end: controller.range.to),
     );
     if (picked != null) controller.setCustom(picked.start, picked.end);

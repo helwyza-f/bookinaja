@@ -82,7 +82,8 @@ export function prevRange(r: ReportRange): ReportRange {
 
 /** null bila sudah mentok hari ini (tak boleh ke masa depan). */
 export function nextRange(r: ReportRange): ReportRange | null {
-  const t = today();
+  // Boleh ke masa depan (omzet booking dicatat di tanggal main/event), batas 1 tahun.
+  const t = addDays(today(), 365);
   if (parse(r.to) >= t) return null;
   const span = spanDays(r);
   let nf = addDays(parse(r.from), span);
