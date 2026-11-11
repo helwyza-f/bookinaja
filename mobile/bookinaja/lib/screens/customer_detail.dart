@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/responsive.dart' show kCompactDialogWidth;
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
@@ -141,9 +143,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ),
           ]),
         );
-    showModalBottomSheet<void>(
+    // HP: bottom sheet; tablet: dialog ter-center (showAdaptiveSheet).
+    showAdaptiveSheet<void>(
       context: context,
       useSafeArea: true,
+      maxWidth: kCompactDialogWidth,
       backgroundColor: BK.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r16))),
       builder: (_) => SafeArea(
