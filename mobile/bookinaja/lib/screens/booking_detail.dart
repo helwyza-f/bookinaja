@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
@@ -448,6 +449,12 @@ class _DetailView extends StatelessWidget {
               _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
             if (!d.isFinal && d.isActive && (auth.sessionFnbEnabled || auth.sessionAddonEnabled) && auth.can(Perm.posOrderAdd))
               _catalogButtons(context, d, disabled),
+            // Link login-otomatis ke detail booking → kirim manual ke pelanggan.
+            if (!d.isFinal && d.customerLink.isNotEmpty)
+              _primary('Salin link untuk pelanggan', BK.accent, () async {
+                await Clipboard.setData(ClipboardData(text: d.customerLink));
+                if (context.mounted) BkToast.success(context, 'Link disalin — tempel di chat WhatsApp pelanggan');
+              }, outline: true),
             if (!d.isFinal && d.canReschedule && auth.can(Perm.bookingsUpdate))
               _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
             // Cetak nota (thermal) & Kirim WhatsApp dipindah ke CTA bawah

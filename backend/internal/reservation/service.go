@@ -2212,6 +2212,9 @@ func (s *Service) GetDetailForAdmin(ctx context.Context, id, tenantID string) (*
 		return d, err
 	}
 	d.AllowedActions = computeAllowedActions(d, time.Now(), fonnte.ServerReceiptAllowed(tenantID))
+	if d.AccessToken != uuid.Nil {
+		d.CustomerLink = bookingVerifyURL(d.TenantSlug, d.AccessToken.String())
+	}
 	return d, nil
 }
 

@@ -26,6 +26,7 @@ import {
   QrCode,
   Wallet,
   type LucideIcon,
+  Link2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,7 @@ type BookingDetail = {
   id: string;
   // Aksi sah dari server — sumber tunggal gating web + mobile.
   allowed_actions?: Record<string, boolean>;
+  customer_link?: string;
   needs_refund?: boolean;
   needs_refund_reason?: string;
   status?: string;
@@ -1464,6 +1466,26 @@ export default function BookingDetailPage() {
           </Button>
           <div className="flex items-center gap-2">
             <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+            {booking.customer_link ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-full px-3 text-xs"
+                title="Link login otomatis ke detail booking ini — kirim manual ke pelanggan"
+                onClick={async () => {
+                  const link = booking.customer_link || "";
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
+                  } catch {
+                    window.prompt("Salin link ini:", link);
+                  }
+                }}
+              >
+                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                Salin link
+              </Button>
+            ) : null}
             <ReceiptShareButton
               booking={receiptData}
               subject="Nota booking"

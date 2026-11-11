@@ -181,6 +181,9 @@ type BookingDetail struct {
 	// AllowedActions: aksi admin yang SAH menurut state booking (sumber tunggal
 	// gating web + mobile; izin role tetap dicek klien & middleware).
 	AllowedActions *BookingAllowedActions `db:"-" json:"allowed_actions,omitempty"`
+	// CustomerLink: link login-otomatis ke detail booking (sama dgn link di WA
+	// konfirmasi) — untuk disalin admin & dikirim manual ke pelanggan.
+	CustomerLink string `db:"-" json:"customer_link,omitempty"`
 }
 
 type BookingAllowedActions struct {

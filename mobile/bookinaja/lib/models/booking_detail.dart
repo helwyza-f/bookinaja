@@ -250,6 +250,8 @@ class BookingDetail {
   // Aksi sah dari server (allowed_actions) — sumber tunggal gating web+mobile.
   // Null = server lama → fallback ke aturan lokal di bawah.
   final Map<String, bool>? allowed;
+  // Link login-otomatis ke detail booking (sama dgn link WA konfirmasi).
+  final String customerLink;
   final DateTime? holdUntil; // batas waktu hold slot (pending belum bayar)
   // Add-on/layanan resource yang bisa ditambahkan saat sesi (id, nama, harga).
   final List<ResourceAddonSimple> resourceAddons;
@@ -308,6 +310,7 @@ class BookingDetail {
     this.needsRefund = false,
     this.needsRefundReason = '',
     this.allowed,
+    this.customerLink = '',
     this.holdUntil,
     this.resourceAddons = const [],
     this.canCustomerCancel = false,
@@ -475,6 +478,7 @@ class BookingDetail {
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,
       needsRefundReason: '${j['needs_refund_reason'] ?? ''}',
+      customerLink: '${j['customer_link'] ?? ''}',
       allowed: j['allowed_actions'] is Map
           ? (j['allowed_actions'] as Map).map((k, v) => MapEntry('$k', v == true))
           : null,
