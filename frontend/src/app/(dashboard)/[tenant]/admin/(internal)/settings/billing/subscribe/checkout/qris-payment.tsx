@@ -358,7 +358,7 @@ export function QrisPayment({
 
           <div className="flex items-center gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
             <ShieldCheck className="h-4 w-4" />
-            Pembayaran diproses aman oleh Midtrans.
+            Pembayaran diproses aman oleh Xendit.
           </div>
 
           {phase === "waiting" ? (

@@ -40,7 +40,7 @@ const sections: LegalSection[] = [
       "Kami tidak menjual data pribadi pelanggan atau tenant kepada pihak lain.",
     ],
     bullets: [
-      "Penyedia pembayaran seperti Midtrans untuk memproses transaksi digital.",
+      "Penyedia pembayaran seperti Xendit untuk memproses transaksi digital.",
       "Penyedia komunikasi seperti WhatsApp gateway untuk OTP atau notifikasi layanan.",
       "Penyedia infrastruktur seperti hosting, database, storage, analytics, dan layanan keamanan.",
       "Otoritas yang berwenang bila diwajibkan oleh hukum atau proses penegakan hukum yang sah.",

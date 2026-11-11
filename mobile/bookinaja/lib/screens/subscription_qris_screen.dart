@@ -17,7 +17,7 @@ import '../ui/toast.dart';
 
 enum _Phase { waiting, paid, expired, failed }
 
-/// Layar pembayaran langganan via QRIS (Core API Midtrans).
+/// Layar pembayaran langganan via QRIS (Xendit Payments API; dulu Midtrans).
 ///
 /// Render string QR langsung, hitung mundur sampai expiry, polling status
 /// ORDER (bukan status langganan — supaya perpanjang paket yang sama tak
@@ -268,7 +268,7 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
                         children: [
                           const Icon(Icons.verified_user_outlined, size: 14, color: BK.ink3),
                           const SizedBox(width: 6),
-                          Text('Pembayaran diproses aman oleh Midtrans',
+                          Text('Pembayaran diproses aman oleh Xendit',
                               style: BKText.small.copyWith(color: BK.ink3)),
                         ],
                       ),

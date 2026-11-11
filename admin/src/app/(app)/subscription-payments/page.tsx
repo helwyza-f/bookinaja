@@ -85,7 +85,7 @@ export default function SubscriptionPaymentsPage() {
           ) : (
             <>
               <Toggle
-                label="Payment gateway (Midtrans)"
+                label="Payment gateway (Xendit)"
                 desc="Tampilkan jalur gateway otomatis ke tenant untuk bayar langganan."
                 value={cfg.gateway_enabled}
                 disabled={saving}
