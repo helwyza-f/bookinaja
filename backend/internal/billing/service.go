@@ -1077,7 +1077,10 @@ func ActiveGateway(ctx context.Context, db *sqlx.DB) string {
 			FROM platform_feature_settings
 			WHERE key = 'payment_gateway'
 			LIMIT 1`)
-		_ = v // Xendit sudah dipensiunkan (2026-11): gateway platform selalu Midtrans.
+		// Midtrans ditolak (2026-11) → langganan bisa via Xendit lagi.
+		if g := strings.ToLower(strings.TrimSpace(v.String)); v.Valid && (g == "xendit" || g == "midtrans") {
+			gateway = g
+		}
 	}
 	gatewayCacheVal = gateway
 	gatewayCacheAt = time.Now()
@@ -1128,6 +1131,10 @@ func chargeWithCreds(ctx context.Context, client *http.Client, creds gatewayCred
 // HANYA untuk subscription (tenant→Bookinaja). Untuk pembayaran customer→tenant
 // gunakan CreateTenantCharge.
 func CreateGatewayCharge(ctx context.Context, db *sqlx.DB, client *http.Client, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {
+	if ActiveGateway(ctx, db) == "xendit" {
+		url, err := createXenditInvoice(ctx, client, orderID, amount, itemName, redirectURL)
+		return "", url, err
+	}
 	return chargeWithCreds(ctx, client, platformGatewayCreds(ctx, db), redirectURL, orderID, amount, itemName)
 }
 
@@ -1226,6 +1233,10 @@ func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, 
 // Midtrans), dan expiry_time. Settlement tetap lewat webhook Midtrans yang sama
 // (HandleNotification) → order langganan lunas.
 func CreateGatewayQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Client, orderID string, amount int64, itemName string) (qrString, qrURL, expiry string, err error) {
+	if ActiveGateway(ctx, db) == "xendit" {
+		qr, exp, err := createXenditQRIS(ctx, client, orderID, amount)
+		return qr, "", exp, err
+	}
 	creds := platformGatewayCreds(ctx, db)
 	if creds.provider != "midtrans" {
 		return "", "", "", fmt.Errorf("QRIS Core API butuh gateway Midtrans aktif (sekarang: %s)", creds.provider)

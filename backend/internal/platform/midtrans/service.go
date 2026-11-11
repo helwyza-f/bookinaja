@@ -814,3 +814,48 @@ func (s *Service) ledgerSplit(ctx context.Context, method, defaultSource string,
 	}
 	return ledgerSplitResult{Source: src, Gross: gross, MDR: mdr, Fee: fee, Net: net}
 }
+
+// HandleXenditNotification memetakan callback Xendit (invoice ATAU pembayaran
+// QR Codes API) ke pipeline settlement bersama (processNotification).
+// Verifikasi x-callback-token dilakukan di handler.
+func (s *Service) HandleXenditNotification(ctx context.Context, payload map[string]any) error {
+	str := func(m map[string]any, k string) string {
+		v, ok := m[k]
+		if !ok || v == nil {
+			return ""
+		}
+		return strings.TrimSpace(fmt.Sprintf("%v", v))
+	}
+	var orderID, xStatus, txID, payType, amount string
+	if data, ok := payload["data"].(map[string]any); ok && strings.HasPrefix(str(payload, "event"), "qr.") {
+		// QR Codes API: {event:"qr.payment", data:{reference_id,status,amount,id,qr_id}}
+		orderID, xStatus, txID, amount = str(data, "reference_id"), strings.ToUpper(str(data, "status")), str(data, "id"), str(data, "amount")
+		payType = "qris"
+	} else {
+		// Invoice: {external_id,status,id,payment_channel,amount|paid_amount}
+		orderID, xStatus, txID = str(payload, "external_id"), strings.ToUpper(str(payload, "status")), str(payload, "id")
+		payType = str(payload, "payment_channel")
+		if payType == "" {
+			payType = str(payload, "payment_method")
+		}
+		amount = str(payload, "paid_amount")
+		if amount == "" {
+			amount = str(payload, "amount")
+		}
+	}
+	if orderID == "" {
+		return errors.New("invalid xendit payload: reference/external id kosong")
+	}
+	var transactionStatus string
+	switch xStatus {
+	case "PAID", "SETTLED", "SUCCEEDED", "COMPLETED":
+		transactionStatus = "settlement"
+	case "EXPIRED":
+		transactionStatus = "expire"
+	case "FAILED":
+		transactionStatus = "deny"
+	default:
+		transactionStatus = "pending"
+	}
+	return s.processNotification(ctx, orderID, transactionStatus, "accept", payType, txID, amount, payload)
+}

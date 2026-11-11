@@ -80,6 +80,7 @@ func NewRouter(cfg routecfg.Config, db *sqlx.DB, rdb *redis.Client) *gin.Engine 
 		r.POST("/api/webhooks/whatsapp", cfg.WhatsAppHandler.Receive)
 	}
 	r.POST("/api/webhooks/midtrans", cfg.MidtransHandler.Webhook)
+	r.POST("/api/webhooks/xendit", cfg.MidtransHandler.XenditWebhook)
 	// Embedded Signup WABA dari halaman tetap di domain utama (tiket HMAC) — lihat wasender/ticket.go.
 	if cfg.WASenderHandler != nil {
 		r.POST("/api/v1/integrations/whatsapp-signup/complete", cfg.WASenderHandler.CompleteSignup)

@@ -132,9 +132,12 @@ class _View extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _summary(c, active),
               const SizedBox(height: 18),
-              _section('QRIS otomatis', 'Direkomendasikan · lunas otomatis tanpa cek bukti'),
-              _bpayCard(context, c),
-              const SizedBox(height: 18),
+              // Bookinaja Pay ditunda (2026-11) — kartu hanya utk tenant yg sudah aktif.
+              if (c.bpayActive) ...[
+                _section('QRIS otomatis', 'Lunas otomatis tanpa cek bukti'),
+                _bpayCard(context, c),
+                const SizedBox(height: 18),
+              ],
               _section('Bayar di tempat', 'Diterima langsung di kasir'),
               _group(context, c, onsite),
               const SizedBox(height: 18),
@@ -891,13 +894,8 @@ class _MethodCardState extends State<_MethodCard> {
 
   Widget _lockedNotice() {
     return GestureDetector(
-      onTap: () async {
-        await Navigator.of(context)
-            .push(adaptiveRoute(const BookinajaPayScreen()));
-        if (!mounted) return;
-        // Perbarui status gateway agar metode ter-unlock bila baru di-setup.
-        await context.read<PaymentMethodsController>().refreshGateway();
-      },
+      // Bookinaja Pay ditunda → tak ada setup yg bisa dibuka; info saja.
+      onTap: null,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
@@ -905,10 +903,9 @@ class _MethodCardState extends State<_MethodCard> {
           const Icon(Icons.lock_outline_rounded, size: 16, color: BK.pend),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('Setup payment gateway dulu untuk memakai metode ini.',
+            child: Text('Pembayaran online otomatis belum tersedia untuk metode ini.',
                 style: BKText.hint.copyWith(color: BK.pend, height: 1.3)),
           ),
-          const Icon(Icons.chevron_right, size: 16, color: BK.pend),
         ]),
       ),
     );

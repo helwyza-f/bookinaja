@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../state/async_value.dart';
-import 'bookinaja_pay_screen.dart';
 import 'payment_methods_settings.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
@@ -109,16 +108,7 @@ class _View extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        _label('OPSIONAL · VERIFIKASI OTOMATIS'),
-        const SizedBox(height: 8),
-        _stepCard(
-          icon: Icons.bolt_outlined,
-          title: 'Payment gateway otomatis',
-          description: 'QRIS otomatis (Bookinaja Pay): pelanggan bayar dari HP, lunas otomatis tanpa cek manual.',
-          completed: status.hasGateway,
-          optional: true,
-          onTap: () => openThenReload(const BookinajaPayScreen()),
-        ),
+        // Langkah 'QRIS otomatis (Bookinaja Pay)' ditunda (2026-11).
       ],
     );
   }

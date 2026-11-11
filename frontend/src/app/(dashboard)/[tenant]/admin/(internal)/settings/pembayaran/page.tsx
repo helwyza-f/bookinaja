@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   CalendarX2,
   ChevronRight,
-  QrCode,
   ListChecks,
   Lock,
   Wallet,
@@ -25,7 +24,7 @@ type PaymentTile = { href: string; title: string; sub: string; icon: LucideIcon 
 
 const METHODS: PaymentTile[] = [
   { href: "/admin/settings/payment-methods", title: "Metode pembayaran", sub: "Transfer, e-wallet, QRIS, tunai", icon: WalletCards },
-  { href: "/admin/settings/bookinaja-pay", title: "QRIS otomatis (Bookinaja Pay)", sub: "Bayar online & di kasir, lunas otomatis · saldo", icon: QrCode },
+  // Bookinaja Pay ditunda (2026-11) — tile disembunyikan.
 ];
 const POLICIES: PaymentTile[] = [
   { href: "/admin/settings/payment-policy", title: "Kebijakan pembayaran", sub: "Penuh di depan, DP, atau bayar nanti", icon: Wallet },

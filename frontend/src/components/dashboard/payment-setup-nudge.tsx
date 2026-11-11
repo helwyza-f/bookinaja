@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CreditCard, QrCode, Zap } from "lucide-react";
+import { ArrowLeft, CreditCard, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import {
@@ -39,8 +39,6 @@ type PaymentMethodItem = {
   metadata?: Record<string, unknown> | null;
 };
 
-const GATEWAY_PATH = "/admin/settings/bookinaja-pay";
-const MANUAL_PATH = "/admin/settings/payment-methods";
 
 type View = "choices" | "manual";
 type ManualType = "bank_transfer" | "qris_static";
@@ -95,11 +93,6 @@ export function PaymentSetupNudge() {
     }
   };
 
-  const goTo = (path: string) => {
-    actingRef.current = true;
-    setOpen(false);
-    router.push(path);
-  };
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
@@ -208,22 +201,7 @@ export function PaymentSetupNudge() {
             </DialogHeader>
 
             <div className="grid gap-3 py-2">
-              <button
-                type="button"
-                onClick={() => goTo(GATEWAY_PATH)}
-                className="group flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-blue-500 hover:bg-blue-50/50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-blue-500/10"
-              >
-                <Zap className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">
-                    QRIS otomatis (Bookinaja Pay)
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    Pelanggan bayar QRIS dari HP, lunas otomatis. Dana masuk ke
-                    saldo bisnismu lalu bisa ditarik ke rekening.
-                  </span>
-                </span>
-              </button>
+              {/* QRIS otomatis (Bookinaja Pay) ditunda (2026-11). */}
 
               <button
                 type="button"
