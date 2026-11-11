@@ -96,7 +96,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   // Siapa pemilik data pelanggan: akun pelanggan (hanya nama panggilan &
   // catatan) vs dikelola bisnis ini (edit penuh). Paritas web.
   Widget _ownershipChip(bool owned) => Column(children: [
-        Container(
+        InkWell(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          onTap: _showOwnershipInfo,
+          child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: owned ? BK.accentSoft : BK.liveSoft,
@@ -108,7 +111,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             const SizedBox(width: 4),
             Text(owned ? 'Akun milik pelanggan' : 'Dikelola bisnismu',
                 style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: owned ? BK.accent : BK.live)),
+            const SizedBox(width: 4),
+            Icon(Icons.info_outline_rounded, size: 13, color: owned ? BK.accent : BK.live),
           ]),
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -119,6 +125,50 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           style: BKText.captionN,
         ),
       ]);
+
+  void _showOwnershipInfo() {
+    Widget item(IconData icon, Color color, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyN.copyWith(fontWeight: FontWeight.w800, color: color)),
+                const SizedBox(height: 2),
+                Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.45)),
+              ]),
+            ),
+          ]),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r16))),
+      builder: (_) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Siapa yang mengelola data pelanggan?', style: BKText.t17),
+            const SizedBox(height: 14),
+            item(Icons.storefront_outlined, BK.live, 'Dikelola bisnismu',
+                'Pelanggan dibuat oleh bisnismu (input admin/kasir) dan belum pernah login ke Bookinaja. Kamu bisa mengubah semua datanya: nama, No. WhatsApp, email, dan lainnya.'),
+            item(Icons.verified_user_outlined, BK.accent, 'Akun milik pelanggan',
+                'Pelanggan sudah login sendiri (lewat WhatsApp/Google) atau juga pelanggan bisnis lain. Data akunnya hanya bisa diubah oleh pelanggan. Kamu tetap bisa memberi nama panggilan dan catatan yang hanya terlihat di bisnismu.'),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r10)),
+              child: Text('Pelanggan yang kamu buat otomatis jadi "Akun milik pelanggan" begitu ia login sendiri.',
+                  style: BKText.captionN),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   void _snack(String m) => BkToast.info(context, m);
 

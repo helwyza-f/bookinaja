@@ -32,6 +32,7 @@ import {
   Coins,
   Pencil,
   Plus,
+  Info,
   Store,
   UserCheck,
   Loader2,
@@ -43,6 +44,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog, type EditableCustomer } from "./customer-form-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type CustomerRow = {
   id: string;
@@ -275,6 +277,47 @@ function CompactMetricCard({
         </div>
       </div>
     </Card>
+  );
+}
+
+/** Penjelasan kepemilikan data pelanggan (tap/klik — ramah layar sentuh). */
+function OwnershipInfo() {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Apa bedanya?"
+          className="inline-flex items-center gap-1 font-medium text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
+        >
+          <Info className="h-3.5 w-3.5" /> Apa bedanya?
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-3 text-xs leading-5">
+        <div>
+          <p className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+            <Store className="h-3.5 w-3.5" /> Dikelola bisnismu
+          </p>
+          <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+            Pelanggan dibuat oleh bisnismu (input admin/kasir) dan belum pernah login ke Bookinaja. Kamu bisa
+            mengubah semua datanya: nama, No. WhatsApp, email, dan lainnya.
+          </p>
+        </div>
+        <div>
+          <p className="flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
+            <UserCheck className="h-3.5 w-3.5" /> Akun milik pelanggan
+          </p>
+          <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+            Pelanggan sudah login sendiri (lewat WhatsApp/Google) atau juga pelanggan bisnis lain. Data akunnya
+            hanya bisa diubah oleh pelanggan. Kamu tetap bisa memberi <b>nama panggilan</b> dan <b>catatan</b> yang
+            hanya terlihat di bisnismu.
+          </p>
+        </div>
+        <p className="rounded-lg bg-slate-50 p-2 text-slate-500 dark:bg-white/5 dark:text-slate-400">
+          Pelanggan yang kamu buat akan otomatis jadi &quot;Akun milik pelanggan&quot; begitu ia login sendiri.
+        </p>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -657,6 +700,7 @@ export default function CustomersPage() {
                             ? "Kamu hanya bisa ubah nama panggilan & catatan."
                             : "Belum punya akun Bookinaja — data bisa kamu ubah penuh."}
                         </span>
+                        <OwnershipInfo />
                       </div>
                     ) : null}
                     {customerDetail.global_name ? (
