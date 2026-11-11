@@ -1234,7 +1234,7 @@ func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, 
 // (HandleNotification) → order langganan lunas.
 func CreateGatewayQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Client, orderID string, amount int64, itemName string) (qrString, qrURL, expiry string, err error) {
 	if ActiveGateway(ctx, db) == "xendit" {
-		qr, exp, err := createXenditQRIS(ctx, client, orderID, amount)
+		qr, exp, err := createXenditQRIS(ctx, client, orderID, amount, itemName)
 		return qr, "", exp, err
 	}
 	creds := platformGatewayCreds(ctx, db)

@@ -827,10 +827,35 @@ func (s *Service) HandleXenditNotification(ctx context.Context, payload map[stri
 		return strings.TrimSpace(fmt.Sprintf("%v", v))
 	}
 	var orderID, xStatus, txID, payType, amount string
-	if data, ok := payload["data"].(map[string]any); ok && strings.HasPrefix(str(payload, "event"), "qr.") {
-		// QR Codes API: {event:"qr.payment", data:{reference_id,status,amount,id,qr_id}}
-		orderID, xStatus, txID, amount = str(data, "reference_id"), strings.ToUpper(str(data, "status")), str(data, "id"), str(data, "amount")
-		payType = "qris"
+	event := strings.ToLower(str(payload, "event"))
+	if data, ok := payload["data"].(map[string]any); ok && (strings.HasPrefix(event, "payment") || strings.HasPrefix(event, "qr.")) {
+		// Payments API v3: {event:"payment.capture"|"payment.failure"|
+		// "payment_request.expiry", data:{reference_id,status,payment_id|
+		// payment_request_id,request_amount,channel_code}}. Juga QR Codes lama.
+		orderID, xStatus = str(data, "reference_id"), strings.ToUpper(str(data, "status"))
+		txID = str(data, "payment_id")
+		if txID == "" {
+			txID = str(data, "payment_request_id")
+		}
+		if txID == "" {
+			txID = str(data, "id")
+		}
+		amount = str(data, "request_amount")
+		if amount == "" {
+			amount = str(data, "amount")
+		}
+		payType = strings.ToLower(str(data, "channel_code"))
+		if payType == "" {
+			payType = "qris"
+		}
+		switch {
+		case strings.HasSuffix(event, ".expiry"):
+			xStatus = "EXPIRED"
+		case strings.HasSuffix(event, ".failure"):
+			xStatus = "FAILED"
+		case event == "payment.capture" && xStatus == "":
+			xStatus = "SUCCEEDED"
+		}
 	} else {
 		// Invoice: {external_id,status,id,payment_channel,amount|paid_amount}
 		orderID, xStatus, txID = str(payload, "external_id"), strings.ToUpper(str(payload, "status")), str(payload, "id")

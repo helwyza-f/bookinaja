@@ -58,31 +58,48 @@ func xenditDo(ctx context.Context, client *http.Client, method, path string, bod
 	return json.Unmarshal(data, out)
 }
 
-// createXenditQRIS: QRIS dinamis (QR Codes API) → qr_string dirender klien,
-// sama seperti alur QR sebelumnya (app lama tetap jalan tanpa update).
-func createXenditQRIS(ctx context.Context, client *http.Client, orderID string, amount int64) (qrString, expiry string, err error) {
+// createXenditQRIS: QRIS dinamis lewat Payments API (v3, api-version
+// 2024-11-11) → qr_string dirender klien di halaman Bookinaja (app rilis tetap
+// jalan). Webhook: payment.capture / payment_request.expiry.
+func createXenditQRIS(ctx context.Context, client *http.Client, orderID string, amount int64, description string) (qrString, expiry string, err error) {
 	exp := time.Now().Add(subscriptionChargeTTL).UTC().Format(time.RFC3339)
 	var out struct {
-		QRString  string `json:"qr_string"`
-		ExpiresAt string `json:"expires_at"`
+		Status            string `json:"status"`
+		ChannelProperties struct {
+			ExpiresAt string `json:"expires_at"`
+		} `json:"channel_properties"`
+		Actions []struct {
+			Descriptor string `json:"descriptor"`
+			Value      string `json:"value"`
+		} `json:"actions"`
 	}
-	err = xenditDo(ctx, client, http.MethodPost, "/qr_codes", map[string]any{
-		"reference_id": orderID,
-		"type":         "DYNAMIC",
-		"currency":     "IDR",
-		"amount":       amount,
-		"expires_at":   exp,
-	}, map[string]string{"api-version": "2022-07-31"}, &out)
+	err = xenditDo(ctx, client, http.MethodPost, "/v3/payment_requests", map[string]any{
+		"reference_id":       orderID,
+		"type":               "PAY",
+		"country":            "ID",
+		"currency":           "IDR",
+		"request_amount":     amount,
+		"capture_method":     "AUTOMATIC",
+		"channel_code":       "QRIS",
+		"channel_properties": map[string]any{"expires_at": exp},
+		"description":        description,
+	}, map[string]string{"api-version": "2024-11-11"}, &out)
 	if err != nil {
 		return "", "", err
 	}
-	if out.QRString == "" {
-		return "", "", fmt.Errorf("Xendit tidak mengembalikan QR")
+	for _, a := range out.Actions {
+		if strings.EqualFold(a.Descriptor, "QR_STRING") && a.Value != "" {
+			qrString = a.Value
+		}
 	}
-	if out.ExpiresAt == "" {
-		out.ExpiresAt = exp
+	if qrString == "" {
+		return "", "", fmt.Errorf("Xendit tidak mengembalikan QR (status %s)", out.Status)
 	}
-	return out.QRString, out.ExpiresAt, nil
+	expiry = out.ChannelProperties.ExpiresAt
+	if expiry == "" {
+		expiry = exp
+	}
+	return qrString, expiry, nil
 }
 
 // createXenditInvoice: halaman bayar Xendit (klien lama yg minta redirect_url).
