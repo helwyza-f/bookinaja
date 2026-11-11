@@ -255,10 +255,33 @@ func reservationTenantBookingsCacheKey(tenantID uuid.UUID, status string) string
 }
 
 func bookingAnalyticsWindowStart(now time.Time, days int) time.Time {
+	start, _ := bookingAnalyticsWindow(now, days)
+	return start
+}
+
+// bookingAnalyticsWindow: [00:00 hari (days-1) lalu, 00:00 besok) di zona waktu
+// `now`. Batas atas wajib: booking mendatang (start_time > hari ini) bukan
+// omzet hari ini — omzet booking dicatat di tanggal main.
+func bookingAnalyticsWindow(now time.Time, days int) (time.Time, time.Time) {
 	if days <= 0 {
 		days = 30
 	}
-	return now.AddDate(0, 0, -(days - 1))
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return today.AddDate(0, 0, -(days - 1)), today.AddDate(0, 0, 1)
+}
+
+// tenantNow: waktu sekarang di timezone tenant (default Asia/Jakarta).
+func (r *Repository) tenantNow(ctx context.Context, tenantID uuid.UUID) time.Time {
+	var tz string
+	_ = r.db.GetContext(ctx, &tz, `SELECT COALESCE(NULLIF(BTRIM(timezone), ''), 'Asia/Jakarta') FROM tenants WHERE id = $1`, tenantID)
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc, err = time.LoadLocation("Asia/Jakarta")
+		if err != nil {
+			loc = time.FixedZone("WIB", 7*3600)
+		}
+	}
+	return time.Now().In(loc)
 }
 
 func (r *Repository) InvalidateBookingCache(ctx context.Context, booking Booking) {
@@ -2097,7 +2120,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 }
 
 func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsSummary, error) {
-	startAt := bookingAnalyticsWindowStart(time.Now().UTC(), days)
+	startAt, endAt := bookingAnalyticsWindow(r.tenantNow(ctx, tenantID), days)
 
 	type summaryRow struct {
 		Revenue       float64 `db:"revenue"`
@@ -2124,7 +2147,8 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		  AND b.deleted_at IS NULL
 		  AND b.status <> 'cancelled' -- booking batal bukan omzet (paritas laporan revenue)
 			AND COALESCE(b.start_time, b.created_at) >= $2
-	`, tenantID, startAt); err != nil {
+			AND COALESCE(b.start_time, b.created_at) < $3
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2152,6 +2176,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			  AND b.deleted_at IS NULL
 			  AND b.status <> 'cancelled'
 				AND COALESCE(b.start_time, b.created_at) >= $2
+				AND COALESCE(b.start_time, b.created_at) < $4
 			GROUP BY 1
 		)
 		SELECT
@@ -2162,7 +2187,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		FROM calendar c
 		LEFT JOIN booking_daily bd ON bd.local_day = c.local_day
 		ORDER BY c.local_day ASC
-	`, tenantID, startAt, days); err != nil {
+	`, tenantID, startAt, days, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2191,9 +2216,10 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		WHERE b.tenant_id = $1
 			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		ORDER BY COALESCE(b.start_time, b.created_at) DESC, b.created_at DESC
 		LIMIT 8
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2222,10 +2248,11 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		WHERE b.tenant_id = $1
 			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 			AND COALESCE(ot.total_fnb, 0) > 0
 		ORDER BY ot.total_fnb DESC, COALESCE(b.start_time, b.created_at) DESC
 		LIMIT 6
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2242,10 +2269,11 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		WHERE b.tenant_id = $1
 			AND b.status <> 'cancelled'
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY b.resource_id, r.name
 		ORDER BY revenue DESC, bookings_count DESC
 		LIMIT 8
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2270,7 +2298,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 // retensi (baru vs kembali). Mode-agnostik: pakai bookings sebagai sumber
 // (booking + addon F&B tercatat di grand_total). Semua dalam timezone tenant.
 func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsAdvanced, error) {
-	startAt := bookingAnalyticsWindowStart(time.Now().UTC(), days)
+	startAt, endAt := bookingAnalyticsWindow(r.tenantNow(ctx, tenantID), days)
 
 	hours := make([]BookingAnalyticsBucket, 0, 24)
 	if err := r.db.SelectContext(ctx, &hours, `
@@ -2286,9 +2314,10 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		FROM bookings b
 		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY 1, 2
 		ORDER BY 1
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2310,8 +2339,9 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		FROM bookings b
 		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY 1
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 	// Susun 7 hari (Sen..Min) dgn label Indonesia, isi 0 bila kosong.
@@ -2338,6 +2368,7 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 			SELECT DISTINCT customer_id FROM bookings
 			WHERE tenant_id = $1 AND deleted_at IS NULL AND customer_id IS NOT NULL
 				AND COALESCE(start_time, created_at) >= $2
+				AND COALESCE(start_time, created_at) < $3
 		)
 		SELECT
 			(SELECT COUNT(*) FROM win) AS total_customers,
@@ -2347,7 +2378,7 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 					AND p.customer_id = w.customer_id
 					AND COALESCE(p.start_time, p.created_at) < $2
 			)) AS returning_customers
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 	ret.NewCustomers = ret.TotalCustomers - ret.ReturningCustomers
