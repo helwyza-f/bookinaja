@@ -8,6 +8,12 @@ class ResourcePackage {
   final int unitDuration; // menit per unit (untuk paket berbasis jam/sesi)
   final String priceUnit; // hour | session | day | week | month | year | ...
 
+  /// Penguncian paket (metadata.time_lock/day_lock): rentang jam [lockFromMin,
+  /// lockToMin) & hari ISO (1=Senin..7=Minggu). null = tak dikunci.
+  final int? lockFromMin;
+  final int? lockToMin;
+  final List<int>? lockDays;
+
   const ResourcePackage({
     required this.resourceId,
     required this.resourceName,
@@ -16,7 +22,14 @@ class ResourcePackage {
     required this.price,
     required this.unitDuration,
     required this.priceUnit,
+    this.lockFromMin,
+    this.lockToMin,
+    this.lockDays,
   });
+
+  bool get hasTimeLock => lockFromMin != null && lockToMin != null;
+  String get timeLockLabel => hasTimeLock ? '${_hm(lockFromMin!)}–${_hm(lockToMin!)}' : '';
+  static String _hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
   /// Paket antar-hari (durasi berbasis kalender, bukan slot jam).
   bool get isInterday => const ['day', 'week', 'month', 'year'].contains(priceUnit.toLowerCase());

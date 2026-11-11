@@ -316,6 +316,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 		PriceUnit        string    `db:"price_unit"`
 		UnitDuration     int       `db:"unit_duration"`
 		IsDefault        bool      `db:"is_default"`
+		Metadata         []byte    `db:"metadata"`
 	}
 
 	var rows []row
@@ -332,7 +333,8 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 			ri.price,
 			ri.price_unit,
 			ri.unit_duration,
-			ri.is_default
+			ri.is_default,
+			COALESCE(ri.metadata, '{}'::jsonb) AS metadata
 		FROM resources r
 		JOIN resource_items ri ON ri.resource_id = r.id
 		WHERE r.tenant_id = $1
@@ -368,6 +370,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 			PriceUnit:    row.PriceUnit,
 			UnitDuration: row.UnitDuration,
 			IsDefault:    row.IsDefault,
+			Metadata:     json.RawMessage(row.Metadata),
 		})
 	}
 

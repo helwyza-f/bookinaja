@@ -78,6 +78,9 @@ type ResourcePricingItem struct {
 	PriceUnit    string    `db:"price_unit" json:"price_unit"`
 	UnitDuration int       `db:"unit_duration" json:"unit_duration"`
 	IsDefault    bool      `db:"is_default" json:"is_default"`
+	// Metadata paket (time_lock/day_lock) — form booking admin perlu ini agar
+	// slot di luar jam/hari paket tak ditawarkan (paritas form customer).
+	Metadata json.RawMessage `db:"metadata" json:"metadata,omitempty"`
 }
 
 type ResourcePricingCatalogItem struct {

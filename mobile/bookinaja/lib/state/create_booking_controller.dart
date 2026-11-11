@@ -186,6 +186,35 @@ class CreateBookingController extends ChangeNotifier {
     super.dispose();
   }
 
+  // Jendela efektif slot = jam operasional ∩ jam paket (bila dikunci).
+  int get _winOpen {
+    final f = pkg?.lockFromMin;
+    return (pkg?.hasTimeLock ?? false) && f! > _openMin ? f : _openMin;
+  }
+
+  int get _winClose {
+    final t = pkg?.lockToMin;
+    return (pkg?.hasTimeLock ?? false) && t! < _closeMin ? t : _closeMin;
+  }
+
+  /// Paket berlaku di tanggal terpilih (day_lock)?
+  bool get packageDayAllowed {
+    final days = pkg?.lockDays;
+    if (days == null) return true;
+    return days.contains(date.weekday);
+  }
+
+  /// Keterangan penguncian paket untuk UI ('' bila tak dikunci).
+  String get packageLockNote {
+    final p = pkg;
+    if (p == null || p.isInterday) return '';
+    const names = {1: 'Senin', 2: 'Selasa', 3: 'Rabu', 4: 'Kamis', 5: 'Jumat', 6: 'Sabtu', 7: 'Minggu'};
+    final dayText = p.lockDays?.map((d) => names[d]).join(', ');
+    if (!packageDayAllowed) return 'Paket ini tidak berlaku di hari ini — hanya $dayText.';
+    if (!p.hasTimeLock && dayText == null) return '';
+    return 'Paket ini berlaku${p.hasTimeLock ? ' jam ${p.timeLockLabel}' : ''}${dayText != null ? ' · hari $dayText' : ''}.';
+  }
+
   /// Maksimum durasi yang muat dari slot terpilih sampai busy berikutnya / jam
   /// tutup (mengikuti maxAvailableSessions di web). Interday dibatasi 12.
   int get maxDuration {
@@ -194,7 +223,7 @@ class CreateBookingController extends ChangeNotifier {
     if (slot == null) return 30;
     final startMin = _selStartMin(); // menit-mentah (bisa ≥24j utk overnight)
     final step = unitMinutes;
-    int availableMin = _closeMin - startMin;
+    int availableMin = _winClose - startMin;
     final nextBusy = _busy
         .where((b) => b.startMin > startMin)
         .fold<int?>(
@@ -216,7 +245,7 @@ class CreateBookingController extends ChangeNotifier {
   String get maxDurationCapReason {
     if (pkg == null || isInterday || slot == null) return 'none';
     final startMin = _selStartMin();
-    final closeRoom = _closeMin - startMin;
+    final closeRoom = _winClose - startMin;
     final nextBusy = _busy
         .where((b) => b.startMin > startMin)
         .fold<int?>(
@@ -279,7 +308,7 @@ class CreateBookingController extends ChangeNotifier {
   /// berubah warna saat durasi diubah; durasi dibatasi terpisah (maxDuration).
   /// `past` = slot sudah lewat (dibedakan visual dari `busy`).
   List<({String label, int startMin, bool available, bool past})> get slots {
-    if (pkg == null || isInterday) return const [];
+    if (pkg == null || isInterday || !packageDayAllowed) return const [];
     final window = unitMinutes; // durasi 1 unit = window overlap
     // Granularitas jam-mulai per resource, tapi tak pernah lebih kasar dari
     // durasi sesi (effectiveStartStep) — sesi pendek tetap rapat.
@@ -288,7 +317,7 @@ class CreateBookingController extends ChangeNotifier {
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
     // _closeMin bisa > 24j (overnight) → s ikut > 24j; label di-wrap oleh _fmt,
     // startMin tetap mentah agar picker bisa kelompokkan ke "Dini hari".
-    for (int s = _openMin; s + window <= _closeMin; s += startStep) {
+    for (int s = _winOpen; s + window <= _winClose; s += startStep) {
       final end = s + window;
       final overlaps = _busy.any((b) => s < b.endMin && end > b.startMin);
       final past = isToday && s < nowMin;
@@ -602,9 +631,14 @@ class CreateBookingController extends ChangeNotifier {
 
   /// Walk-in: mulai pada jam saat ini (hari berjalan). Jam bebas, tak terikat
   /// interval slot — endpoint /bookings/manual menerima start di masa lalu.
-  void setStartNow() {
+  /// false bila jam sekarang di luar jam/hari paket (UI menampilkan pesan).
+  bool setStartNow() {
     final now = DateTime.now();
-    _setCustomStartMinutes(now.hour * 60 + now.minute);
+    final min = now.hour * 60 + now.minute;
+    if (!packageDayAllowed) return false;
+    if ((pkg?.hasTimeLock ?? false) && (min < _winOpen || min + unitMinutes > _winClose)) return false;
+    _setCustomStartMinutes(min);
+    return true;
   }
 
   /// Walk-in: set jam mulai manual (HH:mm). Dibatasi dalam jam operasional
@@ -616,6 +650,8 @@ class CreateBookingController extends ChangeNotifier {
     // geser ke domain menit-mentah (≥ 24j) agar lolos rentang [open, close].
     if (_closeMin > 24 * 60 && min < _openMin) min += 24 * 60;
     if (min < _openMin || min + unitMinutes > _closeMin) return false;
+    if (!packageDayAllowed) return false;
+    if ((pkg?.hasTimeLock ?? false) && (min < _winOpen || min + unitMinutes > _winClose)) return false;
     _setCustomStartMinutes(min);
     return true;
   }

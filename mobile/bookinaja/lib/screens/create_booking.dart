@@ -1898,16 +1898,36 @@ class _FlowState extends State<_Flow> {
       );
     }
 
+    final note = c.packageLockNote;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Paket dikunci jam/hari (time_lock/day_lock) — paritas form customer.
+          if (note.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: BK.pendSoft,
+                borderRadius: BorderRadius.circular(BK.r10),
+              ),
+              child: Text(note, style: BKText.bodySm.copyWith(color: BK.gold, fontWeight: FontWeight.w700)),
+            ),
+          Row(
         children: [
           if (c.isToday) ...[
             btn(
               icon: Icons.play_arrow_rounded,
               text: 'Mulai sekarang',
               primary: true,
-              onTap: c.setStartNow,
+              onTap: () {
+                if (!c.setStartNow()) {
+                  BkToast.error(context, 'Di luar jam paket',
+                      subtitle: note.isNotEmpty ? note : 'Jam sekarang tak bisa dipakai paket ini.');
+                }
+              },
             ),
             const SizedBox(width: 8),
           ],
@@ -1917,6 +1937,8 @@ class _FlowState extends State<_Flow> {
             primary: false,
             onTap: () => _pickCustomStart(c),
           ),
+        ],
+      ),
         ],
       ),
     );
@@ -1938,8 +1960,10 @@ class _FlowState extends State<_Flow> {
     if (!ok && mounted) {
       BkToast.error(
         context,
-        'Di luar jam operasional',
-        subtitle: 'Pilih jam dalam rentang jam buka tenant.',
+        c.packageLockNote.isNotEmpty ? 'Di luar jam paket' : 'Di luar jam operasional',
+        subtitle: c.packageLockNote.isNotEmpty
+            ? c.packageLockNote
+            : 'Pilih jam dalam rentang jam buka tenant.',
       );
     }
   }
