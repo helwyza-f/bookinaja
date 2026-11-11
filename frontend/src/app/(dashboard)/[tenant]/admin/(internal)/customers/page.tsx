@@ -23,6 +23,7 @@ import {
   Store,
   UserCheck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -121,12 +122,38 @@ function waLink(phone: string) {
   return `https://wa.me/${d}`;
 }
 
-function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return desktop;
+}
+
+function SummaryTile({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#0f0f17]">
+      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-600)] dark:bg-[color:rgba(59,130,246,0.12)] dark:text-[var(--bookinaja-200)]">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+        <p className="text-lg font-bold leading-tight text-slate-950 tabular-nums dark:text-white">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
   return (
     <div
       className={cn(
         "flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--bookinaja-500)] to-[var(--bookinaja-700)] font-bold text-white",
-        size === "lg" ? "h-14 w-14 text-xl" : "h-11 w-11 text-base",
+        size === "lg" ? "h-14 w-14 text-xl" : size === "sm" ? "h-9 w-9 text-sm" : "h-11 w-11 text-base",
       )}
     >
       {(name || "?").trim().charAt(0).toUpperCase() || "?"}
@@ -179,7 +206,7 @@ function OwnershipChip({ scope }: { scope?: string }) {
   if (!scope) return null;
   const owned = scope === "tenant";
   return (
-    <div className="flex flex-col items-center gap-1 text-xs">
+    <div className="flex flex-col items-start gap-1.5 text-xs">
       <span
         className={cn(
           "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold",
@@ -191,7 +218,7 @@ function OwnershipChip({ scope }: { scope?: string }) {
         {owned ? <UserCheck className="h-3 w-3" /> : <Store className="h-3 w-3" />}
         {owned ? "Akun milik pelanggan" : "Dikelola bisnismu"}
       </span>
-      <span className="text-center text-slate-500 dark:text-slate-400">
+      <span className="text-slate-500 dark:text-slate-400">
         {owned ? "Kamu hanya bisa ubah nama panggilan & catatan." : "Belum punya akun Bookinaja — data bisa kamu ubah penuh."}{" "}
         <OwnershipInfo />
       </span>
@@ -316,10 +343,191 @@ export default function CustomersPage() {
   const d = detail;
   const avg = d && d.total_visits > 0 ? d.total_spent / d.total_visits : null;
   const hasPhone = !!d?.phone?.trim() && d.phone.trim() !== "-";
+  const isDesktop = useIsDesktop();
+
+  // Desktop: panel profil selalu tampil → pilih pelanggan pertama otomatis.
+  useEffect(() => {
+    if (isDesktop && !selectedId && filtered.length > 0) void fetchDetail(filtered[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDesktop, filtered]);
+
+  const summary = useMemo(() => {
+    const monthAgo = Date.now() - 30 * 86_400_000;
+    return {
+      active: customers.filter((c) => c.last_visit && new Date(c.last_visit).getTime() >= monthAgo).length,
+      spent: customers.reduce((a, c) => a + (c.total_spent || 0), 0),
+    };
+  }, [customers]);
+
+  const openEdit = () => {
+    if (!d) return;
+    setFormCustomer(d as EditableCustomer);
+    setFormOpen(true);
+  };
+
+  const detailBody =
+    loadingDetail || !d ? (
+      <div className="flex h-72 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--bookinaja-600)]" />
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {/* Header */}
+        <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+          <div className="flex items-start gap-3">
+            <Avatar name={d.name} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-lg font-bold leading-tight text-slate-950 dark:text-white">
+                {d.name || "Pelanggan"}
+              </p>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{d.phone}</p>
+              {d.global_name ? (
+                <p className="mt-0.5 truncate text-xs text-slate-500">Nama di akun: {d.global_name}</p>
+              ) : null}
+            </div>
+            <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-lg px-2.5" onClick={openEdit}>
+              <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+            </Button>
+          </div>
+          <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/5">
+            <OwnershipChip scope={d.name_scope} />
+          </div>
+        </div>
+
+        {/* KPI 2×2 */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Stat label="Kunjungan" value={String(d.total_visits || 0)} />
+          <Stat label="Total belanja" value={shortRp(d.total_spent || 0)} />
+          <Stat label="Rata-rata" value={avg == null ? "—" : shortRp(avg)} />
+          <Stat
+            label="Reward siap"
+            value={String(stamp?.rewardAvailable ?? 0)}
+            highlight={(stamp?.rewardAvailable ?? 0) > 0}
+          />
+        </div>
+
+        {hasPhone ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button asChild className="h-10 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">
+              <a href={waLink(d.phone)} target="_blank" rel="noreferrer">
+                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
+              </a>
+            </Button>
+            <Button asChild variant="outline" className="h-10 rounded-xl">
+              <a href={`tel:${d.phone.replace(/[^\d+]/g, "")}`}>
+                <Phone className="mr-2 h-4 w-4" /> Telepon
+              </a>
+            </Button>
+          </div>
+        ) : null}
+
+        {member !== null ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Member harga khusus</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Dapat harga dari aturan harga ber-audience &quot;member&quot;.
+              </p>
+            </div>
+            <Switch
+              checked={member}
+              disabled={memberBusy}
+              onCheckedChange={(v) => {
+                if (v !== member && selectedId) void toggleMember(selectedId, v);
+              }}
+            />
+          </div>
+        ) : null}
+
+        {stamp?.isMember ? (
+          <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <Stamp className="h-4 w-4 text-[var(--bookinaja-600)]" />
+              <p className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">Kartu Stempel</p>
+              {stamp.rewardAvailable > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bookinaja-50)] px-2 py-0.5 text-xs font-bold text-[var(--bookinaja-700)]">
+                  <Gift className="h-3 w-3" /> {stamp.rewardAvailable} reward
+                </span>
+              ) : null}
+            </div>
+            {stamp.threshold > 0 ? (
+              <>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {Array.from({ length: stamp.threshold }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        "h-6 w-6 rounded-full border",
+                        i < stamp.progress
+                          ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]"
+                          : "border-slate-300 dark:border-white/20",
+                      )}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {stamp.progress} / {stamp.threshold} stempel siklus berjalan
+                </p>
+              </>
+            ) : null}
+            {!stamp.programActive ? <p className="mt-1 text-xs text-amber-600">Program sedang nonaktif</p> : null}
+          </div>
+        ) : null}
+
+        {/* Info */}
+        <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-3.5 dark:divide-white/5 dark:border-white/10">
+          {d.created_at ? <InfoRow icon={CalendarCheck} label="Pelanggan sejak" value={relative(d.created_at)} /> : null}
+          <InfoRow icon={History} label="Kunjungan terakhir" value={relative(d.last_visit)} />
+          {d.registration_source ? (
+            <InfoRow icon={Info} label="Sumber" value={sourceLabel(d.registration_source)} />
+          ) : null}
+          {d.city || d.province ? (
+            <InfoRow icon={MapPin} label="Domisili" value={[d.city, d.province].filter(Boolean).join(", ")} />
+          ) : null}
+          {d.email ? <InfoRow icon={Mail} label="Email" value={d.email} /> : null}
+        </div>
+
+        {/* Catatan */}
+        <button
+          type="button"
+          onClick={openEdit}
+          className="w-full rounded-2xl border border-slate-200 p-3.5 text-left hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+        >
+          <p className="text-xs font-semibold text-slate-400">Catatan</p>
+          <p className={cn("mt-1 text-sm", d.notes ? "text-slate-800 dark:text-slate-100" : "text-slate-400")}>
+            {d.notes || "Tambah catatan (preferensi, alergi, dll.)"}
+          </p>
+        </button>
+
+        {/* Riwayat */}
+        <div>
+          <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Transaksi terakhir</p>
+          {history.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-white/10">
+              Belum ada transaksi.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
+              {history.map((h) => (
+                <div key={h.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-slate-900 dark:text-white">{h.resource || "-"}</p>
+                    <p className="text-xs text-slate-500">{relative(h.date)}</p>
+                  </div>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {rupiah(h.grand_total ?? h.total_spent)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-3 px-3 pb-20 pt-3 md:px-4 md:pt-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-7xl space-y-4 px-3 pb-20 pt-3 md:px-6 md:pt-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Pelanggan</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -333,7 +541,7 @@ export default function CustomersPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama / nomor…"
-              className="h-10 rounded-lg pl-10 text-sm"
+              className="h-10 rounded-lg bg-white pl-10 text-sm dark:bg-white/[0.03]"
             />
           </div>
           <Button
@@ -348,46 +556,96 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-[72px] rounded-2xl" />
-          ))}
+      {!loading && customers.length > 0 ? (
+        <div className="hidden grid-cols-3 gap-3 sm:grid">
+          <SummaryTile icon={Users} label="Total pelanggan" value={String(customers.length)} />
+          <SummaryTile icon={History} label="Aktif 30 hari" value={String(summary.active)} />
+          <SummaryTile icon={Wallet} label="Total belanja" value={shortRp(summary.spent)} />
         </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 py-16 text-center dark:border-white/10">
-          {query.trim() ? <Search className="h-8 w-8 text-slate-300" /> : <Users className="h-8 w-8 text-slate-300" />}
-          <p className="mt-3 font-semibold text-slate-900 dark:text-white">
-            {query.trim() ? "Tidak ada hasil" : "Belum ada pelanggan"}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {query.trim() ? "Coba kata kunci lain." : "Pelanggan muncul setelah ada transaksi, atau tambahkan manual."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {filtered.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => void fetchDetail(c.id)}
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-[var(--bookinaja-300)] hover:shadow-sm dark:border-white/10 dark:bg-[#0f0f17]"
-            >
-              <Avatar name={c.name} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-slate-950 dark:text-white">{c.name}</p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {c.total_visits} kunjungan · {c.phone}
-                </p>
+      ) : null}
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-4">
+        <div className="min-w-0">
+          {loading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-[64px] rounded-2xl" />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center dark:border-white/10 dark:bg-transparent">
+              {query.trim() ? <Search className="h-8 w-8 text-slate-300" /> : <Users className="h-8 w-8 text-slate-300" />}
+              <p className="mt-3 font-semibold text-slate-900 dark:text-white">
+                {query.trim() ? "Tidak ada hasil" : "Belum ada pelanggan"}
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {query.trim() ? "Coba kata kunci lain." : "Pelanggan muncul setelah ada transaksi, atau tambahkan manual."}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 sm:space-y-0 sm:overflow-hidden sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-white sm:dark:border-white/10 sm:dark:bg-[#0f0f17]">
+              <div className="hidden grid-cols-[minmax(0,1fr)_96px_120px_110px] gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400 sm:grid dark:border-white/5 dark:bg-white/[0.02]">
+                <span>Pelanggan</span>
+                <span className="text-right">Kunjungan</span>
+                <span className="text-right">Total belanja</span>
+                <span className="text-right">Terakhir</span>
               </div>
-              <span className="shrink-0 text-xs text-slate-400">{c.last_visit ? relative(c.last_visit) : ""}</span>
-            </button>
-          ))}
+              {filtered.map((c) => {
+                const active = selectedId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => void fetchDetail(c.id)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition dark:border-white/10 dark:bg-[#0f0f17]",
+                      "sm:grid sm:grid-cols-[minmax(0,1fr)_96px_120px_110px] sm:rounded-none sm:border-0 sm:border-b sm:border-slate-100 sm:bg-transparent sm:px-4 sm:py-2.5 sm:last:border-b-0 sm:dark:border-white/5",
+                      "hover:bg-slate-50 dark:hover:bg-white/[0.03]",
+                      active && isDesktop && "bg-[var(--bookinaja-50)] hover:bg-[var(--bookinaja-50)] dark:bg-[color:rgba(59,130,246,0.12)]",
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar name={c.name} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-950 dark:text-white">{c.name}</p>
+                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                          <span className="sm:hidden">{c.total_visits} kunjungan · </span>
+                          {c.phone}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="hidden text-right text-sm tabular-nums text-slate-700 sm:block dark:text-slate-200">
+                      {c.total_visits}
+                    </span>
+                    <span className="hidden text-right text-sm font-medium tabular-nums text-slate-900 sm:block dark:text-white">
+                      {c.total_spent ? shortRp(c.total_spent) : "—"}
+                    </span>
+                    <span className="shrink-0 text-right text-xs text-slate-400">
+                      {c.last_visit ? relative(c.last_visit) : <span className="hidden sm:inline">—</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+
+        {isDesktop ? (
+          <aside className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
+            {selectedId ? (
+              detailBody
+            ) : (
+              <div className="flex h-72 flex-col items-center justify-center text-center text-sm text-slate-500">
+                <Users className="mb-2 h-8 w-8 text-slate-300" />
+                Pilih pelanggan untuk melihat profilnya.
+              </div>
+            )}
+          </aside>
+        ) : null}
+      </div>
 
       <Dialog
-        open={!!selectedId}
+        open={!isDesktop && !!selectedId}
         onOpenChange={(o) => {
           if (!o) {
             setSelectedId(null);
@@ -402,170 +660,7 @@ export default function CustomersPage() {
               <DialogDescription>Profil pelanggan dan riwayat transaksi di bisnis ini.</DialogDescription>
             </DialogHeader>
           </VisuallyHidden.Root>
-
-          {loadingDetail || !d ? (
-            <div className="flex h-72 items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--bookinaja-600)]" />
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {/* Header */}
-              <div className="relative flex flex-col items-center rounded-2xl border border-slate-200 p-4 text-center dark:border-white/10">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="absolute right-2 top-2 h-8 px-2"
-                  onClick={() => {
-                    setFormCustomer(d as EditableCustomer);
-                    setFormOpen(true);
-                  }}
-                >
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                </Button>
-                <Avatar name={d.name} size="lg" />
-                <p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">{d.name || "Pelanggan"}</p>
-                {d.global_name ? (
-                  <p className="text-xs text-slate-500">Nama di akun Bookinaja: {d.global_name}</p>
-                ) : null}
-                <p className="text-sm text-slate-500 dark:text-slate-400">{d.phone}</p>
-                <div className="mt-2">
-                  <OwnershipChip scope={d.name_scope} />
-                </div>
-              </div>
-
-              {/* KPI 2×2 */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <Stat label="Kunjungan" value={String(d.total_visits || 0)} />
-                <Stat label="Total belanja" value={shortRp(d.total_spent || 0)} />
-                <Stat label="Rata-rata" value={avg == null ? "—" : shortRp(avg)} />
-                <Stat
-                  label="Reward siap"
-                  value={String(stamp?.rewardAvailable ?? 0)}
-                  highlight={(stamp?.rewardAvailable ?? 0) > 0}
-                />
-              </div>
-
-              {hasPhone ? (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Button asChild className="h-11 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">
-                    <a href={waLink(d.phone)} target="_blank" rel="noreferrer">
-                      <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
-                    </a>
-                  </Button>
-                  <Button asChild variant="outline" className="h-11 rounded-xl">
-                    <a href={`tel:${d.phone.replace(/[^\d+]/g, "")}`}>
-                      <Phone className="mr-2 h-4 w-4" /> Telepon
-                    </a>
-                  </Button>
-                </div>
-              ) : null}
-
-              {member !== null ? (
-                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Member harga khusus</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Dapat harga dari aturan harga ber-audience &quot;member&quot;.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={member}
-                    disabled={memberBusy}
-                    onCheckedChange={(v) => {
-                      if (v !== member && selectedId) void toggleMember(selectedId, v);
-                    }}
-                  />
-                </div>
-              ) : null}
-
-              {stamp?.isMember ? (
-                <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
-                  <div className="flex items-center gap-2">
-                    <Stamp className="h-4 w-4 text-[var(--bookinaja-600)]" />
-                    <p className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">Kartu Stempel</p>
-                    {stamp.rewardAvailable > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bookinaja-50)] px-2 py-0.5 text-xs font-bold text-[var(--bookinaja-700)]">
-                        <Gift className="h-3 w-3" /> {stamp.rewardAvailable} reward
-                      </span>
-                    ) : null}
-                  </div>
-                  {stamp.threshold > 0 ? (
-                    <>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {Array.from({ length: stamp.threshold }).map((_, i) => (
-                          <span
-                            key={i}
-                            className={cn(
-                              "h-6 w-6 rounded-full border",
-                              i < stamp.progress
-                                ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]"
-                                : "border-slate-300 dark:border-white/20",
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <p className="mt-2 text-xs text-slate-500">
-                        {stamp.progress} / {stamp.threshold} stempel siklus berjalan
-                      </p>
-                    </>
-                  ) : null}
-                  {!stamp.programActive ? <p className="mt-1 text-xs text-amber-600">Program sedang nonaktif</p> : null}
-                </div>
-              ) : null}
-
-              {/* Info */}
-              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-3.5 dark:divide-white/5 dark:border-white/10">
-                {d.created_at ? <InfoRow icon={CalendarCheck} label="Pelanggan sejak" value={relative(d.created_at)} /> : null}
-                <InfoRow icon={History} label="Kunjungan terakhir" value={relative(d.last_visit)} />
-                {d.registration_source ? (
-                  <InfoRow icon={Info} label="Sumber" value={sourceLabel(d.registration_source)} />
-                ) : null}
-                {d.city || d.province ? (
-                  <InfoRow icon={MapPin} label="Domisili" value={[d.city, d.province].filter(Boolean).join(", ")} />
-                ) : null}
-                {d.email ? <InfoRow icon={Mail} label="Email" value={d.email} /> : null}
-              </div>
-
-              {/* Catatan */}
-              <button
-                type="button"
-                onClick={() => {
-                  setFormCustomer(d as EditableCustomer);
-                  setFormOpen(true);
-                }}
-                className="w-full rounded-2xl border border-slate-200 p-3.5 text-left hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
-              >
-                <p className="text-xs font-semibold text-slate-400">Catatan</p>
-                <p className={cn("mt-1 text-sm", d.notes ? "text-slate-800 dark:text-slate-100" : "text-slate-400")}>
-                  {d.notes || "Tambah catatan (preferensi, alergi, dll.)"}
-                </p>
-              </button>
-
-              {/* Riwayat */}
-              <div>
-                <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Transaksi terakhir</p>
-                {history.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-white/10">
-                    Belum ada transaksi.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
-                    {history.map((h) => (
-                      <div key={h.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-slate-900 dark:text-white">{h.resource || "-"}</p>
-                          <p className="text-xs text-slate-500">{relative(h.date)}</p>
-                        </div>
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {rupiah(h.grand_total ?? h.total_spent)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          {detailBody}
         </DialogContent>
       </Dialog>
 
