@@ -1013,7 +1013,10 @@ export default function CustomerBookingDetail() {
             <MiniStat
               icon={CreditCard}
               label="Sisa"
-              value={`Rp ${balanceDue.toLocaleString("id-ID")}`}
+              // Sisa = yang benar-benar belum dibayar (total − dibayar), paritas
+              // admin. balance_due backend = porsi pelunasan setelah DP, jadi
+              // sebelum DP masuk ia tampak "Rp 250rb" padahal belum bayar apa pun.
+              value={`Rp ${Math.max(Number(booking.grand_total || 0) - paidAmount, 0).toLocaleString("id-ID")}`}
             />
           </div>
 
