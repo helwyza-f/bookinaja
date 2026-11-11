@@ -74,9 +74,9 @@ export default function SubscriptionPaymentsPage() {
         <CardHeader>
           <CardTitle>Pembayaran Langganan</CardTitle>
           <CardDescription>
-            Langganan tenant→Bookinaja ditagih lewat payment gateway (Midtrans)
-            akun platform. Aktifkan jalur gateway dan pastikan tidak dalam mode
-            sandbox saat sudah produksi.
+            Langganan tenant→Bookinaja ditagih lewat QRIS Xendit akun platform.
+            Mode tes/live ditentukan oleh key Xendit di server; saklar &quot;Mode
+            sandbox&quot; di bawah hanya menampilkan label &quot;demo&quot; ke tenant.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
@@ -92,8 +92,8 @@ export default function SubscriptionPaymentsPage() {
                 onChange={(v) => save({ ...cfg, gateway_enabled: v })}
               />
               <Toggle
-                label="Mode sandbox"
-                desc="Nyalakan hanya untuk uji coba. Saat produksi, matikan agar tagihan benar-benar diproses."
+                label="Mode sandbox (label demo)"
+                desc="Tampilkan peringatan &quot;masih demo&quot; di halaman bayar tenant. Matikan di produksi."
                 value={cfg.gateway_is_sandbox}
                 disabled={saving}
                 onChange={(v) => save({ ...cfg, gateway_is_sandbox: v })}
