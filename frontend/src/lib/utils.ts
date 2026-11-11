@@ -29,6 +29,31 @@ export function mapEmbedFromCoords(lat?: number | null, lng?: number | null): st
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`
 }
 
+/** Embed peta dari profil Google Bisnis tersambung (place_id) → tampil nama & rating. */
+export function mapEmbedFromPlace(placeId?: string | null, name?: string | null, address?: string | null): string {
+  const id = (placeId ?? "").trim()
+  if (!id) return ""
+  const key = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "").trim()
+  if (key) {
+    return `https://www.google.com/maps/embed/v1/place?key=${key}&q=place_id:${encodeURIComponent(id)}&zoom=16`
+  }
+  const q = [name, address].map((v) => (v ?? "").trim()).filter(Boolean).join(", ")
+  return q ? `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed` : ""
+}
+
+/** Tautan buka profil Google Bisnis (place_id), bukan sekadar titik pin. */
+export function mapExternalFromPlace(placeId?: string | null, name?: string | null): string {
+  const id = (placeId ?? "").trim()
+  if (!id) return ""
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((name ?? "").trim() || "lokasi")}&query_place_id=${encodeURIComponent(id)}`
+}
+
+/** Tautan langsung ke form ulasan Google untuk place_id. */
+export function googleReviewUrl(placeId?: string | null): string {
+  const id = (placeId ?? "").trim()
+  return id ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(id)}` : ""
+}
+
 /** Tautan buka Google Maps langsung ke titik koordinat. */
 export function mapExternalFromCoords(lat?: number | null, lng?: number | null): string {
   if (lat == null || lng == null || Number.isNaN(lat) || Number.isNaN(lng)) return ""

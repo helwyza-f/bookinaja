@@ -156,6 +156,7 @@ type BookingDetail struct {
 	Booking
 	TenantName            string                         `db:"tenant_name" json:"tenant_name"`
 	TenantSlug            string                         `db:"tenant_slug" json:"tenant_slug"`
+	TenantGooglePlaceID   string                         `db:"tenant_google_place_id" json:"tenant_google_place_id,omitempty"`
 	Timezone              string                         `db:"timezone" json:"timezone"`
 	BookingFormConfig     JSONB                          `db:"booking_form_config" json:"-"`
 	ControllerFeatures    ControllerFeatureFlags         `json:"controller_features"`

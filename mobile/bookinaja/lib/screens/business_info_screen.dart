@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/google_place_card.dart';
 import '../widgets/region_picker.dart';
 import 'location_picker_screen.dart';
 
@@ -60,6 +61,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   String _district = '';
   double? _lat;
   double? _lng;
+  // Pin tersimpan di server (dasar tebakan profil Google), beda dari pin draft.
+  double? _savedLat, _savedLng;
 
   bool _loading = true;
   bool _saving = false;
@@ -100,6 +103,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         _note.text = s('location_note');
         _lat = (p['latitude'] as num?)?.toDouble();
         _lng = (p['longitude'] as num?)?.toDouble();
+        _savedLat = _lat;
+        _savedLng = _lng;
         _loading = false;
       });
     } catch (e) {
@@ -248,6 +253,18 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                           style: BKText.captionN),
                       const SizedBox(height: 12),
                       _mapCard(),
+                      const SizedBox(height: 12),
+                      GooglePlaceCard(
+                        key: ValueKey('gp-${_savedLat ?? ''}-${_savedLng ?? ''}'),
+                        hasPin: _savedLat != null && _savedLng != null,
+                        onLocationChanged: (lat, lng, address) => setState(() {
+                          _lat = lat;
+                          _lng = lng;
+                          _savedLat = lat;
+                          _savedLng = lng;
+                          if (_address.text.trim().isEmpty) _address.text = address;
+                        }),
+                      ),
                       const SizedBox(height: 16),
                       _label('ALAMAT'),
                       const SizedBox(height: 8),

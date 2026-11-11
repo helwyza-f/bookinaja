@@ -21,6 +21,7 @@ import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/google_review_request.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../ui/mascot.dart';
@@ -396,6 +397,13 @@ class _DetailView extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
+              if (d.statusRaw == 'completed')
+                GoogleReviewRequest(
+                  placeId: d.tenantGooglePlaceId,
+                  customerName: d.customerName,
+                  customerPhone: d.customerPhone,
+                  tenantName: d.tenantName,
+                ),
             ]),
           ),
         // Konteks: booking sedang menunggu DP dari customer.

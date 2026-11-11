@@ -392,6 +392,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.PUT("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateProfile)
 					// Syarat Layanan & Kebijakan Privasi tenant (endpoint khusus; profil GET sudah memuat nilainya).
 					delegAdmin.PUT("/legal", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateLegal)
+					// Sambungan profil Google Bisnis (opsional): cari, urai link, simpan/putus.
+					delegAdmin.GET("/google-place", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetGooglePlace)
+					delegAdmin.GET("/google-place/search", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SearchGooglePlace)
+					delegAdmin.POST("/google-place/resolve", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.ResolveGooglePlaceLink)
+					delegAdmin.PUT("/google-place", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateGooglePlace)
 					// Jam operasional per-hari + pengecualian tanggal (hari libur).
 					delegAdmin.GET("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetOperatingHours)
 					delegAdmin.PUT("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateOperatingHours)

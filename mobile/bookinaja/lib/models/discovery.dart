@@ -179,6 +179,8 @@ class TenantProfile {
   final String bannerUrl;
   final String address;
   final String mapIframeUrl;
+  final String googlePlaceId;
+  final String googlePlaceName;
   final double? latitude;
   final double? longitude;
   final String whatsappNumber;
@@ -211,6 +213,8 @@ class TenantProfile {
     this.bannerUrl = '',
     this.address = '',
     this.mapIframeUrl = '',
+    this.googlePlaceId = '',
+    this.googlePlaceName = '',
     this.latitude,
     this.longitude,
     this.whatsappNumber = '',
@@ -257,6 +261,8 @@ class TenantProfile {
       bannerUrl: '${p['banner_url'] ?? ''}',
       address: '${p['address'] ?? ''}',
       mapIframeUrl: '${p['map_iframe_url'] ?? ''}',
+      googlePlaceId: '${p['google_place_id'] ?? ''}',
+      googlePlaceName: '${p['google_place_name'] ?? ''}',
       latitude: (p['latitude'] as num?)?.toDouble(),
       longitude: (p['longitude'] as num?)?.toDouble(),
       whatsappNumber: '${p['whatsapp_number'] ?? ''}',

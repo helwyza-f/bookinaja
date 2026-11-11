@@ -32,6 +32,7 @@ import { BusinessInfoSection } from "./sections/business-info-section";
 import { ThemeSection } from "./sections/theme-section";
 import { LegalSection } from "./sections/legal-section";
 import { ContactLocationSection } from "./sections/contact-location-section";
+import { GooglePlaceCard } from "./sections/google-place-card";
 import { LandingContentSection } from "./sections/landing-content-section";
 import { MediaSection } from "./sections/media-section";
 import { OperationsSection } from "./sections/operations-section";
@@ -214,7 +215,13 @@ export default function BusinessSettingsPage() {
       const common = { profile } as const;
       switch (id) {
         case "business-info":
-          return <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />;
+          // Lokasi ada di Informasi Usaha → kartu profil Google Bisnis di bawahnya.
+          return (
+            <div className="space-y-4">
+              <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />
+              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} onLocationChanged={() => void fetchData("refresh")} />
+            </div>
+          );
         case "landing-header":
           return <LandingContentSection {...common} saving={savingKey === "content"} onSave={(patch) => void saveSection("content", patch)} />;
         case "media-gallery":
@@ -235,7 +242,7 @@ export default function BusinessSettingsPage() {
           return null;
       }
     },
-    [profile, savingKey, saveSection],
+    [profile, savingKey, saveSection, fetchData],
   );
 
   if (loading) {

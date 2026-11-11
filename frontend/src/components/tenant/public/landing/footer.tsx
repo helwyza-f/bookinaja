@@ -9,7 +9,7 @@ import {
   Globe,
   ArrowUpRight,
 } from "lucide-react";
-import { cn, resolveMapEmbedSrc, mapEmbedFromCoords } from "@/lib/utils";
+import { cn, resolveMapEmbedSrc, mapEmbedFromCoords, mapEmbedFromPlace, mapExternalFromPlace, mapExternalFromCoords, googleReviewUrl } from "@/lib/utils";
 import Link from "next/link";
 import type { BuilderProfile } from "@/lib/page-builder";
 import { getCentralAdminAuthUrl } from "@/lib/tenant";
@@ -177,9 +177,16 @@ export function TenantFooter({
 }: TenantFooterProps) {
   const tone = getLandingPresetTone(preset);
   // Prioritas koordinat map picker → embed OSM; fallback ke map_iframe_url lama.
+  // Profil Google Bisnis tersambung (place_id) didahulukan → nama & rating tampil.
   const mapSrc =
+    mapEmbedFromPlace(profile.google_place_id, profile.google_place_name, profile.address) ||
     mapEmbedFromCoords(profile.latitude, profile.longitude) ||
     resolveMapEmbedSrc(profile.map_iframe_url);
+  const mapOpenHref =
+    mapExternalFromPlace(profile.google_place_id, profile.google_place_name) ||
+    mapExternalFromCoords(profile.latitude, profile.longitude) ||
+    mapSrc;
+  const reviewHref = googleReviewUrl(profile.google_place_id);
   // Daftar kontak terpadu (ikon + info): nomor & handle akun, bukan ikon telanjang.
   // Urut: WhatsApp, Telepon, Instagram, TikTok, lalu MEDIA SOSIAL LAIN (profile.socials).
   const digits = (v: string) => v.replace(/[^\d+]/g, "");
@@ -364,16 +371,28 @@ export function TenantFooter({
                     <p className={cn("text-sm font-semibold leading-relaxed", bodyTextClass)}>
                       {profile.address || "Alamat akan tampil di sini saat bisnis sudah melengkapinya."}
                     </p>
-                    {mapSrc ? (
-                      <a
-                        href={mapSrc}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.18em] text-blue-500 hover:underline"
-                      >
-                        Buka peta <ArrowUpRight size={10} />
-                      </a>
-                    ) : null}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {mapOpenHref ? (
+                        <a
+                          href={mapOpenHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.18em] text-blue-500 hover:underline"
+                        >
+                          Buka di Google Maps <ArrowUpRight size={10} />
+                        </a>
+                      ) : null}
+                      {reviewHref ? (
+                        <a
+                          href={reviewHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.18em] text-amber-500 hover:underline"
+                        >
+                          ★ Beri ulasan <ArrowUpRight size={10} />
+                        </a>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </div>

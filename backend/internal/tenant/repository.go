@@ -378,6 +378,8 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.tiktok_url, '') AS tiktok_url,
 			COALESCE(t.socials, '[]'::jsonb) AS socials,
 			COALESCE(t.map_iframe_url, '') AS map_iframe_url,
+			COALESCE(t.google_place_id, '') AS google_place_id,
+			COALESCE(t.google_place_name, '') AS google_place_name,
 			COALESCE(t.meta_title, '') AS meta_title,
 			COALESCE(t.meta_description, '') AS meta_description,
 			COALESCE(t.landing_page_config, '{}'::jsonb) AS landing_page_config,
@@ -1152,6 +1154,39 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 	return nil
 }
 
+// UpdateGooglePlace menyimpan/memutus sambungan profil Google Bisnis
+// (endpoint khusus — jangan lewat Update profil yg menimpa kolom lain).
+// loc != nil → pin (lat,lng) ikut dipindah ke lokasi Google; alamat tenant
+// hanya diisi bila masih kosong (tak menimpa alamat yang ditulis tenant).
+func (r *Repository) UpdateGooglePlace(ctx context.Context, tenantID uuid.UUID, placeID, name, address string, loc *[2]float64) error {
+	var slug string
+	var lat, lng *float64
+	if loc != nil {
+		lat, lng = &loc[0], &loc[1]
+	}
+	if err := r.db.QueryRowContext(ctx, `
+		UPDATE tenants SET google_place_id = $2, google_place_name = $3, google_place_address = $4,
+			latitude  = COALESCE($5, latitude),
+			longitude = COALESCE($6, longitude),
+			address   = CASE WHEN $5::float8 IS NOT NULL AND BTRIM(COALESCE(address, '')) = '' THEN $4 ELSE address END
+		WHERE id = $1
+		RETURNING slug`, tenantID, placeID, name, address, lat, lng).Scan(&slug); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		slug = strings.ToLower(strings.TrimSpace(slug))
+		_ = r.rdb.Del(ctx,
+			r.getLandingCacheKey(slug),
+			r.getProfileCacheKey(slug),
+			r.getPublicProfileCacheKey(slug),
+			r.getProfileByIDCacheKey(tenantID.String()),
+			r.getPublicTenantsCacheKey(),
+			r.getPublicDiscoverFeedCacheKey(),
+		).Err()
+	}
+	return nil
+}
+
 // GetWeeklyHours mengembalikan 7 baris jadwal mingguan (0=Minggu..6=Sabtu).
 // Bila tenant belum punya baris (data lama), diturunkan dari kolom tenants.
 func (r *Repository) GetWeeklyHours(ctx context.Context, tenantID uuid.UUID) ([]WeeklyHour, error) {
@@ -1294,7 +1329,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
 	// 1. Database Update
 	query := `
         UPDATE tenants SET 
-            -- Nama & kategori tak boleh tertimpa kosong: klien yg mengirim
+            -- Nama & kategori tak boleh tertimpa kosong — klien yg mengirim
             -- profil parsial / state basi (mis. token masih ter-scope ke
             -- workspace lama) pernah mengosongkan nama tenant aktif.
             name=COALESCE(NULLIF(BTRIM(:name), ''), name), slogan=:slogan, tagline=:tagline, about_us=:about_us, 

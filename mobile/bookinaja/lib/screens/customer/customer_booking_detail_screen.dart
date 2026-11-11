@@ -573,6 +573,20 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                     label: const Text('Beri ulasan', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
+                if (d.tenantGooglePlaceId.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
+                    onPressed: () => launchUrl(
+                      Uri.parse(
+                        'https://search.google.com/local/writereview?placeid=${Uri.encodeQueryComponent(d.tenantGooglePlaceId)}',
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Ulas juga di Google Maps'),
+                  ),
+                ],
               ],
             ),
           );
