@@ -313,6 +313,10 @@ class AuthRepository {
         'new_password': newPassword,
       });
 
+  /// POST /app/account/phone — lengkapi No. WhatsApp akun (wajib utk akun bisnis).
+  Future<void> updateAccountPhone(String phone) =>
+      _api.post('/app/account/phone', body: {'phone': phone});
+
   /// Slug workspace terakhir yang dibuka (buat auto-pilih saat login).
   Future<String?> lastWorkspaceSlug() => _store.lastWorkspaceSlug();
 

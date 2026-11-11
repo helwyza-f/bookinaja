@@ -78,6 +78,9 @@ function LoginScreen() {
       if (me.workspaces.length === 0) {
         return "/app/workspaces/new";
       }
+      // Belum punya No. WA (mis. daftar via Google) → lewat /app dulu, di sana
+      // AccountPhoneGate memintanya sebelum masuk workspace.
+      if (!(me.account.phone || "").trim()) return "/app/workspaces";
       const tenantAdmin = resolveTenantAdminNext(me.workspaces);
       if (tenantAdmin) return tenantAdmin;
       return next || "/app/workspaces";

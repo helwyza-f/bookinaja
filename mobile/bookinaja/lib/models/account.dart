@@ -4,6 +4,9 @@ class Account {
   final String name;
   final String email;
 
+  /// No. WhatsApp akun ('' bila belum diisi — mis. daftar via Google).
+  final String phone;
+
   /// True bila akun belum pernah menyetel password sendiri (mis. baru daftar
   /// via Google). Dipakai untuk menuntun alur "Buat password" agar login email
   /// bisa dipakai walau tanpa akses Google.
@@ -13,6 +16,7 @@ class Account {
     required this.id,
     required this.name,
     required this.email,
+    this.phone = '',
     this.passwordSetupRequired = false,
   });
 
@@ -20,6 +24,7 @@ class Account {
         id: '${j['id'] ?? ''}',
         name: '${j['name'] ?? j['email'] ?? 'Admin'}',
         email: '${j['email'] ?? ''}',
+        phone: '${j['phone'] ?? ''}',
         passwordSetupRequired: j['password_setup_required'] == true,
       );
 }

@@ -88,6 +88,17 @@ class AuthController extends ChangeNotifier {
   bool get isCustomer => _role == AuthRole.customer;
 
   Account? get account => _account;
+
+  /// Akun bisnis wajib punya No. WhatsApp. Dicek hanya saat login/daftar baru
+  /// (sesi yang di-restore tak menyimpan nomor) — jalur Google tak menanyakannya.
+  bool _needsPhone = false;
+  bool get needsPhone => _needsPhone && isStaff;
+
+  Future<void> saveAccountPhone(String phone) async {
+    await _repo.updateAccountPhone(phone);
+    _needsPhone = false;
+    notifyListeners();
+  }
   Workspace? get workspace => _workspace;
   CustomerAccount? get customer => _customer;
   bool get isLoggedIn => _role != AuthRole.none;
@@ -299,6 +310,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     try {
       _account = await _repo.login(email: email, password: password);
+      _needsPhone = _account!.phone.trim().isEmpty;
       _role = AuthRole.tenantStaff;
       await _autoSelectLastWorkspace(); // langsung masuk kalau last workspace masih valid
       _submitting = false;
@@ -320,6 +332,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     try {
       _account = await _repo.loginWithGoogle(idToken);
+      _needsPhone = _account!.phone.trim().isEmpty;
       _role = AuthRole.tenantStaff;
       await _autoSelectLastWorkspace();
       _submitting = false;
@@ -360,6 +373,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
       _account = acct;
+      _needsPhone = _account!.phone.trim().isEmpty;
       _role = AuthRole.tenantStaff;
       await _autoSelectLastWorkspace();
       _submitting = false;
@@ -728,6 +742,7 @@ class AuthController extends ChangeNotifier {
 
   void _clearSessionState() {
     _account = null;
+    _needsPhone = false;
     _workspace = null;
     _customer = null;
     _role = AuthRole.none;

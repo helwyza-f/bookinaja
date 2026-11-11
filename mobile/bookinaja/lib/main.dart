@@ -64,6 +64,7 @@ import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
+import 'screens/account_phone_screen.dart';
 import 'ui/app_shell.dart';
 import 'ui/push_service.dart';
 
@@ -427,6 +428,8 @@ class _AuthGateState extends State<_AuthGate> {
     if (!auth.isLoggedIn) return const CustomerHomeShell(guest: true);
     if (auth.isCustomer) return const CustomerHomeShell();
     // Staff tenant (account-first): pilih workspace dulu, lalu operasional.
+    // Akun bisnis tanpa No. WA (mis. daftar via Google) → lengkapi dulu.
+    if (auth.needsPhone) return const AccountPhoneScreen();
     if (!auth.hasWorkspace) return const WorkspacePickerScreen();
     // Resolve setelan kas SEBELUM HomeShell tampil — supaya gating menu Kas &
     // tombol kasir sudah benar di frame pertama (tak "berkedip" muncul/hilang).
