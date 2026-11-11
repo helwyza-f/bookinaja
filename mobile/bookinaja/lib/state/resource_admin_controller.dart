@@ -48,16 +48,14 @@ class ResourcesController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tukar posisi item [index] dgn tetangganya ([dir] -1 naik / 1 turun) lalu
-  /// simpan ke server; rollback bila gagal.
-  Future<bool> move(int index, int dir) async {
+  /// Pindahkan item hasil drag ([oldIndex] → [newIndex], index sudah
+  /// disesuaikan — onReorderItem) lalu simpan; rollback bila gagal.
+  Future<bool> reorder(int oldIndex, int newIndex) async {
     final list = List<ResourceListItem>.of(items);
-    final target = index + dir;
-    if (savingOrder || target < 0 || target >= list.length) return true;
+    if (savingOrder || oldIndex < 0 || oldIndex >= list.length) return true;
+    if (newIndex == oldIndex) return true;
     final prev = state;
-    final tmp = list[index];
-    list[index] = list[target];
-    list[target] = tmp;
+    list.insert(newIndex, list.removeAt(oldIndex));
     state = AsyncValue.data(list);
     savingOrder = true;
     notifyListeners();

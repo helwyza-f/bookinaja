@@ -109,6 +109,7 @@ class _View extends StatelessWidget {
   }
 
   Widget _resourceList(BuildContext context, ResourcesController c, double topPad) {
+    if (c.reordering) return _reorderList(context, c, topPad);
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(16, topPad, 16, 96),
@@ -116,43 +117,76 @@ class _View extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, i) {
         final item = c.filtered[i];
-        final card = _ResourceCard(
+        return _ResourceCard(
           item: item,
           busy: c.isBusy(item.id),
           onToggle: () => _toggle(context, c, item),
-          onTap: c.reordering ? () {} : () => _openDetail(context, c, item.id),
-        );
-        if (!c.reordering) return card;
-        return Row(
-          children: [
-            Expanded(child: card),
-            const SizedBox(width: 8),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton.outlined(
-                  onPressed: i == 0 || c.savingOrder ? null : () => _move(context, c, i, -1),
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                  tooltip: 'Naikkan',
-                ),
-                IconButton.outlined(
-                  onPressed: i == c.filtered.length - 1 || c.savingOrder ? null : () => _move(context, c, i, 1),
-                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                  tooltip: 'Turunkan',
-                ),
-              ],
-            ),
-          ],
+          onTap: () => _openDetail(context, c, item.id),
         );
       },
     );
   }
 
-  Future<void> _move(BuildContext context, ResourcesController c, int i, int dir) async {
-    BkHaptic.selection();
-    final ok = await c.move(i, dir);
-    if (!context.mounted) return;
-    if (!ok) BkToast.error(context, c.error ?? 'Gagal menyimpan urutan');
+  /// Mode atur urutan: baris ringkas, tahan & seret handle untuk memindah.
+  Widget _reorderList(BuildContext context, ResourcesController c, double topPad) {
+    final items = c.items;
+    return ReorderableListView.builder(
+      padding: EdgeInsets.fromLTRB(16, topPad, 16, 96),
+      buildDefaultDragHandles: false,
+      itemCount: items.length,
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text('Seret ikon ≡ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.',
+            style: BKText.hintN),
+      ),
+      onReorderItem: (from, to) async {
+        BkHaptic.selection();
+        final ok = await c.reorder(from, to);
+        if (!context.mounted) return;
+        if (!ok) BkToast.error(context, c.error ?? 'Gagal menyimpan urutan');
+      },
+      itemBuilder: (_, i) {
+        final item = items[i];
+        return Padding(
+          key: ValueKey(item.id),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r16),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(BK.r16),
+                border: Border.all(color: BK.line),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 24, child: Text('${i + 1}', style: BKText.hintN)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: BKText.body.copyWith(fontWeight: FontWeight.w800)),
+                        if (item.category.trim().isNotEmpty)
+                          Text(item.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                      ],
+                    ),
+                  ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.drag_handle_rounded, color: BK.ink3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _toggle(BuildContext context, ResourcesController c, ResourceListItem item) async {

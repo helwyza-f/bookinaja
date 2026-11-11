@@ -4,7 +4,7 @@
 // (baris + thumbnail), toggle Aktif/Nonaktif cepat, chip filter kategori, dan
 // banner peringatan saat resource belum punya opsi harga (belum bisa dibooking).
 // Detail/pengelolaan opsi harga & addon di /admin/resources/[id].
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,9 +30,8 @@ import {
   PlusCircle,
   Info,
   AlertTriangle,
-  ArrowUp,
-  ArrowDown,
   ArrowUpDown,
+  GripVertical,
 } from "lucide-react";
 import { AddResourceDialog } from "@/components/resources/add-resources-dialog";
 import {
@@ -104,16 +103,51 @@ export default function ResourcesPage() {
   const [reordering, setReordering] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
 
-  const moveResource = async (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= resources.length) return;
-    const prev = resources;
-    const next = [...resources];
-    [next[index], next[target]] = [next[target], next[index]];
-    setResources(next);
+  // Drag & drop pakai pointer events (mouse + sentuh, tanpa library). Urutan
+  // diubah live selama drag; disimpan sekali saat dilepas.
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const dragStart = useRef<ResourceRow[] | null>(null);
+
+  const onDragStart = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (savingOrder) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStart.current = resources;
+    setDragId(id);
+  };
+
+  const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragId) return;
+    const y = e.clientY;
+    setResources((list) => {
+      const others = list.filter((r) => r.id !== dragId);
+      let idx = 0;
+      for (const r of others) {
+        const el = rowRefs.current.get(r.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top + rect.height / 2 < y) idx += 1;
+      }
+      const cur = list.findIndex((r) => r.id === dragId);
+      if (cur === idx) return list;
+      const dragged = list[cur];
+      const next = [...others];
+      next.splice(idx, 0, dragged);
+      return next;
+    });
+  };
+
+  const onDragEnd = async () => {
+    if (!dragId) return;
+    setDragId(null);
+    const prev = dragStart.current;
+    dragStart.current = null;
+    const ids = resources.map((r) => r.id);
+    if (!prev || prev.map((r) => r.id).join() === ids.join()) return;
     setSavingOrder(true);
     try {
-      await api.put("/resources-all/reorder", { ids: next.map((r) => r.id) });
+      await api.put("/resources-all/reorder", { ids });
     } catch {
       setResources(prev);
       toast.error("Gagal menyimpan urutan");
@@ -262,7 +296,7 @@ export default function ResourcesPage() {
         </div>
         {reordering ? (
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
-            Geser naik/turun. Urutan ini juga dipakai di halaman booking publik.
+            Seret ikon ⋮⋮ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.
             {savingOrder ? " Menyimpan…" : ""}
           </p>
         ) : null}
@@ -322,18 +356,60 @@ export default function ResourcesPage() {
           className="min-h-[32vh]"
         />
       ) : (
-        <div className="space-y-3">
+        <div className={reordering ? "space-y-2" : "space-y-3"}>
           {filtered.map((item, index) => {
             const active = isActive(item.status);
             const busy = Boolean(busyIds[item.id]);
             const mainCount = Number(item.main_option_count || 0);
             const addonCount = Number(item.addon_count || 0);
+            if (reordering) {
+              const dragging = dragId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(item.id, el);
+                    else rowRefs.current.delete(item.id);
+                  }}
+                  className={cn(
+                    "flex select-none items-center gap-3 rounded-2xl border bg-white p-3 transition-shadow dark:bg-slate-950",
+                    dragging
+                      ? "relative z-10 border-[var(--bookinaja-300)] shadow-lg"
+                      : "border-slate-200 dark:border-slate-800",
+                  )}
+                >
+                  <span className="w-6 shrink-0 text-center text-xs font-semibold text-slate-400">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
+                      {item.name || "Tanpa nama"}
+                    </div>
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {item.category || "Tanpa kategori"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Seret untuk mengubah urutan"
+                    className={cn(
+                      "flex h-10 w-10 shrink-0 touch-none items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5",
+                      dragging ? "cursor-grabbing" : "cursor-grab",
+                    )}
+                    onPointerDown={(e) => onDragStart(e, item.id)}
+                    onPointerMove={onDragMove}
+                    onPointerUp={() => void onDragEnd()}
+                    onPointerCancel={() => void onDragEnd()}
+                  >
+                    <GripVertical className="h-5 w-5" />
+                  </button>
+                </div>
+              );
+            }
             return (
               <Card
                 key={item.id}
-                onClick={() => {
-                  if (!reordering) router.push(`/admin/resources/${item.id}`);
-                }}
+                onClick={() => router.push(`/admin/resources/${item.id}`)}
                 className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-[var(--bookinaja-200)] dark:border-slate-800 dark:bg-slate-950"
               >
                 <div className="flex items-center gap-3">
@@ -362,37 +438,9 @@ export default function ResourcesPage() {
                     </div>
                   </div>
 
-                  {reordering ? (
-                    <span
-                      className="flex shrink-0 gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg"
-                        disabled={index === 0 || savingOrder}
-                        onClick={() => void moveResource(index, -1)}
-                        aria-label="Naikkan"
-                      >
-                        <ArrowUp className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg"
-                        disabled={index === filtered.length - 1 || savingOrder}
-                        onClick={() => void moveResource(index, 1)}
-                        aria-label="Turunkan"
-                      >
-                        <ArrowDown className="h-4 w-4" />
-                      </Button>
-                    </span>
-                  ) : null}
 
                   {/* Toggle Aktif/Nonaktif */}
                   <span
-                    hidden={reordering}
                     className="shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
