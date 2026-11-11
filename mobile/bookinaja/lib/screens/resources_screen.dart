@@ -46,8 +46,18 @@ class _View extends StatelessWidget {
         elevation: 0,
         title: const Text('Resource',
             style: BKText.title),
+        actions: [
+          if (c.items.length > 1 && context.watch<AuthController>().can(Perm.resourcesUpdate))
+            TextButton.icon(
+              onPressed: c.toggleReorder,
+              icon: Icon(c.reordering ? Icons.check_rounded : Icons.swap_vert_rounded, color: BK.accent),
+              label: Text(c.reordering ? 'Selesai' : 'Atur urutan',
+                  style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w700)),
+            ),
+          const SizedBox(width: 8),
+        ],
       ),
-      floatingActionButton: (c.state.hasData && canCreate)
+      floatingActionButton: (c.state.hasData && canCreate && !c.reordering)
           ? FloatingActionButton.extended(
               backgroundColor: BK.accent,
               onPressed: () => _create(context, c),
@@ -86,7 +96,7 @@ class _View extends StatelessWidget {
                       )
                     : null,
               )
-            : c.categories.isEmpty
+            : c.categories.isEmpty || c.reordering
                 ? RefreshIndicator(color: BK.accent, onRefresh: c.load, child: _resourceList(context, c, 8))
                 // Chip kategori auto-hide saat scroll — paritas kasir.
                 : ScrollHideHeader(
@@ -106,14 +116,43 @@ class _View extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, i) {
         final item = c.filtered[i];
-        return _ResourceCard(
+        final card = _ResourceCard(
           item: item,
           busy: c.isBusy(item.id),
           onToggle: () => _toggle(context, c, item),
-          onTap: () => _openDetail(context, c, item.id),
+          onTap: c.reordering ? () {} : () => _openDetail(context, c, item.id),
+        );
+        if (!c.reordering) return card;
+        return Row(
+          children: [
+            Expanded(child: card),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton.outlined(
+                  onPressed: i == 0 || c.savingOrder ? null : () => _move(context, c, i, -1),
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                  tooltip: 'Naikkan',
+                ),
+                IconButton.outlined(
+                  onPressed: i == c.filtered.length - 1 || c.savingOrder ? null : () => _move(context, c, i, 1),
+                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                  tooltip: 'Turunkan',
+                ),
+              ],
+            ),
+          ],
         );
       },
     );
+  }
+
+  Future<void> _move(BuildContext context, ResourcesController c, int i, int dir) async {
+    BkHaptic.selection();
+    final ok = await c.move(i, dir);
+    if (!context.mounted) return;
+    if (!ok) BkToast.error(context, c.error ?? 'Gagal menyimpan urutan');
   }
 
   Future<void> _toggle(BuildContext context, ResourcesController c, ResourceListItem item) async {

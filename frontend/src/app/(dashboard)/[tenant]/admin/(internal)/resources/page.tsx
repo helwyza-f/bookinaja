@@ -30,6 +30,9 @@ import {
   PlusCircle,
   Info,
   AlertTriangle,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
 } from "lucide-react";
 import { AddResourceDialog } from "@/components/resources/add-resources-dialog";
 import {
@@ -97,6 +100,27 @@ export default function ResourcesPage() {
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Mode atur urutan — urutan ini dipakai juga di halaman publik.
+  const [reordering, setReordering] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  const moveResource = async (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= resources.length) return;
+    const prev = resources;
+    const next = [...resources];
+    [next[index], next[target]] = [next[target], next[index]];
+    setResources(next);
+    setSavingOrder(true);
+    try {
+      await api.put("/resources-all/reorder", { ids: next.map((r) => r.id) });
+    } catch {
+      setResources(prev);
+      toast.error("Gagal menyimpan urutan");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
 
   const businessCategory = tenantCategory || "";
   const labels = (() => {
@@ -215,14 +239,36 @@ export default function ResourcesPage() {
             </div>
           </div>
 
-          <AddResourceDialog
-            category={businessCategory}
-            onRefresh={fetchResources}
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            {resources.length > 1 ? (
+              <Button
+                variant={reordering ? "default" : "outline"}
+                size="sm"
+                className="rounded-xl"
+                onClick={() => {
+                  setCategoryFilter("");
+                  setReordering((v) => !v);
+                }}
+              >
+                <ArrowUpDown className="mr-1.5 h-4 w-4" />
+                {reordering ? "Selesai" : "Atur urutan"}
+              </Button>
+            ) : null}
+            <AddResourceDialog
+              category={businessCategory}
+              onRefresh={fetchResources}
+            />
+          </div>
         </div>
+        {reordering ? (
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+            Geser naik/turun. Urutan ini juga dipakai di halaman booking publik.
+            {savingOrder ? " Menyimpan…" : ""}
+          </p>
+        ) : null}
 
         {/* Chip filter kategori. */}
-        {!loading && categories.length > 0 ? (
+        {!loading && !reordering && categories.length > 0 ? (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
             <CategoryChip
               label="Semua"
@@ -277,7 +323,7 @@ export default function ResourcesPage() {
         />
       ) : (
         <div className="space-y-3">
-          {filtered.map((item) => {
+          {filtered.map((item, index) => {
             const active = isActive(item.status);
             const busy = Boolean(busyIds[item.id]);
             const mainCount = Number(item.main_option_count || 0);
@@ -285,7 +331,9 @@ export default function ResourcesPage() {
             return (
               <Card
                 key={item.id}
-                onClick={() => router.push(`/admin/resources/${item.id}`)}
+                onClick={() => {
+                  if (!reordering) router.push(`/admin/resources/${item.id}`);
+                }}
                 className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-[var(--bookinaja-200)] dark:border-slate-800 dark:bg-slate-950"
               >
                 <div className="flex items-center gap-3">
@@ -314,8 +362,37 @@ export default function ResourcesPage() {
                     </div>
                   </div>
 
+                  {reordering ? (
+                    <span
+                      className="flex shrink-0 gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 rounded-lg"
+                        disabled={index === 0 || savingOrder}
+                        onClick={() => void moveResource(index, -1)}
+                        aria-label="Naikkan"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 rounded-lg"
+                        disabled={index === filtered.length - 1 || savingOrder}
+                        onClick={() => void moveResource(index, 1)}
+                        aria-label="Turunkan"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                    </span>
+                  ) : null}
+
                   {/* Toggle Aktif/Nonaktif */}
                   <span
+                    hidden={reordering}
                     className="shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >

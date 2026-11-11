@@ -507,6 +507,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				resources.GET("", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.List)
 				resources.GET("/:id", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.GetByID)
 				resources.POST("", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionResourcesCreate), cfg.ResourceHandler.Create)
+				resources.PUT("/reorder", middleware.RequirePermission(tenant.PermissionResourcesUpdate), cfg.ResourceHandler.Reorder)
 				resources.PUT("/:id", middleware.RequirePermission(tenant.PermissionResourcesUpdate), cfg.ResourceHandler.Update)
 				resources.DELETE("/:id", middleware.RequirePermission(tenant.PermissionResourcesDelete), cfg.ResourceHandler.Delete)
 				resources.GET("/:id/items", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListItems)

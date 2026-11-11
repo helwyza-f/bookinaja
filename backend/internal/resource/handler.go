@@ -263,3 +263,20 @@ func (h *Handler) DeleteItem(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Item deleted successfully"})
 }
+
+// Reorder menyimpan urutan tampil resource (PUT /resources-all/reorder).
+func (h *Handler) Reorder(c *gin.Context) {
+	tenantID := c.MustGet("tenantID").(string)
+	var req struct {
+		IDs []string `json:"ids" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.service.ReorderResources(c.Request.Context(), tenantID, req.IDs); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Urutan disimpan"})
+}

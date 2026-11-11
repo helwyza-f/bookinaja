@@ -441,13 +441,15 @@ export default function NewManualBookingPage() {
   const pickerSlots = useMemo<PickerSlot[]>(() => {
     let prevNaive = -1;
     let wrap = 0;
+    const win = selectedItem?.unit_duration || 60;
     return availableSlots.map((t) => {
       const [h, m] = t.split(":").map(Number);
       const naive = h * 60 + m;
       if (naive < prevNaive) wrap += 1440;
       prevNaive = naive;
+      // Bentrok bila rentang 1 sesi menabrak booking lain (bukan cuma jam mulai).
       const isBusy = busySlots.some(
-        (s) => naive >= s.start_min && naive < s.end_min,
+        (s) => naive < s.end_min && naive + win > s.start_min,
       );
       const isPast =
         bookingMode !== "walkin" &&
@@ -461,7 +463,7 @@ export default function NewManualBookingPage() {
         past: isPast,
       };
     });
-  }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow]);
+  }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow, selectedItem]);
 
   const maxAvailableSessions = useMemo(() => {
     if (!selectedTime || !selectedItem || isInterday) return 12;

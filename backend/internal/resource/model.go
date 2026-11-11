@@ -26,6 +26,8 @@ type Resource struct {
 	// terpisah dari durasi paket. Default 30. WAJIB dipetakan — resources dibaca
 	// via SELECT * (sqlx safe-mode).
 	SlotIntervalMinutes int `db:"slot_interval_minutes" json:"slot_interval_minutes"`
+	// SortOrder = urutan tampil yang diatur tenant (kecil = di atas).
+	SortOrder int `db:"sort_order" json:"sort_order"`
 	// FIX: Gunakan pointer agar bisa handle NULL dari DB
 	Metadata           *json.RawMessage     `db:"metadata" json:"metadata"`
 	Items              []ResourceItem       `db:"-" json:"items"`
