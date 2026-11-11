@@ -59,6 +59,7 @@ type CustomerDetail = CustomerRow & {
   loyalty_points?: number;
   global_name?: string;
   name_scope?: string;
+  notes?: string;
 };
 
 type CustomerHistoryItem = {

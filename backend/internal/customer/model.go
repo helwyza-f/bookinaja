@@ -42,6 +42,7 @@ type Customer struct {
 	// Nama versi tenant (customer_tenant_names). Diisi query tenant-scoped;
 	// ApplyTenantAlias memindahkan ke Name & menyimpan nama asli di GlobalName.
 	TenantAlias *string `db:"tenant_alias" json:"-"`
+	TenantNotes *string `db:"tenant_notes" json:"-"`
 	GlobalName  string  `db:"-" json:"global_name,omitempty"`
 	// NameScope: "global" = tenant boleh mengubah nama asli (customer belum
 	// punya akun & hanya dipakai tenant ini); "tenant" = edit jadi nama alias.
@@ -330,7 +331,18 @@ type LegacyCustomerContact struct {
 
 // ApplyTenantAlias: bila tenant punya nama alias, tampilkan alias sbg Name.
 func (c *Customer) ApplyTenantAlias() {
-	if c == nil || c.TenantAlias == nil {
+	if c == nil {
+		return
+	}
+	// Pelanggan lintas tenant / punya akun: catatan yang tampil HANYA milik
+	// tenant ini (catatan global bisa berisi catatan tenant lain).
+	if c.NameScope == "tenant" {
+		c.Notes = ""
+		if c.TenantNotes != nil {
+			c.Notes = *c.TenantNotes
+		}
+	}
+	if c.TenantAlias == nil {
 		return
 	}
 	if a := strings.TrimSpace(*c.TenantAlias); a != "" && a != c.Name {

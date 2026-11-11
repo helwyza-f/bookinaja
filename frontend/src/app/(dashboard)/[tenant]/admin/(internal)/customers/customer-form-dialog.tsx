@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 export type EditableCustomer = {
   id: string;
   name: string;
   phone: string;
   email?: string;
+  notes?: string;
   global_name?: string;
   // "global" = data dibuat bisnis ini & belum punya akun → ubah data asli.
   // "tenant" = punya akun / dipakai bisnis lain → nama jadi nama panggilan.
@@ -47,6 +49,7 @@ export function CustomerFormDialog({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export function CustomerFormDialog({
     setName(customer?.name || "");
     setPhone(customer?.phone || "");
     setEmail(customer?.email || "");
+    setNotes(customer?.notes || "");
   }, [open, customer]);
 
   const save = async () => {
@@ -61,7 +65,7 @@ export function CustomerFormDialog({
     if (!phone.trim()) return toast.error("No. WhatsApp wajib diisi");
     setSaving(true);
     try {
-      const body: Record<string, unknown> = { name: name.trim(), phone: phone.trim() };
+      const body: Record<string, unknown> = { name: name.trim(), phone: phone.trim(), notes: notes.trim() };
       if (!aliasMode) body.email = email.trim();
       const res = isEdit
         ? await api.put(`/customers/${customer!.id}`, body)
@@ -90,8 +94,8 @@ export function CustomerFormDialog({
           <div className="flex gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 dark:border-sky-500/20 dark:bg-sky-950/30 dark:text-sky-100">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama yang kamu ubah jadi{" "}
-              <b>nama panggilan di bisnismu saja</b>
+              Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama & catatan yang kamu ubah{" "}
+              <b>hanya berlaku di bisnismu</b>
               {customer?.global_name ? (
                 <>
                   {" "}— nama di akunnya tetap <b>{customer.global_name}</b>
@@ -124,6 +128,16 @@ export function CustomerFormDialog({
               <Input id="cust-email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" inputMode="email" />
             </div>
           ) : null}
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-notes">{aliasMode ? "Catatan di bisnismu (opsional)" : "Catatan (opsional)"}</Label>
+            <Textarea
+              id="cust-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Preferensi, alergi, riwayat, dll."
+              rows={3}
+            />
+          </div>
         </div>
 
         <DialogFooter>

@@ -12,6 +12,8 @@ Future<Customer?> showCustomerForm(BuildContext context, {Customer? existing}) {
   return showModalBottomSheet<Customer>(
     context: context,
     isScrollControlled: true,
+    // Jangan menimpa status bar / notch saat sheet memanjang penuh.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _CustomerFormSheet(existing: existing),
   );
@@ -148,7 +150,7 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                       child: Text(
-                        'Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama yang kamu ubah jadi nama panggilan di bisnismu saja'
+                        'Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama & catatan yang kamu ubah hanya berlaku di bisnismu'
                         '${widget.existing!.globalName.isNotEmpty ? ' — nama di akunnya tetap ${widget.existing!.globalName}' : ''}. No. WhatsApp tidak bisa diubah.',
                         style: BKText.captionN.copyWith(color: BK.ink),
                       ),
@@ -203,9 +205,10 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
                       Switch.adaptive(value: _marketing, activeThumbColor: BK.accent, onChanged: (v) => setState(() => _marketing = v)),
                     ]),
                   ),
-                  const SizedBox(height: 14),
-                  _field('Catatan (opsional)', _notes, hint: 'Preferensi, alergi, riwayat, dll.', maxLines: 3),
                   ],
+                  const SizedBox(height: 14),
+                  _field(_alias ? 'Catatan di bisnismu (opsional)' : 'Catatan (opsional)', _notes,
+                      hint: 'Preferensi, alergi, riwayat, dll.', maxLines: 3),
                 ],
               ),
             ),

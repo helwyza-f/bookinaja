@@ -1737,13 +1737,13 @@ func (s *Service) AdminUpdateCustomer(ctx context.Context, id, tenantID string, 
 		}
 		// Baris alias juga jadi penaut pelanggan ke tenant (muncul di daftar
 		// walau belum bertransaksi); nama sama dgn asli tetap disimpan.
-		if err := s.repo.SetTenantName(ctx, cID, tID, strings.TrimSpace(req.Name)); err != nil {
+		if err := s.repo.SetTenantName(ctx, cID, tID, strings.TrimSpace(req.Name), req.Notes); err != nil {
 			return nil, err
 		}
 		return s.repo.FindByIDForTenant(ctx, cID, tID)
 	}
 	// Tenant pemilik data: ubah data asli; baris alias diselaraskan (penaut).
-	_ = s.repo.SetTenantName(ctx, cID, tID, strings.TrimSpace(req.Name))
+	_ = s.repo.SetTenantName(ctx, cID, tID, strings.TrimSpace(req.Name), nil)
 	return s.repo.AdminUpdateCustomer(ctx, cID, tID, req)
 }
 

@@ -652,17 +652,26 @@ func (r *Repository) UpdateProfile(ctx context.Context, id uuid.UUID, req Update
 // AdminUpdateCustomer — edit customer dari sisi owner (CRM). name & phone wajib;
 // field lain di-update bila dikirim. Mengembalikan customer + stats per-tenant.
 // SetTenantName menyimpan/menghapus nama alias pelanggan di tenant ini.
-func (r *Repository) SetTenantName(ctx context.Context, customerID, tenantID uuid.UUID, name string) error {
+// notes != nil → catatan tenant ikut diperbarui; nil → catatan dibiarkan.
+func (r *Repository) SetTenantName(ctx context.Context, customerID, tenantID uuid.UUID, name string, notes *string) error {
 	name = strings.TrimSpace(name)
 	var err error
 	if name == "" {
 		_, err = r.db.ExecContext(ctx, `DELETE FROM customer_tenant_names WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
 	} else {
+		var n *string
+		if notes != nil {
+			t := strings.TrimSpace(*notes)
+			n = &t
+		}
 		_, err = r.db.ExecContext(ctx, `
-			INSERT INTO customer_tenant_names (tenant_id, customer_id, name, updated_at)
-			VALUES ($1, $2, $3, NOW())
-			ON CONFLICT (tenant_id, customer_id) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()`,
-			tenantID, customerID, name)
+			INSERT INTO customer_tenant_names (tenant_id, customer_id, name, notes, updated_at)
+			VALUES ($1, $2, $3, $4, NOW())
+			ON CONFLICT (tenant_id, customer_id) DO UPDATE SET
+				name = EXCLUDED.name,
+				notes = CASE WHEN $5 THEN EXCLUDED.notes ELSE customer_tenant_names.notes END,
+				updated_at = NOW()`,
+			tenantID, customerID, name, n, notes != nil)
 	}
 	if err == nil {
 		r.InvalidateTenantCache(ctx, tenantID)
@@ -1116,6 +1125,7 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 		SELECT
 			c.*,
 			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_alias,
+			(SELECT n.notes FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_notes,
 			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
 				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $1)
 				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $1)
@@ -1302,6 +1312,7 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 		SELECT
 			c.*,
 			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $2) AS tenant_alias,
+			(SELECT n.notes FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $2) AS tenant_notes,
 			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
 				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $2)
 				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $2)
