@@ -139,6 +139,10 @@ type BookingPaymentAttempt = {
 
 type BookingDetail = {
   id: string;
+  // Aksi sah dari server — sumber tunggal gating web + mobile.
+  allowed_actions?: Record<string, boolean>;
+  needs_refund?: boolean;
+  needs_refund_reason?: string;
   status?: string;
   payment_status?: string;
   controller_features?: {
@@ -665,6 +669,13 @@ export default function BookingDetailPage() {
     }
   };
 
+  // Akhiri sesi lalu buka sheet pelunasan setelah data terbaru termuat.
+  const [settleAfterComplete, setSettleAfterComplete] = useState(false);
+  const handleCompleteAndSettle = async () => {
+    setSettleAfterComplete(true);
+    await handleUpdateStatus("completed");
+  };
+
   const handleDeleteBooking = async () => {
     const confirmed = window.confirm(
       "Hapus booking ini permanen? Aksi ini hanya untuk koreksi data dan tidak bisa dibatalkan.",
@@ -776,48 +787,52 @@ export default function BookingDetailPage() {
     return null;
   }, [booking, now, status]);
   const hasPaidDp = paymentStatus === "partial_paid" || paymentStatus === "paid" || paymentStatus === "settled" || Number(booking?.deposit_amount || 0) === 0;
-  const canConfirm = status === "pending" && paymentStatus !== "awaiting_verification";
-  const canStart = (status === "pending" || status === "confirmed") && (hasPaidDp || hasDepositOverride);
-  const canComplete = status === "active";
-  const canSettle =
+  // Gating dari server (allowed_actions); fallback aturan lokal bila server lama.
+  const allowed = booking?.allowed_actions;
+  const allow = (key: string, fallback: boolean) => allowed?.[key] ?? fallback;
+  const canConfirm = allow("confirm", status === "pending" && paymentStatus !== "awaiting_verification");
+  const canStart = allow("start", (status === "pending" || status === "confirmed") && (hasPaidDp || hasDepositOverride));
+  const canComplete = allow("complete", status === "active");
+  const canSettle = allow("settle",
     status === "completed" &&
     !isPaymentSettled &&
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
-    Number(booking?.balance_due || 0) > 0;
+    Number(booking?.balance_due || 0) > 0);
+  // Sesi aktif + masih ada sisa → "Akhiri & Lunasi" (pelunasan baru sah setelah selesai).
+  const canCompleteAndSettle = allow("complete_and_settle",
+    status === "active" &&
+    !isPaymentSettled &&
+    !hasPendingManualVerification &&
+    paymentStatus !== "awaiting_verification" &&
+    Number(booking?.balance_due || 0) > 0);
   const canConfirmBooking = hasPermission(adminUser, "bookings.confirm");
   const canStartSession = hasPermission(adminUser, "sessions.start");
   const canCompleteSession = hasPermission(adminUser, "sessions.complete");
   const canCancelBooking = hasPermission(adminUser, "bookings.cancel");
   const canDeleteBooking = hasPermission(adminUser, "bookings.delete");
-  const canCancel =
-    (status === "pending" || status === "confirmed") && canCancelBooking;
+  const canCancel = allow("cancel", status === "pending" || status === "confirmed") && canCancelBooking;
   const canUpdateBooking = hasPermission(adminUser, "bookings.update");
-  const canReschedule =
-    (status === "pending" || status === "confirmed") && canUpdateBooking;
+  const canReschedule = allow("reschedule", status === "pending" || status === "confirmed") && canUpdateBooking;
   const canEditNote = canUpdateBooking;
+  // No-show hanya CONFIRMED yang jam mulainya lewat (sesi aktif = sudah datang).
   const canMarkNoShow =
-    (status === "confirmed" || status === "active") &&
-    canCancelBooking &&
-    Boolean(booking?.start_time) &&
-    parseISO(booking?.start_time || "") < now;
+    allow("no_show",
+      status === "confirmed" &&
+      Boolean(booking?.start_time) &&
+      parseISO(booking?.start_time || "") < now) &&
+    canCancelBooking;
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canExtendSession = hasPermission(adminUser, "sessions.extend");
   const canManageLiveOrders = hasPermission(adminUser, "pos.order.add");
-  const canRecordDeposit =
-    canSettleCash &&
+  const needDeposit =
     (status === "pending" || status === "confirmed") &&
     Number(booking?.deposit_amount || 0) > 0 &&
     !hasPaidDp &&
     !hasPendingManualVerification &&
     !hasDepositOverride;
-  const canOverrideDeposit =
-    canStartSession &&
-    (status === "pending" || status === "confirmed") &&
-    Number(booking?.deposit_amount || 0) > 0 &&
-    !hasPaidDp &&
-    !hasPendingManualVerification &&
-    !hasDepositOverride;
+  const canRecordDeposit = canSettleCash && allow("record_deposit", needDeposit);
+  const canOverrideDeposit = canStartSession && allow("override_deposit", needDeposit);
   const hasPromo =
     Number(booking?.discount_amount || 0) > 0 &&
     String(booking?.promo_code || "").trim() !== "";
@@ -1250,6 +1265,13 @@ export default function BookingDetailPage() {
     }
   };
 
+  useEffect(() => {
+    if (!settleAfterComplete || status !== "completed") return;
+    setSettleAfterComplete(false);
+    if (canSettle && canSettleCash) openSettleSheet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settleAfterComplete, status, canSettle, canSettleCash]);
+
   const openSettleSheet = () => {
     setSettleMethod(
       (settleMethods.find((item) => item.code === "cash") || settleMethods[0])?.code || "",
@@ -1629,8 +1651,26 @@ export default function BookingDetailPage() {
                     onExtend={handleExtendSession}
                     onOrderFnb={handleAddFnb}
                     onOrderAddon={handleAddons}
-                    onComplete={() => handleUpdateStatus("completed")}
+                    completeLabel={canCompleteAndSettle && canSettleCash ? "Akhiri & Lunasi" : "Akhiri sesi"}
+                    onComplete={() =>
+                      canCompleteAndSettle && canSettleCash
+                        ? handleCompleteAndSettle()
+                        : handleUpdateStatus("completed")
+                    }
                   />
+                </div>
+              ) : null}
+
+              {booking?.needs_refund ? (
+                <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+                  <div className="text-sm font-bold text-rose-700 dark:text-rose-300">
+                    Perlu refund · Rp{formatIDR(Number(booking.paid_amount || 0))}
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {booking.needs_refund_reason
+                      ? `${booking.needs_refund_reason} Kembalikan dana ke pelanggan secara manual.`
+                      : "Pelanggan sudah membayar tapi booking tidak berlaku. Kembalikan dana ke pelanggan secara manual."}
+                  </p>
                 </div>
               ) : null}
 

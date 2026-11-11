@@ -178,6 +178,26 @@ type BookingDetail struct {
 	Options               []BookingOptionDetail          `json:"options"`
 	Orders                []OrderItem                    `json:"orders"`
 	Events                []BookingEvent                 `json:"events"`
+	// AllowedActions: aksi admin yang SAH menurut state booking (sumber tunggal
+	// gating web + mobile; izin role tetap dicek klien & middleware).
+	AllowedActions *BookingAllowedActions `db:"-" json:"allowed_actions,omitempty"`
+}
+
+type BookingAllowedActions struct {
+	Confirm           bool `json:"confirm"`
+	Start             bool `json:"start"`
+	Complete          bool `json:"complete"`
+	CompleteAndSettle bool `json:"complete_and_settle"` // sesi aktif + ada sisa → akhiri lalu lunasi
+	Cancel            bool `json:"cancel"`
+	Reschedule        bool `json:"reschedule"`
+	NoShow            bool `json:"no_show"`
+	RecordDeposit     bool `json:"record_deposit"`
+	OverrideDeposit   bool `json:"override_deposit"`
+	Settle            bool `json:"settle"`
+	Extend            bool `json:"extend"`
+	SendReceipt       bool `json:"send_receipt"`        // nota boleh dibagikan (lunas)
+	SendReceiptServer bool `json:"send_receipt_server"` // boleh lewat server (lihat fonnte.ServerReceiptAllowed)
+	NeedsRefund       bool `json:"needs_refund"`
 }
 
 type BookingPaymentMethod struct {

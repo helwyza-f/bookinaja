@@ -35,6 +35,7 @@ func NewService(db *sqlx.DB) *Service {
 	s := &Service{db: db}
 	fonnte.TenantPreSend = s.sendViaWABA
 	fonnte.TenantAutoMuted = s.autoMuted
+	fonnte.TenantHasOwnSender = s.hasOwnSender
 	return s
 }
 

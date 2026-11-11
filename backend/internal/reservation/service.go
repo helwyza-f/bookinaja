@@ -114,6 +114,9 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 		return nil, errors.New("tenant tidak valid")
 	}
 
+	if !fonnte.ServerReceiptAllowed(tenantID.String()) {
+		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan — kirim nota dari WhatsApp kamu sendiri")
+	}
 	receipt, err := s.repo.GetReceiptContext(ctx, bookingID, tenantID)
 	if err != nil {
 		return nil, errors.New("booking tidak ditemukan")
@@ -2204,7 +2207,12 @@ func (s *Service) GetAdvancedAnalytics(ctx context.Context, tenantID string, day
 func (s *Service) GetDetailForAdmin(ctx context.Context, id, tenantID string) (*BookingDetail, error) {
 	bID, _ := uuid.Parse(id)
 	tID, _ := uuid.Parse(tenantID)
-	return s.repo.FindByID(ctx, bID, tID)
+	d, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || d == nil {
+		return d, err
+	}
+	d.AllowedActions = computeAllowedActions(d, time.Now(), fonnte.ServerReceiptAllowed(tenantID))
+	return d, nil
 }
 
 func (s *Service) SyncSessionState(ctx context.Context, bookingID, tenantID string) (*BookingDetail, error) {
@@ -2472,8 +2480,8 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		return nil
 	}
 	if nextStatus == "no_show" {
-		if currentStatus != "confirmed" && currentStatus != "active" {
-			return errors.New("HANYA BOOKING CONFIRMED/AKTIF YANG BISA DITANDAI TIDAK HADIR")
+		if currentStatus != "confirmed" {
+			return errors.New("HANYA BOOKING TERKONFIRMASI YANG BELUM DIMULAI YANG BISA DITANDAI TIDAK HADIR")
 		}
 		return nil
 	}

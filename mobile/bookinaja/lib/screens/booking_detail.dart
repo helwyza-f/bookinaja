@@ -407,6 +407,7 @@ class _DetailView extends StatelessWidget {
             ]),
           ),
         // Konteks: booking sedang menunggu DP dari customer.
+        if (d.needsRefund) _needsRefundBanner(d),
         if (d.canRecordDeposit) _waitingDpBanner(d),
 
         // === AKSI UTAMA (state-driven): satu CTA paling relevan per state, di
@@ -416,15 +417,20 @@ class _DetailView extends StatelessWidget {
           final amountDueNow = d.depositAmount > 0 ? d.depositAmount : d.grandTotal;
           final outstanding = (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal);
           Widget? primary;
-          if (d.canRecordDeposit && auth.can(Perm.bookingsUpdate)) {
+          if (d.canRecordDeposit && auth.can(Perm.posCashSettle)) {
             primary = _primary('${d.depositActionLabel} · Rp${rupiah(amountDueNow)}', BK.accent,
                 disabled ? null : () => _payDeposit(context, d));
           } else if (d.canStart && auth.can(Perm.sessionsStart)) {
             primary = _primary('▶ Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai'));
+          } else if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle)) {
+            // Sesi aktif + masih ada sisa: akhiri lalu langsung buka pelunasan
+            // (backend hanya menerima pelunasan setelah sesi selesai).
+            primary = _primary(_isOvertime(d) ? '■ Akhiri & Lunasi (lewat waktu)' : '■ Akhiri & Lunasi · Rp${rupiah(outstanding)}',
+                _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _completeAndSettle(context));
           } else if (d.canComplete && auth.can(Perm.sessionsComplete)) {
             primary = _primary(_isOvertime(d) ? '■ Akhiri sesi (lewat waktu)' : '■ Akhiri sesi',
                 _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri'));
-          } else if (d.canSettle && auth.can(Perm.bookingsUpdate)) {
+          } else if (d.canSettle && auth.can(Perm.posCashSettle)) {
             primary = _primary('Lunasi · Rp${rupiah(outstanding)}', BK.accent, disabled ? null : () => _paySettle(context, d));
           }
           return primary ?? const SizedBox.shrink();
@@ -434,11 +440,10 @@ class _DetailView extends StatelessWidget {
         // no-show, dan override (paling bawah — bypass kebijakan). ===
         Builder(builder: (_) {
           final acts = <Widget>[
-            // A1: saat sesi aktif, primary = "Akhiri"; lunasi jadi opsi sekunder
-            // (mis. bayar di tengah sesi) — tak perlu menunggu sesi diakhiri.
-            if (!d.isFinal && d.isActive && d.canSettle && auth.can(Perm.bookingsUpdate))
-              _primary('Lunasi · Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', BK.accent,
-                  disabled ? null : () => _paySettle(context, d), outline: true),
+            // Primary sudah "Akhiri & Lunasi" → sediakan "Akhiri saja" (bayar nanti).
+            if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
+              _primary('Akhiri saja (lunasi nanti)', BK.accent,
+                  disabled ? null : () => _run(context, context.read<BookingDetailController>().end, 'Sesi diakhiri'), outline: true),
             if (!d.isFinal && d.isActive && auth.can(Perm.sessionsExtend))
               _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
             if (!d.isFinal && d.isActive && (auth.sessionFnbEnabled || auth.sessionAddonEnabled) && auth.can(Perm.posOrderAdd))
@@ -449,7 +454,7 @@ class _DetailView extends StatelessWidget {
             // (_receiptBar) — selalu tersedia utk reprint, tak memenuhi body.
             if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
               _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
-            if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
+            if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.sessionsStart)) _overrideLink(context, disabled),
           ];
           if (acts.isEmpty) return const SizedBox.shrink();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), _groupLabel('Aksi lain'), ...acts]);
@@ -793,6 +798,27 @@ class _DetailView extends StatelessWidget {
   }
 
   // Banner konteks saat booking menunggu DP — biar admin paham statusnya.
+  // Customer sudah bayar tapi booking gugur (mis. kalah rebutan slot) → admin
+  // wajib mengembalikan dana manual. Paritas web admin.
+  Widget _needsRefundBanner(BookingDetail d) => Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.radius)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.currency_exchange_rounded, size: 18, color: BK.crit),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Perlu refund · Rp${rupiah(d.paidAmount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
+            const SizedBox(height: 2),
+            Text(
+                d.needsRefundReason.isNotEmpty
+                    ? '${d.needsRefundReason} Kembalikan dana ke pelanggan secara manual.'
+                    : 'Pelanggan sudah membayar tapi booking tidak berlaku. Kembalikan dana ke pelanggan secara manual.',
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+          ])),
+        ]),
+      );
+
   Widget _waitingDpBanner(BookingDetail d) => Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.all(12),
@@ -945,6 +971,15 @@ class _DetailView extends StatelessWidget {
   // Tunai, jadi tak pernah lagi "catat diam-diam" tanpa pilihan metode.
   void _payDeposit(BuildContext context, BookingDetail d) =>
       _paymentSheet(context, d, 'deposit');
+
+  // Akhiri sesi → muat ulang → buka sheet pelunasan dgn data terbaru.
+  Future<void> _completeAndSettle(BuildContext context) async {
+    final c = context.read<BookingDetailController>();
+    await _run(context, c.end, 'Sesi diakhiri');
+    final d = c.detail;
+    if (!context.mounted || d == null || !d.canSettle) return;
+    _paySettle(context, d);
+  }
 
   void _paySettle(BuildContext context, BookingDetail d) =>
       _paymentSheet(context, d, 'settlement');

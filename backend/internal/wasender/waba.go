@@ -236,3 +236,10 @@ func (s *Service) testWABA(ctx context.Context, x *Sender, target, msg string) e
 	}
 	return errors.New("template pesan masih ditinjau Meta (biasanya beberapa menit sampai 24 jam). Coba lagi nanti")
 }
+
+// hasOwnSender: tenant punya WABA aktif → kirim dari nomor tenant sendiri.
+func (s *Service) hasOwnSender(tenantID string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return s.wabaFor(ctx, tenantID).ok
+}
