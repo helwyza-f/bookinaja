@@ -18,7 +18,6 @@ type Customer struct {
 	AvatarURL *string    `db:"avatar_url" json:"avatar_url,omitempty"`
 
 	// CRM Fields (Physical Data - Persistent)
-	Tier               string     `db:"tier" json:"tier"` // NEW, REGULAR, GOLD, VIP
 	TotalVisits        int        `db:"total_visits" json:"total_visits"`
 	TotalSpent         int64      `db:"total_spent" json:"total_spent"`
 	LastVisit          *time.Time `db:"last_visit" json:"last_visit"`
@@ -48,10 +47,9 @@ type Customer struct {
 	// punya akun & hanya dipakai tenant ini); "tenant" = edit jadi nama alias.
 	NameScope string `db:"name_scope" json:"name_scope,omitempty"`
 
-	LoyaltyPoints int       `db:"loyalty_points" json:"loyalty_points"`
-	Notes         string    `db:"notes" json:"notes"`
-	CreatedAt     time.Time `db:"created_at" json:"created_at"`
-	UpdatedAt     time.Time `db:"updated_at" json:"updated_at"`
+	Notes     string    `db:"notes" json:"notes"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 }
 
 // --- DTO (Data Transfer Object) ---
@@ -101,7 +99,6 @@ type AdminUpsertCustomerReq struct {
 	Name           string  `json:"name"`
 	Phone          string  `json:"phone"`
 	Email          *string `json:"email"`
-	Tier           *string `json:"tier"`
 	City           *string `json:"city"`
 	Province       *string `json:"province"`
 	Gender         *string `json:"gender"`
@@ -180,11 +177,9 @@ type GoogleProfilePreview struct {
 
 // CustomerDashboardData: Menampung data untuk Mobile Dashboard /me
 type CustomerDashboardData struct {
-	Customer          Customer             `json:"customer"`
-	Points            int                  `json:"points"`
-	PointActivity     []CustomerPointEvent `json:"point_activity"`
-	ProfileCompletion int                  `json:"profile_completion"`
-	IdentityMethods   []string             `json:"identity_methods"`
+	Customer          Customer `json:"customer"`
+	ProfileCompletion int      `json:"profile_completion"`
+	IdentityMethods   []string `json:"identity_methods"`
 	// Dipisah agar Frontend bisa render Tab "Active" vs "History" dengan benar
 	ActiveBookings []RecentHistoryDTO `json:"active_bookings"`
 	ActiveOrders   []RecentHistoryDTO `json:"active_orders"`
@@ -193,15 +188,13 @@ type CustomerDashboardData struct {
 }
 
 type CustomerPortalSummaryData struct {
-	CustomerID        string               `json:"customer_id"`
-	Customer          Customer             `json:"customer"`
-	Points            int                  `json:"points"`
-	PointActivity     []CustomerPointEvent `json:"point_activity"`
-	ProfileCompletion int                  `json:"profile_completion"`
-	IdentityMethods   []string             `json:"identity_methods"`
-	ActiveBookings    []RecentHistoryDTO   `json:"active_bookings"`
-	ActiveOrders      []RecentHistoryDTO   `json:"active_orders"`
-	PastHistory       []RecentHistoryDTO   `json:"past_history"`
+	CustomerID        string             `json:"customer_id"`
+	Customer          Customer           `json:"customer"`
+	ProfileCompletion int                `json:"profile_completion"`
+	IdentityMethods   []string           `json:"identity_methods"`
+	ActiveBookings    []RecentHistoryDTO `json:"active_bookings"`
+	ActiveOrders      []RecentHistoryDTO `json:"active_orders"`
+	PastHistory       []RecentHistoryDTO `json:"past_history"`
 }
 
 type CustomerPortalActiveData struct {
@@ -217,12 +210,10 @@ type CustomerPortalHistoryData struct {
 }
 
 type CustomerPortalSettingsData struct {
-	Customer        Customer             `json:"customer"`
-	Points          int                  `json:"points"`
-	PointActivity   []CustomerPointEvent `json:"point_activity"`
-	PastHistory     []RecentHistoryDTO   `json:"past_history"`
-	IdentityMethods []string             `json:"identity_methods"`
-	HasPassword     bool                 `json:"has_password"`
+	Customer        Customer           `json:"customer"`
+	PastHistory     []RecentHistoryDTO `json:"past_history"`
+	IdentityMethods []string           `json:"identity_methods"`
+	HasPassword     bool               `json:"has_password"`
 }
 
 type CustomerPointEvent struct {

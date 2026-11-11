@@ -1934,7 +1934,6 @@ func (r *Repository) ListTenantCustomerReport(ctx context.Context, tenantID uuid
 				COALESCE(NULLIF(c.name, ''), '-') AS nama,
 				COALESCE(c.phone, '') AS phone,
 				COALESCE(c.email, '') AS email,
-				COALESCE(c.tier, '') AS tier,
 				a.kunjungan AS kunjungan,
 				a.belanja AS belanja,
 				a.terakhir AS terakhir,

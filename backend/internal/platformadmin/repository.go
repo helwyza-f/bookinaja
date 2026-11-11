@@ -750,7 +750,7 @@ func (r *Repository) ListCustomers(ctx context.Context) ([]map[string]any, error
 			c.name,
 			c.email,
 			c.phone,
-			c.tier, c.account_status, c.account_stage, c.registration_source,
+			c.account_status, c.account_stage, c.registration_source,
 			c.phone_verified_at, c.email_verified_at, c.last_login_method, c.last_login_at,
 			c.profile_completed_at, c.marketing_opt_in, c.birth_date, c.gender,
 			c.city, c.province, c.country_code, c.created_at,
@@ -794,7 +794,6 @@ func (r *Repository) ListCustomersByTenant(ctx context.Context, tenantID string)
 			c.name,
 			c.email,
 			c.phone,
-			c.tier,
 			COALESCE(c.total_visits, 0) AS visits,
 			COALESCE(c.total_spent, 0) AS spend,
 			c.last_visit,
@@ -830,11 +829,11 @@ func (r *Repository) ListCustomersByTenant(ctx context.Context, tenantID string)
 func (r *Repository) GetCustomer360(ctx context.Context, customerID string) (map[string]any, error) {
 	var customer map[string]any
 	rows, err := r.db.QueryxContext(ctx, `
-		SELECT id::text, name, email, phone, avatar_url, tier, account_status,
+		SELECT id::text, name, email, phone, avatar_url, account_status,
 			account_stage, registration_source, phone_verified_at, email_verified_at,
 			last_login_method, last_login_at, silent_registered_at, profile_completed_at,
 			marketing_opt_in, birth_date, gender, city, province, country_code,
-			loyalty_points, created_at, updated_at,
+			created_at, updated_at,
 			(SELECT COUNT(*) FROM customer_favorites f WHERE f.customer_id=customers.id) AS favorites_count
 		FROM customers WHERE id::text = $1 LIMIT 1`, customerID)
 	if err != nil {

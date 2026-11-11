@@ -378,8 +378,6 @@ func (h *Handler) ValidateCustomer(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"id":             cust.ID,
 		"name":           cust.Name,
-		"tier":           cust.Tier,
-		"loyalty_points": cust.LoyaltyPoints,
 	})
 }
 
@@ -837,43 +835,15 @@ func (h *Handler) GetHistory(c *gin.Context) {
 }
 
 func (h *Handler) GetPoints(c *gin.Context) {
-	id := c.Param("id")
-	tenantID := c.MustGet("tenantID").(string)
-	limit := 20
-	if raw := c.Query("limit"); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			limit = parsed
-		}
-	}
-
-	points, err := h.service.GetPointSummary(c.Request.Context(), id, tenantID, limit)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Riwayat poin tidak ditemukan"})
-		return
-	}
-
-	c.JSON(http.StatusOK, points)
+	// Poin global lama dipensiunkan (loyalti kini lewat Program Loyalti).
+	// Endpoint dipertahankan utk klien lama → selalu kosong.
+	c.JSON(http.StatusOK, gin.H{"balance": 0, "earned_at_tenant": 0, "earning_rule_label": "", "activity": []any{}})
 }
 
 // GetMyPoints GET /user/me/points — riwayat poin lintas-tenant customer login.
 func (h *Handler) GetMyPoints(c *gin.Context) {
-	customerIDStr, exists := c.Get("customerID")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid, silakan login kembali"})
-		return
-	}
-	limit := 30
-	if raw := c.Query("limit"); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			limit = parsed
-		}
-	}
-	events, err := h.service.GetMyPointActivity(c.Request.Context(), customerIDStr.(string), limit)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": events})
+	// Poin global lama dipensiunkan — kosong utk klien lama.
+	c.JSON(http.StatusOK, gin.H{"items": []any{}})
 }
 
 // SearchByPhone digunakan untuk pencarian instan di POS kasir

@@ -548,10 +548,8 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*Customer, err
 		PhoneVerifiedAt:    timePtr(time.Now().UTC()),
 		ProfileCompletedAt: timePtr(time.Now().UTC()),
 		CountryCode:        "ID",
-		Tier:               "NEW",
 		TotalVisits:        0,
 		TotalSpent:         0,
-		LoyaltyPoints:      0,
 	}
 
 	id, err := s.repo.Upsert(ctx, cust)
@@ -688,8 +686,6 @@ func (s *Service) ClaimGoogleAccount(ctx context.Context, req GoogleClaimReq) (*
 		GoogleSubject:      &identity.Subject,
 		AvatarURL:          identity.AvatarURL,
 		CountryCode:        "ID",
-		Tier:               "NEW",
-		LoyaltyPoints:      0,
 	}
 	if identity.EmailVerified && identity.Email != nil && strings.TrimSpace(*identity.Email) != "" {
 		cust.EmailVerifiedAt = timePtr(time.Now().UTC())
@@ -798,10 +794,8 @@ func (s *Service) StartRegistration(ctx context.Context, req RegisterReq) (*Cust
 		AccountStage:       "provisioned",
 		RegistrationSource: "manual",
 		CountryCode:        "ID",
-		Tier:               "NEW",
 		TotalVisits:        0,
 		TotalSpent:         0,
-		LoyaltyPoints:      0,
 	}
 	if existingByPhone != nil && strings.TrimSpace(existingByPhone.RegistrationSource) != "" {
 		cust.RegistrationSource = existingByPhone.RegistrationSource
@@ -982,24 +976,6 @@ func (s *Service) SyncStats(ctx context.Context, customerID uuid.UUID, totalSpen
 	return s.repo.IncrementStats(ctx, customerID, totalSpent)
 }
 
-func (s *Service) AwardBookingPoints(ctx context.Context, customerID, tenantID, bookingID uuid.UUID, paidAmount int64) (int, error) {
-	if paidAmount <= 0 {
-		return 0, nil
-	}
-	points := int(math.Floor(float64(paidAmount) / float64(pointRupiahDivisor)))
-	if points <= 0 {
-		return 0, nil
-	}
-	return s.repo.AwardBookingPoints(
-		ctx,
-		customerID,
-		tenantID,
-		bookingID,
-		paidAmount,
-		points,
-		"Earned from booking payment",
-	)
-}
 
 // GetDashboardData menyiapkan data untuk Portal Customer (/me) dengan pemisahan Active vs History.
 func (s *Service) GetDashboardData(ctx context.Context, customerID uuid.UUID) (*CustomerDashboardData, error) {
@@ -1032,11 +1008,6 @@ func (s *Service) GetDashboardData(ctx context.Context, customerID uuid.UUID) (*
 		log.Printf("customer dashboard past orders failed customer_id=%s err=%v", customerID.String(), err)
 		pastOrders = []RecentHistoryDTO{}
 	}
-	pointActivity, err := s.repo.ListPointActivity(ctx, customerID, nil, 8)
-	if err != nil {
-		log.Printf("customer dashboard point activity failed customer_id=%s err=%v", customerID.String(), err)
-		pointActivity = []CustomerPointEvent{}
-	}
 	if active == nil {
 		active = []RecentHistoryDTO{}
 	}
@@ -1049,14 +1020,9 @@ func (s *Service) GetDashboardData(ctx context.Context, customerID uuid.UUID) (*
 	if pastOrders == nil {
 		pastOrders = []RecentHistoryDTO{}
 	}
-	if pointActivity == nil {
-		pointActivity = []CustomerPointEvent{}
-	}
 
 	return &CustomerDashboardData{
 		Customer:          *cust,
-		Points:            cust.LoyaltyPoints,
-		PointActivity:     pointActivity,
 		ProfileCompletion: calculateProfileCompletion(*cust),
 		IdentityMethods:   customerIdentityMethods(*cust),
 		ActiveBookings:    active,
@@ -1078,9 +1044,6 @@ func (s *Service) GetPortalSummaryData(ctx context.Context, customerID uuid.UUID
 		}
 		if cached.PastHistory == nil {
 			cached.PastHistory = []RecentHistoryDTO{}
-		}
-		if cached.PointActivity == nil {
-			cached.PointActivity = []CustomerPointEvent{}
 		}
 		return &cached, nil
 	}
@@ -1106,11 +1069,6 @@ func (s *Service) GetPortalSummaryData(ctx context.Context, customerID uuid.UUID
 		log.Printf("customer summary past bookings failed customer_id=%s err=%v", customerID.String(), err)
 		past = []RecentHistoryDTO{}
 	}
-	pointActivity, err := s.repo.ListPointActivity(ctx, customerID, nil, 3)
-	if err != nil {
-		log.Printf("customer summary point activity failed customer_id=%s err=%v", customerID.String(), err)
-		pointActivity = []CustomerPointEvent{}
-	}
 
 	if active == nil {
 		active = []RecentHistoryDTO{}
@@ -1121,15 +1079,10 @@ func (s *Service) GetPortalSummaryData(ctx context.Context, customerID uuid.UUID
 	if past == nil {
 		past = []RecentHistoryDTO{}
 	}
-	if pointActivity == nil {
-		pointActivity = []CustomerPointEvent{}
-	}
 
 	result := &CustomerPortalSummaryData{
 		CustomerID:        customerID.String(),
 		Customer:          *cust,
-		Points:            cust.LoyaltyPoints,
-		PointActivity:     pointActivity,
 		ProfileCompletion: calculateProfileCompletion(*cust),
 		IdentityMethods:   customerIdentityMethods(*cust),
 		ActiveBookings:    active,
@@ -1220,9 +1173,6 @@ func (s *Service) GetPortalSettingsData(ctx context.Context, customerID uuid.UUI
 	cacheKey := s.portalCacheKey("settings", customerID)
 	var cached CustomerPortalSettingsData
 	if s.portalCacheGet(ctx, cacheKey, &cached) {
-		if cached.PointActivity == nil {
-			cached.PointActivity = []CustomerPointEvent{}
-		}
 		if cached.PastHistory == nil {
 			cached.PastHistory = []RecentHistoryDTO{}
 		}
@@ -1234,18 +1184,10 @@ func (s *Service) GetPortalSettingsData(ctx context.Context, customerID uuid.UUI
 		return nil, fmt.Errorf("profil pelanggan tidak ditemukan")
 	}
 
-	pointActivity, err := s.repo.ListPointActivity(ctx, customerID, nil, 3)
-	if err != nil {
-		log.Printf("customer settings point activity failed customer_id=%s err=%v", customerID.String(), err)
-		pointActivity = []CustomerPointEvent{}
-	}
 	past, err := s.repo.GetPastHistory(ctx, customerID, 3)
 	if err != nil {
 		log.Printf("customer settings past bookings failed customer_id=%s err=%v", customerID.String(), err)
 		past = []RecentHistoryDTO{}
-	}
-	if pointActivity == nil {
-		pointActivity = []CustomerPointEvent{}
 	}
 	if past == nil {
 		past = []RecentHistoryDTO{}
@@ -1253,8 +1195,6 @@ func (s *Service) GetPortalSettingsData(ctx context.Context, customerID uuid.UUI
 
 	result := &CustomerPortalSettingsData{
 		Customer:        *cust,
-		Points:          cust.LoyaltyPoints,
-		PointActivity:   pointActivity,
 		PastHistory:     past,
 		IdentityMethods: customerIdentityMethods(*cust),
 		HasPassword:     cust.Password != nil && strings.TrimSpace(*cust.Password) != "",
@@ -1747,57 +1687,7 @@ func (s *Service) AdminUpdateCustomer(ctx context.Context, id, tenantID string, 
 	return s.repo.AdminUpdateCustomer(ctx, cID, tID, req)
 }
 
-// GetMyPointActivity mengembalikan riwayat poin lintas-tenant untuk customer
-// yang sedang login (dipakai layar loyalty mobile).
-func (s *Service) GetMyPointActivity(ctx context.Context, customerID string, limit int) ([]CustomerPointEvent, error) {
-	cid, err := uuid.Parse(customerID)
-	if err != nil {
-		return nil, errors.New("ID pelanggan tidak valid")
-	}
-	events, err := s.repo.ListPointActivity(ctx, cid, nil, limit)
-	if err != nil {
-		return nil, err
-	}
-	if events == nil {
-		events = []CustomerPointEvent{}
-	}
-	return events, nil
-}
 
-func (s *Service) GetPointSummary(ctx context.Context, id, tenantID string, limit int) (*CustomerPointSummary, error) {
-	cID, err := uuid.Parse(id)
-	if err != nil {
-		return nil, fmt.Errorf("id customer tidak valid")
-	}
-
-	cust, err := s.repo.FindByID(ctx, cID)
-	if err != nil || cust == nil {
-		return nil, fmt.Errorf("customer tidak ditemukan")
-	}
-
-	var tenantUUID *uuid.UUID
-	earnedAtTenant := 0
-	if strings.TrimSpace(tenantID) != "" {
-		tID, err := uuid.Parse(tenantID)
-		if err != nil {
-			return nil, fmt.Errorf("id tenant tidak valid")
-		}
-		tenantUUID = &tID
-		earnedAtTenant, _ = s.repo.SumEarnedPointsAtTenant(ctx, cID, tID)
-	}
-
-	activity, err := s.repo.ListPointActivity(ctx, cID, tenantUUID, limit)
-	if err != nil {
-		return nil, err
-	}
-
-	return &CustomerPointSummary{
-		Balance:          cust.LoyaltyPoints,
-		EarnedAtTenant:   earnedAtTenant,
-		Activity:         activity,
-		EarningRuleLabel: "1 poin setiap Rp10.000 pembayaran lunas",
-	}, nil
-}
 
 func (s *Service) sendOTP(ctx context.Context, key, phone, name, purpose string) error {
 	if err := s.enforceOTPSendLimit(ctx, key); err != nil {

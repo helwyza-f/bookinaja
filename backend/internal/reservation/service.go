@@ -1458,7 +1458,6 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 		"actor_role":      actor.Role,
 		"settlement_mode": "cash",
 	})
-	_, _ = s.customerService.AwardBookingPoints(ctx, detail.CustomerID, detail.TenantID, detail.ID, int64(detail.GrandTotal))
 	// Awareness loyalti: pelunasan cash → earn stempel terbit (completed+settled).
 	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
 		go s.loyaltyFlusher.Flush(context.Background(), detail.TenantID, detail.CustomerID)

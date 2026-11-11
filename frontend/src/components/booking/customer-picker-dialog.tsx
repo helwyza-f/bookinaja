@@ -121,11 +121,6 @@ export function CustomerPickerDialog({
                       {c.total_visits ? ` · ${c.total_visits}x kunjungan` : ""}
                     </div>
                   </div>
-                  {c.tier ? (
-                    <span className="shrink-0 rounded-full bg-[var(--bookinaja-50)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--bookinaja-600)] dark:bg-white/10 dark:text-[var(--bookinaja-300)]">
-                      {c.tier}
-                    </span>
-                  ) : null}
                 </button>
               );
             })

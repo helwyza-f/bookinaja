@@ -15,10 +15,8 @@ import {
   Phone,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Upload,
   User,
-  Wallet,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
@@ -189,7 +187,6 @@ export default function UserSettingsPage() {
 
   const customer = data?.customer;
   const history = data?.past_history || [];
-  const pointActivity = data?.point_activity || [];
   const identityMethods = data?.identity_methods || [];
   const hasPassword = Boolean(data?.has_password);
   const hasEmail = Boolean(customer?.email?.trim());
@@ -754,12 +751,6 @@ export default function UserSettingsPage() {
                     {customer?.email || customer?.phone || "Bookinaja"}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                      Tier {customer?.tier || "NEW"}
-                    </Badge>
-                    <Badge className="rounded-full border-none bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200">
-                      {(data?.points || 0).toLocaleString("id-ID")} points
-                    </Badge>
                     <Badge
                       className={`rounded-full border-none ${
                         emailVerified
@@ -793,17 +784,7 @@ export default function UserSettingsPage() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <MiniStat
-                label="Points"
-                value={(data?.points || 0).toLocaleString("id-ID")}
-                icon={Wallet}
-              />
-              <MiniStat
-                label="Tier"
-                value={customer?.tier || "NEW"}
-                icon={Sparkles}
-              />
+            <div className="grid grid-cols-1 gap-2">
               <MiniStat
                 label="Riwayat"
                 value={String(history.length)}
@@ -936,48 +917,6 @@ export default function UserSettingsPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-            <CardContent className="space-y-3 p-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                  Aktivitas points
-                </p>
-                <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                  Perolehan loyalty terbaru
-                </p>
-              </div>
-
-              {pointActivity.length ? (
-                pointActivity.slice(0, 3).map((event) => (
-                  <div
-                    key={event.id}
-                    className="flex items-center justify-between rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-950 dark:text-white">
-                        {event.tenant_name || "Bookinaja"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {new Date(event.created_at).toLocaleDateString(
-                          "id-ID",
-                          {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
-                      </p>
-                    </div>
-                    <p className="text-sm font-semibold text-blue-600 dark:text-blue-300">
-                      +{event.points}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <EmptyBlock label="Belum ada aktivitas loyalty yang tercatat." />
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
 
