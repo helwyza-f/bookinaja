@@ -532,6 +532,11 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	if err != nil {
 		return nil, nil, errors.New("UNIT TIDAK DITEMUKAN")
 	}
+	// Resource dinonaktifkan tenant (status maintenance) tak bisa dibooking
+	// pelanggan; admin (manual) tetap boleh.
+	if !isManualWalkIn && strings.EqualFold(strings.TrimSpace(resDetail.Status), "maintenance") {
+		return nil, nil, errors.New("UNIT SEDANG TIDAK TERSEDIA")
+	}
 	tID := resDetail.TenantID
 
 	// 2. PARSE WAKTU MULAI (ISO8601)
