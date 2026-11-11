@@ -40,7 +40,9 @@ class SubscriptionQrisScreen extends StatefulWidget {
 
 class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     with WidgetsBindingObserver {
-  static const _pollEvery = Duration(seconds: 3);
+  // Webhook Xendit yang menandai lunas di server; polling ini hanya menjemput
+  // status itu (ringan, 1 GET kecil). Cek instan juga saat app kembali aktif.
+  static const _pollEvery = Duration(seconds: 5);
   static const _failStatuses = {'cancelled', 'denied', 'failed'};
 
   late CheckoutResult _charge = widget.result;
@@ -48,7 +50,9 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
   Timer? _poll;
   Timer? _tick;
   DateTime? _expiresAt;
-  Duration _remaining = Duration.zero;
+  // Hitung mundur lewat notifier: hanya teks timer yang rebuild tiap detik,
+  // bukan seluruh layar (QR mahal digambar ulang → terasa lag).
+  final _remaining = ValueNotifier<Duration>(Duration.zero);
   bool _regenerating = false;
   bool _cancelling = false;
   bool _sharing = false;
@@ -71,6 +75,7 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopTimers();
+    _remaining.dispose();
     super.dispose();
   }
 
@@ -92,7 +97,9 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     _updateRemaining();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(_updateRemaining);
+      final wasWaiting = _phase == _Phase.waiting;
+      _updateRemaining();
+      if (wasWaiting && _phase != _Phase.waiting) setState(() {});
     });
     _poll = Timer.periodic(_pollEvery, (_) => _check());
   }
@@ -101,7 +108,7 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     final exp = _expiresAt;
     if (exp == null) return;
     final left = exp.difference(DateTime.now());
-    _remaining = left.isNegative ? Duration.zero : left;
+    _remaining.value = left.isNegative ? Duration.zero : left;
     if (left <= Duration.zero && _phase == _Phase.waiting) {
       _phase = _Phase.expired;
       _stopTimers();
@@ -406,7 +413,6 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
   }
 
   Widget _qrBody() {
-    final low = _expiresAt != null && _remaining < const Duration(minutes: 5);
     return Column(
       children: [
         Container(
@@ -429,11 +435,13 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
               Text('PT Helwiza Teknologi Nusantara', style: BKText.small.copyWith(color: BK.ink3)),
               Padding(
                 padding: const EdgeInsets.all(BK.s3),
-                child: QrImageView(
-                  data: _charge.qrString,
-                  version: QrVersions.auto,
-                  size: 232,
-                  backgroundColor: Colors.white,
+                child: RepaintBoundary(
+                  child: QrImageView(
+                    data: _charge.qrString,
+                    version: QrVersions.auto,
+                    size: 232,
+                    backgroundColor: Colors.white,
+                  ),
                 ),
               ),
               Container(
@@ -448,17 +456,23 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
         ),
         if (_expiresAt != null) ...[
           const SizedBox(height: BK.s3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.schedule_rounded, size: 16, color: low ? BK.pend : BK.ink2),
-              const SizedBox(width: 6),
-              Text('Bayar dalam ${_fmt(_remaining)}',
-                  style: BKText.bodyStrong.copyWith(
-                    color: low ? BK.pend : BK.ink,
-                    fontFeatures: const [ui.FontFeature.tabularFigures()],
-                  )),
-            ],
+          ValueListenableBuilder<Duration>(
+            valueListenable: _remaining,
+            builder: (_, left, _) {
+              final low = left < const Duration(minutes: 5);
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.schedule_rounded, size: 16, color: low ? BK.pend : BK.ink2),
+                  const SizedBox(width: 6),
+                  Text('Bayar dalam ${_fmt(left)}',
+                      style: BKText.bodyStrong.copyWith(
+                        color: low ? BK.pend : BK.ink,
+                        fontFeatures: const [ui.FontFeature.tabularFigures()],
+                      )),
+                ],
+              );
+            },
           ),
         ],
         const SizedBox(height: BK.s2),
