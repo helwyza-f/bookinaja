@@ -4,7 +4,7 @@
 // (baris + thumbnail), toggle Aktif/Nonaktif cepat, chip filter kategori, dan
 // banner peringatan saat resource belum punya opsi harga (belum bisa dibooking).
 // Detail/pengelolaan opsi harga & addon di /admin/resources/[id].
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -103,40 +103,80 @@ export default function ResourcesPage() {
   const [reordering, setReordering] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
 
-  // Drag & drop pakai pointer events (mouse + sentuh, tanpa library). Urutan
-  // diubah live selama drag; disimpan sekali saat dilepas.
+  // Drag & drop pakai pointer events (mouse + sentuh, tanpa library). Baris
+  // yang diseret mengikuti pointer (translateY); baris lain bergeser halus
+  // (FLIP). Urutan disimpan sekali saat dilepas.
+  const listRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const [dragId, setDragId] = useState<string | null>(null);
+  const [pointerY, setPointerY] = useState(0);
+  const grabOffset = useRef(0);
   const dragStart = useRef<ResourceRow[] | null>(null);
+  const lastTops = useRef(new Map<string, number>());
+
+  // Posisi layout (tanpa transform) relatif viewport.
+  const layoutTop = (el: HTMLDivElement) =>
+    (listRef.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
 
   const onDragStart = (e: React.PointerEvent<HTMLElement>, id: string) => {
     if (savingOrder) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    const el = rowRefs.current.get(id);
+    grabOffset.current = el ? e.clientY - layoutTop(el) : 0;
     dragStart.current = resources;
+    setPointerY(e.clientY);
     setDragId(id);
   };
 
   const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
     if (!dragId) return;
     const y = e.clientY;
+    setPointerY(y);
     setResources((list) => {
       const others = list.filter((r) => r.id !== dragId);
       let idx = 0;
       for (const r of others) {
         const el = rowRefs.current.get(r.id);
         if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top + rect.height / 2 < y) idx += 1;
+        if (layoutTop(el) + el.offsetHeight / 2 < y) idx += 1;
       }
       const cur = list.findIndex((r) => r.id === dragId);
       if (cur === idx) return list;
-      const dragged = list[cur];
       const next = [...others];
-      next.splice(idx, 0, dragged);
+      next.splice(idx, 0, list[cur]);
       return next;
     });
   };
+
+  // Setelah tiap render saat mode urut: baris diseret ikut pointer; baris lain
+  // dianimasikan dari posisi lama ke posisi baru.
+  useLayoutEffect(() => {
+    if (!reordering) return;
+    const tops = new Map<string, number>();
+    rowRefs.current.forEach((el, id) => {
+      const top = el.offsetTop;
+      tops.set(id, top);
+      if (id === dragId) {
+        const dy = pointerY - grabOffset.current - layoutTop(el);
+        el.style.transition = "none";
+        el.style.transform = `translateY(${dy}px)`;
+        return;
+      }
+      const prev = lastTops.current.get(id);
+      if (prev !== undefined && prev !== top) {
+        el.style.transition = "none";
+        el.style.transform = `translateY(${prev - top}px)`;
+        void el.offsetHeight; // paksa reflow sebelum animasi
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      } else if (!dragId) {
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      }
+    });
+    lastTops.current = tops;
+  });
 
   const onDragEnd = async () => {
     if (!dragId) return;
@@ -356,7 +396,7 @@ export default function ResourcesPage() {
           className="min-h-[32vh]"
         />
       ) : (
-        <div className={reordering ? "space-y-2" : "space-y-3"}>
+        <div ref={listRef} className={reordering ? "relative space-y-2" : "space-y-3"}>
           {filtered.map((item, index) => {
             const active = isActive(item.status);
             const busy = Boolean(busyIds[item.id]);
