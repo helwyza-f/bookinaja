@@ -134,7 +134,7 @@ export default function TenantDetailPage({
           <TabsTrigger value="overview">Profil & Aktivitas</TabsTrigger>
           <TabsTrigger value="customers">Pelanggan</TabsTrigger>
           <TabsTrigger value="transactions">Transaksi</TabsTrigger>
-          <TabsTrigger value="notifications">Notif Midtrans</TabsTrigger>
+          <TabsTrigger value="notifications">Notifikasi pembayaran</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
