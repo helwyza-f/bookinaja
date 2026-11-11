@@ -739,10 +739,10 @@ func (r *Repository) AdminCreateCustomer(ctx context.Context, tenantID uuid.UUID
 		INSERT INTO customers (
 			id, tenant_id, name, phone, email, notes,
 			total_visits, total_spent,
-			account_status, registration_source, created_at, updated_at
+			account_status, account_stage, registration_source, created_at, updated_at
 		) VALUES (
 			gen_random_uuid(), $1, $2, $3, $4, $5,
-			0, 0, 'verified', 'manual', NOW(), NOW()
+			0, 0, 'verified', 'provisioned', 'manual', NOW(), NOW()
 		)
 		ON CONFLICT (phone) DO UPDATE SET
 			tenant_id = COALESCE(customers.tenant_id, EXCLUDED.tenant_id),
