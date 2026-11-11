@@ -38,6 +38,40 @@ class ResourcesController extends ChangeNotifier {
     return items.where((r) => r.category.trim().toLowerCase() == q).toList();
   }
 
+  /// Mode atur urutan (filter kategori dimatikan selama mode ini).
+  bool reordering = false;
+  bool savingOrder = false;
+
+  void toggleReorder() {
+    reordering = !reordering;
+    categoryFilter = '';
+    notifyListeners();
+  }
+
+  /// Pindahkan item hasil drag ([oldIndex] → [newIndex], index sudah
+  /// disesuaikan — onReorderItem) lalu simpan; rollback bila gagal.
+  Future<bool> reorder(int oldIndex, int newIndex) async {
+    final list = List<ResourceListItem>.of(items);
+    if (savingOrder || oldIndex < 0 || oldIndex >= list.length) return true;
+    if (newIndex == oldIndex) return true;
+    final prev = state;
+    list.insert(newIndex, list.removeAt(oldIndex));
+    state = AsyncValue.data(list);
+    savingOrder = true;
+    notifyListeners();
+    var ok = true;
+    try {
+      await _repo.reorder(list.map((e) => e.id).toList());
+    } catch (e) {
+      state = prev;
+      error = 'Gagal menyimpan urutan';
+      ok = false;
+    }
+    savingOrder = false;
+    notifyListeners();
+    return ok;
+  }
+
   void setCategory(String category) {
     categoryFilter = category;
     notifyListeners();

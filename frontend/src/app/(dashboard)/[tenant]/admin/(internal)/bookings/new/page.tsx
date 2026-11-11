@@ -59,6 +59,23 @@ type ResourceItem = {
   price_unit?: string;
   unit_duration?: number;
   is_default?: boolean;
+  metadata?: {
+    time_lock?: { enabled?: boolean; from?: string; to?: string };
+    day_lock?: { enabled?: boolean; days?: number[] };
+  } | null;
+};
+
+// Penguncian paket (metadata.time_lock / day_lock) — sama dgn form booking
+// customer & enforcement backend (reservation/timewindow.go).
+function parseLockClock(hhmm?: string): number | null {
+  if (!hhmm) return null;
+  if (hhmm === "24:00") return 24 * 60;
+  const [h, m] = String(hhmm).split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+const LOCK_DAY_NAMES: Record<number, string> = {
+  1: "Senin", 2: "Selasa", 3: "Rabu", 4: "Kamis", 5: "Jumat", 6: "Sabtu", 7: "Minggu",
 };
 
 type ResourceRow = {
@@ -405,9 +422,42 @@ export default function NewManualBookingPage() {
     return () => clearTimeout(timer);
   }, [custPhone]);
 
+  // Rentang jam paket (bila dikunci) & hari yang diizinkan.
+  const packageTimeWindow = useMemo(() => {
+    const tl = selectedItem?.metadata?.time_lock;
+    if (!tl?.enabled) return null;
+    const from = parseLockClock(tl.from);
+    const to = parseLockClock(tl.to);
+    if (from == null || to == null || from >= to) return null;
+    return { from, to, label: `${tl.from}–${tl.to}` };
+  }, [selectedItem]);
+  const packageDayLock = useMemo(() => {
+    const dl = selectedItem?.metadata?.day_lock;
+    if (!dl?.enabled || !Array.isArray(dl.days)) return null;
+    const days = dl.days.filter((d) => d >= 1 && d <= 7);
+    return days.length ? days : null;
+  }, [selectedItem]);
+  const dayLockAllowed = useMemo(() => {
+    if (!packageDayLock || !date) return true;
+    const wd = date.getDay() === 0 ? 7 : date.getDay();
+    return packageDayLock.includes(wd);
+  }, [packageDayLock, date]);
+  // Jendela efektif = jam operasional ∩ jam paket.
+  const slotWindow = useMemo(
+    () =>
+      packageTimeWindow
+        ? {
+            openMinutes: Math.max(operatingWindow.openMinutes, packageTimeWindow.from),
+            closeMinutes: Math.min(operatingWindow.closeMinutes, packageTimeWindow.to),
+          }
+        : operatingWindow,
+    [operatingWindow, packageTimeWindow],
+  );
+
   // 4. Time Slots Generator
   const availableSlots = useMemo(() => {
     if (!selectedItem || isInterday) return [];
+    if (!dayLockAllowed) return [];
     // Window = durasi 1 unit paket; granularitas jam-mulai dipisah agar paket
     // >1 jam tetap bisa mulai per jam (mis. paket 3 jam mulai 09/10/11…), bukan
     // hanya kelipatan durasinya. Samakan dgn slotStartStep() di mobile.
@@ -416,6 +466,13 @@ export default function NewManualBookingPage() {
     // tapi tak pernah lebih kasar dari durasi sesi itu sendiri.
     const startStep = effectiveStartStep(slotIntervalMin, window);
     const slots: string[] = [];
+    if (packageTimeWindow) {
+      // Paket berjam: slot harus muat penuh di dalam rentang paket.
+      for (let m = slotWindow.openMinutes; m + window <= slotWindow.closeMinutes; m += startStep) {
+        slots.push(minutesToClock(m));
+      }
+      return slots;
+    }
     let current = parse(tenantOpenTime, "HH:mm", new Date());
     const end = parse(
       minutesToClock(
@@ -429,7 +486,7 @@ export default function NewManualBookingPage() {
       current = addMinutes(current, startStep);
     }
     return slots;
-  }, [selectedItem, isInterday, tenantOpenTime, operatingWindow, slotIntervalMin]);
+  }, [selectedItem, isInterday, tenantOpenTime, operatingWindow, slotIntervalMin, packageTimeWindow, slotWindow, dayLockAllowed]);
 
   const recommendedWalkInSlot = useMemo(() => {
     if (bookingMode !== "walkin") return "";
@@ -441,13 +498,15 @@ export default function NewManualBookingPage() {
   const pickerSlots = useMemo<PickerSlot[]>(() => {
     let prevNaive = -1;
     let wrap = 0;
+    const win = selectedItem?.unit_duration || 60;
     return availableSlots.map((t) => {
       const [h, m] = t.split(":").map(Number);
       const naive = h * 60 + m;
       if (naive < prevNaive) wrap += 1440;
       prevNaive = naive;
+      // Bentrok bila rentang 1 sesi menabrak booking lain (bukan cuma jam mulai).
       const isBusy = busySlots.some(
-        (s) => naive >= s.start_min && naive < s.end_min,
+        (s) => naive < s.end_min && naive + win > s.start_min,
       );
       const isPast =
         bookingMode !== "walkin" &&
@@ -461,7 +520,7 @@ export default function NewManualBookingPage() {
         past: isPast,
       };
     });
-  }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow]);
+  }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow, selectedItem]);
 
   const maxAvailableSessions = useMemo(() => {
     if (!selectedTime || !selectedItem || isInterday) return 12;
@@ -470,11 +529,11 @@ export default function NewManualBookingPage() {
     const nextBusy = busySlots
       .filter((s) => s.start_min > startMin)
       .sort((a, b) => a.start_min - b.start_min)[0];
-    let availableMin = operatingWindow.closeMinutes - startMin;
+    let availableMin = slotWindow.closeMinutes - startMin;
     if (nextBusy)
       availableMin = Math.min(availableMin, nextBusy.start_min - startMin);
     return Math.floor(availableMin / (selectedItem.unit_duration || 60)) || 1;
-  }, [selectedTime, busySlots, selectedItem, isInterday, operatingWindow]);
+  }, [selectedTime, busySlots, selectedItem, isInterday, slotWindow]);
 
   // Apa yang membatasi maxAvailableSessions: 'busy' (slot terisi berikutnya) atau
   // 'close' (jam tutup). Untuk hint di bawah badge "Slot Maks" — selaras mobile.
@@ -482,14 +541,14 @@ export default function NewManualBookingPage() {
     if (!selectedTime || !selectedItem || isInterday) return "none";
     const [h, m] = selectedTime.split(":").map(Number);
     const startMin = h * 60 + m;
-    const closeRoom = operatingWindow.closeMinutes - startMin;
+    const closeRoom = slotWindow.closeMinutes - startMin;
     const nextBusy = busySlots
       .filter((s) => s.start_min > startMin)
       .sort((a, b) => a.start_min - b.start_min)[0];
     const busyRoom = nextBusy ? nextBusy.start_min - startMin : null;
     if (busyRoom !== null && busyRoom <= closeRoom) return "busy";
     return "close";
-  }, [selectedTime, selectedItem, isInterday, busySlots, operatingWindow]);
+  }, [selectedTime, selectedItem, isInterday, busySlots, slotWindow]);
 
   useEffect(() => {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
@@ -640,9 +699,25 @@ export default function NewManualBookingPage() {
   // Quick-start jam-mulai (mirror mobile): "Mulai sekarang" (hari berjalan) &
   // "Jam custom". Jam bebas di luar grid; validasi hanya dalam jam operasional.
   const spanMinutes = selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 60;
+  const lockBlocks = (min: number) => {
+    if (!dayLockAllowed) {
+      toast.error("Paket tidak berlaku di hari ini", {
+        description: `Hanya: ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`,
+      });
+      return true;
+    }
+    if (packageTimeWindow && (min < slotWindow.openMinutes || min + spanMinutes > slotWindow.closeMinutes)) {
+      toast.error("Di luar jam paket", {
+        description: `Paket ini hanya berlaku jam ${packageTimeWindow.label}.`,
+      });
+      return true;
+    }
+    return false;
+  };
   const setStartNow = () => {
     const hh = String(tenantNow.getHours()).padStart(2, "0");
     const mm = String(tenantNow.getMinutes()).padStart(2, "0");
+    if (lockBlocks(tenantNow.getHours() * 60 + tenantNow.getMinutes())) return;
     setSelectedTime(`${hh}:${mm}`);
     setIsCustomStart(true);
     scrollToSection(summaryRef);
@@ -651,6 +726,7 @@ export default function NewManualBookingPage() {
     const [h, m] = value.split(":").map(Number);
     if (Number.isNaN(h) || Number.isNaN(m)) return;
     const min = h * 60 + m;
+    if (lockBlocks(min)) return;
     if (min < operatingWindow.openMinutes || min + spanMinutes > operatingWindow.closeMinutes) {
       toast.error("Di luar jam operasional", {
         description: `Pilih jam dalam rentang ${tenantOpenTime}–${tenantCloseTime}.`,
@@ -1002,6 +1078,14 @@ export default function NewManualBookingPage() {
                 </div>
                 {fullDateLabel ? (
                   <p className="px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{fullDateLabel}</p>
+                ) : null}
+
+                {!isInterday && (packageTimeWindow || packageDayLock) ? (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    {!dayLockAllowed
+                      ? `Paket ini tidak berlaku di hari ini — hanya ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`
+                      : `Paket ini berlaku${packageTimeWindow ? ` jam ${packageTimeWindow.label}` : ""}${packageDayLock ? ` · hari ${packageDayLock.map((d) => LOCK_DAY_NAMES[d]).join(", ")}` : ""}.`}
+                  </div>
                 ) : null}
 
                 {isInterday ? (

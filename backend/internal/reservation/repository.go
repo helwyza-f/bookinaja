@@ -25,11 +25,17 @@ import (
 const holdMinutes = 15
 
 // occupiedSlotSQL = predikat "booking ini mengunci slot": committed, ATAU
-// pending yang masih dalam masa hold / sedang menunggu verifikasi pembayaran.
+// pending yang masih dalam masa hold / sedang menunggu verifikasi pembayaran /
+// sudah di-"Jalankan tanpa DP" admin (deposit_override_active — tak ikut
+// auto-batal, jadi wajib tetap mengunci agar slot tak dobel).
 // Dipakai bare (tanpa alias) pada query single-table bookings.
 const occupiedSlotSQL = `(
 	status IN ('confirmed','active','ongoing','completed','no_show')
-	OR (status = 'pending' AND (hold_until > NOW() OR payment_status = 'awaiting_verification'))
+	OR (status = 'pending' AND (
+		hold_until > NOW()
+		OR payment_status = 'awaiting_verification'
+		OR COALESCE(deposit_override_active, false)
+	))
 )`
 
 // StockHook = kait inventory (opsional) untuk potong/kembali stok F&B booking.

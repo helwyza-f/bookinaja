@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/auth"
 	platformenv "github.com/helwiza/backend/internal/platform/env"
+	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/mailer"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/tenant"
@@ -1011,4 +1012,36 @@ func nextOnboardingStep(current string) string {
 // ArchiveWorkspace — owner mengarsipkan workspace tak terpakai (lihat repo).
 func (s *Service) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
 	return s.repo.ArchiveWorkspace(ctx, accountID, workspaceID, confirmName)
+}
+
+// UpdatePhone — lengkapi/ubah No. WhatsApp akun. Akun Google tak pernah ditanya
+// nomor saat daftar, jadi diminta lewat sini sebelum masuk workspace. Nomor dicek
+// aktif di WhatsApp (best-effort: bila layanan cek sedang gangguan, tetap simpan).
+func (s *Service) UpdatePhone(ctx context.Context, accountID uuid.UUID, phone string) error {
+	phone = normalizeAccountPhone(phone)
+	if len(phone) < 10 || len(phone) > 15 {
+		return errors.New("nomor WhatsApp tidak valid")
+	}
+	if ok, err := fonnte.ValidateNumber(phone); err == nil && !ok {
+		return errors.New("nomor ini tidak terdaftar di WhatsApp")
+	}
+	return s.repo.UpdateAccountPhone(ctx, accountID, phone)
+}
+
+// normalizeAccountPhone: buang non-digit, 0xxx / 8xxx → 62xxx.
+func normalizeAccountPhone(raw string) string {
+	var b strings.Builder
+	for _, r := range raw {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	d := b.String()
+	switch {
+	case strings.HasPrefix(d, "0"):
+		d = "62" + d[1:]
+	case strings.HasPrefix(d, "8"):
+		d = "62" + d
+	}
+	return d
 }

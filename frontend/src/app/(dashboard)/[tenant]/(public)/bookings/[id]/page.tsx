@@ -601,14 +601,18 @@ export default function ResourceBookingDetail() {
     let prevNaive = -1;
     let wrap = 0;
     const nowMin = tenantNow.getHours() * 60 + tenantNow.getMinutes();
+    const win =
+      selectedItem && selectedItem.unit_duration > 0 ? selectedItem.unit_duration : 60;
     return availableSlots.map((t) => {
       const [h, m] = t.split(":").map(Number);
       const naive = h * 60 + m;
       if (naive < prevNaive) wrap += 1440;
       prevNaive = naive;
       const isPast = !!date && isSameDay(date, tenantToday) && naive <= nowMin;
-      const isBusy = busySlots.some(
-        (s) => naive >= s.start_min && naive < s.end_min,
+      // Slot bentrok bila RENTANG 1 sesi (bukan cuma jam mulai) menabrak booking
+      // lain — mis. Fullday 08–17 harus penuh kalau 13–17 sudah terisi.
+      const isBusy = busySlots.some((s) =>
+        intervalsOverlap(naive, naive + win, s.start_min, s.end_min),
       );
       return {
         time: t,
@@ -617,7 +621,7 @@ export default function ResourceBookingDetail() {
         past: isPast,
       };
     });
-  }, [availableSlots, busySlots, date, tenantToday, tenantNow]);
+  }, [availableSlots, busySlots, date, tenantToday, tenantNow, selectedItem]);
 
   // Pre-select jam dari query (?time=) yang dibawa saat tap slot di PDP (peek) —
   // sekali saja, dan hanya bila slotnya benar-benar tersedia. Interday memakai

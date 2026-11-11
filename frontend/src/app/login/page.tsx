@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { getAccountMe, googleAuthAccount, loginAccount } from "@/lib/auth-client";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { getCentralAdminForgotPasswordUrl } from "@/lib/tenant";
+import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
 
 function LoginScreen() {
   const router = useRouter();
@@ -52,6 +53,24 @@ function LoginScreen() {
     }
   }
 
+  // Login dari halaman tenant (?tenant=slug&next=/admin/...) → langsung masuk
+  // admin tenant itu bila akun memang anggotanya.
+  function resolveTenantAdminNext(workspaces: { slug: string }[]) {
+    const tenant = (searchParams.get("tenant") || "").trim().toLowerCase();
+    if (!tenant || !workspaces.some((w) => w.slug === tenant)) return "";
+    const rawNext = (searchParams.get("next") || "").trim();
+    let adminPath = "/admin/dashboard";
+    try {
+      const parsed = new URL(rawNext, window.location.origin);
+      if (parsed.pathname.startsWith("/admin/") && parsed.pathname !== "/admin/login") {
+        adminPath = `${parsed.pathname}${parsed.search}`;
+      }
+    } catch {
+      // pakai default dashboard
+    }
+    return getTenantAdminEntryUrl(tenant, adminPath);
+  }
+
   async function resolvePostLoginHref() {
     const next = resolveSafePostLoginNext();
     try {
@@ -59,10 +78,21 @@ function LoginScreen() {
       if (me.workspaces.length === 0) {
         return "/app/workspaces/new";
       }
+      // Belum punya No. WA (mis. daftar via Google) → lewat /app dulu, di sana
+      // AccountPhoneGate memintanya sebelum masuk workspace.
+      if (!(me.account.phone || "").trim()) return "/app/workspaces";
+      const tenantAdmin = resolveTenantAdminNext(me.workspaces);
+      if (tenantAdmin) return tenantAdmin;
       return next || "/app/workspaces";
     } catch {
       return next || "/app/workspaces";
     }
+  }
+
+  // URL absolut (subdomain tenant) harus full navigation, bukan router.
+  function goTo(href: string) {
+    if (/^https?:\/\//.test(href)) window.location.assign(href);
+    else router.replace(href);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -71,7 +101,7 @@ function LoginScreen() {
     try {
       await loginAccount({ email, password });
       toast.success("Masuk ke akun Bookinaja berhasil.");
-      router.replace(await resolvePostLoginHref());
+      goTo(await resolvePostLoginHref());
     } catch (error) {
       const response = (error as { response?: { data?: { error?: string; code?: string } } })?.response?.data;
       const message = response?.error;
@@ -91,7 +121,7 @@ function LoginScreen() {
     try {
       await googleAuthAccount(credential);
       toast.success("Masuk dengan Google berhasil.");
-      router.replace(await resolvePostLoginHref());
+      goTo(await resolvePostLoginHref());
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Google login belum berhasil.");

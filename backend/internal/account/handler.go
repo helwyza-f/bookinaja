@@ -372,3 +372,24 @@ func (h *Handler) ArchiveWorkspace(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	}
 }
+
+// UpdatePhone — POST /app/account/phone {phone}.
+func (h *Handler) UpdatePhone(c *gin.Context) {
+	accountID, ok := accountIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak valid"})
+		return
+	}
+	var req struct {
+		Phone string `json:"phone"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "nomor WhatsApp wajib diisi"})
+		return
+	}
+	if err := h.service.UpdatePhone(c.Request.Context(), accountID, req.Phone); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Nomor WhatsApp disimpan"})
+}

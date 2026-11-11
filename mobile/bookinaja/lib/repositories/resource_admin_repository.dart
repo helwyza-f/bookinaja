@@ -48,6 +48,11 @@ class ResourceAdminRepository {
     await _api.put('/resources-all/${resource.id}', body: resource.toUpdateJson());
   }
 
+  /// Simpan urutan tampil (dipakai juga di halaman booking publik).
+  Future<void> reorder(List<String> ids) async {
+    await _api.put('/resources-all/reorder', body: {'ids': ids});
+  }
+
   Future<void> delete(String id) async {
     await _api.delete('/resources-all/$id');
   }

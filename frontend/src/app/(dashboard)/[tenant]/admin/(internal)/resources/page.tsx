@@ -4,7 +4,7 @@
 // (baris + thumbnail), toggle Aktif/Nonaktif cepat, chip filter kategori, dan
 // banner peringatan saat resource belum punya opsi harga (belum bisa dibooking).
 // Detail/pengelolaan opsi harga & addon di /admin/resources/[id].
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ import {
   PlusCircle,
   Info,
   AlertTriangle,
+  ArrowUpDown,
+  GripVertical,
 } from "lucide-react";
 import { AddResourceDialog } from "@/components/resources/add-resources-dialog";
 import {
@@ -97,6 +99,102 @@ export default function ResourcesPage() {
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Mode atur urutan — urutan ini dipakai juga di halaman publik.
+  const [reordering, setReordering] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  // Drag & drop pakai pointer events (mouse + sentuh, tanpa library). Baris
+  // yang diseret mengikuti pointer (translateY); baris lain bergeser halus
+  // (FLIP). Urutan disimpan sekali saat dilepas.
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [pointerY, setPointerY] = useState(0);
+  const grabOffset = useRef(0);
+  const dragStart = useRef<ResourceRow[] | null>(null);
+  const lastTops = useRef(new Map<string, number>());
+
+  // Posisi layout (tanpa transform) relatif viewport.
+  const layoutTop = (el: HTMLDivElement) =>
+    (listRef.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+
+  const onDragStart = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (savingOrder) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const el = rowRefs.current.get(id);
+    grabOffset.current = el ? e.clientY - layoutTop(el) : 0;
+    dragStart.current = resources;
+    setPointerY(e.clientY);
+    setDragId(id);
+  };
+
+  const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragId) return;
+    const y = e.clientY;
+    setPointerY(y);
+    setResources((list) => {
+      const others = list.filter((r) => r.id !== dragId);
+      let idx = 0;
+      for (const r of others) {
+        const el = rowRefs.current.get(r.id);
+        if (!el) continue;
+        if (layoutTop(el) + el.offsetHeight / 2 < y) idx += 1;
+      }
+      const cur = list.findIndex((r) => r.id === dragId);
+      if (cur === idx) return list;
+      const next = [...others];
+      next.splice(idx, 0, list[cur]);
+      return next;
+    });
+  };
+
+  // Setelah tiap render saat mode urut: baris diseret ikut pointer; baris lain
+  // dianimasikan dari posisi lama ke posisi baru.
+  useLayoutEffect(() => {
+    if (!reordering) return;
+    const tops = new Map<string, number>();
+    rowRefs.current.forEach((el, id) => {
+      const top = el.offsetTop;
+      tops.set(id, top);
+      if (id === dragId) {
+        const dy = pointerY - grabOffset.current - layoutTop(el);
+        el.style.transition = "none";
+        el.style.transform = `translateY(${dy}px)`;
+        return;
+      }
+      const prev = lastTops.current.get(id);
+      if (prev !== undefined && prev !== top) {
+        el.style.transition = "none";
+        el.style.transform = `translateY(${prev - top}px)`;
+        void el.offsetHeight; // paksa reflow sebelum animasi
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      } else if (!dragId) {
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      }
+    });
+    lastTops.current = tops;
+  });
+
+  const onDragEnd = async () => {
+    if (!dragId) return;
+    setDragId(null);
+    const prev = dragStart.current;
+    dragStart.current = null;
+    const ids = resources.map((r) => r.id);
+    if (!prev || prev.map((r) => r.id).join() === ids.join()) return;
+    setSavingOrder(true);
+    try {
+      await api.put("/resources-all/reorder", { ids });
+    } catch {
+      setResources(prev);
+      toast.error("Gagal menyimpan urutan");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
 
   const businessCategory = tenantCategory || "";
   const labels = (() => {
@@ -215,14 +313,36 @@ export default function ResourcesPage() {
             </div>
           </div>
 
-          <AddResourceDialog
-            category={businessCategory}
-            onRefresh={fetchResources}
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            {resources.length > 1 ? (
+              <Button
+                variant={reordering ? "default" : "outline"}
+                size="sm"
+                className="rounded-xl"
+                onClick={() => {
+                  setCategoryFilter("");
+                  setReordering((v) => !v);
+                }}
+              >
+                <ArrowUpDown className="mr-1.5 h-4 w-4" />
+                {reordering ? "Selesai" : "Atur urutan"}
+              </Button>
+            ) : null}
+            <AddResourceDialog
+              category={businessCategory}
+              onRefresh={fetchResources}
+            />
+          </div>
         </div>
+        {reordering ? (
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+            Seret ikon ⋮⋮ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.
+            {savingOrder ? " Menyimpan…" : ""}
+          </p>
+        ) : null}
 
         {/* Chip filter kategori. */}
-        {!loading && categories.length > 0 ? (
+        {!loading && !reordering && categories.length > 0 ? (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
             <CategoryChip
               label="Semua"
@@ -276,12 +396,56 @@ export default function ResourcesPage() {
           className="min-h-[32vh]"
         />
       ) : (
-        <div className="space-y-3">
-          {filtered.map((item) => {
+        <div ref={listRef} className={reordering ? "relative space-y-2" : "space-y-3"}>
+          {filtered.map((item, index) => {
             const active = isActive(item.status);
             const busy = Boolean(busyIds[item.id]);
             const mainCount = Number(item.main_option_count || 0);
             const addonCount = Number(item.addon_count || 0);
+            if (reordering) {
+              const dragging = dragId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(item.id, el);
+                    else rowRefs.current.delete(item.id);
+                  }}
+                  className={cn(
+                    "flex select-none items-center gap-3 rounded-2xl border bg-white p-3 transition-shadow dark:bg-slate-950",
+                    dragging
+                      ? "relative z-10 border-[var(--bookinaja-300)] shadow-lg"
+                      : "border-slate-200 dark:border-slate-800",
+                  )}
+                >
+                  <span className="w-6 shrink-0 text-center text-xs font-semibold text-slate-400">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
+                      {item.name || "Tanpa nama"}
+                    </div>
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {item.category || "Tanpa kategori"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Seret untuk mengubah urutan"
+                    className={cn(
+                      "flex h-10 w-10 shrink-0 touch-none items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5",
+                      dragging ? "cursor-grabbing" : "cursor-grab",
+                    )}
+                    onPointerDown={(e) => onDragStart(e, item.id)}
+                    onPointerMove={onDragMove}
+                    onPointerUp={() => void onDragEnd()}
+                    onPointerCancel={() => void onDragEnd()}
+                  >
+                    <GripVertical className="h-5 w-5" />
+                  </button>
+                </div>
+              );
+            }
             return (
               <Card
                 key={item.id}
@@ -313,6 +477,7 @@ export default function ResourcesPage() {
                       {item.category || "Tanpa kategori"}
                     </div>
                   </div>
+
 
                   {/* Toggle Aktif/Nonaktif */}
                   <span

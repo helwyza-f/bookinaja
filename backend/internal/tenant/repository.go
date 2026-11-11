@@ -3173,7 +3173,7 @@ func (r *Repository) ListResourceSummaries(ctx context.Context, tenantID uuid.UU
 		LEFT JOIN resource_items i ON r.id = i.resource_id
 		WHERE r.tenant_id = $1 AND r.status != 'deleted'
 		GROUP BY r.id
-		ORDER BY r.category ASC, r.name ASC`
+		ORDER BY r.sort_order ASC, r.category ASC, r.name ASC`
 
 	rows, err := r.db.QueryxContext(ctx, query, tenantID)
 	if err != nil {

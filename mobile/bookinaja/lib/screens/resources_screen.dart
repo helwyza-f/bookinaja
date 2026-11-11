@@ -46,8 +46,18 @@ class _View extends StatelessWidget {
         elevation: 0,
         title: const Text('Resource',
             style: BKText.title),
+        actions: [
+          if (c.items.length > 1 && context.watch<AuthController>().can(Perm.resourcesUpdate))
+            TextButton.icon(
+              onPressed: c.toggleReorder,
+              icon: Icon(c.reordering ? Icons.check_rounded : Icons.swap_vert_rounded, color: BK.accent),
+              label: Text(c.reordering ? 'Selesai' : 'Atur urutan',
+                  style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w700)),
+            ),
+          const SizedBox(width: 8),
+        ],
       ),
-      floatingActionButton: (c.state.hasData && canCreate)
+      floatingActionButton: (c.state.hasData && canCreate && !c.reordering)
           ? FloatingActionButton.extended(
               backgroundColor: BK.accent,
               onPressed: () => _create(context, c),
@@ -86,7 +96,7 @@ class _View extends StatelessWidget {
                       )
                     : null,
               )
-            : c.categories.isEmpty
+            : c.categories.isEmpty || c.reordering
                 ? RefreshIndicator(color: BK.accent, onRefresh: c.load, child: _resourceList(context, c, 8))
                 // Chip kategori auto-hide saat scroll — paritas kasir.
                 : ScrollHideHeader(
@@ -99,6 +109,7 @@ class _View extends StatelessWidget {
   }
 
   Widget _resourceList(BuildContext context, ResourcesController c, double topPad) {
+    if (c.reordering) return _reorderList(context, c, topPad);
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(16, topPad, 16, 96),
@@ -111,6 +122,68 @@ class _View extends StatelessWidget {
           busy: c.isBusy(item.id),
           onToggle: () => _toggle(context, c, item),
           onTap: () => _openDetail(context, c, item.id),
+        );
+      },
+    );
+  }
+
+  /// Mode atur urutan: baris ringkas, tahan & seret handle untuk memindah.
+  Widget _reorderList(BuildContext context, ResourcesController c, double topPad) {
+    final items = c.items;
+    return ReorderableListView.builder(
+      padding: EdgeInsets.fromLTRB(16, topPad, 16, 96),
+      buildDefaultDragHandles: false,
+      itemCount: items.length,
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text('Seret ikon ≡ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.',
+            style: BKText.hintN),
+      ),
+      onReorderItem: (from, to) async {
+        BkHaptic.selection();
+        final ok = await c.reorder(from, to);
+        if (!context.mounted) return;
+        if (!ok) BkToast.error(context, c.error ?? 'Gagal menyimpan urutan');
+      },
+      itemBuilder: (_, i) {
+        final item = items[i];
+        return Padding(
+          key: ValueKey(item.id),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r16),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(BK.r16),
+                border: Border.all(color: BK.line),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 24, child: Text('${i + 1}', style: BKText.hintN)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: BKText.body.copyWith(fontWeight: FontWeight.w800)),
+                        if (item.category.trim().isNotEmpty)
+                          Text(item.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                      ],
+                    ),
+                  ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.drag_handle_rounded, color: BK.ink3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );

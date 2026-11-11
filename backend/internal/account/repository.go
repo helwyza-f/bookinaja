@@ -48,7 +48,7 @@ func (r *Repository) CreateAccount(ctx context.Context, item Account) (*Account,
 func (r *Repository) GetAccountByEmail(ctx context.Context, email string) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+		SELECT id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE email = $1
 	`, email)
@@ -64,7 +64,7 @@ func (r *Repository) GetAccountByEmail(ctx context.Context, email string) (*Acco
 func (r *Repository) GetAccountByGoogleSubject(ctx context.Context, subject string) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+		SELECT id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE google_subject = $1
 	`, subject)
@@ -80,7 +80,7 @@ func (r *Repository) GetAccountByGoogleSubject(ctx context.Context, subject stri
 func (r *Repository) GetAccountByID(ctx context.Context, id uuid.UUID) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+		SELECT id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE id = $1
 	`, id)
@@ -201,7 +201,7 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 
 	var owner Account
 	if err := tx.GetContext(ctx, &owner, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+		SELECT id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE id = $1
 	`, accountID); err != nil {
@@ -1235,4 +1235,11 @@ func (r *Repository) ArchiveWorkspace(ctx context.Context, accountID, workspaceI
 		return err
 	}
 	return tx.Commit()
+}
+
+// UpdateAccountPhone menyimpan No. WhatsApp akun (wajib utk akun bisnis).
+func (r *Repository) UpdateAccountPhone(ctx context.Context, accountID uuid.UUID, phone string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE accounts SET phone = $2, updated_at = NOW() WHERE id = $1`, accountID, phone)
+	return err
 }

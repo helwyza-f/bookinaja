@@ -121,7 +121,7 @@ func (r *Repository) ListPublicCatalogByTenant(ctx context.Context, tenantID uui
 		LEFT JOIN ranked_items ri ON ri.resource_id = r.id AND ri.row_no = 1
 		WHERE r.tenant_id = $1
 		  AND r.status != 'deleted'
-		ORDER BY r.name ASC
+		ORDER BY r.sort_order ASC, r.name ASC
 	`, tenantID)
 	if err != nil {
 		return nil, "", "", err
@@ -182,7 +182,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID) ([]Re
 
 	// Ambil semua resource
 	err = r.db.SelectContext(ctx, &resources,
-		`SELECT * FROM resources WHERE tenant_id = $1 AND status != 'deleted' ORDER BY created_at DESC`,
+		`SELECT * FROM resources WHERE tenant_id = $1 AND status != 'deleted' ORDER BY sort_order ASC, created_at DESC`,
 		tenantID)
 	if err != nil {
 		return nil, "", "", err
@@ -297,7 +297,7 @@ func (r *Repository) ListAdminByTenant(ctx context.Context, tenantID uuid.UUID) 
 		LEFT JOIN resource_items ri ON ri.resource_id = r.id
 		WHERE r.tenant_id = $1 AND r.status != 'deleted'
 		GROUP BY r.id, r.name, r.category, r.status, r.operating_mode, r.image_url, r.description, r.created_at
-		ORDER BY r.created_at DESC
+		ORDER BY r.sort_order ASC, r.created_at DESC
 	`, tenantID)
 	return items, err
 }
@@ -316,6 +316,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 		PriceUnit        string    `db:"price_unit"`
 		UnitDuration     int       `db:"unit_duration"`
 		IsDefault        bool      `db:"is_default"`
+		Metadata         []byte    `db:"metadata"`
 	}
 
 	var rows []row
@@ -332,13 +333,14 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 			ri.price,
 			ri.price_unit,
 			ri.unit_duration,
-			ri.is_default
+			ri.is_default,
+			COALESCE(ri.metadata, '{}'::jsonb) AS metadata
 		FROM resources r
 		JOIN resource_items ri ON ri.resource_id = r.id
 		WHERE r.tenant_id = $1
 		  AND r.status != 'deleted'
 		  AND ri.item_type IN ('main_option', 'main', 'console_option')
-		ORDER BY r.created_at DESC, ri.is_default DESC, ri.price ASC
+		ORDER BY r.sort_order ASC, r.created_at DESC, ri.is_default DESC, ri.price ASC
 	`, tenantID)
 	if err != nil {
 		return nil, err
@@ -368,6 +370,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 			PriceUnit:    row.PriceUnit,
 			UnitDuration: row.UnitDuration,
 			IsDefault:    row.IsDefault,
+			Metadata:     json.RawMessage(row.Metadata),
 		})
 	}
 
@@ -414,7 +417,7 @@ func (r *Repository) ListAddonCatalogByTenant(ctx context.Context, tenantID uuid
 		WHERE r.tenant_id = $1
 		  AND r.status != 'deleted'
 		  AND ri.item_type = 'add_on'
-		ORDER BY r.created_at DESC, ri.price ASC
+		ORDER BY r.sort_order ASC, r.created_at DESC, ri.price ASC
 	`, tenantID)
 	if err != nil {
 		return nil, err
@@ -479,7 +482,7 @@ func (r *Repository) ListDeviceMapByTenant(ctx context.Context, tenantID uuid.UU
 			ON sd.resource_id = r.id
 		   AND sd.tenant_id = r.tenant_id
 		WHERE r.tenant_id = $1 AND r.status != 'deleted'
-		ORDER BY r.created_at DESC, sd.updated_at DESC NULLS LAST
+		ORDER BY r.sort_order ASC, r.created_at DESC, sd.updated_at DESC NULLS LAST
 	`, tenantID)
 	return items, err
 }
@@ -767,4 +770,28 @@ func (r *Repository) ListItemsByResource(ctx context.Context, resourceID uuid.UU
 	query := `SELECT * FROM resource_items WHERE resource_id = $1 ORDER BY item_type ASC, is_default DESC, price ASC`
 	err := r.db.SelectContext(ctx, &items, query, resourceID)
 	return items, err
+}
+
+// Reorder menyetel sort_order = posisi di ids (0..n-1), hanya untuk resource
+// milik tenant (id asing diabaikan). Satu transaksi.
+func (r *Repository) Reorder(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for i, id := range ids {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE resources SET sort_order = $1 WHERE id = $2 AND tenant_id = $3`,
+			i, id, tenantID); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.InvalidateTenantCache(ctx, tenantID)
+	}
+	return nil
 }

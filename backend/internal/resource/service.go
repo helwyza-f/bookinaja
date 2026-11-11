@@ -314,3 +314,19 @@ func (s *Service) GetResourceDetail(ctx context.Context, id string) (*Resource, 
 	}
 	return s.repo.GetOneWithItems(ctx, uID)
 }
+
+func (s *Service) ReorderResources(ctx context.Context, tenantID string, ids []string) error {
+	tid, err := uuid.Parse(tenantID)
+	if err != nil {
+		return err
+	}
+	parsed := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		u, err := uuid.Parse(id)
+		if err != nil {
+			return err
+		}
+		parsed = append(parsed, u)
+	}
+	return s.repo.Reorder(ctx, tid, parsed)
+}

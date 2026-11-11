@@ -8,6 +8,34 @@ class CatalogRepository {
   CatalogRepository(this._api);
   final ApiClient _api;
 
+  static int? _clock(dynamic v) {
+    final s = '${v ?? ''}';
+    if (s == '24:00') return 24 * 60;
+    final p = s.split(':');
+    if (p.length != 2) return null;
+    final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+    return (h == null || m == null) ? null : h * 60 + m;
+  }
+
+  /// metadata.time_lock → (from, to) menit; null bila tak dikunci/invalid.
+  static (int, int)? _lockWindow(dynamic meta) {
+    if (meta is! Map) return null;
+    final tl = meta['time_lock'];
+    if (tl is! Map || tl['enabled'] != true) return null;
+    final f = _clock(tl['from']), t = _clock(tl['to']);
+    if (f == null || t == null || f >= t) return null;
+    return (f, t);
+  }
+
+  /// metadata.day_lock → hari ISO; null bila tak dikunci.
+  static List<int>? _lockDays(dynamic meta) {
+    if (meta is! Map) return null;
+    final dl = meta['day_lock'];
+    if (dl is! Map || dl['enabled'] != true || dl['days'] is! List) return null;
+    final days = (dl['days'] as List).whereType<num>().map((e) => e.toInt()).where((d) => d >= 1 && d <= 7).toList();
+    return days.isEmpty ? null : days;
+  }
+
   static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 
   /// GET /admin/resources/pricing-catalog → resource + paket-paketnya.
@@ -32,6 +60,9 @@ class CatalogRepository {
           price: _money(m['price']),
           unitDuration: (m['unit_duration'] is num) ? (m['unit_duration'] as num).toInt() : 60,
           priceUnit: '${m['price_unit'] ?? 'hour'}',
+          lockFromMin: _lockWindow(m['metadata'])?.$1,
+          lockToMin: _lockWindow(m['metadata'])?.$2,
+          lockDays: _lockDays(m['metadata']),
         ));
       }
       if (packages.isEmpty) continue; // resource tanpa paket tak bisa dibooking
