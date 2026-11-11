@@ -215,7 +215,13 @@ export default function BusinessSettingsPage() {
       const common = { profile } as const;
       switch (id) {
         case "business-info":
-          return <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />;
+          // Lokasi ada di Informasi Usaha → kartu profil Google Bisnis di bawahnya.
+          return (
+            <div className="space-y-4">
+              <BusinessInfoSection {...common} saving={savingKey === "info"} onSave={(patch) => void saveSection("info", patch)} />
+              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} />
+            </div>
+          );
         case "landing-header":
           return <LandingContentSection {...common} saving={savingKey === "content"} onSave={(patch) => void saveSection("content", patch)} />;
         case "media-gallery":
@@ -223,12 +229,7 @@ export default function BusinessSettingsPage() {
         case "basic-profile":
           return <BasicProfileSection {...common} saving={savingKey === "basic"} onSave={(patch) => void saveSection("basic", patch)} />;
         case "contact-location":
-          return (
-            <div className="space-y-4">
-              <ContactLocationSection {...common} saving={savingKey === "contact"} onSave={(patch) => void saveSection("contact", patch)} />
-              <GooglePlaceCard key={`${profile.latitude ?? ""},${profile.longitude ?? ""}`} hasPin={profile.latitude != null && profile.longitude != null} />
-            </div>
-          );
+          return <ContactLocationSection {...common} saving={savingKey === "contact"} onSave={(patch) => void saveSection("contact", patch)} />;
         case "operations":
           return <OperationsSection {...common} saving={savingKey === "operations"} onSave={(patch) => void saveSection("operations", patch)} />;
         case "seo":
