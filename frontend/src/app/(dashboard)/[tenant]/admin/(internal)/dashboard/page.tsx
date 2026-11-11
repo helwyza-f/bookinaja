@@ -802,7 +802,7 @@ export default function DashboardPage() {
         label: "Sesi lewat waktu",
         value: String(overtimeSessions),
         detail: "Sudah melewati jam selesai, cek untuk closing.",
-        href: "/admin/bookings",
+        href: "/admin/bookings?view=list",
         icon: AlertCircle,
         tone: "rose",
       });
@@ -815,7 +815,7 @@ export default function DashboardPage() {
         label: "Perlu refund",
         value: String(refundCount),
         detail: "Pelanggan sudah bayar tapi booking tidak berlaku.",
-        href: "/admin/bookings",
+        href: "/admin/bookings?view=list",
         icon: Wallet,
         tone: "rose",
       });

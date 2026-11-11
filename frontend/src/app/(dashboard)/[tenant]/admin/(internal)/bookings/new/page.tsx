@@ -687,7 +687,8 @@ export default function NewManualBookingPage() {
       const redirectPath =
         bookingMode === "walkin"
           ? `/admin/pos?active=${res.data?.booking_id || res.data?.booking?.id || ""}`
-          : "/admin/bookings";
+          : // Kembali ke Kalender, langsung di tanggal booking yang baru dibuat.
+            `/admin/bookings?date=${format(date || tenantToday, "yyyy-MM-dd")}`;
       router.push(redirectPath);
     } catch (err: unknown) {
       toast.error((err as ApiError).response?.data?.error || "Gagal menyimpan");

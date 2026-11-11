@@ -31,7 +31,8 @@ const SEGMENTS: { value: BookingView; label: string; icon: typeof List }[] = [
 ];
 
 function parseView(v: string | null): BookingView {
-  return v === "calendar" || v === "occupancy" || v === "list" ? v : "list";
+  // Default = Kalender (paling cepat membaca jadwal); List/Okupansi via ?view=.
+  return v === "calendar" || v === "occupancy" || v === "list" ? v : "calendar";
 }
 
 export default function BookingsPage() {
@@ -86,7 +87,7 @@ export default function BookingsPage() {
   const changeView = (next: BookingView) => {
     setView(next);
     const params = new URLSearchParams();
-    if (next !== "list") params.set("view", next);
+    if (next !== "calendar") params.set("view", next);
     const qs = params.toString();
     router.replace(qs ? `/admin/bookings?${qs}` : "/admin/bookings", { scroll: false });
   };
@@ -149,6 +150,7 @@ export default function BookingsPage() {
             loadError={loadError}
             refetch={() => void fetchBookings()}
             canCreateBookings={canCreateBookings}
+            initialDate={searchParams.get("date") || undefined}
           />
         )}
       </div>
