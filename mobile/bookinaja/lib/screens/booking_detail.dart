@@ -407,7 +407,7 @@ class _DetailView extends StatelessWidget {
             ]),
           ),
         // Konteks: booking sedang menunggu DP dari customer.
-        if (d.needsRefund) _needsRefundBanner(d),
+        if (d.needsRefund) _needsRefundBanner(context, d, auth.can(Perm.posCashSettle) && !disabled),
         if (d.canRecordDeposit) _waitingDpBanner(d),
 
         // === AKSI UTAMA (state-driven): satu CTA paling relevan per state, di
@@ -800,7 +800,7 @@ class _DetailView extends StatelessWidget {
   // Banner konteks saat booking menunggu DP — biar admin paham statusnya.
   // Customer sudah bayar tapi booking gugur (mis. kalah rebutan slot) → admin
   // wajib mengembalikan dana manual. Paritas web admin.
-  Widget _needsRefundBanner(BookingDetail d) => Container(
+  Widget _needsRefundBanner(BuildContext context, BookingDetail d, bool canMark) => Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.radius)),
@@ -815,9 +815,35 @@ class _DetailView extends StatelessWidget {
                     ? '${d.needsRefundReason} Kembalikan dana ke pelanggan secara manual.'
                     : 'Pelanggan sudah membayar tapi booking tidak berlaku. Kembalikan dana ke pelanggan secara manual.',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+            if (canMark)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
+                  onPressed: () => _confirmRefunded(context),
+                  icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+                  label: const Text('Tandai sudah direfund'),
+                ),
+              ),
           ])),
         ]),
       );
+
+  Future<void> _confirmRefunded(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sudah direfund?'),
+        content: const Text('Pastikan dana sudah dikembalikan ke pelanggan. Booking akan hilang dari daftar "perlu aksi".'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ya, sudah')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
+  }
 
   Widget _waitingDpBanner(BookingDetail d) => Container(
         margin: const EdgeInsets.only(bottom: 6),

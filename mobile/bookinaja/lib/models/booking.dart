@@ -35,6 +35,7 @@ class Booking {
   final DateTime? startAt; // waktu mulai (untuk urutan "akan datang" & kalender)
   final DateTime? endAt; // waktu selesai (untuk agenda kalender)
   final String payStatus; // payment_status mentah (biar label bayar presisi)
+  final bool needsRefund; // customer sudah bayar tapi booking gugur → refund manual
 
   const Booking({
     required this.id,
@@ -48,6 +49,7 @@ class Booking {
     this.startAt,
     this.endAt,
     this.payStatus = '',
+    this.needsRefund = false,
   });
 
   int get remaining => (total - paid).clamp(0, total);
@@ -77,6 +79,7 @@ class Booking {
       startAt: startAt ?? this.startAt,
       endAt: endAt ?? this.endAt,
       payStatus: payStatus ?? this.payStatus,
+      needsRefund: needsRefund,
     );
   }
 
@@ -121,6 +124,7 @@ class Booking {
       startAt: DateTime.tryParse('${j['start_time'] ?? ''}')?.toLocal(),
       endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.toLocal(),
       payStatus: '${j['payment_status'] ?? ''}',
+      needsRefund: j['needs_refund'] == true,
     );
   }
 

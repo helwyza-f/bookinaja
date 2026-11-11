@@ -676,6 +676,20 @@ export default function BookingDetailPage() {
     await handleUpdateStatus("completed");
   };
 
+  const handleMarkRefunded = async () => {
+    if (!window.confirm("Pastikan dana sudah dikembalikan ke pelanggan. Tandai refund selesai?")) return;
+    setUpdating(true);
+    try {
+      await api.post(`/bookings/${params.id}/refunded`, {});
+      toast.success("Refund ditandai selesai");
+      fetchDetail();
+    } catch {
+      toast.error("Gagal menandai refund");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleDeleteBooking = async () => {
     const confirmed = window.confirm(
       "Hapus booking ini permanen? Aksi ini hanya untuk koreksi data dan tidak bisa dibatalkan.",
@@ -1671,6 +1685,17 @@ export default function BookingDetailPage() {
                       ? `${booking.needs_refund_reason} Kembalikan dana ke pelanggan secara manual.`
                       : "Pelanggan sudah membayar tapi booking tidak berlaku. Kembalikan dana ke pelanggan secara manual."}
                   </p>
+                  {canSettleCash ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:text-rose-300"
+                      disabled={updating}
+                      onClick={handleMarkRefunded}
+                    >
+                      Tandai sudah direfund
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 

@@ -205,6 +205,12 @@ class BookingRepository {
     await _api.post('/bookings/$id/override-deposit', body: {'reason': reason});
   }
 
+  /// Tandai refund manual sudah dilakukan. POST /bookings/:id/refunded.
+  Future<void> markRefunded(String id, {String note = ''}) async {
+    if (AppConfig.useDemoData) return;
+    await _api.post('/bookings/$id/refunded', body: {'note': note});
+  }
+
   /// Verifikasi / tolak bukti transfer. POST /bookings/payment-attempts/:id/{verify|reject}.
   Future<void> verifyAttempt(String attemptId) async {
     if (AppConfig.useDemoData) {

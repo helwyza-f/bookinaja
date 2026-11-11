@@ -2487,3 +2487,41 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 	}
 	return errors.New("STATUS BOOKING TIDAK VALID")
 }
+
+// MarkRefunded menandai dana booking "perlu refund" sudah dikembalikan admin
+// (refund dilakukan manual di luar sistem) → hilang dari "perlu aksi".
+func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, actor ActorContext) error {
+	bID, err := uuid.Parse(id)
+	if err != nil {
+		return errors.New("ID BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("ID TENANT TIDAK VALID")
+	}
+	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE, updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE`, bID, tID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("BOOKING INI TIDAK MEMERLUKAN REFUND")
+	}
+	_ = s.repo.LogBookingEvent(ctx, BookingEventInput{
+		BookingID:   bID,
+		TenantID:    tID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorRole:   actor.Role,
+		EventType:   "booking_refunded",
+		Title:       "Dana dikembalikan ke pelanggan",
+		Description: strings.TrimSpace(note),
+	})
+	s.auditBooking(ctx, tID, bID, actor, "booking_refunded")
+	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		s.repo.InvalidateBookingCache(ctx, d.Booking)
+		s.emitBookingRealtime(ctx, "booking.updated", d, map[string]any{"actor_type": actor.Type})
+	}
+	return nil
+}

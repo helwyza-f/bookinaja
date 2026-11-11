@@ -85,6 +85,7 @@ type BookingRow = {
   grand_total?: number;
   total_resource?: number;
   total_fnb?: number;
+  needs_refund?: boolean;
 };
 
 type SubscriptionRow = {
@@ -807,8 +808,22 @@ export default function DashboardPage() {
       });
     }
 
+    // Sudah bayar tapi booking gugur → admin wajib refund manual (paritas mobile).
+    const refundCount = bookings.filter((b) => b.needs_refund).length;
+    if (canReadBookings && refundCount > 0) {
+      items.push({
+        label: "Perlu refund",
+        value: String(refundCount),
+        detail: "Pelanggan sudah bayar tapi booking tidak berlaku.",
+        href: "/admin/bookings",
+        icon: Wallet,
+        tone: "rose",
+      });
+    }
+
     return items;
   }, [
+    bookings,
     canManagePos,
     canReadBookings,
     metrics.actionRequiredCount,
