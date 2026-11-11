@@ -11,6 +11,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api/api_client.dart';
 import '../models/subscription.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_channels.dart';
+import '../realtime/realtime_client.dart';
+import '../state/auth_controller.dart';
 import '../repositories/billing_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
@@ -40,9 +44,12 @@ class SubscriptionQrisScreen extends StatefulWidget {
 
 class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     with WidgetsBindingObserver {
-  // Webhook Xendit yang menandai lunas di server; polling ini hanya menjemput
-  // status itu (ringan, 1 GET kecil). Cek instan juga saat app kembali aktif.
-  static const _pollEvery = Duration(seconds: 5);
+  // Lunas ditandai webhook Xendit → server publish `subscription.order.updated`
+  // via websocket → layar cek status seketika. Polling hanya cadangan jarang
+  // (socket putus); cek instan juga saat app kembali aktif.
+  static const _pollEvery = Duration(seconds: 20);
+  static const _rtSource = 'subscription_qris';
+  StreamSubscription? _rtSub;
   static const _failStatuses = {'cancelled', 'denied', 'failed'};
 
   late CheckoutResult _charge = widget.result;
@@ -68,12 +75,23 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final slug = context.read<AuthController>().workspace?.slug ?? '';
+    if (slug.isNotEmpty) {
+      RealtimeClient.instance.setChannels([tenantDashboardChannel(slug)], source: _rtSource);
+    }
+    _rtSub = RealtimeBus.instance.events.listen((e) {
+      if (e.type == 'subscription.order.updated' && e.entityId == _charge.orderId && _phase == _Phase.waiting) {
+        _check();
+      }
+    });
     _start();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _rtSub?.cancel();
+    RealtimeClient.instance.clearChannels(source: _rtSource);
     _stopTimers();
     _remaining.dispose();
     super.dispose();

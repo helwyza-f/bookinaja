@@ -261,6 +261,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
+	var subNotify *SubscriptionOrder // order langganan yg statusnya berubah → realtime
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		receivedAt := time.Now().UTC()
 		logCommon := MidtransNotificationLog{
@@ -286,6 +287,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			logCommon.ProcessingStatus = "processed"
 			logCommon.TenantID = &updated.TenantID
 			logCommon.GrossAmount = updated.Amount
+			subNotify = &updated
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
@@ -590,6 +592,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	// (earn + tukar poin). Post-commit; no-op bila belum lunas.
 	s.accrueBooking(ctx, accrualBookingID)
 	s.accrueOrder(ctx, accrualOrderID)
+	if subNotify != nil {
+		s.emitSubscriptionRealtime(orderID, *subNotify)
+	}
 	if notify != nil {
 		eventType := "payment.dp.paid"
 		if notifyMode == "settlement" {
@@ -883,4 +888,20 @@ func (s *Service) HandleXenditNotification(ctx context.Context, payload map[stri
 		transactionStatus = "pending"
 	}
 	return s.processNotification(ctx, orderID, transactionStatus, "accept", payType, txID, amount, payload)
+}
+
+// emitSubscriptionRealtime: kabari layar bayar langganan (mobile/web) bahwa
+// status order berubah — klien cukup cek ulang status, tanpa polling rapat.
+func (s *Service) emitSubscriptionRealtime(orderID string, order SubscriptionOrder) {
+	if s.realtime == nil {
+		return
+	}
+	tenantID := order.TenantID.String()
+	ev := platformrealtime.NewEvent("subscription.order.updated")
+	ev.TenantID = tenantID
+	ev.Channel = platformrealtime.TenantDashboardChannel(tenantID)
+	ev.EntityType = "subscription_order"
+	ev.EntityID = orderID
+	ev.Summary = map[string]any{"status": order.Status, "plan": order.Plan}
+	_ = s.realtime.Publish(ev.Channel, ev)
 }
