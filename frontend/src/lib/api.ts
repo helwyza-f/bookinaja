@@ -175,6 +175,17 @@ api.interceptors.response.use(
           path.startsWith("/admin/")
         ) {
           clearAdminSession({ keepTenantSlug: true });
+          clearAccountSession();
+          // Sesi habis → tendang ke login (balik ke halaman ini setelahnya),
+          // jangan biarkan admin di halaman yg semua aksinya gagal diam-diam.
+          if (path !== "/admin/login") {
+            window.location.replace(
+              getCentralAdminAuthUrl({
+                tenantSlug: getTenantSlugFromBrowser(),
+                next: getCurrentPathWithSearch(),
+              }),
+            );
+          }
         } else if (isAccountSurface) {
           clearAccountSession();
           clearAdminSession({ keepTenantSlug: true });
