@@ -193,7 +193,7 @@ function SubBadge({ item }: { item: AuthMeResponse["workspaces"][number] }) {
           ? { label: "Berakhir", cls: "bg-amber-500/10 text-amber-600" }
           : status === "trial"
             ? { label: "Trial", cls: "bg-blue-500/10 text-blue-600" }
-            : status === "active" && !item.subscription_period_end
+            : status === "active" && (!item.subscription_period_end || item.lifetime_deal)
               ? { label: "Lifetime", cls: "bg-amber-100 text-amber-700", lifetime: true }
               : status === "active"
                 ? { label: "Aktif", cls: "bg-emerald-500/10 text-emerald-600" }

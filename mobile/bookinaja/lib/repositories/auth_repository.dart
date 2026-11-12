@@ -90,6 +90,9 @@ class GraceState {
   /// sisa trial di hero & chip nudge.
   final DateTime? periodEnd;
 
+  /// Lifetime eksplisit (period_end terisi = batas pelunasan).
+  final bool lifetimeDeal;
+
   const GraceState({
     required this.graceActive,
     required this.canCreate,
@@ -100,6 +103,7 @@ class GraceState {
     this.lockDay = 15,
     this.transactionsAllowed = true,
     this.periodEnd,
+    this.lifetimeDeal = false,
   });
 
   /// Default aman: bukan grace (jangan halangi tenant saat data tak tersedia).
@@ -127,6 +131,7 @@ class GraceState {
       periodEnd: (tenant['period_end'] is String && (tenant['period_end'] as String).isNotEmpty)
           ? DateTime.tryParse(tenant['period_end'] as String)
           : null,
+      lifetimeDeal: tenant['lifetime_deal'] == true,
     );
   }
 }

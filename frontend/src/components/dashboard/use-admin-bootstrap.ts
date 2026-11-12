@@ -38,6 +38,7 @@ type AdminBootstrapResponse = {
     plan?: string;
     status?: string;
     period_end?: string | null;
+    lifetime_deal?: boolean;
     grace_active?: boolean;
     can_create?: boolean;
     grace_phase?: number;
@@ -221,7 +222,11 @@ export function useAdminBootstrap() {
           status: bootstrap.tenant?.status || "",
           lifetime:
             String(bootstrap.tenant?.status || "").toLowerCase() === "active" &&
-            !bootstrap.tenant?.period_end,
+            (!bootstrap.tenant?.period_end ||
+              (bootstrap.tenant?.lifetime_deal === true &&
+                new Date(bootstrap.tenant.period_end).getTime() > Date.now())),
+          lifetimeDue:
+            bootstrap.tenant?.lifetime_deal === true ? bootstrap.tenant?.period_end || null : null,
           // Sisa hari trial dari period_end (floor, ≥0), hanya saat status trial —
           // mirror perhitungan mobile (periodEnd.difference(now).inDays).
           daysLeft: computeTrialDaysLeft(

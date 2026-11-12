@@ -277,7 +277,7 @@ function SubscriptionHero({
   appMode?: string;
 }) {
   if (trial?.lifetime && !trial.graceActive) {
-    return <LifetimeHero href="/admin/billing" cta="Lihat langganan" />;
+    return <LifetimeHero href="/admin/billing" cta="Lihat langganan" dueDate={trial.lifetimeDue} />;
   }
   const planKey = (trial?.plan || plan || "free").toString();
   const planName = planKey.charAt(0).toUpperCase() + planKey.slice(1);

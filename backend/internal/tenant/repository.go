@@ -1712,6 +1712,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 		TenantPlan           string         `db:"tenant_plan"`
 		TenantStatus         string         `db:"tenant_status"`
 		TenantPeriodEnd      *time.Time     `db:"tenant_period_end"`
+		TenantLifetimeDeal   bool           `db:"tenant_lifetime_deal"`
 	}
 
 	var item row
@@ -1733,7 +1734,8 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			t.self_order_enabled,
 			t.plan AS tenant_plan,
 			t.subscription_status AS tenant_status,
-			t.subscription_current_period_end AS tenant_period_end
+			t.subscription_current_period_end AS tenant_period_end,
+			COALESCE(t.lifetime_deal, false) AS tenant_lifetime_deal
 		FROM users u
 		JOIN tenants t ON t.id = u.tenant_id
 		LEFT JOIN staff_roles sr ON sr.id = u.role_id
@@ -1788,6 +1790,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			Plan:             item.TenantPlan,
 			Status:           item.TenantStatus,
 			PeriodEnd:        item.TenantPeriodEnd,
+			LifetimeDeal:     item.TenantLifetimeDeal,
 		},
 		Features: AdminBootstrapFeatures{
 			EnableDiscoveryPosts: enableDiscoveryPosts,

@@ -252,6 +252,19 @@ class _LifetimeHero extends StatelessWidget {
                 _Perk('Tanpa perpanjangan'),
                 _Perk('Update gratis'),
               ]),
+              if (view.lifetimeDue && view.countdown != null) ...[
+                const SizedBox(height: BK.s3),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                  ),
+                  child: Text(view.countdown!,
+                      style: BKText.bodySm.copyWith(color: BK.goldSoft, fontWeight: FontWeight.w700)),
+                ),
+              ],
               if (showCta) ...[
                 const SizedBox(height: BK.s4),
                 SizedBox(

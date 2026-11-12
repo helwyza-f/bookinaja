@@ -47,8 +47,8 @@ func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choi
 		// bayar langganan biasa selalu mengisi period_end.
 		_, err := r.db.ExecContext(ctx, `
 			UPDATE tenants
-			SET plan = 'pro', subscription_status = 'active',
-				subscription_current_period_start = NOW(),
+			SET plan = 'pro', subscription_status = 'active', lifetime_deal = true,
+				subscription_current_period_start = COALESCE(subscription_current_period_start, NOW()),
 				subscription_current_period_end = NULL
 			WHERE id = $1`, tenantID)
 		return err
@@ -59,7 +59,7 @@ func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choi
 	if days > 0 {
 		_, err := r.db.ExecContext(ctx, `
 			UPDATE tenants
-			SET plan = $2, subscription_status = $3,
+			SET plan = $2, subscription_status = $3, lifetime_deal = false,
 				subscription_current_period_start = NOW(),
 				subscription_current_period_end = NOW() + ($4 || ' days')::interval
 			WHERE id = $1`, tenantID, plan, status, days)
@@ -67,7 +67,7 @@ func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choi
 	}
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE tenants
-		SET plan = $2, subscription_status = $3,
+		SET plan = $2, subscription_status = $3, lifetime_deal = false,
 			subscription_current_period_start = NULL,
 			subscription_current_period_end = NULL
 		WHERE id = $1`, tenantID, plan, status)
@@ -486,6 +486,7 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
             t.subscription_status,
             t.subscription_current_period_start,
             t.subscription_current_period_end,
+            COALESCE(t.lifetime_deal, false) AS lifetime_deal,
             -- Tipe aplikasi tenant (booking_pos | booking_only | pos_only) diambil
             -- dari blob booking_form_config; default booking_pos bila kosong.
             COALESCE(NULLIF(t.booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode,
@@ -1249,6 +1250,7 @@ func (r *Repository) GetTenantDetail(ctx context.Context, tenantID string) (map[
 			t.subscription_status,
 			t.subscription_current_period_start,
 			t.subscription_current_period_end,
+			COALESCE(t.lifetime_deal, false) AS lifetime_deal,
 			CASE
 				WHEN t.subscription_status = 'active' AND t.subscription_current_period_end > NOW() THEN 'active'
 				WHEN t.subscription_status = 'trial' AND t.subscription_current_period_end > NOW() THEN 'trial'

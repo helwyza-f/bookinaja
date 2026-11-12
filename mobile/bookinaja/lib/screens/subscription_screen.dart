@@ -90,7 +90,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   /// Lifetime = aktif tanpa tanggal berakhir → tak ada paket utk dipilih.
   bool _isLifetime(AuthController auth) {
     final status = _sub?.status.isNotEmpty == true ? _sub!.status : auth.subscriptionStatus;
-    return status.toLowerCase() == 'active' && (_sub?.currentPeriodEnd ?? auth.periodEnd) == null;
+    if (status.toLowerCase() != 'active') return false;
+    final end = _sub?.currentPeriodEnd ?? auth.periodEnd;
+    final deal = _sub?.lifetimeDeal ?? auth.lifetimeDeal;
+    // Lifetime cicil (lifetime_deal + batas pelunasan) juga tak pilih paket.
+    return end == null || (deal && end.isAfter(DateTime.now()));
   }
 
   /// Pro aktif & belum lewat → Starter dikunci (backend juga menolak).
@@ -240,6 +244,7 @@ class SubscriptionStatusCard extends StatelessWidget {
       gracePhase: auth.gracePhase,
       daysToLock: (auth.graceLockDay - auth.graceDays).clamp(0, 9999),
       appMode: auth.appMode,
+      lifetimeDeal: sub?.lifetimeDeal ?? auth.lifetimeDeal,
     );
 
     // Satu sumber desain dgn hero di MoreHub (konsisten). Di sini sbg header:

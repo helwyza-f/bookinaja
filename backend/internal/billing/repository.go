@@ -176,10 +176,12 @@ func (r *Repository) GetSubscriptionInfo(ctx context.Context, tenantID uuid.UUID
 		Status string     `db:"subscription_status"`
 		Start  *time.Time `db:"subscription_current_period_start"`
 		End    *time.Time `db:"subscription_current_period_end"`
+		LTD    bool       `db:"lifetime_deal"`
 	}
 	var rrow row
 	err := r.db.GetContext(ctx, &rrow, `
-		SELECT plan, subscription_status, subscription_current_period_start, subscription_current_period_end
+		SELECT plan, subscription_status, subscription_current_period_start, subscription_current_period_end,
+		       COALESCE(lifetime_deal, false) AS lifetime_deal
 		FROM tenants
 		WHERE id = $1
 		LIMIT 1`, tenantID,
@@ -191,6 +193,7 @@ func (r *Repository) GetSubscriptionInfo(ctx context.Context, tenantID uuid.UUID
 	info.Status = rrow.Status
 	info.CurrentPeriodStart = rrow.Start
 	info.CurrentPeriodEnd = rrow.End
+	info.LifetimeDeal = rrow.LTD
 	return info, nil
 }
 

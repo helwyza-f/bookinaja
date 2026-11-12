@@ -107,8 +107,8 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	// belum mengenal lifetime masih menampilkan pilihan paket, jadi dijaga di sini.
 	var lifetime bool
 	if err := s.db.GetContext(ctx, &lifetime, `
-		SELECT COALESCE(LOWER(subscription_status), '') = 'active'
-		       AND subscription_current_period_end IS NULL
+		SELECT COALESCE(lifetime_deal, false) OR (COALESCE(LOWER(subscription_status), '') = 'active'
+		       AND subscription_current_period_end IS NULL)
 		FROM tenants WHERE id = $1`, tenantID); err == nil && lifetime {
 		return CheckoutRes{}, ErrLifetimeNoCheckout
 	}
