@@ -1,6 +1,12 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
+import { deletePlatformTenant } from "@/lib/platform-admin";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { TenantStaffTab } from "@/components/tenant-staff-tab";
 import useSWR from "swr";
 import Link from "next/link";
 import { Activity, ArrowLeft, Building2, CalendarDays, Receipt, UserRoundPlus, Users, Wallet } from "lucide-react";
@@ -45,6 +51,8 @@ export default function TenantDetailPage({
 }) {
   const { id } = use(params);
   const [activityDays, setActivityDays] = useState<30 | 90>(30);
+  const [deleting, setDeleting] = useState(false);
+  const router = useRouter();
   const { data: t, isLoading, mutate } = useSWR(
     id ? ["tenant-detail", id] : null,
     () => getPlatformTenantDetail(id),
@@ -96,11 +104,55 @@ export default function TenantDetailPage({
               {t?.fnb_published && <Badge variant="secondary">F&B</Badge>}
             </div>
             <div className="text-sm text-muted-foreground">
-              {t?.slug} · {t?.owner_email}
+              {t?.slug} ·{" "}
+              <Link href={`/owners?q=${encodeURIComponent(t?.owner_email || "")}`} className="hover:underline">
+                {t?.owner_email}
+              </Link>
             </div>
           </div>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          disabled={!t?.slug}
+          onClick={() => setDeleting(true)}
+        >
+          <Trash2 className="h-4 w-4" />
+          Hapus tenant
+        </Button>
       </div>
+
+      <ConfirmDeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Hapus tenant ${t?.name || t?.slug || ""}?`}
+        confirmText={t?.slug || ""}
+        confirmLabel="Hapus permanen"
+        description={
+          <>
+            <p>
+              Tenant dan SEMUA datanya dihapus permanen: booking, pesanan, menu, resource, pelanggan tenant,
+              laporan, staff. Tidak bisa dipulihkan.
+            </p>
+            <p>Akun owner tetap ada (bisa dihapus terpisah di Akun Owner).</p>
+            {t?.status === "active" && (
+              <p className="font-medium text-destructive">Tenant ini masih punya langganan aktif.</p>
+            )}
+          </>
+        }
+        onConfirm={async (typed) => {
+          try {
+            await deletePlatformTenant(id, typed);
+            toast.success("Tenant dihapus permanen");
+            setDeleting(false);
+            router.push("/tenants");
+          } catch (e) {
+            const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
+            toast.error(msg || "Gagal menghapus tenant");
+          }
+        }}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -132,6 +184,7 @@ export default function TenantDetailPage({
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Profil & Aktivitas</TabsTrigger>
+          <TabsTrigger value="staff">Staff</TabsTrigger>
           <TabsTrigger value="customers">Pelanggan</TabsTrigger>
           <TabsTrigger value="transactions">Transaksi</TabsTrigger>
           <TabsTrigger value="notifications">Notifikasi pembayaran</TabsTrigger>
@@ -219,6 +272,10 @@ export default function TenantDetailPage({
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="staff">
+          <TenantStaffTab tenantId={id} />
         </TabsContent>
 
         <TabsContent value="customers">

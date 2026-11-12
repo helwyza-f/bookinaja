@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 const TITLES: Record<string, string> = {
   "/": "Overview",
   "/tenants": "Tenant",
+  "/owners": "Akun Owner",
   "/customers": "Pelanggan",
   "/revenue": "Pendapatan",
   "/transactions": "Transaksi",
