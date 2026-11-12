@@ -712,7 +712,9 @@ function TimedBookingControlHubInner({
   const sessionDateLabel = formatTenantTime(session.start_time, sessionTimezone, "dd MMM yyyy");
   const sessionStatus = String(session.status || "").toLowerCase();
   const paymentStatus = String(session.payment_status || "").toLowerCase();
-  const balanceDue = Number(session.balance_due || 0);
+  // Utang riil = total - dibayar. balance_due backend = total - max(dibayar, DP),
+  // jadi saat DP belum dibayar ia lebih kecil dari yang sebenarnya ditagih.
+  const balanceDue = Math.max(Number(session.grand_total || 0) - Number(session.paid_amount || 0), 0);
   const isOutstanding =
     sessionStatus === "completed" &&
     (balanceDue > 0 || ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(paymentStatus));
@@ -720,7 +722,7 @@ function TimedBookingControlHubInner({
   const isPreSession = ["pending", "confirmed"].includes(sessionStatus);
   const isPaymentSettled =
     paymentStatus === "settled" ||
-    (paymentStatus === "paid" && Number(session.balance_due || 0) === 0);
+    (paymentStatus === "paid" && balanceDue === 0);
   const isCompletedSettled =
     sessionStatus === "completed" &&
     balanceDue <= 0 &&

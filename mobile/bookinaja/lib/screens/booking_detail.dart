@@ -396,7 +396,7 @@ class _DetailView extends StatelessWidget {
               ],
               if (d.statusRaw == 'completed' && d.hasBalance) ...[
                 const SizedBox(height: 8),
-                Text('Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
+                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
               if (d.statusRaw == 'completed')
                 GoogleReviewRequest(
@@ -1103,7 +1103,8 @@ class _DetailView extends StatelessWidget {
   /// (transfer/e-wallet + bukti → attempt awaiting_verification).
   Future<void> _paymentSheet(BuildContext context, BookingDetail d, String scope) async {
     final c = context.read<BookingDetailController>();
-    final amount = scope == 'settlement' ? d.balanceDue : d.depositAmount;
+    // Pelunasan = total - dibayar (balanceDue = total - DP, kurang bila DP belum masuk).
+    final amount = scope == 'settlement' ? (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal) : d.depositAmount;
     final title = scope == 'settlement' ? 'Lunasi pembayaran' : 'Catat ${d.depositTerm}';
     final result = await showAdaptiveSheet<({String method, String proofUrl, String note, bool isCash, int amount})>(
       context: context, backgroundColor: BK.card, isScrollControlled: true,
