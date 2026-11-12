@@ -1882,13 +1882,13 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
     }
   > = {
     starter: {
-      desc: "Untuk owner solo atau bisnis kecil yang ingin keluar dari catatan manual.",
+      desc: "Untuk owner yang jalan sendiri — kasir & booking rapi tanpa catatan manual.",
       cta: "Pilih Starter",
       note: "Booking + Kasir",
       href: "/signup?plan=starter",
     },
     pro: {
-      desc: "Untuk bisnis dengan staff, kasir, dan operasional pembayaran yang lebih disiplin.",
+      desc: "Untuk bisnis dengan tim — akun staf, stok & resep, loyalti, dan harga fleksibel.",
       cta: "Pilih Pro",
       note: "Operasional Tim",
       href: "/signup?plan=pro",
