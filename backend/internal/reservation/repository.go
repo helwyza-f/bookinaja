@@ -1477,6 +1477,12 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			no_show_at = CASE
 				WHEN $1::text = 'no_show' AND no_show_at IS NULL THEN NOW()
 				ELSE no_show_at
+			END,
+			-- Batal/tidak hadir & belum ada uang masuk → tagihan tak berlaku lagi
+			-- (jangan tampil "Menunggu pembayaran"). Yg sudah bayar tetap (refund).
+			payment_status = CASE
+				WHEN $1::text IN ('cancelled', 'no_show') AND COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
 			END
 		WHERE id = $2 AND tenant_id = $3`
 	if _, err := r.db.ExecContext(ctx, query, status, id, tenantID); err != nil {
@@ -2040,6 +2046,10 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 			cancelled_at = NOW(),
 			cancelled_by = 'system',
 			cancellation_reason = 'Hold kedaluwarsa — belum dibayar dalam batas waktu.',
+			payment_status = CASE
+				WHEN COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
+			END,
 			last_status_changed_at = NOW()
 		WHERE status = 'pending'
 		  AND hold_until IS NOT NULL
