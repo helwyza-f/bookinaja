@@ -610,6 +610,9 @@ func RequireBookingStatusPermission() gin.HandlerFunc {
 		var req struct {
 			Status string `json:"status"`
 			Reason string `json:"reason"`
+			// Refund: pilihan admin saat batal booking yg sudah dibayar —
+			// "full" (kembalikan dana) | "forfeit" (hangus). Kosong = kebijakan tenant.
+			Refund string `json:"refund"`
 		}
 
 		if err := c.ShouldBindJSON(&req); err != nil {
@@ -620,6 +623,7 @@ func RequireBookingStatusPermission() gin.HandlerFunc {
 
 		c.Set("bookingStatusRequest", strings.ToLower(strings.TrimSpace(req.Status)))
 		c.Set("bookingCancelReason", strings.TrimSpace(req.Reason))
+		c.Set("bookingCancelRefund", strings.ToLower(strings.TrimSpace(req.Refund)))
 
 		var required []string
 		switch strings.ToLower(strings.TrimSpace(req.Status)) {

@@ -147,12 +147,13 @@ class BookingRepository {
 
   /// Ubah status: confirmed | active(mulai) | completed(akhiri) | cancelled.
   /// [reason] dipakai khusus saat cancel (disimpan + masuk timeline audit).
-  Future<void> updateStatus(String id, String status, {String reason = ''}) async {
+  /// [refund] khusus batal booking yg sudah dibayar: 'full' | 'forfeit' ('' = kebijakan tenant).
+  Future<void> updateStatus(String id, String status, {String reason = '', String refund = ''}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    await _api.put('/bookings/$id/status', body: {'status': status, if (reason.isNotEmpty) 'reason': reason});
+    await _api.put('/bookings/$id/status', body: {'status': status, if (reason.isNotEmpty) 'reason': reason, if (refund.isNotEmpty) 'refund': refund});
   }
 
   /// Pindah jadwal booking yang belum berjalan (pending/confirmed).

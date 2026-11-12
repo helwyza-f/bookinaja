@@ -2537,3 +2537,27 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 	}
 	return nil
 }
+
+// ApplyCancelRefundChoice: pilihan admin saat membatalkan booking yang sudah
+// dibayar menimpa kebijakan default tenant — refund=true → masuk "Perlu
+// refund"; false → uang hangus (pendapatan). No-op bila belum ada pembayaran.
+func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID string, refund bool) {
+	bID, err := uuid.Parse(id)
+	if err != nil {
+		return
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return
+	}
+	reason := "Booking dibatalkan admin — dana dikembalikan ke pelanggan."
+	_, _ = s.repo.db.ExecContext(ctx, `UPDATE bookings
+		SET needs_refund = $3,
+			needs_refund_reason = CASE WHEN $3 THEN $4 ELSE NULL END,
+			updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND status = 'cancelled' AND COALESCE(paid_amount, 0) > 0`,
+		bID, tID, refund, reason)
+	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		s.repo.InvalidateBookingCache(ctx, d.Booking)
+	}
+}

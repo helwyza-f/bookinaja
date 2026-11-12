@@ -602,15 +602,15 @@ class _DetailView extends StatelessWidget {
 
   Future<void> _confirmCancel(BuildContext context) async {
     final c = context.read<BookingDetailController>();
-    final reason = await showDialog<String>(
+    final res = await showDialog<({String reason, String refund})>(
       context: context,
       builder: (_) => _CancelDialog(
         customerName: c.detail?.customerName ?? fallback.customer,
         paidAmount: c.detail?.paidAmount ?? 0,
       ),
     );
-    if (reason != null && context.mounted) {
-      await _run(context, () => c.cancel(reason: reason.trim()), 'Booking dibatalkan');
+    if (res != null && context.mounted) {
+      await _run(context, () => c.cancel(reason: res.reason.trim(), refund: res.refund), 'Booking dibatalkan');
     }
   }
 
@@ -1654,6 +1654,8 @@ class _CancelDialog extends StatefulWidget {
 
 class _CancelDialogState extends State<_CancelDialog> {
   final TextEditingController _ctrl = TextEditingController();
+  // Sudah ada uang masuk → admin pilih: kembalikan dana (Perlu refund) / hangus.
+  String _refund = 'full';
 
   @override
   void dispose() {
@@ -1674,10 +1676,13 @@ class _CancelDialogState extends State<_CancelDialog> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r8)),
             child: Text(
-              'Pembayaran Rp${rupiah(widget.paidAmount)} yang sudah masuk tidak dikembalikan otomatis — proses refund manual bila perlu.',
+              'Pelanggan sudah bayar Rp${rupiah(widget.paidAmount)}. Uangnya:',
               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35),
             ),
           ),
+          const SizedBox(height: 6),
+          _choice('full', 'Kembalikan dana', 'Masuk "Perlu refund" sampai ditandai sudah direfund.'),
+          _choice('forfeit', 'Hangus', 'Tetap jadi pendapatan bisnis (mis. batal mendadak).'),
         ],
         const SizedBox(height: 14),
         TextField(controller: _ctrl, maxLines: 2, textCapitalization: TextCapitalization.sentences,
@@ -1685,8 +1690,29 @@ class _CancelDialogState extends State<_CancelDialog> {
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kembali')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, _ctrl.text), child: const Text('Ya, batalkan')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, (reason: _ctrl.text, refund: widget.paidAmount > 0 ? _refund : '')), child: const Text('Ya, batalkan')),
       ],
+    );
+  }
+
+  Widget _choice(String value, String label, String hint) {
+    final on = _refund == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.r8),
+      onTap: () => setState(() => _refund = value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(on ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: on ? BK.accent : BK.ink3),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: BKText.bodyStrong),
+              Text(hint, style: BKText.smallN),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

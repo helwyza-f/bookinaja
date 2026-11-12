@@ -661,6 +661,30 @@ export default function BookingDetailPage() {
     ((enableAddons || hasAddonSnapshot) ? addonOptions.length : 0) +
     ((enableFnb || hasFnbSnapshot) ? groupedOrders.length : 0);
 
+  // Batal booking: konfirmasi + alasan; bila sudah ada uang masuk admin pilih
+  // dana dikembalikan (Perlu refund) atau hangus (jadi pendapatan).
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelRefund, setCancelRefund] = useState<"full" | "forfeit">("full");
+  const handleCancelBooking = async () => {
+    setUpdating(true);
+    try {
+      const paid = Number(booking?.paid_amount || 0);
+      await api.put(`/bookings/${params.id}/status`, {
+        status: "cancelled",
+        reason: cancelReason.trim(),
+        ...(paid > 0 ? { refund: cancelRefund } : {}),
+      });
+      toast.success("Booking dibatalkan");
+      setCancelDialogOpen(false);
+      fetchDetail();
+    } catch {
+      toast.error("Gagal membatalkan booking");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleUpdateStatus = async (newStatus: string) => {
     setUpdating(true);
     try {
@@ -1054,7 +1078,11 @@ export default function BookingDetailPage() {
       title: "Batalkan booking",
       description: "Lepas slot & batalkan reservasi.",
       icon: Ban,
-      onClick: () => handleUpdateStatus("cancelled"),
+      onClick: () => {
+        setCancelReason("");
+        setCancelRefund("full");
+        setCancelDialogOpen(true);
+      },
       disabled: updating,
       tone: "danger",
     });
@@ -2396,6 +2424,72 @@ export default function BookingDetailPage() {
                   </>
                 );
               })()}
+            </DialogContent>
+          </Dialog>
+          <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+            <DialogContent
+              className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left dark:border-white/10">
+                <DialogTitle>Batalkan booking</DialogTitle>
+                <DialogDescription>Slot dilepas dan booking tidak bisa diaktifkan lagi.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 px-6 py-5">
+                {Number(booking?.paid_amount || 0) > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Pelanggan sudah bayar Rp{formatIDR(Number(booking?.paid_amount || 0))}
+                    </p>
+                    {(
+                      [
+                        ["full", "Kembalikan dana", "Masuk \"Perlu refund\" sampai ditandai sudah direfund."],
+                        ["forfeit", "Hangus", "Uang tetap jadi pendapatan bisnis (mis. batal mendadak)."],
+                      ] as const
+                    ).map(([value, label, hint]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setCancelRefund(value)}
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition",
+                          cancelRefund === value
+                            ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                            : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 h-4 w-4 shrink-0 rounded-full border-2",
+                            cancelRefund === value ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]" : "border-slate-300",
+                          )}
+                        />
+                        <span>
+                          <span className="block text-sm font-semibold text-slate-900 dark:text-white">{label}</span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-900 dark:text-white">Alasan (opsional)</label>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    className="min-h-[80px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    placeholder="Contoh: Pelanggan minta batal."
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+                <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setCancelDialogOpen(false)} disabled={updating}>
+                  Kembali
+                </Button>
+                <Button type="button" className="rounded-2xl bg-rose-600 text-white hover:bg-rose-700" onClick={() => void handleCancelBooking()} disabled={updating}>
+                  {updating ? "Memproses..." : "Batalkan booking"}
+                </Button>
+              </div>
             </DialogContent>
           </Dialog>
           <Dialog open={overrideDepositDialogOpen} onOpenChange={setOverrideDepositDialogOpen}>

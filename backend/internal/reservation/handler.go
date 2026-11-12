@@ -803,6 +803,9 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	if status == "cancelled" {
 		reason := c.GetString("bookingCancelReason")
 		h.service.RecordAdminCancellation(c.Request.Context(), id, tenantID, reason, h.adminActor(c))
+		if choice := c.GetString("bookingCancelRefund"); choice == "full" || choice == "forfeit" {
+			h.service.ApplyCancelRefundChoice(c.Request.Context(), id, tenantID, choice == "full")
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "STATUS BERHASIL DIPERBARUI"})
