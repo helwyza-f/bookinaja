@@ -732,6 +732,8 @@ export default function BookingDetailPage() {
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofZoom, setProofZoom] = useState(false);
   const [depositCash, setDepositCash] = useState("");
+  // Nominal DP yg benar-benar diterima (boleh beda dari DP booking).
+  const [depositAmountInput, setDepositAmountInput] = useState("");
   const [settleSheetOpen, setSettleSheetOpen] = useState(false);
   const [settleMethod, setSettleMethod] = useState("");
   const [settleCash, setSettleCash] = useState("");
@@ -1267,8 +1269,19 @@ export default function BookingDetailPage() {
   const handleRecordDeposit = async () => {
     setUpdating(true);
     try {
+      const dpDefault = Number(booking?.deposit_amount || 0);
+      const dpAmount = parseThousands(depositAmountInput) || dpDefault;
+      if (dpAmount <= 0) {
+        toast.error("Nominal DP wajib diisi");
+        return;
+      }
+      if (Number(booking?.grand_total || 0) > 0 && dpAmount > Number(booking?.grand_total || 0)) {
+        toast.error("Nominal DP melebihi total booking");
+        return;
+      }
       await api.post(`/bookings/${params.id}/record-deposit`, {
         notes: String(recordDepositNotes || "").trim(),
+        ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
       });
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
@@ -2187,6 +2200,7 @@ export default function BookingDetailPage() {
             onOpenChange={(open) => {
               setRecordDepositDialogOpen(open);
               if (!open) setDepositCash("");
+              if (open) setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
             }}
           >
             <DialogContent
@@ -2200,7 +2214,8 @@ export default function BookingDetailPage() {
                 </DialogDescription>
               </DialogHeader>
               {(() => {
-                const amount = Number(booking?.deposit_amount || 0);
+                const defaultDp = Number(booking?.deposit_amount || 0);
+                const amount = parseThousands(depositAmountInput) || defaultDp;
                 const received = parseThousands(depositCash);
                 const change = received - amount;
                 const cashShort = received > 0 && change < 0;
@@ -2209,11 +2224,33 @@ export default function BookingDetailPage() {
                     <div className="space-y-4 px-6 py-5">
                       {/* Total tagihan */}
                       <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-[var(--bookinaja-500)]/10">
-                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                          Total DP
-                        </p>
-                        <p className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
-                          Rp{formatIDR(amount)}
+                        <label
+                          htmlFor="dp-amount"
+                          className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          Nominal DP diterima
+                        </label>
+                        <div className="mt-1 flex items-center gap-1">
+                          <span className="text-2xl font-extrabold text-slate-950 dark:text-white">Rp</span>
+                          <input
+                            id="dp-amount"
+                            inputMode="numeric"
+                            value={depositAmountInput}
+                            onChange={(event) =>
+                              setDepositAmountInput(
+                                parseThousands(event.target.value) > 0
+                                  ? formatIDR(parseThousands(event.target.value))
+                                  : "",
+                              )
+                            }
+                            className="min-w-0 flex-1 border-b border-dashed border-[var(--bookinaja-300)] bg-transparent text-2xl font-extrabold text-slate-950 outline-none focus:border-[var(--bookinaja-600)] dark:text-white"
+                          />
+                          <Pencil className="h-4 w-4 shrink-0 text-[var(--bookinaja-600)]" />
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {amount !== defaultDp
+                            ? `DP booking Rp${formatIDR(defaultDp)} → disesuaikan jadi Rp${formatIDR(amount)}.`
+                            : "Sesuai DP booking. Ubah bila uang yang diterima berbeda."}
                         </p>
                       </div>
 

@@ -419,7 +419,7 @@ func TestSubmitManualBookingPaymentRejectsSettlementBeforeCompleted(t *testing.T
 			"confirmed",
 		))
 
-	_, err := svc.SubmitManualBookingPayment(context.Background(), tenantID, bookingID, nil, "settlement", "bank_transfer", "", "", false)
+	_, err := svc.SubmitManualBookingPayment(context.Background(), tenantID, bookingID, nil, "settlement", "bank_transfer", "", "", false, 0)
 	if err == nil {
 		t.Fatal("SubmitManualBookingPayment() error = nil, want settlement-after-completed error")
 	}
@@ -466,7 +466,7 @@ func TestSubmitManualBookingPaymentRejectsCashForDeposit(t *testing.T) {
 			"pending",
 		))
 
-	_, err := svc.SubmitManualBookingPayment(context.Background(), tenantID, bookingID, nil, "deposit", "cash", "", "", false)
+	_, err := svc.SubmitManualBookingPayment(context.Background(), tenantID, bookingID, nil, "deposit", "cash", "", "", false, 0)
 	if err == nil {
 		t.Fatal("SubmitManualBookingPayment() error = nil, want cash-DP rejection")
 	}

@@ -1708,7 +1708,7 @@ func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, reason 
 	return &booking, nil
 }
 
-func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, actor ActorContext) error {
+func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, amount float64, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -1735,6 +1735,13 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		}
 	}
 
+	// Nominal DP: default sesuai booking; admin boleh override ke uang yg
+	// benar-benar diterima → deposit_amount booking ikut disesuaikan.
+	dp := before.DepositAmount
+	if amount > 0 {
+		dp = amount
+	}
+
 	now := time.Now().UTC()
 	reference := fmt.Sprintf("ADMIN-DP-%d", now.UnixNano())
 	actorName := strings.TrimSpace(actor.Name)
@@ -1748,8 +1755,9 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
-		SET payment_status = CASE
-				WHEN grand_total <= deposit_amount THEN 'settled'
+		SET deposit_amount = $3,
+			payment_status = CASE
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN 'settled'
 				ELSE 'partial_paid'
 			END,
 			status = CASE
@@ -1757,10 +1765,10 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 				ELSE status
 			END,
 			payment_method = 'cash',
-			paid_amount = GREATEST(paid_amount, deposit_amount),
-			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),
+			paid_amount = GREATEST(paid_amount, $3),
+			balance_due = GREATEST(grand_total - GREATEST(paid_amount, $3), 0),
 			settled_at = CASE
-				WHEN grand_total <= deposit_amount THEN COALESCE(settled_at, NOW())
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN COALESCE(settled_at, NOW())
 				ELSE settled_at
 			END,
 			last_status_changed_at = CASE
@@ -1772,7 +1780,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			deposit_override_by = NULL,
 			deposit_override_at = NULL
 		WHERE id = $1 AND tenant_id = $2`,
-		id, tenantID,
+		id, tenantID, dp,
 	); err != nil {
 		return err
 	}
@@ -1786,7 +1794,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
 		)`,
 		uuid.New(), id, tenantID, before.CustomerID, "cash", "Tunai", "manual", "manual", "deposit",
-		int64(before.DepositAmount), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
+		int64(dp), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
 	); err != nil {
 		return err
 	}
@@ -1808,7 +1816,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		Title:       "DP dicatat admin",
 		Description: "Admin menandai DP sudah diterima dan booking siap dilanjutkan.",
 		Metadata: map[string]any{
-			"amount":    before.DepositAmount,
+			"amount":    dp,
 			"notes":     adminNote,
 			"reference": reference,
 		},

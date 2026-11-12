@@ -1118,7 +1118,7 @@ func (s *Service) Delete(ctx context.Context, id, tenantID, reason string, actor
 	return nil
 }
 
-func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, actor ActorContext) error {
+func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, amount float64, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
 	if err != nil {
 		return errors.New("ID BOOKING TIDAK VALID")
@@ -1140,6 +1140,12 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 	if booking.DepositAmount <= 0 {
 		return errors.New("BOOKING INI TIDAK MEMERLUKAN DP")
 	}
+	if amount < 0 {
+		return errors.New("NOMINAL DP TIDAK VALID")
+	}
+	if amount > 0 && amount > booking.GrandTotal {
+		return errors.New("NOMINAL DP MELEBIHI TOTAL BOOKING")
+	}
 	paymentStatus := strings.ToLower(strings.TrimSpace(booking.PaymentStatus))
 	if paymentStatus == "partial_paid" || paymentStatus == "paid" || paymentStatus == "settled" {
 		return errors.New("DP SUDAH TERCATAT")
@@ -1151,7 +1157,7 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 		}
 	}
 
-	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), actor); err != nil {
+	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), amount, actor); err != nil {
 		return err
 	}
 	s.customerService.InvalidateTenantCache(ctx, tID)

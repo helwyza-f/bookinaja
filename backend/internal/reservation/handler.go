@@ -879,9 +879,12 @@ func (h *Handler) RecordDeposit(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	var req struct {
 		Notes string `json:"notes"`
+		// Amount: nominal DP yang benar-benar diterima (opsional). 0 = pakai
+		// deposit_amount booking; selain itu DP booking di-override ke nilai ini.
+		Amount float64 `json:"amount"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, h.adminActor(c)); err != nil {
+	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, req.Amount, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
