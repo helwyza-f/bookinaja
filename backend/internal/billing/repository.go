@@ -849,22 +849,25 @@ func (r *Repository) revenueReportBaseSQL() string {
 				), 'Online') AS kasir,
 				COALESCE(c.phone, '') AS customer_phone,
 				1 AS item_count,
-				COALESCE(b.grand_total, 0)::numeric AS total,
+				-- No-show: pelanggan tak datang → yg diakui hanya DP yg sudah dibayar
+				-- (hangus, jadi pendapatan); sisa tak ditagih → bukan piutang. Komponen
+				-- rincian ikut diskalakan ke nilai itu agar kotor - diskon = total.
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
 				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
-				GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0)::numeric AS sisa,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END)::numeric AS sisa,
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
-				COALESCE(NULLIF(b.base_subtotal, 0),
-					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0))::numeric AS gross,
-				COALESCE(b.pricing_rule_discount, 0)::numeric AS rule_adjust,
-				(CASE WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(NULLIF(b.base_subtotal, 0),
+					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0)) END)::numeric AS gross,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 ELSE COALESCE(b.pricing_rule_discount, 0) END)::numeric AS rule_adjust,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
 				-- Promo / poin / hadiah stempel saling XOR di booking (lihat reservation.service).
-				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
-				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
-				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
 				b.promo_id::text AS promo_id,
 				COALESCE(b.promo_code, '') AS promo_code,
 				COALESCE(pcb.name, '') AS promo_name

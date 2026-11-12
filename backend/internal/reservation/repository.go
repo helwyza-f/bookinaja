@@ -2156,7 +2156,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			GROUP BY booking_id
 		)
 		SELECT
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			COALESCE(SUM(COALESCE(ot.total_fnb, 0)), 0) AS addon_revenue,
 			COUNT(*) AS bookings_count
 		FROM bookings b
@@ -2187,7 +2187,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		booking_daily AS (
 			SELECT
 				DATE(COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT timezone FROM tenant_meta)) AS local_day,
-				COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+				COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 				COUNT(*) AS bookings_count
 			FROM bookings b
 			WHERE b.tenant_id = $1
@@ -2280,7 +2280,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			b.resource_id AS id,
 			r.name,
 			COUNT(*) AS bookings_count,
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			MAX(COALESCE(b.start_time, b.created_at)) AS last_booking_at
 		FROM bookings b
 		JOIN resources r ON r.id = b.resource_id
