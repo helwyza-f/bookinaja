@@ -89,12 +89,14 @@ class ReportRange {
 
   /// Geser maju satu unit; null bila seluruh rentang berikutnya melewati hari ini.
   ReportRange? next({DateTime? now}) {
+    // Boleh ke masa depan (omzet booking dicatat di tanggal main/event), batas 1 tahun.
     final today = _dateOnly(now ?? DateTime.now());
-    if (!to.isBefore(today)) return null; // sudah mentok hari ini
+    final limit = DateTime(today.year + 1, today.month, today.day);
+    if (!to.isBefore(limit)) return null;
     final span = spanDays;
     var nf = from.add(Duration(days: span));
     var nt = to.add(Duration(days: span));
-    if (nt.isAfter(today)) nt = today; // jangan ke masa depan
+    if (nt.isAfter(limit)) nt = limit;
     if (nf.isAfter(nt)) nf = nt;
     return ReportRange(from: nf, to: nt, preset: ReportPeriod.custom);
   }

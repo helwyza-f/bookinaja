@@ -80,11 +80,13 @@ type BookingRow = {
   customer_name?: string;
   resource_name?: string;
   start_time?: string;
+  end_time?: string;
   created_at?: string;
   status?: string;
   grand_total?: number;
   total_resource?: number;
   total_fnb?: number;
+  needs_refund?: boolean;
 };
 
 type SubscriptionRow = {
@@ -697,7 +699,9 @@ export default function DashboardPage() {
   const trialChip = useMemo<{ label: string; tone: "grace" | "trial" } | null>(() => {
     if (!ownerOnly || !trialInfo) return null;
     if (trialInfo.graceActive) {
-      return { label: "Langganan berakhir", tone: "grace" };
+      // Pill fase (paritas chip mobile): Berakhir · Dibatasi · Terkunci.
+      const ph = trialInfo.gracePhase ?? 1;
+      return { label: ph >= 3 ? "Terkunci" : ph >= 2 ? "Dibatasi" : "Berakhir", tone: "grace" };
     }
     const days = trialInfo.daysLeft;
     if (typeof days === "number" && days <= 7) {
@@ -801,14 +805,48 @@ export default function DashboardPage() {
         label: "Sesi lewat waktu",
         value: String(overtimeSessions),
         detail: "Sudah melewati jam selesai, cek untuk closing.",
-        href: "/admin/bookings",
+        href: "/admin/bookings?view=list",
         icon: AlertCircle,
+        tone: "rose",
+      });
+    }
+
+    // Lewat jadwal: belum dimulai padahal jam selesai sudah lewat → admin putuskan
+    // (tandai tidak hadir / mulai / batalkan). Tidak otomatis no-show.
+    const nowMs = Date.now();
+    const overdueCount = bookings.filter((b) => {
+      const st = String(b.status || "").toLowerCase();
+      if (st !== "pending" && st !== "confirmed") return false;
+      const end = parseSafeDate(b.end_time);
+      return !!end && end.getTime() < nowMs;
+    }).length;
+    if (canReadBookings && overdueCount > 0) {
+      items.push({
+        label: "Lewat jadwal",
+        value: String(overdueCount),
+        detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
+        href: "/admin/bookings?view=list",
+        icon: CalendarClock,
+        tone: "amber",
+      });
+    }
+
+    // Sudah bayar tapi booking gugur → admin wajib refund manual (paritas mobile).
+    const refundCount = bookings.filter((b) => b.needs_refund).length;
+    if (canReadBookings && refundCount > 0) {
+      items.push({
+        label: "Perlu refund",
+        value: String(refundCount),
+        detail: "Pelanggan sudah bayar tapi booking tidak berlaku.",
+        href: "/admin/bookings?view=list",
+        icon: Wallet,
         tone: "rose",
       });
     }
 
     return items;
   }, [
+    bookings,
     canManagePos,
     canReadBookings,
     metrics.actionRequiredCount,
@@ -1355,7 +1393,7 @@ export default function DashboardPage() {
                       return (
                         <Link
                           key={txn.id || txn.ref || title}
-                          href={txn.id ? `/admin/pos?active=${txn.id}` : "/admin/pos"}
+                          href={txn.id ? `/admin/kasir/pesanan/${txn.id}` : "/admin/pos"}
                           prefetch={false}
                           className="block"
                         >
@@ -1468,7 +1506,7 @@ export default function DashboardPage() {
                     return txn.id ? (
                       <Link
                         key={txn.id}
-                        href={`/admin/pos?active=${txn.id}`}
+                        href={`/admin/kasir/pesanan/${txn.id}`}
                         prefetch={false}
                         className={cn(rowClass, "transition hover:border-slate-300 dark:hover:border-white/20")}
                       >

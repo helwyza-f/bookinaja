@@ -482,7 +482,7 @@ func (s *Service) ResolveBookingTenantID(ctx context.Context, bookingID uuid.UUI
 	return s.repo.GetTenantIDByBookingID(ctx, s.db, bookingID)
 }
 
-func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.UUID, bookingID uuid.UUID, customerID *uuid.UUID, scope, methodCode, note, proofURL string, byAdmin bool) (BookingCheckoutRes, error) {
+func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.UUID, bookingID uuid.UUID, customerID *uuid.UUID, scope, methodCode, note, proofURL string, byAdmin bool, dpOverride float64) (BookingCheckoutRes, error) {
 	method, err := s.repo.GetTenantPaymentMethod(ctx, s.db, tenantID, strings.ToLower(strings.TrimSpace(methodCode)))
 	if err != nil {
 		return BookingCheckoutRes{}, errors.New("metode pembayaran tidak aktif")
@@ -518,6 +518,16 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 		}
 	} else if booking.DepositAmount <= 0 {
 		return BookingCheckoutRes{}, errors.New("booking ini tidak memiliki DP yang perlu dibayar")
+	}
+	// Admin boleh mencatat DP dgn nominal yg benar-benar diterima → deposit
+	// booking disesuaikan. Customer tak bisa (selalu DP booking).
+	overrideDP := false
+	if scope == "deposit" && byAdmin && dpOverride > 0 && int64(dpOverride) != amount {
+		if dpOverride > booking.GrandTotal {
+			return BookingCheckoutRes{}, errors.New("nominal DP melebihi total booking")
+		}
+		amount = int64(dpOverride)
+		overrideDP = true
 	}
 
 	// Pembayaran yang DICATAT ADMIN/STAFF lewat sheet booking dianggap sudah
@@ -589,6 +599,11 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 			// settled_at + payment_method asli) seperti verifikasi manual yang disetujui.
 			if scope == "settlement" {
 				return s.repo.ApplyManualSettlementPayment(ctx, tx, bookingID, method.Code)
+			}
+			if overrideDP {
+				if _, err := tx.ExecContext(ctx, `UPDATE bookings SET deposit_amount = $1 WHERE id = $2 AND tenant_id = $3`, amount, bookingID, tenantID); err != nil {
+					return err
+				}
 			}
 			return s.repo.ApplyManualDepositPayment(ctx, tx, bookingID, method.Code)
 		}
@@ -1077,7 +1092,10 @@ func ActiveGateway(ctx context.Context, db *sqlx.DB) string {
 			FROM platform_feature_settings
 			WHERE key = 'payment_gateway'
 			LIMIT 1`)
-		_ = v // Xendit sudah dipensiunkan (2026-11): gateway platform selalu Midtrans.
+		// Midtrans ditolak (2026-11) → langganan bisa via Xendit lagi.
+		if g := strings.ToLower(strings.TrimSpace(v.String)); v.Valid && (g == "xendit" || g == "midtrans") {
+			gateway = g
+		}
 	}
 	gatewayCacheVal = gateway
 	gatewayCacheAt = time.Now()
@@ -1128,6 +1146,10 @@ func chargeWithCreds(ctx context.Context, client *http.Client, creds gatewayCred
 // HANYA untuk subscription (tenant→Bookinaja). Untuk pembayaran customer→tenant
 // gunakan CreateTenantCharge.
 func CreateGatewayCharge(ctx context.Context, db *sqlx.DB, client *http.Client, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {
+	if ActiveGateway(ctx, db) == "xendit" {
+		url, err := createXenditInvoice(ctx, client, orderID, amount, itemName, redirectURL)
+		return "", url, err
+	}
 	return chargeWithCreds(ctx, client, platformGatewayCreds(ctx, db), redirectURL, orderID, amount, itemName)
 }
 
@@ -1226,6 +1248,10 @@ func createSnapTransaction(ctx context.Context, client *http.Client, serverKey, 
 // Midtrans), dan expiry_time. Settlement tetap lewat webhook Midtrans yang sama
 // (HandleNotification) → order langganan lunas.
 func CreateGatewayQRISCharge(ctx context.Context, db *sqlx.DB, client *http.Client, orderID string, amount int64, itemName string) (qrString, qrURL, expiry string, err error) {
+	if ActiveGateway(ctx, db) == "xendit" {
+		qr, exp, err := createXenditQRIS(ctx, client, orderID, amount, itemName)
+		return qr, "", exp, err
+	}
 	creds := platformGatewayCreds(ctx, db)
 	if creds.provider != "midtrans" {
 		return "", "", "", fmt.Errorf("QRIS Core API butuh gateway Midtrans aktif (sekarang: %s)", creds.provider)

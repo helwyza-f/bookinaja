@@ -261,6 +261,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
+	var subNotify *SubscriptionOrder // order langganan yg statusnya berubah → realtime
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		receivedAt := time.Now().UTC()
 		logCommon := MidtransNotificationLog{
@@ -286,6 +287,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			logCommon.ProcessingStatus = "processed"
 			logCommon.TenantID = &updated.TenantID
 			logCommon.GrossAmount = updated.Amount
+			subNotify = &updated
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
@@ -590,6 +592,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	// (earn + tukar poin). Post-commit; no-op bila belum lunas.
 	s.accrueBooking(ctx, accrualBookingID)
 	s.accrueOrder(ctx, accrualOrderID)
+	if subNotify != nil {
+		s.emitSubscriptionRealtime(orderID, *subNotify)
+	}
 	if notify != nil {
 		eventType := "payment.dp.paid"
 		if notifyMode == "settlement" {
@@ -813,4 +818,90 @@ func (s *Service) ledgerSplit(ctx context.Context, method, defaultSource string,
 		src = bpay.LedgerSourceOrder
 	}
 	return ledgerSplitResult{Source: src, Gross: gross, MDR: mdr, Fee: fee, Net: net}
+}
+
+// HandleXenditNotification memetakan callback Xendit (invoice ATAU pembayaran
+// QR Codes API) ke pipeline settlement bersama (processNotification).
+// Verifikasi x-callback-token dilakukan di handler.
+func (s *Service) HandleXenditNotification(ctx context.Context, payload map[string]any) error {
+	str := func(m map[string]any, k string) string {
+		v, ok := m[k]
+		if !ok || v == nil {
+			return ""
+		}
+		return strings.TrimSpace(fmt.Sprintf("%v", v))
+	}
+	var orderID, xStatus, txID, payType, amount string
+	event := strings.ToLower(str(payload, "event"))
+	if data, ok := payload["data"].(map[string]any); ok && (strings.HasPrefix(event, "payment") || strings.HasPrefix(event, "qr.")) {
+		// Payments API v3: {event:"payment.capture"|"payment.failure"|
+		// "payment_request.expiry", data:{reference_id,status,payment_id|
+		// payment_request_id,request_amount,channel_code}}. Juga QR Codes lama.
+		orderID, xStatus = str(data, "reference_id"), strings.ToUpper(str(data, "status"))
+		txID = str(data, "payment_id")
+		if txID == "" {
+			txID = str(data, "payment_request_id")
+		}
+		if txID == "" {
+			txID = str(data, "id")
+		}
+		amount = str(data, "request_amount")
+		if amount == "" {
+			amount = str(data, "amount")
+		}
+		payType = strings.ToLower(str(data, "channel_code"))
+		if payType == "" {
+			payType = "qris"
+		}
+		switch {
+		case strings.HasSuffix(event, ".expiry"):
+			xStatus = "EXPIRED"
+		case strings.HasSuffix(event, ".failure"):
+			xStatus = "FAILED"
+		case event == "payment.capture" && xStatus == "":
+			xStatus = "SUCCEEDED"
+		}
+	} else {
+		// Invoice: {external_id,status,id,payment_channel,amount|paid_amount}
+		orderID, xStatus, txID = str(payload, "external_id"), strings.ToUpper(str(payload, "status")), str(payload, "id")
+		payType = str(payload, "payment_channel")
+		if payType == "" {
+			payType = str(payload, "payment_method")
+		}
+		amount = str(payload, "paid_amount")
+		if amount == "" {
+			amount = str(payload, "amount")
+		}
+	}
+	if orderID == "" {
+		return errors.New("invalid xendit payload: reference/external id kosong")
+	}
+	var transactionStatus string
+	switch xStatus {
+	case "PAID", "SETTLED", "SUCCEEDED", "COMPLETED":
+		transactionStatus = "settlement"
+	case "EXPIRED":
+		transactionStatus = "expire"
+	case "FAILED":
+		transactionStatus = "deny"
+	default:
+		transactionStatus = "pending"
+	}
+	return s.processNotification(ctx, orderID, transactionStatus, "accept", payType, txID, amount, payload)
+}
+
+// emitSubscriptionRealtime: kabari layar bayar langganan (mobile/web) bahwa
+// status order berubah — klien cukup cek ulang status, tanpa polling rapat.
+func (s *Service) emitSubscriptionRealtime(orderID string, order SubscriptionOrder) {
+	if s.realtime == nil {
+		return
+	}
+	tenantID := order.TenantID.String()
+	ev := platformrealtime.NewEvent("subscription.order.updated")
+	ev.TenantID = tenantID
+	ev.Channel = platformrealtime.TenantDashboardChannel(tenantID)
+	ev.EntityType = "subscription_order"
+	ev.EntityID = orderID
+	ev.Summary = map[string]any{"status": order.Status, "plan": order.Plan}
+	_ = s.realtime.Publish(ev.Channel, ev)
 }

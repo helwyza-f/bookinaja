@@ -49,6 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type ResourceItem = {
@@ -147,6 +148,7 @@ export default function NewManualBookingPage() {
   const router = useRouter();
   const { profile } = useTenant();
   const { user } = useAdminSession();
+  const opsLocked = useOperationsLocked();
   const durationRef = useRef<HTMLDivElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const [resources, setResources] = useState<ResourceRow[]>([]);
@@ -684,10 +686,15 @@ export default function NewManualBookingPage() {
           ? "Sesi walk-in berhasil dibuat"
           : "Reservasi berhasil disimpan",
       );
+      const newId = res.data?.booking_id || res.data?.booking?.id || "";
       const redirectPath =
         bookingMode === "walkin"
-          ? `/admin/pos?active=${res.data?.booking_id || res.data?.booking?.id || ""}`
-          : "/admin/bookings";
+          ? `/admin/pos?active=${newId}`
+          : newId
+            ? // Langsung ke detail booking baru: catat DP, salin link pelanggan, dst.
+              `/admin/bookings/${newId}`
+            : // Fallback: Kalender di tanggal booking tersebut.
+              `/admin/bookings?date=${format(date || tenantToday, "yyyy-MM-dd")}`;
       router.push(redirectPath);
     } catch (err: unknown) {
       toast.error((err as ApiError).response?.data?.error || "Gagal menyimpan");
@@ -827,6 +834,8 @@ export default function NewManualBookingPage() {
       </p>
     </div>
   );
+
+  if (opsLocked) return <OperationsLockedWall />;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-28 font-plus-jakarta dark:bg-[#050505]">

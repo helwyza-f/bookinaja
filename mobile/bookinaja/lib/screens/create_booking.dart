@@ -495,11 +495,6 @@ class _FlowState extends State<_Flow> {
                       ),
                     ),
                   ),
-                  if (c.foundCustomer != null &&
-                      c.foundCustomer!.tier.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    _tierChip(c.foundCustomer!.tier),
-                  ],
                 ],
               ),
             ],
@@ -794,23 +789,6 @@ class _FlowState extends State<_Flow> {
       ),
     );
   }
-
-  Widget _tierChip(String tier) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: BK.pendSoft,
-      borderRadius: BorderRadius.circular(BK.r20),
-    ),
-    child: Text(
-      tier.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.4,
-        color: BK.gold,
-      ),
-    ),
-  );
 
   // Strip 14 hari + tombol kalender untuk tanggal jauh.
   Widget _dateRow(CreateBookingController c) => Row(
@@ -2182,7 +2160,6 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(c.phone),
-                          trailing: c.tier.isNotEmpty ? Pill.mut(c.tier) : null,
                           onTap: () => Navigator.pop(context, (
                             id: c.id,
                             name: c.name,

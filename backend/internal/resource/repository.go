@@ -120,7 +120,7 @@ func (r *Repository) ListPublicCatalogByTenant(ctx context.Context, tenantID uui
 		LEFT JOIN starting_prices sp ON sp.resource_id = r.id
 		LEFT JOIN ranked_items ri ON ri.resource_id = r.id AND ri.row_no = 1
 		WHERE r.tenant_id = $1
-		  AND r.status != 'deleted'
+		  AND r.status NOT IN ('deleted', 'maintenance')
 		ORDER BY r.sort_order ASC, r.name ASC
 	`, tenantID)
 	if err != nil {

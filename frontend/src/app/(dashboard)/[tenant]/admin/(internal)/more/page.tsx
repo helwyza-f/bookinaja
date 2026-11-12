@@ -48,6 +48,7 @@ import {
   selfOrderSpotCap,
 } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
+import { graceCopy } from "@/lib/grace-copy";
 import { getInventorySettings } from "@/lib/inventory";
 import { CRM_RETENTION_VISIBLE } from "@/components/dashboard/admin-nav-config";
 import {
@@ -203,7 +204,7 @@ export default function AdminMoreHubPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-3 pb-16 pt-2 md:px-4">
-      {owner ? <SubscriptionHero trial={trialInfo} plan={user?.plan} /> : null}
+      {owner ? <SubscriptionHero trial={trialInfo} plan={user?.plan} appMode={appMode} /> : null}
 
       {buckets.map((bucket) => (
         <section key={bucket.key} className="space-y-2.5">
@@ -269,9 +270,11 @@ export default function AdminMoreHubPage() {
 function SubscriptionHero({
   trial,
   plan,
+  appMode,
 }: {
   trial?: TrialInfo | null;
   plan?: string;
+  appMode?: string;
 }) {
   if (trial?.lifetime && !trial.graceActive) {
     return <LifetimeHero href="/admin/billing" cta="Lihat langganan" />;
@@ -285,6 +288,13 @@ function SubscriptionHero({
   const graceDays = trial?.graceDays ?? 0;
   const daysToLock = Math.max(0, lockDay - graceDays);
   const daysLeft = trial?.daysLeft;
+  // Teks fase grace mode-aware (sumber sama dgn banner & mobile).
+  const gc = graceCopy({
+    phase: Math.max(1, phase),
+    appMode,
+    wasTrial: String(trial?.status || "").toLowerCase() === "trial",
+    daysToLock,
+  });
 
   const tone: "calm" | "soft" | "friction" | "locked" = grace
     ? phase >= 3
@@ -312,11 +322,7 @@ function SubscriptionHero({
       : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]";
 
   const headline = grace
-    ? tone === "locked"
-      ? "Langganan tidak aktif"
-      : tone === "friction"
-        ? "Langganan berakhir"
-        : "Masa tenggang langganan"
+    ? gc.title
     : isTrial
       ? "Coba Gratis Paket Pro"
       : `Paket ${planName} aktif`;
@@ -326,24 +332,18 @@ function SubscriptionHero({
     isTrial && typeof daysLeft === "number" && daysLeft >= 0 ? `Sisa ${daysLeft} hari` : null;
 
   const meaning = grace
-    ? tone === "locked"
-      ? "Transaksi, booking, dan order baru dikunci. Upgrade untuk melanjutkan operasi."
-      : `Fitur masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
+    ? gc.body
     : isTrial
       ? "Semua fitur Pro terbuka selama masa coba."
       : typeof daysLeft === "number" && daysLeft >= 0
         ? `Sisa ${daysLeft} hari. Kelola paket & pembayaran.`
         : "Kelola paket & pembayaran kapan saja.";
 
-  const cta = grace ? "Upgrade sekarang" : isTrial ? "Pilih paket" : "Kelola langganan";
+  const cta = grace ? gc.cta : isTrial ? "Pilih paket" : "Kelola langganan";
   // Label pill: aktif → "Aktif" (hijau); trial → "Trial" (+ jam); grace →
   // status singkat sesuai fase.
   const pillLabel = grace
-    ? tone === "locked"
-      ? "Nonaktif"
-      : tone === "friction"
-        ? "Segera dikunci"
-        : "Berakhir"
+    ? gc.pill
     : isTrial
       ? "Trial"
       : "Aktif";

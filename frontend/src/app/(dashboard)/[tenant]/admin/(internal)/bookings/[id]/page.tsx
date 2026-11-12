@@ -26,6 +26,7 @@ import {
   QrCode,
   Wallet,
   type LucideIcon,
+  Link2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,11 @@ type BookingPaymentAttempt = {
 
 type BookingDetail = {
   id: string;
+  // Aksi sah dari server — sumber tunggal gating web + mobile.
+  allowed_actions?: Record<string, boolean>;
+  customer_link?: string;
+  needs_refund?: boolean;
+  needs_refund_reason?: string;
   status?: string;
   payment_status?: string;
   controller_features?: {
@@ -319,6 +325,9 @@ function adminPaymentStatusMeta(status?: string, balanceDue?: number, hasDeposit
   }
   if (normalized === "expired") {
     return { label: "Kadaluarsa", className: "bg-red-500 text-white" };
+  }
+  if (normalized === "refunded") {
+    return { label: "Dana Dikembalikan", className: "bg-slate-500 text-white" };
   }
   if (normalized === "failed" || normalized === "denied" || normalized === "cancelled") {
     return {
@@ -652,6 +661,30 @@ export default function BookingDetailPage() {
     ((enableAddons || hasAddonSnapshot) ? addonOptions.length : 0) +
     ((enableFnb || hasFnbSnapshot) ? groupedOrders.length : 0);
 
+  // Batal booking: konfirmasi + alasan; bila sudah ada uang masuk admin pilih
+  // dana dikembalikan (Perlu refund) atau hangus (jadi pendapatan).
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelRefund, setCancelRefund] = useState<"full" | "forfeit">("full");
+  const handleCancelBooking = async () => {
+    setUpdating(true);
+    try {
+      const paid = Number(booking?.paid_amount || 0);
+      await api.put(`/bookings/${params.id}/status`, {
+        status: "cancelled",
+        reason: cancelReason.trim(),
+        ...(paid > 0 ? { refund: cancelRefund } : {}),
+      });
+      toast.success("Booking dibatalkan");
+      setCancelDialogOpen(false);
+      fetchDetail();
+    } catch {
+      toast.error("Gagal membatalkan booking");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleUpdateStatus = async (newStatus: string) => {
     setUpdating(true);
     try {
@@ -660,6 +693,27 @@ export default function BookingDetailPage() {
       fetchDetail();
     } catch {
       toast.error("Gagal memperbarui status");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  // Akhiri sesi lalu buka sheet pelunasan setelah data terbaru termuat.
+  const [settleAfterComplete, setSettleAfterComplete] = useState(false);
+  const handleCompleteAndSettle = async () => {
+    setSettleAfterComplete(true);
+    await handleUpdateStatus("completed");
+  };
+
+  const handleMarkRefunded = async () => {
+    if (!window.confirm("Pastikan dana sudah dikembalikan ke pelanggan. Tandai refund selesai?")) return;
+    setUpdating(true);
+    try {
+      await api.post(`/bookings/${params.id}/refunded`, {});
+      toast.success("Refund ditandai selesai");
+      fetchDetail();
+    } catch {
+      toast.error("Gagal menandai refund");
     } finally {
       setUpdating(false);
     }
@@ -705,6 +759,9 @@ export default function BookingDetailPage() {
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofZoom, setProofZoom] = useState(false);
   const [depositCash, setDepositCash] = useState("");
+  // Nominal DP yg benar-benar diterima (boleh beda dari DP booking).
+  const [depositAmountInput, setDepositAmountInput] = useState("");
+  const [depositAmountEditing, setDepositAmountEditing] = useState(false);
   const [settleSheetOpen, setSettleSheetOpen] = useState(false);
   const [settleMethod, setSettleMethod] = useState("");
   const [settleCash, setSettleCash] = useState("");
@@ -776,48 +833,52 @@ export default function BookingDetailPage() {
     return null;
   }, [booking, now, status]);
   const hasPaidDp = paymentStatus === "partial_paid" || paymentStatus === "paid" || paymentStatus === "settled" || Number(booking?.deposit_amount || 0) === 0;
-  const canConfirm = status === "pending" && paymentStatus !== "awaiting_verification";
-  const canStart = (status === "pending" || status === "confirmed") && (hasPaidDp || hasDepositOverride);
-  const canComplete = status === "active";
-  const canSettle =
+  // Gating dari server (allowed_actions); fallback aturan lokal bila server lama.
+  const allowed = booking?.allowed_actions;
+  const allow = (key: string, fallback: boolean) => allowed?.[key] ?? fallback;
+  const canConfirm = allow("confirm", status === "pending" && paymentStatus !== "awaiting_verification");
+  const canStart = allow("start", (status === "pending" || status === "confirmed") && (hasPaidDp || hasDepositOverride));
+  const canComplete = allow("complete", status === "active");
+  const canSettle = allow("settle",
     status === "completed" &&
     !isPaymentSettled &&
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
-    Number(booking?.balance_due || 0) > 0;
+    Number(booking?.balance_due || 0) > 0);
+  // Sesi aktif + masih ada sisa → "Akhiri & Lunasi" (pelunasan baru sah setelah selesai).
+  const canCompleteAndSettle = allow("complete_and_settle",
+    status === "active" &&
+    !isPaymentSettled &&
+    !hasPendingManualVerification &&
+    paymentStatus !== "awaiting_verification" &&
+    Number(booking?.balance_due || 0) > 0);
   const canConfirmBooking = hasPermission(adminUser, "bookings.confirm");
   const canStartSession = hasPermission(adminUser, "sessions.start");
   const canCompleteSession = hasPermission(adminUser, "sessions.complete");
   const canCancelBooking = hasPermission(adminUser, "bookings.cancel");
   const canDeleteBooking = hasPermission(adminUser, "bookings.delete");
-  const canCancel =
-    (status === "pending" || status === "confirmed") && canCancelBooking;
+  const canCancel = allow("cancel", status === "pending" || status === "confirmed") && canCancelBooking;
   const canUpdateBooking = hasPermission(adminUser, "bookings.update");
-  const canReschedule =
-    (status === "pending" || status === "confirmed") && canUpdateBooking;
+  const canReschedule = allow("reschedule", status === "pending" || status === "confirmed") && canUpdateBooking;
   const canEditNote = canUpdateBooking;
+  // No-show hanya CONFIRMED yang jam mulainya lewat (sesi aktif = sudah datang).
   const canMarkNoShow =
-    (status === "confirmed" || status === "active") &&
-    canCancelBooking &&
-    Boolean(booking?.start_time) &&
-    parseISO(booking?.start_time || "") < now;
+    allow("no_show",
+      status === "confirmed" &&
+      Boolean(booking?.start_time) &&
+      parseISO(booking?.start_time || "") < now) &&
+    canCancelBooking;
   const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
   const canExtendSession = hasPermission(adminUser, "sessions.extend");
   const canManageLiveOrders = hasPermission(adminUser, "pos.order.add");
-  const canRecordDeposit =
-    canSettleCash &&
+  const needDeposit =
     (status === "pending" || status === "confirmed") &&
     Number(booking?.deposit_amount || 0) > 0 &&
     !hasPaidDp &&
     !hasPendingManualVerification &&
     !hasDepositOverride;
-  const canOverrideDeposit =
-    canStartSession &&
-    (status === "pending" || status === "confirmed") &&
-    Number(booking?.deposit_amount || 0) > 0 &&
-    !hasPaidDp &&
-    !hasPendingManualVerification &&
-    !hasDepositOverride;
+  const canRecordDeposit = canSettleCash && allow("record_deposit", needDeposit);
+  const canOverrideDeposit = canStartSession && allow("override_deposit", needDeposit);
   const hasPromo =
     Number(booking?.discount_amount || 0) > 0 &&
     String(booking?.promo_code || "").trim() !== "";
@@ -924,12 +985,15 @@ export default function BookingDetailPage() {
   if (canConfirm) {
     adminActions.push({
       key: "confirm",
-      title: "Konfirmasi booking",
-      description: "Masukkan ke operasional.",
+      // DP masih ditunggu → kunci slot dari auto-batal, DP tetap ditagih.
+      title: needDeposit ? "Kunci slot (DP menyusul)" : "Konfirmasi booking",
+      description: needDeposit
+        ? "Slot aman dari auto-batal; DP tetap ditagih sebelum sesi dimulai."
+        : "Masukkan ke operasional.",
       icon: ShieldCheck,
       onClick: () => handleUpdateStatus("confirmed"),
       disabled: updating || !canConfirmBooking,
-      tone: "primary",
+      tone: needDeposit ? "neutral" : "primary",
     });
   }
   if (canRecordDeposit) {
@@ -1017,7 +1081,11 @@ export default function BookingDetailPage() {
       title: "Batalkan booking",
       description: "Lepas slot & batalkan reservasi.",
       icon: Ban,
-      onClick: () => handleUpdateStatus("cancelled"),
+      onClick: () => {
+        setCancelReason("");
+        setCancelRefund("full");
+        setCancelDialogOpen(true);
+      },
       disabled: updating,
       tone: "danger",
     });
@@ -1233,11 +1301,31 @@ export default function BookingDetailPage() {
     }
   };
 
+  // Prefill nominal DP asli setiap dialog dibuka (dialog dibuka lewat state,
+  // bukan onOpenChange) — override hanya lewat ikon pensil.
+  useEffect(() => {
+    if (!recordDepositDialogOpen) return;
+    setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
+    setDepositAmountEditing(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordDepositDialogOpen]);
+
   const handleRecordDeposit = async () => {
     setUpdating(true);
     try {
+      const dpDefault = Number(booking?.deposit_amount || 0);
+      const dpAmount = parseThousands(depositAmountInput) || dpDefault;
+      if (dpAmount <= 0) {
+        toast.error("Nominal DP wajib diisi");
+        return;
+      }
+      if (Number(booking?.grand_total || 0) > 0 && dpAmount > Number(booking?.grand_total || 0)) {
+        toast.error("Nominal DP melebihi total booking");
+        return;
+      }
       await api.post(`/bookings/${params.id}/record-deposit`, {
         notes: String(recordDepositNotes || "").trim(),
+        ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
       });
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
@@ -1249,6 +1337,13 @@ export default function BookingDetailPage() {
       setUpdating(false);
     }
   };
+
+  useEffect(() => {
+    if (!settleAfterComplete || status !== "completed") return;
+    setSettleAfterComplete(false);
+    if (canSettle && canSettleCash) openSettleSheet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settleAfterComplete, status, canSettle, canSettleCash]);
 
   const openSettleSheet = () => {
     setSettleMethod(
@@ -1428,6 +1523,26 @@ export default function BookingDetailPage() {
           </Button>
           <div className="flex items-center gap-2">
             <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+            {booking.customer_link ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-full px-3 text-xs"
+                title="Link login otomatis ke detail booking ini — kirim manual ke pelanggan"
+                onClick={async () => {
+                  const link = booking.customer_link || "";
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
+                  } catch {
+                    window.prompt("Salin link ini:", link);
+                  }
+                }}
+              >
+                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                Salin link
+              </Button>
+            ) : null}
             <ReceiptShareButton
               booking={receiptData}
               subject="Nota booking"
@@ -1629,8 +1744,37 @@ export default function BookingDetailPage() {
                     onExtend={handleExtendSession}
                     onOrderFnb={handleAddFnb}
                     onOrderAddon={handleAddons}
-                    onComplete={() => handleUpdateStatus("completed")}
+                    completeLabel={canCompleteAndSettle && canSettleCash ? "Akhiri & Lunasi" : "Akhiri sesi"}
+                    onComplete={() =>
+                      canCompleteAndSettle && canSettleCash
+                        ? handleCompleteAndSettle()
+                        : handleUpdateStatus("completed")
+                    }
                   />
+                </div>
+              ) : null}
+
+              {booking?.needs_refund ? (
+                <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+                  <div className="text-sm font-bold text-rose-700 dark:text-rose-300">
+                    Perlu refund · Rp{formatIDR(Number(booking.paid_amount || 0))}
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {booking.needs_refund_reason
+                      ? `${booking.needs_refund_reason} Kembalikan dana ke pelanggan secara manual.`
+                      : "Pelanggan sudah membayar tapi booking tidak berlaku. Kembalikan dana ke pelanggan secara manual."}
+                  </p>
+                  {canSettleCash ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:text-rose-300"
+                      disabled={updating}
+                      onClick={handleMarkRefunded}
+                    >
+                      Tandai sudah direfund
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -2113,7 +2257,8 @@ export default function BookingDetailPage() {
                 </DialogDescription>
               </DialogHeader>
               {(() => {
-                const amount = Number(booking?.deposit_amount || 0);
+                const defaultDp = Number(booking?.deposit_amount || 0);
+                const amount = parseThousands(depositAmountInput) || defaultDp;
                 const received = parseThousands(depositCash);
                 const change = received - amount;
                 const cashShort = received > 0 && change < 0;
@@ -2122,11 +2267,49 @@ export default function BookingDetailPage() {
                     <div className="space-y-4 px-6 py-5">
                       {/* Total tagihan */}
                       <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-[var(--bookinaja-500)]/10">
-                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                          Total DP
-                        </p>
-                        <p className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
-                          Rp{formatIDR(amount)}
+                        <label
+                          htmlFor="dp-amount"
+                          className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          Nominal DP diterima
+                        </label>
+                        <div className="mt-1 flex items-center gap-1">
+                          <span className="text-2xl font-extrabold text-slate-950 dark:text-white">Rp</span>
+                          {depositAmountEditing ? (
+                          <input
+                            id="dp-amount"
+                            autoFocus
+                            inputMode="numeric"
+                            value={depositAmountInput}
+                            onChange={(event) =>
+                              setDepositAmountInput(
+                                parseThousands(event.target.value) > 0
+                                  ? formatIDR(parseThousands(event.target.value))
+                                  : "",
+                              )
+                            }
+                            className="min-w-0 flex-1 border-b border-dashed border-[var(--bookinaja-300)] bg-transparent text-2xl font-extrabold text-slate-950 outline-none focus:border-[var(--bookinaja-600)] dark:text-white"
+                          />
+                          ) : (
+                            <span className="min-w-0 flex-1 text-2xl font-extrabold text-slate-950 dark:text-white">
+                              {formatIDR(amount)}
+                            </span>
+                          )}
+                          {!depositAmountEditing ? (
+                            <button
+                              type="button"
+                              aria-label="Ubah nominal DP"
+                              onClick={() => setDepositAmountEditing(true)}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--bookinaja-600)] hover:bg-white/70 dark:hover:bg-white/10"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {amount !== defaultDp
+                            ? `DP booking Rp${formatIDR(defaultDp)} → disesuaikan jadi Rp${formatIDR(amount)}.`
+                            : "Sesuai DP booking. Ubah bila uang yang diterima berbeda."}
                         </p>
                       </div>
 
@@ -2244,6 +2427,72 @@ export default function BookingDetailPage() {
                   </>
                 );
               })()}
+            </DialogContent>
+          </Dialog>
+          <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+            <DialogContent
+              className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left dark:border-white/10">
+                <DialogTitle>Batalkan booking</DialogTitle>
+                <DialogDescription>Slot dilepas dan booking tidak bisa diaktifkan lagi.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 px-6 py-5">
+                {Number(booking?.paid_amount || 0) > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Pelanggan sudah bayar Rp{formatIDR(Number(booking?.paid_amount || 0))}
+                    </p>
+                    {(
+                      [
+                        ["full", "Kembalikan dana", "Masuk \"Perlu refund\" sampai ditandai sudah direfund."],
+                        ["forfeit", "Hangus", "Uang tetap jadi pendapatan bisnis (mis. batal mendadak)."],
+                      ] as const
+                    ).map(([value, label, hint]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setCancelRefund(value)}
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition",
+                          cancelRefund === value
+                            ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                            : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 h-4 w-4 shrink-0 rounded-full border-2",
+                            cancelRefund === value ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]" : "border-slate-300",
+                          )}
+                        />
+                        <span>
+                          <span className="block text-sm font-semibold text-slate-900 dark:text-white">{label}</span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-900 dark:text-white">Alasan (opsional)</label>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    className="min-h-[80px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    placeholder="Contoh: Pelanggan minta batal."
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+                <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setCancelDialogOpen(false)} disabled={updating}>
+                  Kembali
+                </Button>
+                <Button type="button" className="rounded-2xl bg-rose-600 text-white hover:bg-rose-700" onClick={() => void handleCancelBooking()} disabled={updating}>
+                  {updating ? "Memproses..." : "Batalkan booking"}
+                </Button>
+              </div>
             </DialogContent>
           </Dialog>
           <Dialog open={overrideDepositDialogOpen} onOpenChange={setOverrideDepositDialogOpen}>

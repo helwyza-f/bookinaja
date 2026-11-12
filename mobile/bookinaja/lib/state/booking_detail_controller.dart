@@ -156,7 +156,8 @@ class BookingDetailController extends ChangeNotifier {
   Future<bool> confirm() => _act(() => _repo.updateStatus(bookingId, 'confirmed'));
   Future<bool> start() => _act(() => _repo.updateStatus(bookingId, 'active'));
   Future<bool> end() => _act(() => _repo.updateStatus(bookingId, 'completed'));
-  Future<bool> cancel({String reason = ''}) => _act(() => _repo.updateStatus(bookingId, 'cancelled', reason: reason));
+  Future<bool> cancel({String reason = '', String refund = ''}) =>
+      _act(() => _repo.updateStatus(bookingId, 'cancelled', reason: reason, refund: refund));
   Future<bool> markNoShow() => _act(() => _repo.updateStatus(bookingId, 'no_show'));
   Future<bool> reschedule({required DateTime start, required DateTime end, String reason = ''}) =>
       _act(() => _repo.reschedule(bookingId, startLocal: start, endLocal: end, reason: reason));
@@ -180,14 +181,15 @@ class BookingDetailController extends ChangeNotifier {
       return false;
     }
   }
-  Future<bool> recordDeposit() => _act(() => _repo.recordDeposit(bookingId));
+  Future<bool> recordDeposit({int amount = 0}) => _act(() => _repo.recordDeposit(bookingId, amount: amount));
   Future<bool> settle() => _act(() => _repo.settleCash(bookingId));
+  Future<bool> markRefunded() => _act(() => _repo.markRefunded(bookingId));
   Future<bool> overrideDeposit({String reason = ''}) => _act(() => _repo.overrideDeposit(bookingId, reason: reason));
   Future<bool> verifyAttempt(String attemptId) => _act(() => _repo.verifyAttempt(attemptId));
   Future<bool> rejectAttempt(String attemptId, {String reason = ''}) => _act(() => _repo.rejectAttempt(attemptId, reason: reason));
   Future<bool> sendReceipt() => _act(() => _repo.sendReceipt(bookingId));
-  Future<bool> submitManualPayment({required String scope, required String method, String proofUrl = '', String note = ''}) =>
-      _act(() => _repo.submitManualPayment(bookingId, scope: scope, method: method, proofUrl: proofUrl, note: note));
+  Future<bool> submitManualPayment({required String scope, required String method, String proofUrl = '', String note = '', int amount = 0}) =>
+      _act(() => _repo.submitManualPayment(bookingId, scope: scope, method: method, proofUrl: proofUrl, note: note, amount: amount));
 
   /// Upload bukti (tidak mengubah state booking) → kembalikan URL, atau null jika gagal.
   Future<String?> uploadProof(String filePath) async {

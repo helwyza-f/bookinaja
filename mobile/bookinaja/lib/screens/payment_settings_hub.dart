@@ -7,7 +7,6 @@ import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/pro_badge.dart';
 import 'payment_methods_settings.dart';
-import 'bookinaja_pay_screen.dart';
 import 'payment_setup_wizard_screen.dart';
 import 'booking_dp_settings.dart';
 import 'cancellation_settings.dart';
@@ -43,9 +42,7 @@ class PaymentSettingsHubScreen extends StatelessWidget {
           _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
               'Transfer, e-wallet, QRIS, tunai',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentMethodsSettingsScreen()))),
-          _tile(context, Icons.qr_code_2_rounded, 'QRIS otomatis (Bookinaja Pay)',
-              'Bayar online & di kasir, lunas otomatis · saldo',
-              () => Navigator.of(context).push(adaptiveRoute(const BookinajaPayScreen()))),
+          // Bookinaja Pay ditunda (2026-11): tile disembunyikan.
           // Cash drawer & Nota/struk dipindah ke "Pengaturan" (Lainnya) — itu
           // setelan POS/perangkat, bukan metode/kebijakan pembayaran.
           const SizedBox(height: 18),

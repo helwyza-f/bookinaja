@@ -603,6 +603,8 @@ class ReportBundle {
   final int pointsDiscount;
   final int otherDiscount;
   final int ruleAdjust; // aturan harga (happy hour = negatif, peak = positif)
+  final int noshowForfeit; // no-show: sisa tak ditagih (hanya DP terbayar = omzet)
+  final int noshowOrders;
   final int promoOrders; // jumlah transaksi yang memakai promo
   final List<TxnRow> transactions;
   final List<ExpenseRow> expenses;
@@ -624,6 +626,8 @@ class ReportBundle {
     this.pointsDiscount = 0,
     this.otherDiscount = 0,
     this.ruleAdjust = 0,
+    this.noshowForfeit = 0,
+    this.noshowOrders = 0,
     this.promoOrders = 0,
     this.transactions = const [],
     this.expenses = const [],
@@ -633,7 +637,7 @@ class ReportBundle {
   int get discountTotal => promoDiscount + rewardDiscount + pointsDiscount + otherDiscount;
 
   /// Ada selisih kotor→omzet yang perlu dijelaskan di laporan.
-  bool get hasReconciliation => grossTotal > 0 && (discountTotal > 0 || ruleAdjust != 0);
+  bool get hasReconciliation => grossTotal > 0 && (discountTotal > 0 || ruleAdjust != 0 || noshowForfeit > 0);
 
   /// Biaya operasional = biaya − pembelian stok.
   int get biayaOperasional => biaya - biayaStok;
@@ -666,6 +670,8 @@ class ReportBundle {
         pointsDiscount: summaryInt(revSummary, 'points_discount'),
         otherDiscount: summaryInt(revSummary, 'other_discount'),
         ruleAdjust: summaryInt(revSummary, 'rule_adjust'),
+        noshowForfeit: summaryInt(revSummary, 'noshow_forfeit'),
+        noshowOrders: summaryInt(revSummary, 'noshow_orders'),
         promoOrders: summaryInt(revSummary, 'promo_orders'),
       );
 

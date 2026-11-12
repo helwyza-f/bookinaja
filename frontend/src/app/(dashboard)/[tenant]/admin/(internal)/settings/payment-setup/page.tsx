@@ -16,7 +16,6 @@ import {
   Store,
   Wallet,
   WifiOff,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -30,7 +29,6 @@ type PaymentSetupStatus = {
 };
 
 const MANUAL_PATH = "/admin/settings/payment-methods";
-const GATEWAY_PATH = "/admin/settings/bookinaja-pay";
 
 export default function PaymentSetupWizardPage() {
   const [status, setStatus] = useState<PaymentSetupStatus | null>(null);
@@ -151,17 +149,7 @@ export default function PaymentSetupWizardPage() {
             completed={status.manual_usable}
           />
 
-          <p className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
-            Opsional · verifikasi otomatis
-          </p>
-          <StepCard
-            href={GATEWAY_PATH}
-            icon={<Zap className="h-5 w-5" />}
-            title="Payment gateway otomatis"
-            description="QRIS otomatis (Bookinaja Pay): pelanggan bayar dari HP, lunas otomatis tanpa cek manual."
-            completed={status.gateway_usable}
-            optional
-          />
+          {/* Langkah 'QRIS otomatis (Bookinaja Pay)' ditunda (2026-11). */}
         </>
       ) : null}
     </div>

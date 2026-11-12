@@ -3,10 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/responsive.dart' show kCompactDialogWidth;
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
-import 'customers.dart' show tierPill;
 import 'customer_form.dart';
 
 /// Profil pelanggan (CRM). Memperkaya objek ringkas dari list dengan detail
@@ -92,6 +93,85 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   void _editNotes() => _openEditForm();
+
+  // Siapa pemilik data pelanggan: akun pelanggan (hanya nama panggilan &
+  // catatan) vs dikelola bisnis ini (edit penuh). Paritas web.
+  Widget _ownershipChip(bool owned) => Column(children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          onTap: _showOwnershipInfo,
+          child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: owned ? BK.accentSoft : BK.liveSoft,
+            borderRadius: BorderRadius.circular(BK.rPill),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(owned ? Icons.verified_user_outlined : Icons.storefront_outlined,
+                size: 13, color: owned ? BK.accent : BK.live),
+            const SizedBox(width: 4),
+            Text(owned ? 'Akun milik pelanggan' : 'Dikelola bisnismu',
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: owned ? BK.accent : BK.live)),
+            const SizedBox(width: 4),
+            Icon(Icons.info_outline_rounded, size: 13, color: owned ? BK.accent : BK.live),
+          ]),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          owned
+              ? 'Kamu hanya bisa ubah nama panggilan & catatan.'
+              : 'Belum punya akun Bookinaja — data bisa kamu ubah penuh.',
+          textAlign: TextAlign.center,
+          style: BKText.captionN,
+        ),
+      ]);
+
+  void _showOwnershipInfo() {
+    Widget item(IconData icon, Color color, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyN.copyWith(fontWeight: FontWeight.w800, color: color)),
+                const SizedBox(height: 2),
+                Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.45)),
+              ]),
+            ),
+          ]),
+        );
+    // HP: bottom sheet; tablet: dialog ter-center (showAdaptiveSheet).
+    showAdaptiveSheet<void>(
+      context: context,
+      useSafeArea: true,
+      maxWidth: kCompactDialogWidth,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r16))),
+      builder: (_) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Siapa yang mengelola data pelanggan?', style: BKText.t17),
+            const SizedBox(height: 14),
+            item(Icons.storefront_outlined, BK.live, 'Dikelola bisnismu',
+                'Pelanggan dibuat oleh bisnismu (input admin/kasir) dan belum pernah login ke Bookinaja. Kamu bisa mengubah semua datanya: nama, No. WhatsApp, email, dan lainnya.'),
+            item(Icons.verified_user_outlined, BK.accent, 'Akun milik pelanggan',
+                'Pelanggan sudah login sendiri (lewat WhatsApp/Google) atau juga pelanggan bisnis lain. Data akunnya hanya bisa diubah oleh pelanggan. Kamu tetap bisa memberi nama panggilan dan catatan yang hanya terlihat di bisnismu.'),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r10)),
+              child: Text('Pelanggan yang kamu buat otomatis jadi "Akun milik pelanggan" begitu ia login sendiri.',
+                  style: BKText.captionN),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   void _snack(String m) => BkToast.info(context, m);
 
@@ -206,11 +286,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ),
           const SizedBox(height: 10),
           Text(c.name, style: BKText.t20),
+          if (c.globalName.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text('Nama di akun Bookinaja: ${c.globalName}', style: BKText.captionN),
+          ],
+          if (c.nameScope.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _ownershipChip(c.nameScope == 'tenant'),
+          ],
           const SizedBox(height: 2),
           Text(c.phone, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-            tierPill(c.tier),
             if ((_membership?.rewardAvailable ?? 0) > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

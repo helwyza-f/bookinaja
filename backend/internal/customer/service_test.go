@@ -397,7 +397,6 @@ func testCustomer() Customer {
 		Name:               "Customer Bookinaja",
 		Phone:              "08123456789",
 		Email:              &email,
-		Tier:               "NEW",
 		TotalVisits:        0,
 		TotalSpent:         0,
 		AccountStatus:      "verified",
@@ -405,7 +404,6 @@ func testCustomer() Customer {
 		RegistrationSource: "manual",
 		PhoneVerifiedAt:    &now,
 		CountryCode:        "ID",
-		LoyaltyPoints:      0,
 		CreatedAt:          now,
 		UpdatedAt:          now,
 	}
@@ -420,7 +418,6 @@ func customerRows(c Customer) *sqlmock.Rows {
 		"email",
 		"password",
 		"avatar_url",
-		"tier",
 		"total_visits",
 		"total_spent",
 		"last_visit",
@@ -439,7 +436,6 @@ func customerRows(c Customer) *sqlmock.Rows {
 		"city",
 		"province",
 		"country_code",
-		"loyalty_points",
 		"created_at",
 		"updated_at",
 	}).AddRow(
@@ -450,7 +446,6 @@ func customerRows(c Customer) *sqlmock.Rows {
 		c.Email,
 		c.Password,
 		c.AvatarURL,
-		c.Tier,
 		c.TotalVisits,
 		c.TotalSpent,
 		c.LastVisit,
@@ -469,7 +464,6 @@ func customerRows(c Customer) *sqlmock.Rows {
 		c.City,
 		c.Province,
 		c.CountryCode,
-		c.LoyaltyPoints,
 		c.CreatedAt,
 		c.UpdatedAt,
 	)

@@ -874,11 +874,19 @@ function TimedBookingControlHubInner({
     }
   };
 
+  const [dpInput, setDpInput] = useState("");
+  useEffect(() => {
+    if (recordDepositDialogOpen) setDpInput(formatIDR(depositAmount));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordDepositDialogOpen]);
+
   const handleRecordDeposit = async () => {
     try {
       setPaymentProcessing(true);
+      const dpAmount = Number(String(dpInput).replace(/\D/g, "")) || depositAmount;
       await api.post(`/bookings/${session.id}/record-deposit`, {
         notes: String(recordDepositNotes || "").trim(),
+        ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
       });
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
@@ -2027,6 +2035,24 @@ function TimedBookingControlHubInner({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-6 py-5">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-900">Nominal DP diterima</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                  Rp
+                </span>
+                <input
+                  inputMode="numeric"
+                  value={dpInput}
+                  onChange={(event) => {
+                    const n = Number(event.target.value.replace(/\D/g, ""));
+                    setDpInput(n > 0 ? formatIDR(n) : "");
+                  }}
+                  className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+              <p className="text-xs text-slate-500">Ubah bila uang yang diterima berbeda dari DP booking.</p>
+            </div>
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               Setelah dicatat, booking tidak lagi menunggu DP.
             </div>

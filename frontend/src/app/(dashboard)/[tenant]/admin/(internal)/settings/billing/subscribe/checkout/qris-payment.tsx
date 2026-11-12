@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { toast } from "sonner";
 import {
@@ -26,6 +26,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { useRealtime } from "@/lib/realtime/use-realtime";
+import { tenantDashboardChannel } from "@/lib/realtime/channels";
 import { refreshAdminSession } from "@/components/dashboard/use-admin-bootstrap";
 import { formatIDR } from "@/lib/pricing";
 
@@ -38,7 +41,14 @@ export type QrisCharge = {
 
 type Phase = "waiting" | "paid" | "expired" | "failed";
 
-const POLL_MS = 3000;
+// Lunas ditandai webhook → server publish `subscription.order.updated` lewat
+// websocket → cek status seketika. Polling hanya cadangan (socket putus).
+const POLL_MS = 20000;
+
+// QR di-memo: hitung mundur re-render tiap detik tak boleh menggambar ulang QR.
+const QrCanvas = memo(function QrCanvas({ value }: { value: string }) {
+  return <QRCodeCanvas value={value} size={232} level="M" marginSize={2} />;
+});
 const TERMINAL_FAIL = ["expired", "cancelled", "denied", "failed"];
 
 const STEPS = [
@@ -127,7 +137,19 @@ export function QrisPayment({
     }
   }, [charge.orderId]);
 
-  // Polling status order + cek ulang saat tab kembali aktif.
+  // Realtime: event dari webhook → cek status seketika (paritas mobile).
+  const { user: sessionUser } = useAdminSession();
+  const tenantId = sessionUser?.tenant_id || "";
+  useRealtime({
+    enabled: Boolean(tenantId) && phase === "waiting",
+    channels: tenantId ? [tenantDashboardChannel(tenantId)] : [],
+    onEvent: (event) => {
+      if (event.type === "subscription.order.updated" && event.entity_id === charge.orderId) void check();
+    },
+    onReconnect: () => void check(),
+  });
+
+  // Polling cadangan + cek ulang saat tab kembali aktif.
   useEffect(() => {
     if (phase !== "waiting") return;
     const id = setInterval(check, POLL_MS);
@@ -276,7 +298,7 @@ export function QrisPayment({
                     <div className="text-[11px] text-slate-500">PT Helwiza Teknologi Nusantara</div>
                   </div>
                   <div className="flex justify-center p-3">
-                    <QRCodeCanvas value={charge.qrString} size={232} level="M" marginSize={2} />
+                    <QrCanvas value={charge.qrString} />
                   </div>
                   <div className="border-t border-dashed border-slate-200 px-4 py-2 text-center text-[11px] text-slate-500">
                     Satu QR untuk semua aplikasi pembayaran
@@ -358,7 +380,7 @@ export function QrisPayment({
 
           <div className="flex items-center gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
             <ShieldCheck className="h-4 w-4" />
-            Pembayaran diproses aman oleh Midtrans.
+            Pembayaran diproses aman oleh Xendit.
           </div>
 
           {phase === "waiting" ? (

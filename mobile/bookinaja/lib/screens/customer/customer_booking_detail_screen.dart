@@ -778,6 +778,13 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       case 'denied':
         return 'Pembayaran belum berhasil. Coba ulangi dengan metode yang sama atau pilih metode lain.';
       case 'pending':
+        // Admin "jalankan tanpa DP" → tak perlu bayar di muka lagi.
+        if (d.depositOverrideActive) {
+          return 'Admin mengizinkan booking ini tanpa DP. Bayar Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} langsung di tempat saat datang.';
+        }
+        if (d.statusRaw == 'confirmed') {
+          return 'Booking sudah dikonfirmasi admin. Bayar ${d.depositAmount > 0 ? 'DP Rp${rupiah(d.depositAmount)}' : 'tagihan'} untuk mengamankan jadwalmu.';
+        }
         return 'Selesaikan pembayaran sesuai metode yang dipilih agar booking bisa diproses.';
       default:
         // Bayar di tempat (mode none) & belum lunas → beri tahu sisa tagihannya.
@@ -945,7 +952,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     // → payment_status 'pending', atau retry 'failed'/'expired'). Mode none
     // ('unpaid') = bayar di tempat; DP sudah masuk ('partial_paid') = sisa
     // dilunasi di lokasi. Gate pakai payment_status, BUKAN balanceDue (0 di full).
-    final needsUpfront = d.paymentStatus == 'pending' || d.paymentStatus == 'failed' || d.paymentStatus == 'expired';
+    // DP di-override admin → tak ada lagi pembayaran di muka (bayar di tempat).
+    final needsUpfront = !d.depositOverrideActive &&
+        (d.paymentStatus == 'pending' || d.paymentStatus == 'failed' || d.paymentStatus == 'expired');
     // DP sudah masuk tapi masih ada sisa (mis. setelah sesi selesai) → beri jalur
     // pelunasan mandiri. Dulu tak ada CTA sama sekali untuk 'partial_paid'.
     final needsSettle = d.paymentStatus == 'partial_paid' && d.balanceDue > 0;

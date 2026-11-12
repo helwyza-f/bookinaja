@@ -84,7 +84,7 @@ export function ReportPeriodBar({ period, className }: { period: ReportPeriodSta
                 defaultMonth={draft?.from}
                 selected={draft}
                 onSelect={setDraft}
-                disabled={{ after: new Date() }}
+                disabled={{ after: new Date(new Date().setFullYear(new Date().getFullYear() + 1)) }}
                 className="mx-auto w-full max-w-[280px] p-0 [--cell-size:2.25rem]"
               />
               <div className="mt-3 flex items-center gap-2">

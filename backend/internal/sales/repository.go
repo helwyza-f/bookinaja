@@ -262,7 +262,7 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, id uuid.UUID) (*Orde
 		SELECT
 			so.*,
 			COALESCE(r.name, '') AS resource_name,
-			COALESCE(c.name, '')  AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id), c.name, '')  AS customer_name,
 			COALESCE(c.phone, '') AS customer_phone,
 			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label
 		FROM sales_orders so
@@ -1289,7 +1289,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			b.resource_id,
 			COALESCE(r.name, '') AS resource_name,
 				b.customer_id,
-				COALESCE(c.name, '') AS customer_name,
+				COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name, '') AS customer_name,
 				COALESCE(c.phone, '') AS customer_phone,
 				COALESCE(b.status, '') AS status,
 				COALESCE(b.payment_status, '') AS payment_status,
@@ -1341,7 +1341,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			so.resource_id,
 			COALESCE(r.name, '') AS resource_name,
 				so.customer_id,
-				COALESCE(c.name, '') AS customer_name,
+				COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id), c.name, '') AS customer_name,
 				COALESCE(c.phone, '') AS customer_phone,
 				COALESCE(so.status, '') AS status,
 				CASE

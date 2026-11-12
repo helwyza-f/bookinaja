@@ -34,6 +34,22 @@ func SendAutoForTenant(tenantID, target, message string) (bool, error) {
 	return SendForTenant(tenantID, target, message)
 }
 
+// TenantHasOwnSender: true bila tenant punya pengirim WABA sendiri yang aktif
+// (dipasang dari package wasender).
+var TenantHasOwnSender func(tenantID string) bool
+
+// ServerReceiptAllowed: boleh kirim nota lewat SERVER? Ya bila keluar dari
+// nomor tenant sendiri (WABA aktif), atau tenant tak mematikan WA otomatis
+// (rela pakai nomor Bookinaja). Selain itu nota dikirim dari WA tenant sendiri
+// (share di perangkat).
+func ServerReceiptAllowed(tenantID string) bool {
+	tenantID = strings.TrimSpace(tenantID)
+	if TenantHasOwnSender != nil && TenantHasOwnSender(tenantID) {
+		return true
+	}
+	return TenantAutoMuted == nil || !TenantAutoMuted(tenantID)
+}
+
 // NormalizeNumber: hanya digit, awalan 0/8 → 62.
 func NormalizeNumber(n string) string {
 	var b strings.Builder

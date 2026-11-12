@@ -219,6 +219,7 @@ class AuthController extends ChangeNotifier {
     periodEnd: _grace.periodEnd,
     gracePhase: gracePhase,
     daysToLock: (graceLockDay - graceDays).clamp(0, 9999),
+    appMode: appMode,
   );
 
   Future<void> _refreshAppMode({bool notify = true}) async {

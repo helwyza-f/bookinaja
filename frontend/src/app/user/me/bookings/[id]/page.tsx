@@ -418,11 +418,14 @@ export default function CustomerBookingDetail() {
     if (paymentStatus === "awaiting_verification") return "Menunggu Verifikasi";
     if (paymentStatus === "partial_paid") return balanceDue > 0 ? "Menunggu pelunasan" : "DP masuk";
     if (paymentStatus === "paid") return balanceDue > 0 ? "Menunggu pelunasan" : "Lunas";
+    // Admin "jalankan tanpa DP" → tagihan dibayar di lokasi (paritas mobile).
+    if (paymentStatus === "pending" && booking?.deposit_override_active) return "Bayar di tempat";
     if (paymentStatus === "pending") return "Menunggu Pembayaran";
     if (paymentStatus === "expired") return "Kadaluarsa";
+    if (paymentStatus === "refunded") return "Dana dikembalikan";
     if (paymentStatus === "failed") return "Gagal";
     return "Menunggu Pembayaran";
-  }, [paymentStatus, balanceDue]);
+  }, [paymentStatus, balanceDue, booking?.deposit_override_active]);
 
   const sessionLabel = useMemo(() => {
     if (sessionStatus === "active" || sessionStatus === "ongoing") return "Berjalan";
@@ -660,15 +663,20 @@ export default function CustomerBookingDetail() {
     depositAmount > 0
       ? paymentStatus === "awaiting_verification"
         ? `${depositText} menunggu verifikasi. Ref ${pendingManualDpAttempt?.reference_code || "-"}.`
-        : paymentStatus === "pending"
-          ? `${depositText} Rp ${depositAmount.toLocaleString("id-ID")} belum dibayar.`
+        : paymentStatus === "pending" && booking?.deposit_override_active
+          ? `Admin mengizinkan booking ini tanpa ${depositText}. Bayar Rp ${Math.max(Number(booking?.grand_total || 0) - paidAmount, 0).toLocaleString("id-ID")} langsung di tempat saat datang.`
+          : paymentStatus === "pending" && sessionStatus === "confirmed"
+            ? `Booking sudah dikonfirmasi admin. Bayar ${depositText} Rp ${depositAmount.toLocaleString("id-ID")} untuk mengamankan jadwalmu.`
+            : paymentStatus === "pending"
+              ? `${depositText} Rp ${depositAmount.toLocaleString("id-ID")} belum dibayar.`
           : `${depositText} sudah masuk.`
       : `Tanpa ${depositText}.`;
 
   // Surface pembayaran inline (mirror mobile): DP saat menunggu, pelunasan saat
   // sesi selesai. Bila tak ada, panel tak muncul (fokus ke sesi).
   const paySurface =
-    paymentStatus === "pending" && depositAmount > 0
+    // DP di-override admin → tak ada pembayaran di muka (bayar di tempat).
+    paymentStatus === "pending" && depositAmount > 0 && !booking?.deposit_override_active
       ? {
           scope: "deposit" as const,
           amount: depositAmount,
@@ -1013,7 +1021,10 @@ export default function CustomerBookingDetail() {
             <MiniStat
               icon={CreditCard}
               label="Sisa"
-              value={`Rp ${balanceDue.toLocaleString("id-ID")}`}
+              // Sisa = yang benar-benar belum dibayar (total − dibayar), paritas
+              // admin. balance_due backend = porsi pelunasan setelah DP, jadi
+              // sebelum DP masuk ia tampak "Rp 250rb" padahal belum bayar apa pun.
+              value={`Rp ${Math.max(Number(booking.grand_total || 0) - paidAmount, 0).toLocaleString("id-ID")}`}
             />
           </div>
 

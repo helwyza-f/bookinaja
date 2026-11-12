@@ -12,13 +12,14 @@ Future<Customer?> showCustomerForm(BuildContext context, {Customer? existing}) {
   return showModalBottomSheet<Customer>(
     context: context,
     isScrollControlled: true,
+    // Jangan menimpa status bar / notch saat sheet memanjang penuh.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _CustomerFormSheet(existing: existing),
   );
 }
 
 const _tiers = ['NEW', 'REGULAR', 'GOLD', 'VIP'];
-const _tierLabel = {'NEW': 'Baru', 'REGULAR': 'Reguler', 'GOLD': 'Gold', 'VIP': 'VIP'};
 
 class _CustomerFormSheet extends StatefulWidget {
   final Customer? existing;
@@ -40,6 +41,8 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
   bool _saving = false;
 
   bool get _isEdit => widget.existing != null;
+  // Pelanggan punya akun / dipakai bisnis lain → hanya nama panggilan.
+  bool get _alias => widget.existing?.nameScope == 'tenant';
 
   @override
   void initState() {
@@ -141,15 +144,25 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                 children: [
-                  _field('Nama', _name, hint: 'Nama pelanggan', cap: TextCapitalization.words),
+                  if (_alias) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                      child: Text(
+                        'Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama & catatan yang kamu ubah hanya berlaku di bisnismu'
+                        '${widget.existing!.globalName.isNotEmpty ? ' — nama di akunnya tetap ${widget.existing!.globalName}' : ''}. No. WhatsApp tidak bisa diubah.',
+                        style: BKText.captionN.copyWith(color: BK.ink),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  _field(_alias ? 'Nama panggilan di bisnismu' : 'Nama', _name, hint: 'Nama pelanggan', cap: TextCapitalization.words),
                   const SizedBox(height: 14),
-                  _field('Telepon', _phone, hint: '08xx', keyboard: TextInputType.phone),
+                  _field('Telepon', _phone, hint: '08xx', keyboard: TextInputType.phone, enabled: !_alias),
+                  if (!_alias) ...[
                   const SizedBox(height: 14),
                   _field('Email (opsional)', _email, hint: 'nama@email.com', keyboard: TextInputType.emailAddress),
-                  const SizedBox(height: 14),
-                  _label('Tier'),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _tiers) _chip(_tierLabel[t]!, _tier == t, () => setState(() => _tier = t))]),
+                  // Pilihan Tier (VIP/Gold/…) dipensiunkan; nilai lama dipertahankan.
                   const SizedBox(height: 14),
                   _field('Kota (opsional)', _city, hint: 'mis. Bandung'),
                   const SizedBox(height: 14),
@@ -188,8 +201,10 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
                       Switch.adaptive(value: _marketing, activeThumbColor: BK.accent, onChanged: (v) => setState(() => _marketing = v)),
                     ]),
                   ),
+                  ],
                   const SizedBox(height: 14),
-                  _field('Catatan (opsional)', _notes, hint: 'Preferensi, alergi, riwayat, dll.', maxLines: 3),
+                  _field(_alias ? 'Catatan di bisnismu (opsional)' : 'Catatan (opsional)', _notes,
+                      hint: 'Preferensi, alergi, riwayat, dll.', maxLines: 3),
                 ],
               ),
             ),
@@ -216,12 +231,17 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
   Widget _label(String s) => Text(s, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2));
 
   Widget _field(String label, TextEditingController c,
-      {String? hint, int maxLines = 1, TextInputType? keyboard, TextCapitalization cap = TextCapitalization.none}) {
+      {String? hint,
+      int maxLines = 1,
+      TextInputType? keyboard,
+      TextCapitalization cap = TextCapitalization.none,
+      bool enabled = true}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _label(label),
       const SizedBox(height: 5),
       TextField(
         controller: c,
+        enabled: enabled,
         maxLines: maxLines,
         keyboardType: keyboard,
         textCapitalization: cap,

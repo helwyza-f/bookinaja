@@ -91,7 +91,7 @@ func (r *Repository) Upsert(ctx context.Context, c Customer) (uuid.UUID, error) 
 	query := `
 		INSERT INTO customers (
 			id, name, phone, email, password,
-			total_visits, total_spent, tier, loyalty_points,
+			total_visits, total_spent,
 			account_status, account_stage, registration_source, phone_verified_at,
 			email_verified_at,
 			silent_registered_at, profile_completed_at, marketing_opt_in,
@@ -101,7 +101,7 @@ func (r *Repository) Upsert(ctx context.Context, c Customer) (uuid.UUID, error) 
 		)
 		VALUES (
 			$1, $2, $3, $4, $5,
-			0, 0, 'NEW', 0,
+			0, 0,
 			$6, $7, $8, $9, $10,
 			$11, $12, $13,
 			$14, $15, $16, $17, $18, $19,
@@ -160,7 +160,7 @@ func (r *Repository) UpsertPendingRegistration(ctx context.Context, c Customer) 
 	query := `
 		INSERT INTO customers (
 			id, name, phone, email, password, avatar_url,
-			total_visits, total_spent, tier, loyalty_points,
+			total_visits, total_spent,
 			account_status, account_stage, registration_source, phone_verified_at,
 			email_verified_at, marketing_opt_in, birth_date, gender, city, province, country_code,
 			google_subject,
@@ -168,7 +168,7 @@ func (r *Repository) UpsertPendingRegistration(ctx context.Context, c Customer) 
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6,
-			0, 0, 'NEW', 0,
+			0, 0,
 			'unverified', 'provisioned', $7, NULL, $8,
 			$9, $10, $11, $12, $13, $14, $15,
 			NOW(), NOW()
@@ -232,13 +232,13 @@ func (r *Repository) UpsertImportedCustomer(ctx context.Context, c Customer) (bo
 	query := `
 		INSERT INTO customers (
 			id, name, phone, email, password,
-			total_visits, total_spent, tier, loyalty_points,
+			total_visits, total_spent,
 			account_status, phone_verified_at, email_verified_at,
 			created_at, updated_at
 		)
 		VALUES (
 			$1, $2, $3, $4, $5,
-			0, 0, 'NEW', 0,
+			0, 0,
 			'verified', NOW(), $6,
 			NOW(), NOW()
 		)
@@ -500,11 +500,11 @@ func (r *Repository) GetOrCreateGuest(ctx context.Context, name, phone string) (
 	var id uuid.UUID
 	query := `
 		INSERT INTO customers (
-			id, name, phone, total_visits, total_spent, tier, loyalty_points,
+			id, name, phone, total_visits, total_spent,
 			account_status, account_stage, registration_source, silent_registered_at,
 			phone_verified_at, country_code, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, 0, 0, 'NEW', 0,
+			$1, $2, $3, 0, 0,
 			'verified', 'provisioned', 'self_order', NOW(),
 			NOW(), 'ID', NOW(), NOW()
 		)
@@ -651,6 +651,34 @@ func (r *Repository) UpdateProfile(ctx context.Context, id uuid.UUID, req Update
 
 // AdminUpdateCustomer — edit customer dari sisi owner (CRM). name & phone wajib;
 // field lain di-update bila dikirim. Mengembalikan customer + stats per-tenant.
+// SetTenantName menyimpan/menghapus nama alias pelanggan di tenant ini.
+// notes != nil → catatan tenant ikut diperbarui; nil → catatan dibiarkan.
+func (r *Repository) SetTenantName(ctx context.Context, customerID, tenantID uuid.UUID, name string, notes *string) error {
+	name = strings.TrimSpace(name)
+	var err error
+	if name == "" {
+		_, err = r.db.ExecContext(ctx, `DELETE FROM customer_tenant_names WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	} else {
+		var n *string
+		if notes != nil {
+			t := strings.TrimSpace(*notes)
+			n = &t
+		}
+		_, err = r.db.ExecContext(ctx, `
+			INSERT INTO customer_tenant_names (tenant_id, customer_id, name, notes, updated_at)
+			VALUES ($1, $2, $3, $4, NOW())
+			ON CONFLICT (tenant_id, customer_id) DO UPDATE SET
+				name = EXCLUDED.name,
+				notes = CASE WHEN $5 THEN EXCLUDED.notes ELSE customer_tenant_names.notes END,
+				updated_at = NOW()`,
+			tenantID, customerID, name, n, notes != nil)
+	}
+	if err == nil {
+		r.InvalidateTenantCache(ctx, tenantID)
+	}
+	return err
+}
+
 func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
 	set := []string{"updated_at = NOW()", "name = $1", "phone = $2"}
 	args := []any{strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone)}
@@ -662,9 +690,6 @@ func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.
 	}
 	if req.Email != nil {
 		add("email", strings.TrimSpace(*req.Email))
-	}
-	if req.Tier != nil {
-		add("tier", strings.ToUpper(strings.TrimSpace(*req.Tier)))
 	}
 	if req.City != nil {
 		add("city", strings.TrimSpace(*req.City))
@@ -701,10 +726,6 @@ func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.
 // (global unik); bila sudah ada, kaitkan ke tenant & perbarui field. Return
 // customer + stats per-tenant.
 func (r *Repository) AdminCreateCustomer(ctx context.Context, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
-	tier := "NEW"
-	if req.Tier != nil && strings.TrimSpace(*req.Tier) != "" {
-		tier = strings.ToUpper(strings.TrimSpace(*req.Tier))
-	}
 	var email any
 	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
 		email = strings.TrimSpace(*req.Email)
@@ -716,28 +737,26 @@ func (r *Repository) AdminCreateCustomer(ctx context.Context, tenantID uuid.UUID
 	var id uuid.UUID
 	query := `
 		INSERT INTO customers (
-			id, tenant_id, name, phone, email, tier, notes,
-			total_visits, total_spent, loyalty_points,
-			account_status, registration_source, created_at, updated_at
+			id, tenant_id, name, phone, email, notes,
+			total_visits, total_spent,
+			account_status, account_stage, registration_source, created_at, updated_at
 		) VALUES (
-			gen_random_uuid(), $1, $2, $3, $4, $5, $6,
-			0, 0, 0, 'verified', 'manual', NOW(), NOW()
+			gen_random_uuid(), $1, $2, $3, $4, $5,
+			0, 0, 'verified', 'provisioned', 'manual', NOW(), NOW()
 		)
 		ON CONFLICT (phone) DO UPDATE SET
 			tenant_id = COALESCE(customers.tenant_id, EXCLUDED.tenant_id),
 			name = EXCLUDED.name,
 			email = COALESCE(EXCLUDED.email, customers.email),
-			tier = EXCLUDED.tier,
 			notes = EXCLUDED.notes,
 			updated_at = NOW()
 		RETURNING id`
-	if err := r.db.QueryRowxContext(ctx, query, tenantID, strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone), email, tier, notes).Scan(&id); err != nil {
+	if err := r.db.QueryRowxContext(ctx, query, tenantID, strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone), email, notes).Scan(&id); err != nil {
 		return nil, wrapCustomerRepoErr("repo: gagal tambah customer (admin)", err)
 	}
 	// Field opsional lain (city/province/gender/birth_date/marketing) via update.
 	if req.City != nil || req.Province != nil || req.Gender != nil || req.BirthDate != nil || req.MarketingOptIn != nil {
 		up := req
-		up.Tier = nil // sudah diset di insert
 		up.Notes = nil
 		if _, err := r.AdminUpdateCustomer(ctx, id, tenantID, up); err != nil {
 			return nil, err
@@ -889,12 +908,7 @@ func (r *Repository) IncrementStats(ctx context.Context, id uuid.UUID, amount in
 			total_visits = total_visits + 1,
 			total_spent = total_spent + $2,
 			last_visit = NOW(),
-			updated_at = NOW(),
-			tier = CASE 
-				WHEN (total_visits + 1) >= 50 THEN 'VIP'
-				WHEN (total_visits + 1) >= 15 THEN 'GOLD'
-				ELSE 'REGULAR'
-			END
+			updated_at = NOW()
 		WHERE id = $1`
 
 	_, err := r.db.ExecContext(ctx, query, id, amount)
@@ -931,10 +945,6 @@ func (r *Repository) ApplyOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID 
 			total_visits = total_visits + 1,
 			total_spent  = total_spent + $2,
 			last_visit   = NOW(),
-			tier = CASE
-				WHEN (total_visits + 1) >= 50 THEN 'VIP'
-				WHEN (total_visits + 1) >= 15 THEN 'GOLD'
-				ELSE 'REGULAR' END,
 			updated_at = NOW()
 		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
 		return err
@@ -972,10 +982,6 @@ func (r *Repository) ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID
 		UPDATE customers SET
 			total_visits = GREATEST(total_visits - 1, 0),
 			total_spent  = GREATEST(total_spent - $2, 0),
-			tier = CASE
-				WHEN GREATEST(total_visits - 1, 0) >= 50 THEN 'VIP'
-				WHEN GREATEST(total_visits - 1, 0) >= 15 THEN 'GOLD'
-				ELSE 'REGULAR' END,
 			updated_at = NOW()
 		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
 		return err
@@ -988,101 +994,8 @@ func (r *Repository) ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID
 	return nil
 }
 
-func (r *Repository) AwardBookingPoints(ctx context.Context, customerID, tenantID, bookingID uuid.UUID, paidAmount int64, points int, description string) (int, error) {
-	if points <= 0 {
-		return 0, nil
-	}
 
-	tx, err := r.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
 
-	var insertedID uuid.UUID
-	err = tx.GetContext(ctx, &insertedID, `
-		INSERT INTO customer_point_ledger (
-			id, customer_id, tenant_id, booking_id, event_type, points, description, metadata, created_at
-		) VALUES (
-			$1, $2, $3, $4, 'earn', $5, $6, jsonb_build_object('paid_amount', $7::bigint), NOW()
-		)
-		ON CONFLICT DO NOTHING
-		RETURNING id`,
-		uuid.New(), customerID, tenantID, bookingID, points, description, paidAmount,
-	)
-	if err == sql.ErrNoRows {
-		return 0, tx.Commit()
-	}
-	if err != nil {
-		var existing int
-		getErr := tx.GetContext(ctx, &existing, `
-			SELECT points
-			FROM customer_point_ledger
-			WHERE booking_id = $1 AND event_type = 'earn'
-			LIMIT 1`, bookingID)
-		if getErr == nil {
-			return 0, tx.Commit()
-		}
-		return 0, err
-	}
-
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE customers
-		SET loyalty_points = loyalty_points + $2,
-			updated_at = NOW()
-		WHERE id = $1`,
-		customerID, points,
-	); err != nil {
-		return 0, err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, err
-	}
-	r.InvalidateTenantCache(ctx, tenantID)
-	return points, nil
-}
-
-func (r *Repository) ListPointActivity(ctx context.Context, customerID uuid.UUID, tenantID *uuid.UUID, limit int) ([]CustomerPointEvent, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 20
-	}
-
-	args := []any{customerID, limit}
-	filter := ""
-	if tenantID != nil {
-		args = []any{customerID, *tenantID, limit}
-		filter = "AND l.tenant_id = $2"
-	}
-
-	limitArg := "$2"
-	if tenantID != nil {
-		limitArg = "$3"
-	}
-
-	var events []CustomerPointEvent
-	err := r.db.SelectContext(ctx, &events, fmt.Sprintf(`
-		SELECT
-			l.id, l.customer_id, l.tenant_id, t.name AS tenant_name, t.slug AS tenant_slug,
-			l.booking_id, l.event_type, l.points, l.description, l.created_at
-		FROM customer_point_ledger l
-		LEFT JOIN tenants t ON t.id = l.tenant_id
-		WHERE l.customer_id = $1 %s
-		ORDER BY l.created_at DESC
-		LIMIT %s`, filter, limitArg), args...)
-	return events, err
-}
-
-func (r *Repository) SumEarnedPointsAtTenant(ctx context.Context, customerID, tenantID uuid.UUID) (int, error) {
-	var total int
-	err := r.db.GetContext(ctx, &total, `
-		SELECT COALESCE(SUM(points), 0)
-		FROM customer_point_ledger
-		WHERE customer_id = $1 AND tenant_id = $2 AND event_type = 'earn'`,
-		customerID, tenantID,
-	)
-	return total, err
-}
 
 func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Customer, error) {
 	var customers []Customer
@@ -1096,6 +1009,12 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 	query := `
 		SELECT
 			c.*,
+			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_alias,
+			(SELECT n.notes FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_notes,
+			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
+				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $1)
+				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $1)
+			THEN 'global' ELSE 'tenant' END AS name_scope,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
 			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
@@ -1123,9 +1042,14 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 			SELECT 1 FROM bookings b WHERE b.customer_id = c.id AND b.tenant_id = $1
 		) OR EXISTS (
 			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
-		)
+		) OR EXISTS (
+			SELECT 1 FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = $1
+		) OR c.tenant_id = $1
 		ORDER BY (COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0)) DESC, c.updated_at DESC`
 	err := r.db.SelectContext(ctx, &customers, query, tenantID)
+	for i := range customers {
+		customers[i].ApplyTenantAlias()
+	}
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
 	}
@@ -1272,6 +1196,12 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 	query := `
 		SELECT
 			c.*,
+			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $2) AS tenant_alias,
+			(SELECT n.notes FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $2) AS tenant_notes,
+			CASE WHEN c.last_login_at IS NULL AND COALESCE(c.password, '') = '' AND COALESCE(c.google_subject, '') = ''
+				AND NOT EXISTS (SELECT 1 FROM bookings xb WHERE xb.customer_id = c.id AND xb.tenant_id <> $2)
+				AND NOT EXISTS (SELECT 1 FROM sales_orders xs WHERE xs.customer_id = c.id AND xs.tenant_id <> $2)
+			THEN 'global' ELSE 'tenant' END AS name_scope,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
 			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
@@ -1304,6 +1234,7 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 	if err != nil {
 		return nil, wrapCustomerRepoErr("repo: gagal cari customer by id tenant", err)
 	}
+	c.ApplyTenantAlias()
 	return &c, nil
 }
 

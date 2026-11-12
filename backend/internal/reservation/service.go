@@ -114,6 +114,9 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 		return nil, errors.New("tenant tidak valid")
 	}
 
+	if !fonnte.ServerReceiptAllowed(tenantID.String()) {
+		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan — kirim nota dari WhatsApp kamu sendiri")
+	}
 	receipt, err := s.repo.GetReceiptContext(ctx, bookingID, tenantID)
 	if err != nil {
 		return nil, errors.New("booking tidak ditemukan")
@@ -531,6 +534,11 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	resDetail, err := s.resourceRepo.GetOneWithItems(ctx, rID)
 	if err != nil {
 		return nil, nil, errors.New("UNIT TIDAK DITEMUKAN")
+	}
+	// Resource dinonaktifkan tenant (status maintenance) tak bisa dibooking
+	// pelanggan; admin (manual) tetap boleh.
+	if !isManualWalkIn && strings.EqualFold(strings.TrimSpace(resDetail.Status), "maintenance") {
+		return nil, nil, errors.New("UNIT SEDANG TIDAK TERSEDIA")
 	}
 	tID := resDetail.TenantID
 
@@ -1110,7 +1118,7 @@ func (s *Service) Delete(ctx context.Context, id, tenantID, reason string, actor
 	return nil
 }
 
-func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, actor ActorContext) error {
+func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, amount float64, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
 	if err != nil {
 		return errors.New("ID BOOKING TIDAK VALID")
@@ -1132,6 +1140,12 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 	if booking.DepositAmount <= 0 {
 		return errors.New("BOOKING INI TIDAK MEMERLUKAN DP")
 	}
+	if amount < 0 {
+		return errors.New("NOMINAL DP TIDAK VALID")
+	}
+	if amount > 0 && amount > booking.GrandTotal {
+		return errors.New("NOMINAL DP MELEBIHI TOTAL BOOKING")
+	}
 	paymentStatus := strings.ToLower(strings.TrimSpace(booking.PaymentStatus))
 	if paymentStatus == "partial_paid" || paymentStatus == "paid" || paymentStatus == "settled" {
 		return errors.New("DP SUDAH TERCATAT")
@@ -1143,7 +1157,7 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 		}
 	}
 
-	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), actor); err != nil {
+	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), amount, actor); err != nil {
 		return err
 	}
 	s.customerService.InvalidateTenantCache(ctx, tID)
@@ -1453,7 +1467,6 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 		"actor_role":      actor.Role,
 		"settlement_mode": "cash",
 	})
-	_, _ = s.customerService.AwardBookingPoints(ctx, detail.CustomerID, detail.TenantID, detail.ID, int64(detail.GrandTotal))
 	// Awareness loyalti: pelunasan cash → earn stempel terbit (completed+settled).
 	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
 		go s.loyaltyFlusher.Flush(context.Background(), detail.TenantID, detail.CustomerID)
@@ -2200,7 +2213,15 @@ func (s *Service) GetAdvancedAnalytics(ctx context.Context, tenantID string, day
 func (s *Service) GetDetailForAdmin(ctx context.Context, id, tenantID string) (*BookingDetail, error) {
 	bID, _ := uuid.Parse(id)
 	tID, _ := uuid.Parse(tenantID)
-	return s.repo.FindByID(ctx, bID, tID)
+	d, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || d == nil {
+		return d, err
+	}
+	d.AllowedActions = computeAllowedActions(d, time.Now(), fonnte.ServerReceiptAllowed(tenantID))
+	if d.AccessToken != uuid.Nil {
+		d.CustomerLink = bookingVerifyURL(d.TenantSlug, d.AccessToken.String())
+	}
+	return d, nil
 }
 
 func (s *Service) SyncSessionState(ctx context.Context, bookingID, tenantID string) (*BookingDetail, error) {
@@ -2450,6 +2471,8 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		if currentStatus != "pending" {
 			return errors.New("HANYA BOOKING PENDING YANG BISA DIKONFIRMASI")
 		}
+		// Boleh walau DP belum masuk: "Kunci slot (DP menyusul)" — slot aman dari
+		// auto-batal, tapi sesi tetap tak bisa dimulai sebelum DP / override.
 		return nil
 	}
 	if nextStatus == "active" {
@@ -2468,10 +2491,75 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		return nil
 	}
 	if nextStatus == "no_show" {
-		if currentStatus != "confirmed" && currentStatus != "active" {
-			return errors.New("HANYA BOOKING CONFIRMED/AKTIF YANG BISA DITANDAI TIDAK HADIR")
+		if currentStatus != "confirmed" {
+			return errors.New("HANYA BOOKING TERKONFIRMASI YANG BELUM DIMULAI YANG BISA DITANDAI TIDAK HADIR")
 		}
 		return nil
 	}
 	return errors.New("STATUS BOOKING TIDAK VALID")
+}
+
+// MarkRefunded menandai dana booking "perlu refund" sudah dikembalikan admin
+// (refund dilakukan manual di luar sistem) → hilang dari "perlu aksi".
+func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, actor ActorContext) error {
+	bID, err := uuid.Parse(id)
+	if err != nil {
+		return errors.New("ID BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("ID TENANT TIDAK VALID")
+	}
+	// Dana sudah kembali ke pelanggan → bukan uang bisnis lagi: paid_amount 0 &
+	// status bayar 'refunded' (laporan tak menghitungnya sebagai pendapatan).
+	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE,
+			paid_amount = 0, balance_due = 0, payment_status = 'refunded', updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE`, bID, tID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("BOOKING INI TIDAK MEMERLUKAN REFUND")
+	}
+	_ = s.repo.LogBookingEvent(ctx, BookingEventInput{
+		BookingID:   bID,
+		TenantID:    tID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorRole:   actor.Role,
+		EventType:   "booking_refunded",
+		Title:       "Dana dikembalikan ke pelanggan",
+		Description: strings.TrimSpace(note),
+	})
+	s.auditBooking(ctx, tID, bID, actor, "booking_refunded")
+	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		s.repo.InvalidateBookingCache(ctx, d.Booking)
+		s.emitBookingRealtime(ctx, "booking.updated", d, map[string]any{"actor_type": actor.Type})
+	}
+	return nil
+}
+
+// ApplyCancelRefundChoice: pilihan admin saat membatalkan booking yang sudah
+// dibayar menimpa kebijakan default tenant — refund=true → masuk "Perlu
+// refund"; false → uang hangus (pendapatan). No-op bila belum ada pembayaran.
+func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID string, refund bool) {
+	bID, err := uuid.Parse(id)
+	if err != nil {
+		return
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return
+	}
+	reason := "Booking dibatalkan admin — dana dikembalikan ke pelanggan."
+	_, _ = s.repo.db.ExecContext(ctx, `UPDATE bookings
+		SET needs_refund = $3,
+			needs_refund_reason = CASE WHEN $3 THEN $4 ELSE NULL END,
+			updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND status = 'cancelled' AND COALESCE(paid_amount, 0) > 0`,
+		bID, tID, refund, reason)
+	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		s.repo.InvalidateBookingCache(ctx, d.Booking)
+	}
 }

@@ -237,6 +237,9 @@ class SubscriptionStatusCard extends StatelessWidget {
       plan: plan,
       trialDaysLeft: trialLeft,
       periodEnd: periodEnd,
+      gracePhase: auth.gracePhase,
+      daysToLock: (auth.graceLockDay - auth.graceDays).clamp(0, 9999),
+      appMode: auth.appMode,
     );
 
     // Satu sumber desain dgn hero di MoreHub (konsisten). Di sini sbg header:

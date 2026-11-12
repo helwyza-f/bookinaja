@@ -3206,7 +3206,7 @@ func (r *Repository) ListResourceSummaries(ctx context.Context, tenantID uuid.UU
 			MIN(i.price) FILTER (WHERE ` + bookingType + ` AND i.price > 0) AS starting_price
 		FROM resources r
 		LEFT JOIN resource_items i ON r.id = i.resource_id
-		WHERE r.tenant_id = $1 AND r.status != 'deleted'
+		WHERE r.tenant_id = $1 AND r.status NOT IN ('deleted', 'maintenance')
 		GROUP BY r.id
 		ORDER BY r.sort_order ASC, r.category ASC, r.name ASC`
 

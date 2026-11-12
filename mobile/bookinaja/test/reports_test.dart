@@ -78,8 +78,13 @@ void main() {
       expect(prev.to, DateTime(2026, 8, 31));
     });
 
-    test('next dari hari ini = null (tak boleh ke masa depan)', () {
+    test('next dari hari ini = besok (omzet event mendatang)', () {
       final r = ReportRange.of(ReportPeriod.today, now: now);
+      expect(r.next(now: now)!.to, DateTime(2026, 9, 8));
+    });
+
+    test('next mentok 1 tahun ke depan', () {
+      final r = ReportRange.custom(DateTime(2027, 9, 7), DateTime(2027, 9, 7));
       expect(r.next(now: now), isNull);
     });
 
@@ -90,12 +95,11 @@ void main() {
       expect(n!.to, DateTime(2026, 9, 7));
     });
 
-    test('next di-clamp agar to tak melewati hari ini', () {
-      // rentang 3 hari yang berakhir kemarin → next harusnya berhenti di hari ini
+    test('next maju penuh satu rentang (boleh ke masa depan)', () {
       final r = ReportRange.custom(DateTime(2026, 9, 4), DateTime(2026, 9, 6));
       final n = r.next(now: now);
       expect(n, isNotNull);
-      expect(n!.to, DateTime(2026, 9, 7));
+      expect(n!.to, DateTime(2026, 9, 9));
     });
   });
 

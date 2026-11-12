@@ -147,12 +147,13 @@ class BookingRepository {
 
   /// Ubah status: confirmed | active(mulai) | completed(akhiri) | cancelled.
   /// [reason] dipakai khusus saat cancel (disimpan + masuk timeline audit).
-  Future<void> updateStatus(String id, String status, {String reason = ''}) async {
+  /// [refund] khusus batal booking yg sudah dibayar: 'full' | 'forfeit' ('' = kebijakan tenant).
+  Future<void> updateStatus(String id, String status, {String reason = '', String refund = ''}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    await _api.put('/bookings/$id/status', body: {'status': status, if (reason.isNotEmpty) 'reason': reason});
+    await _api.put('/bookings/$id/status', body: {'status': status, if (reason.isNotEmpty) 'reason': reason, if (refund.isNotEmpty) 'refund': refund});
   }
 
   /// Pindah jadwal booking yang belum berjalan (pending/confirmed).
@@ -179,12 +180,13 @@ class BookingRepository {
   }
 
   /// Catat DP (cash). POST /bookings/:id/record-deposit.
-  Future<void> recordDeposit(String id, {String notes = ''}) async {
+  /// [amount] > 0 = nominal DP yg benar-benar diterima (override DP booking).
+  Future<void> recordDeposit(String id, {String notes = '', int amount = 0}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    await _api.post('/bookings/$id/record-deposit', body: {'notes': notes});
+    await _api.post('/bookings/$id/record-deposit', body: {'notes': notes, if (amount > 0) 'amount': amount});
   }
 
   /// Lunasi cash penuh. POST /bookings/:id/settle-cash.
@@ -203,6 +205,12 @@ class BookingRepository {
       return;
     }
     await _api.post('/bookings/$id/override-deposit', body: {'reason': reason});
+  }
+
+  /// Tandai refund manual sudah dilakukan. POST /bookings/:id/refunded.
+  Future<void> markRefunded(String id, {String note = ''}) async {
+    if (AppConfig.useDemoData) return;
+    await _api.post('/bookings/$id/refunded', body: {'note': note});
   }
 
   /// Verifikasi / tolak bukti transfer. POST /bookings/payment-attempts/:id/{verify|reject}.
@@ -267,7 +275,7 @@ class BookingRepository {
   /// Catat pembayaran manual (transfer/e-wallet) atas nama customer.
   /// Menghasilkan attempt awaiting_verification yang lalu diverifikasi admin.
   /// scope: 'deposit' (DP) | 'settlement' (pelunasan). POST /bookings/:id/manual-payment.
-  Future<void> submitManualPayment(String id, {required String scope, required String method, String proofUrl = '', String note = ''}) async {
+  Future<void> submitManualPayment(String id, {required String scope, required String method, String proofUrl = '', String note = '', int amount = 0}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -278,6 +286,7 @@ class BookingRepository {
       'method': method,
       if (proofUrl.isNotEmpty) 'proof_url': proofUrl,
       if (note.isNotEmpty) 'note': note,
+      if (amount > 0) 'amount': amount,
     });
   }
 

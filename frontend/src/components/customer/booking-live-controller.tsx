@@ -51,6 +51,8 @@ type ControllerProps = {
   onOrderFnb: (cart: CatalogItem[]) => Promise<void>;
   onOrderAddon: (cart: CatalogItem[]) => Promise<void>;
   onComplete?: () => void;
+  // Label tombol akhiri (mis. "Akhiri & Lunasi" bila masih ada sisa tagihan).
+  completeLabel?: string;
   // false → sembunyikan tombol "Akhiri Sesi" di dalam kartu (dipindah ke
   // sticky action bar halaman, paritas action bar app). Default true.
   completeInline?: boolean;
@@ -137,6 +139,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
   onOrderFnb,
   onOrderAddon,
   onComplete,
+  completeLabel = "Akhiri sesi",
   completeInline = true,
   extendInline = true,
 }: ControllerProps, ref) {
@@ -267,9 +270,9 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
             if (!onComplete || !canComplete) return;
             openConfirm({
               kind: "complete",
-              title: "Akhiri sesi",
+              title: completeLabel,
               description: "Sesi akan ditutup dan pelunasan akan mengikuti status tagihan booking.",
-              confirmLabel: "Akhiri sesi",
+              confirmLabel: completeLabel,
               tone: "slate",
               action: async () => {
                 await onComplete();
@@ -279,7 +282,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
           className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
         >
           <ReceiptText className="mr-2 h-4 w-4" />
-          Akhiri Sesi
+          {completeLabel}
         </Button>
       ) : null}
 

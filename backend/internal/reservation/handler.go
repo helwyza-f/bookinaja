@@ -803,6 +803,9 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	if status == "cancelled" {
 		reason := c.GetString("bookingCancelReason")
 		h.service.RecordAdminCancellation(c.Request.Context(), id, tenantID, reason, h.adminActor(c))
+		if choice := c.GetString("bookingCancelRefund"); choice == "full" || choice == "forfeit" {
+			h.service.ApplyCancelRefundChoice(c.Request.Context(), id, tenantID, choice == "full")
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "STATUS BERHASIL DIPERBARUI"})
@@ -879,9 +882,12 @@ func (h *Handler) RecordDeposit(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	var req struct {
 		Notes string `json:"notes"`
+		// Amount: nominal DP yang benar-benar diterima (opsional). 0 = pakai
+		// deposit_amount booking; selain itu DP booking di-override ke nilai ini.
+		Amount float64 `json:"amount"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, h.adminActor(c)); err != nil {
+	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, req.Amount, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -911,4 +917,17 @@ func (h *Handler) SendReceiptWhatsApp(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// MarkRefunded POST /bookings/:id/refunded — tandai refund manual sudah dilakukan.
+func (h *Handler) MarkRefunded(c *gin.Context) {
+	var req struct {
+		Note string `json:"note"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if err := h.service.MarkRefunded(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req.Note, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "REFUND DITANDAI SELESAI"})
 }

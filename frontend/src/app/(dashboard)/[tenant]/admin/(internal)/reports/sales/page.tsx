@@ -86,6 +86,8 @@ type Summary = {
   pointsDiscount: number;
   otherDiscount: number;
   ruleAdjust: number;
+  noshowForfeit: number;
+  noshowOrders: number;
   promoOrders: number;
 };
 type PromoUsage = { id: string; code: string; name: string; orders: number; discountTotal: number };
@@ -107,6 +109,8 @@ const EMPTY_SUMMARY: Summary = {
   pointsDiscount: 0,
   otherDiscount: 0,
   ruleAdjust: 0,
+  noshowForfeit: 0,
+  noshowOrders: 0,
   promoOrders: 0,
 };
 
@@ -174,6 +178,8 @@ export default function SalesInsightPage() {
         pointsDiscount: num(rs.points_discount),
         otherDiscount: num(rs.other_discount),
         ruleAdjust: num(rs.rule_adjust),
+        noshowForfeit: num(rs.noshow_forfeit),
+        noshowOrders: num(rs.noshow_orders),
         promoOrders: num(rs.promo_orders),
       });
       const ps = rs.prev_summary;
@@ -192,6 +198,8 @@ export default function SalesInsightPage() {
               pointsDiscount: num(ps.points_discount),
               otherDiscount: num(ps.other_discount),
               ruleAdjust: num(ps.rule_adjust),
+              noshowForfeit: num(ps.noshow_forfeit),
+              noshowOrders: num(ps.noshow_orders),
               promoOrders: num(ps.promo_orders),
             }
           : null,
@@ -273,10 +281,10 @@ export default function SalesInsightPage() {
   const totalReceived = methods.reduce((s, m) => s + m.amount, 0);
   const maxSeries = series.reduce((m, p) => Math.max(m, p.revenue), 0);
 
-  const kpis: { label: string; value: string; icon: typeof TrendingUp; color: string; delta: number | null }[] = [
+  const kpis: { label: string; value: string; icon: typeof TrendingUp; color: string; delta: number | null; invert?: boolean }[] = [
     { label: "Omzet", value: formatIDR(summary.total), icon: TrendingUp, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.total, prev.total) : null },
     { label: "Diterima", value: formatIDR(summary.paid), icon: CheckCircle2, color: "text-emerald-600", delta: prev ? deltaPct(summary.paid, prev.paid) : null },
-    { label: "Piutang", value: formatIDR(summary.outstanding), icon: Hourglass, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.outstanding, prev.outstanding) : null },
+    { label: "Piutang", value: formatIDR(summary.outstanding), icon: Hourglass, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.outstanding, prev.outstanding) : null, invert: true },
     { label: "Transaksi", value: String(summary.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200", delta: prev ? deltaPct(summary.entries, prev.entries) : null },
   ];
 
@@ -284,7 +292,7 @@ export default function SalesInsightPage() {
   const buildDoc = (): ReportDoc => {
     const avg = summary.entries > 0 ? Math.round(summary.total / summary.entries) : 0;
     const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
-    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0);
+    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0 || summary.noshowForfeit > 0);
     const tables: ReportDoc["tables"] = [
       {
         title: "Ringkasan",
@@ -311,6 +319,7 @@ export default function SalesInsightPage() {
       if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
       if (summary.ruleAdjust !== 0)
         r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
+      if (summary.noshowForfeit > 0) r.push(["Hangus (batal / tidak hadir) — sisa tak ditagih", -summary.noshowForfeit]);
       r.push(["Omzet bersih", summary.total]);
       tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
     }
@@ -374,29 +383,30 @@ export default function SalesInsightPage() {
               key={kpi.label}
               className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-slate-950"
             >
+              {/* Δ% di baris judul (paritas mobile) → nominal tetap 1 baris. */}
               <div className="flex items-center gap-1.5">
-                <Icon className={cn("h-4 w-4", kpi.color)} />
-                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Icon className={cn("h-4 w-4 shrink-0", kpi.color)} />
+                <p className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {kpi.label}
                 </p>
+                {!loading && kpi.delta != null ? (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-semibold tabular-nums",
+                      (kpi.invert ? kpi.delta <= 0 : kpi.delta >= 0) ? "text-emerald-600" : "text-rose-600",
+                    )}
+                  >
+                    {kpi.delta >= 0 ? "▲" : "▼"}
+                    {Math.abs(kpi.delta).toFixed(0)}%
+                  </span>
+                ) : null}
               </div>
               {loading ? (
                 <Skeleton className="mt-2.5 h-6 w-20" />
               ) : (
-                <div className="mt-2 flex items-center gap-1.5">
-                  <p className="text-lg font-bold text-slate-950 dark:text-white">{kpi.value}</p>
-                  {kpi.delta != null && (
-                    <span
-                      className={cn(
-                        "text-[11px] font-semibold",
-                        kpi.delta >= 0 ? "text-emerald-600" : "text-rose-600",
-                      )}
-                    >
-                      {kpi.delta >= 0 ? "▲" : "▼"}
-                      {Math.abs(kpi.delta).toFixed(0)}%
-                    </span>
-                  )}
-                </div>
+                <p className="mt-2 truncate whitespace-nowrap text-lg font-bold tabular-nums text-slate-950 dark:text-white" title={kpi.value}>
+                  {kpi.value}
+                </p>
               )}
             </Card>
           );
@@ -545,6 +555,8 @@ function RincianSection({
     pointsDiscount: number;
     otherDiscount: number;
     ruleAdjust: number;
+    noshowForfeit: number;
+    noshowOrders: number;
     total: number;
   };
   promoUsage: PromoUsage[];
@@ -552,7 +564,7 @@ function RincianSection({
 }) {
   const [open, setOpen] = useState(false);
   const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
-  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0))) return null;
+  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0 || summary.noshowForfeit > 0))) return null;
   const shown = promoUsage.slice(0, 5);
   const rest = promoUsage.length - shown.length;
   return (
@@ -600,6 +612,14 @@ function RincianSection({
           <ReconRow
             label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
             value={summary.ruleAdjust}
+          />
+        )}
+        {summary.noshowForfeit > 0 && (
+          <ReconRow
+            label="Hangus (batal / tidak hadir)"
+            hint={`${summary.noshowOrders} booking · hanya uang yang dibayar diakui`}
+            value={summary.noshowForfeit}
+            minus
           />
         )}
         <div className="my-1 border-t border-slate-100 dark:border-white/10" />

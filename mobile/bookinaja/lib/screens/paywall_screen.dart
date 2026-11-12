@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
+import '../models/subscription_view.dart';
 import '../repositories/billing_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
@@ -77,19 +78,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final Color soft = phase >= 2 ? BK.critSoft : BK.pendSoft;
     final IconData icon = locked ? Icons.lock_outline : Icons.workspace_premium_outlined;
 
-    final String title = locked
-        ? 'Operasi terkunci'
-        : phase >= 2
-            ? 'Fitur mulai dibatasi'
-            : 'Buka lagi semua fitur';
-
-    final String message = locked
-        ? 'Langganan sudah lama tidak aktif, jadi transaksi & booking baru dikunci. Upgrade untuk melanjutkan operasi.'
-        : phase >= 2
-            ? (daysToLock > 0
-                ? 'Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Transaksi masih jalan $daysToLock hari lagi sebelum operasi dikunci.'
-                : 'Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Operasi akan segera dikunci.')
-            : 'Langgananmu berakhir. Aktifkan lagi untuk menambah unit, promo, dan item baru — plus buka gateway pembayaran otomatis.';
+    final g = GraceCopy.of(
+      phase: phase < 1 ? 1 : phase,
+      appMode: auth.appMode,
+      wasTrial: auth.subscriptionStatus.toLowerCase() == 'trial',
+      daysToLock: daysToLock,
+    );
+    final String title = g.title;
+    final String message = g.body;
 
     // Tinggi sheet DIKUNCI ke porsi layar tetap agar tidak "naik-turun" saat
     // toggle Bulanan↔Tahunan (kartu tahunan menambah baris). Konten cukup

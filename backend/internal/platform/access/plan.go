@@ -34,7 +34,7 @@ const (
 	// WA, analitik semua jalan. Cuma banner + tombol "＋ Buat" dikunci.
 	GracePhaseSoft GracePhase = 1
 	// GracePhaseFriction: friksi naik (hari friction..lock-1). Tenant turun ke
-	// tier Free → kehilangan "kenyamanan" (export laporan, kirim nota WA,
+	// tier Free → kehilangan fitur Pro (stok, akun staf, loyalti,
 	// analitik) tapi transaksi & kasir MASIH jalan. Klien memunculkan
 	// interstitial paywall yang bisa ditutup.
 	GracePhaseFriction GracePhase = 2

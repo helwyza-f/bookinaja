@@ -4,7 +4,7 @@ import FAQPage from "./page.client";
 export const metadata: Metadata = {
   title: "FAQ — Bookinaja",
   description:
-    "Jawaban cepat seputar Bookinaja: tenant/subdomain, booking, POS, billing Midtrans, keamanan, dan dukungan.",
+    "Jawaban cepat seputar Bookinaja: tenant/subdomain, booking, POS, billing langganan, keamanan, dan dukungan.",
   alternates: { canonical: "/faq" },
 };
 

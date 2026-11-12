@@ -255,10 +255,33 @@ func reservationTenantBookingsCacheKey(tenantID uuid.UUID, status string) string
 }
 
 func bookingAnalyticsWindowStart(now time.Time, days int) time.Time {
+	start, _ := bookingAnalyticsWindow(now, days)
+	return start
+}
+
+// bookingAnalyticsWindow: [00:00 hari (days-1) lalu, 00:00 besok) di zona waktu
+// `now`. Batas atas wajib: booking mendatang (start_time > hari ini) bukan
+// omzet hari ini — omzet booking dicatat di tanggal main.
+func bookingAnalyticsWindow(now time.Time, days int) (time.Time, time.Time) {
 	if days <= 0 {
 		days = 30
 	}
-	return now.AddDate(0, 0, -(days - 1))
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return today.AddDate(0, 0, -(days - 1)), today.AddDate(0, 0, 1)
+}
+
+// tenantNow: waktu sekarang di timezone tenant (default Asia/Jakarta).
+func (r *Repository) tenantNow(ctx context.Context, tenantID uuid.UUID) time.Time {
+	var tz string
+	_ = r.db.GetContext(ctx, &tz, `SELECT COALESCE(NULLIF(BTRIM(timezone), ''), 'Asia/Jakarta') FROM tenants WHERE id = $1`, tenantID)
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc, err = time.LoadLocation("Asia/Jakarta")
+		if err != nil {
+			loc = time.FixedZone("WIB", 7*3600)
+		}
+	}
+	return time.Now().In(loc)
 }
 
 func (r *Repository) InvalidateBookingCache(ctx context.Context, booking Booking) {
@@ -468,11 +491,11 @@ func (r *Repository) GetOrCreateCustomer(ctx context.Context, tenantID uuid.UUID
 	var customerID uuid.UUID
 	query := `
 		INSERT INTO customers (
-			id, name, phone, total_visits, total_spent, tier, loyalty_points,
+			id, name, phone, total_visits, total_spent,
 			account_status, account_stage, registration_source, silent_registered_at,
 			phone_verified_at, country_code, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, 0, 0, 'NEW', 0,
+			$1, $2, $3, 0, 0,
 			'verified', 'provisioned', 'booking', NOW(),
 			NOW(), 'ID', NOW(), NOW()
 		)
@@ -710,7 +733,7 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 			COALESCE(t.booking_form_config, '{}'::jsonb) as booking_form_config,
-			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 			COALESCE(ri.price, 0) as unit_price, 
 			COALESCE(ri.unit_duration, 60) as unit_duration,
 			-- Subquery tetap yang paling akurat buat totalan biaya
@@ -1384,7 +1407,7 @@ func (r *Repository) FindActiveSessions(ctx context.Context, tenantID uuid.UUID)
 		SELECT 
 			b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
-			c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 			COALESCE(ot.total_resource, 0) as total_resource,
 			COALESCE(ft.total_fnb, 0) as total_fnb
 		FROM bookings b
@@ -1454,6 +1477,27 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			no_show_at = CASE
 				WHEN $1::text = 'no_show' AND no_show_at IS NULL THEN NOW()
 				ELSE no_show_at
+			END,
+			-- Batal/tidak hadir & belum ada uang masuk → tagihan tak berlaku lagi
+			-- (jangan tampil "Menunggu pembayaran"). Yg sudah bayar tetap (refund).
+			payment_status = CASE
+				WHEN $1::text IN ('cancelled', 'no_show') AND COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
+			END,
+			-- Batal setelah ada uang masuk: kebijakan refund_mode tenant 'full' →
+			-- wajib dikembalikan (masuk "Perlu refund"); 'forfeit' (default) →
+			-- uang hangus jadi pendapatan bisnis (dihitung di laporan).
+			needs_refund = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN TRUE
+				ELSE needs_refund
+			END,
+			needs_refund_reason = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN 'Booking dibatalkan — dana dikembalikan sesuai kebijakan pembatalan.'
+				ELSE needs_refund_reason
 			END
 		WHERE id = $2 AND tenant_id = $3`
 	if _, err := r.db.ExecContext(ctx, query, status, id, tenantID); err != nil {
@@ -1679,7 +1723,7 @@ func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, reason 
 	return &booking, nil
 }
 
-func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, actor ActorContext) error {
+func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, amount float64, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -1706,6 +1750,13 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		}
 	}
 
+	// Nominal DP: default sesuai booking; admin boleh override ke uang yg
+	// benar-benar diterima → deposit_amount booking ikut disesuaikan.
+	dp := before.DepositAmount
+	if amount > 0 {
+		dp = amount
+	}
+
 	now := time.Now().UTC()
 	reference := fmt.Sprintf("ADMIN-DP-%d", now.UnixNano())
 	actorName := strings.TrimSpace(actor.Name)
@@ -1719,8 +1770,9 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
-		SET payment_status = CASE
-				WHEN grand_total <= deposit_amount THEN 'settled'
+		SET deposit_amount = $3,
+			payment_status = CASE
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN 'settled'
 				ELSE 'partial_paid'
 			END,
 			status = CASE
@@ -1728,10 +1780,10 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 				ELSE status
 			END,
 			payment_method = 'cash',
-			paid_amount = GREATEST(paid_amount, deposit_amount),
-			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),
+			paid_amount = GREATEST(paid_amount, $3),
+			balance_due = GREATEST(grand_total - GREATEST(paid_amount, $3), 0),
 			settled_at = CASE
-				WHEN grand_total <= deposit_amount THEN COALESCE(settled_at, NOW())
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN COALESCE(settled_at, NOW())
 				ELSE settled_at
 			END,
 			last_status_changed_at = CASE
@@ -1743,7 +1795,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			deposit_override_by = NULL,
 			deposit_override_at = NULL
 		WHERE id = $1 AND tenant_id = $2`,
-		id, tenantID,
+		id, tenantID, dp,
 	); err != nil {
 		return err
 	}
@@ -1757,7 +1809,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
 		)`,
 		uuid.New(), id, tenantID, before.CustomerID, "cash", "Tunai", "manual", "manual", "deposit",
-		int64(before.DepositAmount), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
+		int64(dp), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
 	); err != nil {
 		return err
 	}
@@ -1779,7 +1831,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		Title:       "DP dicatat admin",
 		Description: "Admin menandai DP sudah diterima dan booking siap dilanjutkan.",
 		Metadata: map[string]any{
-			"amount":    before.DepositAmount,
+			"amount":    dp,
 			"notes":     adminNote,
 			"reference": reference,
 		},
@@ -1818,12 +1870,31 @@ func (r *Repository) OverrideDepositRequirement(ctx context.Context, id, tenantI
 		overrideBy = "Admin"
 	}
 
+	// "Jalankan tanpa DP" = admin menjamin booking → ikut dikonfirmasi (bila
+	// masih pending) agar tak nyangkut 'pending' selamanya & slot terkunci
+	// sebagai booking committed. Cegah dobel: slot harus belum diambil.
+	if err := bookingslot.Lock(ctx, tx, id); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(before.Status), "pending") {
+		taken, err := bookingslot.Taken(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return errors.New("SLOT SUDAH TERISI OLEH BOOKING LAIN")
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
 		SET deposit_override_active = true,
 			deposit_override_reason = $3,
 			deposit_override_by = $4,
-			deposit_override_at = NOW()
+			deposit_override_at = NOW(),
+			status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+			last_status_changed_at = CASE WHEN status = 'pending' THEN NOW() ELSE last_status_changed_at END,
+			hold_until = NULL
 		WHERE id = $1 AND tenant_id = $2`,
 		id, tenantID, overrideReason, overrideBy,
 	); err != nil {
@@ -2017,6 +2088,10 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 			cancelled_at = NOW(),
 			cancelled_by = 'system',
 			cancellation_reason = 'Hold kedaluwarsa — belum dibayar dalam batas waktu.',
+			payment_status = CASE
+				WHEN COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
+			END,
 			last_status_changed_at = NOW()
 		WHERE status = 'pending'
 		  AND hold_until IS NOT NULL
@@ -2060,7 +2135,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 	query := `
 		SELECT b.*, t.name as tenant_name, t.slug as tenant_slug, COALESCE(t.google_place_id, '') as tenant_google_place_id,
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
-		c.name as customer_name, c.phone as customer_phone, res.name as resource_name,
+		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 		COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) as total_resource,
 		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb
 		FROM bookings b
@@ -2097,7 +2172,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 }
 
 func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsSummary, error) {
-	startAt := bookingAnalyticsWindowStart(time.Now().UTC(), days)
+	startAt, endAt := bookingAnalyticsWindow(r.tenantNow(ctx, tenantID), days)
 
 	type summaryRow struct {
 		Revenue       float64 `db:"revenue"`
@@ -2115,16 +2190,17 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			GROUP BY booking_id
 		)
 		SELECT
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			COALESCE(SUM(COALESCE(ot.total_fnb, 0)), 0) AS addon_revenue,
 			COUNT(*) AS bookings_count
 		FROM bookings b
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
 		  AND b.deleted_at IS NULL
-		  AND b.status <> 'cancelled' -- booking batal bukan omzet (paritas laporan revenue)
+		  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false))) -- booking batal bukan omzet (paritas laporan revenue)
 			AND COALESCE(b.start_time, b.created_at) >= $2
-	`, tenantID, startAt); err != nil {
+			AND COALESCE(b.start_time, b.created_at) < $3
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2145,13 +2221,14 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		booking_daily AS (
 			SELECT
 				DATE(COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT timezone FROM tenant_meta)) AS local_day,
-				COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+				COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 				COUNT(*) AS bookings_count
 			FROM bookings b
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
-			  AND b.status <> 'cancelled'
+			  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 				AND COALESCE(b.start_time, b.created_at) >= $2
+				AND COALESCE(b.start_time, b.created_at) < $4
 			GROUP BY 1
 		)
 		SELECT
@@ -2162,7 +2239,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		FROM calendar c
 		LEFT JOIN booking_daily bd ON bd.local_day = c.local_day
 		ORDER BY c.local_day ASC
-	`, tenantID, startAt, days); err != nil {
+	`, tenantID, startAt, days, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2177,7 +2254,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		)
 		SELECT
 			b.id,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			r.name AS resource_name,
 			b.start_time,
 			b.created_at,
@@ -2189,11 +2266,12 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		ORDER BY COALESCE(b.start_time, b.created_at) DESC, b.created_at DESC
 		LIMIT 8
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2208,7 +2286,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		)
 		SELECT
 			b.id,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			r.name AS resource_name,
 			b.start_time,
 			b.created_at,
@@ -2220,12 +2298,13 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 			AND COALESCE(ot.total_fnb, 0) > 0
 		ORDER BY ot.total_fnb DESC, COALESCE(b.start_time, b.created_at) DESC
 		LIMIT 6
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2235,17 +2314,18 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			b.resource_id AS id,
 			r.name,
 			COUNT(*) AS bookings_count,
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			MAX(COALESCE(b.start_time, b.created_at)) AS last_booking_at
 		FROM bookings b
 		JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY b.resource_id, r.name
 		ORDER BY revenue DESC, bookings_count DESC
 		LIMIT 8
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2270,7 +2350,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 // retensi (baru vs kembali). Mode-agnostik: pakai bookings sebagai sumber
 // (booking + addon F&B tercatat di grand_total). Semua dalam timezone tenant.
 func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsAdvanced, error) {
-	startAt := bookingAnalyticsWindowStart(time.Now().UTC(), days)
+	startAt, endAt := bookingAnalyticsWindow(r.tenantNow(ctx, tenantID), days)
 
 	hours := make([]BookingAnalyticsBucket, 0, 24)
 	if err := r.db.SelectContext(ctx, &hours, `
@@ -2286,9 +2366,10 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		FROM bookings b
 		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY 1, 2
 		ORDER BY 1
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 
@@ -2310,8 +2391,9 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		FROM bookings b
 		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
 			AND COALESCE(b.start_time, b.created_at) >= $2
+			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY 1
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 	// Susun 7 hari (Sen..Min) dgn label Indonesia, isi 0 bila kosong.
@@ -2334,20 +2416,17 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 
 	var ret BookingAnalyticsRetention
 	if err := r.db.GetContext(ctx, &ret, `
-		WITH win AS (
-			SELECT DISTINCT customer_id FROM bookings
-			WHERE tenant_id = $1 AND deleted_at IS NULL AND customer_id IS NOT NULL
-				AND COALESCE(start_time, created_at) >= $2
+		WITH `+analyticsTxCTE+`,
+		win AS (
+			SELECT DISTINCT customer_id FROM tx
+			WHERE customer_id IS NOT NULL AND at >= $2 AND at < $3
 		)
 		SELECT
 			(SELECT COUNT(*) FROM win) AS total_customers,
 			(SELECT COUNT(*) FROM win w WHERE EXISTS (
-				SELECT 1 FROM bookings p
-				WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
-					AND p.customer_id = w.customer_id
-					AND COALESCE(p.start_time, p.created_at) < $2
+				SELECT 1 FROM tx p WHERE p.customer_id = w.customer_id AND p.at < $2
 			)) AS returning_customers
-	`, tenantID, startAt); err != nil {
+	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
 	}
 	ret.NewCustomers = ret.TotalCustomers - ret.ReturningCustomers
@@ -2355,11 +2434,15 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		ret.RepeatRate = float64(ret.ReturningCustomers) / float64(ret.TotalCustomers)
 	}
 
-	return &BookingAnalyticsAdvanced{
+	res := &BookingAnalyticsAdvanced{
 		PeakHours: hours,
 		PeakDays:  days7,
 		Retention: ret,
-	}, nil
+	}
+	if err := r.loadAnalyticsInsights(ctx, tenantID, days, startAt, endAt, res); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID uuid.UUID) (*ReceiptContext, error) {
@@ -2396,7 +2479,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			t.receipt_template,
 			t.receipt_show_addons,
 			COALESCE(NULLIF(pm.display_name, ''), b.payment_method) AS payment_method_label,
-			c.name AS customer_name,
+			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) AS customer_name,
 			c.phone AS customer_phone,
 			res.name AS resource_name,
 			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) AS total_resource,

@@ -47,42 +47,24 @@ class SubView {
     DateTime? periodEnd,
     int gracePhase = 0,
     int daysToLock = 0,
+    String appMode = 'booking_pos',
   }) {
     final s = status.toLowerCase();
     if (grace) {
-      // Fase lock (3): transaksi baru dikunci.
-      if (gracePhase >= 3) {
-        return const SubView(
-          kind: SubKind.inactive,
-          tone: SubTone.locked,
-          pill: 'Terkunci',
-          headline: 'Operasi dikunci',
-          meaning: 'Transaksi, booking, & order baru dikunci. Upgrade untuk lanjut operasi.',
-          cta: 'Upgrade sekarang',
-        );
-      }
-      // Fase friksi (2): kenyamanan dicabut + hitung mundur menuju lock.
-      if (gracePhase >= 2) {
-        return SubView(
-          kind: SubKind.inactive,
-          tone: SubTone.friction,
-          pill: 'Dibatasi',
-          headline: 'Fitur mulai dibatasi',
-          meaning: 'Export laporan, nota WhatsApp, & analitik dinonaktifkan.',
-          countdown: daysToLock > 0
-              ? 'Operasi terkunci dalam $daysToLock hari'
-              : 'Operasi akan segera dikunci',
-          cta: 'Upgrade',
-        );
-      }
-      // Fase soft (1): fitur masih penuh, hanya "buat baru" terkunci.
-      return const SubView(
+      final g = GraceCopy.of(phase: gracePhase, appMode: appMode, wasTrial: s == 'trial', daysToLock: daysToLock);
+      return SubView(
         kind: SubKind.inactive,
-        tone: SubTone.soft,
-        pill: 'Berakhir',
-        headline: 'Langganan berakhir',
-        meaning: 'Transaksi & booking tetap jalan, tapi menambah item baru terkunci.',
-        cta: 'Perpanjang',
+        tone: gracePhase >= 3
+            ? SubTone.locked
+            : gracePhase >= 2
+                ? SubTone.friction
+                : SubTone.soft,
+        pill: g.pill,
+        headline: g.title,
+        meaning: g.body,
+        // Hitung mundur sudah ada di teks (paritas web) — tanpa baris terpisah.
+        countdown: null,
+        cta: g.cta,
       );
     }
     if (s == 'trial') {
@@ -143,5 +125,57 @@ class SubView {
   static String _fmtDate(DateTime d) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+}
+
+
+/// Teks fase grace (langganan/trial non-aktif) — SATU sumber untuk kartu
+/// Langganan & paywall. Mode-aware: hanya menyebut yg ada di mode tenant
+/// (POS only = menu & kasir; booking only = unit & booking). Trial yg habis
+/// disebut "Masa coba", langganan berbayar disebut "Langganan".
+class GraceCopy {
+  final String pill;
+  final String title;
+  final String body;
+  final String cta;
+  const GraceCopy({required this.pill, required this.title, required this.body, required this.cta});
+
+  factory GraceCopy.of({required int phase, required String appMode, required bool wasTrial, int daysToLock = 0}) {
+    final pos = appMode == 'pos_only';
+    final booking = appMode == 'booking_only';
+    // Yang tetap jalan / yang dikunci, per mode.
+    final ops = pos ? 'Kasir' : booking ? 'Booking' : 'Booking & kasir';
+    final catalog = pos ? 'menu & promo' : booking ? 'unit & promo' : 'unit, menu & promo';
+    final lost = booking
+        ? 'Akun staf, pengaturan DP & analitik lanjutan'
+        : 'Stok, akun staf, loyalti & analitik lanjutan';
+    if (phase >= 3) {
+      return GraceCopy(
+        pill: 'Terkunci',
+        title: 'Operasi terkunci',
+        body: pos
+            ? 'Order kasir & pesanan meja baru dikunci. Pesanan yang sudah ada tetap bisa diselesaikan.'
+            : booking
+                ? 'Booking baru dikunci. Booking yang sudah ada tetap bisa dijalankan.'
+                : 'Booking & order kasir baru dikunci. Yang sudah berjalan tetap bisa diselesaikan.',
+        cta: wasTrial ? 'Pilih paket' : 'Bayar untuk buka',
+      );
+    }
+    if (phase >= 2) {
+      return GraceCopy(
+        pill: 'Dibatasi',
+        title: 'Fitur mulai dibatasi',
+        body: daysToLock > 0
+            ? '$lost dinonaktifkan. $ops masih jalan $daysToLock hari lagi sebelum dikunci.'
+            : '$lost dinonaktifkan. $ops akan segera dikunci.',
+        cta: wasTrial ? 'Pilih paket' : 'Upgrade',
+      );
+    }
+    return GraceCopy(
+      pill: 'Berakhir',
+      title: wasTrial ? 'Masa coba berakhir' : 'Langganan berakhir',
+      body: '$ops tetap jalan, tapi menambah $catalog baru dikunci.',
+      cta: wasTrial ? 'Pilih paket' : 'Perpanjang',
+    );
   }
 }

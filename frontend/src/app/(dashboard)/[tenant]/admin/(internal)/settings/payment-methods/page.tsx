@@ -295,8 +295,10 @@ export default function PaymentMethodsSettingsPage() {
             </div>
           </div>
 
+          {/* Bookinaja Pay ditunda (2026-11): kartu hanya utk tenant yg sudah aktif. */}
+          {bpayActive ? (
           <div className="space-y-2">
-            <Section label="QRIS otomatis" sub="Direkomendasikan · lunas otomatis tanpa cek bukti" />
+            <Section label="QRIS otomatis" sub="Lunas otomatis tanpa cek bukti" />
             <Link
               href="/admin/settings/bookinaja-pay"
               className={cn(
@@ -327,6 +329,7 @@ export default function PaymentMethodsSettingsPage() {
               <ChevronRight className="h-5 w-5 text-slate-400" />
             </Link>
           </div>
+          ) : null}
 
           <div className="space-y-2">
             <Section label="Bayar di tempat" sub="Diterima langsung di kasir" />

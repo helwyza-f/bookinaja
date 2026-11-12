@@ -911,11 +911,11 @@ func (r *Repository) CreateOnboardingFirstBooking(ctx context.Context, workspace
 	var customerID uuid.UUID
 	if err := tx.GetContext(ctx, &customerID, `
 		INSERT INTO customers (
-			id, name, phone, total_visits, total_spent, tier, loyalty_points,
+			id, name, phone, total_visits, total_spent,
 			account_status, account_stage, registration_source, silent_registered_at,
 			phone_verified_at, country_code, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, 0, 0, 'NEW', 0,
+			$1, $2, $3, 0, 0,
 			'verified', 'provisioned', 'onboarding', NOW(),
 			NOW(), 'ID', NOW(), NOW()
 		)

@@ -247,6 +247,11 @@ class BookingDetail {
   final int rescheduleCount;
   final bool needsRefund; // kalah balapan slot → perlu refund manual
   final String needsRefundReason;
+  // Aksi sah dari server (allowed_actions) — sumber tunggal gating web+mobile.
+  // Null = server lama → fallback ke aturan lokal di bawah.
+  final Map<String, bool>? allowed;
+  // Link login-otomatis ke detail booking (sama dgn link WA konfirmasi).
+  final String customerLink;
   final DateTime? holdUntil; // batas waktu hold slot (pending belum bayar)
   // Add-on/layanan resource yang bisa ditambahkan saat sesi (id, nama, harga).
   final List<ResourceAddonSimple> resourceAddons;
@@ -304,6 +309,8 @@ class BookingDetail {
     this.rescheduleCount = 0,
     this.needsRefund = false,
     this.needsRefundReason = '',
+    this.allowed,
+    this.customerLink = '',
     this.holdUntil,
     this.resourceAddons = const [],
     this.canCustomerCancel = false,
@@ -341,31 +348,33 @@ class BookingDetail {
     return list;
   }
 
-  // --- gating aksi (persis web admin) ---
-  bool get canConfirm => statusRaw == 'pending' && paymentStatus != 'awaiting_verification';
-  bool get canStart => (statusRaw == 'pending' || statusRaw == 'confirmed') && (hasPaidDp || depositOverrideActive);
-  bool get canComplete => isActive;
-  // A1: boleh lunasi saat sesi masih AKTIF juga (mis. no-DP / walk-in yang mau
-  // bayar di tengah/awal), tak harus menunggu sesi diakhiri.
-  bool get canSettle =>
-      (statusRaw == 'completed' || statusRaw == 'active') && !isPaymentSettled && !hasPendingVerification && paymentStatus != 'awaiting_verification' && balanceDue > 0;
-  bool get canCancel => statusRaw == 'pending' || statusRaw == 'confirmed';
-  bool get canRecordDeposit =>
-      (statusRaw == 'pending' || statusRaw == 'confirmed') && depositAmount > 0 && !hasPaidDp && !hasPendingVerification && !depositOverrideActive;
-  bool get canOverrideDeposit => canRecordDeposit;
-  bool get canExtend => isActive;
-  bool get canSendReceipt => isPaymentSettled;
-  // Reschedule hanya untuk booking yang belum berjalan — sesi aktif/selesai/batal
-  // harus lewat cancel/complete biasa, bukan pindah jadwal diam-diam.
-  bool get canReschedule => statusRaw == 'pending' || statusRaw == 'confirmed';
-  // No-show: hanya booking yang sudah confirmed/aktif dan jadwal mulainya
-  // sudah lewat (mencerminkan aturan backend).
+  // --- gating aksi: dari server (allowed_actions); fallback aturan lokal yang
+  // selaras backend bila server belum mengirimnya. ---
+  bool _a(String k, bool fallback) => allowed?[k] ?? fallback;
+  bool get _notStarted => statusRaw == 'pending' || statusRaw == 'confirmed';
+  bool get _hasBalanceDue => balanceDue > 0 && !isPaymentSettled && !hasPendingVerification && paymentStatus != 'awaiting_verification';
+  bool get _needDeposit => _notStarted && depositAmount > 0 && !hasPaidDp && !hasPendingVerification && !depositOverrideActive;
+  bool get canConfirm => _a('confirm', statusRaw == 'pending' && paymentStatus != 'awaiting_verification');
+  bool get canStart => _a('start', _notStarted && (hasPaidDp || depositOverrideActive));
+  bool get canComplete => _a('complete', isActive);
+  // Pelunasan hanya setelah sesi selesai (aturan backend). Saat sesi aktif dan
+  // masih ada sisa → "Akhiri & Lunasi" (canCompleteAndSettle).
+  bool get canSettle => _a('settle', statusRaw == 'completed' && _hasBalanceDue);
+  bool get canCompleteAndSettle => _a('complete_and_settle', isActive && _hasBalanceDue);
+  bool get canCancel => _a('cancel', _notStarted);
+  bool get canRecordDeposit => _a('record_deposit', _needDeposit);
+  bool get canOverrideDeposit => _a('override_deposit', _needDeposit);
+  bool get canExtend => _a('extend', isActive);
+  bool get canSendReceipt => _a('send_receipt', isPaymentSettled);
+  // Kirim nota lewat server (WABA tenant / nomor Bookinaja). False bila tenant
+  // mematikan WA otomatis & belum punya WABA → kirim dari WA sendiri.
+  bool get canSendReceiptServer => _a('send_receipt_server', isPaymentSettled);
+  // Reschedule hanya untuk booking yang belum berjalan.
+  bool get canReschedule => _a('reschedule', _notStarted);
+  // No-show: hanya CONFIRMED yang jam mulainya sudah lewat & belum dimulai.
   bool get canMarkNoShow {
-    // Hanya booking CONFIRMED yang sudah lewat waktu mulai tapi belum dimulai.
-    // Sesi 'active' berarti customer sudah datang/mulai → no-show tak berlaku.
-    if (statusRaw != 'confirmed') return false;
     final start = startLocal;
-    return start != null && start.isBefore(DateTime.now());
+    return _a('no_show', statusRaw == 'confirmed' && start != null && start.isBefore(DateTime.now()));
   }
 
   // Metode manual (transfer/e-wallet dgn verifikasi manual) yang tersedia utk
@@ -405,11 +414,13 @@ class BookingDetail {
     }
     if (paymentStatus == 'awaiting_verification') return 'Menunggu verifikasi';
     if (paymentStatus == 'expired') return 'Kadaluarsa';
+    if (paymentStatus == 'refunded') return 'Dana dikembalikan';
     if (paymentStatus == 'failed' || paymentStatus == 'denied') return 'Gagal';
     // A2: mode none = kebijakan tanpa DP, tapi tagihan penuh masih terutang →
     // "Bayar di tempat" lebih jelas dari "Tanpa DP" (yang terkesan tak ada tagihan).
     if (isNoneMode) return 'Bayar di tempat';
-    if (depositOverrideActive) return 'Tanpa DP (override)';
+    // Override admin: DP dilewati, tagihan dibayar di lokasi (paritas web).
+    if (depositOverrideActive) return 'Bayar di tempat';
     return 'Menunggu pembayaran';
   }
 
@@ -469,6 +480,10 @@ class BookingDetail {
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,
       needsRefundReason: '${j['needs_refund_reason'] ?? ''}',
+      customerLink: '${j['customer_link'] ?? ''}',
+      allowed: j['allowed_actions'] is Map
+          ? (j['allowed_actions'] as Map).map((k, v) => MapEntry('$k', v == true))
+          : null,
       holdUntil: j['hold_until'] != null ? DateTime.tryParse('${j['hold_until']}')?.toLocal() : null,
       resourceAddons: asList(j['resource_addons'])
           .whereType<Map>()

@@ -186,7 +186,8 @@ class _Home extends StatelessWidget {
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
       ReportKind.promo,
-      if (auth.hasPosActivity || cash.anyFeatureOn) ReportKind.kas,
+      // Hanya bila laci/sesi kas diaktifkan (opt-in) — tanpa itu selalu kosong.
+      if (cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
       ReportKind.biaya,
@@ -650,6 +651,7 @@ class _DetailState extends State<_Detail> {
                 if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
                 if (b.ruleAdjust != 0)
                   [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
+                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir) — sisa tak ditagih', -b.noshowForfeit],
                 ['Omzet bersih', b.omzet],
               ],
             ),
@@ -1148,7 +1150,7 @@ class _PeriodHeader extends StatelessWidget implements PreferredSizeWidget {
     final picked = await showRangeCalendarSheet(
       context,
       firstDate: DateTime(now.year - 3),
-      lastDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day), // boleh lihat omzet event mendatang
       initial: DateTimeRange(start: controller.range.from, end: controller.range.to),
     );
     if (picked != null) controller.setCustom(picked.start, picked.end);
@@ -1756,7 +1758,7 @@ class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
       BKCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _row('Penjualan kotor', b.grossTotal, hint: 'Qty × harga item, sebelum diskon'),
-          if (b.discountTotal > 0 || b.ruleAdjust != 0) const Divider(height: 14, color: BK.line),
+          if (b.discountTotal > 0 || b.ruleAdjust != 0 || b.noshowForfeit > 0) const Divider(height: 14, color: BK.line),
           if (b.promoDiscount > 0) _promoLine(b, r),
           if (b.rewardDiscount > 0) _row('Diskon reward membership', b.rewardDiscount, minus: true, color: BK.live),
           if (b.pointsDiscount > 0) _row('Tukar poin loyalti', b.pointsDiscount, minus: true, color: BK.live),
@@ -1764,6 +1766,9 @@ class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
           if (b.ruleAdjust != 0)
             _row(b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust,
                 color: b.ruleAdjust < 0 ? BK.live : BK.ink),
+          if (b.noshowForfeit > 0)
+            _row('Hangus (batal / tidak hadir)', b.noshowForfeit,
+                minus: true, hint: '${b.noshowOrders} booking · hanya uang yang dibayar diakui'),
           // Omzet bersih = angka hero di atas. Ditampilkan sebagai baris total
           // biasa (bukan bilah tersorot) agar tak menduakan hero.
           const Divider(height: 16, color: BK.line),

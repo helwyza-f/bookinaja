@@ -112,6 +112,8 @@ type BookingPaymentManualSubmitReq struct {
 	Method    string `json:"method" binding:"required"`
 	Note      string `json:"note"`
 	ProofURL  string `json:"proof_url"`
+	// Amount: override nominal DP (khusus admin, scope deposit). 0 = DP booking.
+	Amount float64 `json:"amount"`
 }
 
 type BookingPaymentVerificationReq struct {

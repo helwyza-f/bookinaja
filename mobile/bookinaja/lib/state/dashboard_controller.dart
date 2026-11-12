@@ -207,7 +207,9 @@ class DashboardController extends ChangeNotifier {
       needsAction = bookings.where((b) =>
           b.status == BookingStatus.pending ||
           b.status == BookingStatus.review ||
-          b.status == BookingStatus.dp).length;
+          b.status == BookingStatus.dp ||
+          // Sudah bayar tapi booking gugur → admin wajib refund manual.
+          b.needsRefund).length;
       // "Akan datang": belum mulai (start > now), bukan sesi live / batal.
       // Ambil beberapa yang paling dekat saja — home cuma glance.
       // Kecualikan id yang sudah ada di SESI AKTIF (sesi dimulai lebih awal dari

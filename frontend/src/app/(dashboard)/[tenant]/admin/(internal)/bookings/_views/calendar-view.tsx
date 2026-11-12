@@ -104,16 +104,23 @@ export function BookingsCalendarView({
   loadError,
   refetch,
   canCreateBookings,
+  initialDate,
 }: {
   bookings: BookingRow[];
   loading: boolean;
   loadError: boolean;
   refetch: () => void;
   canCreateBookings: boolean;
+  // ?date=YYYY-MM-DD → buka kalender di tanggal itu (mis. setelah buat booking).
+  initialDate?: string;
 }) {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-  const [anchor, setAnchor] = useState<Date>(() => new Date());
+  const startDate = () => {
+    const d = initialDate ? new Date(`${initialDate}T00:00:00`) : new Date();
+    return Number.isNaN(d.getTime()) ? new Date() : d;
+  };
+  const [selectedDate, setSelectedDate] = useState<Date>(startDate);
+  const [anchor, setAnchor] = useState<Date>(startDate);
   const [calFormat, setCalFormat] = useState<CalFormat>("week");
 
   const countsByDay = useMemo(() => {
