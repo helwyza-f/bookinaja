@@ -2,6 +2,7 @@
 
 import { Lock, AlertTriangle, ShieldAlert } from "lucide-react";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { graceCopy } from "@/lib/grace-copy";
 
 /**
  * Banner peringatan bertingkat saat langganan tenant non-aktif. Eskalasi
@@ -16,13 +17,19 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
  *     kritis (merah) — "upgrade untuk lanjut operasi".
  */
 export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
-  const { trialInfo } = useAdminSession();
+  const { trialInfo, appMode } = useAdminSession();
   if (!trialInfo?.graceActive) return null;
 
   const phase = trialInfo.gracePhase ?? 1;
   const lockDay = trialInfo.lockDay ?? 15;
   const days = trialInfo.graceDays ?? 0;
   const daysToLock = Math.max(0, lockDay - days);
+  const copy = graceCopy({
+    phase,
+    appMode,
+    wasTrial: String(trialInfo.status || "").toLowerCase() === "trial",
+    daysToLock,
+  });
 
   const variant =
     phase >= 3
@@ -32,10 +39,9 @@ export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
           title: "text-red-900 dark:text-red-200",
           body: "text-red-800/90 dark:text-red-100/80",
           btn: "bg-red-600 hover:bg-red-700",
-          heading: "Operasi dikunci",
-          message:
-            "Transaksi, booking, dan order baru dikunci karena langganan lama tidak aktif. Upgrade untuk melanjutkan operasi.",
-          cta: "Upgrade sekarang",
+          heading: copy.title,
+          message: copy.body,
+          cta: copy.cta,
         }
       : phase >= 2
         ? {
@@ -44,12 +50,9 @@ export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
             title: "text-orange-900 dark:text-orange-200",
             body: "text-orange-800/90 dark:text-orange-100/80",
             btn: "bg-orange-600 hover:bg-orange-700",
-            heading: "Fitur mulai dibatasi",
-            message:
-              daysToLock > 0
-                ? `Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
-                : "Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi akan segera dikunci — upgrade untuk memulihkan semuanya.",
-            cta: "Upgrade",
+            heading: copy.title,
+            message: copy.body,
+            cta: copy.cta,
           }
         : {
             box: "border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10",
@@ -57,10 +60,9 @@ export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
             title: "text-amber-900 dark:text-amber-200",
             body: "text-amber-800/90 dark:text-amber-100/80",
             btn: "bg-amber-600 hover:bg-amber-700",
-            heading: "Langganan berakhir",
-            message:
-              "Transaksi & booking tetap jalan, tapi menambah unit, promo, atau item baru dikunci sampai upgrade.",
-            cta: "Upgrade",
+            heading: copy.title,
+            message: copy.body,
+            cta: copy.cta,
           };
 
   return (

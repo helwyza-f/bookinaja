@@ -699,7 +699,9 @@ export default function DashboardPage() {
   const trialChip = useMemo<{ label: string; tone: "grace" | "trial" } | null>(() => {
     if (!ownerOnly || !trialInfo) return null;
     if (trialInfo.graceActive) {
-      return { label: "Langganan berakhir", tone: "grace" };
+      // Pill fase (paritas chip mobile): Berakhir · Dibatasi · Terkunci.
+      const ph = trialInfo.gracePhase ?? 1;
+      return { label: ph >= 3 ? "Terkunci" : ph >= 2 ? "Dibatasi" : "Berakhir", tone: "grace" };
     }
     const days = trialInfo.daysLeft;
     if (typeof days === "number" && days <= 7) {
