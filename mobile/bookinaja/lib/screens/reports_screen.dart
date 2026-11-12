@@ -186,7 +186,8 @@ class _Home extends StatelessWidget {
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
       ReportKind.promo,
-      if (auth.hasPosActivity || cash.anyFeatureOn) ReportKind.kas,
+      // Hanya bila laci/sesi kas diaktifkan (opt-in) — tanpa itu selalu kosong.
+      if (cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
       ReportKind.biaya,
