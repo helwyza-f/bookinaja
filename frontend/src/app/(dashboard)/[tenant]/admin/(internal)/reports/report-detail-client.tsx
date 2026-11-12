@@ -1046,6 +1046,11 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
       value: `− ${formatIDR(discountTotal)}${parts.length ? ` (${parts.join(", ")})` : ""}`,
     });
   }
+  // No-show: sisa tak ditagih (hanya DP terbayar yg diakui sebagai omzet).
+  const noshowForfeit = Number(summary.noshow_forfeit || 0);
+  if ((kind === "revenue" || kind === "transactions") && noshowForfeit > 0) {
+    metrics.push({ label: "Tidak hadir (no-show)", value: `− ${formatIDR(noshowForfeit)}` });
+  }
   // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
   const loyaltyDiscount = Number(summary.loyalty_discount || 0);
   const loyaltyPoints = Number(summary.loyalty_points_redeemed || 0);

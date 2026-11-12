@@ -850,8 +850,8 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(c.phone, '') AS customer_phone,
 				1 AS item_count,
 				-- No-show: pelanggan tak datang → yg diakui hanya DP yg sudah dibayar
-				-- (hangus, jadi pendapatan); sisa tak ditagih → bukan piutang. Komponen
-				-- rincian ikut diskalakan ke nilai itu agar kotor - diskon = total.
+				-- (hangus, jadi pendapatan); sisa tak ditagih → bukan piutang. Selisihnya
+				-- jadi baris rincian noshow_forfeit (kotor - diskon - no-show = total).
 				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
@@ -860,14 +860,15 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(NULLIF(b.base_subtotal, 0),
-					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0)) END)::numeric AS gross,
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 ELSE COALESCE(b.pricing_rule_discount, 0) END)::numeric AS rule_adjust,
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
+				COALESCE(NULLIF(b.base_subtotal, 0),
+					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0))::numeric AS gross,
+				COALESCE(b.pricing_rule_discount, 0)::numeric AS rule_adjust,
+				(CASE WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
 				-- Promo / poin / hadiah stempel saling XOR di booking (lihat reservation.service).
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
+				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
+				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) ELSE 0 END)::numeric AS noshow_forfeit,
 				b.promo_id::text AS promo_id,
 				COALESCE(b.promo_code, '') AS promo_code,
 				COALESCE(pcb.name, '') AS promo_name
@@ -908,6 +909,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) > 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) = 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				0::numeric AS noshow_forfeit,
 				so.promo_id::text AS promo_id,
 				COALESCE(so.promo_code, '') AS promo_code,
 				COALESCE(pcs.name, '') AS promo_name
@@ -1046,6 +1048,8 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 			COALESCE(SUM(other_discount), 0) AS other_discount,
 			COALESCE(SUM(promo_discount + reward_discount + points_discount + other_discount), 0) AS discount_total,
 			COALESCE(SUM(rule_adjust), 0) AS rule_adjust,
+			COALESCE(SUM(noshow_forfeit), 0) AS noshow_forfeit,
+			COUNT(*) FILTER (WHERE noshow_forfeit > 0) AS noshow_orders,
 			COUNT(*) FILTER (WHERE promo_discount > 0) AS promo_orders,
 			COUNT(*) FILTER (WHERE promo_discount + reward_discount + points_discount + other_discount > 0) AS discounted_orders,
 			COALESCE(SUM(loyalty_points), 0) AS loyalty_points_redeemed,

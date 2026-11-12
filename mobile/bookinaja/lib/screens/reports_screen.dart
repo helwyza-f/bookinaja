@@ -650,6 +650,7 @@ class _DetailState extends State<_Detail> {
                 if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
                 if (b.ruleAdjust != 0)
                   [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
+                if (b.noshowForfeit > 0) ['Tidak hadir (no-show) — sisa tak ditagih', -b.noshowForfeit],
                 ['Omzet bersih', b.omzet],
               ],
             ),
@@ -1756,7 +1757,7 @@ class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
       BKCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _row('Penjualan kotor', b.grossTotal, hint: 'Qty × harga item, sebelum diskon'),
-          if (b.discountTotal > 0 || b.ruleAdjust != 0) const Divider(height: 14, color: BK.line),
+          if (b.discountTotal > 0 || b.ruleAdjust != 0 || b.noshowForfeit > 0) const Divider(height: 14, color: BK.line),
           if (b.promoDiscount > 0) _promoLine(b, r),
           if (b.rewardDiscount > 0) _row('Diskon reward membership', b.rewardDiscount, minus: true, color: BK.live),
           if (b.pointsDiscount > 0) _row('Tukar poin loyalti', b.pointsDiscount, minus: true, color: BK.live),
@@ -1764,6 +1765,9 @@ class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
           if (b.ruleAdjust != 0)
             _row(b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust,
                 color: b.ruleAdjust < 0 ? BK.live : BK.ink),
+          if (b.noshowForfeit > 0)
+            _row('Tidak hadir (no-show)', b.noshowForfeit,
+                minus: true, hint: '${b.noshowOrders} booking · hanya DP yang dibayar diakui (hangus)'),
           // Omzet bersih = angka hero di atas. Ditampilkan sebagai baris total
           // biasa (bukan bilah tersorot) agar tak menduakan hero.
           const Divider(height: 16, color: BK.line),

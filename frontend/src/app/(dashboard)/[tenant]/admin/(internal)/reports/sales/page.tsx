@@ -86,6 +86,8 @@ type Summary = {
   pointsDiscount: number;
   otherDiscount: number;
   ruleAdjust: number;
+  noshowForfeit: number;
+  noshowOrders: number;
   promoOrders: number;
 };
 type PromoUsage = { id: string; code: string; name: string; orders: number; discountTotal: number };
@@ -107,6 +109,8 @@ const EMPTY_SUMMARY: Summary = {
   pointsDiscount: 0,
   otherDiscount: 0,
   ruleAdjust: 0,
+  noshowForfeit: 0,
+  noshowOrders: 0,
   promoOrders: 0,
 };
 
@@ -174,6 +178,8 @@ export default function SalesInsightPage() {
         pointsDiscount: num(rs.points_discount),
         otherDiscount: num(rs.other_discount),
         ruleAdjust: num(rs.rule_adjust),
+        noshowForfeit: num(rs.noshow_forfeit),
+        noshowOrders: num(rs.noshow_orders),
         promoOrders: num(rs.promo_orders),
       });
       const ps = rs.prev_summary;
@@ -192,6 +198,8 @@ export default function SalesInsightPage() {
               pointsDiscount: num(ps.points_discount),
               otherDiscount: num(ps.other_discount),
               ruleAdjust: num(ps.rule_adjust),
+              noshowForfeit: num(ps.noshow_forfeit),
+              noshowOrders: num(ps.noshow_orders),
               promoOrders: num(ps.promo_orders),
             }
           : null,
@@ -284,7 +292,7 @@ export default function SalesInsightPage() {
   const buildDoc = (): ReportDoc => {
     const avg = summary.entries > 0 ? Math.round(summary.total / summary.entries) : 0;
     const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
-    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0);
+    const hasRecon = summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0 || summary.noshowForfeit > 0);
     const tables: ReportDoc["tables"] = [
       {
         title: "Ringkasan",
@@ -311,6 +319,7 @@ export default function SalesInsightPage() {
       if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
       if (summary.ruleAdjust !== 0)
         r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
+      if (summary.noshowForfeit > 0) r.push(["Tidak hadir (no-show) — sisa tak ditagih", -summary.noshowForfeit]);
       r.push(["Omzet bersih", summary.total]);
       tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
     }
@@ -546,6 +555,8 @@ function RincianSection({
     pointsDiscount: number;
     otherDiscount: number;
     ruleAdjust: number;
+    noshowForfeit: number;
+    noshowOrders: number;
     total: number;
   };
   promoUsage: PromoUsage[];
@@ -553,7 +564,7 @@ function RincianSection({
 }) {
   const [open, setOpen] = useState(false);
   const discounts = summary.promoDiscount + summary.rewardDiscount + summary.pointsDiscount + summary.otherDiscount;
-  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0))) return null;
+  if (!(summary.grossTotal > 0 && (discounts > 0 || summary.ruleAdjust !== 0 || summary.noshowForfeit > 0))) return null;
   const shown = promoUsage.slice(0, 5);
   const rest = promoUsage.length - shown.length;
   return (
@@ -601,6 +612,14 @@ function RincianSection({
           <ReconRow
             label={summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)"}
             value={summary.ruleAdjust}
+          />
+        )}
+        {summary.noshowForfeit > 0 && (
+          <ReconRow
+            label="Tidak hadir (no-show)"
+            hint={`${summary.noshowOrders} booking · hanya DP yang dibayar diakui (hangus)`}
+            value={summary.noshowForfeit}
+            minus
           />
         )}
         <div className="my-1 border-t border-slate-100 dark:border-white/10" />
