@@ -851,7 +851,9 @@ func (r *Repository) revenueReportBaseSQL() string {
 				1 AS item_count,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
-				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
+				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
+				GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0)::numeric AS sisa,
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
@@ -1271,7 +1273,9 @@ func (r *Repository) deletedBaseSQL() string {
 				'—'::text AS kasir,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
-				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
+				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
+				GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0)::numeric AS sisa,
 				COALESCE(NULLIF(b.deleted_by, ''), '-') AS deleted_by,
 				COALESCE(NULLIF(b.deleted_reason, ''), '') AS deleted_reason,
 				b.deleted_at AS tanggal
