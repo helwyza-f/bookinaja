@@ -2471,9 +2471,8 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		if currentStatus != "pending" {
 			return errors.New("HANYA BOOKING PENDING YANG BISA DIKONFIRMASI")
 		}
-		if depositAmount > 0 && !depositOverrideActive && paymentStatus != "partial_paid" && paymentStatus != "paid" && paymentStatus != "settled" {
-			return errors.New("DP BELUM MASUK — CATAT DP ATAU JALANKAN TANPA DP")
-		}
+		// Boleh walau DP belum masuk: "Kunci slot (DP menyusul)" — slot aman dari
+		// auto-batal, tapi sesi tetap tak bisa dimulai sebelum DP / override.
 		return nil
 	}
 	if nextStatus == "active" {

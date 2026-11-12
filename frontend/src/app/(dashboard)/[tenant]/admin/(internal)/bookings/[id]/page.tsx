@@ -985,12 +985,15 @@ export default function BookingDetailPage() {
   if (canConfirm) {
     adminActions.push({
       key: "confirm",
-      title: "Konfirmasi booking",
-      description: "Masukkan ke operasional.",
+      // DP masih ditunggu → kunci slot dari auto-batal, DP tetap ditagih.
+      title: needDeposit ? "Kunci slot (DP menyusul)" : "Konfirmasi booking",
+      description: needDeposit
+        ? "Slot aman dari auto-batal; DP tetap ditagih sebelum sesi dimulai."
+        : "Masukkan ke operasional.",
       icon: ShieldCheck,
       onClick: () => handleUpdateStatus("confirmed"),
       disabled: updating || !canConfirmBooking,
-      tone: "primary",
+      tone: needDeposit ? "neutral" : "primary",
     });
   }
   if (canRecordDeposit) {

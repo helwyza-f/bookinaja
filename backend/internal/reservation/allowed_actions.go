@@ -28,9 +28,10 @@ func computeAllowedActions(d *BookingDetail, now time.Time, serverReceipt bool) 
 	hasBalance := d.BalanceDue > 0 && !settled && !pendingVerify
 
 	return &BookingAllowedActions{
-		// Konfirmasi manual hanya bila tak ada DP terutang — DP yg masih ditunggu
-		// dikonfirmasi lewat Catat DP (otomatis confirm) atau Jalankan tanpa DP.
-		Confirm:           status == "pending" && !pendingVerify && !needDeposit,
+		// Konfirmasi manual. Bila DP masih terutang, klien menamainya "Kunci slot
+		// (DP menyusul)": slot terkunci dari auto-batal, DP tetap ditagih
+		// (Start tetap butuh DP / override).
+		Confirm:           status == "pending" && !pendingVerify,
 		Start:             notStarted && (hasPaidDp || d.DepositOverrideActive),
 		Complete:          status == "active",
 		CompleteAndSettle: status == "active" && hasBalance,
