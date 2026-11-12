@@ -27,6 +27,14 @@ func TestAllowedActionsLifecycle(t *testing.T) {
 	if a.Start || !a.RecordDeposit || !a.OverrideDeposit || !a.NoShow {
 		t.Fatalf("confirmed no dp: %+v", a)
 	}
+	// Pending + DP terutang: tak boleh konfirmasi manual (lewat Catat DP/override).
+	if a := computeAllowedActions(mk("pending", "pending", 50, 150), now, true); a.Confirm || !a.RecordDeposit {
+		t.Fatalf("pending dp owed: %+v", a)
+	}
+	// Pending tanpa DP: boleh konfirmasi.
+	if a := computeAllowedActions(mk("pending", "unpaid", 0, 150), now, true); !a.Confirm {
+		t.Fatalf("pending no dp: %+v", a)
+	}
 	// Lunas: nota boleh; server hanya bila diizinkan.
 	a = computeAllowedActions(mk("completed", "settled", 0, 0), now, false)
 	if !a.SendReceipt || a.SendReceiptServer || a.Settle {

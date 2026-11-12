@@ -28,7 +28,9 @@ func computeAllowedActions(d *BookingDetail, now time.Time, serverReceipt bool) 
 	hasBalance := d.BalanceDue > 0 && !settled && !pendingVerify
 
 	return &BookingAllowedActions{
-		Confirm:           status == "pending" && !pendingVerify,
+		// Konfirmasi manual hanya bila tak ada DP terutang — DP yg masih ditunggu
+		// dikonfirmasi lewat Catat DP (otomatis confirm) atau Jalankan tanpa DP.
+		Confirm:           status == "pending" && !pendingVerify && !needDeposit,
 		Start:             notStarted && (hasPaidDp || d.DepositOverrideActive),
 		Complete:          status == "active",
 		CompleteAndSettle: status == "active" && hasBalance,

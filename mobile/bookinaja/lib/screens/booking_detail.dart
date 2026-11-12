@@ -449,6 +449,10 @@ class _DetailView extends StatelessWidget {
               _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
             if (!d.isFinal && d.isActive && (auth.sessionFnbEnabled || auth.sessionAddonEnabled) && auth.can(Perm.posOrderAdd))
               _catalogButtons(context, d, disabled),
+            // Konfirmasi manual (hanya bila tak ada DP terutang — server allowed_actions).
+            if (!d.isFinal && d.canConfirm && auth.can(Perm.bookingsConfirm))
+              _primary('Konfirmasi booking', BK.accent,
+                  disabled ? null : () => _run(context, context.read<BookingDetailController>().confirm, 'Booking dikonfirmasi'), outline: true),
             // Link login-otomatis ke detail booking → kirim manual ke pelanggan.
             if (!d.isFinal && d.customerLink.isNotEmpty)
               _primary('Salin link untuk pelanggan', BK.accent, () async {
