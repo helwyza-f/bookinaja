@@ -68,7 +68,7 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/nota", permissions: ["settings.receipts"] },
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
-  { prefix: "/admin/analytics", permissions: ["analytics.read"] },
+  { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
   { prefix: "/admin/reports", permissions: ["reports.read"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },

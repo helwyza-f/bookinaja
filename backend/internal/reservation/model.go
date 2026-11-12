@@ -452,6 +452,12 @@ type BookingAnalyticsAdvanced struct {
 	PeakHours []BookingAnalyticsBucket  `json:"peak_hours"`
 	PeakDays  []BookingAnalyticsBucket  `json:"peak_days"`
 	Retention BookingAnalyticsRetention `json:"retention"`
+	// Fase 1 analitik lanjutan (booking + kasir). Lihat analytics_insights.go.
+	Heatmap     []AnalyticsHeatCell       `json:"heatmap"`
+	Utilization []AnalyticsUtilization    `json:"utilization"`
+	MenuMix     []AnalyticsMenuItem       `json:"menu_mix"`
+	AtRisk      []AnalyticsAtRiskCustomer `json:"at_risk"`
+	Insights    []string                  `json:"insights"`
 }
 
 type BookingAnalyticsBucket struct {

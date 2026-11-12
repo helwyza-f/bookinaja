@@ -2416,19 +2416,15 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 
 	var ret BookingAnalyticsRetention
 	if err := r.db.GetContext(ctx, &ret, `
-		WITH win AS (
-			SELECT DISTINCT customer_id FROM bookings
-			WHERE tenant_id = $1 AND deleted_at IS NULL AND customer_id IS NOT NULL
-				AND COALESCE(start_time, created_at) >= $2
-				AND COALESCE(start_time, created_at) < $3
+		WITH `+analyticsTxCTE+`,
+		win AS (
+			SELECT DISTINCT customer_id FROM tx
+			WHERE customer_id IS NOT NULL AND at >= $2 AND at < $3
 		)
 		SELECT
 			(SELECT COUNT(*) FROM win) AS total_customers,
 			(SELECT COUNT(*) FROM win w WHERE EXISTS (
-				SELECT 1 FROM bookings p
-				WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
-					AND p.customer_id = w.customer_id
-					AND COALESCE(p.start_time, p.created_at) < $2
+				SELECT 1 FROM tx p WHERE p.customer_id = w.customer_id AND p.at < $2
 			)) AS returning_customers
 	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
@@ -2438,11 +2434,15 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		ret.RepeatRate = float64(ret.ReturningCustomers) / float64(ret.TotalCustomers)
 	}
 
-	return &BookingAnalyticsAdvanced{
+	res := &BookingAnalyticsAdvanced{
 		PeakHours: hours,
 		PeakDays:  days7,
 		Retention: ret,
-	}, nil
+	}
+	if err := r.loadAnalyticsInsights(ctx, tenantID, days, startAt, endAt, res); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID uuid.UUID) (*ReceiptContext, error) {

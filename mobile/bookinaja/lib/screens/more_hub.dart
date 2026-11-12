@@ -199,7 +199,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.insights_outlined,
           'Analitik lanjutan',
-          'Jam & hari sibuk, retensi pelanggan',
+          'Jam ramai, unit & menu laku, pelanggan yang hilang',
           () => go(const AdvancedAnalyticsScreen()),
           proFeatures: const ['advanced_analytics'],
         ),

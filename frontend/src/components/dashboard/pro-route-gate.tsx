@@ -11,6 +11,7 @@ const COPY: { prefix: string; title: string; description: string }[] = [
   { prefix: "/admin/settings/loyalty", title: "Program loyalti pelanggan", description: "Kartu stempel, member & reward agar pelanggan balik lagi." },
   { prefix: "/admin/loyalty", title: "Program loyalti pelanggan", description: "Kartu stempel, member & reward agar pelanggan balik lagi." },
   { prefix: "/admin/settings/pricing-rules", title: "Aturan harga fleksibel", description: "Atur harga happy hour / jam sibuk otomatis berdasarkan hari & jam." },
+  { prefix: "/admin/analytics", title: "Analitik lanjutan", description: "Kapan paling ramai, unit & menu yang laku, dan pelanggan rutin yang mulai hilang — lengkap dengan saran." },
   { prefix: "/admin/settings/bogo-promos", title: "Promo BOGO", description: "Beli 1 gratis 1 otomatis di jam yang sama." },
 ];
 
