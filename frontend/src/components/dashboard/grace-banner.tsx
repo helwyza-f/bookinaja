@@ -9,8 +9,9 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
  *
  *   Fase 1 (soft, hari 0..friction-1): katalog beku. Transaksi & fitur penuh
  *     tetap jalan; hanya "＋ Buat" dikunci. Nada informatif (amber).
- *   Fase 2 (friksi, hari friction..lock-1): kenyamanan (export, nota WA,
- *     analitik) dicabut + hitung mundur menuju lock. Nada mendesak (orange).
+ *   Fase 2 (friksi, hari friction..lock-1): fitur Pro (stok, akun staf,
+ *     loyalti, analitik lanjutan) dicabut + hitung mundur menuju lock. Export
+ *     & nota WA tetap jalan (data milik tenant). Nada mendesak (orange).
  *   Fase 3 (lock, hari lock+): transaksi/booking/order baru dikunci. Nada
  *     kritis (merah) — "upgrade untuk lanjut operasi".
  */
@@ -46,8 +47,8 @@ export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
             heading: "Fitur mulai dibatasi",
             message:
               daysToLock > 0
-                ? `Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Transaksi masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
-                : "Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Operasi akan segera dikunci — upgrade untuk memulihkan semuanya.",
+                ? `Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi masih jalan ${daysToLock} hari lagi sebelum operasi dikunci — upgrade untuk memulihkan semuanya.`
+                : "Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi akan segera dikunci — upgrade untuk memulihkan semuanya.",
             cta: "Upgrade",
           }
         : {

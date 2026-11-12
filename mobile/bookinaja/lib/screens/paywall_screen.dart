@@ -87,8 +87,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
         ? 'Langganan sudah lama tidak aktif, jadi transaksi & booking baru dikunci. Upgrade untuk melanjutkan operasi.'
         : phase >= 2
             ? (daysToLock > 0
-                ? 'Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Transaksi masih jalan $daysToLock hari lagi sebelum operasi dikunci.'
-                : 'Export laporan, nota WhatsApp, dan analitik dinonaktifkan. Operasi akan segera dikunci.')
+                ? 'Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi masih jalan $daysToLock hari lagi sebelum operasi dikunci.'
+                : 'Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan. Kasir & transaksi akan segera dikunci.')
             : 'Langgananmu berakhir. Aktifkan lagi untuk menambah unit, promo, dan item baru — plus buka gateway pembayaran otomatis.';
 
     // Tinggi sheet DIKUNCI ke porsi layar tetap agar tidak "naik-turun" saat

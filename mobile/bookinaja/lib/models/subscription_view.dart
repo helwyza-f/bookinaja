@@ -68,7 +68,7 @@ class SubView {
           tone: SubTone.friction,
           pill: 'Dibatasi',
           headline: 'Fitur mulai dibatasi',
-          meaning: 'Export laporan, nota WhatsApp, & analitik dinonaktifkan.',
+          meaning: 'Stok, akun staf, loyalti, dan analitik lanjutan dinonaktifkan.',
           countdown: daysToLock > 0
               ? 'Operasi terkunci dalam $daysToLock hari'
               : 'Operasi akan segera dikunci',
