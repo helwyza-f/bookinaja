@@ -49,6 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type ResourceItem = {
@@ -147,6 +148,7 @@ export default function NewManualBookingPage() {
   const router = useRouter();
   const { profile } = useTenant();
   const { user } = useAdminSession();
+  const opsLocked = useOperationsLocked();
   const durationRef = useRef<HTMLDivElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const [resources, setResources] = useState<ResourceRow[]>([]);
@@ -832,6 +834,8 @@ export default function NewManualBookingPage() {
       </p>
     </div>
   );
+
+  if (opsLocked) return <OperationsLockedWall />;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-28 font-plus-jakarta dark:bg-[#050505]">

@@ -62,9 +62,8 @@ class SubView {
         pill: g.pill,
         headline: g.title,
         meaning: g.body,
-        countdown: gracePhase == 2
-            ? (daysToLock > 0 ? 'Terkunci dalam $daysToLock hari' : 'Segera dikunci')
-            : null,
+        // Hitung mundur sudah ada di teks (paritas web) — tanpa baris terpisah.
+        countdown: null,
         cta: g.cta,
       );
     }
