@@ -74,6 +74,10 @@ func (r *Repository) ListOwnerAccounts(ctx context.Context) ([]OwnerAccount, err
 		FROM accounts a
 		LEFT JOIN workspace_memberships wm ON wm.account_id = a.id AND wm.status = 'active'
 		GROUP BY a.id
+		-- Hanya akun bisnis: owner ≥1 workspace, atau belum punya workspace
+		-- sama sekali (daftar tapi belum buat bisnis). Akun staff murni tampil
+		-- di tab Staff detail tenant.
+		HAVING COUNT(wm.*) FILTER (WHERE wm.role = 'owner') > 0 OR COUNT(wm.*) = 0
 		ORDER BY a.created_at DESC`)
 	if err != nil {
 		return nil, err
@@ -263,7 +267,48 @@ func (r *Repository) DeleteOwnerAccount(ctx context.Context, accountID uuid.UUID
 	return deleted, nil
 }
 
+// TenantStaff = user per-tenant (users) + nama peran + akun login tertaut.
+type TenantStaff struct {
+	ID              string     `db:"id" json:"id"`
+	Name            string     `db:"name" json:"name"`
+	Email           string     `db:"email" json:"email"`
+	Role            string     `db:"role" json:"role"`
+	RoleName        string     `db:"role_name" json:"role_name"`
+	GoogleLinked    bool       `db:"google_linked" json:"google_linked"`
+	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at"`
+	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
+	AccountID       *string    `db:"account_id" json:"account_id"`
+}
+
+func (r *Repository) ListTenantStaff(ctx context.Context, tenantID uuid.UUID) ([]TenantStaff, error) {
+	rows := []TenantStaff{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT u.id::text, u.name, u.email, u.role, COALESCE(sr.name, '') AS role_name,
+			(u.google_subject IS NOT NULL AND u.google_subject <> '') AS google_linked,
+			u.email_verified_at, u.created_at,
+			(SELECT a.id::text FROM accounts a WHERE LOWER(a.email) = LOWER(u.email) LIMIT 1) AS account_id
+		FROM users u
+		LEFT JOIN staff_roles sr ON sr.id = u.role_id
+		WHERE u.tenant_id = $1 AND u.deleted_at IS NULL
+		ORDER BY (u.role = 'owner') DESC, u.created_at`, tenantID)
+	return rows, err
+}
+
 // --- handlers ---
+
+func (h *Handler) TenantStaff(c *gin.Context) {
+	id, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant id tidak valid"})
+		return
+	}
+	rows, err := h.repo.ListTenantStaff(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, rows)
+}
 
 func (h *Handler) OwnerAccounts(c *gin.Context) {
 	rows, err := h.repo.ListOwnerAccounts(c.Request.Context())

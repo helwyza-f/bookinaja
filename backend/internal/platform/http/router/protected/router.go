@@ -96,6 +96,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/tenants/:tenant_id/subscriptions", cfg.PlatformHandler.TenantSubscriptionHistory)
 			platformProtected.POST("/tenants/:tenant_id/unarchive", cfg.PlatformHandler.UnarchiveTenant)
 			platformProtected.DELETE("/tenants/:tenant_id", cfg.PlatformHandler.DeleteTenant)
+			platformProtected.GET("/tenants/:tenant_id/staff", cfg.PlatformHandler.TenantStaff)
 			platformProtected.GET("/owners", cfg.PlatformHandler.OwnerAccounts)
 			platformProtected.GET("/owners/:account_id", cfg.PlatformHandler.OwnerAccountDetail)
 			platformProtected.DELETE("/owners/:account_id", cfg.PlatformHandler.DeleteOwnerAccount)

@@ -99,9 +99,11 @@ export default function OwnersPage() {
                   rows.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell>
-                        <div className="font-medium">{a.name || "-"}</div>
+                        <Link href={`/owners/${a.id}`} className="font-medium hover:underline">
+                          {a.name || "-"}
+                        </Link>
                         <div className="text-xs text-muted-foreground">
-                          {a.owned_count > 0 ? `Owner ${a.owned_count}` : "Bukan owner"}
+                          {a.owned_count > 0 ? `Owner ${a.owned_count} workspace` : "Belum punya bisnis"}
                           {a.member_count > 0 ? ` · staff di ${a.member_count}` : ""}
                         </div>
                       </TableCell>

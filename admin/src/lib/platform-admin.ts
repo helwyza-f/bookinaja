@@ -1053,3 +1053,19 @@ export async function deletePlatformOwner(accountId: string, confirm: string) {
   const res = await api.delete(`/platform/owners/${accountId}`, { data: { confirm } });
   return (res.data?.deleted_tenants ?? []) as string[];
 }
+
+export type TenantStaff = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  role_name: string;
+  google_linked: boolean;
+  email_verified_at?: string | null;
+  created_at: string;
+  account_id?: string | null;
+};
+
+export function getPlatformTenantStaff(tenantId: string) {
+  return safeGet<TenantStaff[]>(`/platform/tenants/${tenantId}/staff`, []);
+}

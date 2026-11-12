@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { deletePlatformTenant } from "@/lib/platform-admin";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { TenantStaffTab } from "@/components/tenant-staff-tab";
 import useSWR from "swr";
 import Link from "next/link";
 import { Activity, ArrowLeft, Building2, CalendarDays, Receipt, UserRoundPlus, Users, Wallet } from "lucide-react";
@@ -183,6 +184,7 @@ export default function TenantDetailPage({
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Profil & Aktivitas</TabsTrigger>
+          <TabsTrigger value="staff">Staff</TabsTrigger>
           <TabsTrigger value="customers">Pelanggan</TabsTrigger>
           <TabsTrigger value="transactions">Transaksi</TabsTrigger>
           <TabsTrigger value="notifications">Notifikasi pembayaran</TabsTrigger>
@@ -270,6 +272,10 @@ export default function TenantDetailPage({
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="staff">
+          <TenantStaffTab tenantId={id} />
         </TabsContent>
 
         <TabsContent value="customers">
