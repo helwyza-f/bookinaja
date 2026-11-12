@@ -118,6 +118,10 @@ class PlanCards extends StatelessWidget {
                       children: [
                         Text(p.name,
                             style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                        if (p.tagline.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(p.tagline, style: BKText.hintN.copyWith(color: BK.ink2)),
+                        ],
                         if (interval.isAnnual) ...[
                           const SizedBox(height: 2),
                           Text('Ditagih Rp${rupiah(p.annual)}/tahun',
