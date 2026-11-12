@@ -262,7 +262,10 @@ class _OperationsScreenState extends State<OperationsScreen> {
       DetailScope.open(context, KasirOrderDetailScreen(orderId: item.id));
       return;
     }
-    final paid = (item.total - item.balanceDue);
+    final p1 = item.paymentStatus.toLowerCase();
+    final paid = (p1 == 'settled' || p1 == 'paid')
+        ? item.total
+        : (p1 == 'partial_paid' ? item.total - item.balanceDue : 0.0);
     final booking = Booking(
       id: item.id,
       code: item.id.length > 8 ? item.id.substring(0, 8).toUpperCase() : item.id,
@@ -306,7 +309,11 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
   }
 
   if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
-  if (it.needsBookingSettlement) return const _StatusMeta('Menunggu pelunasan', BK.pend);
+  if (it.needsBookingSettlement) {
+    // Belum bayar sama sekali ≠ menunggu pelunasan (yg berarti DP sudah masuk).
+    final p0 = it.paymentStatus.toLowerCase();
+    return _StatusMeta(p0 == 'partial_paid' ? 'Menunggu pelunasan' : 'Belum bayar', BK.pend);
+  }
 
   final s = it.status.toLowerCase();
   final p = it.paymentStatus.toLowerCase();
@@ -599,7 +606,9 @@ class _PosActionCard extends StatelessWidget {
     final pay = item.paymentStatus.toLowerCase();
     final settled = pay == 'settled' || pay == 'paid';
     final partial = pay == 'partial_paid';
-    final owed = item.balanceDue > 0 ? item.balanceDue : (settled ? 0.0 : item.total);
+    // balance_due backend = total - max(dibayar, DP) → saat DP belum dibayar ia
+    // kurang dari utang riil. Hanya pakai bila sudah bayar sebagian.
+    final owed = settled ? 0.0 : (partial && item.balanceDue > 0 ? item.balanceDue : item.total);
     final showOwed = !settled && owed > 0;
     final amount = showOwed ? owed : item.total;
     final amountLabel = showOwed ? (partial ? 'Sisa tagihan' : 'Belum dibayar') : 'Nilai transaksi';
