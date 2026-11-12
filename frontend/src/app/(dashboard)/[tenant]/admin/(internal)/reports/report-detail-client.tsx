@@ -1049,7 +1049,7 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
   // No-show: sisa tak ditagih (hanya DP terbayar yg diakui sebagai omzet).
   const noshowForfeit = Number(summary.noshow_forfeit || 0);
   if ((kind === "revenue" || kind === "transactions") && noshowForfeit > 0) {
-    metrics.push({ label: "Tidak hadir (no-show)", value: `− ${formatIDR(noshowForfeit)}` });
+    metrics.push({ label: "Hangus (batal / tidak hadir)", value: `− ${formatIDR(noshowForfeit)}` });
   }
   // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
   const loyaltyDiscount = Number(summary.loyalty_discount || 0);

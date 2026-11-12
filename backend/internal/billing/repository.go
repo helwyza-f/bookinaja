@@ -849,14 +849,14 @@ func (r *Repository) revenueReportBaseSQL() string {
 				), 'Online') AS kasir,
 				COALESCE(c.phone, '') AS customer_phone,
 				1 AS item_count,
-				-- No-show: pelanggan tak datang → yg diakui hanya DP yg sudah dibayar
+				-- No-show / batal hangus: yg diakui hanya uang yg sudah dibayar
 				-- (hangus, jadi pendapatan); sisa tak ditagih → bukan piutang. Selisihnya
 				-- jadi baris rincian noshow_forfeit (kotor - diskon - no-show = total).
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)::numeric AS total,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
 				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END)::numeric AS sisa,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END)::numeric AS sisa,
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
@@ -868,7 +868,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
-				(CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) ELSE 0 END)::numeric AS noshow_forfeit,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) ELSE 0 END)::numeric AS noshow_forfeit,
 				b.promo_id::text AS promo_id,
 				COALESCE(b.promo_code, '') AS promo_code,
 				COALESCE(pcb.name, '') AS promo_name
@@ -879,7 +879,11 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN tenant_payment_methods pmb ON pmb.tenant_id = b.tenant_id AND pmb.code = b.payment_method
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
-			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
+			  -- Batal/ditolak hanya ikut bila uangnya hangus (dibayar, tak direfund):
+			  -- diakui sebesar yg dibayar (lihat noshow_forfeit). Yg menunggu refund /
+			  -- sudah direfund bukan pendapatan.
+			  AND (LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal', 'rejected')
+			       OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			UNION ALL
 			SELECT
 				'pos'::text AS tipe,

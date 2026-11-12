@@ -414,6 +414,7 @@ class BookingDetail {
     }
     if (paymentStatus == 'awaiting_verification') return 'Menunggu verifikasi';
     if (paymentStatus == 'expired') return 'Kadaluarsa';
+    if (paymentStatus == 'refunded') return 'Dana dikembalikan';
     if (paymentStatus == 'failed' || paymentStatus == 'denied') return 'Gagal';
     // A2: mode none = kebijakan tanpa DP, tapi tagihan penuh masih terutang →
     // "Bayar di tempat" lebih jelas dari "Tanpa DP" (yang terkesan tak ada tagihan).

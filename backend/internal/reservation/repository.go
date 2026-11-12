@@ -1483,6 +1483,21 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			payment_status = CASE
 				WHEN $1::text IN ('cancelled', 'no_show') AND COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
 				ELSE payment_status
+			END,
+			-- Batal setelah ada uang masuk: kebijakan refund_mode tenant 'full' →
+			-- wajib dikembalikan (masuk "Perlu refund"); 'forfeit' (default) →
+			-- uang hangus jadi pendapatan bisnis (dihitung di laporan).
+			needs_refund = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN TRUE
+				ELSE needs_refund
+			END,
+			needs_refund_reason = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN 'Booking dibatalkan — dana dikembalikan sesuai kebijakan pembatalan.'
+				ELSE needs_refund_reason
 			END
 		WHERE id = $2 AND tenant_id = $3`
 	if _, err := r.db.ExecContext(ctx, query, status, id, tenantID); err != nil {
@@ -1855,12 +1870,31 @@ func (r *Repository) OverrideDepositRequirement(ctx context.Context, id, tenantI
 		overrideBy = "Admin"
 	}
 
+	// "Jalankan tanpa DP" = admin menjamin booking → ikut dikonfirmasi (bila
+	// masih pending) agar tak nyangkut 'pending' selamanya & slot terkunci
+	// sebagai booking committed. Cegah dobel: slot harus belum diambil.
+	if err := bookingslot.Lock(ctx, tx, id); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(before.Status), "pending") {
+		taken, err := bookingslot.Taken(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return errors.New("SLOT SUDAH TERISI OLEH BOOKING LAIN")
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
 		SET deposit_override_active = true,
 			deposit_override_reason = $3,
 			deposit_override_by = $4,
-			deposit_override_at = NOW()
+			deposit_override_at = NOW(),
+			status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+			last_status_changed_at = CASE WHEN status = 'pending' THEN NOW() ELSE last_status_changed_at END,
+			hold_until = NULL
 		WHERE id = $1 AND tenant_id = $2`,
 		id, tenantID, overrideReason, overrideBy,
 	); err != nil {
@@ -2156,14 +2190,14 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			GROUP BY booking_id
 		)
 		SELECT
-			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			COALESCE(SUM(COALESCE(ot.total_fnb, 0)), 0) AS addon_revenue,
 			COUNT(*) AS bookings_count
 		FROM bookings b
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
 		  AND b.deleted_at IS NULL
-		  AND b.status <> 'cancelled' -- booking batal bukan omzet (paritas laporan revenue)
+		  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false))) -- booking batal bukan omzet (paritas laporan revenue)
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 	`, tenantID, startAt, endAt); err != nil {
@@ -2187,12 +2221,12 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		booking_daily AS (
 			SELECT
 				DATE(COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT timezone FROM tenant_meta)) AS local_day,
-				COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
+				COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 				COUNT(*) AS bookings_count
 			FROM bookings b
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
-			  AND b.status <> 'cancelled'
+			  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 				AND COALESCE(b.start_time, b.created_at) >= $2
 				AND COALESCE(b.start_time, b.created_at) < $4
 			GROUP BY 1
@@ -2232,7 +2266,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 		ORDER BY COALESCE(b.start_time, b.created_at) DESC, b.created_at DESC
@@ -2264,7 +2298,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 			AND COALESCE(ot.total_fnb, 0) > 0
@@ -2280,12 +2314,12 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			b.resource_id AS id,
 			r.name,
 			COUNT(*) AS bookings_count,
-			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) = 'no_show' THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			MAX(COALESCE(b.start_time, b.created_at)) AS last_booking_at
 		FROM bookings b
 		JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY b.resource_id, r.name

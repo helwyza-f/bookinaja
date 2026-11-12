@@ -80,6 +80,7 @@ type BookingRow = {
   customer_name?: string;
   resource_name?: string;
   start_time?: string;
+  end_time?: string;
   created_at?: string;
   status?: string;
   grand_total?: number;
@@ -805,6 +806,26 @@ export default function DashboardPage() {
         href: "/admin/bookings?view=list",
         icon: AlertCircle,
         tone: "rose",
+      });
+    }
+
+    // Lewat jadwal: belum dimulai padahal jam selesai sudah lewat → admin putuskan
+    // (tandai tidak hadir / mulai / batalkan). Tidak otomatis no-show.
+    const nowMs = Date.now();
+    const overdueCount = bookings.filter((b) => {
+      const st = String(b.status || "").toLowerCase();
+      if (st !== "pending" && st !== "confirmed") return false;
+      const end = parseSafeDate(b.end_time);
+      return !!end && end.getTime() < nowMs;
+    }).length;
+    if (canReadBookings && overdueCount > 0) {
+      items.push({
+        label: "Lewat jadwal",
+        value: String(overdueCount),
+        detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
+        href: "/admin/bookings?view=list",
+        icon: CalendarClock,
+        tone: "amber",
       });
     }
 

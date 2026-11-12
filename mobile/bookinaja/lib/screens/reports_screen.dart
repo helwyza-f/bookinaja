@@ -650,7 +650,7 @@ class _DetailState extends State<_Detail> {
                 if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
                 if (b.ruleAdjust != 0)
                   [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
-                if (b.noshowForfeit > 0) ['Tidak hadir (no-show) — sisa tak ditagih', -b.noshowForfeit],
+                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir) — sisa tak ditagih', -b.noshowForfeit],
                 ['Omzet bersih', b.omzet],
               ],
             ),
@@ -1766,8 +1766,8 @@ class _SalesBreakdownCardState extends State<_SalesBreakdownCard> {
             _row(b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust,
                 color: b.ruleAdjust < 0 ? BK.live : BK.ink),
           if (b.noshowForfeit > 0)
-            _row('Tidak hadir (no-show)', b.noshowForfeit,
-                minus: true, hint: '${b.noshowOrders} booking · hanya DP yang dibayar diakui (hangus)'),
+            _row('Hangus (batal / tidak hadir)', b.noshowForfeit,
+                minus: true, hint: '${b.noshowOrders} booking · hanya uang yang dibayar diakui'),
           // Omzet bersih = angka hero di atas. Ditampilkan sebagai baris total
           // biasa (bukan bilah tersorot) agar tak menduakan hero.
           const Divider(height: 16, color: BK.line),

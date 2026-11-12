@@ -2508,7 +2508,10 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 	if err != nil {
 		return errors.New("ID TENANT TIDAK VALID")
 	}
-	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE, updated_at = NOW()
+	// Dana sudah kembali ke pelanggan → bukan uang bisnis lagi: paid_amount 0 &
+	// status bayar 'refunded' (laporan tak menghitungnya sebagai pendapatan).
+	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE,
+			paid_amount = 0, balance_due = 0, payment_status = 'refunded', updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE`, bID, tID)
 	if err != nil {
 		return err

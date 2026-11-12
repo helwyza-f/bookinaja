@@ -326,6 +326,9 @@ function adminPaymentStatusMeta(status?: string, balanceDue?: number, hasDeposit
   if (normalized === "expired") {
     return { label: "Kadaluarsa", className: "bg-red-500 text-white" };
   }
+  if (normalized === "refunded") {
+    return { label: "Dana Dikembalikan", className: "bg-slate-500 text-white" };
+  }
   if (normalized === "failed" || normalized === "denied" || normalized === "cancelled") {
     return {
       label: normalized === "cancelled" ? "Pembayaran Dibatalkan" : "Gagal",
