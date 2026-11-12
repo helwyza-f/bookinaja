@@ -1150,6 +1150,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   // "uang pas" (lewati); bila diisi harus >= total sebelum konfirmasi.
   int get _cashReceived => parseThousands(_cashCtrl.text);
   late final _amountCtrl = TextEditingController(text: rupiah(widget.amount));
+  bool _editingAmount = false; // nominal DP dikunci; buka lewat ikon pensil
   int get _amount => widget.editableAmount ? parseThousands(_amountCtrl.text) : widget.amount;
   bool get _amountInvalid => widget.editableAmount && (_amount <= 0 || (widget.maxAmount > 0 && _amount > widget.maxAmount));
   int get _change => _cashReceived - _amount;
@@ -1249,7 +1250,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                         const Text('Rp', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
                         const SizedBox(width: 4),
                         Expanded(
-                          child: TextField(
+                          child: !_editingAmount
+                              ? Text(rupiah(_amount), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink))
+                              : TextField(
+                            autofocus: true,
                             controller: _amountCtrl,
                             keyboardType: TextInputType.number,
                             inputFormatters: const [ThousandsInputFormatter()],
@@ -1258,7 +1262,13 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                             decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.zero),
                           ),
                         ),
-                        const Icon(Icons.edit_outlined, size: 18, color: BK.accent),
+                        if (!_editingAmount)
+                          IconButton(
+                            tooltip: 'Ubah nominal DP',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => setState(() => _editingAmount = true),
+                            icon: const Icon(Icons.edit_outlined, size: 18, color: BK.accent),
+                          ),
                       ]),
                       const SizedBox(height: 4),
                       Text(

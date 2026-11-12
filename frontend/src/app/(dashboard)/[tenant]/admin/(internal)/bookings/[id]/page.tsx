@@ -734,6 +734,7 @@ export default function BookingDetailPage() {
   const [depositCash, setDepositCash] = useState("");
   // Nominal DP yg benar-benar diterima (boleh beda dari DP booking).
   const [depositAmountInput, setDepositAmountInput] = useState("");
+  const [depositAmountEditing, setDepositAmountEditing] = useState(false);
   const [settleSheetOpen, setSettleSheetOpen] = useState(false);
   const [settleMethod, setSettleMethod] = useState("");
   const [settleCash, setSettleCash] = useState("");
@@ -1265,6 +1266,15 @@ export default function BookingDetailPage() {
       setProcessingAttemptId(null);
     }
   };
+
+  // Prefill nominal DP asli setiap dialog dibuka (dialog dibuka lewat state,
+  // bukan onOpenChange) — override hanya lewat ikon pensil.
+  useEffect(() => {
+    if (!recordDepositDialogOpen) return;
+    setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
+    setDepositAmountEditing(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordDepositDialogOpen]);
 
   const handleRecordDeposit = async () => {
     setUpdating(true);
@@ -2200,7 +2210,6 @@ export default function BookingDetailPage() {
             onOpenChange={(open) => {
               setRecordDepositDialogOpen(open);
               if (!open) setDepositCash("");
-              if (open) setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
             }}
           >
             <DialogContent
@@ -2232,8 +2241,10 @@ export default function BookingDetailPage() {
                         </label>
                         <div className="mt-1 flex items-center gap-1">
                           <span className="text-2xl font-extrabold text-slate-950 dark:text-white">Rp</span>
+                          {depositAmountEditing ? (
                           <input
                             id="dp-amount"
+                            autoFocus
                             inputMode="numeric"
                             value={depositAmountInput}
                             onChange={(event) =>
@@ -2245,7 +2256,21 @@ export default function BookingDetailPage() {
                             }
                             className="min-w-0 flex-1 border-b border-dashed border-[var(--bookinaja-300)] bg-transparent text-2xl font-extrabold text-slate-950 outline-none focus:border-[var(--bookinaja-600)] dark:text-white"
                           />
-                          <Pencil className="h-4 w-4 shrink-0 text-[var(--bookinaja-600)]" />
+                          ) : (
+                            <span className="min-w-0 flex-1 text-2xl font-extrabold text-slate-950 dark:text-white">
+                              {formatIDR(amount)}
+                            </span>
+                          )}
+                          {!depositAmountEditing ? (
+                            <button
+                              type="button"
+                              aria-label="Ubah nominal DP"
+                              onClick={() => setDepositAmountEditing(true)}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--bookinaja-600)] hover:bg-white/70 dark:hover:bg-white/10"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          ) : null}
                         </div>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {amount !== defaultDp
