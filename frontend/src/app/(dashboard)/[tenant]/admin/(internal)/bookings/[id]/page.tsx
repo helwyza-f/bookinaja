@@ -1644,9 +1644,13 @@ export default function BookingDetailPage() {
               <CheckCircle2 className="h-4 w-4" />
               {status === "completed" ? "Booking selesai" : "Booking dibatalkan"}
             </div>
-            {status === "completed" && Number(booking.balance_due || 0) > 0 ? (
+            {/* Sisa = total - dibayar (balance_due DB = total - DP, bukan utang riil). */}
+            {status === "completed" &&
+            Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0) > 0 ? (
               <p className="mt-1 text-xs">
-                Masih ada sisa tagihan Rp{formatIDR(Number(booking.balance_due || 0))} — lunasi di bawah.
+                Masih ada sisa tagihan Rp
+                {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))} — lunasi
+                di bawah.
               </p>
             ) : null}
             {status === "completed" ? (

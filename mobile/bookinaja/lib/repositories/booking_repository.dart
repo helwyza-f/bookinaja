@@ -109,7 +109,7 @@ class BookingRepository {
       final b = sampleBookings.firstWhere((e) => e.id == id, orElse: () => sampleBookings.first);
       final statusRaw = switch (b.status) {
         BookingStatus.live => 'active',
-        BookingStatus.paid => 'completed',
+        BookingStatus.paid || BookingStatus.done => 'completed',
         BookingStatus.cancelled => 'cancelled',
         BookingStatus.noShow => 'no_show',
         BookingStatus.dp => 'confirmed',

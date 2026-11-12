@@ -396,7 +396,7 @@ class _DetailView extends StatelessWidget {
               ],
               if (d.statusRaw == 'completed' && d.hasBalance) ...[
                 const SizedBox(height: 8),
-                Text('Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
+                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
               if (d.statusRaw == 'completed')
                 GoogleReviewRequest(

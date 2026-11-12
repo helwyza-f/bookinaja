@@ -1188,7 +1188,7 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
 Color statusColor(BookingStatus s) => switch (s) {
       BookingStatus.live || BookingStatus.paid => BK.live,
       BookingStatus.review => BK.crit,
-      BookingStatus.dp => BK.pend,
+      BookingStatus.dp || BookingStatus.done => BK.pend,
       BookingStatus.pending => BK.accent,
       BookingStatus.cancelled || BookingStatus.noShow => BK.ink3,
     };
@@ -1204,6 +1204,9 @@ Pill statusPill(BookingStatus s) {
       return Pill.pend('DP');
     case BookingStatus.paid:
       return Pill.live('Lunas');
+    case BookingStatus.done:
+      // Sesi selesai, tagihan belum lunas.
+      return Pill.pend('Belum lunas');
     case BookingStatus.cancelled:
       return Pill.mut('Batal');
     case BookingStatus.noShow:

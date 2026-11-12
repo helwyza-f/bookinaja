@@ -1,5 +1,6 @@
 /// Status booking dinormalisasi untuk UI.
-enum BookingStatus { pending, dp, live, review, paid, cancelled, noShow }
+// done = sesi selesai tapi tagihan BELUM lunas (beda dari paid).
+enum BookingStatus { pending, dp, live, review, paid, done, cancelled, noShow }
 
 /// Nada visual badge pembayaran di kartu luar.
 enum BookingPayTone { review, partial, unpaid }
@@ -19,7 +20,9 @@ BookingStatus bookingStatusFrom(String raw, {String? paymentStatus}) {
   if (s == 'ongoing' || s == 'active' || s == 'live') return BookingStatus.live;
   if (p == 'review' || p == 'pending_verification') return BookingStatus.review;
   if (p == 'partial' || p == 'dp' || p == 'deposit') return BookingStatus.dp;
-  if (p == 'paid' || s == 'completed') return BookingStatus.paid;
+  if (p == 'paid' || p == 'settled') return BookingStatus.paid;
+  // Selesai ≠ lunas: completed dgn pembayaran pending/expired tetap ditagih.
+  if (s == 'completed') return BookingStatus.done;
   return BookingStatus.pending;
 }
 
