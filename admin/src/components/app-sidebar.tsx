@@ -27,6 +27,7 @@ import {
   UserPlus,
   UserCog,
   Settings,
+  UserRound,
 } from "lucide-react";
 import {
   Sidebar,
@@ -61,6 +62,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Operasional",
     items: [
       { title: "Tenant", url: "/tenants", icon: Building2 },
+      { title: "Akun Owner", url: "/owners", icon: UserRound },
       { title: "Pelanggan", url: "/customers", icon: Users },
     ],
   },
