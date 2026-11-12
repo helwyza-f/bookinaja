@@ -273,10 +273,10 @@ export default function SalesInsightPage() {
   const totalReceived = methods.reduce((s, m) => s + m.amount, 0);
   const maxSeries = series.reduce((m, p) => Math.max(m, p.revenue), 0);
 
-  const kpis: { label: string; value: string; icon: typeof TrendingUp; color: string; delta: number | null }[] = [
+  const kpis: { label: string; value: string; icon: typeof TrendingUp; color: string; delta: number | null; invert?: boolean }[] = [
     { label: "Omzet", value: formatIDR(summary.total), icon: TrendingUp, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.total, prev.total) : null },
     { label: "Diterima", value: formatIDR(summary.paid), icon: CheckCircle2, color: "text-emerald-600", delta: prev ? deltaPct(summary.paid, prev.paid) : null },
-    { label: "Piutang", value: formatIDR(summary.outstanding), icon: Hourglass, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.outstanding, prev.outstanding) : null },
+    { label: "Piutang", value: formatIDR(summary.outstanding), icon: Hourglass, color: "text-[var(--bookinaja-600)]", delta: prev ? deltaPct(summary.outstanding, prev.outstanding) : null, invert: true },
     { label: "Transaksi", value: String(summary.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200", delta: prev ? deltaPct(summary.entries, prev.entries) : null },
   ];
 
@@ -374,29 +374,30 @@ export default function SalesInsightPage() {
               key={kpi.label}
               className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-slate-950"
             >
+              {/* Δ% di baris judul (paritas mobile) → nominal tetap 1 baris. */}
               <div className="flex items-center gap-1.5">
-                <Icon className={cn("h-4 w-4", kpi.color)} />
-                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Icon className={cn("h-4 w-4 shrink-0", kpi.color)} />
+                <p className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {kpi.label}
                 </p>
+                {!loading && kpi.delta != null ? (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-semibold tabular-nums",
+                      (kpi.invert ? kpi.delta <= 0 : kpi.delta >= 0) ? "text-emerald-600" : "text-rose-600",
+                    )}
+                  >
+                    {kpi.delta >= 0 ? "▲" : "▼"}
+                    {Math.abs(kpi.delta).toFixed(0)}%
+                  </span>
+                ) : null}
               </div>
               {loading ? (
                 <Skeleton className="mt-2.5 h-6 w-20" />
               ) : (
-                <div className="mt-2 flex items-center gap-1.5">
-                  <p className="text-lg font-bold text-slate-950 dark:text-white">{kpi.value}</p>
-                  {kpi.delta != null && (
-                    <span
-                      className={cn(
-                        "text-[11px] font-semibold",
-                        kpi.delta >= 0 ? "text-emerald-600" : "text-rose-600",
-                      )}
-                    >
-                      {kpi.delta >= 0 ? "▲" : "▼"}
-                      {Math.abs(kpi.delta).toFixed(0)}%
-                    </span>
-                  )}
-                </div>
+                <p className="mt-2 truncate whitespace-nowrap text-lg font-bold tabular-nums text-slate-950 dark:text-white" title={kpi.value}>
+                  {kpi.value}
+                </p>
               )}
             </Card>
           );
