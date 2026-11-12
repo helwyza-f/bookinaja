@@ -18,12 +18,15 @@ class SubscriptionInfo {
   final String status; // trial | active | inactive | expired | ...
   final DateTime? currentPeriodEnd;
   final List<String> planFeatures;
+  // Lifetime eksplisit; currentPeriodEnd terisi = batas pelunasan.
+  final bool lifetimeDeal;
 
   const SubscriptionInfo({
     required this.plan,
     required this.status,
     this.currentPeriodEnd,
     this.planFeatures = const [],
+    this.lifetimeDeal = false,
   });
 
   factory SubscriptionInfo.fromJson(Map json) {
@@ -39,6 +42,7 @@ class SubscriptionInfo {
       planFeatures: (json['plan_features'] is List)
           ? (json['plan_features'] as List).map((e) => '$e').toList()
           : const [],
+      lifetimeDeal: json['lifetime_deal'] == true,
     );
   }
 }

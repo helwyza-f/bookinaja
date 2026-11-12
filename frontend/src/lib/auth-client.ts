@@ -17,6 +17,7 @@ type Workspace = {
   plan?: string;
   subscription_status?: string;
   subscription_period_end?: string | null;
+  lifetime_deal?: boolean;
   grace_phase?: number;
   onboarding_state?: {
     current_step: string;

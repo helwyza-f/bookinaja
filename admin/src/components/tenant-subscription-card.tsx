@@ -24,10 +24,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 // "lifetime" = Pro tanpa tanggal berakhir (dijual manual via konsultasi).
 const PLANS = ["free", "trial", "starter", "pro", "lifetime"] as const;
 
-type Sub = Pick<PlatformTenant, "plan" | "subscription_status" | "subscription_current_period_start" | "subscription_current_period_end">;
+type Sub = Pick<
+  PlatformTenant,
+  "plan" | "subscription_status" | "subscription_current_period_start" | "subscription_current_period_end" | "lifetime_deal"
+>;
 
 function planValue(x?: Sub) {
   if (!x?.plan) return "";
+  if (x.plan !== "free" && x.lifetime_deal) return "lifetime";
   if (x.subscription_status === "active" && !x.subscription_current_period_end) return "lifetime";
   if (x.subscription_status === "trial") return "trial";
   return x.plan;
@@ -40,6 +44,11 @@ function subState(x?: Sub): { label: string; tone: "ok" | "warn" | "bad" | "mute
   const end = x.subscription_current_period_end;
   if (!end) return x.subscription_status === "active" ? { label: "Lifetime", tone: "ok", daysLeft: null } : { label: "Tidak aktif", tone: "bad", daysLeft: null };
   const daysLeft = Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000);
+  if (x.lifetime_deal) {
+    // Lifetime dengan batas pelunasan: lewat tenggat → grace biasa.
+    if (daysLeft < 0) return { label: "Lifetime · lewat tenggat", tone: "bad", daysLeft };
+    return { label: "Lifetime · belum lunas", tone: daysLeft <= 7 ? "warn" : "ok", daysLeft };
+  }
   if (daysLeft < 0) return { label: "Kedaluwarsa", tone: "bad", daysLeft };
   const trial = x.subscription_status === "trial";
   return { label: trial ? "Trial" : "Aktif", tone: daysLeft <= 7 ? "warn" : "ok", daysLeft };
@@ -85,6 +94,8 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
   const state = subState(sub);
   const isFree = sub?.plan === "free";
   const isLifetime = planValue(sub) === "lifetime";
+  // Lifetime + tanggal = batas pelunasan; Lifetime tanpa tanggal = lunas.
+  const lifetimePending = isLifetime && Boolean(sub?.subscription_current_period_end);
   const endValue = endDraft ?? toDateInput(sub?.subscription_current_period_end);
 
   async function refresh() {
@@ -155,9 +166,9 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
           <Field label="Mulai">
             <span className="font-medium">{formatDate(sub?.subscription_current_period_start)}</span>
           </Field>
-          <Field label="Berakhir">
+          <Field label={lifetimePending ? "Batas pelunasan" : "Berakhir"}>
             <span className="font-medium">
-              {isLifetime ? "Tanpa batas" : formatDate(sub?.subscription_current_period_end)}
+              {isLifetime && !lifetimePending ? "Tanpa batas" : formatDate(sub?.subscription_current_period_end)}
             </span>
             {state.daysLeft != null && (
               <span className={state.daysLeft < 0 ? "text-rose-600" : "text-muted-foreground"}>
@@ -168,7 +179,7 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
         </div>
 
         <div className="space-y-2 rounded-lg border p-4">
-          <div className="font-medium">Ubah tanggal berakhir</div>
+          <div className="font-medium">{isLifetime ? "Batas pelunasan Lifetime" : "Ubah tanggal berakhir"}</div>
           {isFree ? (
             <p className="text-muted-foreground">Paket Free tak punya masa berlaku — ubah paket dulu.</p>
           ) : (
@@ -185,9 +196,17 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
               </Button>
               <span className="mx-1 text-muted-foreground">atau perpanjang</span>
               {[
-                ["+7 hari", 7],
-                ["+30 hari", 30],
-                ["+1 tahun", 365],
+                ...(isLifetime
+                  ? [
+                      ["+30 hari", 30],
+                      ["+60 hari", 60],
+                      ["+90 hari", 90],
+                    ]
+                  : [
+                      ["+7 hari", 7],
+                      ["+30 hari", 30],
+                      ["+1 tahun", 365],
+                    ]),
               ].map(([label, days]) => (
                 <Button
                   key={label}
@@ -202,7 +221,18 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
             </div>
           )}
           {isLifetime && !isFree && (
-            <p className="text-xs text-muted-foreground">Mengisi tanggal mengubah Lifetime jadi langganan bertanggal.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">
+                {lifetimePending
+                  ? "Tenant tampil Lifetime. Lewat tanggal ini & belum lunas → masuk masa tenggang biasa."
+                  : "Lunas — tanpa batas. Isi tanggal bila Lifetime dibayar cicil (batas pelunasan)."}
+              </p>
+              {lifetimePending && (
+                <Button size="sm" variant="outline" disabled={saving} onClick={() => void changePlan("lifetime")}>
+                  Tandai lunas
+                </Button>
+              )}
+            </div>
           )}
         </div>
 

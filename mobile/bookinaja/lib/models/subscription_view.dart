@@ -20,6 +20,8 @@ class SubView {
   // Lifetime Deal: aktif TANPA tanggal berakhir (diset platform admin) —
   // fitur Pro selamanya; layar langganan menyembunyikan pilihan paket.
   final bool lifetime;
+  // Lifetime dibayar cicil: countdown berisi batas pelunasan.
+  final bool lifetimeDue;
 
   const SubView({
     required this.kind,
@@ -30,6 +32,7 @@ class SubView {
     required this.cta,
     this.countdown,
     this.lifetime = false,
+    this.lifetimeDue = false,
   });
 
   bool get isInactive => kind == SubKind.inactive;
@@ -48,6 +51,7 @@ class SubView {
     int gracePhase = 0,
     int daysToLock = 0,
     String appMode = 'booking_pos',
+    bool lifetimeDeal = false,
   }) {
     final s = status.toLowerCase();
     if (grace) {
@@ -82,16 +86,23 @@ class SubView {
         cta: 'Pilih paket',
       );
     }
-    if (s == 'active' && periodEnd == null) {
-      return const SubView(
+    // Lifetime: lunas (tanpa tanggal) atau dibayar cicil (lifetime_deal +
+    // tanggal = batas pelunasan, berlaku selama belum lewat).
+    if (s == 'active' &&
+        (periodEnd == null || (lifetimeDeal && periodEnd.isAfter(DateTime.now())))) {
+      final due = periodEnd != null;
+      return SubView(
         kind: SubKind.active,
         tone: SubTone.lifetime,
         pill: 'Lifetime',
         headline: 'Lifetime Deal · Pro',
-        meaning: 'Semua fitur Pro aktif selamanya — tanpa perpanjangan.',
-        countdown: 'Tanpa batas waktu',
+        meaning: due
+            ? 'Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya.'
+            : 'Semua fitur Pro aktif selamanya — tanpa perpanjangan.',
+        countdown: due ? 'Pelunasan s/d ${_fmtDate(periodEnd)}' : 'Tanpa batas waktu',
         cta: 'Lihat langganan',
         lifetime: true,
+        lifetimeDue: due,
       );
     }
     if (s == 'active') {

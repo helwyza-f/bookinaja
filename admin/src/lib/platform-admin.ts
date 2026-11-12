@@ -12,6 +12,7 @@ export type PlatformTenant = {
   subscription_status?: string;
   subscription_current_period_start?: string;
   subscription_current_period_end?: string;
+  lifetime_deal?: boolean;
   address?: string;
   whatsapp_number?: string;
   instagram_url?: string;
@@ -61,6 +62,7 @@ export type PlatformTenantDetail = PlatformTenant & {
   booking_transactions_count?: number;
   subscription_current_period_start?: string;
   subscription_current_period_end?: string;
+  lifetime_deal?: boolean;
   summary?: {
     subscription_summary?: {
       revenue?: number;

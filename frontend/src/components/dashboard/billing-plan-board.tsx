@@ -33,6 +33,7 @@ export type BillingPlanBoardSubscription = {
   plan?: string;
   status?: string;
   current_period_end?: string | null;
+  lifetime_deal?: boolean;
   plan_features?: string[];
 };
 
@@ -88,6 +89,7 @@ export function BillingPlanBoard({
     plan: sub?.plan,
     subscription_status: sub?.status,
     current_period_end: sub?.current_period_end,
+    lifetime_deal: sub?.lifetime_deal,
   });
   const activeUntil = formatDate(sub?.current_period_end);
   // Pro masih aktif → Starter dikunci (downgrade baru bisa setelah Pro berakhir).
@@ -134,8 +136,16 @@ export function BillingPlanBoard({
       : planState.isFree
         ? "Tier Free"
         : "Langganan tidak aktif";
-  const periodLabel = planState.isTrial ? "Coba Pro sampai" : "Berlaku sampai";
-  const meaning = planState.isLifetime
+  // Lifetime dibayar cicil: period_end = batas pelunasan.
+  const lifetimeDue = planState.isLifetime && periodEndKnown;
+  const periodLabel = planState.isTrial
+    ? "Coba Pro sampai"
+    : lifetimeDue
+      ? "Pelunasan sampai"
+      : "Berlaku sampai";
+  const meaning = lifetimeDue
+    ? "Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya."
+    : planState.isLifetime
     ? "Semua fitur Pro aktif selamanya — tanpa perpanjangan dan tanpa tagihan bulanan."
     : planState.isFree
     ? "Booking inti tetap jalan tanpa batas waktu. Upgrade untuk staff, POS, laporan & analitik."
@@ -177,7 +187,7 @@ export function BillingPlanBoard({
 
       {/* HERO STATUS — mirror LanggananHero */}
       {!compact && planState.isLifetime ? (
-        <LifetimeHero />
+        <LifetimeHero dueDate={lifetimeDue ? sub?.current_period_end : null} />
       ) : !compact ? (
         <div
           className={cn(

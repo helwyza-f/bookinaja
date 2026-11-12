@@ -4,9 +4,26 @@ import Link from "next/link";
 import { Award, CheckCircle2, Infinity as InfinityIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function fmtDue(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+}
+
 const PERKS = ["Semua fitur Pro", "Tanpa perpanjangan", "Update gratis"];
 
-export function LifetimeHero({ href, cta }: { href?: string; cta?: string }) {
+export function LifetimeHero({
+  href,
+  cta,
+  dueDate,
+}: {
+  href?: string;
+  cta?: string;
+  // Terisi = Lifetime dibayar cicil; tampilkan batas pelunasan.
+  dueDate?: string | null;
+}) {
+  const due = fmtDue(dueDate);
   const body = (
     <div
       className={cn(
@@ -54,6 +71,12 @@ export function LifetimeHero({ href, cta }: { href?: string; cta?: string }) {
             </span>
           ))}
         </div>
+
+        {due ? (
+          <div className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white/85">
+            Pelunasan s/d <span className="text-amber-200">{due}</span>
+          </div>
+        ) : null}
 
         {href && cta ? (
           <div className="mt-4 flex items-center justify-center rounded-xl bg-amber-200 px-3.5 py-2.5 text-sm font-bold text-slate-950">
