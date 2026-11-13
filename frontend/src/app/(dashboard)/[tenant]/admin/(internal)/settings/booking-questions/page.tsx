@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { questionPlaceholderFor, questionTemplatesFor } from "@/lib/booking-question-templates";
 import {
   BookingQuestionsFields,
   type BookingAnswerState,
@@ -25,25 +27,13 @@ const TYPES: { value: BookingQuestion["type"]; label: string }[] = [
   { value: "text", label: "Isian singkat" },
 ];
 
-// Contoh siap pakai — owner tinggal ubah.
-const TEMPLATES: { name: string; q: Omit<BookingQuestion, "id"> }[] = [
-  {
-    name: "Jenis pemotretan",
-    q: {
-      label: "Jenis Pemotretan",
-      type: "single",
-      options: ["Prewedding", "Keluarga", "Wisuda", "Portrait", "Baby", "Maternity", "Fashion", "Produk"],
-      allow_other: true,
-      required: true,
-    },
-  },
-  { name: "Jumlah orang", q: { label: "Jumlah orang", type: "single", options: ["1–2", "3–5", "6–10", "> 10"], allow_other: false, required: false } },
-  { name: "Keperluan / acara", q: { label: "Keperluan / acara", type: "text", options: [], allow_other: false, required: false } },
-];
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 export default function BookingQuestionsPage() {
+  const { tenantCategory } = useAdminSession();
+  const templates = questionTemplatesFor(tenantCategory || "");
+  const placeholder = questionPlaceholderFor(tenantCategory || "");
   const [items, setItems] = useState<BookingQuestion[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -111,7 +101,7 @@ export default function BookingQuestionsPage() {
           <p className="mt-3 font-semibold">Belum ada pertanyaan</p>
           <p className="mt-1 text-sm text-slate-500">Mulai dari contoh atau buat sendiri.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {TEMPLATES.map((t) => (
+            {templates.map((t) => (
               <Button key={t.name} variant="outline" size="sm" onClick={() => add(t.q)}>
                 <Sparkles className="h-4 w-4" /> {t.name}
               </Button>
@@ -132,6 +122,7 @@ export default function BookingQuestionsPage() {
           onChange={(p) => patch(i, p)}
           onMove={(d) => move(i, d)}
           onRemove={() => update(items.filter((_, idx) => idx !== i))}
+          placeholder={placeholder}
         />
       ))}
 
@@ -168,7 +159,9 @@ function QuestionEditor({
   onChange,
   onMove,
   onRemove,
+  placeholder,
 }: {
+  placeholder: string;
   q: BookingQuestion;
   index: number;
   count: number;
@@ -196,7 +189,7 @@ function QuestionEditor({
         <Input
           value={q.label}
           onChange={(e) => onChange({ label: e.target.value })}
-          placeholder="Tulis pertanyaan, mis. Jenis Pemotretan"
+          placeholder={placeholder}
           maxLength={80}
           className="h-10 font-semibold"
         />

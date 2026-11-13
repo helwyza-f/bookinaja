@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../models/booking_question.dart';
 import '../repositories/booking_repository.dart';
 import '../theme.dart';
+import '../state/auth_controller.dart';
 import '../ui/toast.dart';
+import '../utils/booking_question_templates.dart';
 import '../widgets/booking_questions_fields.dart';
 
 /// Pengaturan "Pertanyaan booking": owner menyusun pertanyaan yang dijawab
@@ -19,21 +21,6 @@ class BookingQuestionsScreen extends StatefulWidget {
 
 class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
   static const _max = 5;
-  static const _templates = <(String, IconData, BookingQuestion)>[
-    (
-      'Jenis pemotretan',
-      Icons.photo_camera_outlined,
-      BookingQuestion(
-        id: '',
-        label: 'Jenis Pemotretan',
-        options: ['Prewedding', 'Keluarga', 'Wisuda', 'Portrait', 'Baby', 'Maternity', 'Fashion', 'Produk'],
-        allowOther: true,
-        required: true,
-      )
-    ),
-    ('Jumlah orang', Icons.groups_outlined, BookingQuestion(id: '', label: 'Jumlah orang', options: ['1–2', '3–5', '6–10', '> 10'])),
-    ('Keperluan / acara', Icons.edit_note_rounded, BookingQuestion(id: '', label: 'Keperluan / acara', type: 'text')),
-  ];
 
   List<BookingQuestion>? _items;
   bool _dirty = false;
@@ -201,8 +188,8 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
           const SizedBox(height: 2),
           const Text('Mulai dari contoh, lalu sesuaikan.', style: BKText.captionN),
           const SizedBox(height: 14),
-          for (final t in _templates) ...[
-            _TemplateRow(icon: t.$2, title: t.$1, subtitle: _templateHint(t.$3), onTap: () => _add(t.$3)),
+          for (final t in questionTemplatesFor(context.read<AuthController>().businessCategory)) ...[
+            _TemplateRow(icon: t.icon, title: t.title, subtitle: _templateHint(t.q), onTap: () => _add(t.q)),
             const SizedBox(height: 8),
           ],
           _AddButton(label: 'Buat dari kosong', onTap: () => _add()),
@@ -296,7 +283,7 @@ class _QuestionCardState extends State<_QuestionCard> {
               maxLength: 80,
               onChanged: (v) => widget.onChanged(q.copyWith(label: v)),
               style: BKText.bodyMd.copyWith(fontSize: 15),
-              decoration: _filled('Tulis pertanyaan, mis. Jenis Pemotretan'),
+              decoration: _filled(questionPlaceholderFor(context.read<AuthController>().businessCategory)),
             ),
           ),
           PopupMenuButton<String>(
