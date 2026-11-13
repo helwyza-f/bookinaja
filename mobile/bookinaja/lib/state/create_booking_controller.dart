@@ -117,7 +117,11 @@ class CreateBookingController extends ChangeNotifier {
   AsyncValue<List<ResourceEntry>> resources = const AsyncValue.loading();
 
   // Pertanyaan booking kustom tenant + jawaban yang sedang diisi.
-  List<BookingQuestion> questions = const [];
+  List<BookingQuestion> _allQuestions = const [];
+
+  /// Pertanyaan yang berlaku utk resource terpilih.
+  List<BookingQuestion> get questions =>
+      _allQuestions.where((q) => q.appliesTo(resource?.resourceId)).toList();
   Map<String, AnswerDraft> answers = {};
   bool showQuestionErrors = false;
 
@@ -358,7 +362,7 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
     // Pertanyaan booking — tak menghalangi form bila gagal dimuat.
     unawaited(_bookings.bookingQuestions().then((qs) {
-      questions = qs;
+      _allQuestions = qs;
       notifyListeners();
     }).catchError((_) {}));
     try {

@@ -7,6 +7,8 @@ class BookingQuestion {
   final List<String> options;
   final bool allowOther;
   final bool required;
+  // Kosong = semua resource; terisi = hanya resource ini.
+  final List<String> resourceIds;
 
   const BookingQuestion({
     required this.id,
@@ -15,7 +17,11 @@ class BookingQuestion {
     this.options = const [],
     this.allowOther = false,
     this.required = false,
+    this.resourceIds = const [],
   });
+
+  bool appliesTo(String? resourceId) =>
+      resourceIds.isEmpty || (resourceId != null && resourceIds.contains(resourceId));
 
   bool get isText => type == 'text';
   bool get isMulti => type == 'multi';
@@ -27,6 +33,8 @@ class BookingQuestion {
         options: (j['options'] is List) ? (j['options'] as List).map((e) => '$e').toList() : const [],
         allowOther: j['allow_other'] == true,
         required: j['required'] == true,
+        resourceIds:
+            (j['resource_ids'] is List) ? (j['resource_ids'] as List).map((e) => '$e').toList() : const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -36,9 +44,11 @@ class BookingQuestion {
         'options': options,
         'allow_other': allowOther,
         'required': required,
+        'resource_ids': resourceIds,
       };
 
-  BookingQuestion copyWith({String? label, String? type, List<String>? options, bool? allowOther, bool? required}) =>
+  BookingQuestion copyWith(
+          {String? label, String? type, List<String>? options, bool? allowOther, bool? required, List<String>? resourceIds}) =>
       BookingQuestion(
         id: id,
         label: label ?? this.label,
@@ -46,6 +56,7 @@ class BookingQuestion {
         options: options ?? this.options,
         allowOther: allowOther ?? this.allowOther,
         required: required ?? this.required,
+        resourceIds: resourceIds ?? this.resourceIds,
       );
 }
 

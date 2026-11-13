@@ -30,6 +30,26 @@ type Question struct {
 	Options    []string `json:"options"`
 	AllowOther bool     `json:"allow_other"` // "Lain-lain (isi sendiri)"
 	Required   bool     `json:"required"`
+	// ResourceIDs kosong = berlaku utk semua resource; terisi = hanya itu.
+	ResourceIDs []string `json:"resource_ids"`
+}
+
+// ForResource menyaring pertanyaan yang berlaku utk resource tertentu.
+func ForResource(qs []Question, resourceID string) []Question {
+	out := make([]Question, 0, len(qs))
+	for _, q := range qs {
+		if len(q.ResourceIDs) == 0 {
+			out = append(out, q)
+			continue
+		}
+		for _, id := range q.ResourceIDs {
+			if strings.EqualFold(id, resourceID) {
+				out = append(out, q)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // AnswerInput dari klien. Values = opsi terpilih; Other = isian "lain-lain"
@@ -96,6 +116,15 @@ func Normalize(in []Question) ([]Question, error) {
 			return nil, fmt.Errorf("pertanyaan \"%s\" butuh minimal 1 pilihan", q.Label)
 		}
 		q.Options = opts
+		ids := []string{}
+		seenID := map[string]bool{}
+		for _, id := range q.ResourceIDs {
+			if _, err := uuid.Parse(strings.TrimSpace(id)); err == nil && !seenID[strings.ToLower(id)] {
+				seenID[strings.ToLower(id)] = true
+				ids = append(ids, strings.TrimSpace(id))
+			}
+		}
+		q.ResourceIDs = ids
 		out = append(out, q)
 	}
 	return out, nil

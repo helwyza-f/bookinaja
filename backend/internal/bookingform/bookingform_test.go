@@ -23,3 +23,14 @@ func TestResolveRequiredAndOther(t *testing.T) {
 		t.Fatalf("pilih: %v", a)
 	}
 }
+
+func TestForResource(t *testing.T) {
+	a := "11111111-1111-1111-1111-111111111111"
+	qs := []Question{{ID: "all", Label: "Semua"}, {ID: "studio", Label: "Studio", ResourceIDs: []string{a}}}
+	if got := ForResource(qs, a); len(got) != 2 {
+		t.Fatalf("resource terpilih harus dapat 2, dapat %d", len(got))
+	}
+	if got := ForResource(qs, "22222222-2222-2222-2222-222222222222"); len(got) != 1 || got[0].ID != "all" {
+		t.Fatalf("resource lain hanya dapat pertanyaan 'semua': %v", got)
+	}
+}

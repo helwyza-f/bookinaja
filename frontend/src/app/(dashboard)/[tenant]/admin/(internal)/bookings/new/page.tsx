@@ -5,6 +5,7 @@ import {
   answersPayload,
   missingRequired,
   useBookingQuestions,
+  questionsForResource,
   type BookingAnswerState,
 } from "@/components/booking/booking-questions";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -171,7 +172,11 @@ export default function NewManualBookingPage() {
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
   // Pertanyaan booking kustom tenant.
-  const bookingQuestions = useBookingQuestions("/admin/booking-questions");
+  const allBookingQuestions = useBookingQuestions("/admin/booking-questions");
+  const bookingQuestions = useMemo(
+    () => questionsForResource(allBookingQuestions, selectedResourceId),
+    [allBookingQuestions, selectedResourceId],
+  );
   const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
   const [qShowErrors, setQShowErrors] = useState(false);
   const [date, setDate] = useState<Date | undefined>(undefined);

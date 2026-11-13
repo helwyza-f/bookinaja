@@ -16,7 +16,14 @@ export type BookingQuestion = {
   options: string[];
   allow_other: boolean;
   required: boolean;
+  // Kosong = semua resource; terisi = hanya resource ini.
+  resource_ids?: string[];
 };
+
+/** Pertanyaan yang berlaku utk resource tertentu. */
+export function questionsForResource(qs: BookingQuestion[], resourceId?: string | null) {
+  return qs.filter((q) => !q.resource_ids?.length || (!!resourceId && q.resource_ids.includes(resourceId)));
+}
 
 export type BookingAnswerState = Record<string, { values: string[]; other: string; otherOn: boolean }>;
 

@@ -548,7 +548,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	{
 		var raw []byte
 		_ = s.repo.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tID)
-		if qs := bookingform.Parse(raw); len(qs) > 0 {
+		if qs := bookingform.ForResource(bookingform.Parse(raw), rID.String()); len(qs) > 0 {
 			var inputs []bookingform.AnswerInput
 			if req.FormAnswers != nil {
 				inputs = *req.FormAnswers

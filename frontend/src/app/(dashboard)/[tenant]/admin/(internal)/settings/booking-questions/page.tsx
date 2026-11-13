@@ -38,12 +38,17 @@ export default function BookingQuestionsPage() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<BookingAnswerState>({});
+  const [resources, setResources] = useState<{ id: string; name: string; category?: string }[]>([]);
 
   useEffect(() => {
     api
       .get("/admin/booking-questions")
       .then((res) => setItems(Array.isArray(res.data?.questions) ? res.data.questions : []))
       .catch(() => setItems([]));
+    api
+      .get("/admin/resources/list")
+      .then((res) => setResources(Array.isArray(res.data?.items) ? res.data.items : []))
+      .catch(() => setResources([]));
   }, []);
 
   const update = (next: BookingQuestion[]) => {
@@ -123,6 +128,7 @@ export default function BookingQuestionsPage() {
           onMove={(d) => move(i, d)}
           onRemove={() => update(items.filter((_, idx) => idx !== i))}
           placeholder={placeholder}
+          resources={resources}
         />
       ))}
 
@@ -160,8 +166,10 @@ function QuestionEditor({
   onMove,
   onRemove,
   placeholder,
+  resources,
 }: {
   placeholder: string;
+  resources: { id: string; name: string; category?: string }[];
   q: BookingQuestion;
   index: number;
   count: number;
@@ -261,6 +269,12 @@ function QuestionEditor({
         </div>
       ) : null}
 
+      <ResourceScope
+        value={q.resource_ids ?? []}
+        resources={resources}
+        onChange={(ids) => onChange({ resource_ids: ids })}
+      />
+
       <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-4 text-sm dark:border-white/10">
         {q.type !== "text" ? (
           <label className="flex items-center gap-2">
@@ -274,5 +288,100 @@ function QuestionEditor({
         </label>
       </div>
     </Card>
+  );
+}
+
+// "Berlaku untuk": semua resource (default) atau pilih beberapa.
+function ResourceScope({
+  value,
+  resources,
+  onChange,
+}: {
+  value: string[];
+  resources: { id: string; name: string; category?: string }[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [picking, setPicking] = useState(value.length > 0);
+  const categories = Array.from(new Set(resources.map((r) => (r.category || "").trim()).filter(Boolean)));
+  const some = picking || value.length > 0;
+  return (
+    <div className="space-y-2">
+      <div className="text-xs font-semibold text-slate-500">Berlaku untuk</div>
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: false, label: "Semua resource" },
+          { key: true, label: "Pilih resource" },
+        ].map((o) => (
+          <button
+            key={String(o.key)}
+            type="button"
+            onClick={() => {
+              setPicking(o.key);
+              if (!o.key) onChange([]);
+            }}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-xs font-semibold",
+              some === o.key
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {some ? (
+        resources.length === 0 ? (
+          <p className="text-xs text-slate-500">Belum ada resource.</p>
+        ) : (
+          <div className="space-y-2">
+          {categories.length > 1 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {categories.map((cat) => {
+                const ids = resources.filter((r) => (r.category || "").trim() === cat).map((r) => r.id);
+                const all = ids.every((id) => value.includes(id));
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() =>
+                      onChange(all ? value.filter((x) => !ids.includes(x)) : Array.from(new Set([...value, ...ids])))
+                    }
+                    className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300"
+                  >
+                    {all ? "− " : "+ "}semua {cat}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {resources.map((r) => {
+              const on = value.includes(r.id);
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => onChange(on ? value.filter((x) => x !== r.id) : [...value, r.id])}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-medium",
+                    on
+                      ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200"
+                      : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                  )}
+                >
+                  {on ? "✓ " : ""}
+                  {r.name}
+                </button>
+              );
+            })}
+          </div>
+          </div>
+        )
+      ) : null}
+      {some && value.length === 0 && resources.length > 0 ? (
+        <p className="text-xs text-amber-600">Belum ada resource dipilih — pertanyaan berlaku untuk semua.</p>
+      ) : null}
+    </div>
   );
 }

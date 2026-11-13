@@ -1998,7 +1998,7 @@ func (h *Handler) PublicBookingQuestions(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"questions": []bookingform.Question{}})
 		return
 	}
-	qs := bookingform.Parse(raw)
+	qs := bookingform.ForResource(bookingform.Parse(raw), rID.String())
 	if qs == nil {
 		qs = []bookingform.Question{}
 	}

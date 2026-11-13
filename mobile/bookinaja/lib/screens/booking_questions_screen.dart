@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/booking_question.dart';
+import '../models/catalog.dart';
+import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
@@ -26,6 +28,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
   bool _dirty = false;
   bool _saving = false;
   Map<String, AnswerDraft> _preview = {};
+  List<ResourceEntry> _resources = const [];
 
   @override
   void initState() {
@@ -35,6 +38,9 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
     }).catchError((_) {
       if (mounted) setState(() => _items = []);
     });
+    context.read<CatalogRepository>().pricingCatalog().then((rs) {
+      if (mounted) setState(() => _resources = rs);
+    }).catchError((_) {});
   }
 
   String _newId() => List.generate(8, (_) => 'abcdefghijkmnpqrstuvwxyz23456789'[Random().nextInt(32)]).join();
@@ -147,6 +153,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
                     _update(l);
                   },
                   onRemove: () => _update([...items]..removeAt(i)),
+                  resources: _resources,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -210,6 +217,7 @@ class _QuestionCard extends StatefulWidget {
   final ValueChanged<BookingQuestion> onChanged;
   final ValueChanged<int> onMove;
   final VoidCallback onRemove;
+  final List<ResourceEntry> resources;
   const _QuestionCard({
     super.key,
     required this.q,
@@ -218,6 +226,7 @@ class _QuestionCard extends StatefulWidget {
     required this.onChanged,
     required this.onMove,
     required this.onRemove,
+    this.resources = const [],
   });
   @override
   State<_QuestionCard> createState() => _QuestionCardState();
@@ -356,6 +365,12 @@ class _QuestionCardState extends State<_QuestionCard> {
                 ),
               ]),
             ],
+            const SizedBox(height: 14),
+            _ResourceScope(
+              value: q.resourceIds,
+              resources: widget.resources,
+              onChanged: (ids) => widget.onChanged(q.copyWith(resourceIds: ids)),
+            ),
             const SizedBox(height: 14),
             Container(height: 1, color: BK.line),
             if (!q.isText)
@@ -551,4 +566,97 @@ class _AddButton extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// "Berlaku untuk": semua resource (default) atau pilih beberapa, dgn pintasan
+/// per kategori ("+ semua STUDIO").
+class _ResourceScope extends StatefulWidget {
+  final List<String> value;
+  final List<ResourceEntry> resources;
+  final ValueChanged<List<String>> onChanged;
+  const _ResourceScope({required this.value, required this.resources, required this.onChanged});
+  @override
+  State<_ResourceScope> createState() => _ResourceScopeState();
+}
+
+class _ResourceScopeState extends State<_ResourceScope> {
+  late bool _picking = widget.value.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.value;
+    final some = _picking || v.isNotEmpty;
+    final cats = widget.resources.map((r) => r.category.trim()).where((c) => c.isNotEmpty).toSet().toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('BERLAKU UNTUK',
+          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+      const SizedBox(height: 8),
+      _Segmented(
+        value: some ? 'some' : 'all',
+        items: const [
+          ('all', Icons.select_all_rounded, 'Semua resource'),
+          ('some', Icons.tune_rounded, 'Pilih resource'),
+        ],
+        onChanged: (k) {
+          setState(() => _picking = k == 'some');
+          if (k == 'all') widget.onChanged(const []);
+        },
+      ),
+      if (some) ...[
+        const SizedBox(height: 10),
+        if (cats.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final c in cats)
+                () {
+                  final ids = widget.resources.where((r) => r.category.trim() == c).map((r) => r.resourceId).toList();
+                  final all = ids.every(v.contains);
+                  return GestureDetector(
+                    onTap: () => widget.onChanged(all
+                        ? v.where((x) => !ids.contains(x)).toList()
+                        : {...v, ...ids}.toList()),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+                      child: Text('${all ? '−' : '+'} semua $c',
+                          style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+                    ),
+                  );
+                }(),
+            ]),
+          ),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final r in widget.resources)
+            GestureDetector(
+              onTap: () => widget.onChanged(
+                  v.contains(r.resourceId) ? v.where((x) => x != r.resourceId).toList() : [...v, r.resourceId]),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: v.contains(r.resourceId) ? BK.accentSoft : BK.card,
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  border: Border.all(color: v.contains(r.resourceId) ? BK.accent : BK.line),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (v.contains(r.resourceId)) ...[
+                    const Icon(Icons.check_rounded, size: 14, color: BK.accent),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(r.resourceName,
+                      style: BKText.bodySm.copyWith(
+                          fontWeight: FontWeight.w700, color: v.contains(r.resourceId) ? BK.accent : BK.ink2)),
+                ]),
+              ),
+            ),
+        ]),
+        if (v.isEmpty && widget.resources.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Belum ada yang dipilih — pertanyaan berlaku untuk semua.',
+                style: BKText.captionN.copyWith(color: BK.pend)),
+          ),
+      ],
+    ]);
+  }
 }
