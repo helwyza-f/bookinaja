@@ -522,8 +522,9 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 		ev := b.event(tz, slug)
 		if ok {
 			if _, err := svc.Events.Update(cal, m.EventID, ev).Context(ctx).Do(); err != nil {
-				if isGone(err) {
-					ok = false // event dihapus manual di Google → buat ulang
+				if isGone(err) || isForbidden(err) {
+					// Event dihapus/dipindah/diubah pemiliknya di Google → buat ulang.
+					ok = false
 				} else {
 					return s.handleAPIErr(ctx, tenantID, err)
 				}
@@ -532,6 +533,13 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 		if !ok {
 			created, err := svc.Events.Insert(cal, ev).Context(ctx).Do()
 			if err != nil {
+				// Guard: hanya bila kalender ini pernah sukses (punya event
+				// tersinkron) — cegah loop membuat kalender baru terus-menerus.
+				if (isForbidden(err) || isGone(err)) && len(maps) > 0 {
+					// Kalender tak bisa ditulis lagi (dihapus / akses diubah di
+					// Google) → buat kalender baru & sinkron ulang dari awal.
+					return s.recreateCalendar(ctx, svc, tenantID, err)
+				}
 				return s.handleAPIErr(ctx, tenantID, err)
 			}
 			m.EventID = created.Id
@@ -557,7 +565,7 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 		if !gone {
 			continue // cuma keluar jendela waktu (sudah lewat) — biarkan
 		}
-		if err := svc.Events.Delete(cal, m.EventID).Context(ctx).Do(); err != nil && !isGone(err) {
+		if err := svc.Events.Delete(cal, m.EventID).Context(ctx).Do(); err != nil && !isGone(err) && !isForbidden(err) {
 			return s.handleAPIErr(ctx, tenantID, err)
 		}
 		_, _ = s.db.ExecContext(ctx, `DELETE FROM booking_gcal_events WHERE booking_id=$1`, id)
@@ -570,6 +578,40 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 func isGone(err error) bool {
 	var gerr *googleapi.Error
 	return errors.As(err, &gerr) && (gerr.Code == http.StatusNotFound || gerr.Code == http.StatusGone)
+}
+
+func isForbidden(err error) bool {
+	var gerr *googleapi.Error
+	if !errors.As(err, &gerr) || gerr.Code != http.StatusForbidden {
+		return false
+	}
+	// Kuota/rate limit juga 403 — jangan dianggap kalender rusak.
+	for _, e := range gerr.Errors {
+		if strings.Contains(strings.ToLower(e.Reason), "limit") {
+			return false
+		}
+	}
+	return true
+}
+
+// recreateCalendar membuat kalender Bookinaja baru utk tenant saat kalender
+// lama tak bisa ditulis, lalu menjadwalkan sinkron penuh.
+func (s *Service) recreateCalendar(ctx context.Context, svc *calendar.Service, tenantID uuid.UUID, cause error) error {
+	var name, tz string
+	_ = s.db.QueryRowxContext(ctx, `SELECT name, COALESCE(NULLIF(timezone,''),'Asia/Jakarta') FROM tenants WHERE id=$1`, tenantID).Scan(&name, &tz)
+	cal, err := svc.Calendars.Insert(&calendar.Calendar{
+		Summary:     "Bookinaja – " + strings.TrimSpace(name),
+		Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini — ubah dari aplikasi Bookinaja.",
+		TimeZone:    tz,
+	}).Context(ctx).Do()
+	if err != nil {
+		return s.handleAPIErr(ctx, tenantID, cause)
+	}
+	log.Printf("[gcal] tenant=%s kalender lama tak bisa ditulis (%v) → kalender baru %s", tenantID, cause, cal.Id)
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM booking_gcal_events WHERE tenant_id=$1`, tenantID)
+	_, _ = s.db.ExecContext(ctx, `UPDATE tenant_google_calendar SET calendar_id=$2, status='active', last_error='', updated_at=NOW() WHERE tenant_id=$1`, tenantID, cal.Id)
+	go s.Kick(tenantID)
+	return nil
 }
 
 func (s *Service) handleAPIErr(ctx context.Context, tenantID uuid.UUID, err error) error {
