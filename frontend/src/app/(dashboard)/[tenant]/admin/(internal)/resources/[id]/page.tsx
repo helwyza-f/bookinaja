@@ -28,7 +28,6 @@ import {
   Loader2,
   Settings2,
   CheckCircle2,
-  Check,
   ChevronRight,
   Image as ImageIcon,
   Store,
@@ -44,6 +43,7 @@ import {
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { BulkImageUpload } from "@/components/upload/bulk-image-upload";
 import ResourceDetailLoading from "./loading";
+import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
 const STATUS_ACTIVE = "available";
 const STATUS_INACTIVE = "maintenance";
@@ -84,7 +84,6 @@ export default function ResourceDetailPage() {
   const [gallery, setGallery] = useState<string[]>([]);
   const [category, setCategory] = useState("");
   const [knownCategories, setKnownCategories] = useState<string[]>([]);
-  const [newCategory, setNewCategory] = useState<string | null>(null);
   // Kategori yang sudah dipakai resource lain → chip pilihan (seperti kategori menu).
   useEffect(() => {
     api
@@ -96,11 +95,6 @@ export default function ResourceDetailPage() {
       })
       .catch(() => {});
   }, []);
-  const categoryOptions = useMemo(() => {
-    const set = new Set(knownCategories);
-    if (category.trim()) set.add(category.trim().toUpperCase());
-    return [...set].sort();
-  }, [knownCategories, category]);
   // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
   // 0 = Auto (ikut durasi paket / back-to-back).
   const [slotInterval, setSlotInterval] = useState<number>(0);
@@ -444,61 +438,7 @@ export default function ResourceDetailPage() {
           />
           <div className="space-y-2">
             <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</div>
-            <div className="flex flex-wrap gap-2">
-              {categoryOptions.map((c) => {
-                const on = category.trim().toUpperCase() === c;
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCategory(on ? "" : c)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold tracking-wide transition",
-                      on
-                        ? "border-blue-600 bg-blue-600 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-white/15 dark:bg-slate-900/50 dark:text-slate-200",
-                    )}
-                  >
-                    {on && <Check className="h-3.5 w-3.5" />}
-                    {c}
-                  </button>
-                );
-              })}
-              {newCategory === null ? (
-                <button
-                  type="button"
-                  onClick={() => setNewCategory("")}
-                  className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-600 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Baru
-                </button>
-              ) : (
-                <form
-                  className="flex items-center gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const v = newCategory.trim().toUpperCase();
-                    if (v) {
-                      setKnownCategories((p) => (p.includes(v) ? p : [...p, v]));
-                      setCategory(v);
-                    }
-                    setNewCategory(null);
-                  }}
-                >
-                  <Input
-                    autoFocus
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value.toUpperCase())}
-                    placeholder="MISAL: RUANGAN / LAPANGAN"
-                    className="h-9 w-56 rounded-lg text-xs font-semibold"
-                  />
-                  <Button type="submit" size="sm" className="h-9">Tambah</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-9" onClick={() => setNewCategory(null)}>
-                    Batal
-                  </Button>
-                </form>
-              )}
-            </div>
+            <CategoryChipPicker value={category} onChange={setCategory} options={knownCategories} />
             <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               Jadi chip filter di katalog landing. Pilih kategori yang sudah ada agar unit sejenis tergabung.
             </p>
