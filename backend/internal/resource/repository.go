@@ -121,6 +121,11 @@ func (r *Repository) ListPublicCatalogByTenant(ctx context.Context, tenantID uui
 		LEFT JOIN ranked_items ri ON ri.resource_id = r.id AND ri.row_no = 1
 		WHERE r.tenant_id = $1
 		  AND r.status NOT IN ('deleted', 'maintenance')
+		  -- Belum punya opsi harga utama = belum bisa dibooking → jangan tampil.
+		  AND EXISTS (
+		    SELECT 1 FROM resource_items x
+		    WHERE x.resource_id = r.id AND x.item_type IN ('main_option', 'main', 'console_option')
+		  )
 		ORDER BY r.sort_order ASC, r.name ASC
 	`, tenantID)
 	if err != nil {
