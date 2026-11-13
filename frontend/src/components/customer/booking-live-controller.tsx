@@ -315,9 +315,11 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
         eyebrow="Live Action"
       >
         <div className="space-y-4 p-4">
-          <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
-            Pilih tambahan durasi. Sistem akan langsung menambah billing booking customer.
-          </div>
+          {extendPackages.length === 0 ? (
+            <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
+              Pilih tambahan durasi. Sistem akan langsung menambah billing booking customer.
+            </div>
+          ) : null}
           {extendPackages.length > 0 ? (
             <ExtendPackagePanel
               packages={extendPackages}

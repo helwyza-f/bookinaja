@@ -120,7 +120,8 @@ export function ExtendPackagePanel({
         </div>
       ) : null}
 
-      <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-1">
+      {/* Satu scroll saja (milik sheet) — daftar tak punya scroll sendiri. */}
+      <div className="space-y-2">
         {rows.map(({ p, max, reason, current }) => {
           const on = sel?.p.id === p.id;
           const locked = max === 0;
@@ -175,6 +176,8 @@ export function ExtendPackagePanel({
         })}
       </div>
 
+      {/* Ringkasan + tombol menempel di bawah sheet saat daftar di-scroll. */}
+      <div className="sticky bottom-0 -mx-4 space-y-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur dark:border-white/10 dark:bg-[#0b1020]/95">
       {sel ? (
         <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
           <div className="flex items-center justify-between gap-3">
@@ -221,6 +224,7 @@ export function ExtendPackagePanel({
         {sel ? `Tambah ${fmtDuration(addMin)} · ${rp(total)}` : "Pilih paket"}
       </Button>
       <p className="text-center text-[11px] text-slate-400">Ditolak otomatis bila bentrok dengan booking berikutnya.</p>
+      </div>
     </div>
   );
 }
