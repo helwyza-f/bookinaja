@@ -582,11 +582,29 @@ class _ResourceScope extends StatefulWidget {
 class _ResourceScopeState extends State<_ResourceScope> {
   late bool _picking = widget.value.isNotEmpty;
 
+  // (kategori, resource) — urut sesuai kemunculan. Kategori kosong → ''.
+  List<(String, List<ResourceEntry>)> _groups() {
+    final map = <String, List<ResourceEntry>>{};
+    for (final r in widget.resources) {
+      map.putIfAbsent(r.category.trim(), () => []).add(r);
+    }
+    // Hanya satu kategori → tak perlu header (daftar polos).
+    if (map.length == 1) return [('', widget.resources)];
+    return map.entries.map((e) => (e.key, e.value)).toList();
+  }
+
+  // Nama ringkas di dalam grup: buang awalan kategori ("BACKDROP BROWN
+  // MINISTUDIO" di grup BACKDROP → "BROWN MINISTUDIO").
+  String _shortName(ResourceEntry r, String cat) {
+    final n = r.resourceName.trim();
+    if (cat.isEmpty || !n.toLowerCase().startsWith('${cat.toLowerCase()} ')) return n;
+    return n.substring(cat.length).trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = widget.value;
     final some = _picking || v.isNotEmpty;
-    final cats = widget.resources.map((r) => r.category.trim()).where((c) => c.isNotEmpty).toSet().toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('BERLAKU UNTUK',
           style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
@@ -604,52 +622,54 @@ class _ResourceScopeState extends State<_ResourceScope> {
       ),
       if (some) ...[
         const SizedBox(height: 10),
-        if (cats.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final c in cats)
+        // Dikelompokkan per kategori milik tenant sendiri; tanpa kategori →
+        // satu daftar polos.
+        for (final g in _groups()) ...[
+          if (g.$1.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: Row(children: [
+                Expanded(
+                  child: Text('${g.$1.toUpperCase()} · ${g.$2.length}',
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .5, color: BK.ink3)),
+                ),
                 () {
-                  final ids = widget.resources.where((r) => r.category.trim() == c).map((r) => r.resourceId).toList();
+                  final ids = g.$2.map((r) => r.resourceId).toList();
                   final all = ids.every(v.contains);
                   return GestureDetector(
-                    onTap: () => widget.onChanged(all
-                        ? v.where((x) => !ids.contains(x)).toList()
-                        : {...v, ...ids}.toList()),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-                      child: Text('${all ? '−' : '+'} semua $c',
-                          style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
-                    ),
+                    onTap: () => widget.onChanged(all ? v.where((x) => !ids.contains(x)).toList() : {...v, ...ids}.toList()),
+                    child: Text(all ? 'Hapus semua' : 'Pilih semua',
+                        style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
                   );
                 }(),
-            ]),
-          ),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final r in widget.resources)
-            GestureDetector(
-              onTap: () => widget.onChanged(
-                  v.contains(r.resourceId) ? v.where((x) => x != r.resourceId).toList() : [...v, r.resourceId]),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(
-                  color: v.contains(r.resourceId) ? BK.accentSoft : BK.card,
-                  borderRadius: BorderRadius.circular(BK.rPill),
-                  border: Border.all(color: v.contains(r.resourceId) ? BK.accent : BK.line),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (v.contains(r.resourceId)) ...[
-                    const Icon(Icons.check_rounded, size: 14, color: BK.accent),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(r.resourceName,
-                      style: BKText.bodySm.copyWith(
-                          fontWeight: FontWeight.w700, color: v.contains(r.resourceId) ? BK.accent : BK.ink2)),
-                ]),
-              ),
+              ]),
             ),
-        ]),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final r in g.$2)
+              GestureDetector(
+                onTap: () => widget.onChanged(
+                    v.contains(r.resourceId) ? v.where((x) => x != r.resourceId).toList() : [...v, r.resourceId]),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: v.contains(r.resourceId) ? BK.accentSoft : BK.card,
+                    borderRadius: BorderRadius.circular(BK.rPill),
+                    border: Border.all(color: v.contains(r.resourceId) ? BK.accent : BK.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (v.contains(r.resourceId)) ...[
+                      const Icon(Icons.check_rounded, size: 14, color: BK.accent),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(_shortName(r, g.$1),
+                        style: BKText.bodySm.copyWith(
+                            fontWeight: FontWeight.w700, color: v.contains(r.resourceId) ? BK.accent : BK.ink2)),
+                  ]),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 8),
+        ],
         if (v.isEmpty && widget.resources.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
