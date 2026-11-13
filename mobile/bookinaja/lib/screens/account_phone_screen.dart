@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
-import '../ui/auth_kit.dart';
 import '../ui/toast.dart';
 
 /// Lengkapi No. WhatsApp akun bisnis. Muncul setelah login/daftar bila akun
@@ -43,7 +42,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
     setState(() => _status = 'validating');
     _timer = Timer(const Duration(milliseconds: 700), () async {
       try {
-        final ok = await context.read<CustomersRepository>().validatePhone(v.trim());
+        final ok = await context.read<CustomersRepository>().validatePhone(_fullPhone);
         if (mounted) setState(() => _status = ok ? 'valid' : 'invalid');
       } catch (_) {
         if (mounted) setState(() => _status = 'invalid');
@@ -71,7 +70,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
     if (!_formKey.currentState!.validate() || _saving) return;
     setState(() => _saving = true);
     try {
-      await context.read<AuthController>().saveAccountPhone(_phone.text.trim());
+      await context.read<AuthController>().saveAccountPhone(_fullPhone);
       if (mounted) BkToast.success(context, 'Nomor WhatsApp disimpan');
     } catch (e) {
       if (mounted) BkToast.error(context, '$e');
@@ -80,46 +79,142 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
     }
   }
 
+  // Normalisasi input: buang 0 / 62 di depan (prefix +62 sudah tampil).
+  String get _fullPhone {
+    var d = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.startsWith('62')) d = d.substring(2);
+    if (d.startsWith('0')) d = d.substring(1);
+    return d.isEmpty ? '' : '62$d';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: BkAuthScaffold(
-        title: 'Lengkapi No. WhatsApp',
-        subtitle: 'Dipakai untuk menghubungimu soal akun, langganan, dan bantuan. Cukup sekali.',
-        compactHeader: true,
-        fields: [
-          BkAuthField(
-            controller: _phone,
-            label: 'No. WhatsApp',
-            icon: Icons.chat_outlined,
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.telephoneNumber],
-            onChanged: _onChanged,
-            onSubmitted: _save,
-            suffix: _suffix(),
-            helperText: _status == 'invalid'
-                ? 'Nomor ini tidak aktif di WhatsApp.'
-                : (_status == 'valid' ? 'Nomor WhatsApp aktif.' : null),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'No. WhatsApp wajib diisi';
-              if (_status != 'valid') return 'Pastikan nomor WhatsApp aktif dulu.';
-              return null;
-            },
+    final acc = context.watch<AuthController>().account;
+    final first = (acc?.name ?? '').trim().split(' ').first;
+    final (Color tone, IconData icon, String msg) = switch (_status) {
+      'validating' => (BK.ink3, Icons.hourglass_top_rounded, 'Mengecek nomor di WhatsApp…'),
+      'valid' => (BK.live, Icons.check_circle_rounded, 'Nomor aktif di WhatsApp'),
+      'invalid' => (BK.crit, Icons.error_rounded, 'Nomor ini tidak terdaftar di WhatsApp'),
+      _ => (BK.ink3, Icons.info_outline_rounded, 'Kami cek otomatis — tanpa kode OTP.'),
+    };
+
+    return Scaffold(
+      backgroundColor: BK.bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _formKey,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.r20)),
+                      child: const Icon(Icons.chat_rounded, color: BK.live, size: 30),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(first.isEmpty ? 'Satu langkah lagi' : 'Hai $first, satu langkah lagi',
+                      textAlign: TextAlign.center, style: BKText.h1.copyWith(fontSize: 22)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Isi No. WhatsApp kamu untuk notifikasi & bantuan akun. Cukup sekali.',
+                    textAlign: TextAlign.center,
+                    style: BKText.bodySmN,
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: BK.card,
+                      borderRadius: BorderRadius.circular(BK.r16),
+                      border: Border.all(color: BK.line),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('No. WhatsApp', style: BKText.bodyMd),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: BK.bg,
+                          borderRadius: BorderRadius.circular(BK.r14),
+                          border: Border.all(
+                            color: _status == 'invalid' ? BK.crit : (_status == 'valid' ? BK.live : BK.line),
+                            width: _status == 'idle' ? 1 : 1.5,
+                          ),
+                        ),
+                        child: Row(children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                            decoration: const BoxDecoration(border: Border(right: BorderSide(color: BK.line))),
+                            child: Text('+62', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700)),
+                          ),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _phone,
+                              autofocus: true,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.telephoneNumber],
+                              onChanged: _onChanged,
+                              onFieldSubmitted: (_) => _status == 'valid' ? _save() : null,
+                              style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: .5),
+                              decoration: const InputDecoration(
+                                hintText: '812 3456 7890',
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) return 'No. WhatsApp wajib diisi';
+                                if (_status != 'valid') return 'Pastikan nomor WhatsApp aktif dulu.';
+                                return null;
+                              },
+                            ),
+                          ),
+                          if (_suffix() != null) Padding(padding: const EdgeInsets.only(right: 12), child: _suffix()),
+                        ]),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Icon(icon, size: 16, color: tone),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(msg, style: BKText.captionN.copyWith(color: tone, fontWeight: FontWeight.w600))),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      disabledBackgroundColor: BK.line,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                    ),
+                    onPressed: _status == 'valid' && !_saving ? _save : null,
+                    child: _saving
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Simpan & lanjut', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  ),
+                  const SizedBox(height: 22),
+                  if (acc != null)
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Flexible(
+                        child: Text('Masuk sebagai ${acc.email}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+                      ),
+                      TextButton(
+                        onPressed: () => context.read<AuthController>().logout(),
+                        child: const Text('Keluar', style: TextStyle(color: BK.crit, fontWeight: FontWeight.w700)),
+                      ),
+                    ]),
+                ]),
+              ),
+            ),
           ),
-          const SizedBox(height: 20),
-          BkAuthButton(
-            label: 'Simpan & lanjut',
-            loading: _saving,
-            onPressed: _status == 'valid' ? _save : null,
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => context.read<AuthController>().logout(),
-            child: const Text('Keluar', style: TextStyle(color: BK.ink3)),
-          ),
-        ],
+        ),
       ),
     );
   }
