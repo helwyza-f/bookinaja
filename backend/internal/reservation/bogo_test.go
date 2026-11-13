@@ -29,9 +29,9 @@ func TestBogoFreeAt_Buy2Get1(t *testing.T) {
 
 func TestBogoExcessFree(t *testing.T) {
 	cases := []struct {
-		name                       string
+		name                        string
 		buyLegs, freeLegs, buy, get int
-		want                       int
+		want                        int
 	}{
 		{"beli1gratis1: beli hangus, gratis yatim", 0, 1, 1, 1, 1},
 		{"beli1gratis1: pasangan utuh", 1, 1, 1, 1, 0},

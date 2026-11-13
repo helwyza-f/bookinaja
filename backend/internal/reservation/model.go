@@ -172,7 +172,9 @@ type BookingDetail struct {
 	ResourceAddons      []ResourceItemSimple   `json:"resource_addons"`
 	// Paket utama resource yang bisa dipakai utk perpanjang sesi (mis. sesi
 	// pagi 4 jam diperpanjang dgn "Sesi 1 jam").
-	ResourceExtendOptions []ResourceExtendOption         `json:"resource_extend_options"`
+	ResourceExtendOptions []ResourceExtendOption `json:"resource_extend_options"`
+	// Paket utama yang dipakai booking (default pilihan perpanjang).
+	CurrentExtendItemID   *uuid.UUID                     `json:"current_extend_item_id"`
 	CanCustomerCancel     bool                           `db:"-" json:"can_customer_cancel"`
 	CanCustomerReschedule bool                           `db:"-" json:"can_customer_reschedule"`
 	CancelRequireReason   bool                           `db:"-" json:"cancel_require_reason"`
@@ -408,11 +410,16 @@ type ResourceItemSimple struct {
 }
 
 type ResourceExtendOption struct {
-	ID           uuid.UUID `json:"id" db:"id"`
-	Name         string    `json:"name" db:"name"`
-	Price        float64   `json:"price" db:"price"`
-	UnitDuration int       `json:"unit_duration" db:"unit_duration"`
-	PriceUnit    string    `json:"price_unit" db:"price_unit"`
+	ID           uuid.UUID        `json:"id" db:"id"`
+	Name         string           `json:"name" db:"name"`
+	Price        float64          `json:"price" db:"price"`
+	UnitDuration int              `json:"unit_duration" db:"unit_duration"`
+	PriceUnit    string           `json:"price_unit" db:"price_unit"`
+	Metadata     *json.RawMessage `json:"-" db:"metadata"`
+	// Aturan paket (dari metadata) utk UI: jam & hari yang diizinkan.
+	TimeFrom string `json:"time_from,omitempty" db:"-"`
+	TimeTo   string `json:"time_to,omitempty" db:"-"`
+	Days     []int  `json:"days,omitempty" db:"-"`
 }
 
 type AddOrderReq struct {

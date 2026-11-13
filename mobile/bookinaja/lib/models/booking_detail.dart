@@ -173,7 +173,19 @@ class ExtendPackage {
   final String name;
   final int price;
   final int unitDurationMin;
-  const ExtendPackage({required this.id, required this.name, required this.price, required this.unitDurationMin});
+  // Aturan paket (kosong = bebas): jam "HH:MM" & hari ISO 1=Sen..7=Min.
+  final String timeFrom;
+  final String timeTo;
+  final List<int> days;
+  const ExtendPackage({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.unitDurationMin,
+    this.timeFrom = '',
+    this.timeTo = '',
+    this.days = const [],
+  });
 
   factory ExtendPackage.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -183,6 +195,9 @@ class ExtendPackage {
       name: '${j['name'] ?? '-'}',
       price: money(j['price']),
       unitDurationMin: dur > 0 ? dur : 60,
+      timeFrom: '${j['time_from'] ?? ''}',
+      timeTo: '${j['time_to'] ?? ''}',
+      days: (j['days'] is List) ? (j['days'] as List).whereType<num>().map((e) => e.toInt()).toList() : const [],
     );
   }
 }
@@ -277,6 +292,7 @@ class BookingDetail {
   // Add-on/layanan resource yang bisa ditambahkan saat sesi (id, nama, harga).
   final List<ResourceAddonSimple> resourceAddons;
   final List<ExtendPackage> extendPackages;
+  final String currentExtendItemId;
   // Gating pembatalan oleh customer (khusus endpoint /user/me/bookings/:id) —
   // dihitung backend dari kebijakan tenant (enabled + status + cutoff). Berbeda
   // dari [canCancel] yang gating sisi admin.
@@ -336,6 +352,7 @@ class BookingDetail {
     this.holdUntil,
     this.resourceAddons = const [],
     this.extendPackages = const [],
+    this.currentExtendItemId = '',
     this.canCustomerCancel = false,
     this.canCustomerReschedule = false,
     this.cancelRequireReason = false,
@@ -512,6 +529,7 @@ class BookingDetail {
           .whereType<Map>()
           .map((e) => ResourceAddonSimple.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      currentExtendItemId: '${j['current_extend_item_id'] ?? ''}',
       extendPackages: asList(j['resource_extend_options'])
           .whereType<Map>()
           .map((e) => ExtendPackage.fromJson(Map<String, dynamic>.from(e)))

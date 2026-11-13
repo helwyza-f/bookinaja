@@ -871,6 +871,24 @@ func (s *Service) ExtendSessionWithItem(ctx context.Context, bookingID string, t
 	}
 	newEndTime := booking.EndTime.Add(time.Duration(additionalDuration*unitMinutes) * time.Minute)
 
+	// Paket lain: potongan tambahan [end lama, end baru] wajib memenuhi aturan
+	// jam & hari paket itu (mis. paket malam 18–21 tak bisa menyambung 12:00).
+	// Paket saat ini juga (mis. sesi pagi 08–12 tak bisa diperpanjang ke 16:00).
+	rulesItem := item
+	if rulesItem == nil {
+		rulesItem, _ = s.repo.GetBookingMainItem(ctx, bID)
+	}
+	if rulesItem != nil {
+		loc := s.resolveTenantLocation(ctx, tID)
+		ls, le := bookingWindowInLocation(booking.EndTime, newEndTime, loc)
+		if err := validatePackageTimeWindow(rulesItem.Metadata, ls, le); err != nil {
+			return err
+		}
+		if err := validatePackageDayWindow(rulesItem.Metadata, ls); err != nil {
+			return err
+		}
+	}
+
 	maxEnd := time.Date(
 		booking.EndTime.Year(),
 		booking.EndTime.Month(),

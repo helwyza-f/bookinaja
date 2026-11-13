@@ -537,16 +537,34 @@ func (r *Repository) CheckAvailability(ctx context.Context, resourceID uuid.UUID
 // ExtendSessionWithValidation memperbarui Quantity durasi paket utama dan billing secara atomik
 // ExtendItem = paket utama resource yang dipilih utk perpanjang sesi.
 type ExtendItem struct {
-	ID           uuid.UUID `db:"id"`
-	Name         string    `db:"name"`
-	Price        float64   `db:"price"`
-	UnitDuration int       `db:"unit_duration"`
+	ID           uuid.UUID        `db:"id"`
+	Name         string           `db:"name"`
+	Price        float64          `db:"price"`
+	UnitDuration int              `db:"unit_duration"`
+	Metadata     *json.RawMessage `db:"metadata"`
+}
+
+// GetBookingMainItem = paket utama booking (baris main dgn subtotal terbesar).
+func (r *Repository) GetBookingMainItem(ctx context.Context, bookingID uuid.UUID) (*ExtendItem, error) {
+	var it ExtendItem
+	err := r.db.GetContext(ctx, &it, `
+		SELECT ri.id, ri.name, COALESCE(ri.price, 0) AS price,
+			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_duration, ri.metadata
+		FROM booking_options bo
+		JOIN resource_items ri ON ri.id = bo.resource_item_id
+		WHERE bo.booking_id = $1 AND ri.item_type IN ('main_option', 'console_option', 'main')
+		ORDER BY bo.price_at_booking DESC
+		LIMIT 1`, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
 }
 
 func (r *Repository) GetExtendItem(ctx context.Context, resourceID, itemID uuid.UUID) (*ExtendItem, error) {
 	var it ExtendItem
 	err := r.db.GetContext(ctx, &it, `
-		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration, metadata
 		FROM resource_items
 		WHERE id = $1 AND resource_id = $2 AND item_type IN ('main_option', 'console_option', 'main')`, itemID, resourceID)
 	if err != nil {
@@ -875,11 +893,18 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	b.ResourceExtendOptions = make([]ResourceExtendOption, 0)
 	if err := r.db.SelectContext(ctx, &b.ResourceExtendOptions, `
 		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration,
-			COALESCE(price_unit, '') AS price_unit
+			COALESCE(price_unit, '') AS price_unit, metadata
 		FROM resource_items
 		WHERE resource_id = $1 AND item_type IN ('main_option', 'console_option', 'main')
 		ORDER BY COALESCE(NULLIF(unit_duration, 0), 60) ASC, price ASC, name ASC`, b.ResourceID); err != nil {
 		return err
+	}
+	for i := range b.ResourceExtendOptions {
+		o := &b.ResourceExtendOptions[i]
+		o.TimeFrom, o.TimeTo, o.Days = packageRules(o.Metadata)
+	}
+	if cur, err := r.GetBookingMainItem(ctx, b.ID); err == nil && cur != nil {
+		b.CurrentExtendItemID = &cur.ID
 	}
 
 	b.Events = make([]BookingEvent, 0)

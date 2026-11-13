@@ -133,19 +133,16 @@ class _ExtendSheetState extends State<ExtendSheet> {
               ),
           ]),
           const SizedBox(height: 4),
-          const Text('Pilih tambahan durasi. Opsi yang bentrok jadwal berikutnya terkunci.', style: BKText.captionN),
-          if (widget.allowPackages && d.extendPackages.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text('PAKET', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.ink3)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              _pkgChip(null, 'Paket saat ini · ${_fmtMin(d.unitDurationMin)}'),
-              for (final p in d.extendPackages) _pkgChip(p, '${p.name} · ${_fmtMin(p.unitDurationMin)}'),
-            ]),
-          ],
+          Text(
+              widget.allowPackages && d.extendPackages.isNotEmpty
+                  ? 'Pilih paket. Paket di luar jam/hari berlakunya atau yang bentrok jadwal berikutnya terkunci.'
+                  : 'Pilih tambahan durasi. Opsi yang bentrok jadwal berikutnya terkunci.',
+              style: BKText.captionN),
           const SizedBox(height: 14),
           if (_loading)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+          else if (widget.allowPackages && d.extendPackages.isNotEmpty)
+            _PackageExtendBody(detail: d, endMin: endMin, limitMin: _limitMin)
           else
             GridView.count(
               shrinkWrap: true,
@@ -156,6 +153,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
               childAspectRatio: 1.55,
               children: [for (int i = 1; i <= 4; i++) _optionCard(i, endMin, step)],
             ),
+          if (!(widget.allowPackages && d.extendPackages.isNotEmpty)) ...[
           const SizedBox(height: 14),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), disabledBackgroundColor: BK.line),
@@ -168,26 +166,8 @@ class _ExtendSheetState extends State<ExtendSheet> {
                   maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
+          ],
         ]),
-      ),
-    );
-  }
-
-  Widget _pkgChip(ExtendPackage? p, String label) {
-    final on = _pkg?.id == p?.id;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _pkg = p;
-        _selected = null;
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: on ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: on ? BK.accent : BK.line),
-        ),
-        child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
       ),
     );
   }
@@ -227,6 +207,193 @@ class _ExtendSheetState extends State<ExtendSheet> {
       ),
     );
   }
+}
+
+/// Isi sheet perpanjang dgn pilihan paket (admin): tiap paket dicek aturan jam
+/// & hari utk potongan tambahan, plus batas booking berikutnya ([limitMin]).
+class _PackageExtendBody extends StatefulWidget {
+  final BookingDetail detail;
+  final int endMin;
+  final int limitMin;
+  const _PackageExtendBody({required this.detail, required this.endMin, required this.limitMin});
+  @override
+  State<_PackageExtendBody> createState() => _PackageExtendBodyState();
+}
+
+class _PackageExtendBodyState extends State<_PackageExtendBody> {
+  static const _dayShort = ['', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  String? _selId;
+  int _count = 1;
+
+  int? _clock(String v) {
+    if (v.isEmpty) return null;
+    if (v == '24:00') return 1440;
+    final p = v.split(':');
+    if (p.length != 2) return null;
+    final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+    return (h == null || m == null) ? null : h * 60 + m;
+  }
+
+  String _hm(int min) => '${((min ~/ 60) % 24).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
+
+  // (maks unit yg lolos aturan & slot, alasan bila 0)
+  (int, String) _eval(ExtendPackage p) {
+    final end = widget.endMin;
+    final wd = widget.detail.endLocal?.weekday;
+    if (p.days.isNotEmpty && wd != null && !p.days.contains(wd)) {
+      return (0, 'Hanya ${p.days.map((d) => _dayShort[d]).join(', ')}');
+    }
+    var limit = widget.limitMin;
+    final from = _clock(p.timeFrom), to = _clock(p.timeTo);
+    if (from != null && to != null) {
+      if (end < from || end >= to) return (0, 'Hanya ${p.timeFrom}–${p.timeTo}');
+      if (to < limit) limit = to;
+    }
+    final max = ((limit - end) ~/ p.unitDurationMin).clamp(0, 8);
+    if (max == 0) {
+      if (widget.limitMin < 1440 && (to == null || widget.limitMin <= to)) return (0, 'Bentrok jadwal berikutnya');
+      return (0, to != null ? 'Tak muat sebelum ${p.timeTo}' : 'Lewat tengah malam');
+    }
+    return (max, '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.detail;
+    final rows = [
+      for (final p in d.extendPackages) (p: p, ev: _eval(p), cur: p.id == d.currentExtendItemId),
+    ]..sort((a, b) {
+        final c = (b.cur ? 1 : 0) - (a.cur ? 1 : 0);
+        return c != 0 ? c : (b.ev.$1 > 0 ? 1 : 0) - (a.ev.$1 > 0 ? 1 : 0);
+      });
+    _selId ??= rows.where((r) => r.ev.$1 > 0).map((r) => r.p.id).firstOrNull;
+    final sel = rows.where((r) => r.p.id == _selId && r.ev.$1 > 0).firstOrNull;
+    final qty = sel == null ? 0 : _count.clamp(1, sel.ev.$1);
+    final addMin = sel == null ? 0 : qty * sel.p.unitDurationMin;
+    final cost = sel == null ? 0 : qty * sel.p.price;
+
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.42),
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: rows.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final r = rows[i];
+            final locked = r.ev.$1 == 0;
+            final on = sel?.p.id == r.p.id;
+            final rule = r.p.timeFrom.isNotEmpty ? '${r.p.timeFrom}–${r.p.timeTo}' : (r.p.days.isEmpty ? 'Semua jam' : '');
+            final days = r.p.days.isEmpty ? '' : ' · ${r.p.days.map((x) => _dayShort[x]).join(', ')}';
+            return GestureDetector(
+              onTap: locked ? null : () => setState(() { _selId = r.p.id; _count = 1; }),
+              child: Opacity(
+                opacity: locked ? 0.5 : 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: on ? BK.accentSoft : BK.card,
+                    borderRadius: BorderRadius.circular(BK.r14),
+                    border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
+                  ),
+                  child: Row(children: [
+                    Icon(on ? Icons.check_circle : (locked ? Icons.lock_outline : Icons.radio_button_unchecked),
+                        size: 20, color: on ? BK.accent : BK.ink3),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Flexible(child: Text(r.p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd)),
+                          if (r.cur) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: BK.ink, borderRadius: BorderRadius.circular(BK.rPill)),
+                              child: Text('Paket booking', style: BKText.hint.copyWith(color: BK.card, fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ]),
+                        const SizedBox(height: 2),
+                        Text('${_fmtMin(r.p.unitDurationMin)}${rule.isEmpty ? '' : ' · $rule'}$days', style: BKText.captionN),
+                        if (locked)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(r.ev.$2, style: BKText.captionN.copyWith(color: BK.crit, fontWeight: FontWeight.w700)),
+                          ),
+                      ]),
+                    ),
+                    Text('Rp${rupiah(r.p.price)}', style: BKText.bodyMd),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (sel != null)
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
+          child: Column(children: [
+            Row(children: [
+              const Expanded(child: Text('Jumlah', style: BKText.bodyMd)),
+              IconButton.outlined(
+                onPressed: qty <= 1 ? null : () => setState(() => _count = qty - 1),
+                icon: const Icon(Icons.remove, size: 18),
+              ),
+              SizedBox(width: 36, child: Text('$qty', textAlign: TextAlign.center, style: BKText.title)),
+              IconButton.outlined(
+                onPressed: qty >= sel.ev.$1 ? null : () => setState(() => _count = qty + 1),
+                icon: const Icon(Icons.add, size: 18),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              _stat('Tambah', '+${_fmtMin(addMin)}'),
+              const SizedBox(width: 8),
+              _stat('Selesai jadi', _hm(widget.endMin + addMin)),
+              const SizedBox(width: 8),
+              _stat('Biaya', '+Rp${rupiah(cost)}', accent: true),
+            ]),
+          ]),
+        )
+      else
+        const Padding(
+          padding: EdgeInsets.all(8),
+          child: Text('Tidak ada paket yang bisa ditambahkan saat ini.', textAlign: TextAlign.center, style: BKText.captionN),
+        ),
+      const SizedBox(height: 12),
+      FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
+        onPressed: sel == null
+            ? null
+            : () => Navigator.pop<ExtendPick>(
+                context, (count: qty, itemId: sel.p.id, label: '${_fmtMin(addMin)} ($qty× ${sel.p.name})')),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(sel == null ? 'Pilih paket' : 'Tambah ${_fmtMin(addMin)} · Rp${rupiah(cost)}',
+              maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _stat(String label, String value, {bool accent = false}) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+          child: Column(children: [
+            Text(label.toUpperCase(), style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: BK.ink3)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: BKText.bodyMd.copyWith(color: accent ? BK.accent : BK.ink)),
+            ),
+          ]),
+        ),
+      );
 }
 
 /// Bottom sheet ubah jadwal (reschedule) berbasis grid — konsisten dengan flow
