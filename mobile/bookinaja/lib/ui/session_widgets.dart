@@ -54,13 +54,24 @@ class _SessionTimerState extends State<SessionTimer> {
   }
 }
 
+/// Hasil sheet perpanjang: jumlah satuan + paket (null = paket saat ini).
+typedef ExtendPick = ({int count, String? itemId, String label});
+
+String _fmtMin(int m) {
+  if (m % 60 == 0) return '${m ~/ 60} jam';
+  if (m > 60) return '${m ~/ 60} jam ${m % 60} mnt';
+  return '$m mnt';
+}
+
 /// Bottom sheet perpanjang sesi, slot-aware: opsi durasi yang bentrok dengan
 /// jadwal berikutnya terkunci. [loadBusy] mengambil slot sibuk untuk tanggal
 /// sesi. Return via Navigator.pop(int) = jumlah satuan tambahan; null = urung.
 class ExtendSheet extends StatefulWidget {
   final BookingDetail detail;
   final Future<List<BusySlot>> Function(DateTime date) loadBusy;
-  const ExtendSheet({super.key, required this.detail, required this.loadBusy});
+  // true (admin) → boleh pilih paket utama lain. Customer: paket saat ini saja.
+  final bool allowPackages;
+  const ExtendSheet({super.key, required this.detail, required this.loadBusy, this.allowPackages = false});
   @override
   State<ExtendSheet> createState() => _ExtendSheetState();
 }
@@ -69,6 +80,11 @@ class _ExtendSheetState extends State<ExtendSheet> {
   List<BusySlot> _busy = const [];
   bool _loading = true;
   int? _selected;
+  ExtendPackage? _pkg; // null = paket yang sedang dipakai
+
+  int get _step => _pkg?.unitDurationMin ?? widget.detail.unitDurationMin;
+  int get _price => _pkg?.price ?? widget.detail.unitPrice;
+  String _unitText(int n) => _pkg == null ? '$n ${widget.detail.unitLabel}' : '${_fmtMin(n * _step)} ($n× ${_pkg!.name})';
 
   @override
   void initState() {
@@ -102,7 +118,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
   Widget build(BuildContext context) {
     final d = widget.detail;
     final endMin = d.endMinutes ?? 0;
-    final step = d.unitDurationMin;
+    final step = _step;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -118,6 +134,15 @@ class _ExtendSheetState extends State<ExtendSheet> {
           ]),
           const SizedBox(height: 4),
           const Text('Pilih tambahan durasi. Opsi yang bentrok jadwal berikutnya terkunci.', style: BKText.captionN),
+          if (widget.allowPackages && d.extendPackages.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('PAKET', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.ink3)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _pkgChip(null, 'Paket saat ini · ${_fmtMin(d.unitDurationMin)}'),
+              for (final p in d.extendPackages) _pkgChip(p, '${p.name} · ${_fmtMin(p.unitDurationMin)}'),
+            ]),
+          ],
           const SizedBox(height: 14),
           if (_loading)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
@@ -134,10 +159,12 @@ class _ExtendSheetState extends State<ExtendSheet> {
           const SizedBox(height: 14),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), disabledBackgroundColor: BK.line),
-            onPressed: _selected == null ? null : () => Navigator.pop(context, _selected),
+            onPressed: _selected == null
+                ? null
+                : () => Navigator.pop<ExtendPick>(context, (count: _selected!, itemId: _pkg?.id, label: _unitText(_selected!))),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(_selected == null ? 'Pilih durasi dulu' : 'Perpanjang +$_selected ${d.unitLabel}',
+              child: Text(_selected == null ? 'Pilih durasi dulu' : 'Perpanjang +${_unitText(_selected!)}',
                   maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
@@ -146,12 +173,31 @@ class _ExtendSheetState extends State<ExtendSheet> {
     );
   }
 
+  Widget _pkgChip(ExtendPackage? p, String label) {
+    final on = _pkg?.id == p?.id;
+    return GestureDetector(
+      onTap: () => setState(() {
+        _pkg = p;
+        _selected = null;
+      }),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? BK.accentSoft : BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: on ? BK.accent : BK.line),
+        ),
+        child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
+      ),
+    );
+  }
+
   Widget _optionCard(int i, int endMin, int step) {
-    final d = widget.detail;
     final newEnd = endMin + step * i;
     final blocked = newEnd > _limitMin;
     final on = _selected == i;
-    final cost = d.unitPrice * i;
+    final cost = _price * i;
+    final unit = _pkg == null ? widget.detail.unitLabel : _fmtMin(step * i);
     return GestureDetector(
       onTap: blocked ? null : () => setState(() => _selected = i),
       child: Opacity(
@@ -174,7 +220,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
                   Text(_hm(newEnd), style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                 ]),
             ]),
-            Text(blocked ? 'Bentrok jadwal' : (cost > 0 ? '+Rp${rupiah(cost)} · ${d.unitLabel}' : d.unitLabel),
+            Text(blocked ? 'Bentrok jadwal' : (cost > 0 ? '+Rp${rupiah(cost)} · $unit' : unit),
                 style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: blocked ? BK.crit : BK.ink2)),
           ]),
         ),

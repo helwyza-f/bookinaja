@@ -837,6 +837,13 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 
 // ExtendSession menangani penambahan durasi dari Admin Panel/POS Live Dashboard
 func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID string, additionalDuration int, actor ActorContext) error {
+	return s.ExtendSessionWithItem(ctx, bookingID, tenantID, additionalDuration, "", actor)
+}
+
+// ExtendSessionWithItem: itemID kosong = tambah paket yang sedang dipakai
+// (perilaku lama). itemID terisi = tambah paket utama lain dari resource yang
+// sama (mis. sesi pagi 4 jam + "Sesi 1 jam"); durasi & harga ikut paket itu.
+func (s *Service) ExtendSessionWithItem(ctx context.Context, bookingID string, tenantID string, additionalDuration int, itemID string, actor ActorContext) error {
 	bID, _ := uuid.Parse(bookingID)
 	tID, _ := uuid.Parse(tenantID)
 
@@ -848,6 +855,19 @@ func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID 
 	unitMinutes := booking.UnitDuration
 	if unitMinutes <= 0 {
 		unitMinutes = 60
+	}
+	var item *ExtendItem
+	if strings.TrimSpace(itemID) != "" {
+		iid, perr := uuid.Parse(strings.TrimSpace(itemID))
+		if perr != nil {
+			return errors.New("PAKET TIDAK VALID")
+		}
+		it, ierr := s.repo.GetExtendItem(ctx, booking.ResourceID, iid)
+		if ierr != nil || it == nil {
+			return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+		}
+		item = it
+		unitMinutes = it.UnitDuration
 	}
 	newEndTime := booking.EndTime.Add(time.Duration(additionalDuration*unitMinutes) * time.Minute)
 
@@ -869,6 +889,7 @@ func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID 
 		booking.EndTime,
 		newEndTime,
 		additionalDuration,
+		item,
 		actor,
 	)
 	if err == nil {

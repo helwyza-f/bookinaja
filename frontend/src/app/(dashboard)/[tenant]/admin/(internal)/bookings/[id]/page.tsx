@@ -61,7 +61,7 @@ import {
   type RealtimeEvent,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import { BookingLiveController } from "@/components/customer/booking-live-controller";
+import { BookingLiveController, type ExtendPackage } from "@/components/customer/booking-live-controller";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type BookingOption = {
@@ -923,9 +923,10 @@ export default function BookingDetailPage() {
   }, [showLiveController, enableFnb, canManageLiveOrders]);
 
   const handleExtendSession = useCallback(
-    async (count: number) => {
+    async (count: number, itemId?: string) => {
       await api.post(`/bookings/${params.id}/extend`, {
         additional_duration: count,
+        ...(itemId ? { resource_item_id: itemId } : {}),
       });
       toast.success("Sesi diperpanjang");
       await fetchDetail("background");
@@ -1746,6 +1747,9 @@ export default function BookingDetailPage() {
                     canOrderAddon={canAddAddon}
                     canComplete={canCompleteSession}
                     onExtend={handleExtendSession}
+                    extendPackages={
+                      (booking as { resource_extend_options?: ExtendPackage[] }).resource_extend_options || []
+                    }
                     onOrderFnb={handleAddFnb}
                     onOrderAddon={handleAddons}
                     completeLabel={canCompleteAndSettle && canSettleCash ? "Akhiri & Lunasi" : "Akhiri sesi"}

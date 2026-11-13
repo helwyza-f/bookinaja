@@ -535,7 +535,27 @@ func (r *Repository) CheckAvailability(ctx context.Context, resourceID uuid.UUID
 }
 
 // ExtendSessionWithValidation memperbarui Quantity durasi paket utama dan billing secara atomik
-func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.UUID, resourceID uuid.UUID, currentEnd, newEnd time.Time, additionalDuration int, actor ActorContext) error {
+// ExtendItem = paket utama resource yang dipilih utk perpanjang sesi.
+type ExtendItem struct {
+	ID           uuid.UUID `db:"id"`
+	Name         string    `db:"name"`
+	Price        float64   `db:"price"`
+	UnitDuration int       `db:"unit_duration"`
+}
+
+func (r *Repository) GetExtendItem(ctx context.Context, resourceID, itemID uuid.UUID) (*ExtendItem, error) {
+	var it ExtendItem
+	err := r.db.GetContext(ctx, &it, `
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration
+		FROM resource_items
+		WHERE id = $1 AND resource_id = $2 AND item_type IN ('main_option', 'console_option', 'main')`, itemID, resourceID)
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
+func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.UUID, resourceID uuid.UUID, currentEnd, newEnd time.Time, additionalDuration int, item *ExtendItem, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -565,6 +585,26 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		return err
 	}
 
+	// 3a. Perpanjang dgn paket lain (mis. +1 "Sesi 1 jam") → baris paket itu
+	// ditambah (qty & subtotal), atau dibuat bila belum ada di booking.
+	if item != nil {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE booking_options SET quantity = quantity + $3, price_at_booking = price_at_booking + $4
+			WHERE booking_id = $1 AND resource_item_id = $2`,
+			bID, item.ID, additionalDuration, item.Price*float64(additionalDuration))
+		if err != nil {
+			return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking)
+				VALUES (gen_random_uuid(), $1, $2, $3, $4)`,
+				bID, item.ID, additionalDuration, item.Price*float64(additionalDuration)); err != nil {
+				return fmt.Errorf("gagal menambah paket perpanjangan: %w", err)
+			}
+		}
+	}
+
 	// 3. Update Quantity & Subtotal pada Paket Utama (Bukan Insert Baru)
 	updateOptionQuery := `
 		UPDATE booking_options 
@@ -576,9 +616,11 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		AND booking_options.booking_id = $1 
 		AND (ri.item_type = 'main_option' OR ri.item_type = 'console_option' OR ri.item_type = 'main')`
 
-	_, err = tx.ExecContext(ctx, updateOptionQuery, bID, additionalDuration)
-	if err != nil {
-		return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+	if item == nil {
+		_, err = tx.ExecContext(ctx, updateOptionQuery, bID, additionalDuration)
+		if err != nil {
+			return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+		}
 	}
 
 	if err := r.recalculateBookingTotalsTx(ctx, tx, bID); err != nil {
@@ -599,8 +641,8 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		ActorRole:   actor.Role,
 		EventType:   "session.extended",
 		Title:       "Sesi diperpanjang",
-		Description: fmt.Sprintf("Durasi ditambah %d sesi.", additionalDuration),
-		Metadata:    map[string]any{"additional_duration": additionalDuration, "old_end_time": currentEnd, "new_end_time": newEnd},
+		Description: extendDescription(additionalDuration, item),
+		Metadata:    extendMetadata(additionalDuration, item, currentEnd, newEnd),
 	}); err != nil {
 		return err
 	}
@@ -828,6 +870,16 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	}
 	if !b.ControllerFeatures.EnableAddons {
 		b.ResourceAddons = make([]ResourceItemSimple, 0)
+	}
+
+	b.ResourceExtendOptions = make([]ResourceExtendOption, 0)
+	if err := r.db.SelectContext(ctx, &b.ResourceExtendOptions, `
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration,
+			COALESCE(price_unit, '') AS price_unit
+		FROM resource_items
+		WHERE resource_id = $1 AND item_type IN ('main_option', 'console_option', 'main')
+		ORDER BY COALESCE(NULLIF(unit_duration, 0), 60) ASC, price ASC, name ASC`, b.ResourceID); err != nil {
+		return err
 	}
 
 	b.Events = make([]BookingEvent, 0)
@@ -2551,4 +2603,21 @@ func (r *Repository) SetCancellationReason(ctx context.Context, bookingID uuid.U
 // LogBookingEvent mencatat 1 event ke timeline (pakai koneksi utama).
 func (r *Repository) LogBookingEvent(ctx context.Context, input BookingEventInput) error {
 	return r.CreateBookingEvent(ctx, r.db, input)
+}
+
+func extendDescription(n int, item *ExtendItem) string {
+	if item == nil {
+		return fmt.Sprintf("Durasi ditambah %d sesi.", n)
+	}
+	return fmt.Sprintf("Durasi ditambah %d× %s (+%d menit).", n, item.Name, n*item.UnitDuration)
+}
+
+func extendMetadata(n int, item *ExtendItem, oldEnd, newEnd time.Time) map[string]any {
+	m := map[string]any{"additional_duration": n, "old_end_time": oldEnd, "new_end_time": newEnd}
+	if item != nil {
+		m["resource_item_id"] = item.ID
+		m["item_name"] = item.Name
+		m["added_minutes"] = n * item.UnitDuration
+	}
+	return m
 }

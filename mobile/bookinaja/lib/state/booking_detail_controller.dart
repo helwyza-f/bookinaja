@@ -201,7 +201,8 @@ class BookingDetailController extends ChangeNotifier {
       return null;
     }
   }
-  Future<bool> extend(int units) => _act(() => _repo.extendSession(bookingId, units));
+  Future<bool> extend(int units, {String? itemId}) =>
+      _act(() => _repo.extendSession(bookingId, units, itemId: itemId));
 
   /// Tambah beberapa F&B sekaligus (satu reload). items: (id, qty>0).
   Future<bool> addFnbItems(List<({String id, int qty})> items) => _act(() async {

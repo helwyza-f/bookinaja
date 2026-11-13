@@ -1117,14 +1117,15 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _confirmExtend(BookingDetail d) async {
     final repo = context.read<CustomerBookingRepository>();
-    final units = await showAdaptiveSheet<int>(
+    final pick = await showAdaptiveSheet<ExtendPick>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ExtendSheet(detail: d, loadBusy: (date) => repo.availability(widget.bookingId, date)),
     );
-    if (units == null || units <= 0 || !mounted) return;
+    final units = pick?.count ?? 0;
+    if (units <= 0 || !mounted) return;
     await _runAction(() => repo.extend(widget.bookingId, units), success: 'Durasi diperpanjang');
   }
 

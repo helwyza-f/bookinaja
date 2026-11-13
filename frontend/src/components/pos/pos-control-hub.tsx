@@ -168,6 +168,7 @@ export type POSSessionDetail = ExtendSession & {
   resource_name?: string;
   timezone?: string;
   resource_addons?: AddonItem[];
+  resource_extend_options?: { id: string; name: string; price: number; unit_duration: number }[];
   start_time: string;
   end_time: string;
   status?: string;
@@ -918,9 +919,10 @@ function TimedBookingControlHubInner({
     }
   };
 
-  const handleLiveExtend = async (count: number) => {
+  const handleLiveExtend = async (count: number, itemId?: string) => {
     await api.post(`/bookings/${session.id}/extend`, {
       additional_duration: count,
+      ...(itemId ? { resource_item_id: itemId } : {}),
     });
     toast.success("Sesi diperpanjang");
     await onRefresh(session.id);
@@ -1365,6 +1367,7 @@ function TimedBookingControlHubInner({
               canOrderAddon={canWriteBookings}
               canComplete={canCompleteSessions}
               onExtend={handleLiveExtend}
+              extendPackages={session.resource_extend_options || []}
               onOrderFnb={handleLiveAddFnb}
               onOrderAddon={handleLiveAddons}
               onComplete={() => handleStatusUpdate("completed")}

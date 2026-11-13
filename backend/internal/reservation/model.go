@@ -154,22 +154,25 @@ type ControllerFeatureFlags struct {
 
 type BookingDetail struct {
 	Booking
-	TenantName            string                         `db:"tenant_name" json:"tenant_name"`
-	TenantSlug            string                         `db:"tenant_slug" json:"tenant_slug"`
-	TenantGooglePlaceID   string                         `db:"tenant_google_place_id" json:"tenant_google_place_id,omitempty"`
-	Timezone              string                         `db:"timezone" json:"timezone"`
-	BookingFormConfig     JSONB                          `db:"booking_form_config" json:"-"`
-	ControllerFeatures    ControllerFeatureFlags         `json:"controller_features"`
-	CustomerName          string                         `db:"customer_name" json:"customer_name"`
-	CustomerPhone         string                         `db:"customer_phone" json:"customer_phone"`
-	ResourceName          string                         `db:"resource_name" json:"resource_name"`
-	UnitPrice             float64                        `db:"unit_price" json:"unit_price"`
-	UnitDuration          int                            `db:"unit_duration" json:"unit_duration"`
-	TotalResource         float64                        `db:"total_resource" json:"total_resource"`
-	TotalFnb              float64                        `db:"total_fnb" json:"total_fnb"`
-	GrandTotal            float64                        `db:"grand_total" json:"grand_total"`
-	DiscountAmount        float64                        `db:"discount_amount" json:"discount_amount"`
-	ResourceAddons        []ResourceItemSimple           `json:"resource_addons"`
+	TenantName          string                 `db:"tenant_name" json:"tenant_name"`
+	TenantSlug          string                 `db:"tenant_slug" json:"tenant_slug"`
+	TenantGooglePlaceID string                 `db:"tenant_google_place_id" json:"tenant_google_place_id,omitempty"`
+	Timezone            string                 `db:"timezone" json:"timezone"`
+	BookingFormConfig   JSONB                  `db:"booking_form_config" json:"-"`
+	ControllerFeatures  ControllerFeatureFlags `json:"controller_features"`
+	CustomerName        string                 `db:"customer_name" json:"customer_name"`
+	CustomerPhone       string                 `db:"customer_phone" json:"customer_phone"`
+	ResourceName        string                 `db:"resource_name" json:"resource_name"`
+	UnitPrice           float64                `db:"unit_price" json:"unit_price"`
+	UnitDuration        int                    `db:"unit_duration" json:"unit_duration"`
+	TotalResource       float64                `db:"total_resource" json:"total_resource"`
+	TotalFnb            float64                `db:"total_fnb" json:"total_fnb"`
+	GrandTotal          float64                `db:"grand_total" json:"grand_total"`
+	DiscountAmount      float64                `db:"discount_amount" json:"discount_amount"`
+	ResourceAddons      []ResourceItemSimple   `json:"resource_addons"`
+	// Paket utama resource yang bisa dipakai utk perpanjang sesi (mis. sesi
+	// pagi 4 jam diperpanjang dgn "Sesi 1 jam").
+	ResourceExtendOptions []ResourceExtendOption         `json:"resource_extend_options"`
 	CanCustomerCancel     bool                           `db:"-" json:"can_customer_cancel"`
 	CanCustomerReschedule bool                           `db:"-" json:"can_customer_reschedule"`
 	CancelRequireReason   bool                           `db:"-" json:"cancel_require_reason"`
@@ -402,6 +405,14 @@ type ResourceItemSimple struct {
 	Name     string    `json:"name" db:"name"`
 	Price    float64   `json:"price" db:"price"`
 	ItemType string    `db:"item_type"`
+}
+
+type ResourceExtendOption struct {
+	ID           uuid.UUID `json:"id" db:"id"`
+	Name         string    `json:"name" db:"name"`
+	Price        float64   `json:"price" db:"price"`
+	UnitDuration int       `json:"unit_duration" db:"unit_duration"`
+	PriceUnit    string    `json:"price_unit" db:"price_unit"`
 }
 
 type AddOrderReq struct {
