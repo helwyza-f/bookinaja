@@ -10,6 +10,7 @@ import '../ui/skeletons.dart';
 import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
+import '../models/customer.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
@@ -176,9 +177,15 @@ class _FlowState extends State<_Flow> {
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => _CustomerPickerSheet(load: c.customerList),
+          builder: (_) => _CustomerPickerSheet(load: c.customerModels),
         );
     if (selected == null || !mounted) return;
+    // id kosong = "pakai sebagai pelanggan baru" → isi form saja.
+    if (selected.id.isEmpty) {
+      if (selected.phone.isNotEmpty) _phone.text = selected.phone;
+      if (selected.name.isNotEmpty) _name.text = selected.name;
+      return;
+    }
     _phone.text = selected.phone;
     _name.text = selected.name;
     c.pickCustomer(
@@ -2046,17 +2053,16 @@ class _FlowState extends State<_Flow> {
 /// Bottom sheet pemilih pelanggan dari daftar CRM (cari nama/nomor).
 class _CustomerPickerSheet extends StatefulWidget {
   const _CustomerPickerSheet({required this.load});
-  final Future<List<({String id, String name, String phone, String tier})>>
-  Function()
-  load;
+  final Future<List<Customer>> Function() load;
 
   @override
   State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
 }
 
 class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
-  List<({String id, String name, String phone, String tier})>? _all;
+  List<Customer>? _all;
   String? _error;
+  final _search = TextEditingController();
   String _q = '';
 
   @override
@@ -2065,29 +2071,76 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
     _fetch();
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetch() async {
     try {
       final list = await widget.load();
+      // Yang baru datang dulu (paling mungkin dicari), lalu nama.
+      list.sort((a, b) {
+        final la = a.lastVisit, lb = b.lastVisit;
+        if (la != null && lb != null) return lb.compareTo(la);
+        if (la != null) return -1;
+        if (lb != null) return 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
       if (mounted) setState(() => _all = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
   }
 
+  // Nomor dinormalisasi ke bentuk 8xxx agar "0812", "62812", "+62 812" sama.
+  static String _digits(String v) {
+    var d = v.replaceAll(RegExp(r'\D'), '');
+    if (d.startsWith('62')) d = d.substring(2);
+    if (d.startsWith('0')) d = d.substring(1);
+    return d;
+  }
+
+  static String _fmtPhone(String raw) {
+    final d = _digits(raw);
+    if (d.isEmpty) return raw;
+    final local = '0$d';
+    final b = StringBuffer();
+    for (var i = 0; i < local.length; i++) {
+      if (i == 4 || i == 8) b.write('-');
+      b.write(local[i]);
+    }
+    return b.toString();
+  }
+
+  static String _ago(DateTime? t) {
+    if (t == null) return '';
+    final d = DateTime.now().difference(t).inDays;
+    if (d <= 0) return 'hari ini';
+    if (d == 1) return 'kemarin';
+    if (d < 30) return '$d hari lalu';
+    if (d < 365) return '${d ~/ 30} bln lalu';
+    return '${d ~/ 365} thn lalu';
+  }
+
+  void _pick(Customer c) => Navigator.pop(context, (id: c.id, name: c.name, phone: c.phone, tier: c.tier));
+
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
+    final qd = _digits(q);
     final items = (_all ?? [])
-        .where(
-          (c) =>
-              q.isEmpty ||
-              c.name.toLowerCase().contains(q) ||
-              c.phone.contains(q),
-        )
+        .where((c) =>
+            q.isEmpty ||
+            c.name.toLowerCase().contains(q) ||
+            (qd.length >= 3 && _digits(c.phone).contains(qd)))
         .toList();
+    final isNumber = qd.length >= 6 && RegExp(r'^[\d\s+\-]+$').hasMatch(q);
+
     return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
+      initialChildSize: 0.82,
+      minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
@@ -2095,88 +2148,165 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
           color: BK.bg,
           borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
         ),
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           children: [
             const SizedBox(height: 10),
             Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(
-                color: BK.line,
-                borderRadius: BorderRadius.circular(BK.r4),
-              ),
+              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4)),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(18, 14, 10, 4),
+              child: Row(children: [
+                const Expanded(child: Text('Pilih pelanggan', style: BKText.title)),
+                if (_all != null)
+                  Text('${_all!.length} pelanggan', style: BKText.captionN),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: 20, color: BK.ink2),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: TextField(
+                controller: _search,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
                 onChanged: (v) => setState(() => _q = v),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  hintText: 'Cari nama / nomor',
+                  hintText: 'Cari nama atau No. WhatsApp',
+                  filled: true,
+                  fillColor: BK.card,
                   isDense: true,
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(BK.rSm),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                  prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+                  suffixIcon: _q.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.cancel, size: 18, color: BK.ink3),
+                          onPressed: () => setState(() {
+                            _search.clear();
+                            _q = '';
+                          }),
+                        ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.r14),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.r14),
+                    borderSide: const BorderSide(color: BK.accent, width: 1.5),
                   ),
                 ),
               ),
             ),
+            if (_all != null && q.isEmpty && items.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 2, 20, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('TERAKHIR DATANG',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+                ),
+              ),
             Expanded(
               child: _error != null
-                  ? Center(
-                      child: Text(
-                        'Gagal memuat: $_error',
-                        style: const TextStyle(color: BK.crit),
-                      ),
-                    )
+                  ? Center(child: Text('Gagal memuat: $_error', style: const TextStyle(color: BK.crit)))
                   : _all == null
-                  ? const LoadingList()
-                  : items.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Tidak ada pelanggan',
-                        style: TextStyle(color: BK.ink3),
-                      ),
-                    )
-                  : ListView.separated(
-                      controller: scroll,
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: BK.line),
-                      itemBuilder: (_, i) {
-                        final c = items[i];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: BK.accentSoft,
-                            child: Text(
-                              c.name.isNotEmpty ? c.name[0].toUpperCase() : '?',
-                              style: const TextStyle(
-                                color: BK.accent,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      ? const LoadingList()
+                      : items.isEmpty
+                          ? _empty(q, isNumber)
+                          : ListView.builder(
+                              controller: scroll,
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                              itemCount: items.length,
+                              itemBuilder: (_, i) => _row(items[i]),
                             ),
-                          ),
-                          title: Text(
-                            c.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(c.phone),
-                          onTap: () => Navigator.pop(context, (
-                            id: c.id,
-                            name: c.name,
-                            phone: c.phone,
-                            tier: c.tier,
-                          )),
-                        );
-                      },
-                    ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Widget _row(Customer c) {
+    final initial = c.name.trim().isNotEmpty ? c.name.trim()[0].toUpperCase() : '?';
+    final vip = c.tier.toLowerCase() == 'vip';
+    final meta = [
+      if (c.sessions > 0) '${c.sessions}× datang',
+      if (c.lastVisit != null) _ago(c.lastVisit),
+    ].join(' · ');
+    return InkWell(
+      onTap: () => _pick(c),
+      borderRadius: BorderRadius.circular(BK.r14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: vip ? BK.pendSoft : BK.accentSoft,
+            child: Text(initial,
+                style: TextStyle(color: vip ? BK.pend : BK.accent, fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                  child: Text(c.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontSize: 14)),
+                ),
+                if (vip) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                    child: Text('VIP', style: BKText.hint.copyWith(color: BK.pend, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 2),
+              Text(_fmtPhone(c.phone), style: BKText.captionN),
+            ]),
+          ),
+          if (meta.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(meta, style: BKText.hint.copyWith(color: BK.ink3)),
+            ),
+          const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+
+  // Tak ketemu → tawarkan pakai teks pencarian sbg pelanggan baru.
+  Widget _empty(String q, bool isNumber) {
+    return ListView(padding: const EdgeInsets.all(24), children: [
+      const Icon(Icons.person_search_outlined, size: 40, color: BK.ink3),
+      const SizedBox(height: 8),
+      Text(q.isEmpty ? 'Belum ada pelanggan' : 'Tidak ada yang cocok dengan "$_q"',
+          textAlign: TextAlign.center, style: BKText.bodyMd),
+      if (q.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 13)),
+          onPressed: () => Navigator.pop(context, (
+            id: '',
+            name: isNumber ? '' : _q.trim(),
+            phone: isNumber ? _q.trim() : '',
+            tier: '',
+          )),
+          icon: const Icon(Icons.person_add_alt_1, size: 18),
+          label: Text(isNumber ? 'Pakai nomor ini (pelanggan baru)' : 'Pakai nama ini (pelanggan baru)',
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ],
+    ]);
   }
 }
 
