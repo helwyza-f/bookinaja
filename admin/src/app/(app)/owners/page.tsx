@@ -4,7 +4,8 @@
 // daftar. Hapus akun = permanen, ikut menghapus tenant yang ia miliki sendirian.
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { WaLink } from "@/components/wa-link";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Search, Trash2 } from "lucide-react";
@@ -31,6 +32,7 @@ function subLabel(w: OwnerAccount["workspaces"][number]) {
 }
 
 export default function OwnersPage() {
+  const router = useRouter();
   const { data, isLoading, mutate } = useSWR("platform-owners", getPlatformOwners);
   const [q, setQ] = useState("");
   // ?q=<email> dari tautan owner di halaman Tenant.
@@ -69,7 +71,7 @@ export default function OwnersPage() {
             className="pl-9"
           />
         </div>
-        <div className="text-sm text-muted-foreground">{rows.length} akun</div>
+        <div className="text-sm text-muted-foreground">{rows.length} owner</div>
       </div>
 
       <Card>
@@ -78,11 +80,10 @@ export default function OwnersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Akun</TableHead>
-                  <TableHead>Kontak</TableHead>
-                  <TableHead>Workspace</TableHead>
-                  <TableHead>Login</TableHead>
-                  <TableHead className="text-right">Daftar</TableHead>
+                  <TableHead>Owner</TableHead>
+                  <TableHead>WhatsApp</TableHead>
+                  <TableHead>Bisnis</TableHead>
+                  <TableHead className="text-right">Bergabung</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
@@ -90,70 +91,73 @@ export default function OwnersPage() {
                 {isLoading &&
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={6}>
+                      <TableCell colSpan={5}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
                     </TableRow>
                   ))}
                 {!isLoading &&
-                  rows.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell>
-                        <Link href={`/owners/${a.id}`} className="font-medium hover:underline">
-                          {a.name || "-"}
-                        </Link>
-                        <div className="text-xs text-muted-foreground">
-                          {a.owned_count > 0 ? `Owner ${a.owned_count} workspace` : "Belum punya bisnis"}
-                          {a.member_count > 0 ? ` · staff di ${a.member_count}` : ""}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <div>{a.email}</div>
-                        <div className="text-xs text-muted-foreground">{a.phone || "Tanpa No. WA"}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex max-w-md flex-wrap gap-1">
-                          {a.workspaces.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
-                          {a.workspaces.map((w) => (
-                            <Link key={w.workspace_id} href={`/tenants/${w.tenant_id}`}>
-                              <Badge
-                                variant={w.role === "owner" ? "outline" : "secondary"}
-                                className={w.archived_at ? "opacity-60" : "hover:bg-muted"}
-                              >
-                                {w.name || w.slug}
-                                <span className="ml-1 font-normal text-muted-foreground">
-                                  {w.role !== "owner" ? `${w.role} · ` : ""}
-                                  {subLabel(w)}
-                                </span>
-                              </Badge>
-                            </Link>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {a.google_linked ? "Google" : "Email"}
-                        {a.email_verified_at ? " · terverifikasi" : ""}
-                      </TableCell>
-                      <TableCell className="text-right text-sm text-muted-foreground">
-                        {formatDate(a.created_at)}
-                        {a.utm_source ? <div className="text-xs">{a.utm_source}</div> : null}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive"
-                          title="Hapus akun"
-                          onClick={() => setTarget(a)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  rows.map((a) => {
+                    const owned = a.workspaces.filter((w) => w.role === "owner");
+                    return (
+                      <TableRow key={a.id} className="cursor-pointer" onClick={() => router.push(`/owners/${a.id}`)}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                              {(a.name || a.email || "?").trim().charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{a.name || "-"}</div>
+                              <div className="truncate text-xs text-muted-foreground">{a.email}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <WaLink phone={a.phone} />
+                        </TableCell>
+                        <TableCell>
+                          {owned.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">Belum punya bisnis</span>
+                          ) : (
+                            <div className="flex max-w-md flex-wrap gap-1">
+                              {owned.slice(0, 3).map((w) => (
+                                <Badge
+                                  key={w.workspace_id}
+                                  variant="outline"
+                                  className={w.archived_at ? "opacity-60" : undefined}
+                                >
+                                  {w.name || w.slug}
+                                  <span className="ml-1 font-normal text-muted-foreground">{subLabel(w)}</span>
+                                </Badge>
+                              ))}
+                              {owned.length > 3 && <Badge variant="secondary">+{owned.length - 3}</Badge>}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right text-sm text-muted-foreground">
+                          {formatDate(a.created_at)}
+                          <div className="text-xs">{a.google_linked ? "Google" : "Email"}{a.utm_source ? ` · ${a.utm_source}` : ""}</div>
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive"
+                            title="Hapus akun"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTarget(a);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 {!isLoading && rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
                       Tidak ada akun yang cocok.
                     </TableCell>
                   </TableRow>

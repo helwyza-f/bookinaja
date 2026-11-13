@@ -7,6 +7,7 @@ import '../repositories/booking_repository.dart';
 import '../repositories/customer_reservation_repository.dart'
     show BookingPreview;
 import '../repositories/customers_repository.dart';
+import '../models/customer.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
 import '../models/pos_promo_option.dart';
@@ -682,6 +683,9 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
     if (name.isNotEmpty) unawaited(_loadPoints(id));
   }
+
+  /// Daftar pelanggan lengkap (kunjungan, terakhir datang) utk picker.
+  Future<List<Customer>> customerModels() => _customers.list();
 
   /// Muat daftar pelanggan (untuk picker "pilih dari daftar").
   Future<List<({String id, String name, String phone, String tier})>>

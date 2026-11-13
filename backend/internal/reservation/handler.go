@@ -361,6 +361,8 @@ func (h *Handler) ExtendSession(c *gin.Context) {
 
 	var req struct {
 		AdditionalDuration int `json:"additional_duration" binding:"required,min=1"`
+		// Opsional: paket utama lain utk perpanjangan (kosong = paket saat ini).
+		ResourceItemID string `json:"resource_item_id"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -368,7 +370,7 @@ func (h *Handler) ExtendSession(c *gin.Context) {
 		return
 	}
 
-	err := h.service.ExtendSession(c.Request.Context(), bookingID, tenantID, req.AdditionalDuration, h.adminActor(c))
+	err := h.service.ExtendSessionWithItem(c.Request.Context(), bookingID, tenantID, req.AdditionalDuration, req.ResourceItemID, h.adminActor(c))
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return

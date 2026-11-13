@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { deletePlatformTenant } from "@/lib/platform-admin";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
-import { TenantStaffTab } from "@/components/tenant-staff-tab";
+import { TenantStaffTab, TenantContactsCard } from "@/components/tenant-staff-tab";
 import useSWR from "swr";
 import Link from "next/link";
 import { Activity, ArrowLeft, Building2, CalendarDays, Receipt, UserRoundPlus, Users, Wallet } from "lucide-react";
@@ -193,19 +193,12 @@ export default function TenantDetailPage({
         <TabsContent value="overview" className="space-y-4">
           <TenantSubscriptionCard tenantId={id} sub={t} onChanged={() => void mutate()} />
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Identitas tenant & owner</CardTitle>
-                <CardDescription>Informasi akun dan bisnis yang terdaftar.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 text-sm">
-                <TimelineItem label="Nama owner" value={t?.owner_name || "-"} />
-                <TimelineItem label="Email owner" value={t?.owner_email || "-"} />
-                <TimelineItem label="Kategori bisnis" value={t?.business_category || t?.business_type || "-"} />
-                <TimelineItem label="WhatsApp" value={t?.whatsapp_number || "-"} />
-                <TimelineItem label="Alamat" value={t?.address || "-"} />
-              </CardContent>
-            </Card>
+            <TenantContactsCard
+              tenantId={id}
+              businessWa={t?.whatsapp_number}
+              address={t?.address}
+              category={t?.business_category || t?.business_type}
+            />
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Riwayat tenant</CardTitle>

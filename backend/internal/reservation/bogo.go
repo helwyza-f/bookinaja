@@ -326,7 +326,7 @@ func (s *Service) bogoFreeForBooking(ctx context.Context, tenantID, customerID u
 // agar app bisa menuntun customer. Mengembalikan:
 //   - free      : lapangan ini GRATIS (melengkapi pasangan di slot sama).
 //   - nextFree  : lapangan ini bayar, TAPI 1 booking identik berikutnya GRATIS
-//                 (nudge "pesan 1 lagi di jam ini → gratis").
+//     (nudge "pesan 1 lagi di jam ini → gratis").
 //   - promoName : nama promo pemicu (window cocok), kosong bila tak ada promo.
 //
 // customerID nil tetap dihitung dengan n=0 (asumsi booking pertama), sehingga

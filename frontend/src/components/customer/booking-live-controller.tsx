@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ExtendPackagePanel, type ExtendPackageRule } from "@/components/pos/extend-package-panel";
 
 type CatalogItem = {
   id: string;
@@ -29,7 +30,19 @@ type CatalogItem = {
 type BookingLite = {
   unit_duration?: number;
   unit_price?: number;
+  // Utk panel paket: jam selesai sekarang di zona waktu tenant.
+  end_time?: string;
+  timezone?: string;
 };
+
+// Paket utama resource yg bisa dipakai utk perpanjang (admin).
+export type ExtendPackage = ExtendPackageRule;
+
+function fmtMinutes(m: number) {
+  if (m % 60 === 0) return `${m / 60} jam`;
+  if (m > 60) return `${Math.floor(m / 60)} jam ${m % 60} mnt`;
+  return `${m} mnt`;
+}
 
 type ApiError = {
   response?: { data?: { error?: string } };
@@ -47,7 +60,12 @@ type ControllerProps = {
   canOrderFnb?: boolean;
   canOrderAddon?: boolean;
   canComplete?: boolean;
-  onExtend: (count: number) => Promise<void>;
+  // itemId terisi = perpanjang dgn paket lain (lihat extendPackages).
+  onExtend: (count: number, itemId?: string) => Promise<void>;
+  // Opsional (admin): daftar paket utama resource. Kosong = hanya paket saat ini.
+  extendPackages?: ExtendPackage[];
+  // Paket utama booking (ditandai & diurutkan pertama).
+  currentPackageId?: string | null;
   onOrderFnb: (cart: CatalogItem[]) => Promise<void>;
   onOrderAddon: (cart: CatalogItem[]) => Promise<void>;
   onComplete?: () => void;
@@ -136,6 +154,8 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
   canOrderAddon = true,
   canComplete = true,
   onExtend,
+  extendPackages = [],
+  currentPackageId = null,
   onOrderFnb,
   onOrderAddon,
   onComplete,
@@ -168,6 +188,8 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
   }, [extendError]);
 
   const unitDuration = Number(booking?.unit_duration || 60);
+  const unitPrice = Number(booking?.unit_price || 0);
+  const extendUnitLabel = (n: number) => `${n} ${unitDuration === 60 ? "jam" : "sesi"}`;
   const extOptions = [1, 2, 3, 4];
   const menuItemsInCart = Object.values(menuCart);
   const addonItemsInCart = Object.values(addonCart);
@@ -293,12 +315,38 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
         eyebrow="Live Action"
       >
         <div className="space-y-4 p-4">
-          <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
-            Pilih tambahan durasi. Sistem akan langsung menambah billing booking customer.
-          </div>
+          {extendPackages.length === 0 ? (
+            <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
+              Pilih tambahan durasi. Sistem akan langsung menambah billing booking customer.
+            </div>
+          ) : null}
+          {extendPackages.length > 0 ? (
+            <ExtendPackagePanel
+              packages={extendPackages}
+              currentId={currentPackageId}
+              endTime={booking?.end_time}
+              timezone={booking?.timezone}
+              onSubmit={(n, pkg) => {
+                const mins = n * Number(pkg.unit_duration || 60);
+                openConfirm({
+                  kind: "extend",
+                  title: "Konfirmasi tambah durasi",
+                  description: `Tambah ${n}× ${pkg.name} (+${fmtMinutes(mins)}, Rp ${formatIDR(n * Number(pkg.price || 0))}) ke billing booking sekarang.`,
+                  confirmLabel: "Tambah durasi",
+                  tone: "blue",
+                  action: async () => {
+                    await onExtend(n, pkg.id);
+                    setExtendError(null);
+                    setExtendOpen(false);
+                  },
+                });
+              }}
+            />
+          ) : (
+            <>
           <div className="grid grid-cols-2 gap-3">
             {extOptions.map((count) => {
-              const total = (Number(booking?.unit_price || 0) || 0) * count;
+              const total = unitPrice * count;
               return (
                 <button
                   key={count}
@@ -327,7 +375,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
               openConfirm({
                 kind: "extend",
                 title: "Konfirmasi tambah durasi",
-                description: `Tambah ${selectedExtend} ${unitDuration === 60 ? "jam" : "sesi"} dan update billing booking sekarang.`,
+                description: `Tambah ${extendUnitLabel(selectedExtend)} (Rp ${formatIDR(unitPrice * selectedExtend)}) dan update billing booking sekarang. Ditolak bila bentrok dengan booking berikutnya.`,
                 confirmLabel: "Tambah durasi",
                 tone: "blue",
                 action: async () => {
@@ -340,6 +388,8 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
           >
             Konfirmasi tambah durasi
           </Button>
+            </>
+          )}
         </div>
       </MobileSheet>
 

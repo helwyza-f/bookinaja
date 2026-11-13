@@ -39,6 +39,7 @@ import {
   type FnBCartItem,
   type FnBMenuItem,
 } from "./fnb-catalog-dialog";
+import type { ExtendPackageRule } from "@/components/pos/extend-package-panel";
 import {
   ExtendSessionDialog,
   type ExtendSession,
@@ -168,6 +169,8 @@ export type POSSessionDetail = ExtendSession & {
   resource_name?: string;
   timezone?: string;
   resource_addons?: AddonItem[];
+  resource_extend_options?: ExtendPackageRule[];
+  current_extend_item_id?: string | null;
   start_time: string;
   end_time: string;
   status?: string;
@@ -918,9 +921,10 @@ function TimedBookingControlHubInner({
     }
   };
 
-  const handleLiveExtend = async (count: number) => {
+  const handleLiveExtend = async (count: number, itemId?: string) => {
     await api.post(`/bookings/${session.id}/extend`, {
       additional_duration: count,
+      ...(itemId ? { resource_item_id: itemId } : {}),
     });
     toast.success("Sesi diperpanjang");
     await onRefresh(session.id);
@@ -1355,6 +1359,8 @@ function TimedBookingControlHubInner({
               booking={{
                 unit_duration: session.unit_duration,
                 unit_price: session.unit_price,
+                end_time: session.end_time,
+                timezone: session.timezone,
               }}
               menuItems={enableFnb ? menuItems : []}
               addonItems={enableAddons ? session.resource_addons || [] : []}
@@ -1365,6 +1371,8 @@ function TimedBookingControlHubInner({
               canOrderAddon={canWriteBookings}
               canComplete={canCompleteSessions}
               onExtend={handleLiveExtend}
+              extendPackages={session.resource_extend_options || []}
+              currentPackageId={session.current_extend_item_id ?? null}
               onOrderFnb={handleLiveAddFnb}
               onOrderAddon={handleLiveAddons}
               onComplete={() => handleStatusUpdate("completed")}

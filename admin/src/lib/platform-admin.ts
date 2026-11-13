@@ -1018,6 +1018,7 @@ export type OwnerWorkspace = {
   lifetime_deal?: boolean;
   archived_at?: string | null;
   sole_owner?: boolean;
+  staff?: TenantStaff[];
 };
 
 export type OwnerAccount = {
@@ -1064,6 +1065,7 @@ export type TenantStaff = {
   email_verified_at?: string | null;
   created_at: string;
   account_id?: string | null;
+  phone?: string;
 };
 
 export function getPlatformTenantStaff(tenantId: string) {

@@ -240,12 +240,16 @@ class BookingRepository {
   }
 
   /// Perpanjang sesi. POST /bookings/:id/extend {additional_duration} (unit).
-  Future<void> extendSession(String id, int additionalUnits) async {
+  /// [itemId] terisi = perpanjang dgn paket utama lain (resource_item_id).
+  Future<void> extendSession(String id, int additionalUnits, {String? itemId}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    await _api.post('/bookings/$id/extend', body: {'additional_duration': additionalUnits});
+    await _api.post('/bookings/$id/extend', body: {
+      'additional_duration': additionalUnits,
+      if (itemId != null && itemId.isNotEmpty) 'resource_item_id': itemId,
+    });
   }
 
   /// Tambah F&B ke sesi. POST /bookings/pos/order/:id {fnb_item_id, quantity}.
