@@ -624,11 +624,13 @@ class _ViewState extends State<_View> {
   Future<void> _openBasics(BuildContext context, ResourceDetailController c) async {
     final r = c.resource;
     if (r == null) return;
+    final cats = await c.existingCategories();
+    if (!context.mounted) return;
     final updated = await showModalBottomSheet<AdminResource>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _BasicsSheet(resource: r),
+      builder: (_) => _BasicsSheet(resource: r, categories: cats),
     );
     if (updated == null || !context.mounted) return;
     final ok = await c.saveBasics(updated);
@@ -764,7 +766,8 @@ class _ItemRow extends StatelessWidget {
 
 class _BasicsSheet extends StatefulWidget {
   final AdminResource resource;
-  const _BasicsSheet({required this.resource});
+  final List<String> categories;
+  const _BasicsSheet({required this.resource, this.categories = const []});
 
   @override
   State<_BasicsSheet> createState() => _BasicsSheetState();
@@ -772,7 +775,8 @@ class _BasicsSheet extends StatefulWidget {
 
 class _BasicsSheetState extends State<_BasicsSheet> {
   late final TextEditingController _name;
-  late final TextEditingController _category;
+  late String _category;
+  final _adhoc = <String>{};
   late final TextEditingController _desc;
   late final TextEditingController _about;
   late final TextEditingController _dpPercentage;
@@ -782,7 +786,7 @@ class _BasicsSheetState extends State<_BasicsSheet> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.resource.name);
-    _category = TextEditingController(text: widget.resource.category);
+    _category = widget.resource.category.trim().toUpperCase();
     _desc = TextEditingController(text: widget.resource.description);
     _about = TextEditingController(text: widget.resource.about);
     _dpPercentage = TextEditingController(text: widget.resource.dpPercentage == 0 ? '' : widget.resource.dpPercentage.toStringAsFixed(0));
@@ -792,7 +796,6 @@ class _BasicsSheetState extends State<_BasicsSheet> {
   @override
   void dispose() {
     _name.dispose();
-    _category.dispose();
     _desc.dispose();
     _about.dispose();
     _dpPercentage.dispose();
@@ -808,12 +811,101 @@ class _BasicsSheetState extends State<_BasicsSheet> {
     final dpPct = double.tryParse(_dpPercentage.text) ?? 0;
     Navigator.of(context).pop(widget.resource.copyWith(
       name: name,
-      category: _category.text.trim().toUpperCase(),
+      category: _category,
       description: _desc.text.trim(),
       about: _about.text.trim(),
       dpEnabled: _dpEnabled,
       dpPercentage: dpPct.clamp(0, 100),
     ));
+  }
+
+  List<String> get _options {
+    final set = <String>{...widget.categories, ..._adhoc};
+    if (_category.isNotEmpty) set.add(_category);
+    return set.toList()..sort();
+  }
+
+  Widget _categorySelector() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Kategori', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+      const SizedBox(height: 7),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final cat in _options) _catChip(cat),
+        GestureDetector(
+          onTap: _promptNewCategory,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: BK.accentSoft,
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: BK.accent.withValues(alpha: .4)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.add_rounded, size: 15, color: BK.accent),
+              const SizedBox(width: 4),
+              Text('Baru', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent, letterSpacing: .3)),
+            ]),
+          ),
+        ),
+      ]),
+    ]);
+  }
+
+  Widget _catChip(String cat) {
+    final on = _category == cat;
+    return GestureDetector(
+      // Tap lagi = lepas (tanpa kategori).
+      onTap: () => setState(() => _category = on ? '' : cat),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? BK.accent : BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: on ? BK.accent : BK.line),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (on) ...[
+            const Icon(Icons.check_rounded, size: 15, color: Colors.white),
+            const SizedBox(width: 5),
+          ],
+          Text(cat,
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2, letterSpacing: .3)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _promptNewCategory() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Kategori baru', style: BKText.title),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(hintText: 'mis. RUANGAN / LAPANGAN'),
+          onSubmitted: (v) => Navigator.pop(dctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, ctrl.text),
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+    final norm = (name ?? '').trim().toUpperCase();
+    if (norm.isEmpty) return;
+    setState(() {
+      _adhoc.add(norm);
+      _category = norm;
+    });
   }
 
   @override
@@ -837,9 +929,9 @@ class _BasicsSheetState extends State<_BasicsSheet> {
                 const SizedBox(height: 16),
                 _field('Nama resource', _name),
                 const SizedBox(height: 12),
-                _field('Kategori', _category, hint: 'mis. RUANGAN / LAPANGAN'),
+                _categorySelector(),
                 const SizedBox(height: 5),
-                Text('Jadi chip filter di katalog. Otomatis dikapitalkan; samakan penulisan unit sejenis.',
+                Text('Jadi chip filter di katalog. Pilih kategori yang sudah ada agar unit sejenis tergabung.',
                     style: BKText.smallN.copyWith(height: 1.3)),
                 const SizedBox(height: 12),
                 _field('Fasilitas', _desc, hint: 'mis. AC, Shower, Parkir luas', maxLines: 3),
