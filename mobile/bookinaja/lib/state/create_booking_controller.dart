@@ -205,8 +205,11 @@ class CreateBookingController extends ChangeNotifier {
   /// Ada efek aturan harga pada pilihan ini?
   bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _previewVersion++;
     _previewDebounce?.cancel();
     super.dispose();
@@ -362,6 +365,7 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
     // Pertanyaan booking — tak menghalangi form bila gagal dimuat.
     unawaited(_bookings.bookingQuestions().then((qs) {
+      if (_disposed) return;
       _allQuestions = qs;
       notifyListeners();
     }).catchError((_) {}));

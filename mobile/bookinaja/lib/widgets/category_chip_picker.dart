@@ -61,7 +61,7 @@ class _CategoryChipPickerState extends State<CategoryChipPicker> {
       ),
     );
     final norm = (name ?? '').trim().toUpperCase();
-    if (norm.isEmpty) return;
+    if (norm.isEmpty || !mounted) return;
     setState(() => _adhoc.add(norm));
     widget.onChanged(norm);
   }

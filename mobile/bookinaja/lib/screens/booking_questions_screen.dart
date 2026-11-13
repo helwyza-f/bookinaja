@@ -30,13 +30,24 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
   Map<String, AnswerDraft> _preview = {};
   List<ResourceEntry> _resources = const [];
 
-  @override
-  void initState() {
-    super.initState();
+  // Gagal muat ≠ kosong: jangan tampilkan empty state (owner bisa menimpa
+  // pertanyaan tersimpan dengan daftar baru). Tampilkan coba lagi.
+  bool _loadFailed = false;
+
+  void _loadQuestions() {
+    setState(() => _loadFailed = false);
     context.read<BookingRepository>().bookingQuestions().then((qs) {
       if (mounted) setState(() => _items = qs);
     }).catchError((_) {
-      if (mounted) setState(() => _items = []);
+      if (mounted) setState(() => _loadFailed = true);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadQuestions();
     });
     context.read<CatalogRepository>().pricingCatalog().then((rs) {
       if (mounted) setState(() => _resources = rs);
@@ -113,7 +124,20 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
                 onPressed: _dirty ? _save : null,
               ),
             ),
-      body: items == null
+      body: items == null && _loadFailed
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.cloud_off_rounded, size: 36, color: BK.ink3),
+                  const SizedBox(height: 10),
+                  const Text('Gagal memuat pertanyaan booking', style: BKText.bodyMd),
+                  const SizedBox(height: 12),
+                  BKButton('Coba lagi', onPressed: _loadQuestions),
+                ]),
+              ),
+            )
+          : items == null
           ? const _LoadingSkeleton()
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
               if (items.isNotEmpty) BKCard.inset(

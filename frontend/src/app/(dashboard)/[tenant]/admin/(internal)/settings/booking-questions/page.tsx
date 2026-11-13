@@ -41,11 +41,18 @@ export default function BookingQuestionsPage() {
   const [preview, setPreview] = useState<BookingAnswerState>({});
   const [resources, setResources] = useState<{ id: string; name: string; category?: string }[]>([]);
 
-  useEffect(() => {
+  // Gagal muat ≠ kosong: jangan tampilkan editor kosong (menyimpan akan
+  // menimpa pertanyaan tersimpan). Tampilkan coba lagi.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadQuestions = () => {
+    setLoadFailed(false);
     api
       .get("/admin/booking-questions")
       .then((res) => setItems(Array.isArray(res.data?.questions) ? res.data.questions : []))
-      .catch(() => setItems([]));
+      .catch(() => setLoadFailed(true));
+  };
+  useEffect(() => {
+    loadQuestions();
     api
       .get("/admin/resources/list")
       .then((res) => setResources(Array.isArray(res.data?.items) ? res.data.items : []))
@@ -84,6 +91,17 @@ export default function BookingQuestionsPage() {
       setSaving(false);
     }
   };
+
+  if (items === null && loadFailed) {
+    return (
+      <Card className="mx-auto max-w-3xl p-8 text-center">
+        <p className="font-semibold">Gagal memuat pertanyaan booking</p>
+        <Button className="mt-4" variant="outline" onClick={loadQuestions}>
+          Coba lagi
+        </Button>
+      </Card>
+    );
+  }
 
   if (items === null) {
     // Skeleton menyerupai layout (judul + kartu pertanyaan + tombol tambah).
