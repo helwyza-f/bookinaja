@@ -178,7 +178,7 @@ export default function ResourceBookingDetail() {
   // Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan").
   const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
   const [qShowErrors, setQShowErrors] = useState(false);
-  const bookingQuestions = useBookingQuestions(
+  const { questions: bookingQuestions, loaded: questionsLoaded } = useBookingQuestions(
     params?.id ? `/public/booking-questions?resource_id=${params.id}` : null,
   );
   const [custPhone, setCustPhone] = useState("");
@@ -863,7 +863,7 @@ export default function ResourceBookingDetail() {
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
-        form_answers: answersPayload(bookingQuestions, qAnswers),
+        ...(questionsLoaded ? { form_answers: answersPayload(bookingQuestions, qAnswers) } : {}),
       };
 
       const res = await api.post("/public/bookings", payload);

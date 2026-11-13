@@ -172,7 +172,7 @@ export default function NewManualBookingPage() {
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
   // Pertanyaan booking kustom tenant.
-  const allBookingQuestions = useBookingQuestions("/admin/booking-questions");
+  const { questions: allBookingQuestions, loaded: questionsLoaded } = useBookingQuestions("/admin/booking-questions");
   const bookingQuestions = useMemo(
     () => questionsForResource(allBookingQuestions, selectedResourceId),
     [allBookingQuestions, selectedResourceId],
@@ -701,7 +701,7 @@ export default function NewManualBookingPage() {
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
-        form_answers: answersPayload(bookingQuestions, qAnswers),
+        ...(questionsLoaded ? { form_answers: answersPayload(bookingQuestions, qAnswers) } : {}),
       });
       toast.success(
         bookingMode === "walkin"

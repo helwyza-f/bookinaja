@@ -35,20 +35,27 @@ export type BookingFormAnswer = {
   answer: string;
 };
 
+/** `loaded` false = belum/gagal dimuat → jangan kirim form_answers (server tak
+ *  menegakkan wajib), supaya customer tak terjebak "MOHON ISI" utk field yang
+ *  tak tampil. */
 export function useBookingQuestions(url: string | null) {
-  const [questions, setQuestions] = useState<BookingQuestion[]>([]);
+  const [state, setState] = useState<{ questions: BookingQuestion[]; loaded: boolean }>({ questions: [], loaded: false });
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
     api
       .get(url)
-      .then((res) => !cancelled && setQuestions(Array.isArray(res.data?.questions) ? res.data.questions : []))
-      .catch(() => !cancelled && setQuestions([]));
+      .then(
+        (res) =>
+          !cancelled &&
+          setState({ questions: Array.isArray(res.data?.questions) ? res.data.questions : [], loaded: true }),
+      )
+      .catch(() => !cancelled && setState({ questions: [], loaded: false }));
     return () => {
       cancelled = true;
     };
   }, [url]);
-  return questions;
+  return state;
 }
 
 function filled(q: BookingQuestion, a?: BookingAnswerState[string]) {
