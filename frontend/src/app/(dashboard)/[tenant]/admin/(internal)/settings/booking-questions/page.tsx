@@ -10,6 +10,7 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -85,7 +86,35 @@ export default function BookingQuestionsPage() {
   };
 
   if (items === null) {
-    return <div className="mx-auto h-64 max-w-3xl animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />;
+    // Skeleton menyerupai layout (judul + kartu pertanyaan + tombol tambah).
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 pb-24" aria-busy="true">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        {[0, 1].map((k) => (
+          <Card key={k} className="space-y-4 p-5">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-6 w-6 rounded-full" />
+              <Skeleton className="h-10 flex-1 rounded-xl" />
+              <Skeleton className="h-8 w-20" />
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-8 w-20 rounded-full" />
+              <Skeleton className="h-8 w-28 rounded-full" />
+              <Skeleton className="h-8 w-24 rounded-full" />
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-8 w-24 rounded-full" />
+              <Skeleton className="h-8 w-20 rounded-full" />
+            </div>
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </Card>
+        ))}
+        <Skeleton className="h-11 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (

@@ -114,7 +114,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
               ),
             ),
       body: items == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const _LoadingSkeleton()
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
               if (items.isNotEmpty) BKCard.inset(
                 padding: const EdgeInsets.all(12),
@@ -737,5 +737,52 @@ class _ResourceScopeState extends State<_ResourceScope> {
           ),
       ],
     ]);
+  }
+}
+
+
+/// Skeleton shimmer menyerupai layout: banner info + 2 kartu pertanyaan.
+class _LoadingSkeleton extends StatelessWidget {
+  const _LoadingSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    Widget card() => Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+            Row(children: [
+              BKSkeleton(width: 24, height: 24, radius: 12),
+              SizedBox(width: 10),
+              Expanded(child: BKSkeleton(width: double.infinity, height: 40, radius: 12)),
+            ]),
+            SizedBox(height: 14),
+            BKSkeleton(width: double.infinity, height: 38, radius: 12), // segmented tipe
+            SizedBox(height: 14),
+            Row(children: [
+              BKSkeleton(width: 84, height: 30, radius: 15),
+              SizedBox(width: 8),
+              BKSkeleton(width: 70, height: 30, radius: 15),
+              SizedBox(width: 8),
+              BKSkeleton(width: 92, height: 30, radius: 15),
+            ]),
+            SizedBox(height: 14),
+            BKSkeleton(width: double.infinity, height: 42, radius: 12),
+          ]),
+        );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        const BKSkeleton(width: double.infinity, height: 58, radius: 14), // banner info
+        const SizedBox(height: 16),
+        card(),
+        const SizedBox(height: 12),
+        card(),
+      ],
+    );
   }
 }
