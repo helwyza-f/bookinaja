@@ -1,5 +1,12 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import {
+  BookingQuestionsFields,
+  answersPayload,
+  missingRequired,
+  useBookingQuestions,
+  type BookingAnswerState,
+} from "@/components/booking/booking-questions";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -168,6 +175,12 @@ export default function ResourceBookingDetail() {
   // Form State
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
+  // Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan").
+  const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
+  const [qShowErrors, setQShowErrors] = useState(false);
+  const bookingQuestions = useBookingQuestions(
+    params?.id ? `/public/booking-questions?resource_id=${params.id}` : null,
+  );
   const [custPhone, setCustPhone] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [durationValue, setDurationValue] = useState(1);
@@ -815,6 +828,11 @@ export default function ResourceBookingDetail() {
     if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
     if (!custName || !selectedTime || !date)
       return toast.error("Lengkapi formulir booking");
+    const missingQ = missingRequired(bookingQuestions, qAnswers);
+    if (missingQ) {
+      setQShowErrors(true);
+      return toast.error(`Mohon isi: ${missingQ}`);
+    }
     if (selectedRangeState.isPast) return toast.error("Jam booking sudah lewat");
     if (selectedRangeState.isBusy) return toast.error("Slot ini sudah dibooking");
     setConfirmOpen(true);
@@ -845,6 +863,7 @@ export default function ResourceBookingDetail() {
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
+        form_answers: answersPayload(bookingQuestions, qAnswers),
       };
 
       const res = await api.post("/public/bookings", payload);
@@ -1602,6 +1621,15 @@ export default function ResourceBookingDetail() {
                     />
                   </div>
                 </div>
+                {bookingQuestions.length > 0 ? (
+                  <BookingQuestionsFields
+                    className="mt-6"
+                    questions={bookingQuestions}
+                    value={qAnswers}
+                    onChange={setQAnswers}
+                    showErrors={qShowErrors}
+                  />
+                ) : null}
               </div>
             </section>
           )}

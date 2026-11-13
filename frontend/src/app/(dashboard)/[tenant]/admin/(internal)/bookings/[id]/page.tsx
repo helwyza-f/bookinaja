@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingAnswersList, type BookingFormAnswer } from "@/components/booking/booking-questions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { differenceInSeconds, format, parseISO } from "date-fns";
@@ -180,6 +181,7 @@ type BookingDetail = {
   orders?: BookingOrder[];
   events?: BookingEvent[];
   internal_note?: string;
+  form_answers?: BookingFormAnswer[];
   reschedule_count?: number;
   no_show_at?: string;
   hold_until?: string;
@@ -1963,6 +1965,14 @@ export default function BookingDetailPage() {
             </div>
           ) : null}
         </Card>
+
+        {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
+        {Array.isArray(booking?.form_answers) && booking.form_answers.some((a) => a?.answer) ? (
+          <Card className="rounded-2xl border-slate-200 p-4 shadow-sm dark:border-white/10">
+            <div className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Detail dari customer</div>
+            <BookingAnswersList answers={booking.form_answers} />
+          </Card>
+        ) : null}
 
         {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
         <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">

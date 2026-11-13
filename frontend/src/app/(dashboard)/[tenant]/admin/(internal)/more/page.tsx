@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   CalendarCheck2,
   MessageCircle,
+  ListChecks,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -130,6 +131,7 @@ function buildTiles(
     // ── PENGATURAN ── (mobile: profil bisnis, nota, cash drawer, staff, lanjutan)
     { section: "settings", href: "/admin/brand", label: "Profil bisnis", hint: "Identitas, jam, branding, tema, landing", icon: Store },
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
+    { section: "settings", href: "/admin/settings/booking-questions", label: "Pertanyaan booking", hint: "Tanya customer sebelum booking (mis. jenis acara)", icon: ListChecks, mode: "booking" },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
     { section: "settings", href: "/admin/settings/staff", label: "Staff & akses", hint: "Anggota tim & peran", icon: UsersRound },
     { section: "settings", href: "/admin/settings/whatsapp-sender", label: "Nomor WhatsApp", hint: "Kirim notifikasi booking dari nomor bisnismu", icon: MessageCircle, mode: "booking" },

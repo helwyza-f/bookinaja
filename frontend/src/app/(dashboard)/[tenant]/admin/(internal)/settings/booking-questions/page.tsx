@@ -1,0 +1,285 @@
+"use client";
+
+// Pertanyaan booking — owner menyusun pertanyaan yang dijawab customer sebelum
+// booking (mis. "Jenis Pemotretan"). Generik utk semua jenis bisnis.
+
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, ListChecks, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  BookingQuestionsFields,
+  type BookingAnswerState,
+  type BookingQuestion,
+} from "@/components/booking/booking-questions";
+
+const MAX = 5;
+const TYPES: { value: BookingQuestion["type"]; label: string }[] = [
+  { value: "single", label: "Pilih satu" },
+  { value: "multi", label: "Pilih beberapa" },
+  { value: "text", label: "Isian singkat" },
+];
+
+// Contoh siap pakai — owner tinggal ubah.
+const TEMPLATES: { name: string; q: Omit<BookingQuestion, "id"> }[] = [
+  {
+    name: "Jenis pemotretan",
+    q: {
+      label: "Jenis Pemotretan",
+      type: "single",
+      options: ["Prewedding", "Keluarga", "Wisuda", "Portrait", "Baby", "Maternity", "Fashion", "Produk"],
+      allow_other: true,
+      required: true,
+    },
+  },
+  { name: "Jumlah orang", q: { label: "Jumlah orang", type: "single", options: ["1–2", "3–5", "6–10", "> 10"], allow_other: false, required: false } },
+  { name: "Keperluan / acara", q: { label: "Keperluan / acara", type: "text", options: [], allow_other: false, required: false } },
+];
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+export default function BookingQuestionsPage() {
+  const [items, setItems] = useState<BookingQuestion[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [preview, setPreview] = useState<BookingAnswerState>({});
+
+  useEffect(() => {
+    api
+      .get("/admin/booking-questions")
+      .then((res) => setItems(Array.isArray(res.data?.questions) ? res.data.questions : []))
+      .catch(() => setItems([]));
+  }, []);
+
+  const update = (next: BookingQuestion[]) => {
+    setItems(next);
+    setDirty(true);
+  };
+  const patch = (i: number, p: Partial<BookingQuestion>) => update((items ?? []).map((q, idx) => (idx === i ? { ...q, ...p } : q)));
+  const move = (i: number, d: -1 | 1) => {
+    const list = [...(items ?? [])];
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    update(list);
+  };
+  const add = (q?: Omit<BookingQuestion, "id">) =>
+    update([
+      ...(items ?? []),
+      { id: newId(), label: "", type: "single", options: [], allow_other: false, required: false, ...(q ?? {}) },
+    ]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await api.put("/admin/booking-questions", { questions: items ?? [] });
+      setItems(res.data?.questions ?? []);
+      setDirty(false);
+      toast.success("Pertanyaan booking disimpan");
+    } catch (e) {
+      const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menyimpan");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (items === null) {
+    return <div className="mx-auto h-64 max-w-3xl animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />;
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4 pb-24">
+      <div>
+        <h1 className="text-xl font-bold text-slate-950 dark:text-white">Pertanyaan booking</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Tanyakan hal penting ke customer sebelum booking — mis. jenis acara atau jumlah orang. Jawaban muncul di
+          detail booking.
+        </p>
+      </div>
+
+      {items.length === 0 ? (
+        <Card className="p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/10">
+            <ListChecks className="h-6 w-6" />
+          </div>
+          <p className="mt-3 font-semibold">Belum ada pertanyaan</p>
+          <p className="mt-1 text-sm text-slate-500">Mulai dari contoh atau buat sendiri.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {TEMPLATES.map((t) => (
+              <Button key={t.name} variant="outline" size="sm" onClick={() => add(t.q)}>
+                <Sparkles className="h-4 w-4" /> {t.name}
+              </Button>
+            ))}
+            <Button size="sm" onClick={() => add()}>
+              <Plus className="h-4 w-4" /> Pertanyaan kosong
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {items.map((q, i) => (
+        <QuestionEditor
+          key={q.id}
+          q={q}
+          index={i}
+          count={items.length}
+          onChange={(p) => patch(i, p)}
+          onMove={(d) => move(i, d)}
+          onRemove={() => update(items.filter((_, idx) => idx !== i))}
+        />
+      ))}
+
+      {items.length > 0 && items.length < MAX ? (
+        <Button variant="outline" className="w-full border-dashed" onClick={() => add()}>
+          <Plus className="h-4 w-4" /> Tambah pertanyaan ({items.length}/{MAX})
+        </Button>
+      ) : null}
+
+      {items.some((q) => q.label.trim()) ? (
+        <Card className="p-5">
+          <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Pratinjau di form booking</div>
+          <BookingQuestionsFields
+            questions={items.filter((q) => q.label.trim())}
+            value={preview}
+            onChange={setPreview}
+          />
+        </Card>
+      ) : null}
+
+      <div className="sticky bottom-4 z-10 flex justify-end">
+        <Button size="lg" className="rounded-2xl shadow-lg" disabled={!dirty || saving} onClick={save}>
+          {saving ? "Menyimpan…" : dirty ? "Simpan perubahan" : "Tersimpan"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function QuestionEditor({
+  q,
+  index,
+  count,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  q: BookingQuestion;
+  index: number;
+  count: number;
+  onChange: (p: Partial<BookingQuestion>) => void;
+  onMove: (d: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const addOption = () => {
+    const parts = draft
+      .split(/[\n,]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .filter((s) => !q.options.some((o) => o.toLowerCase() === s.toLowerCase()));
+    if (parts.length) onChange({ options: [...q.options, ...parts] });
+    setDraft("");
+  };
+
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex items-start gap-2">
+        <span className="mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-white dark:text-slate-900">
+          {index + 1}
+        </span>
+        <Input
+          value={q.label}
+          onChange={(e) => onChange({ label: e.target.value })}
+          placeholder="Tulis pertanyaan, mis. Jenis Pemotretan"
+          maxLength={80}
+          className="h-10 font-semibold"
+        />
+        <Button variant="ghost" size="icon" disabled={index === 0} onClick={() => onMove(-1)} title="Naik">
+          <ArrowUp className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon" disabled={index === count - 1} onClick={() => onMove(1)} title="Turun">
+          <ArrowDown className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon" className="text-rose-600" onClick={onRemove} title="Hapus">
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {TYPES.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => onChange({ type: t.value })}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-xs font-semibold",
+              q.type === t.value
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {q.type !== "text" ? (
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-slate-500">Pilihan jawaban</div>
+          <div className="flex flex-wrap gap-2">
+            {q.options.map((o) => (
+              <span
+                key={o}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1.5 text-sm dark:bg-white/10"
+              >
+                {o}
+                <button
+                  type="button"
+                  className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-white/10"
+                  onClick={() => onChange({ options: q.options.filter((x) => x !== o) })}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addOption();
+                }
+              }}
+              placeholder="Tambah pilihan (pisahkan dengan koma)"
+            />
+            <Button variant="outline" onClick={addOption} disabled={!draft.trim()}>
+              Tambah
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-x-6 gap-y-3 border-t pt-4 text-sm dark:border-white/10">
+        {q.type !== "text" ? (
+          <label className="flex items-center gap-2">
+            <Switch checked={q.allow_other} onCheckedChange={(v) => onChange({ allow_other: v })} />
+            Ada opsi &quot;Lain-lain&quot; (isi sendiri)
+          </label>
+        ) : null}
+        <label className="flex items-center gap-2">
+          <Switch checked={q.required} onCheckedChange={(v) => onChange({ required: v })} />
+          Wajib diisi
+        </label>
+      </div>
+    </Card>
+  );
+}

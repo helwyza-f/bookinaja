@@ -1,0 +1,188 @@
+"use client";
+
+// Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan") — dipakai form
+// booking publik & booking manual admin. Generik: pilih satu / beberapa /
+// isian singkat, opsional "Lain-lain (isi sendiri)".
+
+import { useEffect, useState } from "react";
+import api from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+
+export type BookingQuestion = {
+  id: string;
+  label: string;
+  type: "single" | "multi" | "text";
+  options: string[];
+  allow_other: boolean;
+  required: boolean;
+};
+
+export type BookingAnswerState = Record<string, { values: string[]; other: string; otherOn: boolean }>;
+
+export type BookingFormAnswer = {
+  question_id: string;
+  label: string;
+  values?: string[];
+  other?: string;
+  answer: string;
+};
+
+export function useBookingQuestions(url: string | null) {
+  const [questions, setQuestions] = useState<BookingQuestion[]>([]);
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    api
+      .get(url)
+      .then((res) => !cancelled && setQuestions(Array.isArray(res.data?.questions) ? res.data.questions : []))
+      .catch(() => !cancelled && setQuestions([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return questions;
+}
+
+function filled(q: BookingQuestion, a?: BookingAnswerState[string]) {
+  if (!a) return false;
+  if (q.type === "text") return a.other.trim() !== "";
+  return a.values.length > 0 || (a.otherOn && a.other.trim() !== "");
+}
+
+/** Label pertanyaan wajib pertama yang belum diisi, atau null. */
+export function missingRequired(questions: BookingQuestion[], state: BookingAnswerState) {
+  const q = questions.find((x) => x.required && !filled(x, state[x.id]));
+  return q ? q.label : null;
+}
+
+/** Payload `form_answers` utk POST booking. Selalu dikirim (array) agar wajib ditegakkan server. */
+export function answersPayload(questions: BookingQuestion[], state: BookingAnswerState) {
+  return questions
+    .map((q) => {
+      const a = state[q.id];
+      if (!a) return null;
+      return {
+        question_id: q.id,
+        values: q.type === "text" ? [] : a.values,
+        other: q.type === "text" || a.otherOn ? a.other.trim() : "",
+      };
+    })
+    .filter(Boolean);
+}
+
+export function BookingQuestionsFields({
+  questions,
+  value,
+  onChange,
+  showErrors,
+  className,
+}: {
+  questions: BookingQuestion[];
+  value: BookingAnswerState;
+  onChange: (next: BookingAnswerState) => void;
+  showErrors?: boolean;
+  className?: string;
+}) {
+  if (questions.length === 0) return null;
+  const get = (id: string) => value[id] ?? { values: [], other: "", otherOn: false };
+  const set = (id: string, patch: Partial<BookingAnswerState[string]>) =>
+    onChange({ ...value, [id]: { ...get(id), ...patch } });
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      {questions.map((q) => {
+        const a = get(q.id);
+        const err = showErrors && q.required && !filled(q, a);
+        return (
+          <div key={q.id} className="space-y-2">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">
+              {q.label}
+              {q.required ? <span className="ml-0.5 text-rose-500">*</span> : (
+                <span className="ml-1 text-xs font-normal text-slate-400">(opsional)</span>
+              )}
+            </div>
+            {q.type === "text" ? (
+              <Input
+                value={a.other}
+                onChange={(e) => set(q.id, { other: e.target.value })}
+                placeholder="Tulis jawaban…"
+                maxLength={200}
+                className={cn(err && "border-rose-400")}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {q.options.map((opt) => {
+                    const on = a.values.includes(opt);
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          if (q.type === "single") set(q.id, { values: on ? [] : [opt], otherOn: false });
+                          else set(q.id, { values: on ? a.values.filter((v) => v !== opt) : [...a.values, opt] });
+                        }}
+                        className={cn(
+                          "rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
+                          on
+                            ? "border-[var(--bookinaja-600,#2563eb)] bg-[var(--bookinaja-600,#2563eb)] text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200",
+                          err && !on && "border-rose-300",
+                        )}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                  {q.allow_other ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        set(q.id, q.type === "single" ? { otherOn: !a.otherOn, values: [] } : { otherOn: !a.otherOn })
+                      }
+                      className={cn(
+                        "rounded-full border border-dashed px-3.5 py-1.5 text-sm font-medium transition",
+                        a.otherOn
+                          ? "border-[var(--bookinaja-600,#2563eb)] bg-blue-50 text-[var(--bookinaja-600,#2563eb)] dark:bg-blue-500/10"
+                          : "border-slate-300 text-slate-600 dark:border-white/20 dark:text-slate-300",
+                      )}
+                    >
+                      Lain-lain
+                    </button>
+                  ) : null}
+                </div>
+                {q.allow_other && a.otherOn ? (
+                  <Input
+                    autoFocus
+                    value={a.other}
+                    onChange={(e) => set(q.id, { other: e.target.value })}
+                    placeholder="Sebutkan…"
+                    maxLength={200}
+                  />
+                ) : null}
+              </>
+            )}
+            {err ? <p className="text-xs font-medium text-rose-600">Wajib diisi</p> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Tampilan jawaban di detail booking. */
+export function BookingAnswersList({ answers, className }: { answers?: BookingFormAnswer[] | null; className?: string }) {
+  const list = Array.isArray(answers) ? answers.filter((a) => a?.answer) : [];
+  if (list.length === 0) return null;
+  return (
+    <dl className={cn("grid gap-2 sm:grid-cols-2", className)}>
+      {list.map((a) => (
+        <div key={a.question_id} className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-white/[0.04]">
+          <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{a.label}</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{a.answer}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
