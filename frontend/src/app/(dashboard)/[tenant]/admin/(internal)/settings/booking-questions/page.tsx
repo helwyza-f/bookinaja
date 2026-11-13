@@ -103,8 +103,11 @@ export default function BookingQuestionsPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/10">
             <ListChecks className="h-6 w-6" />
           </div>
-          <p className="mt-3 font-semibold">Belum ada pertanyaan</p>
-          <p className="mt-1 text-sm text-slate-500">Mulai dari contoh atau buat sendiri.</p>
+          <p className="mt-3 font-semibold">Fitur opsional — belum dipakai</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+            Selama kosong, form booking tetap seperti biasa. Pakai hanya bila kamu perlu info tambahan dari customer —
+            mulai dari contoh atau buat sendiri.
+          </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {templates.map((t) => (
               <Button key={t.name} variant="outline" size="sm" onClick={() => add(t.q)}>

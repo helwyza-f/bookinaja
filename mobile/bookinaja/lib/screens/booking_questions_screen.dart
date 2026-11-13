@@ -191,9 +191,10 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
             child: const Icon(Icons.checklist_rounded, size: 26, color: BK.accent),
           ),
           const SizedBox(height: 10),
-          const Text('Belum ada pertanyaan', style: BKText.bodyMd),
+          const Text('Fitur opsional — belum dipakai', style: BKText.bodyMd),
           const SizedBox(height: 2),
-          const Text('Mulai dari contoh, lalu sesuaikan.', style: BKText.captionN),
+          const Text('Selama kosong, form booking tetap seperti biasa. Pakai hanya bila perlu info tambahan dari customer.',
+              textAlign: TextAlign.center, style: BKText.captionN),
           const SizedBox(height: 14),
           for (final t in questionTemplatesFor(context.read<AuthController>().businessCategory)) ...[
             _TemplateRow(icon: t.icon, title: t.title, subtitle: _templateHint(t.q), onTap: () => _add(t.q)),
