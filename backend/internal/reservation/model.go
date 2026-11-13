@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,9 @@ type Booking struct {
 	NeedsRefund           bool       `db:"needs_refund" json:"needs_refund"`
 	NeedsRefundReason     string     `db:"needs_refund_reason" json:"needs_refund_reason"`
 	HoldUntil             *time.Time `db:"hold_until" json:"hold_until,omitempty"`
+	// Jawaban pertanyaan booking (snapshot label+jawaban, migration 000175).
+	// WAJIB dipetakan: banyak query memakai SELECT * / b.* FROM bookings.
+	FormAnswers JSONB `db:"form_answers" json:"form_answers"`
 	// Soft-delete (kolom baru; wajib dipetakan karena banyak query SELECT *).
 	DeletedAt     *time.Time `db:"deleted_at" json:"deleted_at,omitempty"`
 	DeletedBy     *string    `db:"deleted_by" json:"deleted_by,omitempty"`
@@ -97,6 +101,8 @@ type CreateBookingReq struct {
 	LoyaltyReward bool     `json:"loyalty_reward"` // tebus hadiah stempel (XOR promo/poin) saat kartu penuh
 	Status        string   `json:"status"`         // Tambahkan ini: opsional (pending, active, confirmed)
 	BookingMode   string   `json:"booking_mode"`
+	// Jawaban pertanyaan booking. nil (klien lama) = wajib tak ditegakkan.
+	FormAnswers *[]bookingform.AnswerInput `json:"form_answers"`
 }
 
 // PreviewBookingReq — permintaan hitung harga+DP tanpa membuat booking.

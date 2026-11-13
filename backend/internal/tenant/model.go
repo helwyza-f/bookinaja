@@ -803,6 +803,9 @@ type Tenant struct {
 	// `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field tujuan
 	// menggagalkan seluruh scan sehingga /admin/profile 404.
 	InventoryEnabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+
+	// Pertanyaan booking kustom (migration 000175). WAJIB dipetakan (SELECT *).
+	BookingQuestions JSONB `db:"booking_questions" json:"booking_questions"`
 	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
 	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
 

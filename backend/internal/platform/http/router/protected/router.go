@@ -377,6 +377,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
 					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)
 					delegAdmin.PUT("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SetSelfOrderPaymentTiming)
+					delegAdmin.GET("/booking-questions", cfg.TenantHandler.GetBookingQuestions)
+					delegAdmin.PUT("/booking-questions", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetBookingQuestions)
 					if cfg.PaymentGatewayHandler != nil {
 						delegAdmin.GET("/payment-gateway", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Get)
 						delegAdmin.GET("/payment-gateway/all", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.List)
