@@ -365,10 +365,7 @@ function ResourceScope({
                   <div className="flex flex-wrap gap-2">
                     {list.map((r) => {
                       const on = value.includes(r.id);
-                      const n = r.name.trim();
-                      const short =
-                        cat && n.toLowerCase().startsWith(`${cat.toLowerCase()} `) ? n.slice(cat.length).trim() : n;
-                      return (
+                                            return (
                         <button
                           key={r.id}
                           type="button"
@@ -381,7 +378,7 @@ function ResourceScope({
                           )}
                         >
                           {on ? "✓ " : ""}
-                          {short}
+                          {r.name}
                         </button>
                       );
                     })}

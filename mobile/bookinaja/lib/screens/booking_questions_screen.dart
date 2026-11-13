@@ -593,14 +593,6 @@ class _ResourceScopeState extends State<_ResourceScope> {
     return map.entries.map((e) => (e.key, e.value)).toList();
   }
 
-  // Nama ringkas di dalam grup: buang awalan kategori ("BACKDROP BROWN
-  // MINISTUDIO" di grup BACKDROP → "BROWN MINISTUDIO").
-  String _shortName(ResourceEntry r, String cat) {
-    final n = r.resourceName.trim();
-    if (cat.isEmpty || !n.toLowerCase().startsWith('${cat.toLowerCase()} ')) return n;
-    return n.substring(cat.length).trim();
-  }
-
   @override
   Widget build(BuildContext context) {
     final v = widget.value;
@@ -661,7 +653,7 @@ class _ResourceScopeState extends State<_ResourceScope> {
                       const Icon(Icons.check_rounded, size: 14, color: BK.accent),
                       const SizedBox(width: 4),
                     ],
-                    Text(_shortName(r, g.$1),
+                    Text(r.resourceName,
                         style: BKText.bodySm.copyWith(
                             fontWeight: FontWeight.w700, color: v.contains(r.resourceId) ? BK.accent : BK.ink2)),
                   ]),
