@@ -31,6 +31,8 @@ type OwnerWorkspace struct {
 	ArchivedAt  *time.Time `db:"archived_at" json:"archived_at"`
 	// SoleOwner: akun ini satu-satunya owner → tenant ikut terhapus bila akun dihapus.
 	SoleOwner bool `db:"sole_owner" json:"sole_owner"`
+	// Staff (detail owner saja): user tenant selain akun ini, dgn No. WA.
+	Staff []TenantStaff `db:"-" json:"staff,omitempty"`
 }
 
 type OwnerAccount struct {
@@ -131,11 +133,22 @@ func (r *Repository) GetOwnerAccount(ctx context.Context, accountID uuid.UUID) (
 	if err := r.db.SelectContext(ctx, &a.Workspaces, ownerWorkspacesSQL, accountID); err != nil {
 		return nil, err
 	}
-	for _, w := range a.Workspaces {
+	for i, w := range a.Workspaces {
 		if w.Role == "owner" {
 			a.OwnedCount++
 		} else {
 			a.MemberCount++
+		}
+		if tid, err := uuid.Parse(w.TenantID); err == nil {
+			if staff, err := r.ListTenantStaff(ctx, tid); err == nil {
+				others := []TenantStaff{}
+				for _, s := range staff {
+					if !strings.EqualFold(s.Email, a.Email) {
+						others = append(others, s)
+					}
+				}
+				a.Workspaces[i].Staff = others
+			}
 		}
 	}
 	return &a, nil
@@ -278,6 +291,9 @@ type TenantStaff struct {
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	AccountID       *string    `db:"account_id" json:"account_id"`
+	// No. WA dari akun login (accounts.phone) — kontak cadangan bila owner
+	// tak bisa dihubungi.
+	Phone string `db:"phone" json:"phone"`
 }
 
 func (r *Repository) ListTenantStaff(ctx context.Context, tenantID uuid.UUID) ([]TenantStaff, error) {
@@ -286,8 +302,9 @@ func (r *Repository) ListTenantStaff(ctx context.Context, tenantID uuid.UUID) ([
 		SELECT u.id::text, u.name, u.email, u.role, COALESCE(sr.name, '') AS role_name,
 			(u.google_subject IS NOT NULL AND u.google_subject <> '') AS google_linked,
 			u.email_verified_at, u.created_at,
-			(SELECT a.id::text FROM accounts a WHERE LOWER(a.email) = LOWER(u.email) LIMIT 1) AS account_id
+			acc.id::text AS account_id, COALESCE(acc.phone, '') AS phone
 		FROM users u
+		LEFT JOIN LATERAL (SELECT a.id, a.phone FROM accounts a WHERE LOWER(a.email) = LOWER(u.email) LIMIT 1) acc ON true
 		LEFT JOIN staff_roles sr ON sr.id = u.role_id
 		WHERE u.tenant_id = $1 AND u.deleted_at IS NULL
 		ORDER BY (u.role = 'owner') DESC, u.created_at`, tenantID)

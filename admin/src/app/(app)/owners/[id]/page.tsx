@@ -2,20 +2,20 @@
 
 // Detail akun owner: profil login + workspace yang dimiliki/diikuti + hapus akun.
 
-import { use, useState } from "react";
+import { use, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { deletePlatformOwner, getPlatformOwner, type OwnerWorkspace } from "@/lib/platform-admin";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { WaLink } from "@/components/wa-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 function subLabel(w: OwnerWorkspace) {
   if (w.lifetime_deal || (w.subscription_status === "active" && !w.subscription_current_period_end)) {
@@ -66,86 +66,80 @@ export default function OwnerDetailPage({ params }: { params: Promise<{ id: stri
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">Akun tidak ditemukan.</CardContent>
         </Card>
+      ) : isLoading || !a ? (
+        <Skeleton className="h-64 w-full" />
       ) : (
         <>
+          {/* Level 1 — Owner: ringkas, satu kartu. */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Profil akun</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading || !a ? (
-                <Skeleton className="h-24 w-full" />
-              ) : (
-                <div className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                  <Info label="Nama" value={a.name} />
-                  <Info label="Email" value={a.email} />
-                  <Info label="No. WhatsApp" value={a.phone || "-"} />
-                  <Info label="Metode login" value={a.google_linked ? "Google" : "Email & password"} />
-                  <Info label="Email terverifikasi" value={a.email_verified_at ? formatDateTime(a.email_verified_at) : "Belum"} />
-                  <Info label="Terdaftar" value={formatDateTime(a.created_at)} />
-                  <Info label="Sumber (UTM)" value={a.utm_source || "-"} />
-                  <Info label="Owner" value={`${a.owned_count} workspace`} />
-                  <Info label="Staff di" value={`${a.member_count} workspace`} />
-                </div>
-              )}
+            <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 p-5 text-sm">
+              <Info label="WhatsApp" node={<WaLink phone={a.phone} />} />
+              <Info label="Login" value={`${a.google_linked ? "Google" : "Email & password"}${a.email_verified_at ? " · terverifikasi" : ""}`} />
+              <Info label="Bergabung" value={formatDate(a.created_at)} />
+              {a.utm_source ? <Info label="Sumber" value={a.utm_source} /> : null}
+              <Info label="Bisnis" value={`${a.owned_count} dimiliki${a.member_count ? ` · staff di ${a.member_count}` : ""}`} />
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Workspace</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Bisnis</TableHead>
-                      <TableHead>Peran</TableHead>
-                      <TableHead>Langganan</TableHead>
-                      <TableHead>Berakhir</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {workspaces.map((w) => (
-                      <TableRow key={w.workspace_id} className={w.archived_at ? "opacity-60" : undefined}>
-                        <TableCell>
-                          <Link href={`/tenants/${w.tenant_id}`} className="font-medium hover:underline">
-                            {w.name || <span className="italic text-muted-foreground">(tanpa nama)</span>}
-                          </Link>
-                          <div className="text-xs text-muted-foreground">{w.slug}</div>
-                          {w.archived_at && (
-                            <Badge variant="secondary" className="mt-1">
-                              Diarsipkan
+          {/* Level 2 — Bisnis, Level 3 — Staff di dalamnya. */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-muted-foreground">Bisnis</h3>
+            {workspaces.length === 0 && (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">Belum punya bisnis.</CardContent>
+              </Card>
+            )}
+            {workspaces.map((w) => (
+              <Card key={w.workspace_id} className={w.archived_at ? "opacity-70" : undefined}>
+                <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/tenants/${w.tenant_id}`} className="text-base font-semibold hover:underline">
+                        {w.name || <span className="italic text-muted-foreground">(tanpa nama)</span>}
+                      </Link>
+                      <Badge variant={w.role === "owner" ? "default" : "outline"} className="capitalize">
+                        {w.role}
+                      </Badge>
+                      {w.archived_at && <Badge variant="secondary">Diarsipkan</Badge>}
+                      {w.role === "owner" && !w.sole_owner && <Badge variant="outline">+ owner lain</Badge>}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{w.slug}</div>
+                  </div>
+                  <div className="text-right text-sm">
+                    <div className="font-medium">{subLabel(w)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {w.subscription_current_period_end ? `s/d ${formatDate(w.subscription_current_period_end)}` : "tanpa batas"}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="rounded-lg border">
+                    <div className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
+                      Staff ({w.staff?.length ?? 0})
+                    </div>
+                    {(w.staff ?? []).length === 0 ? (
+                      <div className="px-3 py-3 text-xs text-muted-foreground">Belum ada staff.</div>
+                    ) : (
+                      <ul className="divide-y">
+                        {(w.staff ?? []).map((st) => (
+                          <li key={st.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                            <div className="min-w-0 flex-1">
+                              <span className="font-medium">{st.name || "-"}</span>
+                              <span className="ml-2 text-xs text-muted-foreground">{st.email}</span>
+                            </div>
+                            <Badge variant="outline" className="capitalize">
+                              {st.role === "owner" ? "Owner" : st.role_name || st.role}
                             </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={w.role === "owner" ? "default" : "outline"} className="capitalize">
-                            {w.role}
-                          </Badge>
-                          {w.role === "owner" && !w.sole_owner && (
-                            <div className="mt-1 text-xs text-muted-foreground">+ owner lain</div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm">{subLabel(w)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {w.subscription_current_period_end ? formatDate(w.subscription_current_period_end) : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {!isLoading && workspaces.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
-                          Belum punya workspace.
-                        </TableCell>
-                      </TableRow>
+                            <WaLink phone={st.phone} className="w-36 justify-end" />
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </>
       )}
 
@@ -195,11 +189,11 @@ export default function OwnerDetailPage({ params }: { params: Promise<{ id: stri
   );
 }
 
-function Info({ label, value }: { label: string; value?: string | null }) {
+function Info({ label, value, node }: { label: string; value?: string | null; node?: ReactNode }) {
   return (
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="font-medium">{value || "-"}</div>
+      <div className="font-medium">{node ?? (value || "-")}</div>
     </div>
   );
 }
