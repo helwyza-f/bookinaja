@@ -116,7 +116,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
       body: items == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-              BKCard.inset(
+              if (items.isNotEmpty) BKCard.inset(
                 padding: const EdgeInsets.all(12),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Container(
@@ -134,8 +134,8 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
                   ),
                 ]),
               ),
-              const SizedBox(height: 16),
-              if (items.isEmpty) _empty(),
+              if (items.isNotEmpty) const SizedBox(height: 16),
+              if (items.isEmpty) ..._empty(),
               for (var i = 0; i < items.length; i++) ...[
                 _QuestionCard(
                   key: ValueKey(items[i].id),
@@ -181,26 +181,92 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
     );
   }
 
-  Widget _empty() => BKCard(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-        child: Column(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r16)),
-            child: const Icon(Icons.checklist_rounded, size: 26, color: BK.accent),
+  List<Widget> _empty() {
+    final templates = questionTemplatesFor(context.read<AuthController>().businessCategory);
+    final sample = templates.isNotEmpty ? templates.first.q : null;
+    return [
+      // Hero: apa ini + tegas opsional.
+      BKCard(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
+              child: const Icon(Icons.checklist_rounded, size: 22, color: BK.accent),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.r10)),
+              child: Text('OPSIONAL', style: BKText.smallN.copyWith(fontWeight: FontWeight.w800, letterSpacing: .6)),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          const Text('Tanya customer sebelum booking', style: BKText.h2),
+          const SizedBox(height: 4),
+          const Text(
+            'Kumpulkan info penting sejak awal — mis. jenis acara atau jumlah orang. Selama belum diisi, form booking tetap seperti biasa.',
+            style: BKText.bodySmN,
           ),
-          const SizedBox(height: 10),
-          const Text('Fitur opsional — belum dipakai', style: BKText.bodyMd),
-          const SizedBox(height: 2),
-          const Text('Selama kosong, form booking tetap seperti biasa. Pakai hanya bila perlu info tambahan dari customer.',
-              textAlign: TextAlign.center, style: BKText.captionN),
           const SizedBox(height: 14),
-          for (final t in questionTemplatesFor(context.read<AuthController>().businessCategory)) ...[
-            _TemplateRow(icon: t.icon, title: t.title, subtitle: _templateHint(t.q), onTap: () => _add(t.q)),
-            const SizedBox(height: 8),
-          ],
-          _AddButton(label: 'Buat dari kosong', onTap: () => _add()),
+          _step(1, 'Buat pertanyaan', 'Pilih satu, beberapa, atau isian'),
+          _step(2, 'Customer menjawab', 'Saat mengisi form booking'),
+          _step(3, 'Jawaban tersimpan', 'Tampil di detail booking', last: true),
+        ]),
+      ),
+      if (sample != null) ...[
+        const SizedBox(height: 18),
+        _sectionLabel(Icons.visibility_outlined, 'CONTOH DI FORM CUSTOMER'),
+        const SizedBox(height: 8),
+        BKCard(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+          child: IgnorePointer(
+            child: BookingQuestionsFields(
+              questions: [sample],
+              value: const {},
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 18),
+      _sectionLabel(Icons.auto_awesome_outlined, 'MULAI DARI CONTOH'),
+      const SizedBox(height: 8),
+      for (final t in templates) ...[
+        _TemplateRow(icon: t.icon, title: t.title, subtitle: _templateHint(t.q), onTap: () => _add(t.q)),
+        const SizedBox(height: 8),
+      ],
+      _AddButton(label: 'Buat dari kosong', onTap: () => _add()),
+      const SizedBox(height: 10),
+      const Center(child: Text('Bisa diubah atau dihapus kapan saja.', style: BKText.captionN)),
+    ];
+  }
+
+  Widget _sectionLabel(IconData icon, String text) => Row(children: [
+        Icon(icon, size: 16, color: BK.ink3),
+        const SizedBox(width: 6),
+        Text(text, style: BKText.smallN.copyWith(fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+      ]);
+
+  Widget _step(int n, String title, String sub, {bool last = false}) => Padding(
+        padding: EdgeInsets.only(bottom: last ? 0 : 10),
+        child: Row(children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
+            child: Text('$n', style: BKText.smallN.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+              TextSpan(text: '  ·  $sub', style: BKText.captionN),
+            ])),
+          ),
         ]),
       );
 
