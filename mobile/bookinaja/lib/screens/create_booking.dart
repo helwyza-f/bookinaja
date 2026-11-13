@@ -395,13 +395,14 @@ class _FlowState extends State<_Flow> {
                           // tak terpotong; gambar 16:10, bukan persegi.
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 240,
-                              childAspectRatio: 1.08,
+                              // Muat nama 2 baris + baris harga tanpa overflow.
+                              childAspectRatio: 0.98,
                               mainAxisSpacing: 14,
                               crossAxisSpacing: 14,
                             )
                           : const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.92,
+                              childAspectRatio: 0.84,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             ),
