@@ -72,6 +72,14 @@ class MoreHubScreen extends StatelessWidget {
           'Unit yang dibooking',
           () => go(const ResourcesScreen()),
         ),
+      if (auth.can(Perm.settingsContent) && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.checklist_rounded,
+          'Pertanyaan booking',
+          'Ditanyakan ke customer saat booking',
+          () => go(const BookingQuestionsScreen()),
+        ),
       // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
       // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
       // yang justru boleh ditambahkan ke sesi lewat tombol "Tambah F&B".
@@ -246,14 +254,6 @@ class MoreHubScreen extends StatelessWidget {
           'Branding, template & printer',
           // Gratis semua paket; hanya "sembunyikan wordmark" yang Pro (di dalam layar).
           () => go(const ReceiptSettingsScreen()),
-        ),
-      if (auth.can(Perm.settingsContent) && auth.bookingEnabled)
-        _tile(
-          context,
-          Icons.checklist_rounded,
-          'Pertanyaan booking',
-          'Tanya customer sebelum booking (mis. jenis acara)',
-          () => go(const BookingQuestionsScreen()),
         ),
       if (auth.can(Perm.posCashSettle))
         _tile(
