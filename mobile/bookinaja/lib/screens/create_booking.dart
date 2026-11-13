@@ -2235,7 +2235,6 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
 
   Widget _row(Customer c) {
     final initial = c.name.trim().isNotEmpty ? c.name.trim()[0].toUpperCase() : '?';
-    final vip = c.tier.toLowerCase() == 'vip';
     final meta = [
       if (c.sessions > 0) '${c.sessions}× datang',
       if (c.lastVisit != null) _ago(c.lastVisit),
@@ -2248,27 +2247,15 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
         child: Row(children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: vip ? BK.pendSoft : BK.accentSoft,
+            backgroundColor: BK.accentSoft,
             child: Text(initial,
-                style: TextStyle(color: vip ? BK.pend : BK.accent, fontWeight: FontWeight.w800, fontSize: 15)),
+                style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800, fontSize: 15)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(c.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontSize: 14)),
-                ),
-                if (vip) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rPill)),
-                    child: Text('VIP', style: BKText.hint.copyWith(color: BK.pend, fontWeight: FontWeight.w800)),
-                  ),
-                ],
-              ]),
+              Text(c.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontSize: 14)),
               const SizedBox(height: 2),
               Text(_fmtPhone(c.phone), style: BKText.captionN),
             ]),
