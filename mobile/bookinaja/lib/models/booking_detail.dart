@@ -1,3 +1,4 @@
+import 'booking_question.dart';
 /// Bukti/percobaan pembayaran (manual verification).
 class PaymentAttempt {
   final String id;
@@ -280,6 +281,8 @@ class BookingDetail {
   final bool enableFnb;
   final bool enableAddons;
   final String internalNote;
+  // Jawaban pertanyaan booking kustom (snapshot label + jawaban).
+  final List<FormAnswer> formAnswers;
   final int rescheduleCount;
   final bool needsRefund; // kalah balapan slot → perlu refund manual
   final String needsRefundReason;
@@ -344,6 +347,7 @@ class BookingDetail {
     this.enableFnb = true,
     this.enableAddons = true,
     this.internalNote = '',
+    this.formAnswers = const [],
     this.rescheduleCount = 0,
     this.needsRefund = false,
     this.needsRefundReason = '',
@@ -517,6 +521,7 @@ class BookingDetail {
           ? (j['controller_features'] as Map)['enable_addons'] != false
           : true,
       internalNote: '${j['internal_note'] ?? ''}',
+      formAnswers: FormAnswer.listFrom(j['form_answers']),
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,
       needsRefundReason: '${j['needs_refund_reason'] ?? ''}',

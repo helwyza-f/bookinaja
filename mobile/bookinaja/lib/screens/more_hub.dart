@@ -1,3 +1,4 @@
+import 'booking_questions_screen.dart';
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -245,6 +246,14 @@ class MoreHubScreen extends StatelessWidget {
           'Branding, template & printer',
           // Gratis semua paket; hanya "sembunyikan wordmark" yang Pro (di dalam layar).
           () => go(const ReceiptSettingsScreen()),
+        ),
+      if (auth.can(Perm.settingsContent) && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.checklist_rounded,
+          'Pertanyaan booking',
+          'Tanya customer sebelum booking (mis. jenis acara)',
+          () => go(const BookingQuestionsScreen()),
         ),
       if (auth.can(Perm.posCashSettle))
         _tile(

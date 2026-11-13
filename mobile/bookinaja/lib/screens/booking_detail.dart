@@ -1,3 +1,4 @@
+import '../widgets/booking_questions_fields.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -504,6 +505,10 @@ class _DetailView extends StatelessWidget {
         ],
 
         _sectionLabel('Catatan internal'),
+        if (d.formAnswers.isNotEmpty) ...[
+          BookingAnswersCard(answers: d.formAnswers),
+          const SizedBox(height: 14),
+        ],
         _notesCard(context, d, disabled),
 
         // Riwayat pembayaran (attempt yang sudah diverifikasi / ditolak)

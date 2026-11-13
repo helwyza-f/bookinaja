@@ -1,3 +1,4 @@
+import '../models/booking_question.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
@@ -114,6 +115,26 @@ class CreateBookingController extends ChangeNotifier {
   String promoCodeApplied = ''; // kode (uppercase) yang tervalidasi valid
 
   AsyncValue<List<ResourceEntry>> resources = const AsyncValue.loading();
+
+  // Pertanyaan booking kustom tenant + jawaban yang sedang diisi.
+  List<BookingQuestion> questions = const [];
+  Map<String, AnswerDraft> answers = {};
+  bool showQuestionErrors = false;
+
+  void setAnswers(Map<String, AnswerDraft> next) {
+    answers = next;
+    notifyListeners();
+  }
+
+  /// Label pertanyaan wajib yang belum diisi (dan nyalakan tanda error).
+  String? checkQuestions() {
+    final m = missingRequiredAnswer(questions, answers);
+    if (m != null) {
+      showQuestionErrors = true;
+      notifyListeners();
+    }
+    return m;
+  }
   List<Addon> _allAddons = const [];
 
   ResourceEntry? resource;
@@ -335,6 +356,11 @@ class CreateBookingController extends ChangeNotifier {
   Future<void> load() async {
     resources = const AsyncValue.loading();
     notifyListeners();
+    // Pertanyaan booking — tak menghalangi form bila gagal dimuat.
+    unawaited(_bookings.bookingQuestions().then((qs) {
+      questions = qs;
+      notifyListeners();
+    }).catchError((_) {}));
     try {
       final r = await Future.wait([
         _catalog.pricingCatalog(),
@@ -726,6 +752,7 @@ class CreateBookingController extends ChangeNotifier {
         promoCode: promoApplied,
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
         loyaltyReward: hasReward,
+        formAnswers: questions.isEmpty ? null : answersPayload(questions, answers),
       );
       submitting = false;
       notifyListeners();

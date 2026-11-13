@@ -11,6 +11,7 @@ import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
 import '../models/customer.dart';
+import '../widgets/booking_questions_fields.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
@@ -199,6 +200,10 @@ class _FlowState extends State<_Flow> {
   Future<void> _submit(CreateBookingController c) async {
     if (_name.text.trim().isEmpty) {
       return _snack('Nama customer wajib diisi', BK.crit);
+    }
+    final missingQ = c.checkQuestions();
+    if (missingQ != null) {
+      return _snack('Mohon isi: $missingQ', BK.crit);
     }
     final booking = await c.submit(name: _name.text, phone: _phone.text);
     if (!mounted) return;
@@ -512,6 +517,18 @@ class _FlowState extends State<_Flow> {
         ),
         const SizedBox(height: 8),
         _phoneHint(c),
+        if (c.questions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          BKCard(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+            child: BookingQuestionsFields(
+              questions: c.questions,
+              value: c.answers,
+              onChanged: c.setAnswers,
+              showErrors: c.showQuestionErrors,
+            ),
+          ),
+        ],
 
         Container(key: _paketKey),
         _stepLabel('02', 'Paket'),

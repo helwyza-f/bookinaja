@@ -1,3 +1,4 @@
+import '../models/booking_question.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../data/sample_data.dart';
@@ -402,6 +403,7 @@ class BookingRepository {
     String promoCode = '',
     int loyaltyPoints = 0,
     bool loyaltyReward = false,
+    List<Map<String, dynamic>>? formAnswers,
   }) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -418,6 +420,7 @@ class BookingRepository {
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
       if (loyaltyReward) 'loyalty_reward': true,
+      'form_answers': ?formAnswers,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};
@@ -435,5 +438,20 @@ class BookingRepository {
       }
     }
     return const [];
+  }
+
+  /// Pertanyaan booking kustom tenant. GET /admin/booking-questions.
+  Future<List<BookingQuestion>> bookingQuestions() async {
+    if (AppConfig.useDemoData) return const [];
+    final res = await _api.get('/admin/booking-questions');
+    final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
+    return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
+  }
+
+  /// Simpan pertanyaan booking. PUT /admin/booking-questions.
+  Future<List<BookingQuestion>> saveBookingQuestions(List<BookingQuestion> qs) async {
+    final res = await _api.put('/admin/booking-questions', body: {'questions': qs.map((q) => q.toJson()).toList()});
+    final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
+    return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
   }
 }
