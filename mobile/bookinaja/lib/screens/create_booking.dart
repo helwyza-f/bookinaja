@@ -395,13 +395,13 @@ class _FlowState extends State<_Flow> {
                           // tak terpotong; gambar 16:10, bukan persegi.
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 240,
-                              childAspectRatio: 0.98,
+                              childAspectRatio: 1.08,
                               mainAxisSpacing: 14,
                               crossAxisSpacing: 14,
                             )
                           : const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.84,
+                              childAspectRatio: 0.92,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             ),
@@ -2191,11 +2191,17 @@ class _ResourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prices = r.packages.map((p) => p.price).toList()..sort();
+    // Ringkas (Rp250rb) agar muat sebaris dgn pill jumlah paket di HP.
+    String short(int v) => v >= 1000000 && v % 100000 == 0
+        ? 'Rp${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1).replaceAll('.', ',')}jt'
+        : v >= 1000 && v % 1000 == 0
+        ? 'Rp${v ~/ 1000}rb'
+        : 'Rp${rupiah(v)}';
     final priceLabel = prices.isEmpty
         ? '-'
         : prices.length == 1
-        ? 'Rp${rupiah(prices.first)}'
-        : 'mulai Rp${rupiah(prices.first)}';
+        ? short(prices.first)
+        : 'mulai ${short(prices.first)}';
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(BK.radius),
@@ -2320,15 +2326,18 @@ class _ResThumb extends StatelessWidget {
     (BK.card2, BK.ink2),
   ];
 
-  String get _initials {
-    final words = label.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  // Penanda pendek & unik: buang kata kategori ("BACKDROP BROWN" → "BR"),
+  // kata akhir pendek dipakai utuh ("STUDIO 2A" → "2A").
+  String _initialsFor(String cat) {
+    final c = cat.trim().toLowerCase();
+    var words = label.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final rest = words.where((w) => w.toLowerCase() != c).toList();
+    if (rest.isNotEmpty) words = rest;
     if (words.isEmpty) return '?';
-    // "STUDIO 2A" → "2A" (penanda unik biasanya kata terakhir); 1 kata → 2 huruf.
     final last = words.last;
-    if (words.length > 1 && last.length <= 3) return last.toUpperCase();
-    return words.length > 1
-        ? (words.first[0] + words[1][0]).toUpperCase()
-        : last.substring(0, last.length >= 2 ? 2 : 1).toUpperCase();
+    if (last.length <= 3) return last.toUpperCase();
+    final first = words.first;
+    return first.substring(0, first.length >= 2 ? 2 : 1).toUpperCase();
   }
 
   @override
@@ -2355,7 +2364,7 @@ class _ResThumb extends StatelessWidget {
           ),
           Center(
             child: Text(
-              _initials,
+              _initialsFor(category),
               style: BKText.h1.copyWith(fontSize: 26, color: tone.$2, letterSpacing: .5),
             ),
           ),
