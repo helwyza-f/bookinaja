@@ -92,33 +92,90 @@ export default function BookingQuestionsPage() {
     <div className="mx-auto max-w-3xl space-y-4 pb-24">
       <div>
         <h1 className="text-xl font-bold text-slate-950 dark:text-white">Pertanyaan booking</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {items.length > 0 && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Tanyakan hal penting ke customer sebelum booking — mis. jenis acara atau jumlah orang. Jawaban muncul di
           detail booking.
-        </p>
+        </p>}
       </div>
 
       {items.length === 0 ? (
-        <Card className="p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/10">
-            <ListChecks className="h-6 w-6" />
-          </div>
-          <p className="mt-3 font-semibold">Fitur opsional — belum dipakai</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Selama kosong, form booking tetap seperti biasa. Pakai hanya bila kamu perlu info tambahan dari customer —
-            mulai dari contoh atau buat sendiri.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {templates.map((t) => (
-              <Button key={t.name} variant="outline" size="sm" onClick={() => add(t.q)}>
-                <Sparkles className="h-4 w-4" /> {t.name}
-              </Button>
-            ))}
-            <Button size="sm" onClick={() => add()}>
-              <Plus className="h-4 w-4" /> Pertanyaan kosong
+        <>
+          {/* Hero: apa ini + tegas opsional. */}
+          <Card className="p-5 md:p-6">
+            <div className="flex items-start justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/10">
+                <ListChecks className="h-5 w-5" />
+              </div>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                OPSIONAL
+              </span>
+            </div>
+            <h2 className="mt-3 text-lg font-bold text-slate-950 dark:text-white">Tanya customer sebelum booking</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Kumpulkan info penting sejak awal — mis. jenis acara atau jumlah orang. Selama belum diisi, form booking
+              tetap seperti biasa.
+            </p>
+            <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+              {[
+                ["Buat pertanyaan", "Pilih satu, beberapa, atau isian"],
+                ["Customer menjawab", "Saat mengisi form booking"],
+                ["Jawaban tersimpan", "Tampil di detail booking"],
+              ].map(([t, d], i) => (
+                <li key={t} className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-extrabold text-white">
+                    {i + 1}
+                  </span>
+                  <span className="text-xs leading-snug">
+                    <span className="block font-semibold text-slate-900 dark:text-white">{t}</span>
+                    <span className="text-slate-500 dark:text-slate-400">{d}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+
+          {templates[0] ? (
+            <div className="space-y-2">
+              <div className="px-1 text-[11px] font-extrabold tracking-wider text-slate-400">CONTOH DI FORM CUSTOMER</div>
+              <Card className="pointer-events-none p-4 md:p-5">
+                <BookingQuestionsFields
+                  questions={[{ id: "_sample", ...templates[0].q }]}
+                  value={{}}
+                  onChange={() => {}}
+                />
+              </Card>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <div className="px-1 text-[11px] font-extrabold tracking-wider text-slate-400">MULAI DARI CONTOH</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {templates.map((t) => (
+                <button
+                  key={t.name}
+                  type="button"
+                  onClick={() => add(t.q)}
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-blue-300 hover:bg-blue-50/40 dark:border-white/10 dark:bg-white/5"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-blue-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.name}</span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {t.q.type === "text"
+                        ? "Isian singkat"
+                        : `${t.q.options.slice(0, 3).join(", ")}${t.q.options.length > 3 ? ", …" : ""}`}
+                    </span>
+                  </span>
+                  <Plus className="h-4 w-4 shrink-0 text-blue-600" />
+                </button>
+              ))}
+            </div>
+            <Button variant="outline" className="w-full border-dashed" onClick={() => add()}>
+              <Plus className="h-4 w-4" /> Buat dari kosong
             </Button>
+            <p className="pt-1 text-center text-xs text-slate-400">Bisa diubah atau dihapus kapan saja.</p>
           </div>
-        </Card>
+        </>
       ) : null}
 
       {items.map((q, i) => (
