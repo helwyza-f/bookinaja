@@ -91,6 +91,11 @@ class _CategoryChipPickerState extends State<CategoryChipPicker> {
           ),
         ),
       ]),
+      if (_opts.isEmpty) ...[
+        const SizedBox(height: 6),
+        Text('Belum ada kategori. Ketuk + Baru untuk membuat yang pertama, atau lewati dulu.',
+            style: BKText.smallN.copyWith(height: 1.3)),
+      ],
     ]);
   }
 

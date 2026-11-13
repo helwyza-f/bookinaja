@@ -93,6 +93,9 @@ export function CategoryChipPicker({
           </Button>
         </div>
       )}
+      {opts.length === 0 && draft === null && (
+        <span className="text-xs text-slate-500">Belum ada kategori. Klik Baru untuk membuat yang pertama, atau lewati dulu.</span>
+      )}
     </div>
   );
 }
