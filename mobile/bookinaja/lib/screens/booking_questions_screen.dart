@@ -10,7 +10,7 @@ import '../ui/toast.dart';
 import '../widgets/booking_questions_fields.dart';
 
 /// Pengaturan "Pertanyaan booking": owner menyusun pertanyaan yang dijawab
-/// customer sebelum booking (mis. Jenis Pemotretan). Paritas web.
+/// customer sebelum booking (mis. Jenis Pemotretan). Paritas web, gaya BK.
 class BookingQuestionsScreen extends StatefulWidget {
   const BookingQuestionsScreen({super.key});
   @override
@@ -19,9 +19,10 @@ class BookingQuestionsScreen extends StatefulWidget {
 
 class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
   static const _max = 5;
-  static const _templates = <(String, BookingQuestion)>[
+  static const _templates = <(String, IconData, BookingQuestion)>[
     (
       'Jenis pemotretan',
+      Icons.photo_camera_outlined,
       BookingQuestion(
         id: '',
         label: 'Jenis Pemotretan',
@@ -30,8 +31,8 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
         required: true,
       )
     ),
-    ('Jumlah orang', BookingQuestion(id: '', label: 'Jumlah orang', options: ['1–2', '3–5', '6–10', '> 10'])),
-    ('Keperluan / acara', BookingQuestion(id: '', label: 'Keperluan / acara', type: 'text')),
+    ('Jumlah orang', Icons.groups_outlined, BookingQuestion(id: '', label: 'Jumlah orang', options: ['1–2', '3–5', '6–10', '> 10'])),
+    ('Keperluan / acara', Icons.edit_note_rounded, BookingQuestion(id: '', label: 'Keperluan / acara', type: 'text')),
   ];
 
   List<BookingQuestion>? _items;
@@ -56,15 +57,30 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
         _dirty = true;
       });
 
-  void _add([BookingQuestion? t]) => _update([
-        ...?_items,
-        (t ?? const BookingQuestion(id: '', label: '')).copyWithId(_newId()),
-      ]);
+  void _add([BookingQuestion? t]) {
+    final base = t ?? const BookingQuestion(id: '', label: '');
+    _update([
+      ...?_items,
+      BookingQuestion(
+        id: _newId(),
+        label: base.label,
+        type: base.type,
+        options: base.options,
+        allowOther: base.allowOther,
+        required: base.required,
+      ),
+    ]);
+  }
 
   Future<void> _save() async {
+    final items = _items ?? [];
+    if (items.any((q) => q.label.trim().isEmpty)) {
+      BkToast.error(context, 'Isi teks pertanyaan dulu');
+      return;
+    }
     setState(() => _saving = true);
     try {
-      final saved = await context.read<BookingRepository>().saveBookingQuestions(_items ?? []);
+      final saved = await context.read<BookingRepository>().saveBookingQuestions(items);
       if (!mounted) return;
       setState(() {
         _items = saved;
@@ -72,7 +88,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
       });
       BkToast.success(context, 'Pertanyaan booking disimpan');
     } catch (e) {
-      if (mounted) BkToast.error(context, '$e');
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -81,35 +97,54 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final previewQs = (items ?? []).where((q) => q.label.trim().isNotEmpty).toList();
     return Scaffold(
       backgroundColor: BK.bg,
-      appBar: AppBar(title: const Text('Pertanyaan booking'), backgroundColor: BK.bg, surfaceTintColor: BK.bg),
-      bottomNavigationBar: items == null
+      appBar: AppBar(
+        backgroundColor: BK.bg,
+        surfaceTintColor: BK.bg,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text('Pertanyaan booking', style: BKText.title),
+      ),
+      bottomNavigationBar: items == null || (items.isEmpty && !_dirty)
           ? null
           : SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accent,
-                  disabledBackgroundColor: BK.line,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                onPressed: !_dirty || _saving ? null : _save,
-                child: Text(_saving ? 'Menyimpan…' : (_dirty ? 'Simpan perubahan' : 'Tersimpan'),
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: BKButton(
+                _dirty ? 'Simpan perubahan' : 'Tersimpan',
+                icon: _dirty ? null : Icons.check_rounded,
+                expand: true,
+                size: BKSize.lg,
+                loading: _saving,
+                onPressed: _dirty ? _save : null,
               ),
             ),
       body: items == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-              const Text(
-                'Tanyakan hal penting ke customer sebelum booking — mis. jenis acara atau jumlah orang. Jawaban muncul di detail booking.',
-                style: BKText.bodySmN,
+              BKCard.inset(
+                padding: const EdgeInsets.all(12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                    child: const Icon(Icons.forum_outlined, size: 18, color: BK.accent),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Ditanyakan ke customer saat booking (mis. jenis acara atau jumlah orang). Jawabannya muncul di detail booking.',
+                      style: BKText.bodySmN,
+                    ),
+                  ),
+                ]),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               if (items.isEmpty) _empty(),
               for (var i = 0; i < items.length; i++) ...[
-                _QuestionEditor(
+                _QuestionCard(
                   key: ValueKey(items[i].id),
                   q: items[i],
                   index: i,
@@ -129,22 +164,20 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
                 const SizedBox(height: 12),
               ],
               if (items.isNotEmpty && items.length < _max)
-                OutlinedButton.icon(
-                  onPressed: () => _add(),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text('Tambah pertanyaan (${items.length}/$_max)'),
-                ),
-              if (items.any((q) => q.label.trim().isNotEmpty)) ...[
-                const SizedBox(height: 18),
-                const Text('PRATINJAU DI FORM BOOKING',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+                _AddButton(label: 'Tambah pertanyaan', count: '${items.length}/$_max', onTap: () => _add()),
+              if (previewQs.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                Row(children: const [
+                  Icon(Icons.visibility_outlined, size: 16, color: BK.ink3),
+                  SizedBox(width: 6),
+                  Text('PRATINJAU DI FORM BOOKING',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+                ]),
                 const SizedBox(height: 8),
-                Container(
+                BKCard(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-                  decoration: BoxDecoration(
-                      color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
                   child: BookingQuestionsFields(
-                    questions: items.where((q) => q.label.trim().isNotEmpty).toList(),
+                    questions: previewQs,
                     value: _preview,
                     onChanged: (v) => setState(() => _preview = v),
                   ),
@@ -154,38 +187,43 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
     );
   }
 
-  Widget _empty() => Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
+  Widget _empty() => BKCard(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
         child: Column(children: [
-          const Icon(Icons.checklist_rounded, size: 34, color: BK.accent),
-          const SizedBox(height: 8),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r16)),
+            child: const Icon(Icons.checklist_rounded, size: 26, color: BK.accent),
+          ),
+          const SizedBox(height: 10),
           const Text('Belum ada pertanyaan', style: BKText.bodyMd),
-          const SizedBox(height: 4),
-          const Text('Mulai dari contoh atau buat sendiri.', style: BKText.captionN),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            for (final t in _templates)
-              ActionChip(avatar: const Icon(Icons.auto_awesome, size: 16), label: Text(t.$1), onPressed: () => _add(t.$2)),
-            ActionChip(avatar: const Icon(Icons.add, size: 16), label: const Text('Kosong'), onPressed: () => _add()),
-          ]),
+          const SizedBox(height: 2),
+          const Text('Mulai dari contoh, lalu sesuaikan.', style: BKText.captionN),
+          const SizedBox(height: 14),
+          for (final t in _templates) ...[
+            _TemplateRow(icon: t.$2, title: t.$1, subtitle: _templateHint(t.$3), onTap: () => _add(t.$3)),
+            const SizedBox(height: 8),
+          ],
+          _AddButton(label: 'Buat dari kosong', onTap: () => _add()),
         ]),
       );
+
+  String _templateHint(BookingQuestion q) => q.isText
+      ? 'Isian singkat'
+      : '${q.options.take(3).join(', ')}${q.options.length > 3 ? ', …' : ''}';
 }
 
-extension on BookingQuestion {
-  BookingQuestion copyWithId(String id) =>
-      BookingQuestion(id: id, label: label, type: type, options: options, allowOther: allowOther, required: this.required);
-}
+// ---------------------------------------------------------------------------
 
-class _QuestionEditor extends StatefulWidget {
+class _QuestionCard extends StatefulWidget {
   final BookingQuestion q;
   final int index;
   final int count;
   final ValueChanged<BookingQuestion> onChanged;
   final ValueChanged<int> onMove;
   final VoidCallback onRemove;
-  const _QuestionEditor({
+  const _QuestionCard({
     super.key,
     required this.q,
     required this.index,
@@ -195,10 +233,10 @@ class _QuestionEditor extends StatefulWidget {
     required this.onRemove,
   });
   @override
-  State<_QuestionEditor> createState() => _QuestionEditorState();
+  State<_QuestionCard> createState() => _QuestionCardState();
 }
 
-class _QuestionEditorState extends State<_QuestionEditor> {
+class _QuestionCardState extends State<_QuestionCard> {
   late final _label = TextEditingController(text: widget.q.label);
   final _opt = TextEditingController();
 
@@ -220,19 +258,36 @@ class _QuestionEditorState extends State<_QuestionEditor> {
     _opt.clear();
   }
 
+  InputDecoration _filled(String hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: BKText.bodySmN.copyWith(color: BK.ink3),
+        counterText: '',
+        isDense: true,
+        filled: true,
+        fillColor: BK.card2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          borderSide: const BorderSide(color: BK.accent, width: 1.5),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final q = widget.q;
-    const types = [('single', 'Pilih satu'), ('multi', 'Pilih beberapa'), ('text', 'Isian singkat')];
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Header: nomor + teks pertanyaan + menu aksi.
         Row(children: [
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: BK.ink,
-            child: Text('${widget.index + 1}', style: const TextStyle(color: BK.card, fontSize: 12, fontWeight: FontWeight.w800)),
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+            child: Text('${widget.index + 1}',
+                style: const TextStyle(color: BK.accent, fontSize: 13, fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -241,66 +296,272 @@ class _QuestionEditorState extends State<_QuestionEditor> {
               maxLength: 80,
               onChanged: (v) => widget.onChanged(q.copyWith(label: v)),
               style: BKText.bodyMd.copyWith(fontSize: 15),
-              decoration: const InputDecoration(hintText: 'Tulis pertanyaan…', counterText: '', isDense: true),
+              decoration: _filled('Tulis pertanyaan, mis. Jenis Pemotretan'),
             ),
           ),
-          IconButton(
-              onPressed: widget.index == 0 ? null : () => widget.onMove(-1),
-              icon: const Icon(Icons.arrow_upward, size: 18)),
-          IconButton(
-              onPressed: widget.index == widget.count - 1 ? null : () => widget.onMove(1),
-              icon: const Icon(Icons.arrow_downward, size: 18)),
-          IconButton(onPressed: widget.onRemove, icon: const Icon(Icons.delete_outline, size: 20, color: BK.crit)),
-        ]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, children: [
-          for (final t in types)
-            ChoiceChip(
-              label: Text(t.$2),
-              selected: q.type == t.$1,
-              onSelected: (_) => widget.onChanged(q.copyWith(type: t.$1)),
-            ),
-        ]),
-        if (!q.isText) ...[
-          const SizedBox(height: 12),
-          const Text('Pilihan jawaban', style: BKText.captionN),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final o in q.options)
-              InputChip(
-                label: Text(o),
-                onDeleted: () => widget.onChanged(q.copyWith(options: q.options.where((x) => x != o).toList())),
-              ),
-          ]),
-          const SizedBox(height: 6),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _opt,
-                onSubmitted: (_) => _addOptions(),
-                decoration: const InputDecoration(hintText: 'Tambah pilihan (pisahkan koma)', isDense: true),
-              ),
-            ),
-            TextButton(onPressed: _addOptions, child: const Text('Tambah')),
-          ]),
-        ],
-        const Divider(height: 24),
-        if (!q.isText)
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Ada opsi "Lain-lain" (isi sendiri)'),
-            value: q.allowOther,
-            onChanged: (v) => widget.onChanged(q.copyWith(allowOther: v)),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded, color: BK.ink2),
+            color: BK.card,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+            onSelected: (v) => switch (v) {
+              'up' => widget.onMove(-1),
+              'down' => widget.onMove(1),
+              _ => widget.onRemove(),
+            },
+            itemBuilder: (_) => [
+              if (widget.index > 0) _menu('up', Icons.arrow_upward_rounded, 'Pindah ke atas'),
+              if (widget.index < widget.count - 1) _menu('down', Icons.arrow_downward_rounded, 'Pindah ke bawah'),
+              _menu('delete', Icons.delete_outline_rounded, 'Hapus', danger: true),
+            ],
           ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: const Text('Wajib diisi'),
-          value: q.required,
-          onChanged: (v) => widget.onChanged(q.copyWith(required: v)),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 14),
+            _Segmented(
+              value: q.type,
+              items: const [
+                ('single', Icons.radio_button_checked_rounded, 'Pilih satu'),
+                ('multi', Icons.check_box_outlined, 'Beberapa'),
+                ('text', Icons.short_text_rounded, 'Isian'),
+              ],
+              onChanged: (v) => widget.onChanged(q.copyWith(type: v)),
+            ),
+            if (!q.isText) ...[
+              const SizedBox(height: 14),
+              const Text('PILIHAN JAWABAN',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .6, color: BK.ink3)),
+              const SizedBox(height: 8),
+              if (q.options.isNotEmpty) ...[
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final o in q.options)
+                    _OptionPill(
+                      label: o,
+                      onRemove: () => widget.onChanged(q.copyWith(options: q.options.where((x) => x != o).toList())),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+              ],
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _opt,
+                    onSubmitted: (_) => _addOptions(),
+                    textInputAction: TextInputAction.done,
+                    style: BKText.bodySm,
+                    decoration: _filled('Tambah pilihan (pisahkan koma)'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: BK.accent,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    onTap: _addOptions,
+                    child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(Icons.add_rounded, color: BK.card),
+                    ),
+                  ),
+                ),
+              ]),
+            ],
+            const SizedBox(height: 14),
+            Container(height: 1, color: BK.line),
+            if (!q.isText)
+              _ToggleRow(
+                title: 'Opsi "Lain-lain"',
+                subtitle: 'Customer bisa isi jawaban sendiri',
+                value: q.allowOther,
+                onChanged: (v) => widget.onChanged(q.copyWith(allowOther: v)),
+              ),
+            _ToggleRow(
+              title: 'Wajib diisi',
+              subtitle: 'Booking tak bisa lanjut sebelum dijawab',
+              value: q.required,
+              onChanged: (v) => widget.onChanged(q.copyWith(required: v)),
+            ),
+          ]),
         ),
       ]),
     );
   }
+
+  PopupMenuItem<String> _menu(String v, IconData icon, String label, {bool danger = false}) => PopupMenuItem(
+        value: v,
+        child: Row(children: [
+          Icon(icon, size: 18, color: danger ? BK.crit : BK.ink2),
+          const SizedBox(width: 10),
+          Text(label, style: BKText.bodySm.copyWith(color: danger ? BK.crit : BK.ink, fontWeight: FontWeight.w600)),
+        ]),
+      );
+}
+
+/// Segmented control bergaya BK (pengganti ChoiceChip Material).
+class _Segmented extends StatelessWidget {
+  final String value;
+  final List<(String, IconData, String)> items;
+  final ValueChanged<String> onChanged;
+  const _Segmented({required this.value, required this.items, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14)),
+      child: Row(children: [
+        for (final it in items)
+          Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(it.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: value == it.$1 ? BK.card : null,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  boxShadow: value == it.$1 ? BK.elev1 : null,
+                ),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(it.$2, size: 15, color: value == it.$1 ? BK.accent : BK.ink3),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(it.$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.bodySm.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: value == it.$1 ? BK.accent : BK.ink2,
+                        )),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _OptionPill extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+  const _OptionPill({required this.label, required this.onRemove});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.only(left: 12, right: 4, top: 4, bottom: 4),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.rPill),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: onRemove,
+            customBorder: const CircleBorder(),
+            child: const Padding(
+              padding: EdgeInsets.all(4),
+              child: Icon(Icons.close_rounded, size: 15, color: BK.accent),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _ToggleRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _ToggleRow({required this.title, required this.subtitle, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+                const SizedBox(height: 1),
+                Text(subtitle, style: BKText.captionN),
+              ]),
+            ),
+            Switch.adaptive(
+              value: value,
+              onChanged: onChanged,
+              activeTrackColor: BK.accent,
+              activeThumbColor: BK.card,
+              inactiveTrackColor: BK.line,
+              inactiveThumbColor: BK.card,
+              trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            ),
+          ]),
+        ),
+      );
+}
+
+class _TemplateRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _TemplateRow({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.r14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.r14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(children: [
+              Icon(icon, size: 20, color: BK.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+                ]),
+              ),
+              const Icon(Icons.add_circle_outline_rounded, size: 20, color: BK.accent),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _AddButton extends StatelessWidget {
+  final String label;
+  final String? count;
+  final VoidCallback onTap;
+  const _AddButton({required this.label, this.count, required this.onTap});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(BK.r14),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: BK.accent.withValues(alpha: .45), width: 1.2),
+            color: BK.accentSoft.withValues(alpha: .4),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.add_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 6),
+            Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Text(count!, style: BKText.captionN.copyWith(color: BK.accent)),
+            ],
+          ]),
+        ),
+      );
 }
