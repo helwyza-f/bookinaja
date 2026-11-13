@@ -391,15 +391,17 @@ class _FlowState extends State<_Flow> {
                       // tetap cukup saat kartu menyempit — gambar di sini AspectRatio(1)
                       // (persegi), jadi ruang teks = sisa tinggi setelah gambar.
                       gridDelegate: context.isTablet
+                          // Tablet: kartu ±240px (4–5 kolom) agar nama & harga
+                          // tak terpotong; gambar 16:10, bukan persegi.
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 160,
-                              childAspectRatio: 0.70,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
+                              maxCrossAxisExtent: 240,
+                              childAspectRatio: 0.98,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 14,
                             )
                           : const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.74,
+                              childAspectRatio: 0.84,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             ),
@@ -2209,18 +2211,18 @@ class _ResourceCard extends StatelessWidget {
                     top: Radius.circular(BK.radius),
                   ),
                   child: AspectRatio(
-                    aspectRatio: 1,
+                    aspectRatio: 16 / 10,
                     child: r.hasImage
                         ? CachedNetworkImage(
                             imageUrl: cdnImage(r.imageUrl, width: 320),
                             fit: BoxFit.cover,
                             fadeInDuration: const Duration(milliseconds: 150),
                             placeholder: (ctx, _) =>
-                                _ResThumb(label: r.resourceName, loading: true),
+                                _ResThumb(label: r.resourceName, category: r.category, loading: true),
                             errorWidget: (ctx, _, _) =>
-                                _ResThumb(label: r.resourceName),
+                                _ResThumb(label: r.resourceName, category: r.category),
                           )
-                        : _ResThumb(label: r.resourceName),
+                        : _ResThumb(label: r.resourceName, category: r.category),
                   ),
                 ),
                 if (r.category.trim().isNotEmpty)
@@ -2249,29 +2251,46 @@ class _ResourceCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       r.resourceName,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: BKText.bodyMd.copyWith(
                         fontWeight: FontWeight.w800,
-                        height: 1.1,
+                        height: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '$priceLabel · ${r.packages.length} paket',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.bodySm.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: BK.accent,
-                      ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            priceLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.bodySm.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: BK.accent,
+                            ),
+                          ),
+                        ),
+                        if (r.packages.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: BK.card2,
+                              borderRadius: BorderRadius.circular(BK.rPill),
+                            ),
+                            child: Text(
+                              '${r.packages.length} paket',
+                              style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -2288,8 +2307,29 @@ class _ResourceCard extends StatelessWidget {
 /// di atas latar aksen lembut. Selaras dengan placeholder katalog kasir.
 class _ResThumb extends StatelessWidget {
   final String label;
+  final String category;
   final bool loading;
-  const _ResThumb({required this.label, this.loading = false});
+  const _ResThumb({required this.label, this.category = '', this.loading = false});
+
+  // Nada lembut per kategori (stabil dari hash) — kartu sekategori serasi,
+  // antar kategori mudah dibedakan. Hanya token BK (design guard).
+  static const _tones = [
+    (BK.accentSoft, BK.accent),
+    (BK.liveSoft, BK.live),
+    (BK.pendSoft, BK.pend),
+    (BK.card2, BK.ink2),
+  ];
+
+  String get _initials {
+    final words = label.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '?';
+    // "STUDIO 2A" → "2A" (penanda unik biasanya kata terakhir); 1 kata → 2 huruf.
+    final last = words.last;
+    if (words.length > 1 && last.length <= 3) return last.toUpperCase();
+    return words.length > 1
+        ? (words.first[0] + words[1][0]).toUpperCase()
+        : last.substring(0, last.length >= 2 ? 2 : 1).toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2302,15 +2342,24 @@ class _ResThumb extends StatelessWidget {
         radius: 0,
       );
     }
-    final initial = label.trim().isNotEmpty
-        ? label.trim()[0].toUpperCase()
-        : '?';
+    final key = (category.trim().isNotEmpty ? category : label).toLowerCase();
+    final tone = _tones[key.codeUnits.fold<int>(0, (a, c) => a + c) % _tones.length];
     return Container(
-      color: BK.accentSoft,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: BKText.h1.copyWith(fontSize: 34, color: BK.accent),
+      color: tone.$1,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -14,
+            bottom: -18,
+            child: Icon(Icons.meeting_room_outlined, size: 92, color: tone.$2.withValues(alpha: 0.10)),
+          ),
+          Center(
+            child: Text(
+              _initials,
+              style: BKText.h1.copyWith(fontSize: 26, color: tone.$2, letterSpacing: .5),
+            ),
+          ),
+        ],
       ),
     );
   }
