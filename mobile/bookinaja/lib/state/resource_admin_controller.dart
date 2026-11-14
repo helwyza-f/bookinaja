@@ -155,6 +155,20 @@ class ResourceDetailController extends ChangeNotifier {
 
   AdminResource? get resource => state.data;
 
+  /// Kategori yang sudah dipakai resource lain (utk chip pilih kategori).
+  Future<List<String>> existingCategories() async {
+    try {
+      final list = await _repo.list();
+      final set = <String>{
+        for (final r in list)
+          if (r.category.trim().isNotEmpty) r.category.trim().toUpperCase()
+      };
+      return set.toList()..sort();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> load() async {
     state = const AsyncValue.loading();
     notifyListeners();

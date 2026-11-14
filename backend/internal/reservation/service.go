@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"math"
 	"os"
 	"strings"
@@ -542,6 +543,26 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	}
 	tID := resDetail.TenantID
 
+	// Pertanyaan booking kustom tenant: validasi & snapshot jawaban.
+	formAnswers := JSONB(`[]`)
+	{
+		var raw []byte
+		_ = s.repo.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tID)
+		if qs := bookingform.ForResource(bookingform.Parse(raw), rID.String()); len(qs) > 0 {
+			var inputs []bookingform.AnswerInput
+			if req.FormAnswers != nil {
+				inputs = *req.FormAnswers
+			}
+			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil)
+			if ferr != nil {
+				return nil, nil, ferr
+			}
+			if b, merr := json.Marshal(answers); merr == nil {
+				formAnswers = JSONB(b)
+			}
+		}
+	}
+
 	// 2. PARSE WAKTU MULAI (ISO8601)
 	tenantLocation := s.resolveTenantLocation(ctx, tID)
 	start, err := parseBookingStartTime(req.StartTime, tenantLocation)
@@ -795,6 +816,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		SessionActivatedAt:  sessionActivatedAt,
 		LastStatusChangedAt: lastStatusChangedAt,
 		HoldUntil:           holdUntil,
+		FormAnswers:         formAnswers,
 		CreatedAt:           time.Now().UTC(),
 	}
 

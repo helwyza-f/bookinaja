@@ -8,6 +8,7 @@ import '../state/resource_admin_controller.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../widgets/category_chip_picker.dart';
 import '../utils/money_input.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
@@ -624,11 +625,13 @@ class _ViewState extends State<_View> {
   Future<void> _openBasics(BuildContext context, ResourceDetailController c) async {
     final r = c.resource;
     if (r == null) return;
+    final cats = await c.existingCategories();
+    if (!context.mounted) return;
     final updated = await showModalBottomSheet<AdminResource>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _BasicsSheet(resource: r),
+      builder: (_) => _BasicsSheet(resource: r, categories: cats),
     );
     if (updated == null || !context.mounted) return;
     final ok = await c.saveBasics(updated);
@@ -764,7 +767,8 @@ class _ItemRow extends StatelessWidget {
 
 class _BasicsSheet extends StatefulWidget {
   final AdminResource resource;
-  const _BasicsSheet({required this.resource});
+  final List<String> categories;
+  const _BasicsSheet({required this.resource, this.categories = const []});
 
   @override
   State<_BasicsSheet> createState() => _BasicsSheetState();
@@ -772,7 +776,7 @@ class _BasicsSheet extends StatefulWidget {
 
 class _BasicsSheetState extends State<_BasicsSheet> {
   late final TextEditingController _name;
-  late final TextEditingController _category;
+  late String _category;
   late final TextEditingController _desc;
   late final TextEditingController _about;
   late final TextEditingController _dpPercentage;
@@ -782,7 +786,7 @@ class _BasicsSheetState extends State<_BasicsSheet> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.resource.name);
-    _category = TextEditingController(text: widget.resource.category);
+    _category = widget.resource.category.trim().toUpperCase();
     _desc = TextEditingController(text: widget.resource.description);
     _about = TextEditingController(text: widget.resource.about);
     _dpPercentage = TextEditingController(text: widget.resource.dpPercentage == 0 ? '' : widget.resource.dpPercentage.toStringAsFixed(0));
@@ -792,7 +796,6 @@ class _BasicsSheetState extends State<_BasicsSheet> {
   @override
   void dispose() {
     _name.dispose();
-    _category.dispose();
     _desc.dispose();
     _about.dispose();
     _dpPercentage.dispose();
@@ -808,7 +811,7 @@ class _BasicsSheetState extends State<_BasicsSheet> {
     final dpPct = double.tryParse(_dpPercentage.text) ?? 0;
     Navigator.of(context).pop(widget.resource.copyWith(
       name: name,
-      category: _category.text.trim().toUpperCase(),
+      category: _category,
       description: _desc.text.trim(),
       about: _about.text.trim(),
       dpEnabled: _dpEnabled,
@@ -837,9 +840,13 @@ class _BasicsSheetState extends State<_BasicsSheet> {
                 const SizedBox(height: 16),
                 _field('Nama resource', _name),
                 const SizedBox(height: 12),
-                _field('Kategori', _category, hint: 'mis. RUANGAN / LAPANGAN'),
+                CategoryChipPicker(
+                  value: _category,
+                  options: widget.categories,
+                  onChanged: (v) => setState(() => _category = v),
+                ),
                 const SizedBox(height: 5),
-                Text('Jadi chip filter di katalog. Otomatis dikapitalkan; samakan penulisan unit sejenis.',
+                Text('Jadi chip filter di katalog. Pilih kategori yang sudah ada agar unit sejenis tergabung.',
                     style: BKText.smallN.copyWith(height: 1.3)),
                 const SizedBox(height: 12),
                 _field('Fasilitas', _desc, hint: 'mis. AC, Shower, Parkir luas', maxLines: 3),

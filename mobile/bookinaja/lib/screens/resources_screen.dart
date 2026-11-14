@@ -7,6 +7,7 @@ import '../state/resource_admin_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../widgets/category_chip_picker.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../ui/skeletons.dart';
@@ -245,7 +246,10 @@ class _View extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _CreateSheet(repo: context.read<ResourceAdminRepository>()),
+      builder: (_) => _CreateSheet(
+        repo: context.read<ResourceAdminRepository>(),
+        categories: {for (final r in c.items) if (r.category.trim().isNotEmpty) r.category.trim().toUpperCase()}.toList(),
+      ),
     );
     if (created == null || !context.mounted) return;
     c.load();
@@ -383,7 +387,8 @@ class _ResourceCard extends StatelessWidget {
 /// Sheet buat resource — sengaja minimal: nama wajib, kategori opsional.
 class _CreateSheet extends StatefulWidget {
   final ResourceAdminRepository repo;
-  const _CreateSheet({required this.repo});
+  final List<String> categories;
+  const _CreateSheet({required this.repo, this.categories = const []});
 
   @override
   State<_CreateSheet> createState() => _CreateSheetState();
@@ -391,13 +396,12 @@ class _CreateSheet extends StatefulWidget {
 
 class _CreateSheetState extends State<_CreateSheet> {
   final _name = TextEditingController();
-  final _category = TextEditingController();
+  String _category = '';
   bool _saving = false;
 
   @override
   void dispose() {
     _name.dispose();
-    _category.dispose();
     super.dispose();
   }
 
@@ -411,7 +415,7 @@ class _CreateSheetState extends State<_CreateSheet> {
     try {
       // Nama & kategori dinormalkan kapital agar konsisten (hindari "Badminton"
       // vs "BADMINTON" jadi dua kategori berbeda).
-      final res = await widget.repo.create(name: name, category: _category.text.trim().toUpperCase());
+      final res = await widget.repo.create(name: name, category: _category);
       if (!mounted) return;
       Navigator.of(context).pop(res);
     } catch (e) {
@@ -455,7 +459,12 @@ class _CreateSheetState extends State<_CreateSheet> {
                 const SizedBox(height: 16),
                 _field('Nama resource', _name, hint: 'mis. Ruang Meeting A / Lapangan 1 / PS5 #2'),
                 const SizedBox(height: 12),
-                _field('Kategori (opsional)', _category, hint: 'mis. Ruangan / Lapangan / Konsol'),
+                CategoryChipPicker(
+                  label: 'Kategori (opsional)',
+                  value: _category,
+                  options: widget.categories,
+                  onChanged: (v) => setState(() => _category = v),
+                ),
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,

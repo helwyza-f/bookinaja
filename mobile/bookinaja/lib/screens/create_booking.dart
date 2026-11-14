@@ -11,6 +11,7 @@ import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
 import '../models/customer.dart';
+import '../widgets/booking_questions_fields.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
@@ -23,6 +24,7 @@ import '../widgets/adaptive_page.dart';
 import '../widgets/pos_promo_picker.dart';
 import '../ui/adaptive_sheet.dart';
 import 'resources_screen.dart';
+import 'booking_detail.dart';
 import '../ui/time_picker_sheet.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
@@ -200,12 +202,20 @@ class _FlowState extends State<_Flow> {
     if (_name.text.trim().isEmpty) {
       return _snack('Nama customer wajib diisi', BK.crit);
     }
+    final missingQ = c.checkQuestions();
+    if (missingQ != null) {
+      return _snack('Mohon isi: $missingQ', BK.crit);
+    }
     final booking = await c.submit(name: _name.text, phone: _phone.text);
     if (!mounted) return;
     if (booking != null) {
       context.read<BookingsController>().addLocal(booking);
       AnalyticsService.instance.log('booking_created', {'source': 'admin'});
-      Navigator.of(context).pop();
+      // Langsung ke detail booking baru (paritas web): catat DP, salin link
+      // pelanggan, konfirmasi — tanpa harus mencari di daftar dulu.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: booking)),
+      );
       _snack('Booking ${booking.customer} dibuat', BK.live);
       // Aksi bernilai → mungkin minta rating (throttled, sistem yg memutuskan).
       RateService.instance.registerPositiveActionAndMaybeAsk();
@@ -512,6 +522,18 @@ class _FlowState extends State<_Flow> {
         ),
         const SizedBox(height: 8),
         _phoneHint(c),
+        if (c.questions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          BKCard(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+            child: BookingQuestionsFields(
+              questions: c.questions,
+              value: c.answers,
+              onChanged: c.setAnswers,
+              showErrors: c.showQuestionErrors,
+            ),
+          ),
+        ],
 
         Container(key: _paketKey),
         _stepLabel('02', 'Paket'),

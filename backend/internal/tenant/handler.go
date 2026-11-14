@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/helwiza/backend/internal/bookingform"
+	"github.com/helwiza/backend/internal/staffreminder"
 	"log"
 	"net/http"
 	"net/url"
@@ -1285,9 +1287,9 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	// key yang absen sebagai TRUE (default kolom & perilaku lama = add-on tampil);
 	// hanya nilai `false` eksplisit dari mobile yang menyembunyikan rincian add-on.
 	var probe struct {
-		ReceiptShowAddons   *bool `json:"receipt_show_addons"`
-		ReceiptShowTitle    *bool `json:"receipt_show_title"`
-		ReceiptShowSubtitle *bool `json:"receipt_show_subtitle"`
+		ReceiptShowAddons     *bool `json:"receipt_show_addons"`
+		ReceiptShowTitle      *bool `json:"receipt_show_title"`
+		ReceiptShowSubtitle   *bool `json:"receipt_show_subtitle"`
 		ReceiptShowAddress    *bool `json:"receipt_show_address"`
 		ReceiptShowFooter     *bool `json:"receipt_show_footer"`
 		ReceiptShowTenantName *bool `json:"receipt_show_tenant_name"`
@@ -1935,4 +1937,107 @@ func (h *Handler) UploadImage(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"url": url})
+}
+
+// --- Pertanyaan booking kustom ---
+
+// GET /admin/booking-questions
+func (h *Handler) GetBookingQuestions(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	raw, err := h.service.repo.GetBookingQuestions(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pertanyaan booking"})
+		return
+	}
+	qs := bookingform.Parse(raw)
+	if qs == nil {
+		qs = []bookingform.Question{}
+	}
+	c.JSON(http.StatusOK, gin.H{"questions": qs})
+}
+
+// PUT /admin/booking-questions {"questions":[...]}
+func (h *Handler) SetBookingQuestions(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req struct {
+		Questions []bookingform.Question `json:"questions"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	qs, err := bookingform.Normalize(req.Questions)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	raw, _ := json.Marshal(qs)
+	if err := h.service.repo.SetBookingQuestions(c.Request.Context(), tID, raw); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan pertanyaan booking"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"questions": qs})
+}
+
+// GET /public/booking-questions?resource_id=… — utk form booking customer.
+func (h *Handler) PublicBookingQuestions(c *gin.Context) {
+	rID, err := uuid.Parse(strings.TrimSpace(c.Query("resource_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "resource_id tidak valid"})
+		return
+	}
+	raw, err := h.service.repo.GetBookingQuestionsByResource(c.Request.Context(), rID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"questions": []bookingform.Question{}})
+		return
+	}
+	qs := bookingform.ForResource(bookingform.Parse(raw), rID.String())
+	if qs == nil {
+		qs = []bookingform.Question{}
+	}
+	c.JSON(http.StatusOK, gin.H{"questions": qs})
+}
+
+// GET /admin/staff-reminders — pengaturan pengingat sesi untuk staff.
+func (h *Handler) GetStaffReminders(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	raw, err := h.service.repo.GetStaffReminderSettings(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pengaturan pengingat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": staffreminder.Parse(raw), "allowed_offsets": staffreminder.AllowedOffsets})
+}
+
+// PUT /admin/staff-reminders {"enabled":true,"offsets":[60,15]}
+func (h *Handler) SetStaffReminders(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req staffreminder.Settings
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	s := staffreminder.Normalize(req)
+	raw, _ := json.Marshal(s)
+	if err := h.service.repo.SetStaffReminderSettings(c.Request.Context(), tID, raw); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan pengaturan pengingat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": s, "allowed_offsets": staffreminder.AllowedOffsets})
 }

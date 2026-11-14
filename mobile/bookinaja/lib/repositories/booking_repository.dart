@@ -1,3 +1,4 @@
+import '../models/booking_question.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../data/sample_data.dart';
@@ -402,6 +403,7 @@ class BookingRepository {
     String promoCode = '',
     int loyaltyPoints = 0,
     bool loyaltyReward = false,
+    List<Map<String, dynamic>>? formAnswers,
   }) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -418,6 +420,7 @@ class BookingRepository {
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
       if (loyaltyReward) 'loyalty_reward': true,
+      'form_answers': ?formAnswers,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};
@@ -436,4 +439,50 @@ class BookingRepository {
     }
     return const [];
   }
+
+  /// Pertanyaan booking kustom tenant. GET /admin/booking-questions.
+  Future<List<BookingQuestion>> bookingQuestions() async {
+    if (AppConfig.useDemoData) return const [];
+    final res = await _api.get('/admin/booking-questions');
+    final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
+    return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
+  }
+
+  /// Simpan pertanyaan booking. PUT /admin/booking-questions.
+  Future<List<BookingQuestion>> saveBookingQuestions(List<BookingQuestion> qs) async {
+    final res = await _api.put('/admin/booking-questions', body: {'questions': qs.map((q) => q.toJson()).toList()});
+    final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
+    return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
+  }
+
+  /// Pengaturan pengingat sesi staff. GET /admin/staff-reminders.
+  Future<StaffReminderSettings> staffReminders() async {
+    if (AppConfig.useDemoData) return const StaffReminderSettings(enabled: false, offsets: [60]);
+    final res = await _api.get('/admin/staff-reminders');
+    return StaffReminderSettings.fromJson(res is Map ? res['settings'] : null);
+  }
+
+  /// Simpan pengaturan pengingat sesi staff. PUT /admin/staff-reminders.
+  Future<StaffReminderSettings> saveStaffReminders(StaffReminderSettings s) async {
+    final res = await _api.put('/admin/staff-reminders', body: s.toJson());
+    return StaffReminderSettings.fromJson(res is Map ? res['settings'] : null);
+  }
+}
+
+/// Pengingat sesi untuk staff: aktif + menit-sebelum-mulai.
+class StaffReminderSettings {
+  final bool enabled;
+  final List<int> offsets;
+  const StaffReminderSettings({required this.enabled, required this.offsets});
+
+  factory StaffReminderSettings.fromJson(dynamic j) {
+    if (j is! Map) return const StaffReminderSettings(enabled: false, offsets: [60]);
+    final offs = (j['offsets'] is List ? j['offsets'] as List : const [])
+        .map((e) => e is num ? e.toInt() : int.tryParse('$e'))
+        .whereType<int>()
+        .toList();
+    return StaffReminderSettings(enabled: j['enabled'] == true, offsets: offs);
+  }
+
+  Map<String, dynamic> toJson() => {'enabled': enabled, 'offsets': offsets};
 }

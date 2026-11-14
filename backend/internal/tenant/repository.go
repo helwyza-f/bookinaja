@@ -3282,3 +3282,38 @@ func (r *Repository) SeedFnbData(ctx context.Context, tenantID uuid.UUID, items 
 	}
 	return tx.Commit()
 }
+
+// --- Pertanyaan booking kustom (migration 000175) ---
+
+func (r *Repository) GetBookingQuestions(ctx context.Context, tenantID uuid.UUID) ([]byte, error) {
+	var raw []byte
+	err := r.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tenantID)
+	return raw, err
+}
+
+func (r *Repository) SetBookingQuestions(ctx context.Context, tenantID uuid.UUID, raw []byte) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE tenants SET booking_questions = $2, updated_at = NOW() WHERE id = $1`, tenantID, raw)
+	return err
+}
+
+func (r *Repository) GetBookingQuestionsByResource(ctx context.Context, resourceID uuid.UUID) ([]byte, error) {
+	var raw []byte
+	err := r.db.GetContext(ctx, &raw, `
+		SELECT COALESCE(t.booking_questions, '[]'::jsonb)
+		FROM resources r JOIN tenants t ON t.id = r.tenant_id
+		WHERE r.id = $1`, resourceID)
+	return raw, err
+}
+
+// --- Pengingat sesi staff (migration 000176) ---
+
+func (r *Repository) GetStaffReminderSettings(ctx context.Context, tenantID uuid.UUID) ([]byte, error) {
+	var raw []byte
+	err := r.db.GetContext(ctx, &raw, `SELECT staff_reminder_settings FROM tenants WHERE id = $1`, tenantID)
+	return raw, err
+}
+
+func (r *Repository) SetStaffReminderSettings(ctx context.Context, tenantID uuid.UUID, raw []byte) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE tenants SET staff_reminder_settings = $2, updated_at = NOW() WHERE id = $1`, tenantID, raw)
+	return err
+}

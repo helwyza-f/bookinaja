@@ -18,16 +18,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Loader2, Info, LayoutGrid, ChevronRight } from "lucide-react";
 import api from "@/lib/api";
+import { CategoryChipPicker } from "./category-chip-picker";
 import { Badge } from "../ui/badge";
 
 interface AddResourceDialogProps {
   onRefresh: () => void;
   category?: string; // ID kategori bisnis: gaming_hub, creative_space, sport_center, social_space
+  existingCategories?: string[]; // kategori resource yang sudah dipakai → chip pilihan
 }
 
 export function AddResourceDialog({
   onRefresh,
   category,
+  existingCategories = [],
 }: AddResourceDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -183,18 +186,17 @@ export function AddResourceDialog({
                   OPSIONAL
                 </Badge>
               </div>
-              <Input
+              <CategoryChipPicker
                 value={categoryValue}
+                onChange={setCategoryValue}
+                options={existingCategories}
                 placeholder={modeMeta.categoryPlaceholder}
-                onChange={(e) => setCategoryValue(e.target.value.toUpperCase())}
-                className="h-12 rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-300 focus:bg-white focus:ring-4 focus:ring-blue-600/10 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                autoComplete="off"
               />
               <div className="flex items-start gap-2 px-1">
                 <Info className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />
                 <p className="text-[11px] leading-relaxed text-slate-500">
-                  Jadi chip filter di katalog. Samakan penulisannya antar unit
-                  sejenis (mis. semua lapangan badminton pakai “BADMINTON”).
+                  Jadi chip filter di katalog. Pilih kategori yang sudah ada agar
+                  unit sejenis tergabung.
                 </p>
               </div>
             </div>

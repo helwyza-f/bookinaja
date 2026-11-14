@@ -33,6 +33,8 @@ import {
   MessageCircle,
   CalendarCheck2,
   ShieldCheck,
+  ListChecks,
+  BellRing,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
 import { catalogLabels } from "@/lib/category-taxonomy";
@@ -279,6 +281,24 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/pricing-rules",
     icon: Clock3,
     hint: "Happy hour / peak otomatis",
+    group: "sell",
+    modes: ["booking_only", "booking_pos"],
+  },
+  {
+    // Pertanyaan booking kustom (opsional) — tanpa entri ini header jatuh ke "Akun".
+    label: "Pertanyaan booking",
+    href: "/admin/settings/booking-questions",
+    icon: ListChecks,
+    hint: "Opsional — tanya customer sebelum booking",
+    group: "sell",
+    modes: ["booking_only", "booking_pos"],
+  },
+  {
+    // Pengingat sesi untuk staff (push ke HP admin/staff sebelum sesi mulai).
+    label: "Pengingat sesi",
+    href: "/admin/settings/staff-reminders",
+    icon: BellRing,
+    hint: "Notifikasi ke staff sebelum sesi mulai",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },

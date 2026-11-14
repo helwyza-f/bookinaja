@@ -214,6 +214,7 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 	}
 
 	s.runDailyCloseReminders(ctx)
+	s.runStaffReminders(ctx, now)
 }
 
 // pushBookingReminder mengirim pengingat sesi ke inbox+push customer.
