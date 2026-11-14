@@ -8,8 +8,24 @@ import {
   BadgeCheck,
   BarChart3,
   Bell,
+  BellRing,
+  Camera,
+  ClipboardList,
+  Dumbbell,
+  Gift,
+  MessageCircle,
+  Package,
+  Printer,
+  QrCode,
+  Rocket,
+  Scissors,
+  Share2,
+  Smartphone,
+  Store,
+  Tags,
   Building2,
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   Clock3,
@@ -371,32 +387,33 @@ function ModePicker() {
   );
 }
 
-function AvatarStack() {
-  const avatars = [
-    "bg-blue-500",
-    "bg-cyan-500",
-    "bg-emerald-500",
-    "bg-amber-500",
-    "bg-rose-500",
-  ];
+// Strip "cocok untuk" — jenis bisnis nyata yang dilayani (bukan avatar palsu).
+const businessTypes: Array<{ label: string; icon: LucideIcon }> = [
+  { label: "Cafe & resto", icon: Coffee },
+  { label: "Toko & retail", icon: ShoppingBag },
+  { label: "Studio foto", icon: Camera },
+  { label: "Lapangan & sport", icon: Dumbbell },
+  { label: "Salon & barber", icon: Scissors },
+  { label: "Rental & gaming", icon: Gamepad2 },
+  { label: "Ruang & venue", icon: Building2 },
+];
 
+function BusinessTypeStrip() {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <div className="flex -space-x-3">
-        {avatars.map((color, index) => (
-          <div
-            key={color}
-            className={`grid h-10 w-10 place-items-center rounded-full border-4 border-white text-[11px] font-black text-white shadow-lg dark:border-slate-950 ${color}`}
-          >
-            {String.fromCharCode(65 + index)}
-          </div>
-        ))}
-      </div>
-      <div className="text-center text-sm font-bold text-slate-700 dark:text-slate-200 sm:text-left">
+    <div className="space-y-3">
+      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
         Dibangun untuk operasional bisnis Indonesia
-        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
-          cafe, resto, toko, rental, studio, venue, sport & appointment
-        </div>
+      </div>
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2">
+        {businessTypes.map(({ label, icon: Icon }) => (
+          <span
+            key={label}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+          >
+            <Icon className="h-3.5 w-3.5 text-blue-600 dark:text-blue-300" />
+            {label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -1768,8 +1785,183 @@ function UseCaseMockup({
   );
 }
 
+// Daftar fitur lengkap — semuanya fitur yang sudah ada di produk (bukan roadmap).
+const moreFeatures: Array<{ title: string; desc: string; icon: LucideIcon; tag?: string }> = [
+  {
+    title: "Pesan di Meja (QR)",
+    desc: "Pelanggan scan QR di meja, pilih menu, dan pesanan langsung masuk ke kasir.",
+    icon: QrCode,
+  },
+  {
+    title: "Stok & resep",
+    desc: "Bahan baku terpotong otomatis setiap item terjual, lengkap dengan stock opname & HPP.",
+    icon: Package,
+    tag: "Pro",
+  },
+  {
+    title: "Loyalti & member",
+    desc: "Kartu stempel, poin, dan reward supaya pelanggan balik lagi.",
+    icon: Gift,
+    tag: "Pro",
+  },
+  {
+    title: "Promo & harga fleksibel",
+    desc: "Kode promo, diskon, happy hour, dan harga jam sibuk diatur tanpa ubah menu.",
+    icon: Tags,
+  },
+  {
+    title: "Kas & tutup shift",
+    desc: "Buka kas, catat uang masuk/keluar, dan tutup buku harian dengan selisih yang jelas.",
+    icon: WalletCards,
+  },
+  {
+    title: "Struk printer thermal",
+    desc: "Cetak nota lewat printer thermal Bluetooth langsung dari HP atau tablet kasir.",
+    icon: Printer,
+  },
+  {
+    title: "Pengingat WhatsApp",
+    desc: "Pelanggan diingatkan otomatis sebelum sesi dimulai — mengurangi no-show.",
+    icon: MessageCircle,
+  },
+  {
+    title: "Pengingat untuk staff",
+    desc: "Notifikasi ke HP admin & staff sebelum sesi mulai, supaya tim siap tepat waktu.",
+    icon: BellRing,
+  },
+  {
+    title: "Pertanyaan booking",
+    desc: "Tanyakan hal penting saat booking — jenis acara, jumlah orang — jawabannya ikut tersimpan.",
+    icon: ClipboardList,
+  },
+  {
+    title: "Sinkron Google Calendar",
+    desc: "Booking otomatis muncul di Google Calendar tim yang sudah biasa kamu pakai.",
+    icon: CalendarDays,
+  },
+  {
+    title: "Data pelanggan",
+    desc: "Riwayat kunjungan, total belanja, dan catatan tiap pelanggan dalam satu profil.",
+    icon: UsersRound,
+  },
+  {
+    title: "Aplikasi Android",
+    desc: "Owner & staff kelola booking, kasir, dan laporan dari HP — sudah di Play Store.",
+    icon: Smartphone,
+  },
+];
+
+function AllFeatures() {
+  const [ref, visible] = useReveal();
+  return (
+    <section ref={ref} className="relative z-10 w-full px-4 pb-16 sm:px-6">
+      <div className="mx-auto max-w-7xl">
+        <div style={revealStyle(visible)}>
+          <SectionHeader
+            eyebrow="Fitur lengkap"
+            title={
+              <>
+                Bukan cuma
+                <br />
+                <span className="text-blue-600 dark:text-blue-300">kalender.</span>
+              </>
+            }
+            description="Semua yang biasanya butuh beberapa aplikasi terpisah — sudah ada di satu sistem dan saling terhubung."
+          />
+        </div>
+        <div
+          className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          style={revealStyle(visible, 0.12)}
+        >
+          {moreFeatures.map(({ title, desc, icon: Icon, tag }) => (
+            <div
+              key={title}
+              className="group rounded-[1.5rem] border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-blue-300 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <div className="flex items-center justify-between">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-400/10 dark:text-blue-300">
+                  <Icon className="h-5 w-5" />
+                </div>
+                {tag ? (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300">
+                    {tag}
+                  </span>
+                ) : null}
+              </div>
+              <h3 className="mt-4 text-base font-black tracking-tight text-slate-950 dark:text-white">{title}</h3>
+              <p className="mt-1.5 text-sm font-medium leading-6 text-slate-600 dark:text-slate-300">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const steps: Array<{ title: string; desc: string; icon: LucideIcon }> = [
+  {
+    title: "Daftar & pilih mode",
+    desc: "Buat akun gratis, pilih booking, kasir/POS, atau keduanya. Mode bisa diganti kapan saja.",
+    icon: Rocket,
+  },
+  {
+    title: "Isi unit, menu & harga",
+    desc: "Tambahkan resource atau menu beserta harga dan jam buka. Tim kami siap bantu setup lewat WhatsApp.",
+    icon: Store,
+  },
+  {
+    title: "Bagikan link & mulai jualan",
+    desc: "Sebar link booking ke WhatsApp, Instagram, atau Google Business — kasir siap dipakai hari itu juga.",
+    icon: Share2,
+  },
+];
+
+function HowItWorks() {
+  const [ref, visible] = useReveal();
+  return (
+    <section ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <div style={revealStyle(visible)}>
+          <SectionHeader
+            eyebrow="Cara mulai"
+            title={
+              <>
+                Siap jalan
+                <br />
+                <span className="text-blue-600 dark:text-blue-300">dalam 3 langkah.</span>
+              </>
+            }
+            description="Tanpa instalasi rumit, tanpa perangkat khusus — cukup HP atau laptop yang sudah ada."
+          />
+        </div>
+        <ol className="mt-12 grid gap-4 md:grid-cols-3" style={revealStyle(visible, 0.12)}>
+          {steps.map(({ title, desc, icon: Icon }, index) => (
+            <li
+              key={title}
+              className="relative rounded-[1.75rem] border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/20">
+                  {index + 1}
+                </span>
+                <Icon className="h-5 w-5 text-blue-600 dark:text-blue-300" />
+              </div>
+              <h3 className="mt-5 text-xl font-black tracking-tight text-slate-950 dark:text-white">{title}</h3>
+              <p className="mt-2 text-sm font-medium leading-6 text-slate-600 dark:text-slate-300">{desc}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row" style={revealStyle(visible, 0.2)}>
+          <TrialCta />
+          <DemoCta />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function UseCases() {
-  const [active, setActive] = useState<UseCaseKey>("gaming");
+  const [active, setActive] = useState<UseCaseKey>("cafe");
   const [ref, visible] = useReveal();
   const current = useCases[active];
 
@@ -2116,7 +2308,11 @@ function Faq() {
     ],
     [
       "Bookinaja cocok untuk bisnis apa saja?",
-      "Paling cocok untuk bisnis yang menjual slot, sesi, unit, ruangan, lapangan, atau appointment.",
+      "Untuk bisnis yang menjual slot/sesi (studio, lapangan, rental, salon, ruang) lewat mode Booking, bisnis yang jualan di kasir (cafe, resto, toko) lewat mode Kasir/POS, atau gabungan keduanya.",
+    ],
+    [
+      "Bisa ganti mode booking / kasir setelah daftar?",
+      "Bisa. Mode dipilih saat daftar dan bisa diubah kapan saja dari pengaturan, tanpa kehilangan data.",
     ],
     [
       "Apakah bisa dipakai oleh kasir?",
@@ -2125,6 +2321,22 @@ function Faq() {
     [
       "Apakah customer perlu install aplikasi?",
       "Tidak. Pelanggan booking lewat website publik bisnis kamu, jadi link bisa dibagikan lewat WhatsApp, Instagram, atau Google Business.",
+    ],
+    [
+      "Pembayaran apa saja yang didukung?",
+      "Tunai, transfer, dan QRIS. Untuk booking bisa pakai DP lalu pelunasan — semuanya tercatat otomatis di laporan.",
+    ],
+    [
+      "Apakah ada aplikasi di HP?",
+      "Ada. Aplikasi Bookinaja untuk Android sudah tersedia di Google Play, jadi owner dan staff bisa kelola booking, kasir, dan laporan dari HP.",
+    ],
+    [
+      "Bisa cetak struk?",
+      "Bisa. Struk dicetak lewat printer thermal Bluetooth langsung dari aplikasi di HP atau tablet kasir.",
+    ],
+    [
+      "Kalau butuh bantuan setup gimana?",
+      "Tim kami bantu lewat WhatsApp — dari isi unit/menu sampai alur pembayaran — supaya bisnismu bisa langsung jalan.",
     ],
     [
       "Di mana saya bisa belajar lebih detail?",
@@ -2334,7 +2546,7 @@ export default function LandingPage({
               <PlayStoreBadge />
             </div>
 
-            <AvatarStack />
+            <BusinessTypeStrip />
           </div>
         </section>
 
@@ -2350,7 +2562,9 @@ export default function LandingPage({
         <ModePicker />
         <ProblemSolution />
         <FeatureBento />
+        <AllFeatures />
         <UseCases />
+        <HowItWorks />
         <Pricing overrides={pricingOverrides} />
         <Faq />
         <FinalCta />
