@@ -16,6 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Plus,
   Trash2,
   Edit3,
@@ -185,13 +188,40 @@ export default function ResourceDetailPage() {
           ["main_option", "main", "console_option"].includes(
             item.item_type || "",
           ),
-        )
-        .sort((a, b) => (b.is_default ? 1 : -1)),
+        ),
       addonItems: allItems.filter((item) =>
         ["add_on", "addon"].includes(item.item_type || ""),
       ),
     };
   }, [resource]);
+
+  // Mode atur urutan paket — urutan ini dipakai di halaman publik & form booking.
+  const [orderDraft, setOrderDraft] = useState<typeof mainItems | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const moveItem = (idx: number, dir: -1 | 1) => {
+    setOrderDraft((list) => {
+      if (!list) return list;
+      const j = idx + dir;
+      if (j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[idx], next[j]] = [next[j], next[idx]];
+      return next;
+    });
+  };
+  const saveOrder = async () => {
+    if (!orderDraft) return;
+    setSavingOrder(true);
+    try {
+      await api.put(`/resources-all/${resourceId}/items/reorder`, { ids: orderDraft.map((i) => i.id) });
+      toast.success("Urutan paket disimpan");
+      setOrderDraft(null);
+      await fetchData(false);
+    } catch {
+      toast.error("Gagal menyimpan urutan paket");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
 
   const handleUpdateMarketing = async () => {
     setIsUpdatingResource(true);
@@ -515,8 +545,60 @@ export default function ResourceDetailPage() {
             count={mainItems.length}
             desc="Paket/tarif yang bisa dibooking customer."
             onAdd={() => openAdd("main")}
+            extra={
+              mainItems.length > 1 && !orderDraft ? (
+                <button
+                  type="button"
+                  onClick={() => setOrderDraft(mainItems)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                >
+                  <ArrowUpDown size={13} /> Atur urutan
+                </button>
+              ) : null
+            }
           >
-            {mainItems.length > 0 ? (
+            {orderDraft ? (
+              <div>
+                <div className="divide-y divide-slate-100 dark:divide-white/5">
+                  {orderDraft.map((item, idx) => (
+                    <div key={item.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <span className="w-5 text-center text-xs font-semibold text-slate-400">{idx + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.name}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Rp {formatIDR(item.price)}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => moveItem(idx, -1)}
+                        disabled={idx === 0 || savingOrder}
+                        aria-label={`Naikkan ${item.name}`}
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/5"
+                      >
+                        <ArrowUp size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveItem(idx, 1)}
+                        disabled={idx === orderDraft.length - 1 || savingOrder}
+                        aria-label={`Turunkan ${item.name}`}
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/5"
+                      >
+                        <ArrowDown size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end gap-2 border-t border-slate-100 p-3 dark:border-white/5">
+                  <Button variant="outline" size="sm" onClick={() => setOrderDraft(null)} disabled={savingOrder}>
+                    Batal
+                  </Button>
+                  <Button size="sm" onClick={saveOrder} disabled={savingOrder}>
+                    {savingOrder ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+                    Simpan urutan
+                  </Button>
+                </div>
+              </div>
+            ) : mainItems.length > 0 ? (
               <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {mainItems.map((item) => (
                   <div
@@ -764,12 +846,14 @@ function Section({
   count,
   desc,
   onAdd,
+  extra,
   children,
 }: {
   title: string;
   count: number;
   desc: string;
   onAdd: () => void;
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -781,6 +865,8 @@ function Section({
           </span>
           <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">{count}</span>
         </div>
+        <div className="flex items-center gap-3">
+        {extra}
         <button
           type="button"
           onClick={onAdd}
@@ -788,6 +874,7 @@ function Section({
         >
           <Plus size={14} /> Tambah
         </button>
+        </div>
       </div>
       <p className="px-1 text-xs text-slate-500 dark:text-slate-400">{desc}</p>
       <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#0f0f17]">
