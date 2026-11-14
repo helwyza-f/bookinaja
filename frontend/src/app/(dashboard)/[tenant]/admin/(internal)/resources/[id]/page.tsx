@@ -6,7 +6,7 @@
 // "Pengaturan lanjutan" mirror mobile: Fasilitas/Tentang, granularitas slot &
 // override DP (simpan langsung), edit info dasar, hapus. Smart Point dihapus
 // dari surface ini (kelola device di menu Smart Point tersendiri).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
-  ArrowDown,
-  ArrowUp,
+  Check,
+  GripVertical,
   ArrowUpDown,
   Plus,
   Trash2,
@@ -196,30 +196,105 @@ export default function ResourceDetailPage() {
   }, [resource]);
 
   // Mode atur urutan paket — urutan ini dipakai di halaman publik & form booking.
+  // Pola sama dgn halaman Resource: drag pakai pointer events (mouse + sentuh),
+  // baris lain bergeser halus (FLIP), urutan disimpan otomatis saat dilepas.
   const [orderDraft, setOrderDraft] = useState<typeof mainItems | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
-  const moveItem = (idx: number, dir: -1 | 1) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [pointerY, setPointerY] = useState(0);
+  const grabOffset = useRef(0);
+  const dragStart = useRef<typeof mainItems | null>(null);
+  const lastTops = useRef(new Map<string, number>());
+
+  const layoutTop = (el: HTMLDivElement) =>
+    (listRef.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+
+  const onDragStart = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (savingOrder || !orderDraft) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const el = rowRefs.current.get(id);
+    grabOffset.current = el ? e.clientY - layoutTop(el) : 0;
+    dragStart.current = orderDraft;
+    setPointerY(e.clientY);
+    setDragId(id);
+  };
+
+  const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragId) return;
+    const y = e.clientY;
+    setPointerY(y);
     setOrderDraft((list) => {
       if (!list) return list;
-      const j = idx + dir;
-      if (j < 0 || j >= list.length) return list;
-      const next = [...list];
-      [next[idx], next[j]] = [next[j], next[idx]];
+      const others = list.filter((r) => r.id !== dragId);
+      let idx = 0;
+      for (const r of others) {
+        const el = rowRefs.current.get(r.id);
+        if (!el) continue;
+        if (layoutTop(el) + el.offsetHeight / 2 < y) idx += 1;
+      }
+      const cur = list.findIndex((r) => r.id === dragId);
+      if (cur === idx) return list;
+      const next = [...others];
+      next.splice(idx, 0, list[cur]);
       return next;
     });
   };
-  const saveOrder = async () => {
+
+  useLayoutEffect(() => {
     if (!orderDraft) return;
+    const tops = new Map<string, number>();
+    rowRefs.current.forEach((el, id) => {
+      const top = el.offsetTop;
+      tops.set(id, top);
+      if (id === dragId) {
+        const dy = pointerY - grabOffset.current - layoutTop(el);
+        el.style.transition = "none";
+        el.style.transform = `translateY(${dy}px)`;
+        return;
+      }
+      const prev = lastTops.current.get(id);
+      if (prev !== undefined && prev !== top) {
+        el.style.transition = "none";
+        el.style.transform = `translateY(${prev - top}px)`;
+        void el.offsetHeight; // paksa reflow sebelum animasi
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      } else if (!dragId) {
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      }
+    });
+    lastTops.current = tops;
+  });
+
+  const onDragEnd = async () => {
+    if (!dragId || !orderDraft) return;
+    setDragId(null);
+    const prev = dragStart.current;
+    dragStart.current = null;
+    const ids = orderDraft.map((r) => r.id);
+    if (!prev || prev.map((r) => r.id).join() === ids.join()) return;
     setSavingOrder(true);
     try {
-      await api.put(`/resources-all/${resourceId}/items/reorder`, { ids: orderDraft.map((i) => i.id) });
-      toast.success("Urutan paket disimpan");
-      setOrderDraft(null);
-      await fetchData(false);
+      await api.put(`/resources-all/${resourceId}/items/reorder`, { ids });
     } catch {
+      setOrderDraft(prev);
       toast.error("Gagal menyimpan urutan paket");
     } finally {
       setSavingOrder(false);
+    }
+  };
+
+  const toggleReorder = () => {
+    if (orderDraft) {
+      setOrderDraft(null);
+      void fetchData(false);
+    } else {
+      lastTops.current = new Map();
+      setOrderDraft(mainItems);
     }
   };
 
@@ -546,56 +621,69 @@ export default function ResourceDetailPage() {
             desc="Paket/tarif yang bisa dibooking customer."
             onAdd={() => openAdd("main")}
             extra={
-              mainItems.length > 1 && !orderDraft ? (
+              mainItems.length > 1 ? (
                 <button
                   type="button"
-                  onClick={() => setOrderDraft(mainItems)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                  onClick={toggleReorder}
+                  disabled={savingOrder}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-semibold",
+                    orderDraft
+                      ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]"
+                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400",
+                  )}
                 >
-                  <ArrowUpDown size={13} /> Atur urutan
+                  {orderDraft ? <Check size={13} /> : <ArrowUpDown size={13} />}
+                  {orderDraft ? "Selesai" : "Atur urutan"}
                 </button>
               ) : null
             }
           >
             {orderDraft ? (
-              <div>
-                <div className="divide-y divide-slate-100 dark:divide-white/5">
-                  {orderDraft.map((item, idx) => (
-                    <div key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="w-5 text-center text-xs font-semibold text-slate-400">{idx + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.name}</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Rp {formatIDR(item.price)}</div>
+              <div className="p-3">
+                <p className="mb-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                  Seret ikon ⋮⋮ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.
+                  {savingOrder ? " Menyimpan…" : ""}
+                </p>
+                <div ref={listRef} className="relative space-y-2">
+                  {orderDraft.map((item, idx) => {
+                    const dragging = dragId === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        ref={(el) => {
+                          if (el) rowRefs.current.set(item.id, el);
+                          else rowRefs.current.delete(item.id);
+                        }}
+                        className={cn(
+                          "flex select-none items-center gap-3 rounded-xl border bg-white p-3 transition-shadow dark:bg-slate-950",
+                          dragging
+                            ? "relative z-10 border-[var(--bookinaja-300)] shadow-lg"
+                            : "border-slate-200 dark:border-slate-800",
+                        )}
+                      >
+                        <span className="w-6 shrink-0 text-center text-xs font-semibold text-slate-400">{idx + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.name}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Rp {formatIDR(item.price)}</div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Seret untuk mengubah urutan"
+                          className={cn(
+                            "flex h-10 w-10 shrink-0 touch-none items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5",
+                            dragging ? "cursor-grabbing" : "cursor-grab",
+                          )}
+                          onPointerDown={(e) => onDragStart(e, item.id)}
+                          onPointerMove={onDragMove}
+                          onPointerUp={() => void onDragEnd()}
+                          onPointerCancel={() => void onDragEnd()}
+                        >
+                          <GripVertical className="h-5 w-5" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => moveItem(idx, -1)}
-                        disabled={idx === 0 || savingOrder}
-                        aria-label={`Naikkan ${item.name}`}
-                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/5"
-                      >
-                        <ArrowUp size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveItem(idx, 1)}
-                        disabled={idx === orderDraft.length - 1 || savingOrder}
-                        aria-label={`Turunkan ${item.name}`}
-                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/5"
-                      >
-                        <ArrowDown size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex justify-end gap-2 border-t border-slate-100 p-3 dark:border-white/5">
-                  <Button variant="outline" size="sm" onClick={() => setOrderDraft(null)} disabled={savingOrder}>
-                    Batal
-                  </Button>
-                  <Button size="sm" onClick={saveOrder} disabled={savingOrder}>
-                    {savingOrder ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                    Simpan urutan
-                  </Button>
+                    );
+                  })}
                 </div>
               </div>
             ) : mainItems.length > 0 ? (
