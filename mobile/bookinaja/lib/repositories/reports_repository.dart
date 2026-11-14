@@ -64,6 +64,8 @@ class ReportsRepository {
       pointsDiscount: base.pointsDiscount,
       otherDiscount: base.otherDiscount,
       ruleAdjust: base.ruleAdjust,
+      noshowForfeit: base.noshowForfeit,
+      noshowOrders: base.noshowOrders,
       promoOrders: base.promoOrders,
       transactions: ReportBundle.parseTxns(revenue),
       expenses: ReportBundle.parseExpenses(expenses),

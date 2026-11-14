@@ -104,6 +104,9 @@ export function SlotPicker({
 
   const pastCount = activeGroup.slots.filter((s) => s.past).length;
   const future = activeGroup.slots.filter((s) => !s.past);
+  // Semua jam mulai hari ini sudah lewat (mis. paket 08–17 dibuka jam 18:00) —
+  // bukan "penuh"; arahkan pilih tanggal lain.
+  const allPast = slots.length > 0 && slots.every((s) => s.past);
 
   return (
     <div className="space-y-2.5">
@@ -162,15 +165,21 @@ export function SlotPicker({
             "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
             activeAvail > 0
               ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"
-              : "bg-red-50 text-red-500 dark:bg-red-500/10 dark:text-red-300",
+              : future.length === 0
+                ? "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400"
+                : "bg-red-50 text-red-500 dark:bg-red-500/10 dark:text-red-300",
           )}
         >
-          {activeAvail > 0 ? `${activeAvail} tersedia` : "penuh"}
+          {activeAvail > 0 ? `${activeAvail} tersedia` : future.length === 0 ? "sudah lewat" : "penuh"}
         </span>
       </div>
 
       {/* Pil ringkas slot lewat (ganti puluhan chip coret) */}
-      {pastCount > 0 && (
+      {allPast ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs font-semibold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+          Jam paket ini untuk hari ini sudah lewat — pilih tanggal lain.
+        </div>
+      ) : pastCount > 0 && (
         <div className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-center text-[11px] font-semibold text-slate-400 dark:border-white/5 dark:bg-white/5 dark:text-slate-500">
           {pastCount} slot sebelumnya sudah lewat
         </div>
@@ -221,7 +230,7 @@ export function SlotPicker({
       </div>
 
       {/* Banner lompat ke periode tersedia saat tab aktif kosong */}
-      {!single && activeAvail === 0 && nextAvailable >= 0 && (
+      {!single && !allPast && activeAvail === 0 && nextAvailable >= 0 && (
         <button
           type="button"
           onClick={() => setActive(nextAvailable)}

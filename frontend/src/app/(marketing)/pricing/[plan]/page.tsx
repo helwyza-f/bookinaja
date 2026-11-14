@@ -52,7 +52,7 @@ const PLAN_ORDER: PlanKey[] = ["starter", "pro"];
 
 const PLAN_STORY: Record<PlanKey, PlanStory> = {
   starter: {
-    badge: "Untuk owner solo",
+    badge: "Untuk owner yang jalan sendiri",
     hero:
       "Starter cocok untuk bisnis yang ingin keluar dari catatan manual dan mulai melayani customer dengan lebih rapi.",
     summary:
@@ -97,7 +97,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
     ],
     chooseWhen: [
       "Pilih Starter kalau target kamu adalah rapi dulu, bukan scale dulu.",
-      "Naik ke Pro saat mulai ada staff, kasir, atau pembayaran yang perlu lebih tertib.",
+      "Naik ke Pro saat mulai ada staf, butuh stok & resep, ingin program loyalti, atau unit lebih dari 10.",
     ],
     faqs: [
       {
@@ -113,12 +113,12 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       {
         question: "Kapan Starter mulai terasa sempit?",
         answer:
-          "Biasanya saat mulai ada staff, pembayaran perlu dicek lebih rapi, atau kamu ingin mulai mengelola customer lama dengan lebih serius.",
+          "Biasanya saat mulai ada staf yang butuh akun sendiri, kamu ingin mencatat stok & resep, menjalankan program loyalti, atau unitmu sudah lebih dari 10.",
       },
     ],
   },
   pro: {
-    badge: "Paling masuk akal",
+    badge: "Untuk bisnis dengan tim",
     hero:
       "Pro untuk bisnis yang sudah mulai dikerjakan bersama tim dan butuh cara kerja yang lebih tertib.",
     summary:
@@ -139,8 +139,8 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
     ],
     fit: [
       "Sudah ada staff, kasir, atau admin operasional.",
-      "Perlu role, permission, dan verifikasi pembayaran yang lebih aman.",
-      "Mulai ingin mengelola customer lama dan promosi dengan lebih rapi.",
+      "Perlu akun & hak akses terpisah untuk tiap staf.",
+      "Ingin mencatat stok & resep, atau menjalankan program loyalti untuk pelanggan lama.",
     ],
     notYet: [
       "Belum butuh membership atau program loyalitas.",
@@ -153,8 +153,8 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
         body: "Akun staff dan pembagian akses membuat kerja tim lebih rapi dan lebih aman dibanding berbagi akun owner.",
       },
       {
-        title: "Pembayaran lebih bisa dikontrol",
-        body: "Pengaturan pembayaran dan pengecekan bukti bayar membantu transaksi tidak berhenti di chat konfirmasi saja.",
+        title: "Stok tidak lagi ditebak",
+        body: "Setiap penjualan memotong bahan baku sesuai resep, jadi owner tahu kapan harus belanja tanpa hitung manual.",
       },
       {
         title: "Owner mulai punya visibilitas yang relevan",
@@ -169,7 +169,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       {
         question: "Apa pembeda paling terasa dibanding Starter?",
         answer:
-          "Akun staff, pembagian akses, pembayaran yang lebih tertib, data customer, dan laporan yang lebih jelas. Pro terasa beda saat pekerjaan harian sudah dibagi ke tim.",
+          "Akun staf & hak akses, stok & resep, program loyalti (kartu stempel, member, reward), harga fleksibel seperti happy hour, analitik lanjutan, dan unit tanpa batas. Pro terasa beda saat pekerjaan harian sudah dibagi ke tim.",
       },
       {
         question: "Kalau baru punya satu staff, apakah Pro tetap relevan?",

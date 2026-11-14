@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../repositories/loyalty_repository.dart';
+import '../state/auth_controller.dart';
+import '../widgets/feature_gate_wall.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
@@ -96,7 +98,15 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
               ),
           ],
         ),
-        body: _loading
+        // Fitur Pro: tenant tanpa membership → layar gate (paritas stok/staf).
+        body: !context.watch<AuthController>().hasFeature('membership_enabled')
+            ? const FeatureGateWall(
+                title: 'Program loyalti pelanggan',
+                description:
+                    'Kartu stempel, member & reward agar pelanggan balik lagi. Aktif mulai paket Pro.',
+                planLabel: 'Pro',
+              )
+            : _loading
             ? const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: BKSettingsSkeleton())

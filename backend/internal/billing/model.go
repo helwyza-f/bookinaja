@@ -112,6 +112,8 @@ type BookingPaymentManualSubmitReq struct {
 	Method    string `json:"method" binding:"required"`
 	Note      string `json:"note"`
 	ProofURL  string `json:"proof_url"`
+	// Amount: override nominal DP (khusus admin, scope deposit). 0 = DP booking.
+	Amount float64 `json:"amount"`
 }
 
 type BookingPaymentVerificationReq struct {
@@ -124,7 +126,9 @@ type SubscriptionInfo struct {
 	Status             string     `json:"status"`
 	CurrentPeriodStart *time.Time `json:"current_period_start"`
 	CurrentPeriodEnd   *time.Time `json:"current_period_end"`
-	PlanFeatures       []string   `json:"plan_features,omitempty"`
+	// LifetimeDeal: tampil Lifetime; CurrentPeriodEnd terisi = batas pelunasan.
+	LifetimeDeal bool     `json:"lifetime_deal"`
+	PlanFeatures []string `json:"plan_features,omitempty"`
 }
 
 type BillingOrder struct {

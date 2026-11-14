@@ -176,10 +176,12 @@ func (r *Repository) GetSubscriptionInfo(ctx context.Context, tenantID uuid.UUID
 		Status string     `db:"subscription_status"`
 		Start  *time.Time `db:"subscription_current_period_start"`
 		End    *time.Time `db:"subscription_current_period_end"`
+		LTD    bool       `db:"lifetime_deal"`
 	}
 	var rrow row
 	err := r.db.GetContext(ctx, &rrow, `
-		SELECT plan, subscription_status, subscription_current_period_start, subscription_current_period_end
+		SELECT plan, subscription_status, subscription_current_period_start, subscription_current_period_end,
+		       COALESCE(lifetime_deal, false) AS lifetime_deal
 		FROM tenants
 		WHERE id = $1
 		LIMIT 1`, tenantID,
@@ -191,6 +193,7 @@ func (r *Repository) GetSubscriptionInfo(ctx context.Context, tenantID uuid.UUID
 	info.Status = rrow.Status
 	info.CurrentPeriodStart = rrow.Start
 	info.CurrentPeriodEnd = rrow.End
+	info.LifetimeDeal = rrow.LTD
 	return info, nil
 }
 
@@ -849,9 +852,14 @@ func (r *Repository) revenueReportBaseSQL() string {
 				), 'Online') AS kasir,
 				COALESCE(c.phone, '') AS customer_phone,
 				1 AS item_count,
-				COALESCE(b.grand_total, 0)::numeric AS total,
+				-- No-show / batal hangus: yg diakui hanya uang yg sudah dibayar
+				-- (hangus, jadi pendapatan); sisa tak ditagih → bukan piutang. Selisihnya
+				-- jadi baris rincian noshow_forfeit (kotor - diskon - no-show = total).
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
-				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
+				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END)::numeric AS sisa,
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
@@ -863,6 +871,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) > 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN b.promo_id IS NULL AND b.loyalty_reward_card_id IS NULL AND COALESCE(b.loyalty_points_used, 0) = 0 THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				(CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'canceled', 'void', 'batal', 'rejected') THEN GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) ELSE 0 END)::numeric AS noshow_forfeit,
 				b.promo_id::text AS promo_id,
 				COALESCE(b.promo_code, '') AS promo_code,
 				COALESCE(pcb.name, '') AS promo_name
@@ -873,7 +882,11 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN tenant_payment_methods pmb ON pmb.tenant_id = b.tenant_id AND pmb.code = b.payment_method
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
-			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
+			  -- Batal/ditolak hanya ikut bila uangnya hangus (dibayar, tak direfund):
+			  -- diakui sebesar yg dibayar (lihat noshow_forfeit). Yg menunggu refund /
+			  -- sudah direfund bukan pendapatan.
+			  AND (LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal', 'rejected')
+			       OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			UNION ALL
 			SELECT
 				'pos'::text AS tipe,
@@ -903,6 +916,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) > 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS points_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NULL AND COALESCE(so.loyalty_points_used, 0) = 0 THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS other_discount,
+				0::numeric AS noshow_forfeit,
 				so.promo_id::text AS promo_id,
 				COALESCE(so.promo_code, '') AS promo_code,
 				COALESCE(pcs.name, '') AS promo_name
@@ -1041,6 +1055,8 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 			COALESCE(SUM(other_discount), 0) AS other_discount,
 			COALESCE(SUM(promo_discount + reward_discount + points_discount + other_discount), 0) AS discount_total,
 			COALESCE(SUM(rule_adjust), 0) AS rule_adjust,
+			COALESCE(SUM(noshow_forfeit), 0) AS noshow_forfeit,
+			COUNT(*) FILTER (WHERE noshow_forfeit > 0) AS noshow_orders,
 			COUNT(*) FILTER (WHERE promo_discount > 0) AS promo_orders,
 			COUNT(*) FILTER (WHERE promo_discount + reward_discount + points_discount + other_discount > 0) AS discounted_orders,
 			COALESCE(SUM(loyalty_points), 0) AS loyalty_points_redeemed,
@@ -1271,7 +1287,9 @@ func (r *Repository) deletedBaseSQL() string {
 				'—'::text AS kasir,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
-				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
+				-- setelah DP" sejak dibuat → DP yg belum dibayar tak ikut terhitung.
+				GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0)::numeric AS sisa,
 				COALESCE(NULLIF(b.deleted_by, ''), '-') AS deleted_by,
 				COALESCE(NULLIF(b.deleted_reason, ''), '') AS deleted_reason,
 				b.deleted_at AS tanggal

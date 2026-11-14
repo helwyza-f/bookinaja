@@ -330,6 +330,7 @@ export default function ResourcesPage() {
             ) : null}
             <AddResourceDialog
               category={businessCategory}
+              existingCategories={resources.map((r) => r.category || "")}
               onRefresh={fetchResources}
             />
           </div>
@@ -384,6 +385,7 @@ export default function ResourcesPage() {
           action={
             <AddResourceDialog
               category={businessCategory}
+              existingCategories={resources.map((r) => r.category || "")}
               onRefresh={fetchResources}
             />
           }

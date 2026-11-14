@@ -1140,6 +1140,7 @@ Widget _statusPill(BookingStatus status) {
     BookingStatus.review => ('Review', BK.pend, BK.pendSoft),
     BookingStatus.dp => ('DP', BK.accent, BK.accentSoft),
     BookingStatus.paid => ('Lunas', BK.live, BK.liveSoft),
+    BookingStatus.done => ('Belum lunas', BK.pend, BK.pendSoft),
     BookingStatus.cancelled => ('Batal', BK.crit, BK.critSoft),
     BookingStatus.noShow => ('No-show', BK.ink3, BK.card2),
     BookingStatus.pending => ('Pending', BK.ink3, BK.card2),

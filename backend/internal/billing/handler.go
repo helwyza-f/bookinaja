@@ -311,7 +311,7 @@ func (h *Handler) SubmitManualBookingPayment(c *gin.Context) {
 	// customer hanya membawa customerID. Pembayaran yang dicatat admin → instan.
 	_, byAdmin := c.Get("userID")
 
-	res, err := h.svc.SubmitManualBookingPayment(c.Request.Context(), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL, byAdmin)
+	res, err := h.svc.SubmitManualBookingPayment(c.Request.Context(), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL, byAdmin, req.Amount)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

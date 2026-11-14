@@ -535,7 +535,45 @@ func (r *Repository) CheckAvailability(ctx context.Context, resourceID uuid.UUID
 }
 
 // ExtendSessionWithValidation memperbarui Quantity durasi paket utama dan billing secara atomik
-func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.UUID, resourceID uuid.UUID, currentEnd, newEnd time.Time, additionalDuration int, actor ActorContext) error {
+// ExtendItem = paket utama resource yang dipilih utk perpanjang sesi.
+type ExtendItem struct {
+	ID           uuid.UUID        `db:"id"`
+	Name         string           `db:"name"`
+	Price        float64          `db:"price"`
+	UnitDuration int              `db:"unit_duration"`
+	Metadata     *json.RawMessage `db:"metadata"`
+}
+
+// GetBookingMainItem = paket utama booking (baris main dgn subtotal terbesar).
+func (r *Repository) GetBookingMainItem(ctx context.Context, bookingID uuid.UUID) (*ExtendItem, error) {
+	var it ExtendItem
+	err := r.db.GetContext(ctx, &it, `
+		SELECT ri.id, ri.name, COALESCE(ri.price, 0) AS price,
+			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_duration, ri.metadata
+		FROM booking_options bo
+		JOIN resource_items ri ON ri.id = bo.resource_item_id
+		WHERE bo.booking_id = $1 AND ri.item_type IN ('main_option', 'console_option', 'main')
+		ORDER BY bo.price_at_booking DESC
+		LIMIT 1`, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
+func (r *Repository) GetExtendItem(ctx context.Context, resourceID, itemID uuid.UUID) (*ExtendItem, error) {
+	var it ExtendItem
+	err := r.db.GetContext(ctx, &it, `
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration, metadata
+		FROM resource_items
+		WHERE id = $1 AND resource_id = $2 AND item_type IN ('main_option', 'console_option', 'main')`, itemID, resourceID)
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
+func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.UUID, resourceID uuid.UUID, currentEnd, newEnd time.Time, additionalDuration int, item *ExtendItem, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -565,6 +603,26 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		return err
 	}
 
+	// 3a. Perpanjang dgn paket lain (mis. +1 "Sesi 1 jam") → baris paket itu
+	// ditambah (qty & subtotal), atau dibuat bila belum ada di booking.
+	if item != nil {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE booking_options SET quantity = quantity + $3, price_at_booking = price_at_booking + $4
+			WHERE booking_id = $1 AND resource_item_id = $2`,
+			bID, item.ID, additionalDuration, item.Price*float64(additionalDuration))
+		if err != nil {
+			return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking)
+				VALUES (gen_random_uuid(), $1, $2, $3, $4)`,
+				bID, item.ID, additionalDuration, item.Price*float64(additionalDuration)); err != nil {
+				return fmt.Errorf("gagal menambah paket perpanjangan: %w", err)
+			}
+		}
+	}
+
 	// 3. Update Quantity & Subtotal pada Paket Utama (Bukan Insert Baru)
 	updateOptionQuery := `
 		UPDATE booking_options 
@@ -576,9 +634,11 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		AND booking_options.booking_id = $1 
 		AND (ri.item_type = 'main_option' OR ri.item_type = 'console_option' OR ri.item_type = 'main')`
 
-	_, err = tx.ExecContext(ctx, updateOptionQuery, bID, additionalDuration)
-	if err != nil {
-		return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+	if item == nil {
+		_, err = tx.ExecContext(ctx, updateOptionQuery, bID, additionalDuration)
+		if err != nil {
+			return fmt.Errorf("gagal memperbarui durasi dan billing: %w", err)
+		}
 	}
 
 	if err := r.recalculateBookingTotalsTx(ctx, tx, bID); err != nil {
@@ -599,8 +659,8 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 		ActorRole:   actor.Role,
 		EventType:   "session.extended",
 		Title:       "Sesi diperpanjang",
-		Description: fmt.Sprintf("Durasi ditambah %d sesi.", additionalDuration),
-		Metadata:    map[string]any{"additional_duration": additionalDuration, "old_end_time": currentEnd, "new_end_time": newEnd},
+		Description: extendDescription(additionalDuration, item),
+		Metadata:    extendMetadata(additionalDuration, item, currentEnd, newEnd),
 	}); err != nil {
 		return err
 	}
@@ -627,7 +687,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
 			loyalty_reward_value, loyalty_reward_card_id,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
-			session_activated_at, last_status_changed_at, hold_until, created_at
+			session_activated_at, last_status_changed_at, hold_until, form_answers, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
@@ -635,7 +695,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
 			:loyalty_reward_value, :loyalty_reward_card_id,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
-			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
+			:session_activated_at, :last_status_changed_at, :hold_until, :form_answers, :created_at
 		)`
 
 	_, err = tx.NamedExecContext(ctx, queryBooking, b)
@@ -828,6 +888,23 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	}
 	if !b.ControllerFeatures.EnableAddons {
 		b.ResourceAddons = make([]ResourceItemSimple, 0)
+	}
+
+	b.ResourceExtendOptions = make([]ResourceExtendOption, 0)
+	if err := r.db.SelectContext(ctx, &b.ResourceExtendOptions, `
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration,
+			COALESCE(price_unit, '') AS price_unit, metadata
+		FROM resource_items
+		WHERE resource_id = $1 AND item_type IN ('main_option', 'console_option', 'main')
+		ORDER BY COALESCE(NULLIF(unit_duration, 0), 60) ASC, price ASC, name ASC`, b.ResourceID); err != nil {
+		return err
+	}
+	for i := range b.ResourceExtendOptions {
+		o := &b.ResourceExtendOptions[i]
+		o.TimeFrom, o.TimeTo, o.Days = packageRules(o.Metadata)
+	}
+	if cur, err := r.GetBookingMainItem(ctx, b.ID); err == nil && cur != nil {
+		b.CurrentExtendItemID = &cur.ID
 	}
 
 	b.Events = make([]BookingEvent, 0)
@@ -1477,6 +1554,27 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			no_show_at = CASE
 				WHEN $1::text = 'no_show' AND no_show_at IS NULL THEN NOW()
 				ELSE no_show_at
+			END,
+			-- Batal/tidak hadir & belum ada uang masuk → tagihan tak berlaku lagi
+			-- (jangan tampil "Menunggu pembayaran"). Yg sudah bayar tetap (refund).
+			payment_status = CASE
+				WHEN $1::text IN ('cancelled', 'no_show') AND COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
+			END,
+			-- Batal setelah ada uang masuk: kebijakan refund_mode tenant 'full' →
+			-- wajib dikembalikan (masuk "Perlu refund"); 'forfeit' (default) →
+			-- uang hangus jadi pendapatan bisnis (dihitung di laporan).
+			needs_refund = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN TRUE
+				ELSE needs_refund
+			END,
+			needs_refund_reason = CASE
+				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
+					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
+				THEN 'Booking dibatalkan — dana dikembalikan sesuai kebijakan pembatalan.'
+				ELSE needs_refund_reason
 			END
 		WHERE id = $2 AND tenant_id = $3`
 	if _, err := r.db.ExecContext(ctx, query, status, id, tenantID); err != nil {
@@ -1702,7 +1800,7 @@ func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, reason 
 	return &booking, nil
 }
 
-func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, actor ActorContext) error {
+func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid.UUID, notes string, amount float64, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -1729,6 +1827,13 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		}
 	}
 
+	// Nominal DP: default sesuai booking; admin boleh override ke uang yg
+	// benar-benar diterima → deposit_amount booking ikut disesuaikan.
+	dp := before.DepositAmount
+	if amount > 0 {
+		dp = amount
+	}
+
 	now := time.Now().UTC()
 	reference := fmt.Sprintf("ADMIN-DP-%d", now.UnixNano())
 	actorName := strings.TrimSpace(actor.Name)
@@ -1742,8 +1847,9 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
-		SET payment_status = CASE
-				WHEN grand_total <= deposit_amount THEN 'settled'
+		SET deposit_amount = $3,
+			payment_status = CASE
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN 'settled'
 				ELSE 'partial_paid'
 			END,
 			status = CASE
@@ -1751,10 +1857,10 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 				ELSE status
 			END,
 			payment_method = 'cash',
-			paid_amount = GREATEST(paid_amount, deposit_amount),
-			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),
+			paid_amount = GREATEST(paid_amount, $3),
+			balance_due = GREATEST(grand_total - GREATEST(paid_amount, $3), 0),
 			settled_at = CASE
-				WHEN grand_total <= deposit_amount THEN COALESCE(settled_at, NOW())
+				WHEN grand_total <= GREATEST(paid_amount, $3) THEN COALESCE(settled_at, NOW())
 				ELSE settled_at
 			END,
 			last_status_changed_at = CASE
@@ -1766,7 +1872,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			deposit_override_by = NULL,
 			deposit_override_at = NULL
 		WHERE id = $1 AND tenant_id = $2`,
-		id, tenantID,
+		id, tenantID, dp,
 	); err != nil {
 		return err
 	}
@@ -1780,7 +1886,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
 		)`,
 		uuid.New(), id, tenantID, before.CustomerID, "cash", "Tunai", "manual", "manual", "deposit",
-		int64(before.DepositAmount), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
+		int64(dp), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
 	); err != nil {
 		return err
 	}
@@ -1802,7 +1908,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 		Title:       "DP dicatat admin",
 		Description: "Admin menandai DP sudah diterima dan booking siap dilanjutkan.",
 		Metadata: map[string]any{
-			"amount":    before.DepositAmount,
+			"amount":    dp,
 			"notes":     adminNote,
 			"reference": reference,
 		},
@@ -1841,12 +1947,31 @@ func (r *Repository) OverrideDepositRequirement(ctx context.Context, id, tenantI
 		overrideBy = "Admin"
 	}
 
+	// "Jalankan tanpa DP" = admin menjamin booking → ikut dikonfirmasi (bila
+	// masih pending) agar tak nyangkut 'pending' selamanya & slot terkunci
+	// sebagai booking committed. Cegah dobel: slot harus belum diambil.
+	if err := bookingslot.Lock(ctx, tx, id); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(before.Status), "pending") {
+		taken, err := bookingslot.Taken(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return errors.New("SLOT SUDAH TERISI OLEH BOOKING LAIN")
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
 		SET deposit_override_active = true,
 			deposit_override_reason = $3,
 			deposit_override_by = $4,
-			deposit_override_at = NOW()
+			deposit_override_at = NOW(),
+			status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+			last_status_changed_at = CASE WHEN status = 'pending' THEN NOW() ELSE last_status_changed_at END,
+			hold_until = NULL
 		WHERE id = $1 AND tenant_id = $2`,
 		id, tenantID, overrideReason, overrideBy,
 	); err != nil {
@@ -2040,6 +2165,10 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 			cancelled_at = NOW(),
 			cancelled_by = 'system',
 			cancellation_reason = 'Hold kedaluwarsa — belum dibayar dalam batas waktu.',
+			payment_status = CASE
+				WHEN COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
+				ELSE payment_status
+			END,
 			last_status_changed_at = NOW()
 		WHERE status = 'pending'
 		  AND hold_until IS NOT NULL
@@ -2138,14 +2267,14 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			GROUP BY booking_id
 		)
 		SELECT
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			COALESCE(SUM(COALESCE(ot.total_fnb, 0)), 0) AS addon_revenue,
 			COUNT(*) AS bookings_count
 		FROM bookings b
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
 		  AND b.deleted_at IS NULL
-		  AND b.status <> 'cancelled' -- booking batal bukan omzet (paritas laporan revenue)
+		  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false))) -- booking batal bukan omzet (paritas laporan revenue)
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 	`, tenantID, startAt, endAt); err != nil {
@@ -2169,12 +2298,12 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		booking_daily AS (
 			SELECT
 				DATE(COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT timezone FROM tenant_meta)) AS local_day,
-				COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+				COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 				COUNT(*) AS bookings_count
 			FROM bookings b
 			WHERE b.tenant_id = $1
 			  AND b.deleted_at IS NULL
-			  AND b.status <> 'cancelled'
+			  AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 				AND COALESCE(b.start_time, b.created_at) >= $2
 				AND COALESCE(b.start_time, b.created_at) < $4
 			GROUP BY 1
@@ -2214,7 +2343,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 		ORDER BY COALESCE(b.start_time, b.created_at) DESC, b.created_at DESC
@@ -2246,7 +2375,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		JOIN resources r ON r.id = b.resource_id
 		JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 			AND COALESCE(ot.total_fnb, 0) > 0
@@ -2262,12 +2391,12 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 			b.resource_id AS id,
 			r.name,
 			COUNT(*) AS bookings_count,
-			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue,
+			COALESCE(SUM((CASE WHEN LOWER(COALESCE(b.status, '')) IN ('no_show', 'cancelled', 'rejected') THEN COALESCE(b.paid_amount, 0) ELSE COALESCE(b.grand_total, 0) END)), 0) AS revenue,
 			MAX(COALESCE(b.start_time, b.created_at)) AS last_booking_at
 		FROM bookings b
 		JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1
-			AND b.status <> 'cancelled'
+			AND (b.status NOT IN ('cancelled', 'rejected') OR (COALESCE(b.paid_amount, 0) > 0 AND NOT COALESCE(b.needs_refund, false)))
 			AND COALESCE(b.start_time, b.created_at) >= $2
 			AND COALESCE(b.start_time, b.created_at) < $3
 		GROUP BY b.resource_id, r.name
@@ -2364,19 +2493,15 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 
 	var ret BookingAnalyticsRetention
 	if err := r.db.GetContext(ctx, &ret, `
-		WITH win AS (
-			SELECT DISTINCT customer_id FROM bookings
-			WHERE tenant_id = $1 AND deleted_at IS NULL AND customer_id IS NOT NULL
-				AND COALESCE(start_time, created_at) >= $2
-				AND COALESCE(start_time, created_at) < $3
+		WITH `+analyticsTxCTE+`,
+		win AS (
+			SELECT DISTINCT customer_id FROM tx
+			WHERE customer_id IS NOT NULL AND at >= $2 AND at < $3
 		)
 		SELECT
 			(SELECT COUNT(*) FROM win) AS total_customers,
 			(SELECT COUNT(*) FROM win w WHERE EXISTS (
-				SELECT 1 FROM bookings p
-				WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
-					AND p.customer_id = w.customer_id
-					AND COALESCE(p.start_time, p.created_at) < $2
+				SELECT 1 FROM tx p WHERE p.customer_id = w.customer_id AND p.at < $2
 			)) AS returning_customers
 	`, tenantID, startAt, endAt); err != nil {
 		return nil, err
@@ -2386,11 +2511,15 @@ func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUI
 		ret.RepeatRate = float64(ret.ReturningCustomers) / float64(ret.TotalCustomers)
 	}
 
-	return &BookingAnalyticsAdvanced{
+	res := &BookingAnalyticsAdvanced{
 		PeakHours: hours,
 		PeakDays:  days7,
 		Retention: ret,
-	}, nil
+	}
+	if err := r.loadAnalyticsInsights(ctx, tenantID, days, startAt, endAt, res); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID uuid.UUID) (*ReceiptContext, error) {
@@ -2499,4 +2628,21 @@ func (r *Repository) SetCancellationReason(ctx context.Context, bookingID uuid.U
 // LogBookingEvent mencatat 1 event ke timeline (pakai koneksi utama).
 func (r *Repository) LogBookingEvent(ctx context.Context, input BookingEventInput) error {
 	return r.CreateBookingEvent(ctx, r.db, input)
+}
+
+func extendDescription(n int, item *ExtendItem) string {
+	if item == nil {
+		return fmt.Sprintf("Durasi ditambah %d sesi.", n)
+	}
+	return fmt.Sprintf("Durasi ditambah %d× %s (+%d menit).", n, item.Name, n*item.UnitDuration)
+}
+
+func extendMetadata(n int, item *ExtendItem, oldEnd, newEnd time.Time) map[string]any {
+	m := map[string]any{"additional_duration": n, "old_end_time": oldEnd, "new_end_time": newEnd}
+	if item != nil {
+		m["resource_item_id"] = item.ID
+		m["item_name"] = item.Name
+		m["added_minutes"] = n * item.UnitDuration
+	}
+	return m
 }

@@ -12,7 +12,6 @@ import {
   Hourglass,
   ReceiptText,
   Scale,
-  Flame,
   Tag,
   Trash2,
   TrendingUp,
@@ -43,7 +42,7 @@ const formatIDR = (value?: number) =>
 
 
 export default function ReportsIndexPage() {
-  const { appMode, kasirEnabled, user } = useAdminSession();
+  const { appMode, user } = useAdminSession();
   const bookingEnabled = appMode !== "pos_only";
   const posActive = appMode !== "booking_only";
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
@@ -58,6 +57,15 @@ export default function ReportsIndexPage() {
   const range = period.range;
   const [revenue, setRevenue] = useState({ total: 0, paid: 0, outstanding: 0, entries: 0 });
   const [expense, setExpense] = useState({ total: 0 });
+  // Rekap Kas & Shift hanya relevan bila tenant mengaktifkan laci/sesi kas
+  // (opt-in, default mati) — paritas mobile cash.anyFeatureOn.
+  const [cashOn, setCashOn] = useState(false);
+  useEffect(() => {
+    api
+      .get("/admin/cash/settings")
+      .then((r) => setCashOn(Boolean(r.data?.cash_session_enabled || r.data?.cash_drawer_enabled)))
+      .catch(() => setCashOn(false));
+  }, []);
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
 
@@ -107,25 +115,24 @@ export default function ReportsIndexPage() {
   ];
 
   // Deskripsi & ketersediaan tile mengikuti mode (mirror reports_screen.dart):
-  // sumber pemasukan = booking vs penjualan langsung; Rekap Kas hanya saat ada
-  // aktivitas POS (pos_only / booking_pos dgn walk-in) — booking_only murni
-  // tanpa kasir tak punya sesi laci.
+  // sumber pemasukan = booking vs penjualan langsung; Rekap Kas hanya saat
+  // laci/sesi kas diaktifkan tenant (tanpa itu laporannya selalu kosong).
   const incomeSource =
     bookingEnabled && posActive
       ? "booking dan penjualan langsung"
       : bookingEnabled
         ? "booking"
         : "penjualan langsung";
-  const showCash = posActive || kasirEnabled;
+  const showCash = cashOn;
 
   // Urutan & isi mengikuti daftar _Home mobile (reports_screen.dart):
   // Ringkasan Penjualan → Rekap Kas → Transaksi → Piutang → Pengeluaran →
   // Pelanggan → Pembatalan → Laba rugi → Okupansi → Transaksi dihapus → Stok.
-  // Terlaris jadi tile tersendiri (paritas ReportKind.terlaris mobile).
+  // Terlaris disatukan ke Laporan Penjualan (section Produk/Layanan) — paritas mobile.
   const reportMenus: ReportMenu[] = [
     {
       title: "Laporan Penjualan",
-      description: `Omzet, penerimaan per metode, tren harian & produk/layanan terlaris dari ${incomeSource}.`,
+      description: `Omzet, penerimaan per metode, tren harian & terlaris dari ${incomeSource}.`,
       href: "/admin/reports/sales",
       icon: TrendingUp,
     },
@@ -134,12 +141,6 @@ export default function ReportsIndexPage() {
       description: "Potongan promo, pemakaian per kode & transaksi berpromo.",
       href: "/admin/reports/promo",
       icon: Tag,
-    },
-    {
-      title: "Terlaris",
-      description: "Produk & layanan paling laku.",
-      href: "/admin/reports/terlaris",
-      icon: Flame,
     },
     ...(showCash
       ? [

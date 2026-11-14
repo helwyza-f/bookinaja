@@ -43,6 +43,7 @@ import {
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
 import { BulkImageUpload } from "@/components/upload/bulk-image-upload";
 import ResourceDetailLoading from "./loading";
+import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
 const STATUS_ACTIVE = "available";
 const STATUS_INACTIVE = "maintenance";
@@ -82,6 +83,18 @@ export default function ResourceDetailPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [gallery, setGallery] = useState<string[]>([]);
   const [category, setCategory] = useState("");
+  const [knownCategories, setKnownCategories] = useState<string[]>([]);
+  // Kategori yang sudah dipakai resource lain → chip pilihan (seperti kategori menu).
+  useEffect(() => {
+    api
+      .get("/admin/resources/list")
+      .then((res) => {
+        const items: { category?: string }[] = Array.isArray(res.data?.items) ? res.data.items : [];
+        const set = new Set(items.map((r) => (r.category || "").trim().toUpperCase()).filter(Boolean));
+        setKnownCategories([...set].sort());
+      })
+      .catch(() => {});
+  }, []);
   // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
   // 0 = Auto (ikut durasi paket / back-to-back).
   const [slotInterval, setSlotInterval] = useState<number>(0);
@@ -425,14 +438,9 @@ export default function ResourceDetailPage() {
           />
           <div className="space-y-2">
             <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</div>
-            <Input
-              value={category}
-              onChange={(e) => setCategory(e.target.value.toUpperCase())}
-              className="h-11 rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold dark:border-white/10 dark:bg-slate-900/50"
-              placeholder="MISAL: BADMINTON / PADEL / PICKLEBALL"
-            />
+            <CategoryChipPicker value={category} onChange={setCategory} options={knownCategories} />
             <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Jadi chip filter di katalog landing. Samakan penulisannya untuk unit sejenis.
+              Jadi chip filter di katalog landing. Pilih kategori yang sudah ada agar unit sejenis tergabung.
             </p>
           </div>
           <div className="space-y-2">

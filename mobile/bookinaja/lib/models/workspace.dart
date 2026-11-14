@@ -12,6 +12,7 @@ class Workspace {
   // tenants (server), untuk badge langganan di picker.
   final int gracePhase;
   final DateTime? periodEnd;
+  final bool lifetimeDeal;
 
   const Workspace({
     required this.id,
@@ -22,6 +23,7 @@ class Workspace {
     required this.status,
     this.gracePhase = 0,
     this.periodEnd,
+    this.lifetimeDeal = false,
   });
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
@@ -35,6 +37,7 @@ class Workspace {
         periodEnd: (j['subscription_period_end'] is String && (j['subscription_period_end'] as String).isNotEmpty)
             ? DateTime.tryParse(j['subscription_period_end'] as String)
             : null,
+        lifetimeDeal: j['lifetime_deal'] == true,
       );
 
   int? get _trialDaysLeft {
@@ -52,5 +55,6 @@ class Workspace {
         trialDaysLeft: _trialDaysLeft,
         periodEnd: periodEnd,
         gracePhase: gracePhase,
+        lifetimeDeal: lifetimeDeal,
       );
 }

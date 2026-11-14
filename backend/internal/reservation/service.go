@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"math"
 	"os"
 	"strings"
@@ -542,6 +543,26 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	}
 	tID := resDetail.TenantID
 
+	// Pertanyaan booking kustom tenant: validasi & snapshot jawaban.
+	formAnswers := JSONB(`[]`)
+	{
+		var raw []byte
+		_ = s.repo.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tID)
+		if qs := bookingform.ForResource(bookingform.Parse(raw), rID.String()); len(qs) > 0 {
+			var inputs []bookingform.AnswerInput
+			if req.FormAnswers != nil {
+				inputs = *req.FormAnswers
+			}
+			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil)
+			if ferr != nil {
+				return nil, nil, ferr
+			}
+			if b, merr := json.Marshal(answers); merr == nil {
+				formAnswers = JSONB(b)
+			}
+		}
+	}
+
 	// 2. PARSE WAKTU MULAI (ISO8601)
 	tenantLocation := s.resolveTenantLocation(ctx, tID)
 	start, err := parseBookingStartTime(req.StartTime, tenantLocation)
@@ -795,6 +816,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		SessionActivatedAt:  sessionActivatedAt,
 		LastStatusChangedAt: lastStatusChangedAt,
 		HoldUntil:           holdUntil,
+		FormAnswers:         formAnswers,
 		CreatedAt:           time.Now().UTC(),
 	}
 
@@ -837,6 +859,13 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 
 // ExtendSession menangani penambahan durasi dari Admin Panel/POS Live Dashboard
 func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID string, additionalDuration int, actor ActorContext) error {
+	return s.ExtendSessionWithItem(ctx, bookingID, tenantID, additionalDuration, "", actor)
+}
+
+// ExtendSessionWithItem: itemID kosong = tambah paket yang sedang dipakai
+// (perilaku lama). itemID terisi = tambah paket utama lain dari resource yang
+// sama (mis. sesi pagi 4 jam + "Sesi 1 jam"); durasi & harga ikut paket itu.
+func (s *Service) ExtendSessionWithItem(ctx context.Context, bookingID string, tenantID string, additionalDuration int, itemID string, actor ActorContext) error {
 	bID, _ := uuid.Parse(bookingID)
 	tID, _ := uuid.Parse(tenantID)
 
@@ -849,7 +878,38 @@ func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID 
 	if unitMinutes <= 0 {
 		unitMinutes = 60
 	}
+	var item *ExtendItem
+	if strings.TrimSpace(itemID) != "" {
+		iid, perr := uuid.Parse(strings.TrimSpace(itemID))
+		if perr != nil {
+			return errors.New("PAKET TIDAK VALID")
+		}
+		it, ierr := s.repo.GetExtendItem(ctx, booking.ResourceID, iid)
+		if ierr != nil || it == nil {
+			return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+		}
+		item = it
+		unitMinutes = it.UnitDuration
+	}
 	newEndTime := booking.EndTime.Add(time.Duration(additionalDuration*unitMinutes) * time.Minute)
+
+	// Paket lain: potongan tambahan [end lama, end baru] wajib memenuhi aturan
+	// jam & hari paket itu (mis. paket malam 18–21 tak bisa menyambung 12:00).
+	// Paket saat ini juga (mis. sesi pagi 08–12 tak bisa diperpanjang ke 16:00).
+	rulesItem := item
+	if rulesItem == nil {
+		rulesItem, _ = s.repo.GetBookingMainItem(ctx, bID)
+	}
+	if rulesItem != nil {
+		loc := s.resolveTenantLocation(ctx, tID)
+		ls, le := bookingWindowInLocation(booking.EndTime, newEndTime, loc)
+		if err := validatePackageTimeWindow(rulesItem.Metadata, ls, le); err != nil {
+			return err
+		}
+		if err := validatePackageDayWindow(rulesItem.Metadata, ls); err != nil {
+			return err
+		}
+	}
 
 	maxEnd := time.Date(
 		booking.EndTime.Year(),
@@ -869,6 +929,7 @@ func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID 
 		booking.EndTime,
 		newEndTime,
 		additionalDuration,
+		item,
 		actor,
 	)
 	if err == nil {
@@ -1118,7 +1179,7 @@ func (s *Service) Delete(ctx context.Context, id, tenantID, reason string, actor
 	return nil
 }
 
-func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, actor ActorContext) error {
+func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes string, amount float64, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
 	if err != nil {
 		return errors.New("ID BOOKING TIDAK VALID")
@@ -1140,6 +1201,12 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 	if booking.DepositAmount <= 0 {
 		return errors.New("BOOKING INI TIDAK MEMERLUKAN DP")
 	}
+	if amount < 0 {
+		return errors.New("NOMINAL DP TIDAK VALID")
+	}
+	if amount > 0 && amount > booking.GrandTotal {
+		return errors.New("NOMINAL DP MELEBIHI TOTAL BOOKING")
+	}
 	paymentStatus := strings.ToLower(strings.TrimSpace(booking.PaymentStatus))
 	if paymentStatus == "partial_paid" || paymentStatus == "paid" || paymentStatus == "settled" {
 		return errors.New("DP SUDAH TERCATAT")
@@ -1151,7 +1218,7 @@ func (s *Service) RecordDepositByAdmin(ctx context.Context, id, tenantID, notes 
 		}
 	}
 
-	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), actor); err != nil {
+	if err := s.repo.RecordDepositByAdmin(ctx, bID, tID, strings.TrimSpace(notes), amount, actor); err != nil {
 		return err
 	}
 	s.customerService.InvalidateTenantCache(ctx, tID)
@@ -2465,6 +2532,8 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		if currentStatus != "pending" {
 			return errors.New("HANYA BOOKING PENDING YANG BISA DIKONFIRMASI")
 		}
+		// Boleh walau DP belum masuk: "Kunci slot (DP menyusul)" — slot aman dari
+		// auto-batal, tapi sesi tetap tak bisa dimulai sebelum DP / override.
 		return nil
 	}
 	if nextStatus == "active" {
@@ -2502,7 +2571,10 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 	if err != nil {
 		return errors.New("ID TENANT TIDAK VALID")
 	}
-	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE, updated_at = NOW()
+	// Dana sudah kembali ke pelanggan → bukan uang bisnis lagi: paid_amount 0 &
+	// status bayar 'refunded' (laporan tak menghitungnya sebagai pendapatan).
+	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE,
+			paid_amount = 0, balance_due = 0, payment_status = 'refunded', updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE`, bID, tID)
 	if err != nil {
 		return err
@@ -2527,4 +2599,28 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 		s.emitBookingRealtime(ctx, "booking.updated", d, map[string]any{"actor_type": actor.Type})
 	}
 	return nil
+}
+
+// ApplyCancelRefundChoice: pilihan admin saat membatalkan booking yang sudah
+// dibayar menimpa kebijakan default tenant — refund=true → masuk "Perlu
+// refund"; false → uang hangus (pendapatan). No-op bila belum ada pembayaran.
+func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID string, refund bool) {
+	bID, err := uuid.Parse(id)
+	if err != nil {
+		return
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return
+	}
+	reason := "Booking dibatalkan admin — dana dikembalikan ke pelanggan."
+	_, _ = s.repo.db.ExecContext(ctx, `UPDATE bookings
+		SET needs_refund = $3,
+			needs_refund_reason = CASE WHEN $3 THEN $4 ELSE NULL END,
+			updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND status = 'cancelled' AND COALESCE(paid_amount, 0) > 0`,
+		bID, tID, refund, reason)
+	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		s.repo.InvalidateBookingCache(ctx, d.Booking)
+	}
 }

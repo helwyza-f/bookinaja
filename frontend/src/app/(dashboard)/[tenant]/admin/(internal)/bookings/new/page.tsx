@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  BookingQuestionsFields,
+  answersPayload,
+  missingRequired,
+  useBookingQuestions,
+  questionsForResource,
+  type BookingAnswerState,
+} from "@/components/booking/booking-questions";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -49,6 +57,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 
 type ResourceItem = {
@@ -147,6 +156,7 @@ export default function NewManualBookingPage() {
   const router = useRouter();
   const { profile } = useTenant();
   const { user } = useAdminSession();
+  const opsLocked = useOperationsLocked();
   const durationRef = useRef<HTMLDivElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const [resources, setResources] = useState<ResourceRow[]>([]);
@@ -161,6 +171,14 @@ export default function NewManualBookingPage() {
 
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
+  // Pertanyaan booking kustom tenant.
+  const { questions: allBookingQuestions, loaded: questionsLoaded } = useBookingQuestions("/admin/booking-questions");
+  const bookingQuestions = useMemo(
+    () => questionsForResource(allBookingQuestions, selectedResourceId),
+    [allBookingQuestions, selectedResourceId],
+  );
+  const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
+  const [qShowErrors, setQShowErrors] = useState(false);
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
@@ -658,6 +676,11 @@ export default function NewManualBookingPage() {
     if (!selectedTime || !custName || !custPhone || !currentResource)
       return toast.error("Data belum lengkap");
     if (!user?.tenant_id) return toast.error("Sesi tenant tidak valid");
+    const missingQ = missingRequired(bookingQuestions, qAnswers);
+    if (missingQ) {
+      setQShowErrors(true);
+      return toast.error(`Mohon isi: ${missingQ}`);
+    }
     setIsSubmitting(true);
     try {
       const effectiveDate = date || tenantToday;
@@ -678,6 +701,7 @@ export default function NewManualBookingPage() {
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
+        ...(questionsLoaded ? { form_answers: answersPayload(bookingQuestions, qAnswers) } : {}),
       });
       toast.success(
         bookingMode === "walkin"
@@ -833,6 +857,8 @@ export default function NewManualBookingPage() {
     </div>
   );
 
+  if (opsLocked) return <OperationsLockedWall />;
+
   return (
     <div className="min-h-screen bg-slate-50 pb-28 font-plus-jakarta dark:bg-[#050505]">
       <div className="mx-auto max-w-2xl px-3 pt-4 lg:max-w-5xl">
@@ -986,6 +1012,17 @@ export default function NewManualBookingPage() {
                 {isReturning ? "Pelanggan terdaftar." : "Nota & akses booking dikirim ke nomor ini."}
               </p>
             </div>
+
+            {bookingQuestions.length > 0 ? (
+              <Card className="p-4">
+                <BookingQuestionsFields
+                  questions={bookingQuestions}
+                  value={qAnswers}
+                  onChange={setQAnswers}
+                  showErrors={qShowErrors}
+                />
+              </Card>
+            ) : null}
 
             {/* 02 PAKET */}
             <div className="space-y-2.5">

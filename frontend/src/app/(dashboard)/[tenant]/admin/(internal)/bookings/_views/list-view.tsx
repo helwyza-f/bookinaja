@@ -100,6 +100,9 @@ const getPaymentMeta = (booking: BookingRow) => {
   if (status === "expired") {
     return { label: "DP Kadaluarsa", className: "bg-red-500 text-white" };
   }
+  if (status === "refunded") {
+    return { label: "Dana Dikembalikan", className: "bg-slate-500 text-white" };
+  }
   if (status === "failed" || status === "denied" || status === "cancelled") {
     return {
       label: status === "cancelled" ? "Pembayaran Dibatalkan" : "Gagal Bayar",

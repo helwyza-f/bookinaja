@@ -408,7 +408,7 @@ export default function PricingPage({
                   </div>
 
                   <div className="mt-4 grid gap-3">
-                    {billingPlan.publicFeatures.slice(0, 6).map((feature) => (
+                    {billingPlan.publicFeatures.slice(0, 8).map((feature) => (
                       <div key={feature} className="flex items-start gap-3 text-sm text-foreground/85">
                         <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-600">
                           <Check className="h-3.5 w-3.5" />

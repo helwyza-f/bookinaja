@@ -174,9 +174,12 @@ export default function TenantsPage() {
                       </TableCell>
                       <TableCell className="text-sm">
                         {t.owner_name || "-"}
-                        <div className="text-xs text-muted-foreground">
+                        <Link
+                          href={`/owners?q=${encodeURIComponent(t.owner_email || "")}`}
+                          className="block text-xs text-muted-foreground hover:underline"
+                        >
                           {t.owner_email}
-                        </div>
+                        </Link>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-1">

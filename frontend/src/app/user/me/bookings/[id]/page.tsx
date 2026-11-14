@@ -422,6 +422,7 @@ export default function CustomerBookingDetail() {
     if (paymentStatus === "pending" && booking?.deposit_override_active) return "Bayar di tempat";
     if (paymentStatus === "pending") return "Menunggu Pembayaran";
     if (paymentStatus === "expired") return "Kadaluarsa";
+    if (paymentStatus === "refunded") return "Dana dikembalikan";
     if (paymentStatus === "failed") return "Gagal";
     return "Menunggu Pembayaran";
   }, [paymentStatus, balanceDue, booking?.deposit_override_active]);

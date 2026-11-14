@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,9 @@ type Booking struct {
 	NeedsRefund           bool       `db:"needs_refund" json:"needs_refund"`
 	NeedsRefundReason     string     `db:"needs_refund_reason" json:"needs_refund_reason"`
 	HoldUntil             *time.Time `db:"hold_until" json:"hold_until,omitempty"`
+	// Jawaban pertanyaan booking (snapshot label+jawaban, migration 000175).
+	// WAJIB dipetakan: banyak query memakai SELECT * / b.* FROM bookings.
+	FormAnswers JSONB `db:"form_answers" json:"form_answers"`
 	// Soft-delete (kolom baru; wajib dipetakan karena banyak query SELECT *).
 	DeletedAt     *time.Time `db:"deleted_at" json:"deleted_at,omitempty"`
 	DeletedBy     *string    `db:"deleted_by" json:"deleted_by,omitempty"`
@@ -97,6 +101,8 @@ type CreateBookingReq struct {
 	LoyaltyReward bool     `json:"loyalty_reward"` // tebus hadiah stempel (XOR promo/poin) saat kartu penuh
 	Status        string   `json:"status"`         // Tambahkan ini: opsional (pending, active, confirmed)
 	BookingMode   string   `json:"booking_mode"`
+	// Jawaban pertanyaan booking. nil (klien lama) = wajib tak ditegakkan.
+	FormAnswers *[]bookingform.AnswerInput `json:"form_answers"`
 }
 
 // PreviewBookingReq — permintaan hitung harga+DP tanpa membuat booking.
@@ -154,22 +160,27 @@ type ControllerFeatureFlags struct {
 
 type BookingDetail struct {
 	Booking
-	TenantName            string                         `db:"tenant_name" json:"tenant_name"`
-	TenantSlug            string                         `db:"tenant_slug" json:"tenant_slug"`
-	TenantGooglePlaceID   string                         `db:"tenant_google_place_id" json:"tenant_google_place_id,omitempty"`
-	Timezone              string                         `db:"timezone" json:"timezone"`
-	BookingFormConfig     JSONB                          `db:"booking_form_config" json:"-"`
-	ControllerFeatures    ControllerFeatureFlags         `json:"controller_features"`
-	CustomerName          string                         `db:"customer_name" json:"customer_name"`
-	CustomerPhone         string                         `db:"customer_phone" json:"customer_phone"`
-	ResourceName          string                         `db:"resource_name" json:"resource_name"`
-	UnitPrice             float64                        `db:"unit_price" json:"unit_price"`
-	UnitDuration          int                            `db:"unit_duration" json:"unit_duration"`
-	TotalResource         float64                        `db:"total_resource" json:"total_resource"`
-	TotalFnb              float64                        `db:"total_fnb" json:"total_fnb"`
-	GrandTotal            float64                        `db:"grand_total" json:"grand_total"`
-	DiscountAmount        float64                        `db:"discount_amount" json:"discount_amount"`
-	ResourceAddons        []ResourceItemSimple           `json:"resource_addons"`
+	TenantName          string                 `db:"tenant_name" json:"tenant_name"`
+	TenantSlug          string                 `db:"tenant_slug" json:"tenant_slug"`
+	TenantGooglePlaceID string                 `db:"tenant_google_place_id" json:"tenant_google_place_id,omitempty"`
+	Timezone            string                 `db:"timezone" json:"timezone"`
+	BookingFormConfig   JSONB                  `db:"booking_form_config" json:"-"`
+	ControllerFeatures  ControllerFeatureFlags `json:"controller_features"`
+	CustomerName        string                 `db:"customer_name" json:"customer_name"`
+	CustomerPhone       string                 `db:"customer_phone" json:"customer_phone"`
+	ResourceName        string                 `db:"resource_name" json:"resource_name"`
+	UnitPrice           float64                `db:"unit_price" json:"unit_price"`
+	UnitDuration        int                    `db:"unit_duration" json:"unit_duration"`
+	TotalResource       float64                `db:"total_resource" json:"total_resource"`
+	TotalFnb            float64                `db:"total_fnb" json:"total_fnb"`
+	GrandTotal          float64                `db:"grand_total" json:"grand_total"`
+	DiscountAmount      float64                `db:"discount_amount" json:"discount_amount"`
+	ResourceAddons      []ResourceItemSimple   `json:"resource_addons"`
+	// Paket utama resource yang bisa dipakai utk perpanjang sesi (mis. sesi
+	// pagi 4 jam diperpanjang dgn "Sesi 1 jam").
+	ResourceExtendOptions []ResourceExtendOption `json:"resource_extend_options"`
+	// Paket utama yang dipakai booking (default pilihan perpanjang).
+	CurrentExtendItemID   *uuid.UUID                     `json:"current_extend_item_id"`
 	CanCustomerCancel     bool                           `db:"-" json:"can_customer_cancel"`
 	CanCustomerReschedule bool                           `db:"-" json:"can_customer_reschedule"`
 	CancelRequireReason   bool                           `db:"-" json:"cancel_require_reason"`
@@ -404,6 +415,19 @@ type ResourceItemSimple struct {
 	ItemType string    `db:"item_type"`
 }
 
+type ResourceExtendOption struct {
+	ID           uuid.UUID        `json:"id" db:"id"`
+	Name         string           `json:"name" db:"name"`
+	Price        float64          `json:"price" db:"price"`
+	UnitDuration int              `json:"unit_duration" db:"unit_duration"`
+	PriceUnit    string           `json:"price_unit" db:"price_unit"`
+	Metadata     *json.RawMessage `json:"-" db:"metadata"`
+	// Aturan paket (dari metadata) utk UI: jam & hari yang diizinkan.
+	TimeFrom string `json:"time_from,omitempty" db:"-"`
+	TimeTo   string `json:"time_to,omitempty" db:"-"`
+	Days     []int  `json:"days,omitempty" db:"-"`
+}
+
 type AddOrderReq struct {
 	FnbItemID uuid.UUID `json:"fnb_item_id" binding:"required"`
 	Quantity  int       `json:"quantity" binding:"required,min=1"`
@@ -452,6 +476,12 @@ type BookingAnalyticsAdvanced struct {
 	PeakHours []BookingAnalyticsBucket  `json:"peak_hours"`
 	PeakDays  []BookingAnalyticsBucket  `json:"peak_days"`
 	Retention BookingAnalyticsRetention `json:"retention"`
+	// Fase 1 analitik lanjutan (booking + kasir). Lihat analytics_insights.go.
+	Heatmap     []AnalyticsHeatCell       `json:"heatmap"`
+	Utilization []AnalyticsUtilization    `json:"utilization"`
+	MenuMix     []AnalyticsMenuItem       `json:"menu_mix"`
+	AtRisk      []AnalyticsAtRiskCustomer `json:"at_risk"`
+	Insights    []string                  `json:"insights"`
 }
 
 type BookingAnalyticsBucket struct {

@@ -32,6 +32,7 @@ import { PromoPicker } from "@/components/pos/promo-picker";
 import { cn } from "@/lib/utils";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
@@ -104,6 +105,7 @@ function initialsOf(name: string): string {
 
 export default function KasirPage() {
   const { kasirEnabled, tenantCategory, user: sessionUser } = useAdminSession();
+  const opsLocked = useOperationsLocked();
   const labels = catalogLabels(tenantCategory);
   const cash = useCashSession();
   // Bar aksi atas hanya perlu saat ada kontrol kas (sesi kas aktif / stale).
@@ -797,6 +799,7 @@ export default function KasirPage() {
   // Guard: Kasir A (walk-in/customer) harus aktif — mirror auth_controller
   // mobile `kasirEnabled` (pos_only selalu aktif; booking_pos ikut toggle
   // "Walk-in / customer" di Mode Aplikasi).
+  if (opsLocked) return <OperationsLockedWall />;
   if (!kasirEnabled) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-4 text-center">

@@ -33,6 +33,7 @@ import {
   MessageCircle,
   CalendarCheck2,
   ShieldCheck,
+  ListChecks,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
 import { catalogLabels } from "@/lib/category-taxonomy";
@@ -112,7 +113,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
   { label: "Scan Loyalti", icon: QrCode, href: "/admin/loyalty/scan", group: "manage", secondary: true, hint: "Tambah stempel / tebus hadiah pelanggan" },
-  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", modes: ["booking_only", "booking_pos"], secondary: true, hint: "Jam & hari sibuk, retensi pelanggan" },
+  { label: "Analitik lanjutan", icon: BarChart3, href: "/admin/analytics", group: "finance", modes: ["booking_only", "booking_pos", "pos_only"], secondary: true, hint: "Jam ramai, unit & menu laku, pelanggan yang hilang" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
 
@@ -279,6 +280,15 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/pricing-rules",
     icon: Clock3,
     hint: "Happy hour / peak otomatis",
+    group: "sell",
+    modes: ["booking_only", "booking_pos"],
+  },
+  {
+    // Pertanyaan booking kustom (opsional) — tanpa entri ini header jatuh ke "Akun".
+    label: "Pertanyaan booking",
+    href: "/admin/settings/booking-questions",
+    icon: ListChecks,
+    hint: "Opsional — tanya customer sebelum booking",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },

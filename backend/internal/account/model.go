@@ -253,6 +253,7 @@ type WorkspaceListItem struct {
 	Role string `json:"role"`
 	// Sumber langganan dari tenants (kebenaran), untuk badge plan/grace di picker.
 	SubscriptionPeriodEnd *time.Time `db:"subscription_current_period_end" json:"subscription_period_end,omitempty"`
+	LifetimeDeal          bool       `db:"lifetime_deal" json:"lifetime_deal"`
 	GracePhase            int        `db:"-" json:"grace_phase"`
 	// IsPublished (dari tenants) = tenant sudah tayang ke customer = onboarding
 	// tuntas & live. Dipakai untuk merekonsiliasi OnboardingState.IsCompleted yang

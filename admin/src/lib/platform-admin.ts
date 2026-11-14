@@ -12,6 +12,7 @@ export type PlatformTenant = {
   subscription_status?: string;
   subscription_current_period_start?: string;
   subscription_current_period_end?: string;
+  lifetime_deal?: boolean;
   address?: string;
   whatsapp_number?: string;
   instagram_url?: string;
@@ -61,6 +62,7 @@ export type PlatformTenantDetail = PlatformTenant & {
   booking_transactions_count?: number;
   subscription_current_period_start?: string;
   subscription_current_period_end?: string;
+  lifetime_deal?: boolean;
   summary?: {
     subscription_summary?: {
       revenue?: number;
@@ -1001,4 +1003,71 @@ export async function updatePlatformMidtrans(input: {
 export async function testPlatformMidtrans(mode: "sandbox" | "production") {
   const res = await api.post("/platform/payment-gateway/midtrans/test", { mode });
   return (res.data?.data ?? res.data) as { ok: boolean; message: string };
+}
+
+// --- Akun owner (accounts) ---
+export type OwnerWorkspace = {
+  workspace_id: string;
+  tenant_id: string;
+  name: string;
+  slug: string;
+  role: string;
+  plan: string;
+  subscription_status: string;
+  subscription_current_period_end?: string | null;
+  lifetime_deal?: boolean;
+  archived_at?: string | null;
+  sole_owner?: boolean;
+  staff?: TenantStaff[];
+};
+
+export type OwnerAccount = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  google_linked: boolean;
+  email_verified_at?: string | null;
+  created_at: string;
+  utm_source?: string;
+  owned_count: number;
+  member_count: number;
+  workspaces: OwnerWorkspace[];
+};
+
+export function getPlatformOwners() {
+  return safeGet<OwnerAccount[]>("/platform/owners", []);
+}
+
+export async function getPlatformOwner(accountId: string) {
+  const res = await api.get(`/platform/owners/${accountId}`);
+  return res.data?.data as OwnerAccount;
+}
+
+// Hapus PERMANEN. confirm = slug tenant.
+export function deletePlatformTenant(tenantId: string, confirm: string) {
+  return api.delete(`/platform/tenants/${tenantId}`, { data: { confirm } });
+}
+
+// Hapus akun + tenant yang ia miliki sendirian. confirm = email akun.
+export async function deletePlatformOwner(accountId: string, confirm: string) {
+  const res = await api.delete(`/platform/owners/${accountId}`, { data: { confirm } });
+  return (res.data?.deleted_tenants ?? []) as string[];
+}
+
+export type TenantStaff = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  role_name: string;
+  google_linked: boolean;
+  email_verified_at?: string | null;
+  created_at: string;
+  account_id?: string | null;
+  phone?: string;
+};
+
+export function getPlatformTenantStaff(tenantId: string) {
+  return safeGet<TenantStaff[]>(`/platform/tenants/${tenantId}/staff`, []);
 }

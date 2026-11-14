@@ -39,6 +39,7 @@ import {
   type FnBCartItem,
   type FnBMenuItem,
 } from "./fnb-catalog-dialog";
+import type { ExtendPackageRule } from "@/components/pos/extend-package-panel";
 import {
   ExtendSessionDialog,
   type ExtendSession,
@@ -168,6 +169,8 @@ export type POSSessionDetail = ExtendSession & {
   resource_name?: string;
   timezone?: string;
   resource_addons?: AddonItem[];
+  resource_extend_options?: ExtendPackageRule[];
+  current_extend_item_id?: string | null;
   start_time: string;
   end_time: string;
   status?: string;
@@ -712,7 +715,9 @@ function TimedBookingControlHubInner({
   const sessionDateLabel = formatTenantTime(session.start_time, sessionTimezone, "dd MMM yyyy");
   const sessionStatus = String(session.status || "").toLowerCase();
   const paymentStatus = String(session.payment_status || "").toLowerCase();
-  const balanceDue = Number(session.balance_due || 0);
+  // Utang riil = total - dibayar. balance_due backend = total - max(dibayar, DP),
+  // jadi saat DP belum dibayar ia lebih kecil dari yang sebenarnya ditagih.
+  const balanceDue = Math.max(Number(session.grand_total || 0) - Number(session.paid_amount || 0), 0);
   const isOutstanding =
     sessionStatus === "completed" &&
     (balanceDue > 0 || ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(paymentStatus));
@@ -720,7 +725,7 @@ function TimedBookingControlHubInner({
   const isPreSession = ["pending", "confirmed"].includes(sessionStatus);
   const isPaymentSettled =
     paymentStatus === "settled" ||
-    (paymentStatus === "paid" && Number(session.balance_due || 0) === 0);
+    (paymentStatus === "paid" && balanceDue === 0);
   const isCompletedSettled =
     sessionStatus === "completed" &&
     balanceDue <= 0 &&
@@ -874,11 +879,19 @@ function TimedBookingControlHubInner({
     }
   };
 
+  const [dpInput, setDpInput] = useState("");
+  useEffect(() => {
+    if (recordDepositDialogOpen) setDpInput(formatIDR(depositAmount));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordDepositDialogOpen]);
+
   const handleRecordDeposit = async () => {
     try {
       setPaymentProcessing(true);
+      const dpAmount = Number(String(dpInput).replace(/\D/g, "")) || depositAmount;
       await api.post(`/bookings/${session.id}/record-deposit`, {
         notes: String(recordDepositNotes || "").trim(),
+        ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
       });
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
@@ -908,9 +921,10 @@ function TimedBookingControlHubInner({
     }
   };
 
-  const handleLiveExtend = async (count: number) => {
+  const handleLiveExtend = async (count: number, itemId?: string) => {
     await api.post(`/bookings/${session.id}/extend`, {
       additional_duration: count,
+      ...(itemId ? { resource_item_id: itemId } : {}),
     });
     toast.success("Sesi diperpanjang");
     await onRefresh(session.id);
@@ -1345,6 +1359,8 @@ function TimedBookingControlHubInner({
               booking={{
                 unit_duration: session.unit_duration,
                 unit_price: session.unit_price,
+                end_time: session.end_time,
+                timezone: session.timezone,
               }}
               menuItems={enableFnb ? menuItems : []}
               addonItems={enableAddons ? session.resource_addons || [] : []}
@@ -1355,6 +1371,8 @@ function TimedBookingControlHubInner({
               canOrderAddon={canWriteBookings}
               canComplete={canCompleteSessions}
               onExtend={handleLiveExtend}
+              extendPackages={session.resource_extend_options || []}
+              currentPackageId={session.current_extend_item_id ?? null}
               onOrderFnb={handleLiveAddFnb}
               onOrderAddon={handleLiveAddons}
               onComplete={() => handleStatusUpdate("completed")}
@@ -2027,6 +2045,24 @@ function TimedBookingControlHubInner({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-6 py-5">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-900">Nominal DP diterima</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                  Rp
+                </span>
+                <input
+                  inputMode="numeric"
+                  value={dpInput}
+                  onChange={(event) => {
+                    const n = Number(event.target.value.replace(/\D/g, ""));
+                    setDpInput(n > 0 ? formatIDR(n) : "");
+                  }}
+                  className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+              <p className="text-xs text-slate-500">Ubah bila uang yang diterima berbeda dari DP booking.</p>
+            </div>
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               Setelah dicatat, booking tidak lagi menunggu DP.
             </div>

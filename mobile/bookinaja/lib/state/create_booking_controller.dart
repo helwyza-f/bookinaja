@@ -1,3 +1,4 @@
+import '../models/booking_question.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
@@ -7,6 +8,7 @@ import '../repositories/booking_repository.dart';
 import '../repositories/customer_reservation_repository.dart'
     show BookingPreview;
 import '../repositories/customers_repository.dart';
+import '../models/customer.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
 import '../models/pos_promo_option.dart';
@@ -113,6 +115,30 @@ class CreateBookingController extends ChangeNotifier {
   String promoCodeApplied = ''; // kode (uppercase) yang tervalidasi valid
 
   AsyncValue<List<ResourceEntry>> resources = const AsyncValue.loading();
+
+  // Pertanyaan booking kustom tenant + jawaban yang sedang diisi.
+  List<BookingQuestion> _allQuestions = const [];
+
+  /// Pertanyaan yang berlaku utk resource terpilih.
+  List<BookingQuestion> get questions =>
+      _allQuestions.where((q) => q.appliesTo(resource?.resourceId)).toList();
+  Map<String, AnswerDraft> answers = {};
+  bool showQuestionErrors = false;
+
+  void setAnswers(Map<String, AnswerDraft> next) {
+    answers = next;
+    notifyListeners();
+  }
+
+  /// Label pertanyaan wajib yang belum diisi (dan nyalakan tanda error).
+  String? checkQuestions() {
+    final m = missingRequiredAnswer(questions, answers);
+    if (m != null) {
+      showQuestionErrors = true;
+      notifyListeners();
+    }
+    return m;
+  }
   List<Addon> _allAddons = const [];
 
   ResourceEntry? resource;
@@ -179,8 +205,11 @@ class CreateBookingController extends ChangeNotifier {
   /// Ada efek aturan harga pada pilihan ini?
   bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _previewVersion++;
     _previewDebounce?.cancel();
     super.dispose();
@@ -334,6 +363,12 @@ class CreateBookingController extends ChangeNotifier {
   Future<void> load() async {
     resources = const AsyncValue.loading();
     notifyListeners();
+    // Pertanyaan booking — tak menghalangi form bila gagal dimuat.
+    unawaited(_bookings.bookingQuestions().then((qs) {
+      if (_disposed) return;
+      _allQuestions = qs;
+      notifyListeners();
+    }).catchError((_) {}));
     try {
       final r = await Future.wait([
         _catalog.pricingCatalog(),
@@ -683,6 +718,9 @@ class CreateBookingController extends ChangeNotifier {
     if (name.isNotEmpty) unawaited(_loadPoints(id));
   }
 
+  /// Daftar pelanggan lengkap (kunjungan, terakhir datang) utk picker.
+  Future<List<Customer>> customerModels() => _customers.list();
+
   /// Muat daftar pelanggan (untuk picker "pilih dari daftar").
   Future<List<({String id, String name, String phone, String tier})>>
   customerList() async {
@@ -722,6 +760,7 @@ class CreateBookingController extends ChangeNotifier {
         promoCode: promoApplied,
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
         loyaltyReward: hasReward,
+        formAnswers: questions.isEmpty ? null : answersPayload(questions, answers),
       );
       submitting = false;
       notifyListeners();

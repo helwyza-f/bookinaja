@@ -467,6 +467,8 @@ type AdminBootstrapTenant struct {
 	Plan             string     `json:"plan"`
 	Status           string     `json:"status"`
 	PeriodEnd        *time.Time `json:"period_end,omitempty"`
+	// LifetimeDeal: tampil Lifetime. PeriodEnd terisi = batas pelunasan.
+	LifetimeDeal bool `json:"lifetime_deal"`
 	// GraceActive: langganan non-aktif (trial habis / belum bayar) → tenant
 	// masuk mode grace (boleh transaksi, tak boleh buat item baru). CanCreate =
 	// kebalikannya; dipakai klien utk banner upgrade & menonaktifkan tombol
@@ -631,6 +633,9 @@ type Tenant struct {
 	Status                         string     `db:"status" json:"status,omitempty"`
 	SubscriptionCurrentPeriodStart *time.Time `db:"subscription_current_period_start" json:"subscription_current_period_start"`
 	SubscriptionCurrentPeriodEnd   *time.Time `db:"subscription_current_period_end" json:"subscription_current_period_end"`
+	// LifetimeDeal (migration 000174): Lifetime eksplisit. Bila period_end
+	// terisi = batas pelunasan. WAJIB dipetakan (SELECT * + sqlx mode aman).
+	LifetimeDeal bool `db:"lifetime_deal" json:"lifetime_deal"`
 
 	// --- ONBOARDING (Guided Setup / Product Tour) ---
 	// Wajib ada di struct: GetByID pakai `SELECT *`, sqlx gagal ("missing
@@ -721,19 +726,19 @@ type Tenant struct {
 	ReceiptShowAddons   bool   `db:"receipt_show_addons" json:"receipt_show_addons"`
 	// SelfOrderEnabled: opt-in self-order eksplisit. NULL = ikuti default kategori
 	// (OffersSelfOrderCategory). Lihat EffectiveSelfOrder.
-	SelfOrderEnabled    *bool      `db:"self_order_enabled" json:"self_order_enabled"`
-	ReceiptShowTitle    bool       `db:"receipt_show_title" json:"receipt_show_title"`
-	ReceiptShowSubtitle bool       `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
-	ReceiptShowAddress  bool       `db:"receipt_show_address" json:"receipt_show_address"`
-	ReceiptShowFooter   bool       `db:"receipt_show_footer" json:"receipt_show_footer"`
+	SelfOrderEnabled    *bool `db:"self_order_enabled" json:"self_order_enabled"`
+	ReceiptShowTitle    bool  `db:"receipt_show_title" json:"receipt_show_title"`
+	ReceiptShowSubtitle bool  `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
+	ReceiptShowAddress  bool  `db:"receipt_show_address" json:"receipt_show_address"`
+	ReceiptShowFooter   bool  `db:"receipt_show_footer" json:"receipt_show_footer"`
 	// Nama tenant (dari tenants.name, read-only) tampil di header nota. Toggle
 	// on/off saja — nilainya tak bisa diubah dari setelan nota (migration 000151).
-	ReceiptShowTenantName bool     `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
+	ReceiptShowTenantName bool `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
 	// Sembunyikan wordmark Bookinaja di bawah nota (migration 000152). Hanya
 	// berefek untuk paket Pro — lihat ReceiptShowWordmark (nilai efektif).
 	ReceiptHideWordmark bool `db:"receipt_hide_wordmark" json:"receipt_hide_wordmark"`
 	// ReceiptShowWordmark = efektif (dihitung server): tampil kecuali hide && Pro.
-	ReceiptShowWordmark bool `db:"-" json:"receipt_show_wordmark"`
+	ReceiptShowWordmark bool       `db:"-" json:"receipt_show_wordmark"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
 	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`
@@ -798,6 +803,9 @@ type Tenant struct {
 	// `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field tujuan
 	// menggagalkan seluruh scan sehingga /admin/profile 404.
 	InventoryEnabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+
+	// Pertanyaan booking kustom (migration 000175). WAJIB dipetakan (SELECT *).
+	BookingQuestions JSONB `db:"booking_questions" json:"booking_questions"`
 	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
 	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
 
@@ -833,9 +841,9 @@ type PublicTenantProfile struct {
 	OwnerEmail  string    `db:"owner_email" json:"owner_email"`
 	// FnbPublished = opt-in tayang "Makan di tempat". Jadi gate landing pos_only
 	// (spec landing-menu-section §6): pos_only & !fnb_published → landing diblok.
-	FnbPublished     bool           `db:"fnb_published" json:"fnb_published"`
+	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
 	// MenuPublic = gate tampil section menu/produk di landing publik.
-	MenuPublic       bool           `db:"menu_public" json:"menu_public"`
+	MenuPublic bool `db:"menu_public" json:"menu_public"`
 	// DiscoverListed false = unlisted → halaman publik diberi noindex.
 	DiscoverListed   bool           `db:"discover_listed" json:"discover_listed"`
 	BusinessCategory string         `db:"business_category" json:"business_category"`

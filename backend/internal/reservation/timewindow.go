@@ -157,3 +157,29 @@ func parseClockMinutes(raw string) (int, bool) {
 	}
 	return hour*60 + minute, true
 }
+
+// packageRules mengekstrak aturan paket yang AKTIF & valid (jam dari–sampai,
+// hari ISO) utk ditampilkan/di-precheck di UI. Kosong = tanpa batasan.
+func packageRules(meta *json.RawMessage) (from, to string, days []int) {
+	if meta == nil || len(*meta) == 0 {
+		return "", "", nil
+	}
+	var w struct {
+		TimeLock *packageTimeLock `json:"time_lock"`
+		DayLock  *packageDayLock  `json:"day_lock"`
+	}
+	if json.Unmarshal(*meta, &w) != nil {
+		return "", "", nil
+	}
+	if l := w.TimeLock; l != nil && l.Enabled {
+		f, okF := parseClockMinutes(l.From)
+		t, okT := parseClockMinutes(l.To)
+		if okF && okT && f < t {
+			from, to = l.From, l.To
+		}
+	}
+	if l := w.DayLock; l != nil && l.Enabled && len(l.Days) > 0 {
+		days = l.Days
+	}
+	return from, to, days
+}

@@ -1,3 +1,4 @@
+import 'booking_questions_screen.dart';
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +71,14 @@ class MoreHubScreen extends StatelessWidget {
           'Resource',
           'Unit yang dibooking',
           () => go(const ResourcesScreen()),
+        ),
+      if (auth.can(Perm.settingsContent) && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.checklist_rounded,
+          'Pertanyaan booking',
+          'Ditanyakan ke customer saat booking',
+          () => go(const BookingQuestionsScreen()),
         ),
       // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
       // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
@@ -199,7 +208,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.insights_outlined,
           'Analitik lanjutan',
-          'Jam & hari sibuk, retensi pelanggan',
+          'Jam ramai, unit & menu laku, pelanggan yang hilang',
           () => go(const AdvancedAnalyticsScreen()),
           proFeatures: const ['advanced_analytics'],
         ),

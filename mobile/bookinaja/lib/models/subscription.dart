@@ -18,12 +18,15 @@ class SubscriptionInfo {
   final String status; // trial | active | inactive | expired | ...
   final DateTime? currentPeriodEnd;
   final List<String> planFeatures;
+  // Lifetime eksplisit; currentPeriodEnd terisi = batas pelunasan.
+  final bool lifetimeDeal;
 
   const SubscriptionInfo({
     required this.plan,
     required this.status,
     this.currentPeriodEnd,
     this.planFeatures = const [],
+    this.lifetimeDeal = false,
   });
 
   factory SubscriptionInfo.fromJson(Map json) {
@@ -39,6 +42,7 @@ class SubscriptionInfo {
       planFeatures: (json['plan_features'] is List)
           ? (json['plan_features'] as List).map((e) => '$e').toList()
           : const [],
+      lifetimeDeal: json['lifetime_deal'] == true,
     );
   }
 }
@@ -97,6 +101,8 @@ class PlanDef {
   final int annual;
   final List<String> highlights;
   final bool recommended;
+  // Untuk siapa paket ini — beda utama Starter (solo) vs Pro (tim).
+  final String tagline;
 
   const PlanDef({
     required this.key,
@@ -105,6 +111,7 @@ class PlanDef {
     required this.annual,
     required this.highlights,
     this.recommended = false,
+    this.tagline = '',
   });
 
   /// Setara harga per bulan bila ambil paket tahunan.
@@ -125,11 +132,15 @@ const kSellablePlans = <PlanDef>[
     name: 'Starter',
     monthly: 75999,
     annual: 759999,
+    tagline: 'Untuk owner yang jalan sendiri',
+    // Selaras plan_features DB (starter): pos_workflow, crm_basic, payment
+    // method management. Batas 10 unit (access.UnitLimit). Tanpa akun staf.
     highlights: [
       'Kasir/POS & booking',
-      'Pembayaran online',
-      'Aturan harga fleksibel',
-      'CRM dasar',
+      'Data pelanggan & riwayat',
+      'Laporan penjualan & rekap kas',
+      'Hingga 10 unit',
+      '1 akun (owner saja)',
     ],
   ),
   PlanDef(
@@ -138,12 +149,15 @@ const kSellablePlans = <PlanDef>[
     monthly: 125999,
     annual: 1259999,
     recommended: true,
+    tagline: 'Untuk bisnis dengan tim',
     highlights: [
-      'Semua fitur Starter',
-      'Akun staff + role & akses',
-      'Stok / inventory',
-      'Analitik lanjutan',
-      'Branding nota/struk',
+      'Semua fitur Starter, plus:',
+      'Akun staf + atur hak akses',
+      'Stok & resep (bahan otomatis terpotong)',
+      'Loyalti: kartu stempel, member, reward',
+      'Harga fleksibel (happy hour / jam sibuk)',
+      'Analitik lanjutan & branding nota',
+      'Unit tanpa batas',
     ],
   ),
 ];
@@ -172,6 +186,7 @@ List<PlanDef> sellablePlansWith(
           annual: pr.annual,
           highlights: p.highlights,
           recommended: p.recommended,
+          tagline: p.tagline,
         )
       else
         p,

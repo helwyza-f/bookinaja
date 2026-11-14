@@ -113,6 +113,10 @@ func (h *Handler) Create(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
+		if strings.HasPrefix(err.Error(), "MOHON ISI:") {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		if err.Error() == "WAKTU BOOKING SUDAH LEWAT" ||
 			err.Error() == "WAKTU MULAI DI LUAR JAM OPERASIONAL" ||
 			err.Error() == "JADWAL DI LUAR JAM OPERASIONAL" {
@@ -361,6 +365,8 @@ func (h *Handler) ExtendSession(c *gin.Context) {
 
 	var req struct {
 		AdditionalDuration int `json:"additional_duration" binding:"required,min=1"`
+		// Opsional: paket utama lain utk perpanjangan (kosong = paket saat ini).
+		ResourceItemID string `json:"resource_item_id"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -368,7 +374,7 @@ func (h *Handler) ExtendSession(c *gin.Context) {
 		return
 	}
 
-	err := h.service.ExtendSession(c.Request.Context(), bookingID, tenantID, req.AdditionalDuration, h.adminActor(c))
+	err := h.service.ExtendSessionWithItem(c.Request.Context(), bookingID, tenantID, req.AdditionalDuration, req.ResourceItemID, h.adminActor(c))
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
@@ -803,6 +809,9 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	if status == "cancelled" {
 		reason := c.GetString("bookingCancelReason")
 		h.service.RecordAdminCancellation(c.Request.Context(), id, tenantID, reason, h.adminActor(c))
+		if choice := c.GetString("bookingCancelRefund"); choice == "full" || choice == "forfeit" {
+			h.service.ApplyCancelRefundChoice(c.Request.Context(), id, tenantID, choice == "full")
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "STATUS BERHASIL DIPERBARUI"})
@@ -879,9 +888,12 @@ func (h *Handler) RecordDeposit(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	var req struct {
 		Notes string `json:"notes"`
+		// Amount: nominal DP yang benar-benar diterima (opsional). 0 = pakai
+		// deposit_amount booking; selain itu DP booking di-override ke nilai ini.
+		Amount float64 `json:"amount"`
 	}
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, h.adminActor(c)); err != nil {
+	if err := h.service.RecordDepositByAdmin(c.Request.Context(), id, tenantID, req.Notes, req.Amount, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

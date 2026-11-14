@@ -25,6 +25,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		}
 		public.GET("/resources", cfg.ResourceHandler.ListPublic)
 		public.GET("/resources/:id", cfg.ResourceHandler.GetPublicDetail)
+		public.GET("/booking-questions", cfg.TenantHandler.PublicBookingQuestions)
 		public.GET("/fnb", cfg.FnbHandler.GetMenu)
 		public.GET("/validate-phone", cfg.CustomerHandler.ValidatePhone)
 		public.GET("/validate-customer", cfg.CustomerHandler.ValidateCustomer)

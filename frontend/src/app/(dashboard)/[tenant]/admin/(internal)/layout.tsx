@@ -13,6 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCentralAdminAuthUrl } from "@/lib/tenant";
 import {
   canAccessAdminRoute,
+  getAdminRouteGate,
   getFirstAccessibleAdminPath,
   normalizeAdminPath,
 } from "@/lib/admin-access";
@@ -33,6 +34,7 @@ import { resolveWorkspaceSwitchUrl } from "@/lib/workspace-routing";
 import { getSettingsDefaultRoute } from "@/components/dashboard/workspace-shell-config";
 import { UpgradePlanDialog } from "@/components/dashboard/upgrade-plan-dialog";
 import { GraceBanner } from "@/components/dashboard/grace-banner";
+import { ProRouteGate } from "@/components/dashboard/pro-route-gate";
 
 const AdminMainContent = memo(function AdminMainContent({
   children,
@@ -231,7 +233,12 @@ export default function DashboardInternalLayout({
 
             <AdminMainContent>
               <GraceBanner onUpgrade={handleOpenUpgrade} />
-              {children}
+              {/* Halaman fitur Pro yg terkunci plan → satu layar gate seragam. */}
+              {getAdminRouteGate(pathname, user).lockedByPlan ? (
+                <ProRouteGate pathname={pathname} user={user} />
+              ) : (
+                children
+              )}
             </AdminMainContent>
           </div>
 

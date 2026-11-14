@@ -346,6 +346,7 @@ export function resolvePlanState(input: {
   plan?: string | null;
   subscription_status?: string | null;
   current_period_end?: string | null;
+  lifetime_deal?: boolean | null;
 }) {
   const rawPlan = normalizeBillingPlan(input.plan);
   const status = normalizeSubscriptionStatus(input.subscription_status);
@@ -359,9 +360,11 @@ export function resolvePlanState(input: {
     periodEnd && !Number.isNaN(periodEnd.getTime()) && periodEnd.getTime() < Date.now(),
   );
   const trialActive = status === "trial" && !periodPast;
-  // Lifetime Deal = langganan aktif TANPA tanggal berakhir (diset manual oleh
-  // platform admin). Tak ada kolom terpisah — diturunkan dari kondisi ini.
-  const isLifetime = status === "active" && !input.current_period_end;
+  // Lifetime Deal = flag lifetime_deal (period_end terisi = batas pelunasan,
+  // berlaku selama belum lewat) atau warisan: aktif TANPA tanggal berakhir.
+  const isLifetime =
+    (status === "active" && !input.current_period_end) ||
+    (Boolean(input.lifetime_deal) && status === "active" && !periodPast);
   const isEffectivelyFree =
     (status === "trial" && periodPast) ||
     (status !== "trial" && status !== "active");

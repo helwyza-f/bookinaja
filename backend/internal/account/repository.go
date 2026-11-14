@@ -301,7 +301,7 @@ func (r *Repository) ListWorkspacesByAccountID(ctx context.Context, accountID uu
 		SELECT
 			w.id, w.tenant_id, w.owner_user_id, w.name, w.slug, w.business_category, w.business_type, w.status,
 			t.plan, t.subscription_status, w.timezone, w.whatsapp_number, w.created_at, w.updated_at,
-			wm.role, t.subscription_current_period_end, t.is_published
+			wm.role, t.subscription_current_period_end, COALESCE(t.lifetime_deal, false) AS lifetime_deal, t.is_published
 		FROM workspace_memberships wm
 		JOIN workspaces w ON w.id = wm.workspace_id
 		JOIN tenants t ON t.id = w.tenant_id

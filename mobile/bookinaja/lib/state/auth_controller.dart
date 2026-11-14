@@ -219,7 +219,11 @@ class AuthController extends ChangeNotifier {
     periodEnd: _grace.periodEnd,
     gracePhase: gracePhase,
     daysToLock: (graceLockDay - graceDays).clamp(0, 9999),
+    appMode: appMode,
+    lifetimeDeal: _grace.lifetimeDeal,
   );
+
+  bool get lifetimeDeal => _grace.lifetimeDeal;
 
   Future<void> _refreshAppMode({bool notify = true}) async {
     final res = await _repo.fetchBootstrap();
