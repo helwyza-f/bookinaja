@@ -48,14 +48,14 @@ class BkSlotPicker extends StatefulWidget {
 
 // Klasifikasi periode dari menit-mentah jam-mulai — 3 bucket saja (Pagi/Siang/
 // Malam) biar tab tak sampai 5 & lebih simpel dipindai:
-//   Pagi 00:00–10:59 · Siang 11:00–17:59 (gabung siang+sore) · Malam 18:00–23:59.
+//   Pagi 00:00–12:59 · Siang 13:00–17:59 (gabung siang+sore) · Malam 18:00–23:59.
 // Slot LEWAT TENGAH MALAM (startMin ≥ 24 jam, mis. 00:00–01:00 dini hari pada
 // venue overnight) adalah LANJUTAN sesi malam ini — masukkan ke "Malam" agar
 // urut tepat setelah 23:xx, BUKAN ke "Pagi" (dulu di-%24j → menyaru jadi 00:00
 // pagi tadi & membingungkan: slot pagi muncul padahal hari sudah siang).
 String _periodOf(int startMin) {
   if (startMin >= 24 * 60) return 'Malam';
-  if (startMin < 11 * 60) return 'Pagi';
+  if (startMin < 13 * 60) return 'Pagi';
   if (startMin < 18 * 60) return 'Siang';
   return 'Malam';
 }
