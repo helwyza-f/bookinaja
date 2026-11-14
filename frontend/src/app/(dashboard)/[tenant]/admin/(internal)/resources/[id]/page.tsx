@@ -24,7 +24,6 @@ import {
   Trash2,
   Edit3,
   Pencil,
-  Star,
   Loader2,
   Settings2,
   ChevronRight,
@@ -474,19 +473,6 @@ export default function ResourceDetailPage() {
     }
   };
 
-  const handleSetDefault = async (item: ResourceItemConfig) => {
-    try {
-      await api.put(`/resources-all/items/${item.id}`, {
-        ...item,
-        is_default: true,
-      });
-      toast.success("Paket utama berhasil diperbarui");
-      void fetchData(false);
-    } catch {
-      toast.error("Gagal memperbarui paket utama");
-    }
-  };
-
   const handleDelete = async (id: string) => {
     if (!confirm("Hapus item ini secara permanen?")) return;
     try {
@@ -784,16 +770,6 @@ export default function ResourceDetailPage() {
                       Rp {formatIDR(item.price)}
                     </div>
                     <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                      {!item.is_default ? (
-                        <button
-                          type="button"
-                          onClick={() => handleSetDefault(item)}
-                          title="Jadikan default"
-                          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--bookinaja-600)] dark:hover:bg-white/5"
-                        >
-                          <Star size={14} />
-                        </button>
-                      ) : null}
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
