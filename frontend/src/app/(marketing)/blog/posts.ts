@@ -216,6 +216,637 @@ export const blogPosts: BlogPost[] = [
     ctaHref: "/booking-kasir",
     ctaLabel: "Lihat solusi booking + kasir",
   },
+  {
+    slug: "aplikasi-booking-studio-foto",
+    title: "Aplikasi Booking Studio Foto: Fitur Wajib & Cara Memilihnya",
+    description:
+      "Panduan memilih aplikasi booking studio foto: fitur yang wajib ada (jadwal per ruang, DP online, anti dobel booking, pengingat), contoh alur, dan kesalahan yang sering terjadi.",
+    keywords: [
+      "aplikasi booking studio foto",
+      "aplikasi reservasi studio foto",
+      "sistem booking studio foto online",
+      "software studio foto",
+      "aplikasi jadwal studio foto",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 7,
+    excerpt:
+      "Studio foto butuh lebih dari kalender biasa. Ini daftar fitur yang benar-benar dipakai sehari-hari dan cara menilai aplikasi booking studio sebelum berlangganan.",
+    body: [
+      {
+        type: "p",
+        text: "Aplikasi booking studio foto adalah sistem yang membuat pelanggan bisa melihat jadwal kosong, memilih sesi, mengisi data, dan membayar DP sendiri — tanpa harus chat admin. Bagi studio, aplikasi ini menggantikan buku jadwal, spreadsheet, dan rekap transfer manual.",
+      },
+      { type: "h2", text: "Kenapa studio foto butuh aplikasi booking khusus" },
+      {
+        type: "p",
+        text: "Studio foto punya karakter yang berbeda dari bisnis lain: satu studio bisa punya beberapa ruang (misalnya studio 1, studio 2A, 2B), tiap ruang punya paket berbeda (sesi 1 jam, 2 jam, pagi, siang, malam, full day), dan hampir semua pelanggan memesan lewat WhatsApp atau Instagram. Tanpa sistem, risiko terbesar adalah dua pelanggan dijanjikan jam yang sama.",
+      },
+      { type: "h2", text: "Fitur wajib aplikasi booking studio foto" },
+      {
+        type: "ul",
+        items: [
+          "Jadwal per ruang — setiap ruang studio punya kalender sendiri sehingga tidak saling tabrakan.",
+          "Paket sesi yang fleksibel — durasi dan harga berbeda per paket, termasuk paket yang hanya tersedia di jam tertentu (misalnya sesi pagi).",
+          "Booking & DP online mandiri — pelanggan membayar DP saat memesan sehingga slot langsung terkunci.",
+          "Anti dobel booking — begitu sesi terkonfirmasi, jam tersebut tertutup untuk pelanggan lain.",
+          "Pertanyaan saat booking — misalnya jenis pemotretan (prewedding, wisuda, keluarga) atau jumlah orang, supaya tim bisa bersiap.",
+          "Pengingat otomatis — ke pelanggan sebelum sesi, dan ke tim studio supaya ruang siap tepat waktu.",
+          "Kasir untuk pelunasan & tambahan — biaya tambahan per jam, cetak foto, atau sewa properti tercatat di satu nota.",
+          "Laporan okupansi — ruang mana paling laku dan jam mana paling ramai.",
+        ],
+      },
+      { type: "h2", text: "Contoh alur booking yang rapi" },
+      {
+        type: "ul",
+        items: [
+          "Pelanggan membuka link booking dari bio Instagram atau balasan WhatsApp.",
+          "Memilih ruang studio, paket sesi, tanggal, dan jam yang masih kosong.",
+          "Menjawab pertanyaan singkat (jenis pemotretan, jumlah orang) dan membayar DP.",
+          "Slot terkunci, tim mendapat notifikasi, dan sesi muncul di kalender studio.",
+          "Sebelum sesi, pelanggan dan tim menerima pengingat. Di studio, kasir mencatat pelunasan dan tambahan.",
+        ],
+      },
+      { type: "h2", text: "Kesalahan umum saat memilih aplikasi" },
+      {
+        type: "p",
+        text: "Kesalahan yang paling sering adalah memilih kalender umum yang tidak mengunci slot setelah dibayar, atau aplikasi yang mengharuskan pelanggan install aplikasi dulu. Untuk studio foto, halaman booking sebaiknya cukup dibuka lewat browser, karena pelanggan datang dari tautan WhatsApp dan Instagram.",
+      },
+      { type: "h2", text: "Bookinaja untuk studio foto" },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan semua fitur di atas dalam satu sistem: jadwal per ruang, paket dengan jam tertentu, DP online, pertanyaan booking, pengingat untuk pelanggan dan staff, kasir, serta laporan. Owner bisa mengelola semuanya dari web maupun aplikasi Android, dan bisa mencoba gratis 60 hari.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apa aplikasi booking studio foto yang bisa DP online?",
+        a: "Bookinaja memungkinkan pelanggan memilih sesi dan membayar DP online saat memesan, lalu slot studio otomatis terkunci sehingga tidak bisa dipesan orang lain.",
+      },
+      {
+        q: "Apakah pelanggan studio harus install aplikasi?",
+        a: "Tidak. Pelanggan cukup membuka link booking studio lewat browser HP dari WhatsApp atau Instagram.",
+      },
+      {
+        q: "Bisa untuk studio dengan beberapa ruang?",
+        a: "Bisa. Setiap ruang diatur sebagai unit sendiri dengan paket dan jadwal masing-masing, dan urutan paket bisa diatur sesuai keinginan.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-studio",
+    ctaLabel: "Lihat aplikasi booking studio",
+  },
+  {
+    slug: "cara-membuat-link-booking-online",
+    title: "Cara Membuat Link Booking Online untuk WhatsApp & Instagram",
+    description:
+      "Langkah membuat link booking online yang bisa ditaruh di bio Instagram dan dibagikan lewat WhatsApp, supaya pelanggan bisa reservasi sendiri tanpa chat admin.",
+    keywords: [
+      "cara membuat link booking online",
+      "link reservasi online",
+      "link booking instagram",
+      "form booking online whatsapp",
+      "halaman booking online gratis",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "Link booking di bio Instagram dan WhatsApp bisa memotong waktu balas chat drastis. Ini cara membuatnya dan apa saja yang harus ada di halaman booking.",
+    body: [
+      {
+        type: "p",
+        text: "Link booking online adalah satu alamat web yang bisa dibuka pelanggan untuk melihat jadwal kosong, memilih layanan, dan memesan sendiri. Link ini biasanya ditaruh di bio Instagram, Google Business Profile, dan dikirim sebagai balasan cepat di WhatsApp.",
+      },
+      { type: "h2", text: "Kenapa form Google saja tidak cukup" },
+      {
+        type: "p",
+        text: "Form biasa hanya mengumpulkan data — tidak tahu jam mana yang sudah terisi. Akibatnya admin tetap harus mengecek manual dan membalas satu per satu, dan risiko dobel booking tetap ada. Link booking yang baik terhubung langsung ke jadwal sehingga jam yang sudah dipesan otomatis tidak bisa dipilih lagi.",
+      },
+      { type: "h2", text: "Isi halaman booking yang ideal" },
+      {
+        type: "ul",
+        items: [
+          "Daftar layanan atau unit beserta harga dan durasinya.",
+          "Pilihan tanggal dan jam yang hanya menampilkan slot kosong.",
+          "Form data singkat (nama, nomor WhatsApp) dan pertanyaan tambahan bila perlu.",
+          "Pembayaran DP atau lunas, misalnya lewat QRIS.",
+          "Halaman konfirmasi dan detail booking yang bisa dibuka kembali oleh pelanggan.",
+        ],
+      },
+      { type: "h2", text: "Langkah membuat link booking dengan Bookinaja" },
+      {
+        type: "ul",
+        items: [
+          "Daftar gratis dan pilih mode Booking (atau Booking + Kasir).",
+          "Tambahkan unit/ruang/layanan beserta paket harga dan jam operasional.",
+          "Lengkapi profil bisnis: alamat, titik peta, dan foto.",
+          "Salin link booking bisnismu, lalu pasang di bio Instagram dan balasan cepat WhatsApp.",
+        ],
+      },
+      {
+        type: "p",
+        text: "Setelah itu, setiap booking yang masuk langsung tampil di kalender admin dan aplikasi Android, lengkap dengan status pembayarannya.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah link booking bisa dibuka tanpa aplikasi?",
+        a: "Bisa. Link booking Bookinaja dibuka lewat browser biasa di HP maupun laptop.",
+      },
+      {
+        q: "Bisa minta DP lewat link booking?",
+        a: "Bisa. Pelanggan membayar DP saat memesan, dan slot langsung terkunci setelah pembayaran tercatat.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking",
+    ctaLabel: "Lihat aplikasi booking online",
+  },
+  {
+    slug: "cara-mengurangi-no-show-pelanggan",
+    title: "7 Cara Mengurangi No-Show Pelanggan untuk Bisnis Booking",
+    description:
+      "Pelanggan sudah booking tapi tidak datang? Ini 7 cara mengurangi no-show: DP saat booking, pengingat WhatsApp, kebijakan reschedule, dan lainnya.",
+    keywords: [
+      "cara mengurangi no show",
+      "pelanggan tidak datang booking",
+      "kebijakan dp booking",
+      "pengingat booking whatsapp",
+      "no show reservasi",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 6,
+    excerpt:
+      "No-show berarti slot kosong yang sebenarnya bisa dijual. Tujuh langkah ini bisa diterapkan di studio, lapangan, salon, maupun ruang sewa.",
+    body: [
+      {
+        type: "p",
+        text: "No-show adalah pelanggan yang sudah memesan tapi tidak datang tanpa kabar. Untuk bisnis berbasis jadwal — studio foto, lapangan, salon, ruang meeting — setiap no-show adalah pendapatan yang hilang karena slot itu bisa saja dijual ke orang lain.",
+      },
+      { type: "h2", text: "1. Wajibkan DP saat booking" },
+      {
+        type: "p",
+        text: "Pelanggan yang sudah membayar DP jauh lebih kecil kemungkinannya untuk tidak datang. Besaran DP bisa disesuaikan, misalnya 25–50% dari harga, dan bisa berbeda per unit atau layanan.",
+      },
+      { type: "h2", text: "2. Kirim pengingat otomatis" },
+      {
+        type: "p",
+        text: "Banyak no-show terjadi karena lupa, bukan sengaja. Pengingat WhatsApp beberapa menit atau jam sebelum jadwal membantu pelanggan datang tepat waktu.",
+      },
+      { type: "h2", text: "3. Permudah reschedule" },
+      {
+        type: "p",
+        text: "Pelanggan yang berhalangan lebih baik memindah jadwal daripada menghilang. Sediakan cara reschedule yang jelas, sehingga slot lama bisa dijual lagi.",
+      },
+      { type: "h2", text: "4. Tulis kebijakan dengan jelas" },
+      {
+        type: "p",
+        text: "Cantumkan aturan DP hangus, batas reschedule, dan toleransi keterlambatan di halaman booking. Aturan yang terlihat sejak awal mengurangi perdebatan.",
+      },
+      { type: "h2", text: "5. Batasi waktu tahan slot" },
+      {
+        type: "p",
+        text: "Booking yang belum dibayar sebaiknya tidak mengunci slot terlalu lama. Lepaskan otomatis bila pembayaran tidak masuk dalam batas waktu tertentu.",
+      },
+      { type: "h2", text: "6. Kenali pelanggan langganan" },
+      {
+        type: "p",
+        text: "Riwayat kunjungan membantu membedakan pelanggan setia dan pelanggan yang sering tidak datang, sehingga kebijakan DP bisa disesuaikan.",
+      },
+      { type: "h2", text: "7. Siapkan tim lewat pengingat internal" },
+      {
+        type: "p",
+        text: "Pengingat juga penting untuk tim: notifikasi ke HP staff sebelum sesi dimulai memastikan ruang dan peralatan siap, sehingga pelanggan tidak menunggu.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja mendukung DP saat booking, pengingat WhatsApp ke pelanggan, pelepasan otomatis booking yang tidak dibayar, riwayat pelanggan, dan pengingat sesi untuk staff.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Berapa DP yang ideal untuk booking?",
+        a: "Umumnya 25–50% dari harga sesi. Untuk sesi panjang atau slot favorit, DP lebih besar membantu mengurangi pembatalan mendadak.",
+      },
+      {
+        q: "Apakah pengingat WhatsApp bisa otomatis?",
+        a: "Bisa. Di Bookinaja, pelanggan menerima pengingat otomatis menjelang jadwal booking.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking",
+    ctaLabel: "Coba booking dengan DP",
+  },
+  {
+    slug: "cara-mencegah-double-booking",
+    title: "Cara Mencegah Double Booking Lapangan, Studio & Ruang Sewa",
+    description:
+      "Double booking terjadi ketika satu jadwal dijanjikan ke dua pelanggan. Ini penyebab paling umum dan cara mencegahnya dengan kunci slot otomatis.",
+    keywords: [
+      "double booking",
+      "cara mencegah double booking",
+      "jadwal lapangan bentrok",
+      "booking futsal bentrok",
+      "sistem anti double booking",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "Double booking hampir selalu berasal dari jadwal yang tersebar di banyak tempat. Ini cara menghentikannya dari akarnya.",
+    body: [
+      {
+        type: "p",
+        text: "Double booking adalah kondisi ketika satu unit — lapangan, ruang studio, atau ruang meeting — dijanjikan ke dua pelanggan di jam yang sama. Akibatnya bukan hanya pelanggan kecewa, tapi juga reputasi bisnis ikut turun.",
+      },
+      { type: "h2", text: "Penyebab paling umum" },
+      {
+        type: "ul",
+        items: [
+          "Jadwal dicatat di beberapa tempat sekaligus: chat, buku, dan kepala admin.",
+          "Lebih dari satu admin menerima booking tanpa melihat jadwal yang sama.",
+          "Booking dianggap pasti padahal belum dibayar, lalu orang lain dijanjikan jam yang sama.",
+          "Durasi sesi berbeda-beda sehingga sulit menghitung jam yang masih kosong.",
+        ],
+      },
+      { type: "h2", text: "Cara mencegahnya" },
+      {
+        type: "ul",
+        items: [
+          "Gunakan satu kalender bersama yang dilihat semua admin secara real-time.",
+          "Tentukan aturan: slot baru dianggap terkunci setelah DP masuk atau dikonfirmasi.",
+          "Biarkan sistem menghitung slot kosong berdasarkan durasi paket.",
+          "Sediakan halaman booking online yang hanya menampilkan jam yang benar-benar tersedia.",
+        ],
+      },
+      { type: "h2", text: "Cara Bookinaja mengunci slot" },
+      {
+        type: "p",
+        text: "Di Bookinaja, booking yang masih menunggu pembayaran tidak memblokir slot selamanya. Begitu sebuah booking terkonfirmasi, database menolak booking lain yang beririsan di unit yang sama — sehingga dobel booking tidak mungkin terjadi, bahkan jika dua pelanggan menekan tombol bayar di detik yang sama.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah booking yang belum dibayar mengunci jadwal?",
+        a: "Di Bookinaja, booking pending tidak mengunci slot secara permanen; yang pertama terkonfirmasi yang mendapatkan slot, dan booking yang tidak dibayar dilepas otomatis.",
+      },
+      {
+        q: "Bisa untuk beberapa lapangan atau ruang sekaligus?",
+        a: "Bisa. Setiap lapangan atau ruang punya jadwal terpisah, jadi booking di satu unit tidak memengaruhi unit lain.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-lapangan",
+    ctaLabel: "Lihat aplikasi booking lapangan",
+  },
+  {
+    slug: "cara-menghitung-hpp-menu-cafe",
+    title: "Cara Menghitung HPP Menu Cafe (dengan Contoh) & Otomatiskannya",
+    description:
+      "Panduan menghitung HPP (harga pokok penjualan) menu cafe dari resep: contoh perhitungan kopi susu, cara menentukan harga jual, dan cara mengotomatiskan stok bahan.",
+    keywords: [
+      "cara menghitung hpp menu cafe",
+      "hpp kopi susu",
+      "menghitung harga pokok menu",
+      "food cost cafe",
+      "aplikasi stok bahan baku cafe",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 7,
+    excerpt:
+      "HPP menentukan apakah menu benar-benar untung. Ini cara menghitungnya dari resep, contoh angka, dan cara agar stok bahan berkurang otomatis setiap terjual.",
+    body: [
+      {
+        type: "p",
+        text: "HPP (harga pokok penjualan) menu adalah total biaya bahan yang dipakai untuk membuat satu porsi. Tanpa tahu HPP, harga jual hanya tebakan — dan menu yang ramai belum tentu menguntungkan.",
+      },
+      { type: "h2", text: "Langkah menghitung HPP per menu" },
+      {
+        type: "ul",
+        items: [
+          "Tulis resep per porsi: bahan apa saja dan berapa takarannya.",
+          "Hitung harga per satuan bahan, misalnya harga per gram atau per ml.",
+          "Kalikan takaran dengan harga per satuan untuk setiap bahan.",
+          "Jumlahkan semua bahan — itulah HPP per porsi.",
+        ],
+      },
+      { type: "h2", text: "Contoh: kopi susu gula aren" },
+      {
+        type: "ul",
+        items: [
+          "Espresso 18 g kopi × Rp200/g = Rp3.600",
+          "Susu 150 ml × Rp22/ml = Rp3.300",
+          "Gula aren cair 20 ml × Rp40/ml = Rp800",
+          "Cup, tutup, sedotan = Rp1.500",
+          "Total HPP ≈ Rp9.200 per cup",
+        ],
+      },
+      {
+        type: "p",
+        text: "Jika target food cost 30–35%, harga jual yang wajar berada di kisaran Rp26.000–Rp31.000. Angka di atas hanya contoh; gunakan harga bahan dari pemasokmu sendiri.",
+      },
+      { type: "h2", text: "Kenapa HPP perlu dipantau terus" },
+      {
+        type: "p",
+        text: "Harga bahan berubah, takaran barista bisa bergeser, dan ada bahan yang terbuang. Karena itu stok perlu dicocokkan dengan penjualan secara berkala lewat stock opname.",
+      },
+      { type: "h2", text: "Mengotomatiskan stok dan HPP" },
+      {
+        type: "p",
+        text: "Di Bookinaja (paket Pro), setiap menu bisa diberi resep. Saat menu terjual di kasir, bahan baku berkurang otomatis sesuai takaran, HPP tercatat, dan stock opname menunjukkan selisih antara stok sistem dan stok fisik.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Berapa persen food cost yang ideal untuk cafe?",
+        a: "Banyak cafe menargetkan food cost sekitar 25–35% dari harga jual, tergantung konsep dan jenis menunya.",
+      },
+      {
+        q: "Apakah stok bahan bisa berkurang otomatis saat menu terjual?",
+        a: "Bisa. Dengan fitur stok & resep di Bookinaja, bahan baku terpotong otomatis setiap menu terjual di kasir.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir-cafe",
+    ctaLabel: "Lihat aplikasi kasir cafe",
+  },
+  {
+    slug: "cara-terima-pembayaran-qris-umkm",
+    title: "Cara Terima Pembayaran QRIS untuk UMKM & Mencatatnya Otomatis",
+    description:
+      "Panduan menerima pembayaran QRIS untuk UMKM, cafe, dan bisnis booking: keuntungan QRIS, cara memakainya di kasir dan untuk DP booking, serta pencatatan otomatis.",
+    keywords: [
+      "cara terima pembayaran qris",
+      "qris untuk umkm",
+      "kasir qris",
+      "pembayaran dp qris",
+      "aplikasi kasir qris",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "QRIS memudahkan pelanggan membayar dari aplikasi bank atau e-wallet apa pun. Tantangannya ada di pencatatan — ini cara agar setiap pembayaran langsung tercatat.",
+    body: [
+      {
+        type: "p",
+        text: "QRIS (Quick Response Code Indonesian Standard) adalah standar QR pembayaran nasional dari Bank Indonesia. Dengan satu kode QR, pelanggan bisa membayar dari aplikasi bank atau e-wallet mana pun.",
+      },
+      { type: "h2", text: "Keuntungan QRIS untuk bisnis" },
+      {
+        type: "ul",
+        items: [
+          "Pelanggan tidak perlu membawa uang tunai.",
+          "Tidak perlu menyiapkan uang kembalian.",
+          "Bisa dipakai untuk pembayaran di kasir maupun DP booking online.",
+        ],
+      },
+      { type: "h2", text: "Masalah yang sering muncul" },
+      {
+        type: "p",
+        text: "Masalah terbesar bukan menerima QRIS, tapi mencocokkan pembayaran dengan transaksi. Owner sering harus membuka mutasi satu per satu untuk memastikan pembayaran sudah masuk, terutama untuk DP booking yang dibayar dari jauh.",
+      },
+      { type: "h2", text: "Mencatat QRIS otomatis" },
+      {
+        type: "p",
+        text: "Bookinaja mencatat metode pembayaran di setiap transaksi kasir dan booking — tunai, transfer, maupun QRIS — sehingga laporan harian langsung menunjukkan total per metode, dan status DP booking terlihat tanpa rekap manual.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bisa terima DP booking lewat QRIS?",
+        a: "Bisa. Pelanggan dapat membayar DP booking dengan QRIS, dan statusnya tercatat di detail booking.",
+      },
+      {
+        q: "Apakah laporan memisahkan tunai dan QRIS?",
+        a: "Ya. Laporan penjualan Bookinaja menampilkan rekap per metode pembayaran.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir",
+    ctaLabel: "Lihat aplikasi kasir",
+  },
+  {
+    slug: "cara-tutup-shift-kasir",
+    title: "Cara Tutup Shift Kasir & Tutup Buku Harian tanpa Selisih",
+    description:
+      "Langkah tutup shift kasir yang rapi: buka kas dengan modal awal, catat uang masuk/keluar, hitung uang fisik, dan cocokkan dengan sistem agar selisih ketahuan.",
+    keywords: [
+      "cara tutup shift kasir",
+      "tutup buku harian kasir",
+      "selisih kas kasir",
+      "laporan shift kasir",
+      "rekap kas harian",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "Selisih kas biasanya bukan karena curang, tapi karena pencatatan yang longgar. Ini prosedur tutup shift sederhana yang bisa langsung dipakai.",
+    body: [
+      {
+        type: "p",
+        text: "Tutup shift adalah proses mencocokkan uang fisik di laci kasir dengan catatan penjualan sistem di akhir shift atau akhir hari. Prosedur yang konsisten membuat selisih cepat ketahuan dan mudah dilacak.",
+      },
+      { type: "h2", text: "Prosedur tutup shift" },
+      {
+        type: "ul",
+        items: [
+          "Buka kas di awal shift dengan mencatat modal awal (uang kembalian).",
+          "Catat setiap uang keluar non-penjualan, misalnya beli es batu atau galon.",
+          "Di akhir shift, hitung uang tunai fisik di laci.",
+          "Bandingkan dengan perhitungan sistem: modal awal + penjualan tunai − uang keluar.",
+          "Catat selisih (jika ada) beserta alasannya, lalu tutup sesi kas.",
+        ],
+      },
+      { type: "h2", text: "Kenapa harus dicatat per shift" },
+      {
+        type: "p",
+        text: "Jika kas hanya dihitung sekali sehari padahal ada dua kasir, selisih sulit ditelusuri ke shift tertentu. Pencatatan per sesi kas membuat tanggung jawab jelas.",
+      },
+      { type: "h2", text: "Otomatiskan dengan sesi kas" },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan sesi kas: buka kas dengan modal awal, catat uang masuk/keluar, dan tutup sesi dengan perhitungan selisih otomatis. Owner juga bisa mewajibkan tutup buku harian dan mendapat pengingat bila kas hari sebelumnya belum ditutup.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apa penyebab selisih kas paling umum?",
+        a: "Uang keluar yang tidak dicatat, kembalian yang salah, dan transaksi non-tunai yang tercatat sebagai tunai.",
+      },
+      {
+        q: "Bisa diingatkan kalau lupa tutup buku?",
+        a: "Bisa. Bookinaja mengirim pengingat ke staff bila sesi kas hari sebelumnya masih terbuka.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir",
+    ctaLabel: "Lihat aplikasi kasir",
+  },
+  {
+    slug: "program-loyalti-kartu-stempel",
+    title: "Program Loyalti Kartu Stempel Digital untuk Cafe, Salon & Studio",
+    description:
+      "Cara membuat program loyalti kartu stempel digital yang membuat pelanggan kembali: contoh skema hadiah, kesalahan umum, dan cara menjalankannya tanpa kartu kertas.",
+    keywords: [
+      "program loyalti pelanggan",
+      "kartu stempel digital",
+      "loyalty card cafe",
+      "cara membuat program member",
+      "aplikasi loyalty umkm",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "Mendapatkan pelanggan baru lebih mahal daripada membuat pelanggan lama kembali. Kartu stempel digital adalah cara paling sederhana untuk memulainya.",
+    body: [
+      {
+        type: "p",
+        text: "Kartu stempel adalah program loyalti paling sederhana: setiap transaksi memberi satu stempel, dan setelah jumlah tertentu pelanggan mendapat hadiah. Versi digitalnya menghilangkan masalah kartu kertas yang hilang atau lupa dibawa.",
+      },
+      { type: "h2", text: "Contoh skema yang mudah dipahami" },
+      {
+        type: "ul",
+        items: [
+          "Cafe: beli 9 minuman, gratis 1 minuman ke-10.",
+          "Barbershop: 5 kali potong, potongan ke-6 gratis.",
+          "Studio foto: 3 kali sesi, sesi berikutnya diskon atau bonus cetak.",
+        ],
+      },
+      { type: "h2", text: "Kesalahan umum" },
+      {
+        type: "ul",
+        items: [
+          "Target terlalu jauh sehingga pelanggan tidak termotivasi.",
+          "Hadiah tidak jelas atau berubah-ubah.",
+          "Stempel dicatat manual sehingga mudah lupa atau disalahgunakan.",
+        ],
+      },
+      { type: "h2", text: "Menjalankan loyalti digital" },
+      {
+        type: "p",
+        text: "Di Bookinaja (paket Pro), stempel dan poin bertambah otomatis dari transaksi kasir maupun booking, pelanggan bisa melihat progresnya, dan hadiah ditebus langsung saat transaksi berikutnya.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah pelanggan perlu kartu fisik?",
+        a: "Tidak. Kartu stempel tersimpan digital di data pelanggan, berdasarkan nomor WhatsApp.",
+      },
+      {
+        q: "Bisa dipakai untuk booking dan kasir sekaligus?",
+        a: "Bisa. Stempel bertambah baik dari transaksi kasir maupun booking.",
+      },
+    ],
+    ctaHref: "/booking-kasir",
+    ctaLabel: "Lihat booking + kasir",
+  },
+  {
+    slug: "cara-menentukan-harga-sewa-per-jam",
+    title: "Cara Menentukan Harga Sewa Studio & Lapangan per Jam",
+    description:
+      "Cara menentukan harga sewa per jam untuk studio foto, lapangan, dan ruang: hitung biaya tetap, target okupansi, paket sesi, dan harga jam sibuk vs jam sepi.",
+    keywords: [
+      "cara menentukan harga sewa studio",
+      "harga sewa studio foto per jam",
+      "harga sewa lapangan per jam",
+      "harga jam sibuk",
+      "paket sesi studio",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 6,
+    excerpt:
+      "Harga sewa per jam yang tepat menutup biaya tetap di okupansi realistis. Ini cara menghitungnya dan menyusun paket sesi yang mudah dipilih pelanggan.",
+    body: [
+      {
+        type: "p",
+        text: "Harga sewa per jam yang sehat harus menutup biaya tetap (sewa tempat, listrik, gaji, cicilan alat) pada tingkat okupansi yang realistis — bukan asumsi studio selalu penuh.",
+      },
+      { type: "h2", text: "Rumus sederhana" },
+      {
+        type: "ul",
+        items: [
+          "Hitung total biaya tetap per bulan.",
+          "Tentukan jam operasional per bulan (misalnya 12 jam × 30 hari = 360 jam).",
+          "Tentukan target okupansi realistis, misalnya 40%: 360 × 40% = 144 jam terjual.",
+          "Harga minimum per jam = biaya tetap ÷ jam terjual, lalu tambahkan margin keuntungan.",
+        ],
+      },
+      { type: "h2", text: "Susun paket, bukan hanya harga per jam" },
+      {
+        type: "p",
+        text: "Pelanggan lebih mudah memilih paket: sesi 1 jam, 2 jam, setengah hari (pagi/siang/malam), dan full day. Paket panjang biasanya diberi harga per jam yang lebih murah untuk mendorong durasi lebih lama. Urutkan paket secara logis — misalnya dari durasi pendek ke panjang — supaya pelanggan tidak bingung.",
+      },
+      { type: "h2", text: "Bedakan jam sibuk dan jam sepi" },
+      {
+        type: "p",
+        text: "Harga yang sama sepanjang hari membuat jam ramai cepat penuh sementara jam sepi kosong. Harga lebih tinggi di jam sibuk dan lebih rendah di jam sepi membantu meratakan okupansi.",
+      },
+      { type: "h2", text: "Mengatur paket & harga di Bookinaja" },
+      {
+        type: "p",
+        text: "Di Bookinaja, setiap unit bisa punya banyak paket dengan durasi dan harga berbeda, paket bisa dibatasi pada jam tertentu (misalnya hanya pagi), urutannya bisa diatur sesuai keinginan, dan paket Pro mendukung harga fleksibel untuk jam sibuk maupun happy hour.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah paket sesi pagi bisa dibatasi hanya di jam pagi?",
+        a: "Bisa. Di Bookinaja, paket bisa dikunci ke jam tertentu sehingga hanya bisa dipilih pada rentang waktu itu.",
+      },
+      {
+        q: "Bisa mengatur urutan paket yang tampil ke pelanggan?",
+        a: "Bisa. Urutan paket diatur dengan drag & drop dari web maupun aplikasi Android.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-studio",
+    ctaLabel: "Lihat aplikasi booking studio",
+  },
+  {
+    slug: "sistem-reservasi-salon-barbershop",
+    title: "Sistem Reservasi Salon & Barbershop: Antrian Rapi tanpa Chat",
+    description:
+      "Cara menjalankan sistem reservasi salon dan barbershop: booking online per kursi, DP, pengingat WhatsApp, dan menggabungkan walk-in dengan reservasi.",
+    keywords: [
+      "sistem reservasi salon",
+      "booking barbershop online",
+      "antrian barbershop",
+      "aplikasi reservasi salon",
+      "booking potong rambut online",
+    ],
+    datePublished: "2026-11-14",
+    readingMinutes: 5,
+    excerpt:
+      "Barbershop dan salon sering kewalahan di akhir pekan. Reservasi online per kursi membuat antrian lebih adil dan pendapatan lebih terprediksi.",
+    body: [
+      {
+        type: "p",
+        text: "Salon dan barbershop biasanya melayani dua jenis pelanggan: yang reservasi dan yang datang langsung (walk-in). Tanpa sistem, keduanya sering bertabrakan dan pelanggan menunggu tanpa kepastian.",
+      },
+      { type: "h2", text: "Prinsip sistem reservasi yang baik" },
+      {
+        type: "ul",
+        items: [
+          "Jadwal per kursi atau per kapster, bukan satu antrian besar.",
+          "Durasi layanan jelas (potong 30 menit, coloring 2 jam) agar slot dihitung otomatis.",
+          "DP untuk layanan panjang supaya tidak ada yang batal mendadak.",
+          "Pengingat WhatsApp menjelang jadwal.",
+          "Walk-in tetap bisa dicatat di slot yang masih kosong.",
+        ],
+      },
+      { type: "h2", text: "Menggabungkan reservasi dan kasir" },
+      {
+        type: "p",
+        text: "Setelah layanan selesai, pelunasan dan penjualan produk (pomade, shampoo, skincare) idealnya tercatat di nota yang sama, sehingga laporan harian mencerminkan pendapatan layanan dan produk sekaligus.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja mendukung semua itu dalam mode Booking + Kasir: jadwal per kursi, DP online, pengingat WhatsApp, kasir, data pelanggan, serta kartu stempel untuk pelanggan langganan.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bagaimana dengan pelanggan yang datang langsung?",
+        a: "Walk-in tetap bisa dicatat oleh admin di slot yang masih kosong, jadi jadwal tetap satu.",
+      },
+      {
+        q: "Bisa memberi hadiah untuk pelanggan langganan?",
+        a: "Bisa. Kartu stempel digital (paket Pro) memberi hadiah otomatis setelah jumlah kunjungan tertentu.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-salon",
+    ctaLabel: "Lihat aplikasi booking salon",
+  },
 ];
 
 export const blogSlugs = blogPosts.map((p) => p.slug);
