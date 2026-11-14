@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/helwiza/backend/internal/bookingform"
+	"github.com/helwiza/backend/internal/staffreminder"
 	"log"
 	"net/http"
 	"net/url"
@@ -2003,4 +2004,40 @@ func (h *Handler) PublicBookingQuestions(c *gin.Context) {
 		qs = []bookingform.Question{}
 	}
 	c.JSON(http.StatusOK, gin.H{"questions": qs})
+}
+
+// GET /admin/staff-reminders — pengaturan pengingat sesi untuk staff.
+func (h *Handler) GetStaffReminders(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	raw, err := h.service.repo.GetStaffReminderSettings(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pengaturan pengingat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": staffreminder.Parse(raw), "allowed_offsets": staffreminder.AllowedOffsets})
+}
+
+// PUT /admin/staff-reminders {"enabled":true,"offsets":[60,15]}
+func (h *Handler) SetStaffReminders(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req staffreminder.Settings
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	s := staffreminder.Normalize(req)
+	raw, _ := json.Marshal(s)
+	if err := h.service.repo.SetStaffReminderSettings(c.Request.Context(), tID, raw); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan pengaturan pengingat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": s, "allowed_offsets": staffreminder.AllowedOffsets})
 }

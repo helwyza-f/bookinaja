@@ -806,6 +806,9 @@ type Tenant struct {
 
 	// Pertanyaan booking kustom (migration 000175). WAJIB dipetakan (SELECT *).
 	BookingQuestions JSONB `db:"booking_questions" json:"booking_questions"`
+
+	// Pengingat sesi untuk staff (migration 000176). WAJIB dipetakan (SELECT *).
+	StaffReminderSettings JSONB `db:"staff_reminder_settings" json:"staff_reminder_settings"`
 	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
 	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
 
