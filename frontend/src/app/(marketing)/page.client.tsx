@@ -438,17 +438,17 @@ const demoTabs: Array<{ key: DemoTab; label: string; icon: ReactNode }> = [
 
 function SlotGrid({ compact = false }: { compact?: boolean }) {
   const slots = [
-    ["PS-01", "Live", "bg-blue-500/20 text-blue-300 border-blue-400/30"],
+    ["Studio A", "Live", "bg-blue-500/20 text-blue-300 border-blue-400/30"],
     [
-      "PS-02",
+      "Studio B",
       "Kosong",
       "bg-emerald-500/15 text-emerald-300 border-emerald-400/25",
     ],
-    ["PC-01", "DP", "bg-amber-500/15 text-amber-300 border-amber-400/25"],
-    ["PC-02", "Live", "bg-blue-500/20 text-blue-300 border-blue-400/30"],
-    ["VIP", "Ditahan", "bg-rose-500/15 text-rose-300 border-rose-400/25"],
+    ["Lap. 1", "DP", "bg-amber-500/15 text-amber-300 border-amber-400/25"],
+    ["Meja 4", "Live", "bg-blue-500/20 text-blue-300 border-blue-400/30"],
+    ["Ruang VIP", "Ditahan", "bg-rose-500/15 text-rose-300 border-rose-400/25"],
     [
-      "VR-02",
+      "Lap. 2",
       "Kosong",
       "bg-emerald-500/15 text-emerald-300 border-emerald-400/25",
     ],
@@ -513,7 +513,7 @@ function MonitorPanel() {
 
 function BookingPanel() {
   const rows = [
-    ["Rafi", "PS-01", "14:00", "DP paid"],
+    ["Rafi", "Studio A", "14:00", "DP paid"],
     ["Maya", "Studio A", "15:30", "Confirmed"],
     ["Doni", "Futsal 2", "17:00", "Pending"],
   ];
@@ -575,7 +575,7 @@ function BookingPanel() {
 function PaymentPanel() {
   const payments = [
     ["DP Studio A", "Rp350.000", "QRIS", "Tercatat"],
-    ["Pelunasan PS-01", "Rp125.000", "Cash", "Masuk POS"],
+    ["Pelunasan Studio A", "Rp250.000", "Cash", "Masuk POS"],
     ["Booking Futsal 2", "Rp220.000", "Transfer", "Menunggu cek"],
   ];
 
@@ -766,9 +766,9 @@ function StaffPanel() {
         <div className="mt-5 space-y-3">
           {[
             ["Kasir Rini", "Terima DP Studio A", "15:28"],
-            ["Staff Doni", "Check-in PS-01", "15:31"],
+            ["Staff Doni", "Check-in Studio A", "15:31"],
             ["Owner", "Export laporan harian", "15:40"],
-            ["Kasir Rini", "Pelunasan PC-02", "15:46"],
+            ["Kasir Rini", "Pelunasan Lap. 1", "15:46"],
           ].map(([name, action, time], index) => (
             <div
               key={`${name}-${time}`}
@@ -1160,12 +1160,12 @@ function MiniVisual({
 }) {
   if (type === "monitor") {
     const slots = [
-      ["PS-01", "Rafi A.", "2j 15m", "Terisi"],
-      ["PS-02", "-", "-", "Kosong"],
-      ["PS-03", "Dimas K.", "0j 45m", "Terisi"],
-      ["PC-01", "Sari W.", "1j 30m", "Terisi"],
-      ["PC-02", "-", "-", "Kosong"],
-      ["PC-03", "Andi P.", "3j 00m", "Terisi"],
+      ["Studio A", "Rafi A.", "2j 15m", "Terisi"],
+      ["Studio B", "-", "-", "Kosong"],
+      ["Lapangan 1", "Dimas K.", "0j 45m", "Terisi"],
+      ["Lapangan 2", "Sari W.", "1j 30m", "Terisi"],
+      ["Meja 4", "-", "-", "Kosong"],
+      ["Ruang Meeting", "Andi P.", "3j 00m", "Terisi"],
     ];
 
     return (
@@ -1190,7 +1190,7 @@ function MiniVisual({
               Rp 847.000
             </div>
             <div className="text-[9px] font-black uppercase tracking-[0.16em] text-blue-500">
-              Cuan hari ini
+              Pendapatan hari ini
             </div>
           </div>
         </div>
@@ -1258,15 +1258,15 @@ function MiniVisual({
             <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
             <div className="ml-2 flex-1 rounded-full bg-slate-100 px-3 py-1 text-[9px] font-bold text-slate-500 dark:bg-white/10 dark:text-white/50">
-              gaminghub.bookinaja.com
+              studiokamu.bookinaja.com
             </div>
           </div>
           <div className="mt-4 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-400 p-4 text-white">
             <div className="text-[10px] font-black uppercase tracking-[0.16em] text-white/70">
-              Gaming Hub
+              Studio Kamu
             </div>
             <div className="mt-8 text-2xl font-black tracking-tight">
-              Pilih unit, bayar DP, main.
+              Pilih jadwal, bayar DP, beres.
             </div>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1329,7 +1329,7 @@ function MiniVisual({
         <div className="mt-4 grid grid-cols-2 gap-2">
           {[
             ["Jam ramai", "19:00"],
-            ["Top unit", "PS-01"],
+            ["Top unit", "Studio A"],
           ].map(([label, value]) => (
             <div
               key={label}
