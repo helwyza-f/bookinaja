@@ -106,7 +106,7 @@ class _StaffRemindersScreenState extends State<StaffRemindersScreen> {
                     BKButton('Coba lagi', onPressed: _load),
                   ]),
                 )
-              : const Center(child: CircularProgressIndicator()))
+              : const _LoadingSkeleton())
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
@@ -187,6 +187,70 @@ class _StaffRemindersScreenState extends State<StaffRemindersScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Skeleton shimmer menyerupai layout: deskripsi, kartu toggle, kartu pilihan
+/// waktu (chip), dan catatan bawah. Paritas skeleton web.
+class _LoadingSkeleton extends StatelessWidget {
+  const _LoadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    BoxDecoration card() => BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.line),
+        );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        const BKSkeleton(width: double.infinity, height: 14, radius: 7),
+        const SizedBox(height: 6),
+        const BKSkeleton(width: 220, height: 14, radius: 7),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: card(),
+          child: const Row(children: [
+            BKSkeleton(width: 40, height: 40, radius: 12),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                BKSkeleton(width: 140, height: 14, radius: 7),
+                SizedBox(height: 6),
+                BKSkeleton(width: 190, height: 11, radius: 6),
+              ]),
+            ),
+            SizedBox(width: 12),
+            BKSkeleton(width: 44, height: 26, radius: 13),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: card(),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            BKSkeleton(width: 120, height: 14, radius: 7),
+            SizedBox(height: 6),
+            BKSkeleton(width: 150, height: 11, radius: 6),
+            SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              BKSkeleton(width: 120, height: 32, radius: 16),
+              BKSkeleton(width: 120, height: 32, radius: 16),
+              BKSkeleton(width: 100, height: 32, radius: 16),
+              BKSkeleton(width: 100, height: 32, radius: 16),
+              BKSkeleton(width: 110, height: 32, radius: 16),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        const BKSkeleton(width: double.infinity, height: 11, radius: 6),
+        const SizedBox(height: 6),
+        const BKSkeleton(width: 240, height: 11, radius: 6),
+      ],
     );
   }
 }
