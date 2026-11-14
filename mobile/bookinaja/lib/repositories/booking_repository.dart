@@ -454,4 +454,35 @@ class BookingRepository {
     final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
     return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
   }
+
+  /// Pengaturan pengingat sesi staff. GET /admin/staff-reminders.
+  Future<StaffReminderSettings> staffReminders() async {
+    if (AppConfig.useDemoData) return const StaffReminderSettings(enabled: false, offsets: [60]);
+    final res = await _api.get('/admin/staff-reminders');
+    return StaffReminderSettings.fromJson(res is Map ? res['settings'] : null);
+  }
+
+  /// Simpan pengaturan pengingat sesi staff. PUT /admin/staff-reminders.
+  Future<StaffReminderSettings> saveStaffReminders(StaffReminderSettings s) async {
+    final res = await _api.put('/admin/staff-reminders', body: s.toJson());
+    return StaffReminderSettings.fromJson(res is Map ? res['settings'] : null);
+  }
+}
+
+/// Pengingat sesi untuk staff: aktif + menit-sebelum-mulai.
+class StaffReminderSettings {
+  final bool enabled;
+  final List<int> offsets;
+  const StaffReminderSettings({required this.enabled, required this.offsets});
+
+  factory StaffReminderSettings.fromJson(dynamic j) {
+    if (j is! Map) return const StaffReminderSettings(enabled: false, offsets: [60]);
+    final offs = (j['offsets'] is List ? j['offsets'] as List : const [])
+        .map((e) => e is num ? e.toInt() : int.tryParse('$e'))
+        .whereType<int>()
+        .toList();
+    return StaffReminderSettings(enabled: j['enabled'] == true, offsets: offs);
+  }
+
+  Map<String, dynamic> toJson() => {'enabled': enabled, 'offsets': offsets};
 }

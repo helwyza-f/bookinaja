@@ -1,3 +1,4 @@
+import 'staff_reminders_screen.dart';
 import 'booking_questions_screen.dart';
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
@@ -79,6 +80,14 @@ class MoreHubScreen extends StatelessWidget {
           'Pertanyaan booking',
           'Ditanyakan ke customer saat booking',
           () => go(const BookingQuestionsScreen()),
+        ),
+      if (auth.can(Perm.settingsContent) && auth.bookingEnabled)
+        _tile(
+          context,
+          Icons.notifications_active_outlined,
+          'Pengingat sesi',
+          'Notifikasi ke staff sebelum sesi mulai',
+          () => go(const StaffRemindersScreen()),
         ),
       // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
       // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
