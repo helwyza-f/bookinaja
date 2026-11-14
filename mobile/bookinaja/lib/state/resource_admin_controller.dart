@@ -180,21 +180,44 @@ class ResourceDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Simpan urutan paket (opsi harga) lalu muat ulang detail.
-  Future<bool> reorderItems(List<String> ids) async {
-    saving = true;
-    notifyListeners();
-    try {
-      await _repo.reorderItems(_id, ids);
-      state = AsyncValue.data(await _repo.detail(_id));
-      return true;
-    } catch (e) {
-      error = e.toString();
-      return false;
-    } finally {
-      saving = false;
+  /// Mode atur urutan paket (opsi harga) — pola sama dgn layar Resource:
+  /// tahan & seret, urutan disimpan otomatis saat dilepas.
+  List<ResourceItem>? orderMain;
+  bool savingOrder = false;
+  bool get reorderingItems => orderMain != null;
+
+  void toggleItemReorder() {
+    if (orderMain != null) {
+      orderMain = null;
       notifyListeners();
+      load();
+      return;
     }
+    orderMain = List<ResourceItem>.of(resource?.mainOptions ?? const []);
+    notifyListeners();
+  }
+
+  /// Pindahkan paket ([oldIndex] → [newIndex], index sudah disesuaikan —
+  /// onReorderItem) lalu simpan; rollback bila gagal.
+  Future<bool> reorderItem(int oldIndex, int newIndex) async {
+    final list = orderMain;
+    if (list == null || savingOrder || oldIndex < 0 || oldIndex >= list.length) return true;
+    if (newIndex == oldIndex) return true;
+    final prev = List<ResourceItem>.of(list);
+    list.insert(newIndex, list.removeAt(oldIndex));
+    savingOrder = true;
+    notifyListeners();
+    var ok = true;
+    try {
+      await _repo.reorderItems(_id, list.map((e) => e.id).toList());
+    } catch (e) {
+      orderMain = prev;
+      error = 'Gagal menyimpan urutan';
+      ok = false;
+    }
+    savingOrder = false;
+    notifyListeners();
+    return ok;
   }
 
   /// Update resource state locally (untuk UI real-time).
