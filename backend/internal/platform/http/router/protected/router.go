@@ -527,6 +527,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				resources.DELETE("/:id", middleware.RequirePermission(tenant.PermissionResourcesDelete), cfg.ResourceHandler.Delete)
 				resources.GET("/:id/items", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListItems)
 				resources.POST("/:id/items", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionResourcesUpdate), cfg.ResourceHandler.AddItem)
+				resources.PUT("/:id/items/reorder", middleware.RequirePermission(tenant.PermissionResourcesUpdate), cfg.ResourceHandler.ReorderItems)
 				resources.PUT("/items/:id", middleware.RequirePermission(tenant.PermissionResourcesUpdate), cfg.ResourceHandler.UpdateItem)
 				resources.DELETE("/items/:id", middleware.RequirePermission(tenant.PermissionResourcesDelete), cfg.ResourceHandler.DeleteItem)
 				resources.POST("/upload-cover", middleware.RequirePermission(tenant.PermissionResourcesUpdate), func(c *gin.Context) {

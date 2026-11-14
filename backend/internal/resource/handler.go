@@ -280,3 +280,20 @@ func (h *Handler) Reorder(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Urutan disimpan"})
 }
+
+// ReorderItems menyimpan urutan paket/add-on (PUT /resources-all/:id/items/reorder).
+func (h *Handler) ReorderItems(c *gin.Context) {
+	tenantID := c.MustGet("tenantID").(string)
+	var req struct {
+		IDs []string `json:"ids" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.service.ReorderItems(c.Request.Context(), tenantID, c.Param("id"), req.IDs); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Urutan disimpan"})
+}
