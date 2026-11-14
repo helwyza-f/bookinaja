@@ -36,6 +36,7 @@ import {
   CalendarCheck2,
   MessageCircle,
   ListChecks,
+  BellRing,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -106,6 +107,7 @@ function buildTiles(
     { section: "manage", href: "/admin/customers", label: "Customer", hint: "Profil & histori pelanggan", icon: Users },
     { section: "manage", href: "/admin/resources", label: "Resource", hint: "Unit yang dibooking", icon: Store, mode: "booking" },
     { section: "manage", href: "/admin/settings/booking-questions", label: "Pertanyaan booking", hint: "Ditanyakan ke customer saat booking", icon: ListChecks, mode: "booking" },
+    { section: "manage", href: "/admin/settings/staff-reminders", label: "Pengingat sesi", hint: "Notifikasi ke staff sebelum sesi mulai", icon: BellRing, mode: "booking" },
     { section: "manage", href: "/admin/fnb", label: catalogTitle, hint: "Kelola item & stok", icon: Utensils, mode: "pos" },
     { section: "manage", href: "/admin/inventory", label: "Stok & Inventory", hint: inventoryOn ? "Lacak stok, terima barang & opname" : "Aktifkan pelacakan stok dan bahan baku", icon: Boxes, mode: "pos" },
 
