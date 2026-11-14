@@ -67,6 +67,7 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/loyalty", ownerOnly: true, anyFeatures: ["membership_enabled"] },
   { prefix: "/admin/settings/nota", permissions: ["settings.receipts"] },
   { prefix: "/admin/settings/booking-questions", permissions: ["settings.content"] },
+  { prefix: "/admin/settings/staff-reminders", permissions: ["settings.content"] },
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
