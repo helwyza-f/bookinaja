@@ -302,6 +302,13 @@ class _ViewState extends State<_View> {
             child: Text('${items.length}', style: BKText.small.copyWith(color: BK.ink3)),
           ),
           const Spacer(),
+          if (isMain && items.length > 1)
+            TextButton.icon(
+              onPressed: c.saving ? null : () => _openReorder(context, c, items),
+              style: TextButton.styleFrom(foregroundColor: BK.ink2, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: const Icon(Icons.swap_vert_rounded, size: 18),
+              label: const Text('Urutkan', style: BKText.bodyMd),
+            ),
           TextButton.icon(
             onPressed: () => _openItemForm(context, c, isMain: isMain),
             style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
@@ -329,6 +336,25 @@ class _ViewState extends State<_View> {
           ),
       ],
     );
+  }
+
+  /// Atur urutan paket (drag). Urutan dipakai di halaman publik & form booking.
+  Future<void> _openReorder(BuildContext context, ResourceDetailController c, List<ResourceItem> items) async {
+    final ids = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _ReorderItemsSheet(items: items),
+    );
+    if (ids == null || !context.mounted) return;
+    final ok = await c.reorderItems(ids);
+    if (!context.mounted) return;
+    if (ok) {
+      BkToast.success(context, 'Urutan paket disimpan');
+    } else {
+      BkToast.error(context, 'Gagal menyimpan urutan paket');
+    }
   }
 
   Widget _emptyItem(BuildContext context, ResourceDetailController c, bool isMain) {
@@ -1693,6 +1719,79 @@ class _LabeledField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bottom sheet urutkan paket: tahan & seret, lalu Simpan.
+class _ReorderItemsSheet extends StatefulWidget {
+  const _ReorderItemsSheet({required this.items});
+  final List<ResourceItem> items;
+  @override
+  State<_ReorderItemsSheet> createState() => _ReorderItemsSheetState();
+}
+
+class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
+  late final List<ResourceItem> _list = [...widget.items];
+
+  @override
+  Widget build(BuildContext context) {
+    final maxH = MediaQuery.of(context).size.height * 0.8;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 2),
+            child: Text('Urutkan paket', style: BKText.title),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Tahan & seret untuk mengubah urutan tampil ke customer.', style: BKText.captionN),
+          ),
+          Flexible(
+            child: ReorderableListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _list.length,
+              onReorderItem: (from, to) => setState(() {
+                _list.insert(to, _list.removeAt(from));
+              }),
+              itemBuilder: (_, i) {
+                final it = _list[i];
+                return Container(
+                  key: ValueKey(it.id),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.radius),
+                    border: Border.all(color: BK.line),
+                  ),
+                  child: ListTile(
+                    dense: true,
+                    leading: Text('${i + 1}', style: BKText.bodyMd),
+                    title: Text(it.name, style: BKText.bodyMd, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('Rp${rupiah(it.price)}', style: BKText.caption),
+                    trailing: ReorderableDragStartListener(
+                      index: i,
+                      child: const Icon(Icons.drag_handle_rounded, color: BK.ink3),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: BKButton(
+              'Simpan urutan',
+              expand: true,
+              size: BKSize.lg,
+              onPressed: () => Navigator.pop(context, _list.map((e) => e.id).toList()),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

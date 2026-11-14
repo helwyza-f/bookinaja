@@ -180,6 +180,23 @@ class ResourceDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Simpan urutan paket (opsi harga) lalu muat ulang detail.
+  Future<bool> reorderItems(List<String> ids) async {
+    saving = true;
+    notifyListeners();
+    try {
+      await _repo.reorderItems(_id, ids);
+      state = AsyncValue.data(await _repo.detail(_id));
+      return true;
+    } catch (e) {
+      error = e.toString();
+      return false;
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
   /// Update resource state locally (untuk UI real-time).
   void editResource(AdminResource next) {
     state = AsyncValue.data(next);

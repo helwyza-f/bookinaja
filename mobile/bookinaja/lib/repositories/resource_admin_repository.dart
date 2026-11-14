@@ -53,6 +53,11 @@ class ResourceAdminRepository {
     await _api.put('/resources-all/reorder', body: {'ids': ids});
   }
 
+  /// Simpan urutan paket/add-on sebuah resource.
+  Future<void> reorderItems(String resourceId, List<String> ids) async {
+    await _api.put('/resources-all/$resourceId/items/reorder', body: {'ids': ids});
+  }
+
   Future<void> delete(String id) async {
     await _api.delete('/resources-all/$id');
   }
