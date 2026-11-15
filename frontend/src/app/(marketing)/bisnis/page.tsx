@@ -5,29 +5,33 @@ import LandingPage from "../page.client";
 // Landing produk untuk PEMILIK BISNIS. Dulu di root `/`; dipindah ke `/bisnis`
 // karena root kini jadi feed jelajah (customer-first). Lihat roadmap IA/SEO.
 export const metadata: Metadata = {
-  title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
+  title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
   description:
-    "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+    "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
   keywords: [
     "bookinaja",
-    "sistem operasional bisnis rental",
+    "aplikasi booking online",
+    "aplikasi kasir",
+    "aplikasi POS",
+    "aplikasi kasir cafe",
+    "sistem reservasi",
     "software booking rental",
-    "aplikasi booking bisnis rental",
-    "booking bisnis persewaan",
+    "aplikasi booking studio",
+    "aplikasi booking lapangan",
   ],
   alternates: { canonical: "/bisnis" },
   openGraph: {
-    title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
     url: "https://bookinaja.com/bisnis",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
   },
 };
 
@@ -54,14 +58,14 @@ export default async function BisnisLandingPage() {
       "@type": "SoftwareApplication",
       name: "Bookinaja",
       applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
+      operatingSystem: "Web, Android",
       url: "https://bookinaja.com/bisnis",
       inLanguage: "id-ID",
       description:
-        "Sistem operasional untuk bisnis rental yang membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+        "Aplikasi booking dan kasir (POS) untuk bisnis Indonesia — reservasi, pembayaran QRIS, stok, loyalti, dan laporan dalam satu sistem.",
       audience: {
         "@type": "Audience",
-        audienceType: "Pemilik bisnis rental dan bisnis persewaan",
+        audienceType: "Pemilik cafe, resto, toko, studio, venue, dan bisnis berbasis jadwal",
       },
       areaServed: { "@type": "Country", name: "Indonesia" },
     },

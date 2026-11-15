@@ -2,11 +2,12 @@
 /* eslint-disable @next/next/no-img-element */
 // Detail resource — mirror resource_detail_screen.dart mobile: satu kolom,
 // kartu header (thumbnail + nama + kategori + status + toggle Aktif), lalu
-// seksi GALERI / OPSI HARGA / ADDON (baris) + mode edit Tampilan. Panel
+// seksi GALERI / OPSI HARGA / ADDON (baris). Ketuk foto = ganti cover,
+// ketuk nama/pensil = dialog "Edit info", Tambah galeri = langsung pilih foto. Panel
 // "Pengaturan lanjutan" mirror mobile: Fasilitas/Tentang, granularitas slot &
 // override DP (simpan langsung), edit info dasar, hapus. Smart Point dihapus
 // dari surface ini (kelola device di menu Smart Point tersendiri).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,21 +17,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
+  Check,
+  GripVertical,
+  ArrowUpDown,
   Plus,
   Trash2,
   Edit3,
-  Star,
-  Clock,
-  Gamepad2,
-  Trophy,
-  Camera,
-  Briefcase,
+  Pencil,
   Loader2,
   Settings2,
-  CheckCircle2,
   ChevronRight,
   Image as ImageIcon,
-  Store,
+  ImagePlus,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,8 +38,15 @@ import {
   ManageItemDialog,
   type ResourceItemConfig,
 } from "@/components/resources/manage-item-dialog";
-import { SingleImageUpload } from "@/components/upload/single-image-upload";
-import { BulkImageUpload } from "@/components/upload/bulk-image-upload";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { uploadFileInChunks } from "@/lib/chunk-upload";
+import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import ResourceDetailLoading from "./loading";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
@@ -72,8 +77,14 @@ export default function ResourceDetailPage() {
   const [resource, setResource] = useState<ResourceDetail | null>(null);
   const [businessCategory, setBusinessCategory] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [isEditMode, setIsEditMode] = useState(false);
+  // Dialog "Edit info" (paritas _BasicsSheet mobile): nama, kategori, fasilitas, tentang.
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [infoDraft, setInfoDraft] = useState({ name: "", category: "", description: "", about: "" });
   const [isUpdatingResource, setIsUpdatingResource] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ResourceItemConfig | null>(null);
   const [addItemType, setAddItemType] = useState<"main" | "addon">("main");
@@ -185,31 +196,236 @@ export default function ResourceDetailPage() {
           ["main_option", "main", "console_option"].includes(
             item.item_type || "",
           ),
-        )
-        .sort((a, b) => (b.is_default ? 1 : -1)),
+        ),
       addonItems: allItems.filter((item) =>
         ["add_on", "addon"].includes(item.item_type || ""),
       ),
     };
   }, [resource]);
 
-  const handleUpdateMarketing = async () => {
+  // Mode atur urutan paket — urutan ini dipakai di halaman publik & form booking.
+  // Pola sama dgn halaman Resource: drag pakai pointer events (mouse + sentuh),
+  // baris lain bergeser halus (FLIP), urutan disimpan otomatis saat dilepas.
+  const [orderDraft, setOrderDraft] = useState<typeof mainItems | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [pointerY, setPointerY] = useState(0);
+  const grabOffset = useRef(0);
+  const dragStart = useRef<typeof mainItems | null>(null);
+  const lastTops = useRef(new Map<string, number>());
+
+  const layoutTop = (el: HTMLDivElement) =>
+    (listRef.current?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+
+  const onDragStart = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (savingOrder || !orderDraft) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const el = rowRefs.current.get(id);
+    grabOffset.current = el ? e.clientY - layoutTop(el) : 0;
+    dragStart.current = orderDraft;
+    setPointerY(e.clientY);
+    setDragId(id);
+  };
+
+  const onDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragId) return;
+    const y = e.clientY;
+    setPointerY(y);
+    setOrderDraft((list) => {
+      if (!list) return list;
+      const others = list.filter((r) => r.id !== dragId);
+      let idx = 0;
+      for (const r of others) {
+        const el = rowRefs.current.get(r.id);
+        if (!el) continue;
+        if (layoutTop(el) + el.offsetHeight / 2 < y) idx += 1;
+      }
+      const cur = list.findIndex((r) => r.id === dragId);
+      if (cur === idx) return list;
+      const next = [...others];
+      next.splice(idx, 0, list[cur]);
+      return next;
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!orderDraft) return;
+    const tops = new Map<string, number>();
+    rowRefs.current.forEach((el, id) => {
+      const top = el.offsetTop;
+      tops.set(id, top);
+      if (id === dragId) {
+        const dy = pointerY - grabOffset.current - layoutTop(el);
+        el.style.transition = "none";
+        el.style.transform = `translateY(${dy}px)`;
+        return;
+      }
+      const prev = lastTops.current.get(id);
+      if (prev !== undefined && prev !== top) {
+        el.style.transition = "none";
+        el.style.transform = `translateY(${prev - top}px)`;
+        void el.offsetHeight; // paksa reflow sebelum animasi
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      } else if (!dragId) {
+        el.style.transition = "transform 180ms ease";
+        el.style.transform = "";
+      }
+    });
+    lastTops.current = tops;
+  });
+
+  const onDragEnd = async () => {
+    if (!dragId || !orderDraft) return;
+    setDragId(null);
+    const prev = dragStart.current;
+    dragStart.current = null;
+    const ids = orderDraft.map((r) => r.id);
+    if (!prev || prev.map((r) => r.id).join() === ids.join()) return;
+    setSavingOrder(true);
+    try {
+      await api.put(`/resources-all/${resourceId}/items/reorder`, { ids });
+    } catch {
+      setOrderDraft(prev);
+      toast.error("Gagal menyimpan urutan paket");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const toggleReorder = () => {
+    if (orderDraft) {
+      setOrderDraft(null);
+      void fetchData(false);
+    } else {
+      lastTops.current = new Map();
+      setOrderDraft(mainItems);
+    }
+  };
+
+  // PUT objek penuh (endpoint = full overwrite) dgn field lokal terkini + patch.
+  const putResource = async (patch: Partial<ResourceDetail>) => {
+    if (!resource) throw new Error("resource belum dimuat");
+    const body: ResourceDetail = {
+      ...resource,
+      description,
+      about,
+      image_url: imageUrl,
+      gallery,
+      category,
+      slot_interval_minutes: slotInterval,
+      dp_enabled: dpEnabled,
+      dp_percentage: dpPercentage,
+      ...patch,
+    };
+    await api.put(`/resources-all/${resourceId}`, body);
+    setResource(body);
+    if (patch.description !== undefined) setDescription(patch.description);
+    if (patch.about !== undefined) setAbout(patch.about);
+    if (patch.image_url !== undefined) setImageUrl(patch.image_url);
+    if (patch.gallery !== undefined) setGallery(patch.gallery);
+    if (patch.category !== undefined) setCategory(patch.category);
+  };
+
+  // Upload 1 gambar (chunk; fallback multipart utk server lama) → URL.
+  const uploadImage = async (file: File, endpoint: string): Promise<string> => {
+    const prepared = await prepareImageForUpload(file, "default").catch(() => file);
+    if (prepared.size > 5 * 1024 * 1024) throw new Error("Ukuran gambar maks 5MB");
+    const res = await uploadFileInChunks(endpoint, prepared, () => {}).catch(async (error: unknown) => {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 404 || status === 405) {
+        const fd = new FormData();
+        fd.append("image", prepared);
+        const legacy = await api.post(endpoint, fd, { headers: { "Content-Type": "multipart/form-data" } });
+        return legacy.data;
+      }
+      throw error;
+    });
+    return res.url as string;
+  };
+
+  // Ketuk foto header → ganti cover (paritas _pickCover mobile).
+  const handlePickCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("File harus berupa gambar");
+      return;
+    }
+    setUploadingCover(true);
+    const t = toast.loading("Mengunggah foto…");
+    try {
+      const url = await uploadImage(file, "/resources-all/upload-cover");
+      await putResource({ image_url: url });
+      toast.success("Foto diperbarui", { id: t });
+    } catch (err) {
+      toast.error(err instanceof Error && err.message.includes("5MB") ? err.message : "Gagal upload foto", { id: t });
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  // Tambah galeri → langsung pilih foto (bisa banyak), unggah, simpan.
+  const handleAddGallery = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
+    e.target.value = "";
+    if (files.length === 0) return;
+    setUploadingGallery(true);
+    const t = toast.loading(`Mengunggah ${files.length} foto…`);
+    try {
+      const urls: string[] = [];
+      for (const f of files) urls.push(await uploadImage(f, "/resources-all/upload-gallery"));
+      await putResource({ gallery: [...gallery, ...urls] });
+      toast.success(urls.length > 1 ? `${urls.length} foto ditambahkan` : "Foto ditambahkan", { id: t });
+    } catch {
+      toast.error("Gagal menambah foto", { id: t });
+    } finally {
+      setUploadingGallery(false);
+    }
+  };
+
+  const handleRemoveGallery = async (url: string) => {
+    if (!confirm("Hapus foto ini dari galeri resource?")) return;
+    try {
+      await putResource({ gallery: gallery.filter((g) => g !== url) });
+      toast.success("Foto dihapus");
+    } catch {
+      toast.error("Gagal menghapus foto");
+    }
+  };
+
+  const openInfo = () => {
+    setInfoDraft({
+      name: resource?.name || "",
+      category,
+      description,
+      about,
+    });
+    setInfoOpen(true);
+  };
+
+  const saveInfo = async () => {
+    const name = infoDraft.name.trim().toUpperCase();
+    if (!name) {
+      toast.error("Nama resource wajib diisi");
+      return;
+    }
     setIsUpdatingResource(true);
     try {
-      await api.put(`/resources-all/${resourceId}`, {
-        ...resource,
-        description,
-        about,
-        image_url: imageUrl,
-        gallery,
-        category: category.trim().toUpperCase(),
-        slot_interval_minutes: slotInterval,
+      await putResource({
+        name,
+        category: infoDraft.category.trim().toUpperCase(),
+        description: infoDraft.description.trim(),
+        about: infoDraft.about.trim(),
       });
-      toast.success("Tampilan resource berhasil diperbarui");
-      setIsEditMode(false);
-      void fetchData(false);
+      toast.success("Info tersimpan");
+      setInfoOpen(false);
     } catch {
-      toast.error("Gagal memperbarui tampilan resource");
+      toast.error("Gagal menyimpan");
     } finally {
       setIsUpdatingResource(false);
     }
@@ -254,19 +470,6 @@ export default function ResourceDetailPage() {
       toast.error("Gagal mengubah status");
     } finally {
       setTogglingActive(false);
-    }
-  };
-
-  const handleSetDefault = async (item: ResourceItemConfig) => {
-    try {
-      await api.put(`/resources-all/items/${item.id}`, {
-        ...item,
-        is_default: true,
-      });
-      toast.success("Paket utama berhasil diperbarui");
-      void fetchData(false);
-    } catch {
-      toast.error("Gagal memperbarui paket utama");
     }
   };
 
@@ -343,13 +546,6 @@ export default function ResourceDetailPage() {
     return `${value} menit`;
   };
 
-  const categoryIcon = {
-    gaming_hub: <Gamepad2 className="h-6 w-6" />,
-    creative_space: <Camera className="h-6 w-6" />,
-    sport_center: <Trophy className="h-6 w-6" />,
-    social_space: <Briefcase className="h-6 w-6" />,
-  }[businessCategory] || <Store className="h-6 w-6" />;
-
   if (loading && !resource) return <ResourceDetailLoading />;
 
   return (
@@ -370,40 +566,50 @@ export default function ResourceDetailPage() {
         </div>
         <Button
           variant="ghost"
-          onClick={() => setIsEditMode((v) => !v)}
-          className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-white/15 dark:bg-slate-900"
+          onClick={openInfo}
+          aria-label="Edit info"
+          title="Edit info"
+          className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 p-0 dark:border-white/15 dark:bg-slate-900"
         >
-          {isEditMode ? (
-            <>
-              <X size={14} className="mr-1 text-rose-500" /> Tutup
-            </>
-          ) : (
-            <>
-              <Settings2 size={14} className="mr-1 text-[var(--bookinaja-600)]" /> Tampilan
-            </>
-          )}
+          <Pencil size={16} className="text-slate-600 dark:text-slate-300" />
         </Button>
       </div>
 
       {/* Header card — thumbnail + nama + kategori + status + toggle. */}
       <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
         <div className="flex items-center gap-4">
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-100 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => coverInputRef.current?.click()}
+            disabled={uploadingCover}
+            title="Ganti foto"
+            className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-100 dark:border-white/10"
+          >
+            {uploadingCover ? (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/40">
+                <Loader2 className="h-5 w-5 animate-spin text-white" />
+              </div>
+            ) : null}
             {imageUrl ? (
               <img src={imageUrl} alt={resource?.name} className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--bookinaja-100)] to-[var(--bookinaja-50)] text-[var(--bookinaja-500)] dark:from-[rgba(74,141,255,0.22)] dark:to-[rgba(74,141,255,0.06)] dark:text-[var(--bookinaja-200)]">
-                {categoryIcon}
+                <ImagePlus className="h-6 w-6" />
               </div>
             )}
-          </div>
+          </button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-bold text-slate-950 dark:text-white">
-              {resource?.name || "Tanpa nama"}
-            </h2>
-            <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-              {resource?.category || "Tanpa kategori"}
-            </div>
+            <button type="button" onClick={openInfo} className="block max-w-full text-left">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate text-lg font-bold text-slate-950 dark:text-white">
+                  {resource?.name || "Tanpa nama"}
+                </span>
+                <Pencil size={14} className="shrink-0 text-slate-400" />
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
+                {resource?.category || "Tanpa kategori"}
+              </span>
+            </button>
             <div className="mt-2">
               <span
                 className={cn(
@@ -427,84 +633,39 @@ export default function ResourceDetailPage() {
         </div>
       </Card>
 
-      {/* Mode edit Tampilan — banner, kategori, slot, fasilitas, galeri. */}
-      {isEditMode ? (
-        <Card className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] md:p-5">
-          <SingleImageUpload
-            label="Banner utama"
-            value={imageUrl}
-            onChange={setImageUrl}
-            endpoint="/resources-all/upload-cover"
-          />
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</div>
-            <CategoryChipPicker value={category} onChange={setCategory} options={knownCategories} />
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Jadi chip filter di katalog landing. Pilih kategori yang sudah ada agar unit sejenis tergabung.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fasilitas</div>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="min-h-[80px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
-              placeholder="Contoh: Netflix, PS5 Pro & PS4, Dolby Speaker, TV 4K 30 inch"
-            />
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar & tagline di halaman unit.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Tentang unit ini
-              <span className="ml-1 font-normal text-slate-400">(opsional)</span>
-            </div>
-            <Textarea
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              className="min-h-[100px] rounded-lg border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-800/50"
-              placeholder="Ceritakan suasana, keunggulan, atau hal yang bikin unit ini spesial..."
-            />
-          </div>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Galeri</div>
-            <BulkImageUpload
-              values={gallery}
-              onChange={setGallery}
-              endpoint="/resources-all/upload-gallery"
-            />
-          </div>
-          <Button
-            onClick={handleUpdateMarketing}
-            disabled={isUpdatingResource}
-            className="h-11 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-          >
-            {isUpdatingResource ? <Loader2 size={16} className="animate-spin" /> : "Simpan Tampilan"}
-          </Button>
-        </Card>
-      ) : (
-        <>
           {/* GALERI */}
           <Section
             title="GALERI"
             count={gallery.length}
             desc="Foto tambahan yang tampil di halaman resource untuk customer."
-            onAdd={() => setIsEditMode(true)}
+            onAdd={() => galleryInputRef.current?.click()}
           >
             {gallery.length > 0 ? (
               <div className="grid grid-cols-4 gap-2 p-3 sm:grid-cols-6">
-                {gallery.map((img, i) => (
-                  <div key={i} className="aspect-square overflow-hidden rounded-lg border border-slate-100 dark:border-white/10">
+                {gallery.map((img) => (
+                  <div key={img} className="relative aspect-square overflow-hidden rounded-lg border border-slate-100 dark:border-white/10">
                     <img src={img} alt="galeri" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveGallery(img)}
+                      aria-label="Hapus foto"
+                      className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950/80 text-white hover:bg-rose-600"
+                    >
+                      <X size={13} />
+                    </button>
                   </div>
                 ))}
+                {uploadingGallery ? (
+                  <div className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-white/10">
+                    <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                  </div>
+                ) : null}
               </div>
             ) : (
               <EmptyRow
-                icon={<ImageIcon className="h-5 w-5" />}
-                text="Belum ada foto galeri. Ketuk untuk menambah."
-                onClick={() => setIsEditMode(true)}
+                icon={uploadingGallery ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
+                text={uploadingGallery ? "Mengunggah foto…" : "Belum ada foto galeri. Ketuk untuk menambah."}
+                onClick={() => galleryInputRef.current?.click()}
               />
             )}
           </Section>
@@ -515,8 +676,73 @@ export default function ResourceDetailPage() {
             count={mainItems.length}
             desc="Paket/tarif yang bisa dibooking customer."
             onAdd={() => openAdd("main")}
+            extra={
+              mainItems.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={toggleReorder}
+                  disabled={savingOrder}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-semibold",
+                    orderDraft
+                      ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]"
+                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400",
+                  )}
+                >
+                  {orderDraft ? <Check size={13} /> : <ArrowUpDown size={13} />}
+                  {orderDraft ? "Selesai" : "Atur urutan"}
+                </button>
+              ) : null
+            }
           >
-            {mainItems.length > 0 ? (
+            {orderDraft ? (
+              <div className="p-3">
+                <p className="mb-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                  Seret ikon ⋮⋮ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.
+                  {savingOrder ? " Menyimpan…" : ""}
+                </p>
+                <div ref={listRef} className="relative space-y-2">
+                  {orderDraft.map((item, idx) => {
+                    const dragging = dragId === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        ref={(el) => {
+                          if (el) rowRefs.current.set(item.id, el);
+                          else rowRefs.current.delete(item.id);
+                        }}
+                        className={cn(
+                          "flex select-none items-center gap-3 rounded-xl border bg-white p-3 transition-shadow dark:bg-slate-950",
+                          dragging
+                            ? "relative z-10 border-[var(--bookinaja-300)] shadow-lg"
+                            : "border-slate-200 dark:border-slate-800",
+                        )}
+                      >
+                        <span className="w-6 shrink-0 text-center text-xs font-semibold text-slate-400">{idx + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.name}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Rp {formatIDR(item.price)}</div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Seret untuk mengubah urutan"
+                          className={cn(
+                            "flex h-10 w-10 shrink-0 touch-none items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5",
+                            dragging ? "cursor-grabbing" : "cursor-grab",
+                          )}
+                          onPointerDown={(e) => onDragStart(e, item.id)}
+                          onPointerMove={onDragMove}
+                          onPointerUp={() => void onDragEnd()}
+                          onPointerCancel={() => void onDragEnd()}
+                        >
+                          <GripVertical className="h-5 w-5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : mainItems.length > 0 ? (
               <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {mainItems.map((item) => (
                   <div
@@ -544,16 +770,6 @@ export default function ResourceDetailPage() {
                       Rp {formatIDR(item.price)}
                     </div>
                     <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                      {!item.is_default ? (
-                        <button
-                          type="button"
-                          onClick={() => handleSetDefault(item)}
-                          title="Jadikan default"
-                          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[var(--bookinaja-600)] dark:hover:bg-white/5"
-                        >
-                          <Star size={14} />
-                        </button>
-                      ) : null}
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
@@ -727,7 +943,7 @@ export default function ResourceDetailPage() {
 
               <Button
                 variant="outline"
-                onClick={() => setIsEditMode(true)}
+                onClick={openInfo}
                 className="h-11 w-full rounded-xl border-slate-200 text-slate-700 dark:border-white/15 dark:text-slate-200"
               >
                 <Edit3 size={16} className="mr-2" /> Edit info dasar
@@ -741,8 +957,6 @@ export default function ResourceDetailPage() {
               </Button>
             </Card>
           </section>
-        </>
-      )}
 
       <ManageItemDialog
         open={dialogOpen}
@@ -754,6 +968,78 @@ export default function ResourceDetailPage() {
         businessCategory={businessCategory}
         onSuccess={() => fetchData(false)}
       />
+
+      <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void handlePickCover(e)} />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => void handleAddGallery(e)}
+      />
+
+      <Dialog open={infoOpen} onOpenChange={(v) => !isUpdatingResource && setInfoOpen(v)}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[94vw] flex-col overflow-hidden rounded-2xl p-4 sm:max-w-[520px] sm:p-6">
+          <DialogHeader>
+            <DialogTitle>Edit info</DialogTitle>
+          </DialogHeader>
+          <div className="-mx-1 flex-1 space-y-4 overflow-y-auto px-1">
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Nama resource</div>
+              <Input
+                value={infoDraft.name}
+                onChange={(e) => setInfoDraft((d) => ({ ...d, name: e.target.value }))}
+                placeholder="mis. STUDIO 1"
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</div>
+              <CategoryChipPicker
+                value={infoDraft.category}
+                onChange={(v) => setInfoDraft((d) => ({ ...d, category: v }))}
+                options={knownCategories}
+              />
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Jadi chip filter di katalog. Pilih kategori yang sudah ada agar unit sejenis tergabung.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fasilitas</div>
+              <Textarea
+                value={infoDraft.description}
+                onChange={(e) => setInfoDraft((d) => ({ ...d, description: e.target.value }))}
+                className="min-h-[80px] rounded-xl text-sm leading-relaxed"
+                placeholder="mis. AC, Shower, Parkir luas"
+              />
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar & tagline singkat di halaman unit.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Tentang unit ini <span className="font-normal text-slate-400">(opsional)</span>
+              </div>
+              <Textarea
+                value={infoDraft.about}
+                onChange={(e) => setInfoDraft((d) => ({ ...d, about: e.target.value }))}
+                className="min-h-[100px] rounded-xl text-sm leading-relaxed"
+                placeholder="Deskripsi naratif, bukan daftar"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setInfoOpen(false)} disabled={isUpdatingResource}>
+              Batal
+            </Button>
+            <Button onClick={() => void saveInfo()} disabled={isUpdatingResource}>
+              {isUpdatingResource ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+              Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -764,12 +1050,14 @@ function Section({
   count,
   desc,
   onAdd,
+  extra,
   children,
 }: {
   title: string;
   count: number;
   desc: string;
   onAdd: () => void;
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -781,6 +1069,8 @@ function Section({
           </span>
           <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">{count}</span>
         </div>
+        <div className="flex items-center gap-3">
+        {extra}
         <button
           type="button"
           onClick={onAdd}
@@ -788,6 +1078,7 @@ function Section({
         >
           <Plus size={14} /> Tambah
         </button>
+        </div>
       </div>
       <p className="px-1 text-xs text-slate-500 dark:text-slate-400">{desc}</p>
       <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#0f0f17]">

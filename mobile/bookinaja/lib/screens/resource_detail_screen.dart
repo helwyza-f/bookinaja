@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/category_chip_picker.dart';
 import '../utils/money_input.dart';
 import '../ui/toast.dart';
+import '../ui/haptics.dart';
 import '../ui/mascot.dart';
 import '../ui/bk_image.dart';
 import '../ui/skeletons.dart';
@@ -302,6 +303,14 @@ class _ViewState extends State<_View> {
             child: Text('${items.length}', style: BKText.small.copyWith(color: BK.ink3)),
           ),
           const Spacer(),
+          if (isMain && items.length > 1)
+            TextButton.icon(
+              onPressed: c.savingOrder ? null : c.toggleItemReorder,
+              style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: Icon(c.reorderingItems ? Icons.check_rounded : Icons.swap_vert_rounded, size: 18),
+              label: Text(c.reorderingItems ? 'Selesai' : 'Atur urutan', style: BKText.bodyMd),
+            ),
+          if (!(isMain && c.reorderingItems))
           TextButton.icon(
             onPressed: () => _openItemForm(context, c, isMain: isMain),
             style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
@@ -312,7 +321,9 @@ class _ViewState extends State<_View> {
         const SizedBox(height: 2),
         Text(hint, style: BKText.captionN),
         const SizedBox(height: 10),
-        if (items.isEmpty)
+        if (isMain && c.reorderingItems)
+          _itemReorderList(context, c)
+        else if (items.isEmpty)
           _emptyItem(context, c, isMain)
         else
           BKCard(
@@ -329,6 +340,69 @@ class _ViewState extends State<_View> {
           ),
       ],
     );
+  }
+
+  /// Mode atur urutan paket: baris ringkas, tahan & seret handle (pola layar
+  /// Resource). Urutan disimpan otomatis saat dilepas.
+  Widget _itemReorderList(BuildContext context, ResourceDetailController c) {
+    final items = c.orderMain ?? const <ResourceItem>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          'Seret ikon ≡ untuk mengubah urutan. Urutan ini juga dipakai di halaman booking publik.'
+          '${c.savingOrder ? ' Menyimpan…' : ''}',
+          style: BKText.hintN,
+        ),
+      ),
+      ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: items.length,
+        onReorderItem: (from, to) async {
+          BkHaptic.selection();
+          final ok = await c.reorderItem(from, to);
+          if (!context.mounted) return;
+          if (!ok) BkToast.error(context, c.error ?? 'Gagal menyimpan urutan');
+        },
+        itemBuilder: (_, i) {
+          final item = items[i];
+          return Padding(
+            key: ValueKey(item.id),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.r16),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(BK.r16),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Row(children: [
+                  SizedBox(width: 24, child: Text('${i + 1}', style: BKText.hintN)),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: BKText.body.copyWith(fontWeight: FontWeight.w800)),
+                      Text('Rp${rupiah(item.price)}', style: BKText.hintN),
+                    ]),
+                  ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.drag_handle_rounded, color: BK.ink3),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    ]);
   }
 
   Widget _emptyItem(BuildContext context, ResourceDetailController c, bool isMain) {

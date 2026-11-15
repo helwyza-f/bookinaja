@@ -243,7 +243,7 @@ func (r *Repository) loadItemsByResourceIDs(ctx context.Context, ids []uuid.UUID
 		SELECT *
 		FROM resource_items
 		WHERE resource_id IN (?)
-		ORDER BY resource_id, item_type ASC, is_default DESC, price ASC
+		ORDER BY resource_id, item_type ASC, sort_order ASC, is_default DESC, price ASC, name ASC
 	`, ids)
 	if err != nil {
 		return nil, err
@@ -345,7 +345,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 		WHERE r.tenant_id = $1
 		  AND r.status != 'deleted'
 		  AND ri.item_type IN ('main_option', 'main', 'console_option')
-		ORDER BY r.sort_order ASC, r.created_at DESC, ri.is_default DESC, ri.price ASC
+		ORDER BY r.sort_order ASC, r.created_at DESC, ri.sort_order ASC, ri.is_default DESC, ri.price ASC, ri.name ASC
 	`, tenantID)
 	if err != nil {
 		return nil, err
@@ -422,7 +422,7 @@ func (r *Repository) ListAddonCatalogByTenant(ctx context.Context, tenantID uuid
 		WHERE r.tenant_id = $1
 		  AND r.status != 'deleted'
 		  AND ri.item_type = 'add_on'
-		ORDER BY r.sort_order ASC, r.created_at DESC, ri.price ASC
+		ORDER BY r.sort_order ASC, r.created_at DESC, ri.sort_order ASC, ri.price ASC, ri.name ASC
 	`, tenantID)
 	if err != nil {
 		return nil, err
@@ -570,11 +570,14 @@ func (r *Repository) CreateItem(ctx context.Context, item ResourceItem) (*Resour
 	queryInsert := `
         INSERT INTO resource_items (
             id, resource_id, name, price, price_unit, 
-            unit_duration, item_type, is_default, metadata
-        ) 
+            unit_duration, item_type, is_default, metadata, sort_order
+        )
         VALUES (
             :id, :resource_id, :name, :price, :price_unit, 
-            :unit_duration, :item_type, :is_default, :metadata
+            :unit_duration, :item_type, :is_default, :metadata,
+            -- item baru → paling bawah di grupnya (urutan manual 000177)
+            (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM resource_items
+             WHERE resource_id = :resource_id AND item_type = :item_type)
         )`
 
 	_, err = tx.NamedExecContext(ctx, queryInsert, item)
@@ -685,7 +688,7 @@ func (r *Repository) GetOneWithItems(ctx context.Context, id uuid.UUID) (*Resour
 	err = r.db.SelectContext(ctx, &items, `
         SELECT * FROM resource_items 
         WHERE resource_id = $1 
-        ORDER BY item_type ASC, is_default DESC, price ASC`, id)
+        ORDER BY item_type ASC, sort_order ASC, is_default DESC, price ASC, name ASC`, id)
 
 	if err == nil {
 		for i := range items {
@@ -772,7 +775,7 @@ func (r *Repository) GetTenantIDByItemID(ctx context.Context, itemID uuid.UUID) 
 
 func (r *Repository) ListItemsByResource(ctx context.Context, resourceID uuid.UUID) ([]ResourceItem, error) {
 	var items []ResourceItem
-	query := `SELECT * FROM resource_items WHERE resource_id = $1 ORDER BY item_type ASC, is_default DESC, price ASC`
+	query := `SELECT * FROM resource_items WHERE resource_id = $1 ORDER BY item_type ASC, sort_order ASC, is_default DESC, price ASC, name ASC`
 	err := r.db.SelectContext(ctx, &items, query, resourceID)
 	return items, err
 }
@@ -789,6 +792,37 @@ func (r *Repository) Reorder(ctx context.Context, tenantID uuid.UUID, ids []uuid
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE resources SET sort_order = $1 WHERE id = $2 AND tenant_id = $3`,
 			i, id, tenantID); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.InvalidateTenantCache(ctx, tenantID)
+	}
+	return nil
+}
+
+// ReorderItems menyimpan urutan tampil paket/add-on satu resource (milik tenant).
+func (r *Repository) ReorderItems(ctx context.Context, tenantID, resourceID uuid.UUID, ids []uuid.UUID) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var owned bool
+	if err := tx.GetContext(ctx, &owned,
+		`SELECT EXISTS(SELECT 1 FROM resources WHERE id = $1 AND tenant_id = $2)`, resourceID, tenantID); err != nil {
+		return err
+	}
+	if !owned {
+		return fmt.Errorf("resource tidak ditemukan")
+	}
+	for i, id := range ids {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE resource_items SET sort_order = $1 WHERE id = $2 AND resource_id = $3`,
+			i+1, id, resourceID); err != nil {
 			return err
 		}
 	}

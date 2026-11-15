@@ -140,4 +140,6 @@ type ResourceItem struct {
 	IsDefault    bool      `db:"is_default" json:"is_default"`
 	// FIX: Gunakan pointer agar bisa handle NULL dari DB
 	Metadata *json.RawMessage `db:"metadata" json:"metadata"`
+	// Urutan tampil manual (migration 000177). WAJIB dipetakan: SELECT * FROM resource_items.
+	SortOrder int `db:"sort_order" json:"sort_order"`
 }

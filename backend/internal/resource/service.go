@@ -330,3 +330,24 @@ func (s *Service) ReorderResources(ctx context.Context, tenantID string, ids []s
 	}
 	return s.repo.Reorder(ctx, tid, parsed)
 }
+
+// ReorderItems menyimpan urutan paket/add-on sebuah resource.
+func (s *Service) ReorderItems(ctx context.Context, tenantID, resourceID string, ids []string) error {
+	tid, err := uuid.Parse(tenantID)
+	if err != nil {
+		return err
+	}
+	rid, err := uuid.Parse(resourceID)
+	if err != nil {
+		return err
+	}
+	parsed := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		u, err := uuid.Parse(id)
+		if err != nil {
+			return err
+		}
+		parsed = append(parsed, u)
+	}
+	return s.repo.ReorderItems(ctx, tid, rid, parsed)
+}
