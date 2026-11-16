@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'ui/mascot.dart';
 
@@ -139,6 +140,13 @@ class BK {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
+        // Tanpa statusBarColor: default AppBar memanggil setStatusBarColor
+        // (usang di Android 15). Edge-to-edge → bar sudah transparan.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
       ),
     );
   }

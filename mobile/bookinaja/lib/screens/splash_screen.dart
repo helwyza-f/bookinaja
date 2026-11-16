@@ -79,9 +79,11 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Latar terang → ikon status bar gelap agar terbaca.
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: _brandLight,
+      // Tanpa warna bar (API usang di Android 15); edge-to-edge → latar splash
+      // tembus di belakang bar.
+      value: const SystemUiOverlayStyle(
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
