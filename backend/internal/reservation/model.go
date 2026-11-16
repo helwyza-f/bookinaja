@@ -87,8 +87,6 @@ type BookingOption struct {
 	ResourceItemID uuid.UUID `db:"resource_item_id" json:"resource_item_id"`
 	Quantity       int       `db:"quantity" json:"quantity"`
 	PriceAtBooking float64   `db:"price_at_booking" json:"price_at_booking"`
-	// Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
-	PostSession bool `db:"post_session" json:"post_session"`
 }
 
 type CreateBookingReq struct {
@@ -410,6 +408,8 @@ type BookingOptionDetail struct {
 	Quantity       int       `db:"quantity" json:"quantity"`
 	UnitPrice      float64   `db:"unit_price" json:"unit_price"`
 	PriceAtBooking float64   `db:"price_at_booking" json:"price_at_booking"`
+	// Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
+	PostSession bool `db:"post_session" json:"post_session"`
 }
 
 type ResourceItemSimple struct {
