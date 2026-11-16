@@ -794,14 +794,20 @@ export function BookingDetailView({
   const [settleMethod, setSettleMethod] = useState("");
   const [settleCash, setSettleCash] = useState("");
   const hasPendingManualVerification = pendingManualAttempts.length > 0;
+  // Sisa tagihan NYATA = total − dibayar. booking.balance_due = total − max(dibayar, DP),
+  // jadi booking Tanpa DP / belum bayar tampil kurang (mis. Rp250rb padahal Rp500rb).
+  const realDue =
+    booking?.payment_status === "settled"
+      ? 0
+      : Math.max(Number(booking?.grand_total || 0) - Number(booking?.paid_amount || 0), 0);
   const isPaymentSettled =
     booking?.payment_status === "settled" ||
-    (booking?.payment_status === "paid" && Number(booking?.balance_due || 0) === 0);
+    (booking?.payment_status === "paid" && realDue === 0);
   const status = String(booking?.status || "").toLowerCase();
   const paymentStatus = String(booking?.payment_status || "").toLowerCase();
   const hasDepositOverride = Boolean(booking?.deposit_override_active);
   const sessionStatusMeta = adminSessionStatusMeta(status);
-  const paymentStatusMeta = adminPaymentStatusMeta(paymentStatus, booking?.balance_due, hasDepositOverride);
+  const paymentStatusMeta = adminPaymentStatusMeta(paymentStatus, realDue, hasDepositOverride);
   const isFinalBooking = status === "completed" || status === "cancelled";
   const internalNote = String(booking?.internal_note || "").trim();
   const pricingRuleDiscount = Number(booking?.pricing_rule_discount || 0);
@@ -872,14 +878,14 @@ export function BookingDetailView({
     !isPaymentSettled &&
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
-    Number(booking?.balance_due || 0) > 0);
+    realDue > 0);
   // Sesi aktif + masih ada sisa → "Akhiri & Lunasi" (pelunasan baru sah setelah selesai).
   const canCompleteAndSettle = allow("complete_and_settle",
     status === "active" &&
     !isPaymentSettled &&
     !hasPendingManualVerification &&
     paymentStatus !== "awaiting_verification" &&
-    Number(booking?.balance_due || 0) > 0);
+    realDue > 0);
   const canConfirmBooking = hasPermission(adminUser, "bookings.confirm");
   const canStartSession = hasPermission(adminUser, "sessions.start");
   const canCompleteSession = hasPermission(adminUser, "sessions.complete");
@@ -1524,7 +1530,7 @@ export function BookingDetailView({
     end_time: booking.end_time,
     grand_total: booking.grand_total,
     paid_amount: booking.paid_amount,
-    balance_due: booking.balance_due,
+    balance_due: realDue,
     payment_status: booking.payment_status,
     options: booking.options,
     orders: booking.orders,
@@ -1969,18 +1975,18 @@ export function BookingDetailView({
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {Number(booking.balance_due || 0) > 0 ? "Belum dibayar" : "Status"}
+                {realDue > 0 ? "Belum dibayar" : "Status"}
               </div>
               <p
                 className={cn(
                   "mt-1 text-sm font-semibold",
-                  Number(booking.balance_due || 0) > 0
+                  realDue > 0
                     ? "text-rose-600 dark:text-rose-400"
                     : "text-emerald-600 dark:text-emerald-400",
                 )}
               >
-                {Number(booking.balance_due || 0) > 0
-                  ? `Rp${formatIDR(booking.balance_due || 0)}`
+                {realDue > 0
+                  ? `Rp${formatIDR(realDue)}`
                   : "Lunas"}
               </p>
             </div>
@@ -2727,7 +2733,7 @@ export function BookingDetailView({
                 </DialogDescription>
               </DialogHeader>
               {(() => {
-                const amount = Number(booking?.balance_due || 0);
+                const amount = realDue;
                 const isCash = selectedSettleDetail?.code === "cash";
                 const isAuto = selectedSettleDetail?.verification_type === "auto";
                 const received = parseThousands(settleCash);
