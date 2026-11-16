@@ -1244,7 +1244,9 @@ func (r *Repository) GetActiveBookings(ctx context.Context, customerID uuid.UUID
 		SELECT 
 			'booking' as kind, b.id, b.tenant_id, t.name as tenant_name, t.slug as tenant_slug,
 			res.name as resource, b.start_time as date, b.end_time as end_date,
-			b.grand_total, b.deposit_amount, b.paid_amount, b.balance_due,
+			b.grand_total, b.deposit_amount, b.paid_amount,
+			-- Sisa nyata utk customer = total − dibayar (balance_due kolom = total − max(dibayar, DP)).
+			CASE WHEN COALESCE(b.payment_status, '') = 'settled' THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END AS balance_due,
 			b.status, b.payment_status, b.payment_method,
 			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) +
 			COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_spent
@@ -1278,7 +1280,9 @@ func (r *Repository) GetPastHistory(ctx context.Context, customerID uuid.UUID, l
 		SELECT 
 			'booking' as kind, b.id, b.tenant_id, t.name as tenant_name, t.slug as tenant_slug,
 			res.name as resource, b.start_time as date, b.end_time as end_date,
-			b.grand_total, b.deposit_amount, b.paid_amount, b.balance_due,
+			b.grand_total, b.deposit_amount, b.paid_amount,
+			-- Sisa nyata utk customer = total − dibayar (balance_due kolom = total − max(dibayar, DP)).
+			CASE WHEN COALESCE(b.payment_status, '') = 'settled' THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END AS balance_due,
 			b.status, b.payment_status, b.payment_method,
 			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) +
 			COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_spent
@@ -1316,7 +1320,7 @@ func (r *Repository) GetTransactionHistory(ctx context.Context, customerID, tena
 				COALESCE(b.grand_total, 0)::bigint AS grand_total,
 				COALESCE(b.deposit_amount, 0)::bigint AS deposit_amount,
 				COALESCE(b.paid_amount, 0)::bigint AS paid_amount,
-				COALESCE(b.balance_due, 0)::bigint AS balance_due,
+				(CASE WHEN COALESCE(b.payment_status, '') = 'settled' THEN 0 ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0) END)::bigint AS balance_due,
 				COALESCE(b.status, '') AS status,
 				COALESCE(b.payment_status, '') AS payment_status,
 				COALESCE(b.payment_method, '') AS payment_method,

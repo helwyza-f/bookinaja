@@ -855,8 +855,17 @@ class _DetailView extends StatelessWidget {
     final t = e.title.toLowerCase();
     IconData icon;
     Color color;
+    // Urutan & kata kunci SAMA dengan timelineMeta di web (booking-detail-view.tsx).
     if (t.contains('batal') || t.contains('cancel') || t.contains('tolak')) {
       (icon, color) = (Icons.block_rounded, BK.crit);
+    } else if (t.contains('diganti')) {
+      (icon, color) = (Icons.swap_horiz_rounded, BK.accent);
+    } else if (t.contains('dikurangi') || t.contains('dihapus')) {
+      (icon, color) = (Icons.remove_circle_outline_rounded, BK.pend);
+    } else if (t.contains('ditambah') || t.contains('tambahan') || t.contains('add-on') || t.contains('menu')) {
+      (icon, color) = (Icons.add_circle_outline_rounded, BK.accent);
+    } else if (t.contains('perpanj')) {
+      (icon, color) = (Icons.more_time_rounded, BK.accent);
     } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
       (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
     } else if (t.contains('mulai')) {

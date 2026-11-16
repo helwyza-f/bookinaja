@@ -361,9 +361,12 @@ export default function CustomerBookingDetail() {
   );
 
   const depositAmount = Number(booking?.deposit_amount || 0);
-  const balanceDue = Number(booking?.balance_due || 0);
   const paidAmount = Number(booking?.paid_amount || 0);
   const paymentStatus = String(booking?.payment_status || "").toLowerCase();
+  // Sisa NYATA = total − dibayar (sama dgn admin & nominal yang ditagih server).
+  // balance_due backend = total − max(dibayar, DP) → booking Tanpa DP tampil setengah.
+  const balanceDue =
+    paymentStatus === "settled" ? 0 : Math.max(Number(booking?.grand_total || 0) - paidAmount, 0);
   const sessionStatus = String(booking?.status || "").toLowerCase();
 
   // Muat ulasan yg sudah ada (jika booking selesai) → tombol jadi "Ubah ulasan".

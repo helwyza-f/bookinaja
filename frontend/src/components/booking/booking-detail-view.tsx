@@ -28,6 +28,14 @@ import {
   Wallet,
   type LucideIcon,
   Link2,
+  Repeat,
+  MinusCircle,
+  PlusCircle,
+  TimerReset,
+  Play,
+  BadgeCheck,
+  Banknote,
+  History,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -372,6 +380,26 @@ type AdminControlCardProps = {
   variant?: "tile" | "row";
   eyebrow?: string;
 };
+
+/**
+ * Ikon + warna event timeline, di-infer dari judul. Urutan & kata kunci SAMA
+ * dengan _bookingEntry di mobile (booking_detail.dart) — jaga paritas.
+ */
+function timelineMeta(title: string): { icon: LucideIcon; className: string } {
+  const t = title.toLowerCase();
+  const has = (...k: string[]) => k.some((x) => t.includes(x));
+  if (has("batal", "cancel", "tolak")) return { icon: Ban, className: "bg-rose-50 text-rose-600 dark:bg-rose-500/15" };
+  if (has("diganti")) return { icon: Repeat, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("dikurangi", "dihapus")) return { icon: MinusCircle, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
+  if (has("ditambah", "tambahan", "add-on", "menu")) return { icon: PlusCircle, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("perpanj")) return { icon: TimerReset, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("lunas", "bayar", "pembayaran")) return { icon: Wallet, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("mulai")) return { icon: Play, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("selesai", "akhir")) return { icon: CheckCircle2, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("konfirmasi")) return { icon: BadgeCheck, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("dp", "deposit")) return { icon: Banknote, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
+  return { icon: History, className: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300" };
+}
 
 function AdminControlCard({
   title,
@@ -1224,17 +1252,23 @@ export function BookingDetailView({
               return (
                 <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
                   {!last ? (
-                    <span className="absolute left-[7px] top-4 h-full w-px bg-slate-200 dark:bg-white/10" aria-hidden />
+                    <span className="absolute left-4 top-8 h-full w-px bg-slate-200 dark:bg-white/10" aria-hidden />
                   ) : null}
-                  <span
-                    className={cn(
-                      "relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-white shadow-sm ring-1 dark:border-[#0f0f17]",
-                      last
-                        ? "bg-[var(--bookinaja-600)] ring-[var(--bookinaja-300)]"
-                        : "bg-slate-300 ring-slate-200 dark:bg-white/30 dark:ring-white/10",
-                    )}
-                    aria-hidden
-                  />
+                  {(() => {
+                    const meta = timelineMeta(event.title || event.event_type || "");
+                    const Icon = meta.icon;
+                    return (
+                      <span
+                        className={cn(
+                          "relative z-[1] flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white dark:ring-[#0f0f17]",
+                          meta.className,
+                        )}
+                        aria-hidden
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                    );
+                  })()}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                       <p className="text-sm font-semibold text-slate-950 dark:text-white">
