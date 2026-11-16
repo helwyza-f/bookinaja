@@ -2625,90 +2625,152 @@ func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID stri
 	}
 }
 
-
-// ensurePostSessionChargeable: hanya sesi SELESAI yang BELUM lunas & tak
-// menunggu verifikasi bayar. Booking lunas terkunci (laporan aman).
-func (s *Service) ensurePostSessionChargeable(ctx context.Context, bID, tID uuid.UUID) (*BookingDetail, error) {
+// ensureItemsEditable: rincian boleh diubah selama sesi BERJALAN atau SELESAI,
+// belum lunas & tak menunggu verifikasi bayar. Booking lunas terkunci.
+func (s *Service) ensureItemsEditable(ctx context.Context, bID, tID uuid.UUID) (*BookingDetail, error) {
 	detail, err := s.repo.FindByID(ctx, bID, tID)
 	if err != nil || detail == nil {
 		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
 	}
-	if strings.ToLower(strings.TrimSpace(detail.Status)) != "completed" {
-		return nil, errors.New("TAMBAHAN SETELAH SESI HANYA UNTUK BOOKING YANG SUDAH SELESAI")
-	}
-	actions := computeAllowedActions(detail, time.Now(), false)
-	if !actions.PostSessionCharge {
-		return nil, errors.New("BOOKING SUDAH LUNAS / MENUNGGU VERIFIKASI — TAGIHAN TERKUNCI")
+	if !computeAllowedActions(detail, time.Now(), false).EditItems {
+		return nil, errors.New("RINCIAN TERKUNCI — BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
 	}
 	return detail, nil
 }
 
-func (s *Service) AddPostSessionCharge(ctx context.Context, bookingID, tenantID string, kind, itemID, label string, amount float64, actor ActorContext) error {
+func parseBookingTenant(bookingID, tenantID string) (uuid.UUID, uuid.UUID, error) {
 	bID, err := uuid.Parse(bookingID)
 	if err != nil {
-		return errors.New("ID BOOKING TIDAK VALID")
+		return uuid.Nil, uuid.Nil, errors.New("ID BOOKING TIDAK VALID")
 	}
 	tID, err := uuid.Parse(tenantID)
 	if err != nil {
-		return errors.New("ID TENANT TIDAK VALID")
+		return uuid.Nil, uuid.Nil, errors.New("ID TENANT TIDAK VALID")
 	}
-	if _, err := s.ensurePostSessionChargeable(ctx, bID, tID); err != nil {
+	return bID, tID, nil
+}
+
+// AddBookingItemReq: kind = package | addon | fnb (item_id, qty) | custom (label, amount).
+type AddBookingItemReq struct {
+	Kind   string  `json:"kind"`
+	ItemID string  `json:"item_id"`
+	Qty    int     `json:"qty"`
+	Label  string  `json:"label"`
+	Amount float64 `json:"amount"`
+}
+
+// AddBookingItem menambah item ke rincian.
+//   - sesi berjalan: paket = perpanjang (jam selesai mundur), add-on/menu = alur lama.
+//   - sesi selesai: hanya menambah tagihan (jadwal tak berubah), ditandai post_session.
+func (s *Service) AddBookingItem(ctx context.Context, bookingID, tenantID string, req AddBookingItemReq, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
 		return err
 	}
-	ch := PostSessionCharge{Kind: strings.ToLower(strings.TrimSpace(kind))}
-	switch ch.Kind {
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
+		return err
+	}
+	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	active := isActiveStatus(detail.Status)
+	qty := req.Qty
+	if qty < 1 {
+		qty = 1
+	}
+
+	switch kind {
+	case "package":
+		if active {
+			return s.ExtendSessionWithItem(ctx, bookingID, tenantID, qty, req.ItemID, actor)
+		}
+	case "addon":
+		if active {
+			return s.AddAddonOrder(ctx, bookingID, tenantID, req.ItemID, actor)
+		}
+	case "fnb":
+		fID, err := uuid.Parse(strings.TrimSpace(req.ItemID))
+		if err != nil {
+			return errors.New("MENU WAJIB DIPILIH")
+		}
+		if active {
+			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty}, actor)
+		}
+		if !detail.ControllerFeatures.EnableFnb {
+			return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
+		}
+		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, actor); err != nil {
+			return err
+		}
+		s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)
+		return nil
+	case "custom":
+	default:
+		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+	}
+
+	ch := PostSessionCharge{Kind: kind, PostSession: !active}
+	switch kind {
 	case "package", "addon":
-		iid, err := uuid.Parse(strings.TrimSpace(itemID))
+		iid, err := uuid.Parse(strings.TrimSpace(req.ItemID))
 		if err != nil {
 			return errors.New("ITEM WAJIB DIPILIH")
 		}
 		ch.ItemID = &iid
 	case "custom":
-		ch.Label = strings.TrimSpace(label)
+		ch.Label = strings.TrimSpace(req.Label)
 		if r := []rune(ch.Label); len(r) > 60 {
 			ch.Label = string(r[:60])
 		}
 		if ch.Label == "" {
 			return errors.New("NAMA BIAYA WAJIB DIISI")
 		}
-		if amount < 1 || amount > 100_000_000 {
+		if req.Amount < 1 || req.Amount > 100_000_000 {
 			return errors.New("NOMINAL TIDAK VALID")
 		}
-		ch.Amount = math.Round(amount)
-	default:
-		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+		ch.Amount = math.Round(req.Amount)
 	}
 	if err := s.repo.AddPostSessionCharge(ctx, bID, ch, actor); err != nil {
 		return err
 	}
-	s.afterPostSessionChange(ctx, bID, tID, "charge.post_session.added", actor)
+	s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)
 	return nil
 }
 
-func (s *Service) RemovePostSessionCharge(ctx context.Context, bookingID, tenantID, optionID string, actor ActorContext) error {
-	bID, err := uuid.Parse(bookingID)
+// ReduceBookingItem mengurangi 1 unit item rincian (kind = option | order).
+func (s *Service) ReduceBookingItem(ctx context.Context, bookingID, tenantID, kind, itemID string, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
 	if err != nil {
-		return errors.New("ID BOOKING TIDAK VALID")
-	}
-	tID, err := uuid.Parse(tenantID)
-	if err != nil {
-		return errors.New("ID TENANT TIDAK VALID")
-	}
-	oID, err := uuid.Parse(optionID)
-	if err != nil {
-		return errors.New("TAMBAHAN TIDAK DITEMUKAN")
-	}
-	if _, err := s.ensurePostSessionChargeable(ctx, bID, tID); err != nil {
 		return err
 	}
-	if err := s.repo.RemovePostSessionCharge(ctx, bID, oID, actor); err != nil {
+	iID, err := uuid.Parse(itemID)
+	if err != nil {
+		return errors.New("ITEM TIDAK DITEMUKAN")
+	}
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
 		return err
 	}
-	s.afterPostSessionChange(ctx, bID, tID, "charge.post_session.removed", actor)
+	switch kind {
+	case "option":
+		err = s.repo.ReduceBookingOption(ctx, bID, iID, isActiveStatus(detail.Status), actor)
+	case "order":
+		err = s.repo.ReduceBookingOrderItem(ctx, bID, iID, actor)
+	default:
+		return errors.New("JENIS ITEM TIDAK VALID")
+	}
+	if err != nil {
+		return err
+	}
+	s.afterItemsChange(ctx, bID, tID, "charge.item.removed", actor)
 	return nil
 }
 
-func (s *Service) afterPostSessionChange(ctx context.Context, bID, tID uuid.UUID, event string, actor ActorContext) {
+func isActiveStatus(status string) bool {
+	st := strings.ToLower(strings.TrimSpace(status))
+	return st == "active" || st == "ongoing"
+}
+
+func (s *Service) afterItemsChange(ctx context.Context, bID, tID uuid.UUID, event string, actor ActorContext) {
 	s.customerService.InvalidateTenantCache(ctx, tID)
 	if detail, err := s.repo.FindByID(ctx, bID, tID); err == nil {
 		s.emitBookingRealtime(ctx, event, detail, map[string]any{

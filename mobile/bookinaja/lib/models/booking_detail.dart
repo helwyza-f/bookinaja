@@ -208,14 +208,32 @@ class OrderLine {
   final int quantity;
   final int subtotal;
   final String id;
-  // Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
+  // Ditambah setelah sesi selesai.
   final bool postSession;
-  const OrderLine({required this.name, required this.quantity, required this.subtotal, this.id = '', this.postSession = false});
+  // 'option' (booking_options) | 'order' (F&B) — utk endpoint kurangi item.
+  final String kind;
+  final String itemType;
+  const OrderLine({
+    required this.name,
+    required this.quantity,
+    required this.subtotal,
+    this.id = '',
+    this.postSession = false,
+    this.kind = 'option',
+    this.itemType = '',
+  });
+  bool get isMainPackage => itemType == 'main_option' || itemType == 'console_option' || itemType == 'main';
 
   factory OrderLine.fnb(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     final qty = (j['quantity'] is num) ? (j['quantity'] as num).toInt() : 1;
-    return OrderLine(name: '${j['item_name'] ?? '-'}', quantity: qty, subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)));
+    return OrderLine(
+      name: '${j['item_name'] ?? '-'}',
+      quantity: qty,
+      subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)),
+      id: '${j['id'] ?? ''}',
+      kind: 'order',
+    );
   }
   factory OrderLine.option(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -229,6 +247,7 @@ class OrderLine {
       subtotal: subtotal,
       id: '${j['id'] ?? ''}',
       postSession: j['post_session'] == true,
+      itemType: '${j['item_type'] ?? ''}',
     );
   }
 }
@@ -418,9 +437,8 @@ class BookingDetail {
   bool get canRecordDeposit => _a('record_deposit', _needDeposit);
   bool get canOverrideDeposit => _a('override_deposit', _needDeposit);
   bool get canExtend => _a('extend', isActive);
-  // Sesi selesai & belum lunas → tambah durasi/add-on/biaya lain.
-  bool get canPostSessionCharge => _a('post_session_charge', false);
-  List<OrderLine> get postSessionLines => options.where((o) => o.postSession).toList();
+  // Rincian bisa ditambah/dikurangi: sesi berjalan/selesai & belum lunas.
+  bool get canEditItems => _a('edit_items', false);
   bool get canSendReceipt => _a('send_receipt', isPaymentSettled);
   // Kirim nota lewat server (WABA tenant / nomor Bookinaja). False bila tenant
   // mematikan WA otomatis & belum punya WABA → kirim dari WA sendiri.

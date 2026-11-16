@@ -789,7 +789,7 @@ func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenan
 		SELECT sm.item_id, -SUM(sm.delta)::numeric AS qty
 		FROM stock_movements sm
 		JOIN order_items oi ON oi.id = sm.ref_id
-		WHERE sm.tenant_id = $1 AND sm.ref_type = 'order_item' AND sm.reason = 'sale'
+		WHERE sm.tenant_id = $1 AND sm.ref_type = 'order_item' AND sm.reason IN ('sale', 'void_return')
 		  AND oi.booking_id = $2
 		GROUP BY sm.item_id`, tenantID, bookingID); err != nil {
 		return err
@@ -800,6 +800,52 @@ func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenan
 			continue
 		}
 		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &bookingID}
+		m.SetActor(actorID)
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReturnBookingItemTx mengembalikan sebagian (fraction 0..1) stok bersih yang
+// terpotong untuk satu baris order_item booking — dipakai saat pesanan
+// dikurangi/dihapus dari rincian. Dicatat ber-ref order_item + void_return,
+// sehingga ReturnBookingSaleTx (batal booking) menghitung bersih & tak dobel.
+func (r *Repository) ReturnBookingItemTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID uuid.UUID, fraction float64, actorID *uuid.UUID) error {
+	if fraction <= 0 {
+		return nil
+	}
+	if fraction > 1 {
+		fraction = 1
+	}
+	st, err := r.moduleStateTx(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !st.active() {
+		return nil
+	}
+	type line struct {
+		ItemID uuid.UUID `db:"item_id"`
+		Qty    float64   `db:"qty"`
+	}
+	var lines []line
+	if err := tx.SelectContext(ctx, &lines, `
+		SELECT sm.item_id, -SUM(sm.delta)::numeric AS qty
+		FROM stock_movements sm
+		WHERE sm.tenant_id = $1 AND sm.ref_type = 'order_item' AND sm.ref_id = $2
+		  AND sm.reason IN ('sale', 'void_return')
+		GROUP BY sm.item_id`, tenantID, orderItemID); err != nil {
+		return err
+	}
+	refType := "order_item"
+	for _, ln := range lines {
+		q := ln.Qty * fraction
+		if q <= 0 {
+			continue
+		}
+		m := Movement{ItemID: ln.ItemID, Delta: q, Reason: ReasonVoidReturn, RefType: &refType, RefID: &orderItemID}
 		m.SetActor(actorID)
 		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err

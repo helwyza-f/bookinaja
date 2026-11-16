@@ -938,33 +938,27 @@ func (h *Handler) MarkRefunded(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "REFUND DITANDAI SELESAI"})
 }
 
-
-// POST /bookings/:id/post-session-charges — tambah tagihan setelah sesi selesai.
-func (h *Handler) AddPostSessionCharge(c *gin.Context) {
-	var req struct {
-		Kind   string  `json:"kind"`
-		ItemID string  `json:"item_id"`
-		Label  string  `json:"label"`
-		Amount float64 `json:"amount"`
-	}
+// POST /bookings/:id/items — tambah item ke rincian (paket/add-on/menu/biaya lain).
+func (h *Handler) AddBookingItem(c *gin.Context) {
+	var req AddBookingItemReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "INPUT TIDAK VALID"})
 		return
 	}
-	if err := h.service.AddPostSessionCharge(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
-		req.Kind, req.ItemID, req.Label, req.Amount, h.adminActor(c)); err != nil {
+	if err := h.service.AddBookingItem(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "TAMBAHAN DICATAT"})
+	c.JSON(http.StatusOK, gin.H{"message": "ITEM DITAMBAHKAN"})
 }
 
-// DELETE /bookings/:id/post-session-charges/:option_id — hapus tambahan (PIN manajer bila aktif).
-func (h *Handler) RemovePostSessionCharge(c *gin.Context) {
-	if err := h.service.RemovePostSessionCharge(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
-		c.Param("option_id"), h.adminActor(c)); err != nil {
+// DELETE /bookings/:id/items/:kind/:item_id — kurangi 1 unit (kind: option|order).
+// PIN manajer bila tenant mengaktifkannya.
+func (h *Handler) ReduceBookingItem(c *gin.Context) {
+	if err := h.service.ReduceBookingItem(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
+		c.Param("kind"), c.Param("item_id"), h.adminActor(c)); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "TAMBAHAN DIHAPUS"})
+	c.JSON(http.StatusOK, gin.H{"message": "ITEM DIKURANGI"})
 }

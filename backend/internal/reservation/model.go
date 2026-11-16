@@ -212,8 +212,9 @@ type BookingAllowedActions struct {
 	SendReceipt       bool `json:"send_receipt"`        // nota boleh dibagikan (lunas)
 	SendReceiptServer bool `json:"send_receipt_server"` // boleh lewat server (lihat fonnte.ServerReceiptAllowed)
 	NeedsRefund       bool `json:"needs_refund"`
-	// Sesi selesai & belum lunas → boleh tambah durasi/add-on/biaya lain.
-	PostSessionCharge bool `json:"post_session_charge"`
+	// Rincian bisa ditambah/dikurangi: sesi berjalan/selesai, belum lunas,
+	// tak menunggu verifikasi.
+	EditItems bool `json:"edit_items"`
 }
 
 type BookingPaymentMethod struct {

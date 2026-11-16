@@ -64,10 +64,12 @@ import {
 } from "@/lib/realtime/event-types";
 import { BookingLiveController, type ExtendPackage } from "@/components/customer/booking-live-controller";
 import { TimePickerField } from "@/components/bk/time-picker-field";
-import { PostSessionCharges } from "@/components/booking/post-session-charges";
+import { BookingItemAdder, ReduceItemButton } from "@/components/booking/booking-items-editor";
 
 type BookingOption = {
   id?: string;
+  /** Semua id baris asli yang tergabung (untuk kurangi 1 unit). */
+  ids?: string[];
   post_session?: boolean;
   item_name?: string;
   item_type?: string;
@@ -79,6 +81,8 @@ type BookingOption = {
 };
 
 type BookingOrder = {
+  id?: string;
+  ids?: string[];
   fnb_item_id?: string;
   item_name?: string;
   quantity?: number;
@@ -613,18 +617,20 @@ export function BookingDetailView({
 
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
-    // Tambahan setelah sesi ditampilkan terpisah (kartu PostSessionCharges).
-    const groups = booking.options.filter((o) => !o.post_session).reduce<Record<string, BookingOption>>((acc, item) => {
+    const groups = booking.options.reduce<Record<string, BookingOption>>((acc, item) => {
       const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}`;
       if (!acc[key]) {
         acc[key] = {
           ...item,
+          ids: item.id ? [item.id] : [],
           quantity: Number(item.quantity || 0),
           totalPrice: Number(item.price_at_booking || 0),
         };
       } else {
         acc[key] = {
           ...acc[key],
+          ids: [...(acc[key].ids || []), ...(item.id ? [item.id] : [])],
+          post_session: acc[key].post_session || item.post_session,
           quantity: Number(acc[key].quantity || 0) + Number(item.quantity || 0),
           totalPrice: Number(acc[key].totalPrice || 0) + Number(item.price_at_booking || 0),
         };
@@ -646,6 +652,7 @@ export function BookingDetailView({
       if (!acc[key]) {
         acc[key] = {
           ...item,
+          ids: item.id ? [item.id] : [],
           quantity: Number(item.quantity || 0),
           subtotal: Number(item.subtotal || 0),
         };
@@ -653,6 +660,7 @@ export function BookingDetailView({
       else {
         acc[key] = {
           ...acc[key],
+          ids: [...(acc[key].ids || []), ...(item.id ? [item.id] : [])],
           quantity: Number(acc[key].quantity || 0) + Number(item.quantity || 0),
           subtotal: Number(acc[key].subtotal || 0) + Number(item.subtotal || 0),
         };
@@ -936,9 +944,13 @@ export function BookingDetailView({
   const showLiveController = status === "active" && Boolean(booking?.id);
   const canAddFnb = showLiveController && enableFnb && canManageLiveOrders;
   const canAddAddon = showLiveController && enableAddons && canManageLiveOrders;
+  // Rincian bisa ditambah/dikurangi selama belum lunas (sesi berjalan/selesai).
+  const canEditItems = allow("edit_items", false) && canManageLiveOrders;
+  const mainUnitCount = mainOptions.reduce((n, o) => n + Number(o.quantity || 0), 0);
+  const lastId = (ids?: string[]) => (ids && ids.length ? ids[ids.length - 1] : undefined);
 
   useEffect(() => {
-    if (!showLiveController || !enableFnb || !canManageLiveOrders) {
+    if (!(showLiveController || canEditItems) || !enableFnb || !canManageLiveOrders) {
       setFnbCatalog([]);
       return;
     }
@@ -957,7 +969,7 @@ export function BookingDetailView({
     return () => {
       cancelled = true;
     };
-  }, [showLiveController, enableFnb, canManageLiveOrders]);
+  }, [showLiveController, canEditItems, enableFnb, canManageLiveOrders]);
 
   const handleExtendSession = useCallback(
     async (count: number, itemId?: string) => {
@@ -2093,18 +2105,6 @@ export function BookingDetailView({
           </Card>
         ) : null}
 
-          <div className="order-2 xl:col-span-8 xl:order-1">
-            <PostSessionCharges
-              bookingId={booking.id}
-              items={(booking.options || []).filter((o) => o.post_session)}
-              packages={((booking as { resource_extend_options?: ExtendPackage[] }).resource_extend_options || []).map(
-                (p) => ({ id: p.id, name: p.name, price: Number(p.price || 0) }),
-              )}
-              addons={enableAddons ? controllerAddonItems : []}
-              canEdit={allow("post_session_charge", false)}
-              onChanged={() => fetchDetail("background")}
-            />
-          </div>
           <Card className="order-2 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:space-y-6 md:p-6 dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:order-1">
             <div className="flex items-center justify-between">
               <div>
@@ -2116,6 +2116,19 @@ export function BookingDetailView({
                 {visibleItemCount} item
               </Badge>
             </div>
+
+            {canEditItems ? (
+              <BookingItemAdder
+                bookingId={booking.id}
+                sessionActive={status === "active"}
+                packages={((booking as { resource_extend_options?: ExtendPackage[] }).resource_extend_options || []).map(
+                  (p) => ({ id: p.id, name: p.name, price: Number(p.price || 0) }),
+                )}
+                addons={enableAddons ? controllerAddonItems : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                onChanged={() => fetchDetail("background")}
+              />
+            ) : null}
 
             <div className="space-y-5">
               <div className="space-y-3">
@@ -2139,10 +2152,25 @@ export function BookingDetailView({
                               {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(opt.totalPrice || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(opt.totalPrice || 0))}
+                            </p>
+                            {canEditItems && mainUnitCount > 1 ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="option"
+                                itemId={lastId(opt.ids)}
+                                name={opt.item_name}
+                                unitPrice={Number(opt.displayUnitPrice || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
+                        {opt.post_session ? (
+                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ada tambahan setelah sesi</p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -2175,10 +2203,25 @@ export function BookingDetailView({
                               {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(opt.totalPrice || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(opt.totalPrice || 0))}
+                            </p>
+                            {canEditItems ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="option"
+                                itemId={lastId(opt.ids)}
+                                name={opt.item_name}
+                                unitPrice={Number(opt.displayUnitPrice || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
+                        {opt.post_session ? (
+                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ditambah setelah sesi</p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -2200,7 +2243,7 @@ export function BookingDetailView({
                   <div className="mt-3 space-y-3">
                     {groupedOrders.map((order) => (
                       <div
-                        key={order.fnb_item_id}
+                        key={order.fnb_item_id || order.id}
                         className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -2212,9 +2255,21 @@ export function BookingDetailView({
                               {order.quantity} unit | Rp {formatIDR(Number(order.price_at_purchase || 0))}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(order.subtotal || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(order.subtotal || 0))}
+                            </p>
+                            {canEditItems ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="order"
+                                itemId={lastId(order.ids)}
+                                name={order.item_name}
+                                unitPrice={Number(order.price_at_purchase || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     ))}

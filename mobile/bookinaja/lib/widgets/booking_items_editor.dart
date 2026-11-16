@@ -1,0 +1,297 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/booking_detail.dart';
+import '../repositories/booking_repository.dart';
+import '../repositories/pos_repository.dart';
+import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
+import '../ui/toast.dart';
+
+/// Edit rincian booking selama BELUM LUNAS (sesi berjalan / selesai).
+/// - [BookingItemsAdder]: "+ Durasi / Add-on / Menu / Biaya lain".
+///   Sesi berjalan → durasi memundurkan jam selesai; selesai → hanya tagihan.
+/// - [reduceBookingLine]: kurangi 1 unit (PIN manajer via ApiClient). Server
+///   menolak bila total jadi di bawah yang sudah dibayar.
+
+String _err(Object e) {
+  final s = '$e';
+  return s.startsWith('Exception: ') ? s.substring(11) : s;
+}
+
+Future<void> reduceBookingLine(
+  BuildContext context, {
+  required String bookingId,
+  required OrderLine line,
+  required int unitPrice,
+  required Future<void> Function() onChanged,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      backgroundColor: BK.card,
+      title: const Text('Kurangi item?', style: BKText.title),
+      content: Text('1 ${line.name} (Rp${rupiah(unitPrice)}) dikurangi dari tagihan.', style: BKText.bodySmN),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.crit),
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Kurangi'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await context.read<BookingRepository>().reduceBookingItem(bookingId, line.kind, line.id);
+    if (!context.mounted) return;
+    BkToast.success(context, 'Item dikurangi');
+    await onChanged();
+  } catch (e) {
+    if (context.mounted) BkToast.error(context, _err(e));
+  }
+}
+
+class BookingItemsAdder extends StatelessWidget {
+  final BookingDetail d;
+  final bool fnbEnabled;
+  final bool addonEnabled;
+  final Future<void> Function() onChanged;
+  const BookingItemsAdder({
+    super.key,
+    required this.d,
+    required this.onChanged,
+    this.fnbEnabled = true,
+    this.addonEnabled = true,
+  });
+
+  Future<void> _open(BuildContext context, String kind) async {
+    List<_Pick> picks = const [];
+    if (kind == 'package') {
+      picks = [for (final p in d.extendPackages) (id: p.id, name: p.name, price: p.price)];
+    } else if (kind == 'addon') {
+      picks = [for (final a in d.resourceAddons) (id: a.id, name: a.name, price: a.price)];
+    } else if (kind == 'fnb') {
+      try {
+        final menu = await context.read<PosRepository>().listMenu();
+        picks = [for (final m in menu.where((m) => m.available)) (id: m.id, name: m.name, price: m.price)];
+      } catch (e) {
+        if (context.mounted) BkToast.error(context, _err(e));
+        return;
+      }
+      if (!context.mounted) return;
+    }
+    final added = await showAdaptiveSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AddSheet(bookingId: d.id, kind: kind, picks: picks, sessionActive: d.isActive),
+    );
+    if (added == true) await onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = <({String kind, String label, IconData icon})>[
+      if (d.extendPackages.isNotEmpty) (kind: 'package', label: 'Durasi', icon: Icons.timer_outlined),
+      if (addonEnabled && d.resourceAddons.isNotEmpty) (kind: 'addon', label: 'Add-on', icon: Icons.add_circle_outline),
+      if (fnbEnabled) (kind: 'fnb', label: 'Menu', icon: Icons.restaurant_outlined),
+      (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        for (int i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              onTap: () => _open(context, actions[i].kind),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: BK.bg,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Column(children: [
+                  Icon(actions[i].icon, size: 18, color: BK.accent),
+                  const SizedBox(height: 3),
+                  Text('+ ${actions[i].label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.smallN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 6),
+      Text(
+        d.isActive
+            ? 'Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai.'
+            : 'Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah.',
+        style: BKText.captionN,
+      ),
+    ]);
+  }
+}
+
+typedef _Pick = ({String id, String name, int price});
+
+class _AddSheet extends StatefulWidget {
+  final String bookingId;
+  final String kind;
+  final List<_Pick> picks;
+  final bool sessionActive;
+  const _AddSheet({required this.bookingId, required this.kind, required this.picks, required this.sessionActive});
+
+  @override
+  State<_AddSheet> createState() => _AddSheetState();
+}
+
+class _AddSheetState extends State<_AddSheet> {
+  String? _picked;
+  final _label = TextEditingController();
+  final _amount = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  int get _amountNum => int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+  bool get _valid => widget.kind == 'custom' ? _label.text.trim().isNotEmpty && _amountNum > 0 : _picked != null;
+
+  Future<void> _submit() async {
+    if (!_valid) return;
+    setState(() => _saving = true);
+    try {
+      final custom = widget.kind == 'custom';
+      await context.read<BookingRepository>().addBookingItem(
+            widget.bookingId,
+            kind: widget.kind,
+            itemId: custom ? null : _picked,
+            label: custom ? _label.text.trim() : null,
+            amount: custom ? _amountNum : null,
+          );
+      if (!mounted) return;
+      BkToast.success(context, 'Ditambahkan ke tagihan');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, _err(e));
+      setState(() => _saving = false);
+    }
+  }
+
+  InputDecoration _dec(String hint) => InputDecoration(
+        hintText: hint,
+        filled: true,
+        fillColor: BK.card,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+        enabledBorder:
+            OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+        focusedBorder:
+            OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final title = switch (widget.kind) {
+      'package' => 'Tambah durasi',
+      'addon' => 'Tambah add-on',
+      'fnb' => 'Tambah menu',
+      _ => 'Biaya lain',
+    };
+    final hint = widget.kind == 'custom'
+        ? 'Biaya on the spot di luar katalog, mis. grup atau properti tambahan.'
+        : widget.kind == 'package' && widget.sessionActive
+            ? 'Jam selesai sesi ikut mundur sesuai durasi paket.'
+            : 'Ditambahkan ke tagihan booking ini.';
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(title, style: BKText.h2),
+              const SizedBox(height: 4),
+              Text(hint, style: BKText.captionN),
+              const SizedBox(height: 14),
+              if (widget.kind == 'custom') ...[
+                TextField(
+                  controller: _label,
+                  maxLength: 60,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: _dec('Nama biaya, mis. Grup 5 orang'),
+                  onChanged: (_) => setState(() {}),
+                ),
+                TextField(
+                  controller: _amount,
+                  keyboardType: TextInputType.number,
+                  decoration: _dec('Nominal (Rp)'),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ] else if (widget.picks.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('Belum ada pilihan.', style: BKText.bodySmN),
+                )
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .45),
+                  child: ListView(shrinkWrap: true, children: [
+                    for (final p in widget.picks)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(BK.rSm),
+                          onTap: () => setState(() => _picked = p.id),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: _picked == p.id ? BK.accentSoft : BK.card,
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                              border: Border.all(color: _picked == p.id ? BK.accent : BK.line),
+                            ),
+                            child: Row(children: [
+                              Expanded(child: Text(p.name, style: BKText.bodyMd)),
+                              Text('Rp${rupiah(p.price)}', style: BKText.bodySmN),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              const SizedBox(height: 14),
+              BKButton(
+                'Tambahkan ke tagihan',
+                expand: true,
+                size: BKSize.lg,
+                loading: _saving,
+                onPressed: _valid ? _submit : null,
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

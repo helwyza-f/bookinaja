@@ -277,19 +277,20 @@ class BookingRepository {
     await _api.post('/bookings/$id/addons', body: {'item_id': itemId});
   }
 
-  /// Tambahan setelah sesi selesai. kind: package | addon (itemId) | custom (label+amount).
-  Future<void> addPostSessionCharge(String id, {required String kind, String? itemId, String? label, int? amount}) async {
-    await _api.post('/bookings/$id/post-session-charges', body: {
+  /// Tambah item ke rincian. kind: package | addon | fnb (itemId) | custom (label+amount).
+  Future<void> addBookingItem(String id, {required String kind, String? itemId, String? label, int? amount}) async {
+    await _api.post('/bookings/$id/items', body: {
       'kind': kind,
       'item_id': ?itemId,
+      'qty': 1,
       'label': ?label,
       'amount': ?amount,
     });
   }
 
-  /// Hapus tambahan setelah sesi (PIN manajer ditangani ApiClient bila aktif).
-  Future<void> removePostSessionCharge(String id, String optionId) async {
-    await _api.delete('/bookings/$id/post-session-charges/$optionId');
+  /// Kurangi 1 unit item rincian (kind: option | order). PIN manajer via ApiClient.
+  Future<void> reduceBookingItem(String id, String kind, String itemId) async {
+    await _api.delete('/bookings/$id/items/$kind/$itemId');
   }
 
   /// Catat pembayaran manual (transfer/e-wallet) atas nama customer.

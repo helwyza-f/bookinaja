@@ -489,6 +489,7 @@ func recalculateBookingTotals(ctx context.Context, exec sqlx.ExtContext, booking
 	var totals struct {
 		OriginalTotal  float64 `db:"original_total"`
 		DiscountAmount float64 `db:"discount_amount"`
+		RuleDiscount   float64 `db:"pricing_rule_discount"`
 		PaidAmount     float64 `db:"paid_amount"`
 		DepositAmount  float64 `db:"deposit_amount"`
 		PaymentStatus  string  `db:"payment_status"`
@@ -498,6 +499,7 @@ func recalculateBookingTotals(ctx context.Context, exec sqlx.ExtContext, booking
 			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0)
 				+ COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) AS original_total,
 			COALESCE(b.discount_amount, 0) AS discount_amount,
+			COALESCE(b.pricing_rule_discount, 0) AS pricing_rule_discount,
 			COALESCE(b.paid_amount, 0) AS paid_amount,
 			COALESCE(b.deposit_amount, 0) AS deposit_amount,
 			COALESCE(b.payment_status, '') AS payment_status
@@ -506,7 +508,8 @@ func recalculateBookingTotals(ctx context.Context, exec sqlx.ExtContext, booking
 		LIMIT 1`, bookingID); err != nil {
 		return err
 	}
-	grandTotal := totals.OriginalTotal - totals.DiscountAmount
+	// pricing_rule_discount (happy hour/BOGO, negatif) wajib ikut — lihat reservation.recalculateBookingTotalsTx.
+	grandTotal := totals.OriginalTotal + totals.RuleDiscount - totals.DiscountAmount
 	if grandTotal < 0 {
 		grandTotal = 0
 	}
