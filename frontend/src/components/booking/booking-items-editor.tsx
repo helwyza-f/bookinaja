@@ -14,6 +14,16 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type Pick = { id: string; name: string; price: number };
 type Kind = "package" | "addon" | "fnb" | "custom";
@@ -188,14 +198,15 @@ export function ReduceItemButton({
   unitPrice: number;
   onChanged: () => void | Promise<void>;
 }) {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!itemId) return null;
   const run = async () => {
-    if (!window.confirm(`Kurangi 1 ${name || "item"} (Rp${idr(unitPrice)}) dari tagihan?`)) return;
     setBusy(true);
     try {
       await api.delete(`/bookings/${bookingId}/items/${kind}/${itemId}`);
       toast.success("Item dikurangi");
+      setOpen(false);
       await onChanged();
     } catch (e) {
       toast.error(errMsg(e, "Gagal mengurangi item"));
@@ -204,15 +215,41 @@ export function ReduceItemButton({
     }
   };
   return (
-    <button
-      type="button"
-      aria-label={`Kurangi ${name}`}
-      title="Kurangi 1"
-      disabled={busy}
-      onClick={run}
-      className="ml-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-white/15 dark:hover:bg-red-500/10"
-    >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={`Kurangi ${name}`}
+        title="Kurangi 1"
+        disabled={busy}
+        onClick={() => setOpen(true)}
+        className="ml-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-white/15 dark:hover:bg-red-500/10"
+      >
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}
+      </button>
+      <AlertDialog open={open} onOpenChange={(v) => !busy && setOpen(v)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Kurangi item?</AlertDialogTitle>
+            <AlertDialogDescription>
+              1 {name || "item"} (Rp{idr(unitPrice)}) dikurangi dari tagihan. Perubahan tercatat di timeline.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault();
+                void run();
+              }}
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Kurangi
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
