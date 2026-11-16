@@ -45,5 +45,6 @@ func computeAllowedActions(d *BookingDetail, now time.Time, serverReceipt bool) 
 		SendReceipt:       settled,
 		SendReceiptServer: settled && serverReceipt,
 		NeedsRefund:       d.NeedsRefund,
+		PostSessionCharge: status == "completed" && !settled && !pendingVerify,
 	}
 }

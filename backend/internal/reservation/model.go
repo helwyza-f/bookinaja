@@ -87,6 +87,8 @@ type BookingOption struct {
 	ResourceItemID uuid.UUID `db:"resource_item_id" json:"resource_item_id"`
 	Quantity       int       `db:"quantity" json:"quantity"`
 	PriceAtBooking float64   `db:"price_at_booking" json:"price_at_booking"`
+	// Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
+	PostSession bool `db:"post_session" json:"post_session"`
 }
 
 type CreateBookingReq struct {
@@ -212,6 +214,8 @@ type BookingAllowedActions struct {
 	SendReceipt       bool `json:"send_receipt"`        // nota boleh dibagikan (lunas)
 	SendReceiptServer bool `json:"send_receipt_server"` // boleh lewat server (lihat fonnte.ServerReceiptAllowed)
 	NeedsRefund       bool `json:"needs_refund"`
+	// Sesi selesai & belum lunas → boleh tambah durasi/add-on/biaya lain.
+	PostSessionCharge bool `json:"post_session_charge"`
 }
 
 type BookingPaymentMethod struct {

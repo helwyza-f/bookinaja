@@ -277,6 +277,21 @@ class BookingRepository {
     await _api.post('/bookings/$id/addons', body: {'item_id': itemId});
   }
 
+  /// Tambahan setelah sesi selesai. kind: package | addon (itemId) | custom (label+amount).
+  Future<void> addPostSessionCharge(String id, {required String kind, String? itemId, String? label, int? amount}) async {
+    await _api.post('/bookings/$id/post-session-charges', body: {
+      'kind': kind,
+      'item_id': ?itemId,
+      'label': ?label,
+      'amount': ?amount,
+    });
+  }
+
+  /// Hapus tambahan setelah sesi (PIN manajer ditangani ApiClient bila aktif).
+  Future<void> removePostSessionCharge(String id, String optionId) async {
+    await _api.delete('/bookings/$id/post-session-charges/$optionId');
+  }
+
   /// Catat pembayaran manual (transfer/e-wallet) atas nama customer.
   /// Menghasilkan attempt awaiting_verification yang lalu diverifikasi admin.
   /// scope: 'deposit' (DP) | 'settlement' (pelunasan). POST /bookings/:id/manual-payment.

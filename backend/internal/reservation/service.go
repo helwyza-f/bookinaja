@@ -2624,3 +2624,98 @@ func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID stri
 		s.repo.InvalidateBookingCache(ctx, d.Booking)
 	}
 }
+
+
+// ensurePostSessionChargeable: hanya sesi SELESAI yang BELUM lunas & tak
+// menunggu verifikasi bayar. Booking lunas terkunci (laporan aman).
+func (s *Service) ensurePostSessionChargeable(ctx context.Context, bID, tID uuid.UUID) (*BookingDetail, error) {
+	detail, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || detail == nil {
+		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	if strings.ToLower(strings.TrimSpace(detail.Status)) != "completed" {
+		return nil, errors.New("TAMBAHAN SETELAH SESI HANYA UNTUK BOOKING YANG SUDAH SELESAI")
+	}
+	actions := computeAllowedActions(detail, time.Now(), false)
+	if !actions.PostSessionCharge {
+		return nil, errors.New("BOOKING SUDAH LUNAS / MENUNGGU VERIFIKASI — TAGIHAN TERKUNCI")
+	}
+	return detail, nil
+}
+
+func (s *Service) AddPostSessionCharge(ctx context.Context, bookingID, tenantID string, kind, itemID, label string, amount float64, actor ActorContext) error {
+	bID, err := uuid.Parse(bookingID)
+	if err != nil {
+		return errors.New("ID BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("ID TENANT TIDAK VALID")
+	}
+	if _, err := s.ensurePostSessionChargeable(ctx, bID, tID); err != nil {
+		return err
+	}
+	ch := PostSessionCharge{Kind: strings.ToLower(strings.TrimSpace(kind))}
+	switch ch.Kind {
+	case "package", "addon":
+		iid, err := uuid.Parse(strings.TrimSpace(itemID))
+		if err != nil {
+			return errors.New("ITEM WAJIB DIPILIH")
+		}
+		ch.ItemID = &iid
+	case "custom":
+		ch.Label = strings.TrimSpace(label)
+		if r := []rune(ch.Label); len(r) > 60 {
+			ch.Label = string(r[:60])
+		}
+		if ch.Label == "" {
+			return errors.New("NAMA BIAYA WAJIB DIISI")
+		}
+		if amount < 1 || amount > 100_000_000 {
+			return errors.New("NOMINAL TIDAK VALID")
+		}
+		ch.Amount = math.Round(amount)
+	default:
+		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+	}
+	if err := s.repo.AddPostSessionCharge(ctx, bID, ch, actor); err != nil {
+		return err
+	}
+	s.afterPostSessionChange(ctx, bID, tID, "charge.post_session.added", actor)
+	return nil
+}
+
+func (s *Service) RemovePostSessionCharge(ctx context.Context, bookingID, tenantID, optionID string, actor ActorContext) error {
+	bID, err := uuid.Parse(bookingID)
+	if err != nil {
+		return errors.New("ID BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("ID TENANT TIDAK VALID")
+	}
+	oID, err := uuid.Parse(optionID)
+	if err != nil {
+		return errors.New("TAMBAHAN TIDAK DITEMUKAN")
+	}
+	if _, err := s.ensurePostSessionChargeable(ctx, bID, tID); err != nil {
+		return err
+	}
+	if err := s.repo.RemovePostSessionCharge(ctx, bID, oID, actor); err != nil {
+		return err
+	}
+	s.afterPostSessionChange(ctx, bID, tID, "charge.post_session.removed", actor)
+	return nil
+}
+
+func (s *Service) afterPostSessionChange(ctx context.Context, bID, tID uuid.UUID, event string, actor ActorContext) {
+	s.customerService.InvalidateTenantCache(ctx, tID)
+	if detail, err := s.repo.FindByID(ctx, bID, tID); err == nil {
+		s.emitBookingRealtime(ctx, event, detail, map[string]any{
+			"actor_type":    actor.Type,
+			"actor_user_id": actorIDString(actor.UserID),
+			"actor_name":    actor.Name,
+			"actor_role":    actor.Role,
+		})
+	}
+}

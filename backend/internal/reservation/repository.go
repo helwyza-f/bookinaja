@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/paymethods"
+	"github.com/lib/pq"
 	"math"
 	"strings"
 	"time"
@@ -851,13 +853,15 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	// 1. Load Options (Layanan/Unit)
 	b.Options = make([]BookingOptionDetail, 0)
 	err = r.db.SelectContext(ctx, &b.Options, `
-		SELECT 
-			bo.id, ri.name as item_name, ri.item_type, 
-			bo.price_at_booking, bo.quantity, ri.price as unit_price
+		SELECT
+			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
+			COALESCE(ri.item_type, 'custom') as item_type,
+			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
+			bo.post_session
 		FROM booking_options bo
-		JOIN resource_items ri ON bo.resource_item_id = ri.id
+		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.price_at_booking DESC`, b.ID)
+		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, b.ID)
 	if err != nil {
 		return err
 	}
@@ -2576,12 +2580,14 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 	receipt.Options = make([]BookingOptionDetail, 0)
 	if err := r.db.SelectContext(ctx, &receipt.Options, `
 		SELECT
-			bo.id, ri.name as item_name, ri.item_type,
-			bo.price_at_booking, bo.quantity, ri.price as unit_price
+			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
+			COALESCE(ri.item_type, 'custom') as item_type,
+			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
+			bo.post_session
 		FROM booking_options bo
-		JOIN resource_items ri ON bo.resource_item_id = ri.id
+		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.price_at_booking DESC`, receipt.ID); err != nil {
+		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, receipt.ID); err != nil {
 		return nil, err
 	}
 
@@ -2645,4 +2651,133 @@ func extendMetadata(n int, item *ExtendItem, oldEnd, newEnd time.Time) map[strin
 		m["added_minutes"] = n * item.UnitDuration
 	}
 	return m
+}
+
+// --- Tambahan tagihan setelah sesi selesai (migration 000178) ---
+
+// PostSessionCharge: kind = "package" | "addon" (itemID wajib) | "custom" (label+amount).
+type PostSessionCharge struct {
+	Kind   string
+	ItemID *uuid.UUID
+	Label  string
+	Amount float64
+}
+
+func (r *Repository) AddPostSessionCharge(ctx context.Context, bookingID uuid.UUID, ch PostSessionCharge, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var name string
+	var price float64
+	switch ch.Kind {
+	case "package", "addon":
+		types := []string{"main_option", "console_option", "main"}
+		if ch.Kind == "addon" {
+			types = []string{"add_on"}
+		}
+		if ch.ItemID == nil {
+			return errors.New("ITEM WAJIB DIPILIH")
+		}
+		if err := tx.QueryRowxContext(ctx, `
+			SELECT ri.name, COALESCE(ri.price, 0)
+			FROM bookings b
+			JOIN resource_items ri ON ri.id = $2 AND ri.resource_id = b.resource_id
+			WHERE b.id = $1 AND ri.item_type = ANY($3)`,
+			bookingID, *ch.ItemID, pq.Array(types)).Scan(&name, &price); err != nil {
+			return errors.New("ITEM TIDAK VALID UNTUK RESOURCE INI")
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, post_session)
+			VALUES (gen_random_uuid(), $1, $2, 1, $3, true)`, bookingID, *ch.ItemID, price); err != nil {
+			return err
+		}
+	case "custom":
+		name, price = ch.Label, ch.Amount
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, custom_label, post_session)
+			VALUES (gen_random_uuid(), $1, NULL, 1, $2, $3, true)`, bookingID, price, name); err != nil {
+			return err
+		}
+	default:
+		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+	}
+
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	var booking Booking
+	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    booking.TenantID,
+		CustomerID:  &booking.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "charge.post_session.added",
+		Title:       "Tambahan setelah sesi",
+		Description: fmt.Sprintf("%s Rp%.0f ditambahkan ke tagihan.", name, price),
+		Metadata:    map[string]any{"kind": ch.Kind, "label": name, "amount": price},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// RemovePostSessionCharge hanya menghapus baris post_session (item asli tak tersentuh).
+func (r *Repository) RemovePostSessionCharge(ctx context.Context, bookingID, optionID uuid.UUID, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var name string
+	var price float64
+	if err := tx.QueryRowxContext(ctx, `
+		DELETE FROM booking_options bo
+		WHERE bo.id = $2 AND bo.booking_id = $1 AND bo.post_session = true
+		RETURNING COALESCE((SELECT ri.name FROM resource_items ri WHERE ri.id = bo.resource_item_id), bo.custom_label, 'Biaya lain'),
+			bo.price_at_booking`, bookingID, optionID).Scan(&name, &price); err != nil {
+		return errors.New("TAMBAHAN TIDAK DITEMUKAN")
+	}
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	var booking Booking
+	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    booking.TenantID,
+		CustomerID:  &booking.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "charge.post_session.removed",
+		Title:       "Tambahan dihapus",
+		Description: fmt.Sprintf("%s Rp%.0f dihapus dari tagihan.", name, price),
+		Metadata:    map[string]any{"label": name, "amount": price},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
 }

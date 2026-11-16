@@ -64,9 +64,11 @@ import {
 } from "@/lib/realtime/event-types";
 import { BookingLiveController, type ExtendPackage } from "@/components/customer/booking-live-controller";
 import { TimePickerField } from "@/components/bk/time-picker-field";
+import { PostSessionCharges } from "@/components/booking/post-session-charges";
 
 type BookingOption = {
   id?: string;
+  post_session?: boolean;
   item_name?: string;
   item_type?: string;
   quantity?: number;
@@ -611,7 +613,8 @@ export function BookingDetailView({
 
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
-    const groups = booking.options.reduce<Record<string, BookingOption>>((acc, item) => {
+    // Tambahan setelah sesi ditampilkan terpisah (kartu PostSessionCharges).
+    const groups = booking.options.filter((o) => !o.post_session).reduce<Record<string, BookingOption>>((acc, item) => {
       const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}`;
       if (!acc[key]) {
         acc[key] = {
@@ -2090,6 +2093,18 @@ export function BookingDetailView({
           </Card>
         ) : null}
 
+          <div className="order-2 xl:col-span-8 xl:order-1">
+            <PostSessionCharges
+              bookingId={booking.id}
+              items={(booking.options || []).filter((o) => o.post_session)}
+              packages={((booking as { resource_extend_options?: ExtendPackage[] }).resource_extend_options || []).map(
+                (p) => ({ id: p.id, name: p.name, price: Number(p.price || 0) }),
+              )}
+              addons={enableAddons ? controllerAddonItems : []}
+              canEdit={allow("post_session_charge", false)}
+              onChanged={() => fetchDetail("background")}
+            />
+          </div>
           <Card className="order-2 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:space-y-6 md:p-6 dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:order-1">
             <div className="flex items-center justify-between">
               <div>

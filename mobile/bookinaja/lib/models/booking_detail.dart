@@ -207,7 +207,10 @@ class OrderLine {
   final String name;
   final int quantity;
   final int subtotal;
-  const OrderLine({required this.name, required this.quantity, required this.subtotal});
+  final String id;
+  // Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
+  final bool postSession;
+  const OrderLine({required this.name, required this.quantity, required this.subtotal, this.id = '', this.postSession = false});
 
   factory OrderLine.fnb(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -220,7 +223,13 @@ class OrderLine {
     // price_at_booking sudah TOTAL baris (unit × durasi) dari backend — jangan
     // dikali qty lagi. Fallback ke unit_price × qty kalau tak ada.
     final subtotal = j['price_at_booking'] != null ? money(j['price_at_booking']) : money(j['unit_price']) * qty;
-    return OrderLine(name: '${j['item_name'] ?? '-'}', quantity: qty, subtotal: subtotal);
+    return OrderLine(
+      name: '${j['item_name'] ?? '-'}',
+      quantity: qty,
+      subtotal: subtotal,
+      id: '${j['id'] ?? ''}',
+      postSession: j['post_session'] == true,
+    );
   }
 }
 
@@ -409,6 +418,9 @@ class BookingDetail {
   bool get canRecordDeposit => _a('record_deposit', _needDeposit);
   bool get canOverrideDeposit => _a('override_deposit', _needDeposit);
   bool get canExtend => _a('extend', isActive);
+  // Sesi selesai & belum lunas → tambah durasi/add-on/biaya lain.
+  bool get canPostSessionCharge => _a('post_session_charge', false);
+  List<OrderLine> get postSessionLines => options.where((o) => o.postSession).toList();
   bool get canSendReceipt => _a('send_receipt', isPaymentSettled);
   // Kirim nota lewat server (WABA tenant / nomor Bookinaja). False bila tenant
   // mematikan WA otomatis & belum punya WABA → kirim dari WA sendiri.

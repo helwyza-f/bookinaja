@@ -1,4 +1,5 @@
 import '../widgets/booking_questions_fields.dart';
+import '../widgets/post_session_charges.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -522,11 +523,18 @@ class _DetailView extends StatelessWidget {
           ])),
         ],
 
+        // Tambahan setelah sesi (sesi selesai & belum lunas).
+        if (d.canPostSessionCharge || d.postSessionLines.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          PostSessionCharges(d: d, onChanged: context.read<BookingDetailController>().load),
+        ],
+
         // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
         if (d.orders.isNotEmpty || d.options.isNotEmpty) ...[
           _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
-            final lines = _aggregate([...d.options, ...d.orders]);
+            final lines = _aggregate([...d.options.where((o) => !o.postSession), ...d.orders]);
+            final extra = d.postSessionLines;
             Widget row(String label, String value, {TextStyle? style, Color? color}) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
@@ -543,6 +551,14 @@ class _DetailView extends StatelessWidget {
             return BKCard(child: Column(children: [
               for (final o in lines)
                 row('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', 'Rp${rupiah(o.subtotal)}'),
+              if (extra.isNotEmpty) ...[
+                const Divider(height: 14, color: BK.line),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Ditambah setelah sesi', style: BKText.captionN),
+                ),
+                for (final o in extra) row('+ ${o.name}', 'Rp${rupiah(o.subtotal)}'),
+              ],
               if (hasDiscount) ...[
                 const Divider(height: 14, color: BK.line),
                 row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),

@@ -937,3 +937,34 @@ func (h *Handler) MarkRefunded(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "REFUND DITANDAI SELESAI"})
 }
+
+
+// POST /bookings/:id/post-session-charges — tambah tagihan setelah sesi selesai.
+func (h *Handler) AddPostSessionCharge(c *gin.Context) {
+	var req struct {
+		Kind   string  `json:"kind"`
+		ItemID string  `json:"item_id"`
+		Label  string  `json:"label"`
+		Amount float64 `json:"amount"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "INPUT TIDAK VALID"})
+		return
+	}
+	if err := h.service.AddPostSessionCharge(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
+		req.Kind, req.ItemID, req.Label, req.Amount, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "TAMBAHAN DICATAT"})
+}
+
+// DELETE /bookings/:id/post-session-charges/:option_id — hapus tambahan (PIN manajer bila aktif).
+func (h *Handler) RemovePostSessionCharge(c *gin.Context) {
+	if err := h.service.RemovePostSessionCharge(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
+		c.Param("option_id"), h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "TAMBAHAN DIHAPUS"})
+}
