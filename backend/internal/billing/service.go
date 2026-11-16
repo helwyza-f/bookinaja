@@ -349,7 +349,7 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 	display := "DP"
 
 	if mode == "settlement" || mode == "due" || mode == "balance" || booking.PaymentStatus == "partial_paid" {
-		amount = booking.BalanceDue
+		amount = realBalanceDue(booking)
 		orderID = midtrans.BookingOrderID(bookingID, "due")
 		display = "Pelunasan"
 		if amount <= 0 {
@@ -509,7 +509,7 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 	display := "DP"
 	if scope == "settlement" {
 		display = "Pelunasan"
-		amount = int64(booking.BalanceDue)
+		amount = int64(realBalanceDue(booking))
 		if amount <= 0 {
 			return BookingCheckoutRes{}, errors.New("booking ini sudah lunas")
 		}
@@ -1568,4 +1568,15 @@ func (s *Service) PlanCatalog(ctx context.Context) (map[string]map[string]int64,
 		out[plan] = map[string]int64{"monthly": monthly, "annual": annual}
 	}
 	return out, nil
+}
+
+
+// realBalanceDue = sisa tagihan nyata (total − dibayar). Kolom balance_due =
+// total − max(dibayar, DP), sehingga booking Tanpa DP yang belum bayar hanya
+// ditagih (total − DP) lalu ditandai lunas penuh → kurang bayar.
+func realBalanceDue(b BookingPaymentSnapshot) float64 {
+	if d := b.GrandTotal - b.PaidAmount; d > 0 {
+		return d
+	}
+	return 0
 }

@@ -38,6 +38,7 @@ import {
   type POSSalesOrderDetail,
   type POSSessionDetail,
 } from "@/components/pos/pos-control-hub";
+import { BookingDetailView } from "@/components/booking/booking-detail-view";
 import type { FnBMenuItem } from "@/components/pos/fnb-catalog-dialog";
 import { format, differenceInMinutes } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -628,7 +629,10 @@ export default function POSPage() {
               ...item,
               status: res.data.status,
               payment_status: res.data.payment_status,
-              balance_due: res.data.balance_due,
+              // Sisa nyata = total − dibayar (balance_due booking memakai max(paid, DP)).
+              balance_due: ["settled", "paid"].includes(String(res.data.payment_status || "").toLowerCase())
+                ? 0
+                : Math.max(Number(res.data.grand_total || 0) - Number(res.data.paid_amount || 0), 0),
               total: res.data.grand_total,
             }
           : item,
@@ -852,6 +856,8 @@ export default function POSPage() {
   if (!isDesktop && selectedKey) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-white font-plus-jakarta dark:bg-[#0f0f17]">
+        {/* Booking pakai BookingDetailView yang punya tombol kembali sendiri. */}
+        {selectedAction?.kind === "booking" && !isSheetLoading ? null : (
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 dark:border-white/15 dark:bg-[#0f0f17]">
           <Button
             variant="ghost"
@@ -878,10 +884,21 @@ export default function POSPage() {
             </h1>
           </div>
         </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-hidden">
           {isSheetLoading ? (
             <POSControlSkeleton />
+          ) : selectedAction?.kind === "booking" ? (
+            <div className="h-full overflow-y-auto">
+              <BookingDetailView
+                key={selectedAction.data.id}
+                bookingId={selectedAction.data.id}
+                embedded
+                onClose={closeDetail}
+                onChanged={() => void fetchData()}
+              />
+            </div>
           ) : selectedAction ? (
             <POSControlHub
               action={selectedAction}
@@ -1228,6 +1245,17 @@ export default function POSPage() {
       <DrawerShell open={Boolean(selectedKey)} onClose={closeDetail}>
         {isSheetLoading ? (
           <POSControlSkeleton />
+        ) : selectedAction?.kind === "booking" ? (
+          // Booking: tampilan SAMA dengan halaman detail booking.
+          <div className="h-full overflow-y-auto">
+            <BookingDetailView
+              key={selectedAction.data.id}
+              bookingId={selectedAction.data.id}
+              embedded
+              onClose={closeDetail}
+              onChanged={() => void fetchData()}
+            />
+          </div>
         ) : selectedAction ? (
           <POSControlHub
             action={selectedAction}

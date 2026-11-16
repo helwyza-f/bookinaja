@@ -1316,7 +1316,11 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			b.created_at,
 			b.completed_at,
 			COALESCE(b.grand_total, 0) AS total,
-				COALESCE(b.balance_due, 0) AS balance_due,
+				-- Sisa tagihan nyata = total − dibayar (balance_due booking = total − max(paid, DP),
+				-- jadi booking Tanpa DP bisa tampil kurang dari tagihan sebenarnya).
+				CASE WHEN COALESCE(b.payment_status, '') IN ('settled', 'paid') THEN 0
+				     ELSE GREATEST(COALESCE(b.grand_total, 0) - COALESCE(b.paid_amount, 0), 0)
+				END AS balance_due,
 				COALESCE(r.operating_mode, 'timed') AS operating_mode,
 				''::text AS fulfillment_status,
 				COALESCE(b.start_time, b.created_at) AS sort_at
