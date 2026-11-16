@@ -7,7 +7,7 @@
 //   ditangani interceptor api). Server menolak bila total < yang sudah dibayar.
 
 import { useState } from "react";
-import { Clock3, Loader2, Minus, PenLine, PlusCircle, UtensilsCrossed } from "lucide-react";
+import { Clock3, Loader2, Minus, PenLine, PlusCircle, Repeat, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,68 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type Pick = { id: string; name: string; price: number };
+type Pick = {
+  id: string;
+  name: string;
+  price: number;
+  /** Alasan paket tak bisa dipilih (aturan jam/hari); kosong = boleh. */
+  disabledReason?: string;
+};
+
+/** Aturan paket (dari resource_extend_options). */
+export type PackageRule = {
+  id: string;
+  name: string;
+  price: number;
+  unit_duration?: number;
+  time_from?: string;
+  time_to?: string;
+  days?: number[];
+};
+
+const DAY = ["", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+function clockMin(v?: string) {
+  if (!v) return null;
+  if (v === "24:00") return 1440;
+  const [h, m] = v.split(":").map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+}
+
+/** Menit-dalam-hari & hari ISO (1=Sen) di zona waktu tenant. */
+function localClock(iso: string, tz?: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz || "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(get("weekday")) + 1;
+  return { min: Number(get("hour")) * 60 + Number(get("minute")), weekday: wd || 1 };
+}
+
+/**
+ * Cek paket untuk jendela [fromIso, fromIso + units × durasi] — selaras
+ * validatePackageTimeWindow/DayWindow di backend. "" = boleh.
+ */
+export function packageRuleReason(p: PackageRule, fromIso: string | undefined, units: number, tz?: string) {
+  if (!fromIso) return "";
+  const at = localClock(fromIso, tz);
+  if (!at) return "";
+  if (p.days && p.days.length > 0 && !p.days.includes(at.weekday)) {
+    return `Hanya ${p.days.map((d) => DAY[d]).join(", ")}`;
+  }
+  const from = clockMin(p.time_from);
+  const to = clockMin(p.time_to);
+  if (from == null || to == null || from >= to) return "";
+  const end = at.min + Math.max(units, 1) * Math.max(Number(p.unit_duration || 60), 1);
+  if (at.min < from || end > to) return `Hanya ${p.time_from}–${p.time_to}`;
+  return "";
+}
 type Kind = "package" | "addon" | "fnb" | "custom";
 
 const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
@@ -157,16 +218,22 @@ export function BookingItemAdder({
                 <button
                   key={p.id}
                   type="button"
+                  disabled={Boolean(p.disabledReason)}
                   onClick={() => setPicked(p.id)}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition",
+                    "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50",
                     picked === p.id
                       ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-50)] dark:bg-white/5"
                       : "border-slate-200 hover:border-slate-300 dark:border-white/10",
                   )}
                 >
-                  <span className="font-semibold text-slate-900 dark:text-white">{p.name}</span>
-                  <span className="text-slate-600 dark:text-slate-300">Rp{idr(p.price)}</span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-slate-900 dark:text-white">{p.name}</span>
+                    {p.disabledReason ? (
+                      <span className="block text-xs text-amber-600">{p.disabledReason}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-slate-600 dark:text-slate-300">Rp{idr(p.price)}</span>
                 </button>
               ))}
             </div>
@@ -250,6 +317,112 @@ export function ReduceItemButton({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+}
+
+/** Tombol "Ganti" di paket awal: pilih paket lain (aturan jam/hari dicek). */
+export function SwapPackageButton({
+  bookingId,
+  optionId,
+  currentItemId,
+  currentName,
+  units,
+  startIso,
+  tz,
+  sessionActive,
+  packages,
+  onChanged,
+}: {
+  bookingId: string;
+  optionId?: string;
+  currentItemId?: string | null;
+  currentName?: string;
+  units: number;
+  startIso?: string;
+  tz?: string;
+  sessionActive: boolean;
+  packages: PackageRule[];
+  onChanged: () => void | Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (!optionId) return null;
+  const options = packages.filter((p) => p.id !== currentItemId);
+  if (options.length === 0) return null;
+
+  const submit = async () => {
+    if (!picked) return;
+    setSaving(true);
+    try {
+      await api.put(`/bookings/${bookingId}/package-swap/${optionId}`, { item_id: picked });
+      toast.success("Paket diganti");
+      setOpen(false);
+      await onChanged();
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal mengganti paket"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setPicked("");
+          setOpen(true);
+        }}
+        className="ml-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:border-[var(--bookinaja-400)] hover:text-[var(--bookinaja-700)] dark:border-white/15 dark:text-slate-300"
+      >
+        <Repeat className="h-3.5 w-3.5" /> Ganti
+      </button>
+      <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ganti paket</DialogTitle>
+            <DialogDescription>
+              {currentName} ({units} unit) diganti paket lain.{" "}
+              {sessionActive
+                ? "Jam selesai dihitung ulang dari jam mulai."
+                : "Sesi sudah selesai — hanya harga yang berubah."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {options.map((p) => {
+              const reason = packageRuleReason(p, startIso, units, tz);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={Boolean(reason)}
+                  onClick={() => setPicked(p.id)}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50",
+                    picked === p.id
+                      ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                      : "border-slate-200 hover:border-slate-300 dark:border-white/10",
+                  )}
+                >
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-slate-900 dark:text-white">{p.name}</span>
+                    {reason ? <span className="block text-xs text-amber-600">{reason}</span> : null}
+                  </span>
+                  <span className="shrink-0 text-slate-600 dark:text-slate-300">
+                    Rp{idr(Number(p.price || 0) * Math.max(units, 1))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <Button className="w-full" disabled={!picked || saving} onClick={submit}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Ganti paket
+          </Button>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

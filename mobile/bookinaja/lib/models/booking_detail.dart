@@ -213,6 +213,9 @@ class OrderLine {
   // 'option' (booking_options) | 'order' (F&B) — utk endpoint kurangi item.
   final String kind;
   final String itemType;
+  // Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
+  final int baseQuantity;
+  final String resourceItemId;
   const OrderLine({
     required this.name,
     required this.quantity,
@@ -221,6 +224,8 @@ class OrderLine {
     this.postSession = false,
     this.kind = 'option',
     this.itemType = '',
+    this.baseQuantity = 0,
+    this.resourceItemId = '',
   });
   bool get isMainPackage => itemType == 'main_option' || itemType == 'console_option' || itemType == 'main';
 
@@ -248,6 +253,8 @@ class OrderLine {
       id: '${j['id'] ?? ''}',
       postSession: j['post_session'] == true,
       itemType: '${j['item_type'] ?? ''}',
+      baseQuantity: (j['base_quantity'] is num) ? (j['base_quantity'] as num).toInt() : 0,
+      resourceItemId: '${j['resource_item_id'] ?? ''}',
     );
   }
 }

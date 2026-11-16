@@ -2716,6 +2716,23 @@ func (s *Service) AddBookingItem(ctx context.Context, bookingID, tenantID string
 			return errors.New("ITEM WAJIB DIPILIH")
 		}
 		ch.ItemID = &iid
+		if kind == "package" {
+			// Tambah durasi setelah sesi = sambungan [jam selesai, +durasi paket]:
+			// wajib lolos aturan jam & hari paket itu (sesi malam tak bisa
+			// ditambah paket pagi), sama seperti perpanjang saat sesi berjalan.
+			it, ierr := s.repo.GetExtendItem(ctx, detail.ResourceID, iid)
+			if ierr != nil || it == nil {
+				return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+			}
+			loc := s.resolveTenantLocation(ctx, tID)
+			ls, le := bookingWindowInLocation(detail.EndTime, detail.EndTime.Add(time.Duration(it.UnitDuration)*time.Minute), loc)
+			if err := validatePackageTimeWindow(it.Metadata, ls, le); err != nil {
+				return err
+			}
+			if err := validatePackageDayWindow(it.Metadata, ls); err != nil {
+				return err
+			}
+		}
 	case "custom":
 		ch.Label = strings.TrimSpace(req.Label)
 		if r := []rune(ch.Label); len(r) > 60 {
@@ -2780,4 +2797,64 @@ func (s *Service) afterItemsChange(ctx context.Context, bID, tID uuid.UUID, even
 			"actor_role":    actor.Role,
 		})
 	}
+}
+
+
+// SwapBookingPackage mengganti paket AWAL booking dgn paket lain milik resource
+// yang sama. Aturan jam & hari paket baru dicek terhadap jendela booking yang
+// sebenarnya [mulai, mulai + unit×durasi]. Sesi berjalan → jam selesai
+// dihitung ulang (+ cek bentrok); sesi selesai → hanya harga.
+func (s *Service) SwapBookingPackage(ctx context.Context, bookingID, tenantID, optionID, newItemID string, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return err
+	}
+	oID, err := uuid.Parse(optionID)
+	if err != nil {
+		return errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	nID, err := uuid.Parse(strings.TrimSpace(newItemID))
+	if err != nil {
+		return errors.New("PAKET BARU WAJIB DIPILIH")
+	}
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
+		return err
+	}
+	info, err := s.repo.GetSwapOptionInfo(ctx, bID, oID)
+	if err != nil {
+		return err
+	}
+	isMain := info.ItemType == "main_option" || info.ItemType == "console_option" || info.ItemType == "main"
+	if !isMain || info.Base <= 0 || info.PostSession {
+		return errors.New("HANYA PAKET AWAL YANG BISA DIGANTI")
+	}
+	if info.ResourceItemID != nil && *info.ResourceItemID == nID {
+		return errors.New("PAKET BARU SAMA DENGAN PAKET SEKARANG")
+	}
+	newItem, err := s.repo.GetExtendItem(ctx, detail.ResourceID, nID)
+	if err != nil || newItem == nil {
+		return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+	}
+
+	baseEnd := detail.StartTime.Add(time.Duration(info.Qty*newItem.UnitDuration) * time.Minute)
+	loc := s.resolveTenantLocation(ctx, tID)
+	ls, le := bookingWindowInLocation(detail.StartTime, baseEnd, loc)
+	if err := validatePackageTimeWindow(newItem.Metadata, ls, le); err != nil {
+		return err
+	}
+	if err := validatePackageDayWindow(newItem.Metadata, ls); err != nil {
+		return err
+	}
+
+	var newEnd *time.Time
+	if isActiveStatus(detail.Status) {
+		end := baseEnd.Add(time.Duration(info.OtherMinutes) * time.Minute)
+		newEnd = &end
+	}
+	if err := s.repo.SwapBookingPackage(ctx, bID, detail.ResourceID, oID, info.Name, newItem, info.Qty, detail.StartTime, newEnd, actor); err != nil {
+		return err
+	}
+	s.afterItemsChange(ctx, bID, tID, "charge.package.swapped", actor)
+	return nil
 }

@@ -710,15 +710,20 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 
 	if len(itemIDs) > 0 {
 		queryItem := `
-			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking)
-			SELECT gen_random_uuid(), $1, id, 
-				CASE 
-					WHEN item_type = 'add_on' THEN 1 
-					ELSE $4 
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, base_quantity)
+			SELECT gen_random_uuid(), $1, id,
+				CASE
+					WHEN item_type = 'add_on' THEN 1
+					ELSE $4
 				END,
-				CASE 
-					WHEN item_type = 'add_on' THEN price 
-					ELSE (price * $4) 
+				CASE
+					WHEN item_type = 'add_on' THEN price
+					ELSE (price * $4)
+				END,
+				-- Paket awal: unit ini tak boleh dikurangi (lihat ReduceBookingOption).
+				CASE
+					WHEN item_type IN ('main_option', 'console_option', 'main') THEN $4
+					ELSE 0
 				END
 			FROM resource_items WHERE id = $2 AND resource_id = $3`
 
@@ -860,7 +865,7 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
 			COALESCE(ri.item_type, 'custom') as item_type,
 			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
-			bo.post_session
+			bo.post_session, bo.base_quantity, bo.resource_item_id
 		FROM booking_options bo
 		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
@@ -2589,7 +2594,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
 			COALESCE(ri.item_type, 'custom') as item_type,
 			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
-			bo.post_session
+			bo.post_session, bo.base_quantity, bo.resource_item_id
 		FROM booking_options bo
 		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
@@ -2801,6 +2806,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 
 	var row struct {
 		Qty         int     `db:"quantity"`
+		Base        int     `db:"base_quantity"`
 		Price       float64 `db:"price_at_booking"`
 		Name        string  `db:"name"`
 		ItemType    string  `db:"item_type"`
@@ -2808,7 +2814,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 		PostSession bool    `db:"post_session"`
 	}
 	if err := tx.GetContext(ctx, &row, `
-		SELECT bo.quantity, bo.price_at_booking, bo.post_session,
+		SELECT bo.quantity, bo.base_quantity, bo.price_at_booking, bo.post_session,
 			COALESCE(ri.name, bo.custom_label, 'Biaya lain') AS name,
 			COALESCE(ri.item_type, 'custom') AS item_type,
 			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_min
@@ -2823,6 +2829,9 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 	unitPrice := row.Price
 	if row.Qty > 1 {
 		unitPrice = row.Price / float64(row.Qty)
+	}
+	if isMain && row.Qty-1 < row.Base {
+		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI — GUNAKAN GANTI PAKET")
 	}
 	if isMain {
 		var mainQty int
@@ -2906,4 +2915,82 @@ func (r *Repository) ReduceBookingOrderItem(ctx context.Context, bookingID, orde
 	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.item.removed", "Pesanan dikurangi",
 		fmt.Sprintf("%s dikurangi 1 (Rp%.0f).", row.Name, row.Price),
 		map[string]any{"order_item_id": orderItemID, "name": row.Name, "amount": row.Price})
+}
+
+
+// --- Ganti paket utama ---
+
+// SwapOptionInfo: baris paket yang akan diganti + menit paket utama lain
+// (yang ikut menentukan jam selesai saat sesi berjalan).
+type SwapOptionInfo struct {
+	Qty            int        `db:"quantity"`
+	Base           int        `db:"base_quantity"`
+	Price          float64    `db:"price_at_booking"`
+	Name           string     `db:"name"`
+	ItemType       string     `db:"item_type"`
+	ResourceItemID *uuid.UUID `db:"resource_item_id"`
+	PostSession    bool       `db:"post_session"`
+	OtherMinutes   int        `db:"other_minutes"`
+}
+
+func (r *Repository) GetSwapOptionInfo(ctx context.Context, bookingID, optionID uuid.UUID) (*SwapOptionInfo, error) {
+	var info SwapOptionInfo
+	err := r.db.GetContext(ctx, &info, `
+		SELECT bo.quantity, bo.base_quantity, bo.price_at_booking, bo.resource_item_id, bo.post_session,
+			COALESCE(ri.name, bo.custom_label, '-') AS name,
+			COALESCE(ri.item_type, 'custom') AS item_type,
+			COALESCE((
+				SELECT SUM(o.quantity * COALESCE(NULLIF(r2.unit_duration, 0), 60))
+				FROM booking_options o
+				JOIN resource_items r2 ON r2.id = o.resource_item_id
+				WHERE o.booking_id = bo.booking_id AND o.id <> bo.id AND o.post_session = false
+				  AND r2.item_type IN ('main_option', 'console_option', 'main')
+			), 0) AS other_minutes
+		FROM booking_options bo
+		LEFT JOIN resource_items ri ON ri.id = bo.resource_item_id
+		WHERE bo.id = $2 AND bo.booking_id = $1`, bookingID, optionID)
+	if err != nil {
+		return nil, errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	return &info, nil
+}
+
+// SwapBookingPackage mengganti paket di satu baris (unit tetap). newEnd != nil
+// (sesi berjalan) → jam selesai diganti setelah cek bentrok jadwal.
+func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resourceID, optionID uuid.UUID, oldName string, newItem *ExtendItem, qty int, startTime time.Time, newEnd *time.Time, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if newEnd != nil {
+		var count int
+		if err := tx.GetContext(ctx, &count, `
+			SELECT COUNT(*) FROM bookings
+			WHERE resource_id = $1 AND id != $2
+			AND `+occupiedSlotSQL+`
+			AND start_time < $4 AND end_time > $3`, resourceID, bookingID, startTime, *newEnd); err != nil {
+			return err
+		}
+		if count > 0 {
+			return errors.New("SLOT WAKTU SUDAH TERISI — PAKET BARU MENABRAK BOOKING LAIN")
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE bookings SET end_time = $2 WHERE id = $1`, bookingID, *newEnd); err != nil {
+			return err
+		}
+	}
+	newPrice := newItem.Price * float64(qty)
+	res, err := tx.ExecContext(ctx, `
+		UPDATE booking_options SET resource_item_id = $3, price_at_booking = $4
+		WHERE id = $2 AND booking_id = $1`, bookingID, optionID, newItem.ID, newPrice)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.package.swapped", "Paket diganti",
+		fmt.Sprintf("Paket diganti: %s → %s (%d unit, Rp%.0f).", oldName, newItem.Name, qty, newPrice),
+		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
 }

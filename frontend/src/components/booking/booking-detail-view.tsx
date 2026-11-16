@@ -64,13 +64,22 @@ import {
 } from "@/lib/realtime/event-types";
 import { BookingLiveController, type ExtendPackage } from "@/components/customer/booking-live-controller";
 import { TimePickerField } from "@/components/bk/time-picker-field";
-import { BookingItemAdder, ReduceItemButton } from "@/components/booking/booking-items-editor";
+import {
+  BookingItemAdder,
+  ReduceItemButton,
+  SwapPackageButton,
+  packageRuleReason,
+  type PackageRule,
+} from "@/components/booking/booking-items-editor";
 
 type BookingOption = {
   id?: string;
   /** Semua id baris asli yang tergabung (untuk kurangi 1 unit). */
   ids?: string[];
   post_session?: boolean;
+  /** Unit paket awal (tak bisa dikurangi; ganti lewat "Ganti"). */
+  base_quantity?: number;
+  resource_item_id?: string | null;
   item_name?: string;
   item_type?: string;
   quantity?: number;
@@ -618,7 +627,10 @@ export function BookingDetailView({
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
     const groups = booking.options.reduce<Record<string, BookingOption>>((acc, item) => {
-      const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}`;
+      // Paket awal & tambahan setelah sesi dipisah agar "Ganti"/"−" tepat sasaran.
+      const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}::${
+        item.post_session ? "p" : ""
+      }::${Number(item.base_quantity || 0) > 0 ? "b" : ""}`;
       if (!acc[key]) {
         acc[key] = {
           ...item,
@@ -631,6 +643,7 @@ export function BookingDetailView({
           ...acc[key],
           ids: [...(acc[key].ids || []), ...(item.id ? [item.id] : [])],
           post_session: acc[key].post_session || item.post_session,
+          base_quantity: Number(acc[key].base_quantity || 0) + Number(item.base_quantity || 0),
           quantity: Number(acc[key].quantity || 0) + Number(item.quantity || 0),
           totalPrice: Number(acc[key].totalPrice || 0) + Number(item.price_at_booking || 0),
         };
@@ -948,6 +961,9 @@ export function BookingDetailView({
   const canEditItems = allow("edit_items", false) && canManageLiveOrders;
   const mainUnitCount = mainOptions.reduce((n, o) => n + Number(o.quantity || 0), 0);
   const lastId = (ids?: string[]) => (ids && ids.length ? ids[ids.length - 1] : undefined);
+  const extendRules: PackageRule[] =
+    (booking as { resource_extend_options?: PackageRule[] } | null)?.resource_extend_options || [];
+  const bookingTz = (booking as { timezone?: string } | null)?.timezone;
 
   useEffect(() => {
     if (!(showLiveController || canEditItems) || !enableFnb || !canManageLiveOrders) {
@@ -2121,9 +2137,13 @@ export function BookingDetailView({
               <BookingItemAdder
                 bookingId={booking.id}
                 sessionActive={status === "active"}
-                packages={((booking as { resource_extend_options?: ExtendPackage[] }).resource_extend_options || []).map(
-                  (p) => ({ id: p.id, name: p.name, price: Number(p.price || 0) }),
-                )}
+                packages={extendRules.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  price: Number(p.price || 0),
+                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
+                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
+                }))}
                 addons={enableAddons ? controllerAddonItems : []}
                 menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
                 onChanged={() => fetchDetail("background")}
@@ -2156,7 +2176,23 @@ export function BookingDetailView({
                             <p className="text-base font-semibold text-slate-950 dark:text-white">
                               Rp {formatIDR(Number(opt.totalPrice || 0))}
                             </p>
-                            {canEditItems && mainUnitCount > 1 ? (
+                            {canEditItems && Number(opt.base_quantity || 0) > 0 && !opt.post_session ? (
+                              <SwapPackageButton
+                                bookingId={booking.id}
+                                optionId={lastId(opt.ids)}
+                                currentItemId={opt.resource_item_id}
+                                currentName={opt.item_name}
+                                units={Number(opt.quantity || 1)}
+                                startIso={booking.start_time}
+                                tz={bookingTz}
+                                sessionActive={status === "active"}
+                                packages={extendRules}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                            {canEditItems &&
+                            mainUnitCount > 1 &&
+                            Number(opt.quantity || 0) > Number(opt.base_quantity || 0) ? (
                               <ReduceItemButton
                                 bookingId={booking.id}
                                 kind="option"

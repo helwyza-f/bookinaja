@@ -411,6 +411,9 @@ type BookingOptionDetail struct {
 	PriceAtBooking float64   `db:"price_at_booking" json:"price_at_booking"`
 	// Ditambah setelah sesi selesai (bisa dihapus selama belum lunas).
 	PostSession bool `db:"post_session" json:"post_session"`
+	// Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
+	BaseQuantity   int        `db:"base_quantity" json:"base_quantity"`
+	ResourceItemID *uuid.UUID `db:"resource_item_id" json:"resource_item_id,omitempty"`
 }
 
 type ResourceItemSimple struct {

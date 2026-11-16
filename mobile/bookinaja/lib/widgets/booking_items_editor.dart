@@ -14,6 +14,32 @@ import '../ui/toast.dart';
 /// - [reduceBookingLine]: kurangi 1 unit (PIN manajer via ApiClient). Server
 ///   menolak bila total jadi di bawah yang sudah dibayar.
 
+const _dayShort = ['', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+int? _clockMin(String v) {
+  if (v.isEmpty) return null;
+  if (v == '24:00') return 1440;
+  final p = v.split(':');
+  if (p.length != 2) return null;
+  final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+  return (h == null || m == null) ? null : h * 60 + m;
+}
+
+/// Cek aturan jam & hari paket utk jendela [at, at + units × durasi] (waktu
+/// lokal). Selaras validatePackageTimeWindow/DayWindow backend. '' = boleh.
+String packageRuleReason(ExtendPackage p, DateTime? at, int units) {
+  if (at == null) return '';
+  if (p.days.isNotEmpty && !p.days.contains(at.weekday)) {
+    return 'Hanya ${p.days.map((d) => d >= 1 && d <= 7 ? _dayShort[d] : '$d').join(', ')}';
+  }
+  final from = _clockMin(p.timeFrom), to = _clockMin(p.timeTo);
+  if (from == null || to == null || from >= to) return '';
+  final start = at.hour * 60 + at.minute;
+  final end = start + (units < 1 ? 1 : units) * (p.unitDurationMin < 1 ? 60 : p.unitDurationMin);
+  if (start < from || end > to) return 'Hanya ${p.timeFrom}–${p.timeTo}';
+  return '';
+}
+
 String _err(Object e) {
   final s = '$e';
   return s.startsWith('Exception: ') ? s.substring(11) : s;
@@ -69,13 +95,17 @@ class BookingItemsAdder extends StatelessWidget {
   Future<void> _open(BuildContext context, String kind) async {
     List<_Pick> picks = const [];
     if (kind == 'package') {
-      picks = [for (final p in d.extendPackages) (id: p.id, name: p.name, price: p.price)];
+      picks = [
+        for (final p in d.extendPackages)
+          // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
+          (id: p.id, name: p.name, price: p.price, reason: packageRuleReason(p, d.endLocal, 1)),
+      ];
     } else if (kind == 'addon') {
-      picks = [for (final a in d.resourceAddons) (id: a.id, name: a.name, price: a.price)];
+      picks = [for (final a in d.resourceAddons) (id: a.id, name: a.name, price: a.price, reason: '')];
     } else if (kind == 'fnb') {
       try {
         final menu = await context.read<PosRepository>().listMenu();
-        picks = [for (final m in menu.where((m) => m.available)) (id: m.id, name: m.name, price: m.price)];
+        picks = [for (final m in menu.where((m) => m.available)) (id: m.id, name: m.name, price: m.price, reason: '')];
       } catch (e) {
         if (context.mounted) BkToast.error(context, _err(e));
         return;
@@ -138,7 +168,7 @@ class BookingItemsAdder extends StatelessWidget {
   }
 }
 
-typedef _Pick = ({String id, String name, int price});
+typedef _Pick = ({String id, String name, int price, String reason});
 
 class _AddSheet extends StatefulWidget {
   final String bookingId;
@@ -261,21 +291,12 @@ class _AddSheetState extends State<_AddSheet> {
                     for (final p in widget.picks)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(BK.rSm),
+                        child: _PickTile(
+                          name: p.name,
+                          price: p.price,
+                          reason: p.reason,
+                          selected: _picked == p.id,
                           onTap: () => setState(() => _picked = p.id),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: _picked == p.id ? BK.accentSoft : BK.card,
-                              borderRadius: BorderRadius.circular(BK.rSm),
-                              border: Border.all(color: _picked == p.id ? BK.accent : BK.line),
-                            ),
-                            child: Row(children: [
-                              Expanded(child: Text(p.name, style: BKText.bodyMd)),
-                              Text('Rp${rupiah(p.price)}', style: BKText.bodySmN),
-                            ]),
-                          ),
                         ),
                       ),
                   ]),
@@ -290,6 +311,153 @@ class _AddSheetState extends State<_AddSheet> {
               ),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _PickTile extends StatelessWidget {
+  final String name;
+  final int price;
+  final String reason;
+  final bool selected;
+  final VoidCallback onTap;
+  const _PickTile({required this.name, required this.price, required this.reason, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = reason.isNotEmpty;
+    return Opacity(
+      opacity: disabled ? .5 : 1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.rSm),
+        onTap: disabled ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? BK.accentSoft : BK.card,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: selected ? BK.accent : BK.line),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: BKText.bodyMd),
+                if (disabled) Text(reason, style: BKText.captionN.copyWith(color: BK.pend)),
+              ]),
+            ),
+            Text('Rp${rupiah(price)}', style: BKText.bodySmN),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lembar "Ganti paket" utk paket awal booking. Aturan jam/hari paket baru
+/// dicek pada jendela [jam mulai, + unit × durasi].
+Future<void> showSwapPackageSheet(
+  BuildContext context, {
+  required BookingDetail d,
+  required OrderLine line,
+  required Future<void> Function() onChanged,
+}) async {
+  final options = d.extendPackages.where((p) => p.id != line.resourceItemId).toList();
+  if (options.isEmpty) {
+    BkToast.warning(context, 'Tidak ada paket lain untuk resource ini');
+    return;
+  }
+  final done = await showAdaptiveSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _SwapSheet(d: d, line: line, options: options),
+  );
+  if (done == true) await onChanged();
+}
+
+class _SwapSheet extends StatefulWidget {
+  final BookingDetail d;
+  final OrderLine line;
+  final List<ExtendPackage> options;
+  const _SwapSheet({required this.d, required this.line, required this.options});
+
+  @override
+  State<_SwapSheet> createState() => _SwapSheetState();
+}
+
+class _SwapSheetState extends State<_SwapSheet> {
+  String? _picked;
+  bool _saving = false;
+
+  Future<void> _submit() async {
+    if (_picked == null) return;
+    setState(() => _saving = true);
+    try {
+      await context.read<BookingRepository>().swapBookingPackage(widget.d.id, widget.line.id, _picked!);
+      if (!mounted) return;
+      BkToast.success(context, 'Paket diganti');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, _err(e));
+      setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final units = widget.line.quantity < 1 ? 1 : widget.line.quantity;
+    return Container(
+      decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text('Ganti paket', style: BKText.h2),
+            const SizedBox(height: 4),
+            Text(
+              '${widget.line.name} ($units unit) diganti paket lain. '
+              '${widget.d.isActive ? 'Jam selesai dihitung ulang dari jam mulai.' : 'Sesi sudah selesai — hanya harga yang berubah.'}',
+              style: BKText.captionN,
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .45),
+              child: ListView(shrinkWrap: true, children: [
+                for (final p in widget.options)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _PickTile(
+                      name: p.name,
+                      price: p.price * units,
+                      reason: packageRuleReason(p, widget.d.startLocal, units),
+                      selected: _picked == p.id,
+                      onTap: () => setState(() => _picked = p.id),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            BKButton(
+              'Ganti paket',
+              expand: true,
+              size: BKSize.lg,
+              loading: _saving,
+              onPressed: _picked == null ? null : _submit,
+            ),
+          ]),
         ),
       ),
     );

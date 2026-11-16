@@ -288,6 +288,11 @@ class BookingRepository {
     });
   }
 
+  /// Ganti paket awal booking. PUT /bookings/:id/package-swap/:optionId {item_id}.
+  Future<void> swapBookingPackage(String id, String optionId, String newItemId) async {
+    await _api.put('/bookings/$id/package-swap/$optionId', body: {'item_id': newItemId});
+  }
+
   /// Kurangi 1 unit item rincian (kind: option | order). PIN manajer via ApiClient.
   Future<void> reduceBookingItem(String id, String kind, String itemId) async {
     await _api.delete('/bookings/$id/items/$kind/$itemId');

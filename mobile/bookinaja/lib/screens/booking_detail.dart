@@ -562,7 +562,20 @@ class _DetailView extends StatelessWidget {
                       'Rp${rupiah(o.subtotal)}',
                     ),
                   ),
-                  if (editable && o.id.isNotEmpty && (!o.isMainPackage || mainUnits > 1))
+                  if (editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: BK.accent,
+                      ),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: const Text('Ganti'),
+                      onPressed: () => showSwapPackageSheet(context, d: d, line: o, onChanged: reload),
+                    ),
+                  if (editable &&
+                      o.id.isNotEmpty &&
+                      (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity)))
                     IconButton(
                       tooltip: 'Kurangi 1',
                       visualDensity: VisualDensity.compact,
@@ -808,7 +821,8 @@ class _DetailView extends StatelessWidget {
     final order = <String>[];
     final agg = <String, OrderLine>{};
     for (final o in items) {
-      final k = '${o.kind}::${o.name}';
+      // Paket awal & tambahan setelah sesi dipisah agar "Ganti"/"−" tepat sasaran.
+      final k = '${o.kind}::${o.name}::${o.postSession ? 'p' : ''}::${o.baseQuantity > 0 ? 'b' : ''}';
       final prev = agg[k];
       if (prev == null) {
         order.add(k);
@@ -822,6 +836,8 @@ class _DetailView extends StatelessWidget {
           postSession: prev.postSession || o.postSession,
           kind: o.kind,
           itemType: o.itemType.isNotEmpty ? o.itemType : prev.itemType,
+          baseQuantity: prev.baseQuantity + o.baseQuantity,
+          resourceItemId: o.resourceItemId.isNotEmpty ? o.resourceItemId : prev.resourceItemId,
         );
       }
     }
