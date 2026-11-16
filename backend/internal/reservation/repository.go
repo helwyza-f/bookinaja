@@ -2736,7 +2736,7 @@ func (r *Repository) AddPostSessionCharge(ctx context.Context, bookingID uuid.UU
 		ActorRole:   actor.Role,
 		EventType:   "charge.item.added",
 		Title:       map[bool]string{true: "Tambahan setelah sesi", false: "Item ditambahkan"}[ch.PostSession],
-		Description: fmt.Sprintf("%s Rp%.0f ditambahkan ke tagihan.", name, price),
+		Description: fmt.Sprintf("%s %s ditambahkan ke tagihan.", name, formatReceiptIDR(price)),
 		Metadata:    map[string]any{"kind": ch.Kind, "label": name, "amount": price},
 	}); err != nil {
 		return err
@@ -2754,7 +2754,7 @@ func (r *Repository) AddPostSessionCharge(ctx context.Context, bookingID uuid.UU
 type ErrBelowPaid struct{ Paid float64 }
 
 func (e ErrBelowPaid) Error() string {
-	return fmt.Sprintf("TOTAL TIDAK BOLEH DI BAWAH YANG SUDAH DIBAYAR (Rp%.0f)", e.Paid)
+	return fmt.Sprintf("TOTAL TIDAK BOLEH DI BAWAH YANG SUDAH DIBAYAR (%s)", formatReceiptIDR(e.Paid))
 }
 
 // finishItemEditTx: hitung ulang, tolak bila total < dibayar, catat timeline.
@@ -2864,9 +2864,9 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 			return err
 		}
 	}
-	desc := fmt.Sprintf("%s Rp%.0f dihapus dari tagihan.", row.Name, unitPrice)
+	desc := fmt.Sprintf("%s %s dihapus dari tagihan.", row.Name, formatReceiptIDR(unitPrice))
 	if isMain {
-		desc = fmt.Sprintf("%s dikurangi 1 unit (Rp%.0f).", row.Name, unitPrice)
+		desc = fmt.Sprintf("%s dikurangi 1 unit (%s).", row.Name, formatReceiptIDR(unitPrice))
 	}
 	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.item.removed", "Item dikurangi", desc,
 		map[string]any{"option_id": optionID, "name": row.Name, "amount": unitPrice, "item_type": row.ItemType})
@@ -2913,7 +2913,7 @@ func (r *Repository) ReduceBookingOrderItem(ctx context.Context, bookingID, orde
 		}
 	}
 	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.item.removed", "Pesanan dikurangi",
-		fmt.Sprintf("%s dikurangi 1 (Rp%.0f).", row.Name, row.Price),
+		fmt.Sprintf("%s dikurangi 1 (%s).", row.Name, formatReceiptIDR(row.Price)),
 		map[string]any{"order_item_id": orderItemID, "name": row.Name, "amount": row.Price})
 }
 
@@ -2991,6 +2991,6 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 		return errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
 	}
 	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.package.swapped", "Paket diganti",
-		fmt.Sprintf("Paket diganti: %s → %s (%d unit, Rp%.0f).", oldName, newItem.Name, qty, newPrice),
+		fmt.Sprintf("Paket diganti: %s → %s (%d unit, %s).", oldName, newItem.Name, qty, formatReceiptIDR(newPrice)),
 		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
 }

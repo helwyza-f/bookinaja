@@ -390,7 +390,8 @@ function AdminControlCard({
       : tone === "success"
         ? "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:shadow-md dark:border-emerald-400/20"
         : tone === "dark"
-          ? "border-slate-900 bg-slate-950 text-white hover:border-slate-800 hover:bg-slate-800 hover:shadow-md dark:border-white/10"
+          ? // Aksi utama = warna brand Bookinaja (bukan hitam).
+            "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white hover:border-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-700)] hover:shadow-md dark:border-[var(--bookinaja-500)]/30"
           : tone === "danger"
             ? "border-rose-200 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:shadow-md dark:border-rose-500/25 dark:bg-[#111827] dark:text-rose-300 dark:hover:bg-rose-500/10"
             : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
@@ -522,6 +523,7 @@ export function BookingDetailView({
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [fnbCatalog, setFnbCatalog] = useState<FnbCatalogItem[]>([]);
   const [now, setNow] = useState(() => new Date());
+  const [showAllEvents, setShowAllEvents] = useState(false);
   const hasLoadedRef = useRef(false);
   const refreshTimerRef = useRef<number | null>(null);
   const lastRealtimeToastRef = useRef("");
@@ -1180,6 +1182,11 @@ export function BookingDetailView({
     (action) => action.key !== primaryAction?.key,
   );
 
+  const allEvents = booking?.events || [];
+  const EVENTS_PREVIEW = 6;
+  const hiddenEventCount = Math.max(allEvents.length - EVENTS_PREVIEW, 0);
+  const visibleEvents = showAllEvents ? allEvents : allEvents.slice(-EVENTS_PREVIEW);
+
   const timelineSection = (
     <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1195,44 +1202,61 @@ export function BookingDetailView({
           {booking?.events?.length || 0} event
         </Badge>
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {(booking?.events || []).length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">
-            Timeline belum tersedia untuk booking lama.
-          </div>
-        ) : (
-          (booking?.events || []).map((event) => (
-            <div key={event.id} className="rounded-lg border border-slate-200 p-3 dark:border-white/10">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    {event.title || event.event_type}
-                  </div>
-                  <div className="mt-1 text-xs leading-5 text-slate-500">
-                    {event.description || event.event_type}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                    <span>{actorLabel(event)}</span>
-                    {event.actor_email ? (
-                      <span className="hidden sm:inline text-slate-300 dark:text-slate-500">
-                        {event.actor_email}
-                      </span>
+      {(booking?.events || []).length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">
+          Timeline belum tersedia untuk booking lama.
+        </div>
+      ) : (
+        <>
+          {!showAllEvents && hiddenEventCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllEvents(true)}
+              className="mt-4 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+            >
+              Lihat {hiddenEventCount} kejadian sebelumnya
+            </button>
+          ) : null}
+          {/* Timeline vertikal: titik + garis, urut kronologis (terbaru di bawah). */}
+          <ol className="mt-4">
+            {visibleEvents.map((event, idx) => {
+              const last = idx === visibleEvents.length - 1;
+              return (
+                <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
+                  {!last ? (
+                    <span className="absolute left-[7px] top-4 h-full w-px bg-slate-200 dark:bg-white/10" aria-hidden />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-white shadow-sm ring-1 dark:border-[#0f0f17]",
+                      last
+                        ? "bg-[var(--bookinaja-600)] ring-[var(--bookinaja-300)]"
+                        : "bg-slate-300 ring-slate-200 dark:bg-white/30 dark:ring-white/10",
+                    )}
+                    aria-hidden
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                        {event.title || event.event_type}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {event.created_at
+                          ? format(new Date(event.created_at), "dd MMM yyyy, HH:mm", { locale: localeID })
+                          : "-"}
+                      </p>
+                    </div>
+                    {event.description ? (
+                      <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">{event.description}</p>
                     ) : null}
+                    <p className="mt-0.5 text-[11px] text-slate-400">{actorLabel(event)}</p>
                   </div>
-                </div>
-                <Badge className="shrink-0 rounded-full border-none bg-slate-100 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-200">
-                  {event.actor_type}
-                </Badge>
-              </div>
-              <div className="mt-2 text-xs text-slate-400">
-                {event.created_at
-                  ? format(new Date(event.created_at), "dd MMM yyyy, HH:mm", { locale: localeID })
-                  : "-"}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
     </Card>
   );
 
