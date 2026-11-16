@@ -553,7 +553,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			if req.FormAnswers != nil {
 				inputs = *req.FormAnswers
 			}
-			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil)
+			// Wajib hanya ditegakkan utk booking customer. Admin (booking manual,
+			// web & mobile) boleh melewati — jawaban bisa dilengkapi belakangan.
+			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil && !isManualWalkIn)
 			if ferr != nil {
 				return nil, nil, ferr
 			}
@@ -2857,4 +2859,35 @@ func (s *Service) SwapBookingPackage(ctx context.Context, bookingID, tenantID, o
 	}
 	s.afterItemsChange(ctx, bID, tID, "charge.package.swapped", actor)
 	return nil
+}
+
+
+// UpdateFormAnswers mengganti jawaban pertanyaan booking (admin). Wajib tak
+// ditegakkan; pertanyaan diambil dari pengaturan tenant saat ini & disaring
+// per resource. Snapshot label ikut diperbarui.
+func (s *Service) UpdateFormAnswers(ctx context.Context, bookingID, tenantID string, inputs []bookingform.AnswerInput, actor ActorContext) ([]bookingform.Answer, error) {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	detail, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || detail == nil {
+		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	var raw []byte
+	_ = s.repo.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tID)
+	qs := bookingform.ForResource(bookingform.Parse(raw), detail.ResourceID.String())
+	answers, err := bookingform.Resolve(qs, inputs, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdateFormAnswers(ctx, bID, tID, answers, actor); err != nil {
+		return nil, err
+	}
+	if fresh, ferr := s.repo.FindByID(ctx, bID, tID); ferr == nil {
+		s.emitBookingRealtime(ctx, "booking.form_answers.updated", fresh, map[string]any{
+			"actor_type": actor.Type, "actor_user_id": actorIDString(actor.UserID), "actor_name": actor.Name, "actor_role": actor.Role,
+		})
+	}
+	return answers, nil
 }

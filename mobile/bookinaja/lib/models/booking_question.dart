@@ -97,11 +97,39 @@ List<Map<String, dynamic>> answersPayload(List<BookingQuestion> qs, Map<String, 
 class FormAnswer {
   final String label;
   final String answer;
-  const FormAnswer(this.label, this.answer);
+  final String questionId;
+  final List<String> values;
+  final String other;
+  const FormAnswer(this.label, this.answer, {this.questionId = '', this.values = const [], this.other = ''});
 
   static List<FormAnswer> listFrom(dynamic raw) => (raw is List ? raw : const [])
       .whereType<Map>()
-      .map((m) => FormAnswer('${m['label'] ?? ''}', '${m['answer'] ?? ''}'))
+      .map((m) => FormAnswer(
+            '${m['label'] ?? ''}',
+            '${m['answer'] ?? ''}',
+            questionId: '${m['question_id'] ?? ''}',
+            values: (m['values'] is List) ? (m['values'] as List).map((e) => '$e').toList() : const [],
+            other: '${m['other'] ?? ''}',
+          ))
       .where((a) => a.answer.trim().isNotEmpty)
       .toList();
+}
+
+/// Isi ulang draft form dari jawaban tersimpan (utk "Ubah jawaban").
+Map<String, AnswerDraft> answersToDrafts(List<BookingQuestion> qs, List<FormAnswer> answers) {
+  final out = <String, AnswerDraft>{};
+  for (final a in answers) {
+    final q = qs.where((x) => x.id == a.questionId).firstOrNull;
+    if (q == null) continue;
+    if (q.isText) {
+      out[q.id] = AnswerDraft(other: a.other.isNotEmpty ? a.other : a.answer);
+    } else {
+      out[q.id] = AnswerDraft(
+        values: a.values.where(q.options.contains).toList(),
+        other: a.other,
+        otherOn: a.other.isNotEmpty,
+      );
+    }
+  }
+  return out;
 }

@@ -815,6 +815,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.PUT("/:id/status", middleware.RequireBookingStatusPermission(), cfg.ReservationHandler.UpdateStatus)
 				bookings.PUT("/:id/reschedule", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.Reschedule)
 				bookings.PUT("/:id/note", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateNote)
+				bookings.PUT("/:id/form-answers", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateFormAnswers)
 				bookings.POST("/:id/record-deposit", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.RecordDeposit)
 				bookings.POST("/:id/override-deposit", middleware.RequirePermission(tenant.PermissionSessionsStart), cfg.ReservationHandler.OverrideDeposit)
 				bookings.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.SettleCash)

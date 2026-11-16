@@ -506,10 +506,14 @@ class _DetailView extends StatelessWidget {
         ],
 
         _sectionLabel('Catatan internal'),
-        if (d.formAnswers.isNotEmpty) ...[
-          BookingAnswersCard(answers: d.formAnswers),
-          const SizedBox(height: 14),
-        ],
+        // Tampil bila ada jawaban, atau admin bisa mengisi (tenant punya pertanyaan).
+        BookingAnswersCard(
+          answers: d.formAnswers,
+          bookingId: d.id,
+          resourceId: d.resourceId,
+          canEdit: auth.can(Perm.bookingsUpdate),
+          onChanged: context.read<BookingDetailController>().load,
+        ),
         _notesCard(context, d, disabled),
 
         // Riwayat pembayaran (attempt yang sudah diverifikasi / ditolak)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/paymethods"
+	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/lib/pq"
 	"math"
 	"strings"
@@ -2993,4 +2994,48 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.package.swapped", "Paket diganti",
 		fmt.Sprintf("Paket diganti: %s → %s (%d unit, %s).", oldName, newItem.Name, qty, formatReceiptIDR(newPrice)),
 		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
+}
+
+
+// UpdateFormAnswers menyimpan snapshot jawaban pertanyaan booking + timeline.
+func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID uuid.UUID, answers []bookingform.Answer, actor ActorContext) error {
+	if answers == nil {
+		answers = []bookingform.Answer{}
+	}
+	raw, err := json.Marshal(answers)
+	if err != nil {
+		return err
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var customerID uuid.UUID
+	if err := tx.GetContext(ctx, &customerID, `
+		UPDATE bookings SET form_answers = $3 WHERE id = $1 AND tenant_id = $2 RETURNING customer_id`,
+		bookingID, tenantID, raw); err != nil {
+		return errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    tenantID,
+		CustomerID:  &customerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "booking.form_answers.updated",
+		Title:       "Jawaban pertanyaan diubah",
+		Description: fmt.Sprintf("%d jawaban tersimpan.", len(answers)),
+		Metadata:    map[string]any{"count": len(answers)},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
 }

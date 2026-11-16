@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"net/http"
 	"strconv"
 	"strings"
@@ -963,7 +964,6 @@ func (h *Handler) ReduceBookingItem(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "ITEM DIKURANGI"})
 }
 
-
 // PUT /bookings/:id/package-swap/:item_id — ganti paket awal (PIN manajer bila aktif).
 func (h *Handler) SwapBookingPackage(c *gin.Context) {
 	var req struct {
@@ -979,4 +979,21 @@ func (h *Handler) SwapBookingPackage(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "PAKET DIGANTI"})
+}
+
+// PUT /bookings/:id/form-answers — admin mengubah jawaban pertanyaan booking.
+func (h *Handler) UpdateFormAnswers(c *gin.Context) {
+	var req struct {
+		FormAnswers []bookingform.AnswerInput `json:"form_answers"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "INPUT TIDAK VALID"})
+		return
+	}
+	answers, err := h.service.UpdateFormAnswers(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req.FormAnswers, h.adminActor(c))
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"form_answers": answers})
 }

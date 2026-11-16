@@ -469,6 +469,11 @@ class BookingRepository {
     return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
   }
 
+  /// Ubah jawaban pertanyaan booking (admin, wajib tak ditegakkan).
+  Future<void> updateFormAnswers(String bookingId, List<Map<String, dynamic>> formAnswers) async {
+    await _api.put('/bookings/$bookingId/form-answers', body: {'form_answers': formAnswers});
+  }
+
   /// Simpan pertanyaan booking. PUT /admin/booking-questions.
   Future<List<BookingQuestion>> saveBookingQuestions(List<BookingQuestion> qs) async {
     final res = await _api.put('/admin/booking-questions', body: {'questions': qs.map((q) => q.toJson()).toList()});
