@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/bookingform"
 	"net/http"
 	"strconv"
 	"strings"
@@ -936,4 +937,63 @@ func (h *Handler) MarkRefunded(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "REFUND DITANDAI SELESAI"})
+}
+
+// POST /bookings/:id/items — tambah item ke rincian (paket/add-on/menu/biaya lain).
+func (h *Handler) AddBookingItem(c *gin.Context) {
+	var req AddBookingItemReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "INPUT TIDAK VALID"})
+		return
+	}
+	if err := h.service.AddBookingItem(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "ITEM DITAMBAHKAN"})
+}
+
+// DELETE /bookings/:id/items/:kind/:item_id — kurangi 1 unit (kind: option|order).
+// PIN manajer bila tenant mengaktifkannya.
+func (h *Handler) ReduceBookingItem(c *gin.Context) {
+	if err := h.service.ReduceBookingItem(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
+		c.Param("kind"), c.Param("item_id"), h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "ITEM DIKURANGI"})
+}
+
+// PUT /bookings/:id/package-swap/:item_id — ganti paket awal (PIN manajer bila aktif).
+func (h *Handler) SwapBookingPackage(c *gin.Context) {
+	var req struct {
+		ItemID string `json:"item_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "PAKET BARU WAJIB DIPILIH"})
+		return
+	}
+	if err := h.service.SwapBookingPackage(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
+		c.Param("item_id"), req.ItemID, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "PAKET DIGANTI"})
+}
+
+// PUT /bookings/:id/form-answers — admin mengubah jawaban pertanyaan booking.
+func (h *Handler) UpdateFormAnswers(c *gin.Context) {
+	var req struct {
+		FormAnswers []bookingform.AnswerInput `json:"form_answers"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "INPUT TIDAK VALID"})
+		return
+	}
+	answers, err := h.service.UpdateFormAnswers(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req.FormAnswers, h.adminActor(c))
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"form_answers": answers})
 }

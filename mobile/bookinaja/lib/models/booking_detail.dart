@@ -207,12 +207,38 @@ class OrderLine {
   final String name;
   final int quantity;
   final int subtotal;
-  const OrderLine({required this.name, required this.quantity, required this.subtotal});
+  final String id;
+  // Ditambah setelah sesi selesai.
+  final bool postSession;
+  // 'option' (booking_options) | 'order' (F&B) — utk endpoint kurangi item.
+  final String kind;
+  final String itemType;
+  // Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
+  final int baseQuantity;
+  final String resourceItemId;
+  const OrderLine({
+    required this.name,
+    required this.quantity,
+    required this.subtotal,
+    this.id = '',
+    this.postSession = false,
+    this.kind = 'option',
+    this.itemType = '',
+    this.baseQuantity = 0,
+    this.resourceItemId = '',
+  });
+  bool get isMainPackage => itemType == 'main_option' || itemType == 'console_option' || itemType == 'main';
 
   factory OrderLine.fnb(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     final qty = (j['quantity'] is num) ? (j['quantity'] as num).toInt() : 1;
-    return OrderLine(name: '${j['item_name'] ?? '-'}', quantity: qty, subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)));
+    return OrderLine(
+      name: '${j['item_name'] ?? '-'}',
+      quantity: qty,
+      subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)),
+      id: '${j['id'] ?? ''}',
+      kind: 'order',
+    );
   }
   factory OrderLine.option(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -220,7 +246,16 @@ class OrderLine {
     // price_at_booking sudah TOTAL baris (unit × durasi) dari backend — jangan
     // dikali qty lagi. Fallback ke unit_price × qty kalau tak ada.
     final subtotal = j['price_at_booking'] != null ? money(j['price_at_booking']) : money(j['unit_price']) * qty;
-    return OrderLine(name: '${j['item_name'] ?? '-'}', quantity: qty, subtotal: subtotal);
+    return OrderLine(
+      name: '${j['item_name'] ?? '-'}',
+      quantity: qty,
+      subtotal: subtotal,
+      id: '${j['id'] ?? ''}',
+      postSession: j['post_session'] == true,
+      itemType: '${j['item_type'] ?? ''}',
+      baseQuantity: (j['base_quantity'] is num) ? (j['base_quantity'] as num).toInt() : 0,
+      resourceItemId: '${j['resource_item_id'] ?? ''}',
+    );
   }
 }
 
@@ -409,6 +444,8 @@ class BookingDetail {
   bool get canRecordDeposit => _a('record_deposit', _needDeposit);
   bool get canOverrideDeposit => _a('override_deposit', _needDeposit);
   bool get canExtend => _a('extend', isActive);
+  // Rincian bisa ditambah/dikurangi: sesi berjalan/selesai & belum lunas.
+  bool get canEditItems => _a('edit_items', false);
   bool get canSendReceipt => _a('send_receipt', isPaymentSettled);
   // Kirim nota lewat server (WABA tenant / nomor Bookinaja). False bila tenant
   // mematikan WA otomatis & belum punya WABA → kirim dari WA sendiri.

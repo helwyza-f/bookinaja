@@ -447,12 +447,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     if (s == 'active' || s == 'ongoing') {
       return 'Pakai tombol di bawah untuk perpanjang durasi atau mengakhiri sesi.';
     }
-    if (s == 'completed' && d.balanceDue > 0) {
+    // Sisa nyata = total − dibayar (balanceDue = total − max(dibayar, DP)).
+    final due = p == 'settled' ? 0 : (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal);
+    if (s == 'completed' && due > 0) {
       // Bayar online hanya untuk pending/partial_paid; selain itu dilunasi di lokasi.
       final online = p == 'pending' || p == 'partial_paid' || p == 'failed' || p == 'expired';
       return online
           ? 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.'
-          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di tempat/kasir.';
+          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(due)} — lunasi di tempat/kasir.';
     }
     if (s == 'completed') {
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';

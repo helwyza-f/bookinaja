@@ -1,4 +1,5 @@
 import '../widgets/booking_questions_fields.dart';
+import '../widgets/booking_items_editor.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -505,10 +506,14 @@ class _DetailView extends StatelessWidget {
         ],
 
         _sectionLabel('Catatan internal'),
-        if (d.formAnswers.isNotEmpty) ...[
-          BookingAnswersCard(answers: d.formAnswers),
-          const SizedBox(height: 14),
-        ],
+        // Tampil bila ada jawaban, atau admin bisa mengisi (tenant punya pertanyaan).
+        BookingAnswersCard(
+          answers: d.formAnswers,
+          bookingId: d.id,
+          resourceId: d.resourceId,
+          canEdit: auth.can(Perm.bookingsUpdate),
+          onChanged: context.read<BookingDetailController>().load,
+        ),
         _notesCard(context, d, disabled),
 
         // Riwayat pembayaran (attempt yang sudah diverifikasi / ditolak)
@@ -523,10 +528,13 @@ class _DetailView extends StatelessWidget {
         ],
 
         // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
-        if (d.orders.isNotEmpty || d.options.isNotEmpty) ...[
+        if (d.orders.isNotEmpty || d.options.isNotEmpty || (d.canEditItems && auth.can(Perm.posOrderAdd))) ...[
           _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
             final lines = _aggregate([...d.options, ...d.orders]);
+            final editable = d.canEditItems && auth.can(Perm.posOrderAdd);
+            final mainUnits = d.options.where((o) => o.isMainPackage).fold<int>(0, (n, o) => n + o.quantity);
+            final reload = context.read<BookingDetailController>().load;
             Widget row(String label, String value, {TextStyle? style, Color? color}) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
@@ -541,8 +549,50 @@ class _DetailView extends StatelessWidget {
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return BKCard(child: Column(children: [
+              if (editable) ...[
+                BookingItemsAdder(
+                  d: d,
+                  onChanged: reload,
+                  fnbEnabled: auth.sessionFnbEnabled,
+                  addonEnabled: auth.sessionAddonEnabled,
+                ),
+                if (lines.isNotEmpty) const Divider(height: 18, color: BK.line),
+              ],
               for (final o in lines)
-                row('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', 'Rp${rupiah(o.subtotal)}'),
+                Row(children: [
+                  Expanded(
+                    child: row(
+                      '${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}${o.postSession ? '  · setelah sesi' : ''}',
+                      'Rp${rupiah(o.subtotal)}',
+                    ),
+                  ),
+                  if (editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: BK.accent,
+                      ),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: const Text('Ganti'),
+                      onPressed: () => showSwapPackageSheet(context, d: d, line: o, onChanged: reload),
+                    ),
+                  if (editable &&
+                      o.id.isNotEmpty &&
+                      (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity)))
+                    IconButton(
+                      tooltip: 'Kurangi 1',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.remove_circle_outline_rounded, size: 20, color: BK.ink3),
+                      onPressed: () => reduceBookingLine(
+                        context,
+                        bookingId: d.id,
+                        line: o,
+                        unitPrice: o.quantity > 0 ? (o.subtotal / o.quantity).round() : o.subtotal,
+                        onChanged: reload,
+                      ),
+                    ),
+                ]),
               if (hasDiscount) ...[
                 const Divider(height: 14, color: BK.line),
                 row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),
@@ -771,15 +821,31 @@ class _DetailView extends StatelessWidget {
   // Gabung baris pesanan bernama sama → satu baris (qty & subtotal dijumlah),
   // urutan kemunculan pertama dipertahankan.
   List<OrderLine> _aggregate(List<OrderLine> items) {
+    // Item sama digabung jadi satu baris; id = baris asli TERAKHIR (target "kurangi 1").
     final order = <String>[];
-    final qty = <String, int>{};
-    final sub = <String, int>{};
+    final agg = <String, OrderLine>{};
     for (final o in items) {
-      if (!qty.containsKey(o.name)) order.add(o.name);
-      qty[o.name] = (qty[o.name] ?? 0) + o.quantity;
-      sub[o.name] = (sub[o.name] ?? 0) + o.subtotal;
+      // Paket awal & tambahan setelah sesi dipisah agar "Ganti"/"−" tepat sasaran.
+      final k = '${o.kind}::${o.name}::${o.postSession ? 'p' : ''}::${o.baseQuantity > 0 ? 'b' : ''}';
+      final prev = agg[k];
+      if (prev == null) {
+        order.add(k);
+        agg[k] = o;
+      } else {
+        agg[k] = OrderLine(
+          name: o.name,
+          quantity: prev.quantity + o.quantity,
+          subtotal: prev.subtotal + o.subtotal,
+          id: o.id.isNotEmpty ? o.id : prev.id,
+          postSession: prev.postSession || o.postSession,
+          kind: o.kind,
+          itemType: o.itemType.isNotEmpty ? o.itemType : prev.itemType,
+          baseQuantity: prev.baseQuantity + o.baseQuantity,
+          resourceItemId: o.resourceItemId.isNotEmpty ? o.resourceItemId : prev.resourceItemId,
+        );
+      }
     }
-    return [for (final n in order) OrderLine(name: n, quantity: qty[n]!, subtotal: sub[n]!)];
+    return [for (final k in order) agg[k]!];
   }
 
   Widget _sectionLabel(String t) => Padding(
@@ -793,8 +859,17 @@ class _DetailView extends StatelessWidget {
     final t = e.title.toLowerCase();
     IconData icon;
     Color color;
+    // Urutan & kata kunci SAMA dengan timelineMeta di web (booking-detail-view.tsx).
     if (t.contains('batal') || t.contains('cancel') || t.contains('tolak')) {
       (icon, color) = (Icons.block_rounded, BK.crit);
+    } else if (t.contains('diganti')) {
+      (icon, color) = (Icons.swap_horiz_rounded, BK.accent);
+    } else if (t.contains('dikurangi') || t.contains('dihapus')) {
+      (icon, color) = (Icons.remove_circle_outline_rounded, BK.pend);
+    } else if (t.contains('ditambah') || t.contains('tambahan') || t.contains('add-on') || t.contains('menu')) {
+      (icon, color) = (Icons.add_circle_outline_rounded, BK.accent);
+    } else if (t.contains('perpanj')) {
+      (icon, color) = (Icons.more_time_rounded, BK.accent);
     } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
       (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
     } else if (t.contains('mulai')) {

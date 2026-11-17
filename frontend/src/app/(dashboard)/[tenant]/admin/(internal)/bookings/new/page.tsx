@@ -3,7 +3,6 @@
 import {
   BookingQuestionsFields,
   answersPayload,
-  missingRequired,
   useBookingQuestions,
   questionsForResource,
   type BookingAnswerState,
@@ -178,7 +177,6 @@ export default function NewManualBookingPage() {
     [allBookingQuestions, selectedResourceId],
   );
   const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
-  const [qShowErrors, setQShowErrors] = useState(false);
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
@@ -676,11 +674,7 @@ export default function NewManualBookingPage() {
     if (!selectedTime || !custName || !custPhone || !currentResource)
       return toast.error("Data belum lengkap");
     if (!user?.tenant_id) return toast.error("Sesi tenant tidak valid");
-    const missingQ = missingRequired(bookingQuestions, qAnswers);
-    if (missingQ) {
-      setQShowErrors(true);
-      return toast.error(`Mohon isi: ${missingQ}`);
-    }
+    // Admin: pertanyaan wajib-customer tak memblokir (bisa dilengkapi di detail booking).
     setIsSubmitting(true);
     try {
       const effectiveDate = date || tenantToday;
@@ -1019,7 +1013,7 @@ export default function NewManualBookingPage() {
                   questions={bookingQuestions}
                   value={qAnswers}
                   onChange={setQAnswers}
-                  showErrors={qShowErrors}
+                  relaxRequired
                 />
               </Card>
             ) : null}

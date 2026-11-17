@@ -82,11 +82,16 @@ void main() async {
   // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) —
   // inset bawah ditangani global di MaterialApp.builder agar tak ada konten
   // ketutup nav bawah di layar mana pun.
+  //
+  // Edge-to-edge diaktifkan eksplisit (juga di Android < 15). Warna bar TIDAK
+  // diset — setStatusBarColor/setNavigationBarColor usang di Android 15 (Play
+  // Console: "layar penuh mungkin tidak ditampilkan"); bar transparan otomatis
+  // pada mode edge-to-edge. Cukup atur warna ikon.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
+      statusBarBrightness: Brightness.light, // iOS: teks status bar gelap
       systemNavigationBarIconBrightness: Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     ),

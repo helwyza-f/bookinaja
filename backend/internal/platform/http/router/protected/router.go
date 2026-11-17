@@ -815,6 +815,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.PUT("/:id/status", middleware.RequireBookingStatusPermission(), cfg.ReservationHandler.UpdateStatus)
 				bookings.PUT("/:id/reschedule", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.Reschedule)
 				bookings.PUT("/:id/note", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateNote)
+				bookings.PUT("/:id/form-answers", middleware.RequirePermission(tenant.PermissionBookingsUpdate), cfg.ReservationHandler.UpdateFormAnswers)
 				bookings.POST("/:id/record-deposit", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.RecordDeposit)
 				bookings.POST("/:id/override-deposit", middleware.RequirePermission(tenant.PermissionSessionsStart), cfg.ReservationHandler.OverrideDeposit)
 				bookings.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.SettleCash)
@@ -831,6 +832,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/pos/order/:id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddOrder)
 				bookings.POST("/:id/extend", middleware.RequirePermission(tenant.PermissionSessionsExtend), cfg.ReservationHandler.ExtendSession)
 				bookings.POST("/:id/addons", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddAddonItem)
+				bookings.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddBookingItem)
+				bookings.PUT("/:id/package-swap/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.SwapBookingPackage)
+				bookings.DELETE("/:id/items/:kind/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.ReduceBookingItem)
 			}
 
 			fnbGroup := adminArea.Group("/fnb")

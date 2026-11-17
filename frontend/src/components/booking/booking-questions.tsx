@@ -91,12 +91,15 @@ export function BookingQuestionsFields({
   onChange,
   showErrors,
   className,
+  relaxRequired = false,
 }: {
   questions: BookingQuestion[];
   value: BookingAnswerState;
   onChange: (next: BookingAnswerState) => void;
   showErrors?: boolean;
   className?: string;
+  /** Admin: pertanyaan wajib-customer tak memblokir (boleh dilengkapi nanti). */
+  relaxRequired?: boolean;
 }) {
   if (questions.length === 0) return null;
   const get = (id: string) => value[id] ?? { values: [], other: "", otherOn: false };
@@ -107,13 +110,15 @@ export function BookingQuestionsFields({
     <div className={cn("space-y-4", className)}>
       {questions.map((q) => {
         const a = get(q.id);
-        const err = showErrors && q.required && !filled(q, a);
+        const err = !relaxRequired && showErrors && q.required && !filled(q, a);
         return (
           <div key={q.id} className="space-y-2">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
               {q.label}
-              {q.required ? <span className="ml-0.5 text-rose-500">*</span> : (
-                <span className="ml-1 text-xs font-normal text-slate-400">(opsional)</span>
+              {q.required && !relaxRequired ? <span className="ml-0.5 text-rose-500">*</span> : (
+                <span className="ml-1 text-xs font-normal text-slate-400">
+                  {q.required ? "(boleh diisi nanti)" : "(opsional)"}
+                </span>
               )}
             </div>
             {q.type === "text" ? (
@@ -199,4 +204,21 @@ export function BookingAnswersList({ answers, className }: { answers?: BookingFo
       ))}
     </dl>
   );
+}
+
+/** Isi ulang state form dari jawaban tersimpan (utk "Ubah jawaban"). */
+export function answersToState(questions: BookingQuestion[], answers?: BookingFormAnswer[] | null): BookingAnswerState {
+  const out: BookingAnswerState = {};
+  for (const a of Array.isArray(answers) ? answers : []) {
+    const q = questions.find((x) => x.id === a.question_id);
+    if (!q) continue;
+    if (q.type === "text") {
+      out[q.id] = { values: [], other: a.other || a.answer || "", otherOn: false };
+    } else {
+      const values = (a.values || []).filter((v) => q.options.includes(v));
+      const other = a.other || "";
+      out[q.id] = { values, other, otherOn: other !== "" };
+    }
+  }
+  return out;
 }

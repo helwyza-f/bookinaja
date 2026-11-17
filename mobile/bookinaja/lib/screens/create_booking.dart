@@ -202,10 +202,7 @@ class _FlowState extends State<_Flow> {
     if (_name.text.trim().isEmpty) {
       return _snack('Nama customer wajib diisi', BK.crit);
     }
-    final missingQ = c.checkQuestions();
-    if (missingQ != null) {
-      return _snack('Mohon isi: $missingQ', BK.crit);
-    }
+    // Admin: pertanyaan wajib-customer tak memblokir (bisa dilengkapi di detail booking).
     final booking = await c.submit(name: _name.text, phone: _phone.text);
     if (!mounted) return;
     if (booking != null) {
@@ -530,7 +527,7 @@ class _FlowState extends State<_Flow> {
               questions: c.questions,
               value: c.answers,
               onChanged: c.setAnswers,
-              showErrors: c.showQuestionErrors,
+              relaxRequired: true,
             ),
           ),
         ],

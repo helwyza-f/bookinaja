@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/paymethods"
+	"github.com/helwiza/backend/internal/bookingform"
+	"github.com/lib/pq"
 	"math"
 	"strings"
 	"time"
@@ -43,6 +46,9 @@ const occupiedSlotSQL = `(
 type StockHook interface {
 	ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID, fnbItemID uuid.UUID, qty float64, actorID *uuid.UUID) error
 	ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, bookingID uuid.UUID, actorID *uuid.UUID) error
+	// ReturnBookingItemTx mengembalikan `fraction` (0..1) dari stok bersih yang
+	// terpotong untuk satu baris order_item (kurangi/hapus pesanan).
+	ReturnBookingItemTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID uuid.UUID, fraction float64, actorID *uuid.UUID) error
 	CheckAvailable(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error
 }
 
@@ -705,15 +711,20 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 
 	if len(itemIDs) > 0 {
 		queryItem := `
-			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking)
-			SELECT gen_random_uuid(), $1, id, 
-				CASE 
-					WHEN item_type = 'add_on' THEN 1 
-					ELSE $4 
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, base_quantity)
+			SELECT gen_random_uuid(), $1, id,
+				CASE
+					WHEN item_type = 'add_on' THEN 1
+					ELSE $4
 				END,
-				CASE 
-					WHEN item_type = 'add_on' THEN price 
-					ELSE (price * $4) 
+				CASE
+					WHEN item_type = 'add_on' THEN price
+					ELSE (price * $4)
+				END,
+				-- Paket awal: unit ini tak boleh dikurangi (lihat ReduceBookingOption).
+				CASE
+					WHEN item_type IN ('main_option', 'console_option', 'main') THEN $4
+					ELSE 0
 				END
 			FROM resource_items WHERE id = $2 AND resource_id = $3`
 
@@ -851,13 +862,15 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	// 1. Load Options (Layanan/Unit)
 	b.Options = make([]BookingOptionDetail, 0)
 	err = r.db.SelectContext(ctx, &b.Options, `
-		SELECT 
-			bo.id, ri.name as item_name, ri.item_type, 
-			bo.price_at_booking, bo.quantity, ri.price as unit_price
+		SELECT
+			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
+			COALESCE(ri.item_type, 'custom') as item_type,
+			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
+			bo.post_session, bo.base_quantity, bo.resource_item_id
 		FROM booking_options bo
-		JOIN resource_items ri ON bo.resource_item_id = ri.id
+		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.price_at_booking DESC`, b.ID)
+		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, b.ID)
 	if err != nil {
 		return err
 	}
@@ -1246,7 +1259,10 @@ func (r *Repository) recalculateBookingTotalsTx(ctx context.Context, exec sqlx.E
 	if shouldFloatPromoDiscount(booking.PromoSnapshot) {
 		discountAmount = calculatePromoDiscountFromSnapshot(booking.PromoSnapshot, originalTotal)
 	}
-	grandTotal := math.Max(originalTotal-discountAmount, 0)
+	// PricingRuleDiscount (happy hour/peak/BOGO, negatif = turun) adalah snapshot
+	// saat booking — WAJIB ikut, kalau tidak setiap tambah/hapus item membuat
+	// booking berdiskon aturan kembali ke harga normal.
+	grandTotal := math.Max(originalTotal+booking.PricingRuleDiscount-discountAmount, 0)
 	paidAmount := booking.PaidAmount
 	if booking.PaymentStatus == "partial_paid" || booking.PaymentStatus == "paid" || booking.PaymentStatus == "settled" {
 		paidAmount = math.Max(booking.PaidAmount, booking.DepositAmount)
@@ -2576,12 +2592,14 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 	receipt.Options = make([]BookingOptionDetail, 0)
 	if err := r.db.SelectContext(ctx, &receipt.Options, `
 		SELECT
-			bo.id, ri.name as item_name, ri.item_type,
-			bo.price_at_booking, bo.quantity, ri.price as unit_price
+			bo.id, COALESCE(ri.name, bo.custom_label, 'Biaya lain') as item_name,
+			COALESCE(ri.item_type, 'custom') as item_type,
+			bo.price_at_booking, bo.quantity, COALESCE(ri.price, bo.price_at_booking) as unit_price,
+			bo.post_session, bo.base_quantity, bo.resource_item_id
 		FROM booking_options bo
-		JOIN resource_items ri ON bo.resource_item_id = ri.id
+		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.price_at_booking DESC`, receipt.ID); err != nil {
+		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, receipt.ID); err != nil {
 		return nil, err
 	}
 
@@ -2645,4 +2663,379 @@ func extendMetadata(n int, item *ExtendItem, oldEnd, newEnd time.Time) map[strin
 		m["added_minutes"] = n * item.UnitDuration
 	}
 	return m
+}
+
+// --- Tambahan tagihan setelah sesi selesai (migration 000178) ---
+
+// PostSessionCharge: kind = "package" | "addon" (itemID wajib) | "custom" (label+amount).
+type PostSessionCharge struct {
+	Kind   string
+	ItemID *uuid.UUID
+	Label  string
+	Amount float64
+	// true = ditambah setelah sesi selesai (jadwal tak berubah).
+	PostSession bool
+}
+
+func (r *Repository) AddPostSessionCharge(ctx context.Context, bookingID uuid.UUID, ch PostSessionCharge, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var name string
+	var price float64
+	switch ch.Kind {
+	case "package", "addon":
+		types := []string{"main_option", "console_option", "main"}
+		if ch.Kind == "addon" {
+			types = []string{"add_on"}
+		}
+		if ch.ItemID == nil {
+			return errors.New("ITEM WAJIB DIPILIH")
+		}
+		if err := tx.QueryRowxContext(ctx, `
+			SELECT ri.name, COALESCE(ri.price, 0)
+			FROM bookings b
+			JOIN resource_items ri ON ri.id = $2 AND ri.resource_id = b.resource_id
+			WHERE b.id = $1 AND ri.item_type = ANY($3)`,
+			bookingID, *ch.ItemID, pq.Array(types)).Scan(&name, &price); err != nil {
+			return errors.New("ITEM TIDAK VALID UNTUK RESOURCE INI")
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, post_session)
+			VALUES (gen_random_uuid(), $1, $2, 1, $3, $4)`, bookingID, *ch.ItemID, price, ch.PostSession); err != nil {
+			return err
+		}
+	case "custom":
+		name, price = ch.Label, ch.Amount
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, custom_label, post_session)
+			VALUES (gen_random_uuid(), $1, NULL, 1, $2, $3, $4)`, bookingID, price, name, ch.PostSession); err != nil {
+			return err
+		}
+	default:
+		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+	}
+
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	var booking Booking
+	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    booking.TenantID,
+		CustomerID:  &booking.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "charge.item.added",
+		Title:       map[bool]string{true: "Tambahan setelah sesi", false: "Item ditambahkan"}[ch.PostSession],
+		Description: fmt.Sprintf("%s %s ditambahkan ke tagihan.", name, formatReceiptIDR(price)),
+		Metadata:    map[string]any{"kind": ch.Kind, "label": name, "amount": price},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// --- Edit rincian: kurangi/hapus item (selama belum lunas) ---
+
+// ErrBelowPaid: perubahan membuat total < yang sudah dibayar.
+type ErrBelowPaid struct{ Paid float64 }
+
+func (e ErrBelowPaid) Error() string {
+	return fmt.Sprintf("TOTAL TIDAK BOLEH DI BAWAH YANG SUDAH DIBAYAR (%s)", formatReceiptIDR(e.Paid))
+}
+
+// finishItemEditTx: hitung ulang, tolak bila total < dibayar, catat timeline.
+func (r *Repository) finishItemEditTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID, actor ActorContext, eventType, title, desc string, meta map[string]any) error {
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	var booking Booking
+	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
+		return err
+	}
+	if booking.GrandTotal+0.5 < booking.PaidAmount {
+		return ErrBelowPaid{Paid: booking.PaidAmount}
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    booking.TenantID,
+		CustomerID:  &booking.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   eventType,
+		Title:       title,
+		Description: desc,
+		Metadata:    meta,
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// ReduceBookingOption mengurangi 1 unit baris booking_options.
+//   - paket (main): minimal 1 unit paket utama tersisa di booking. Bila
+//     moveEnd (sesi berjalan & baris bukan tambahan setelah sesi), jam selesai
+//     mundur sebesar durasi 1 unit.
+//   - add-on / biaya lain: baris dihapus.
+func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionID uuid.UUID, moveEnd bool, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var row struct {
+		Qty         int     `db:"quantity"`
+		Base        int     `db:"base_quantity"`
+		Price       float64 `db:"price_at_booking"`
+		Name        string  `db:"name"`
+		ItemType    string  `db:"item_type"`
+		UnitMin     int     `db:"unit_min"`
+		PostSession bool    `db:"post_session"`
+	}
+	if err := tx.GetContext(ctx, &row, `
+		SELECT bo.quantity, bo.base_quantity, bo.price_at_booking, bo.post_session,
+			COALESCE(ri.name, bo.custom_label, 'Biaya lain') AS name,
+			COALESCE(ri.item_type, 'custom') AS item_type,
+			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_min
+		FROM booking_options bo
+		LEFT JOIN resource_items ri ON ri.id = bo.resource_item_id
+		WHERE bo.id = $2 AND bo.booking_id = $1
+		FOR UPDATE OF bo`, bookingID, optionID); err != nil {
+		return errors.New("ITEM TIDAK DITEMUKAN")
+	}
+
+	isMain := row.ItemType == "main_option" || row.ItemType == "console_option" || row.ItemType == "main"
+	unitPrice := row.Price
+	if row.Qty > 1 {
+		unitPrice = row.Price / float64(row.Qty)
+	}
+	if isMain && row.Qty-1 < row.Base {
+		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI — GUNAKAN GANTI PAKET")
+	}
+	if isMain {
+		var mainQty int
+		if err := tx.GetContext(ctx, &mainQty, `
+			SELECT COALESCE(SUM(bo.quantity), 0) FROM booking_options bo
+			JOIN resource_items ri ON ri.id = bo.resource_item_id
+			WHERE bo.booking_id = $1 AND ri.item_type IN ('main_option', 'console_option', 'main')`, bookingID); err != nil {
+			return err
+		}
+		if mainQty <= 1 {
+			return errors.New("PAKET UTAMA TIDAK BISA DIHAPUS — MINIMAL 1 UNIT")
+		}
+	}
+	if isMain && row.Qty > 1 {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE booking_options SET quantity = quantity - 1, price_at_booking = price_at_booking - $2
+			WHERE id = $1`, optionID, unitPrice); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM booking_options WHERE id = $1`, optionID); err != nil {
+			return err
+		}
+	}
+	if isMain && moveEnd && !row.PostSession {
+		// Mundurkan jam selesai 1 unit, tapi tak boleh <= jam mulai.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE bookings SET end_time = GREATEST(end_time - make_interval(mins => $2), start_time + interval '1 minute')
+			WHERE id = $1`, bookingID, row.UnitMin); err != nil {
+			return err
+		}
+	}
+	desc := fmt.Sprintf("%s %s dihapus dari tagihan.", row.Name, formatReceiptIDR(unitPrice))
+	if isMain {
+		desc = fmt.Sprintf("%s dikurangi 1 unit (%s).", row.Name, formatReceiptIDR(unitPrice))
+	}
+	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.item.removed", "Item dikurangi", desc,
+		map[string]any{"option_id": optionID, "name": row.Name, "amount": unitPrice, "item_type": row.ItemType})
+}
+
+// ReduceBookingOrderItem mengurangi 1 qty pesanan F&B (hapus bila tinggal 1)
+// dan mengembalikan stoknya (bila modul inventori aktif).
+func (r *Repository) ReduceBookingOrderItem(ctx context.Context, bookingID, orderItemID uuid.UUID, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var row struct {
+		Qty      int       `db:"quantity"`
+		Price    float64   `db:"price_at_purchase"`
+		Name     string    `db:"name"`
+		TenantID uuid.UUID `db:"tenant_id"`
+	}
+	if err := tx.GetContext(ctx, &row, `
+		SELECT oi.quantity, oi.price_at_purchase, COALESCE(f.name, 'Menu') AS name, b.tenant_id
+		FROM order_items oi
+		JOIN bookings b ON b.id = oi.booking_id
+		LEFT JOIN fnb_items f ON f.id = oi.fnb_item_id
+		WHERE oi.id = $2 AND oi.booking_id = $1
+		FOR UPDATE OF oi`, bookingID, orderItemID); err != nil {
+		return errors.New("PESANAN TIDAK DITEMUKAN")
+	}
+	if r.stock != nil && row.Qty > 0 {
+		if err := r.stock.ReturnBookingItemTx(ctx, tx, row.TenantID, orderItemID, 1.0/float64(row.Qty), actor.UserID); err != nil {
+			return err
+		}
+	}
+	if row.Qty > 1 {
+		if _, err := tx.ExecContext(ctx, `UPDATE order_items SET quantity = quantity - 1 WHERE id = $1`, orderItemID); err != nil {
+			return err
+		}
+	} else {
+		// Baris dihapus; movement stok ber-ref order_item tetap ada (sale + void_return
+		// saling meniadakan) sehingga ReturnBookingSaleTx tak mengembalikan dua kali.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM order_items WHERE id = $1`, orderItemID); err != nil {
+			return err
+		}
+	}
+	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.item.removed", "Pesanan dikurangi",
+		fmt.Sprintf("%s dikurangi 1 (%s).", row.Name, formatReceiptIDR(row.Price)),
+		map[string]any{"order_item_id": orderItemID, "name": row.Name, "amount": row.Price})
+}
+
+
+// --- Ganti paket utama ---
+
+// SwapOptionInfo: baris paket yang akan diganti + menit paket utama lain
+// (yang ikut menentukan jam selesai saat sesi berjalan).
+type SwapOptionInfo struct {
+	Qty            int        `db:"quantity"`
+	Base           int        `db:"base_quantity"`
+	Price          float64    `db:"price_at_booking"`
+	Name           string     `db:"name"`
+	ItemType       string     `db:"item_type"`
+	ResourceItemID *uuid.UUID `db:"resource_item_id"`
+	PostSession    bool       `db:"post_session"`
+	OtherMinutes   int        `db:"other_minutes"`
+}
+
+func (r *Repository) GetSwapOptionInfo(ctx context.Context, bookingID, optionID uuid.UUID) (*SwapOptionInfo, error) {
+	var info SwapOptionInfo
+	err := r.db.GetContext(ctx, &info, `
+		SELECT bo.quantity, bo.base_quantity, bo.price_at_booking, bo.resource_item_id, bo.post_session,
+			COALESCE(ri.name, bo.custom_label, '-') AS name,
+			COALESCE(ri.item_type, 'custom') AS item_type,
+			COALESCE((
+				SELECT SUM(o.quantity * COALESCE(NULLIF(r2.unit_duration, 0), 60))
+				FROM booking_options o
+				JOIN resource_items r2 ON r2.id = o.resource_item_id
+				WHERE o.booking_id = bo.booking_id AND o.id <> bo.id AND o.post_session = false
+				  AND r2.item_type IN ('main_option', 'console_option', 'main')
+			), 0) AS other_minutes
+		FROM booking_options bo
+		LEFT JOIN resource_items ri ON ri.id = bo.resource_item_id
+		WHERE bo.id = $2 AND bo.booking_id = $1`, bookingID, optionID)
+	if err != nil {
+		return nil, errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	return &info, nil
+}
+
+// SwapBookingPackage mengganti paket di satu baris (unit tetap). newEnd != nil
+// (sesi berjalan) → jam selesai diganti setelah cek bentrok jadwal.
+func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resourceID, optionID uuid.UUID, oldName string, newItem *ExtendItem, qty int, startTime time.Time, newEnd *time.Time, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if newEnd != nil {
+		var count int
+		if err := tx.GetContext(ctx, &count, `
+			SELECT COUNT(*) FROM bookings
+			WHERE resource_id = $1 AND id != $2
+			AND `+occupiedSlotSQL+`
+			AND start_time < $4 AND end_time > $3`, resourceID, bookingID, startTime, *newEnd); err != nil {
+			return err
+		}
+		if count > 0 {
+			return errors.New("SLOT WAKTU SUDAH TERISI — PAKET BARU MENABRAK BOOKING LAIN")
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE bookings SET end_time = $2 WHERE id = $1`, bookingID, *newEnd); err != nil {
+			return err
+		}
+	}
+	newPrice := newItem.Price * float64(qty)
+	res, err := tx.ExecContext(ctx, `
+		UPDATE booking_options SET resource_item_id = $3, price_at_booking = $4
+		WHERE id = $2 AND booking_id = $1`, bookingID, optionID, newItem.ID, newPrice)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	return r.finishItemEditTx(ctx, tx, bookingID, actor, "charge.package.swapped", "Paket diganti",
+		fmt.Sprintf("Paket diganti: %s → %s (%d unit, %s).", oldName, newItem.Name, qty, formatReceiptIDR(newPrice)),
+		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
+}
+
+
+// UpdateFormAnswers menyimpan snapshot jawaban pertanyaan booking + timeline.
+func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID uuid.UUID, answers []bookingform.Answer, actor ActorContext) error {
+	if answers == nil {
+		answers = []bookingform.Answer{}
+	}
+	raw, err := json.Marshal(answers)
+	if err != nil {
+		return err
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var customerID uuid.UUID
+	if err := tx.GetContext(ctx, &customerID, `
+		UPDATE bookings SET form_answers = $3 WHERE id = $1 AND tenant_id = $2 RETURNING customer_id`,
+		bookingID, tenantID, raw); err != nil {
+		return errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    tenantID,
+		CustomerID:  &customerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "booking.form_answers.updated",
+		Title:       "Jawaban pertanyaan diubah",
+		Description: fmt.Sprintf("%d jawaban tersimpan.", len(answers)),
+		Metadata:    map[string]any{"count": len(answers)},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
 }

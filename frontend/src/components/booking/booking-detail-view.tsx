@@ -1,6 +1,7 @@
 "use client";
 
-import { BookingAnswersList, type BookingFormAnswer } from "@/components/booking/booking-questions";
+import { type BookingFormAnswer } from "@/components/booking/booking-questions";
+import { BookingAnswersCard } from "@/components/booking/booking-answers-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInSeconds, format, parseISO } from "date-fns";
@@ -28,6 +29,14 @@ import {
   Wallet,
   type LucideIcon,
   Link2,
+  Repeat,
+  MinusCircle,
+  PlusCircle,
+  TimerReset,
+  Play,
+  BadgeCheck,
+  Banknote,
+  History,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -64,9 +73,22 @@ import {
 } from "@/lib/realtime/event-types";
 import { BookingLiveController, type ExtendPackage } from "@/components/customer/booking-live-controller";
 import { TimePickerField } from "@/components/bk/time-picker-field";
+import {
+  BookingItemAdder,
+  ReduceItemButton,
+  SwapPackageButton,
+  packageRuleReason,
+  type PackageRule,
+} from "@/components/booking/booking-items-editor";
 
 type BookingOption = {
   id?: string;
+  /** Semua id baris asli yang tergabung (untuk kurangi 1 unit). */
+  ids?: string[];
+  post_session?: boolean;
+  /** Unit paket awal (tak bisa dikurangi; ganti lewat "Ganti"). */
+  base_quantity?: number;
+  resource_item_id?: string | null;
   item_name?: string;
   item_type?: string;
   quantity?: number;
@@ -77,6 +99,8 @@ type BookingOption = {
 };
 
 type BookingOrder = {
+  id?: string;
+  ids?: string[];
   fnb_item_id?: string;
   item_name?: string;
   quantity?: number;
@@ -182,6 +206,7 @@ type BookingDetail = {
   events?: BookingEvent[];
   internal_note?: string;
   form_answers?: BookingFormAnswer[];
+  resource_id?: string;
   reschedule_count?: number;
   no_show_at?: string;
   hold_until?: string;
@@ -358,6 +383,26 @@ type AdminControlCardProps = {
   eyebrow?: string;
 };
 
+/**
+ * Ikon + warna event timeline, di-infer dari judul. Urutan & kata kunci SAMA
+ * dengan _bookingEntry di mobile (booking_detail.dart) — jaga paritas.
+ */
+function timelineMeta(title: string): { icon: LucideIcon; className: string } {
+  const t = title.toLowerCase();
+  const has = (...k: string[]) => k.some((x) => t.includes(x));
+  if (has("batal", "cancel", "tolak")) return { icon: Ban, className: "bg-rose-50 text-rose-600 dark:bg-rose-500/15" };
+  if (has("diganti")) return { icon: Repeat, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("dikurangi", "dihapus")) return { icon: MinusCircle, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
+  if (has("ditambah", "tambahan", "add-on", "menu")) return { icon: PlusCircle, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("perpanj")) return { icon: TimerReset, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("lunas", "bayar", "pembayaran")) return { icon: Wallet, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("mulai")) return { icon: Play, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("selesai", "akhir")) return { icon: CheckCircle2, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("konfirmasi")) return { icon: BadgeCheck, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("dp", "deposit")) return { icon: Banknote, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
+  return { icon: History, className: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300" };
+}
+
 function AdminControlCard({
   title,
   description,
@@ -375,7 +420,8 @@ function AdminControlCard({
       : tone === "success"
         ? "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:shadow-md dark:border-emerald-400/20"
         : tone === "dark"
-          ? "border-slate-900 bg-slate-950 text-white hover:border-slate-800 hover:bg-slate-800 hover:shadow-md dark:border-white/10"
+          ? // Aksi utama = warna brand Bookinaja (bukan hitam).
+            "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white hover:border-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-700)] hover:shadow-md dark:border-[var(--bookinaja-500)]/30"
           : tone === "danger"
             ? "border-rose-200 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:shadow-md dark:border-rose-500/25 dark:bg-[#111827] dark:text-rose-300 dark:hover:bg-rose-500/10"
             : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
@@ -507,6 +553,7 @@ export function BookingDetailView({
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [fnbCatalog, setFnbCatalog] = useState<FnbCatalogItem[]>([]);
   const [now, setNow] = useState(() => new Date());
+  const [showAllEvents, setShowAllEvents] = useState(false);
   const hasLoadedRef = useRef(false);
   const refreshTimerRef = useRef<number | null>(null);
   const lastRealtimeToastRef = useRef("");
@@ -612,16 +659,23 @@ export function BookingDetailView({
   const groupedOptions = useMemo(() => {
     if (!booking?.options) return [];
     const groups = booking.options.reduce<Record<string, BookingOption>>((acc, item) => {
-      const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}`;
+      // Paket awal & tambahan setelah sesi dipisah agar "Ganti"/"−" tepat sasaran.
+      const key = `${String(item.item_name || "").trim().toLowerCase()}::${item.item_type || ""}::${
+        item.post_session ? "p" : ""
+      }::${Number(item.base_quantity || 0) > 0 ? "b" : ""}`;
       if (!acc[key]) {
         acc[key] = {
           ...item,
+          ids: item.id ? [item.id] : [],
           quantity: Number(item.quantity || 0),
           totalPrice: Number(item.price_at_booking || 0),
         };
       } else {
         acc[key] = {
           ...acc[key],
+          ids: [...(acc[key].ids || []), ...(item.id ? [item.id] : [])],
+          post_session: acc[key].post_session || item.post_session,
+          base_quantity: Number(acc[key].base_quantity || 0) + Number(item.base_quantity || 0),
           quantity: Number(acc[key].quantity || 0) + Number(item.quantity || 0),
           totalPrice: Number(acc[key].totalPrice || 0) + Number(item.price_at_booking || 0),
         };
@@ -643,6 +697,7 @@ export function BookingDetailView({
       if (!acc[key]) {
         acc[key] = {
           ...item,
+          ids: item.id ? [item.id] : [],
           quantity: Number(item.quantity || 0),
           subtotal: Number(item.subtotal || 0),
         };
@@ -650,6 +705,7 @@ export function BookingDetailView({
       else {
         acc[key] = {
           ...acc[key],
+          ids: [...(acc[key].ids || []), ...(item.id ? [item.id] : [])],
           quantity: Number(acc[key].quantity || 0) + Number(item.quantity || 0),
           subtotal: Number(acc[key].subtotal || 0) + Number(item.subtotal || 0),
         };
@@ -933,9 +989,16 @@ export function BookingDetailView({
   const showLiveController = status === "active" && Boolean(booking?.id);
   const canAddFnb = showLiveController && enableFnb && canManageLiveOrders;
   const canAddAddon = showLiveController && enableAddons && canManageLiveOrders;
+  // Rincian bisa ditambah/dikurangi selama belum lunas (sesi berjalan/selesai).
+  const canEditItems = allow("edit_items", false) && canManageLiveOrders;
+  const mainUnitCount = mainOptions.reduce((n, o) => n + Number(o.quantity || 0), 0);
+  const lastId = (ids?: string[]) => (ids && ids.length ? ids[ids.length - 1] : undefined);
+  const extendRules: PackageRule[] =
+    (booking as { resource_extend_options?: PackageRule[] } | null)?.resource_extend_options || [];
+  const bookingTz = (booking as { timezone?: string } | null)?.timezone;
 
   useEffect(() => {
-    if (!showLiveController || !enableFnb || !canManageLiveOrders) {
+    if (!(showLiveController || canEditItems) || !enableFnb || !canManageLiveOrders) {
       setFnbCatalog([]);
       return;
     }
@@ -954,7 +1017,7 @@ export function BookingDetailView({
     return () => {
       cancelled = true;
     };
-  }, [showLiveController, enableFnb, canManageLiveOrders]);
+  }, [showLiveController, canEditItems, enableFnb, canManageLiveOrders]);
 
   const handleExtendSession = useCallback(
     async (count: number, itemId?: string) => {
@@ -1149,6 +1212,11 @@ export function BookingDetailView({
     (action) => action.key !== primaryAction?.key,
   );
 
+  const allEvents = booking?.events || [];
+  const EVENTS_PREVIEW = 6;
+  const hiddenEventCount = Math.max(allEvents.length - EVENTS_PREVIEW, 0);
+  const visibleEvents = showAllEvents ? allEvents : allEvents.slice(-EVENTS_PREVIEW);
+
   const timelineSection = (
     <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1164,44 +1232,67 @@ export function BookingDetailView({
           {booking?.events?.length || 0} event
         </Badge>
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {(booking?.events || []).length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">
-            Timeline belum tersedia untuk booking lama.
-          </div>
-        ) : (
-          (booking?.events || []).map((event) => (
-            <div key={event.id} className="rounded-lg border border-slate-200 p-3 dark:border-white/10">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    {event.title || event.event_type}
-                  </div>
-                  <div className="mt-1 text-xs leading-5 text-slate-500">
-                    {event.description || event.event_type}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                    <span>{actorLabel(event)}</span>
-                    {event.actor_email ? (
-                      <span className="hidden sm:inline text-slate-300 dark:text-slate-500">
-                        {event.actor_email}
+      {(booking?.events || []).length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">
+          Timeline belum tersedia untuk booking lama.
+        </div>
+      ) : (
+        <>
+          {!showAllEvents && hiddenEventCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllEvents(true)}
+              className="mt-4 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+            >
+              Lihat {hiddenEventCount} kejadian sebelumnya
+            </button>
+          ) : null}
+          {/* Timeline vertikal: titik + garis, urut kronologis (terbaru di bawah). */}
+          <ol className="mt-4">
+            {visibleEvents.map((event, idx) => {
+              const last = idx === visibleEvents.length - 1;
+              return (
+                <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
+                  {!last ? (
+                    <span className="absolute left-4 top-8 h-full w-px bg-slate-200 dark:bg-white/10" aria-hidden />
+                  ) : null}
+                  {(() => {
+                    const meta = timelineMeta(event.title || event.event_type || "");
+                    const Icon = meta.icon;
+                    return (
+                      <span
+                        className={cn(
+                          "relative z-[1] flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white dark:ring-[#0f0f17]",
+                          meta.className,
+                        )}
+                        aria-hidden
+                      >
+                        <Icon className="h-4 w-4" />
                       </span>
+                    );
+                  })()}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                        {event.title || event.event_type}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {event.created_at
+                          ? format(new Date(event.created_at), "dd MMM yyyy, HH:mm", { locale: localeID })
+                          : "-"}
+                      </p>
+                    </div>
+                    {event.description ? (
+                      <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">{event.description}</p>
                     ) : null}
+                    <p className="mt-0.5 text-[11px] text-slate-400">{actorLabel(event)}</p>
                   </div>
-                </div>
-                <Badge className="shrink-0 rounded-full border-none bg-slate-100 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-200">
-                  {event.actor_type}
-                </Badge>
-              </div>
-              <div className="mt-2 text-xs text-slate-400">
-                {event.created_at
-                  ? format(new Date(event.created_at), "dd MMM yyyy, HH:mm", { locale: localeID })
-                  : "-"}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
     </Card>
   );
 
@@ -1999,12 +2090,13 @@ export function BookingDetailView({
         </Card>
 
         {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
-        {Array.isArray(booking?.form_answers) && booking.form_answers.some((a) => a?.answer) ? (
-          <Card className="rounded-2xl border-slate-200 p-4 shadow-sm dark:border-white/10">
-            <div className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Detail dari customer</div>
-            <BookingAnswersList answers={booking.form_answers} />
-          </Card>
-        ) : null}
+        <BookingAnswersCard
+          bookingId={booking.id}
+          resourceId={booking.resource_id}
+          answers={booking.form_answers}
+          canEdit={hasPermission(adminUser, "bookings.update")}
+          onChanged={() => fetchDetail("background")}
+        />
 
         {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
         <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
@@ -2102,6 +2194,23 @@ export function BookingDetailView({
               </Badge>
             </div>
 
+            {canEditItems ? (
+              <BookingItemAdder
+                bookingId={booking.id}
+                sessionActive={status === "active"}
+                packages={extendRules.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  price: Number(p.price || 0),
+                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
+                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
+                }))}
+                addons={enableAddons ? controllerAddonItems : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                onChanged={() => fetchDetail("background")}
+              />
+            ) : null}
+
             <div className="space-y-5">
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-slate-950 dark:text-white">
@@ -2124,10 +2233,41 @@ export function BookingDetailView({
                               {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(opt.totalPrice || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(opt.totalPrice || 0))}
+                            </p>
+                            {canEditItems && Number(opt.base_quantity || 0) > 0 && !opt.post_session ? (
+                              <SwapPackageButton
+                                bookingId={booking.id}
+                                optionId={lastId(opt.ids)}
+                                currentItemId={opt.resource_item_id}
+                                currentName={opt.item_name}
+                                units={Number(opt.quantity || 1)}
+                                startIso={booking.start_time}
+                                tz={bookingTz}
+                                sessionActive={status === "active"}
+                                packages={extendRules}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                            {canEditItems &&
+                            mainUnitCount > 1 &&
+                            Number(opt.quantity || 0) > Number(opt.base_quantity || 0) ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="option"
+                                itemId={lastId(opt.ids)}
+                                name={opt.item_name}
+                                unitPrice={Number(opt.displayUnitPrice || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
+                        {opt.post_session ? (
+                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ada tambahan setelah sesi</p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -2160,10 +2300,25 @@ export function BookingDetailView({
                               {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(opt.totalPrice || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(opt.totalPrice || 0))}
+                            </p>
+                            {canEditItems ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="option"
+                                itemId={lastId(opt.ids)}
+                                name={opt.item_name}
+                                unitPrice={Number(opt.displayUnitPrice || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
+                        {opt.post_session ? (
+                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ditambah setelah sesi</p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -2185,7 +2340,7 @@ export function BookingDetailView({
                   <div className="mt-3 space-y-3">
                     {groupedOrders.map((order) => (
                       <div
-                        key={order.fnb_item_id}
+                        key={order.fnb_item_id || order.id}
                         className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -2197,9 +2352,21 @@ export function BookingDetailView({
                               {order.quantity} unit | Rp {formatIDR(Number(order.price_at_purchase || 0))}
                             </p>
                           </div>
-                          <p className="text-base font-semibold text-slate-950 dark:text-white">
-                            Rp {formatIDR(Number(order.subtotal || 0))}
-                          </p>
+                          <div className="flex items-center">
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">
+                              Rp {formatIDR(Number(order.subtotal || 0))}
+                            </p>
+                            {canEditItems ? (
+                              <ReduceItemButton
+                                bookingId={booking.id}
+                                kind="order"
+                                itemId={lastId(order.ids)}
+                                name={order.item_name}
+                                unitPrice={Number(order.price_at_purchase || 0)}
+                                onChanged={() => fetchDetail("background")}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     ))}

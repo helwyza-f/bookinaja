@@ -553,7 +553,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			if req.FormAnswers != nil {
 				inputs = *req.FormAnswers
 			}
-			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil)
+			// Wajib hanya ditegakkan utk booking customer. Admin (booking manual,
+			// web & mobile) boleh melewati — jawaban bisa dilengkapi belakangan.
+			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil && !isManualWalkIn)
 			if ferr != nil {
 				return nil, nil, ferr
 			}
@@ -2623,4 +2625,269 @@ func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID stri
 	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
 		s.repo.InvalidateBookingCache(ctx, d.Booking)
 	}
+}
+
+// ensureItemsEditable: rincian boleh diubah selama sesi BERJALAN atau SELESAI,
+// belum lunas & tak menunggu verifikasi bayar. Booking lunas terkunci.
+func (s *Service) ensureItemsEditable(ctx context.Context, bID, tID uuid.UUID) (*BookingDetail, error) {
+	detail, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || detail == nil {
+		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	if !computeAllowedActions(detail, time.Now(), false).EditItems {
+		return nil, errors.New("RINCIAN TERKUNCI — BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
+	}
+	return detail, nil
+}
+
+func parseBookingTenant(bookingID, tenantID string) (uuid.UUID, uuid.UUID, error) {
+	bID, err := uuid.Parse(bookingID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, errors.New("ID BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, errors.New("ID TENANT TIDAK VALID")
+	}
+	return bID, tID, nil
+}
+
+// AddBookingItemReq: kind = package | addon | fnb (item_id, qty) | custom (label, amount).
+type AddBookingItemReq struct {
+	Kind   string  `json:"kind"`
+	ItemID string  `json:"item_id"`
+	Qty    int     `json:"qty"`
+	Label  string  `json:"label"`
+	Amount float64 `json:"amount"`
+}
+
+// AddBookingItem menambah item ke rincian.
+//   - sesi berjalan: paket = perpanjang (jam selesai mundur), add-on/menu = alur lama.
+//   - sesi selesai: hanya menambah tagihan (jadwal tak berubah), ditandai post_session.
+func (s *Service) AddBookingItem(ctx context.Context, bookingID, tenantID string, req AddBookingItemReq, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return err
+	}
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
+		return err
+	}
+	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	active := isActiveStatus(detail.Status)
+	qty := req.Qty
+	if qty < 1 {
+		qty = 1
+	}
+
+	switch kind {
+	case "package":
+		if active {
+			return s.ExtendSessionWithItem(ctx, bookingID, tenantID, qty, req.ItemID, actor)
+		}
+	case "addon":
+		if active {
+			return s.AddAddonOrder(ctx, bookingID, tenantID, req.ItemID, actor)
+		}
+	case "fnb":
+		fID, err := uuid.Parse(strings.TrimSpace(req.ItemID))
+		if err != nil {
+			return errors.New("MENU WAJIB DIPILIH")
+		}
+		if active {
+			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty}, actor)
+		}
+		if !detail.ControllerFeatures.EnableFnb {
+			return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
+		}
+		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, actor); err != nil {
+			return err
+		}
+		s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)
+		return nil
+	case "custom":
+	default:
+		return errors.New("JENIS TAMBAHAN TIDAK VALID")
+	}
+
+	ch := PostSessionCharge{Kind: kind, PostSession: !active}
+	switch kind {
+	case "package", "addon":
+		iid, err := uuid.Parse(strings.TrimSpace(req.ItemID))
+		if err != nil {
+			return errors.New("ITEM WAJIB DIPILIH")
+		}
+		ch.ItemID = &iid
+		if kind == "package" {
+			// Tambah durasi setelah sesi = sambungan [jam selesai, +durasi paket]:
+			// wajib lolos aturan jam & hari paket itu (sesi malam tak bisa
+			// ditambah paket pagi), sama seperti perpanjang saat sesi berjalan.
+			it, ierr := s.repo.GetExtendItem(ctx, detail.ResourceID, iid)
+			if ierr != nil || it == nil {
+				return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+			}
+			loc := s.resolveTenantLocation(ctx, tID)
+			ls, le := bookingWindowInLocation(detail.EndTime, detail.EndTime.Add(time.Duration(it.UnitDuration)*time.Minute), loc)
+			if err := validatePackageTimeWindow(it.Metadata, ls, le); err != nil {
+				return err
+			}
+			if err := validatePackageDayWindow(it.Metadata, ls); err != nil {
+				return err
+			}
+		}
+	case "custom":
+		ch.Label = strings.TrimSpace(req.Label)
+		if r := []rune(ch.Label); len(r) > 60 {
+			ch.Label = string(r[:60])
+		}
+		if ch.Label == "" {
+			return errors.New("NAMA BIAYA WAJIB DIISI")
+		}
+		if req.Amount < 1 || req.Amount > 100_000_000 {
+			return errors.New("NOMINAL TIDAK VALID")
+		}
+		ch.Amount = math.Round(req.Amount)
+	}
+	if err := s.repo.AddPostSessionCharge(ctx, bID, ch, actor); err != nil {
+		return err
+	}
+	s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)
+	return nil
+}
+
+// ReduceBookingItem mengurangi 1 unit item rincian (kind = option | order).
+func (s *Service) ReduceBookingItem(ctx context.Context, bookingID, tenantID, kind, itemID string, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return err
+	}
+	iID, err := uuid.Parse(itemID)
+	if err != nil {
+		return errors.New("ITEM TIDAK DITEMUKAN")
+	}
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
+		return err
+	}
+	switch kind {
+	case "option":
+		err = s.repo.ReduceBookingOption(ctx, bID, iID, isActiveStatus(detail.Status), actor)
+	case "order":
+		err = s.repo.ReduceBookingOrderItem(ctx, bID, iID, actor)
+	default:
+		return errors.New("JENIS ITEM TIDAK VALID")
+	}
+	if err != nil {
+		return err
+	}
+	s.afterItemsChange(ctx, bID, tID, "charge.item.removed", actor)
+	return nil
+}
+
+func isActiveStatus(status string) bool {
+	st := strings.ToLower(strings.TrimSpace(status))
+	return st == "active" || st == "ongoing"
+}
+
+func (s *Service) afterItemsChange(ctx context.Context, bID, tID uuid.UUID, event string, actor ActorContext) {
+	s.customerService.InvalidateTenantCache(ctx, tID)
+	if detail, err := s.repo.FindByID(ctx, bID, tID); err == nil {
+		s.emitBookingRealtime(ctx, event, detail, map[string]any{
+			"actor_type":    actor.Type,
+			"actor_user_id": actorIDString(actor.UserID),
+			"actor_name":    actor.Name,
+			"actor_role":    actor.Role,
+		})
+	}
+}
+
+
+// SwapBookingPackage mengganti paket AWAL booking dgn paket lain milik resource
+// yang sama. Aturan jam & hari paket baru dicek terhadap jendela booking yang
+// sebenarnya [mulai, mulai + unit×durasi]. Sesi berjalan → jam selesai
+// dihitung ulang (+ cek bentrok); sesi selesai → hanya harga.
+func (s *Service) SwapBookingPackage(ctx context.Context, bookingID, tenantID, optionID, newItemID string, actor ActorContext) error {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return err
+	}
+	oID, err := uuid.Parse(optionID)
+	if err != nil {
+		return errors.New("PAKET TIDAK DITEMUKAN DI BOOKING INI")
+	}
+	nID, err := uuid.Parse(strings.TrimSpace(newItemID))
+	if err != nil {
+		return errors.New("PAKET BARU WAJIB DIPILIH")
+	}
+	detail, err := s.ensureItemsEditable(ctx, bID, tID)
+	if err != nil {
+		return err
+	}
+	info, err := s.repo.GetSwapOptionInfo(ctx, bID, oID)
+	if err != nil {
+		return err
+	}
+	isMain := info.ItemType == "main_option" || info.ItemType == "console_option" || info.ItemType == "main"
+	if !isMain || info.Base <= 0 || info.PostSession {
+		return errors.New("HANYA PAKET AWAL YANG BISA DIGANTI")
+	}
+	if info.ResourceItemID != nil && *info.ResourceItemID == nID {
+		return errors.New("PAKET BARU SAMA DENGAN PAKET SEKARANG")
+	}
+	newItem, err := s.repo.GetExtendItem(ctx, detail.ResourceID, nID)
+	if err != nil || newItem == nil {
+		return errors.New("PAKET TIDAK DITEMUKAN UNTUK RESOURCE INI")
+	}
+
+	baseEnd := detail.StartTime.Add(time.Duration(info.Qty*newItem.UnitDuration) * time.Minute)
+	loc := s.resolveTenantLocation(ctx, tID)
+	ls, le := bookingWindowInLocation(detail.StartTime, baseEnd, loc)
+	if err := validatePackageTimeWindow(newItem.Metadata, ls, le); err != nil {
+		return err
+	}
+	if err := validatePackageDayWindow(newItem.Metadata, ls); err != nil {
+		return err
+	}
+
+	var newEnd *time.Time
+	if isActiveStatus(detail.Status) {
+		end := baseEnd.Add(time.Duration(info.OtherMinutes) * time.Minute)
+		newEnd = &end
+	}
+	if err := s.repo.SwapBookingPackage(ctx, bID, detail.ResourceID, oID, info.Name, newItem, info.Qty, detail.StartTime, newEnd, actor); err != nil {
+		return err
+	}
+	s.afterItemsChange(ctx, bID, tID, "charge.package.swapped", actor)
+	return nil
+}
+
+
+// UpdateFormAnswers mengganti jawaban pertanyaan booking (admin). Wajib tak
+// ditegakkan; pertanyaan diambil dari pengaturan tenant saat ini & disaring
+// per resource. Snapshot label ikut diperbarui.
+func (s *Service) UpdateFormAnswers(ctx context.Context, bookingID, tenantID string, inputs []bookingform.AnswerInput, actor ActorContext) ([]bookingform.Answer, error) {
+	bID, tID, err := parseBookingTenant(bookingID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	detail, err := s.repo.FindByID(ctx, bID, tID)
+	if err != nil || detail == nil {
+		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	var raw []byte
+	_ = s.repo.db.GetContext(ctx, &raw, `SELECT COALESCE(booking_questions, '[]'::jsonb) FROM tenants WHERE id = $1`, tID)
+	qs := bookingform.ForResource(bookingform.Parse(raw), detail.ResourceID.String())
+	answers, err := bookingform.Resolve(qs, inputs, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdateFormAnswers(ctx, bID, tID, answers, actor); err != nil {
+		return nil, err
+	}
+	if fresh, ferr := s.repo.FindByID(ctx, bID, tID); ferr == nil {
+		s.emitBookingRealtime(ctx, "booking.form_answers.updated", fresh, map[string]any{
+			"actor_type": actor.Type, "actor_user_id": actorIDString(actor.UserID), "actor_name": actor.Name, "actor_role": actor.Role,
+		})
+	}
+	return answers, nil
 }

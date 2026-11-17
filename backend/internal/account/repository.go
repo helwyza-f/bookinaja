@@ -970,8 +970,8 @@ func (r *Repository) CreateOnboardingFirstBooking(ctx context.Context, workspace
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO booking_options (id, booking_id, resource_item_id, quantity, price_at_booking, base_quantity)
+		VALUES ($1, $2, $3, $4, $5, $4)
 	`, uuid.New(), bookingID, seed.ItemID, req.Quantity, grandTotal); err != nil {
 		return err
 	}

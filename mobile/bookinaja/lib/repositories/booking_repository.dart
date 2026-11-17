@@ -277,6 +277,27 @@ class BookingRepository {
     await _api.post('/bookings/$id/addons', body: {'item_id': itemId});
   }
 
+  /// Tambah item ke rincian. kind: package | addon | fnb (itemId) | custom (label+amount).
+  Future<void> addBookingItem(String id, {required String kind, String? itemId, String? label, int? amount}) async {
+    await _api.post('/bookings/$id/items', body: {
+      'kind': kind,
+      'item_id': ?itemId,
+      'qty': 1,
+      'label': ?label,
+      'amount': ?amount,
+    });
+  }
+
+  /// Ganti paket awal booking. PUT /bookings/:id/package-swap/:optionId {item_id}.
+  Future<void> swapBookingPackage(String id, String optionId, String newItemId) async {
+    await _api.put('/bookings/$id/package-swap/$optionId', body: {'item_id': newItemId});
+  }
+
+  /// Kurangi 1 unit item rincian (kind: option | order). PIN manajer via ApiClient.
+  Future<void> reduceBookingItem(String id, String kind, String itemId) async {
+    await _api.delete('/bookings/$id/items/$kind/$itemId');
+  }
+
   /// Catat pembayaran manual (transfer/e-wallet) atas nama customer.
   /// Menghasilkan attempt awaiting_verification yang lalu diverifikasi admin.
   /// scope: 'deposit' (DP) | 'settlement' (pelunasan). POST /bookings/:id/manual-payment.
@@ -446,6 +467,11 @@ class BookingRepository {
     final res = await _api.get('/admin/booking-questions');
     final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
     return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
+  }
+
+  /// Ubah jawaban pertanyaan booking (admin, wajib tak ditegakkan).
+  Future<void> updateFormAnswers(String bookingId, List<Map<String, dynamic>> formAnswers) async {
+    await _api.put('/bookings/$bookingId/form-answers', body: {'form_answers': formAnswers});
   }
 
   /// Simpan pertanyaan booking. PUT /admin/booking-questions.
