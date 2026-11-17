@@ -143,6 +143,7 @@ function needsBookingSettlement(item: POSFeedItem) {
   const balanceDue = Number(item.balance_due || 0);
   return (
     status === "completed" &&
+    paymentStatus !== "settled" &&
     (balanceDue > 0 ||
       ["pending", "partial_paid", "unpaid", "failed", "expired", "awaiting_verification"].includes(
         paymentStatus,

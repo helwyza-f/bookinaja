@@ -35,6 +35,8 @@ export function isOperationallyActive(booking: BookingRow) {
     status === "active" ||
     status === "ongoing" ||
     (status === "completed" &&
+      // Sudah lunas (settled) = tak perlu pelunasan, walau balance_due list basi.
+      paymentStatus !== "settled" &&
       (balanceDue > 0 ||
         ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(
           paymentStatus,
