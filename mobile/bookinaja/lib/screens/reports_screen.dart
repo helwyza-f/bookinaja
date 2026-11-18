@@ -222,6 +222,15 @@ class _Home extends StatelessWidget {
         elevation: 0,
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _RecapButton(
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const MonthlyRecapScreen())),
+            ),
+          ),
+        ],
         bottom: _PeriodHeader(controller: c),
       ),
       body: RefreshIndicator(
@@ -235,11 +244,6 @@ class _Home extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
                 _RingkasanHeader(bundle: b, prev: c.prevSummary),
-                const SizedBox(height: 12),
-                _RecapBanner(
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const MonthlyRecapScreen())),
-                ),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -4358,30 +4362,24 @@ class _CashInSectionState extends State<_CashInSection> {
 }
 
 
-/// Banner ke Rekap Bulanan (kartu yang bisa dibagikan ke Story/WA).
-class _RecapBanner extends StatelessWidget {
+/// Tombol "Rekap" di pojok kanan header Laporan → Rekap Bulanan.
+class _RecapButton extends StatelessWidget {
   final VoidCallback onTap;
-  const _RecapBanner({required this.onTap});
+  const _RecapButton({required this.onTap});
   @override
   Widget build(BuildContext context) {
     return Material(
       color: BK.accentSoft,
-      borderRadius: BorderRadius.circular(BK.r16),
+      borderRadius: BorderRadius.circular(BK.r20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(BK.r16),
+        borderRadius: BorderRadius.circular(BK.r20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            const Icon(Icons.auto_awesome_rounded, color: BK.accent),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Rekap Bulanan', style: BKText.bodyMd),
-                Text('Kartu pencapaian bulan ini — siap dibagikan ke Story & WA', style: BKText.hintN),
-              ]),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: BK.accent),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.auto_awesome_rounded, color: BK.accent, size: 16),
+            const SizedBox(width: 6),
+            Text('Rekap', style: BKText.bodyMd.copyWith(color: BK.accent)),
           ]),
         ),
       ),

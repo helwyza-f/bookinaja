@@ -6,7 +6,7 @@
 // Sumber: GET /reports/monthly-recap?month=YYYY-MM.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, RotateCcw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -49,113 +49,240 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function drawRecap(ctx: CanvasRenderingContext2D, d: Recap, monthLabel: string, hideRevenue: boolean, partial: boolean) {
-  const u = W / 360; // skala sama dgn kartu mobile (lebar acuan 360)
+// PRNG deterministik (posisi kilau/konfeti sama tiap frame & dgn mobile).
+function seeded(seed: number) {
+  let t = seed;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const easeOut = (x: number) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+const elasticOut = (x: number) => {
+  const t = Math.min(Math.max(x, 0), 1);
+  if (t === 0 || t === 1) return t;
+  return Math.pow(2, -10 * t) * Math.sin(((t - 0.075) * (2 * Math.PI)) / 0.3) + 1;
+};
+
+/**
+ * Gambar kartu. intro 0..1 (sekali: hitung naik, muncul bertahap, konfeti),
+ * loop 0..1 (berulang: orb melayang, kilau berkelip). Download = intro 1.
+ */
+function drawRecap(
+  ctx: CanvasRenderingContext2D,
+  d: Recap,
+  monthLabel: string,
+  hideRevenue: boolean,
+  partial: boolean,
+  intro = 1,
+  loop = 0.25,
+) {
+  const u = W / 360;
   const pad = 24 * u;
   const font = (w: number, s: number) => `${w} ${s * u}px Inter, "Helvetica Neue", Arial, sans-serif`;
   const white = "#FFFFFF";
-  const dim = "rgba(255,255,255,0.7)";
+  const dim = "rgba(255,255,255,0.72)";
+  const seg = (a: number, b: number) => easeOut((intro - a) / (b - a));
+  // Muncul bertahap: alpha + geser naik 18u.
+  const reveal = (a: number, fn: (dy: number) => void) => {
+    const t = seg(a, a + 0.3);
+    if (t <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = t;
+    fn((1 - t) * 18 * u);
+    ctx.restore();
+  };
 
+  // Latar: gradasi + orb cahaya.
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, "#1C47C9");
   g.addColorStop(1, "#12224A");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  const ang = loop * 2 * Math.PI;
+  const orb = (x: number, y: number, r: number, rgba: string) => {
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, rgba);
+    rg.addColorStop(1, rgba.replace(/[\d.]+\)$/, "0)"));
+    ctx.fillStyle = rg;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  orb(W * (0.85 + 0.05 * Math.sin(ang)), H * (0.12 + 0.03 * Math.cos(ang)), 190 * u, "rgba(122,162,255,0.45)");
+  orb(W * (0.1 + 0.06 * Math.cos(ang)), H * (0.55 + 0.04 * Math.sin(ang)), 160 * u, "rgba(47,107,255,0.35)");
+  orb(W * (0.75 + 0.04 * Math.sin(ang + 2)), H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
+
+  // Kilau ✦ berkelip.
+  const sr = seeded(7);
+  for (let i = 0; i < 14; i++) {
+    const x = sr() * W;
+    const y = sr() * H;
+    const phase = sr();
+    const tw = 0.5 + 0.5 * Math.sin((loop + phase) * 2 * Math.PI);
+    const r = (2 + sr() * 3) * u * (0.6 + 0.4 * tw);
+    ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.55 * tw})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 2);
+    ctx.quadraticCurveTo(x, y, x + r * 2, y);
+    ctx.quadraticCurveTo(x, y, x, y + r * 2);
+    ctx.quadraticCurveTo(x, y, x - r * 2, y);
+    ctx.quadraticCurveTo(x, y, x, y - r * 2);
+    ctx.fill();
+  }
+
+  // Konfeti jatuh saat intro, lalu menetap tipis di atas.
+  const confetti = ["251,226,176", "122,162,255", "18,183,106", "255,255,255", "245,165,36"];
+  const cr = seeded(11);
+  for (let i = 0; i < 36; i++) {
+    const x0 = cr() * W;
+    const delay = cr() * 0.3;
+    const restY = cr() * H * 0.28;
+    const t = Math.min(Math.max((intro - delay) / 0.7, 0), 1);
+    const y = -20 * u + (restY + 20 * u) * easeOut(t);
+    const x = x0 + Math.sin((t * 3 + i) * Math.PI) * 10 * u;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(((t * 4 + i) * Math.PI) / 3);
+    ctx.fillStyle = `rgba(${confetti[i % confetti.length]},${0.85 - 0.45 * t})`;
+    ctx.fillRect(-3.5 * u, -1.75 * u, 7 * u, 3.5 * u);
+    ctx.restore();
+  }
+
   ctx.textBaseline = "top";
 
-  // Header
-  ctx.fillStyle = dim;
-  ctx.font = font(800, 11);
-  ctx.fillText(`REKAP ${monthLabel.toUpperCase()}${partial ? " · SEJAUH INI" : ""}`, pad, pad);
-  ctx.fillStyle = white;
-  ctx.font = font(900, 24);
-  ctx.fillText(fitText(ctx, str(d.tenant_name), W - pad * 2), pad, pad + 20 * u);
+  // Header: pill bulan + nama bisnis.
+  reveal(0, (dy) => {
+    const label = `✦ REKAP ${monthLabel.toUpperCase()}${partial ? " · SEJAUH INI" : ""}`;
+    ctx.font = font(800, 10);
+    const w = ctx.measureText(label).width + 18 * u;
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    roundRect(ctx, pad, pad + dy, w, 22 * u, 11 * u);
+    ctx.fill();
+    ctx.fillStyle = white;
+    ctx.fillText(label, pad + 9 * u, pad + 6 * u + dy);
+  });
+  reveal(0.05, (dy) => {
+    ctx.fillStyle = white;
+    ctx.font = font(900, 24);
+    ctx.fillText(fitText(ctx, str(d.tenant_name), W - pad * 2), pad, pad + 32 * u + dy);
+  });
 
-  // Angka utama
+  // Angka utama (hitung naik, gradasi putih→emas).
   const bookings = num(d.bookings);
   const orders = num(d.orders);
   const main = bookings > 0 ? bookings : orders;
   const prevMain = bookings > 0 ? num(d.prev_bookings) : num(d.prev_orders);
   const growth = prevMain > 0 ? Math.round(((main - prevMain) / prevMain) * 100) : null;
-  let y = 180 * u;
-  ctx.font = font(900, 84);
-  ctx.fillText(fmtNum(main), pad, y);
-  y += 88 * u;
-  ctx.font = font(700, 18);
-  ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y);
-  y += 30 * u;
-  if (growth != null && growth !== 0) {
-    const label = `${growth > 0 ? "▲" : "▼"} ${Math.abs(growth)}% dari bulan lalu`;
-    ctx.font = font(800, 12);
-    const w = ctx.measureText(label).width + 20 * u;
-    ctx.fillStyle = growth > 0 ? "rgba(18,183,106,0.25)" : "rgba(240,68,56,0.25)";
-    roundRect(ctx, pad, y, w, 24 * u, 12 * u);
-    ctx.fill();
+  const count = seg(0.15, 0.75);
+  const y0 = 180 * u;
+  reveal(0.12, (dy) => {
+    ctx.font = font(900, 92);
+    const tg = ctx.createLinearGradient(pad, y0, pad + 300 * u, y0 + 92 * u);
+    tg.addColorStop(0, "#FFFFFF");
+    tg.addColorStop(1, "#FBE2B0");
+    ctx.fillStyle = tg;
+    ctx.fillText(fmtNum(main * count), pad, y0 + dy);
+  });
+  reveal(0.2, (dy) => {
     ctx.fillStyle = white;
-    ctx.fillText(label, pad + 10 * u, y + 6 * u);
+    ctx.font = font(700, 18);
+    ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y0 + 96 * u + dy);
+  });
+  if (growth != null && growth !== 0) {
+    const sc = elasticOut(seg(0.55, 0.85));
+    if (sc > 0) {
+      const label = `${growth > 0 ? "▲" : "▼"} ${Math.abs(growth)}% dari bulan lalu`;
+      ctx.font = font(800, 12);
+      const w = ctx.measureText(label).width + 20 * u;
+      const by = y0 + 128 * u;
+      ctx.save();
+      ctx.translate(pad, by + 12 * u);
+      ctx.scale(sc, sc);
+      ctx.translate(0, -12 * u);
+      ctx.fillStyle = growth > 0 ? "rgba(18,183,106,0.28)" : "rgba(240,68,56,0.28)";
+      roundRect(ctx, 0, 0, w, 25 * u, 12.5 * u);
+      ctx.fill();
+      ctx.strokeStyle = growth > 0 ? "rgba(18,183,106,0.6)" : "rgba(240,68,56,0.6)";
+      ctx.lineWidth = 1 * u;
+      ctx.stroke();
+      ctx.fillStyle = white;
+      ctx.fillText(label, 10 * u, 6.5 * u);
+      ctx.restore();
+    }
   }
 
-  // Grid statistik (2 kolom)
-  const stats: [string, string][] = [
-    ["pelanggan dilayani", fmtNum(num(d.customers))],
-    ["pelanggan baru", fmtNum(num(d.new_customers))],
+  // Grid statistik.
+  const stats: [string, number, boolean][] = [
+    ["pelanggan dilayani", num(d.customers), false],
+    ["pelanggan baru", num(d.new_customers), false],
   ];
-  if (bookings > 0 && num(d.hours) > 0) stats.push(["jam terpakai", fmtNum(num(d.hours))]);
-  if (bookings > 0 && orders > 0) stats.push(["pesanan kasir", fmtNum(orders)]);
-  if (!hideRevenue) stats.push(["omzet", fmtRp(num(d.revenue))]);
+  if (bookings > 0 && num(d.hours) > 0) stats.push(["jam terpakai", num(d.hours), false]);
+  if (bookings > 0 && orders > 0) stats.push(["pesanan kasir", orders, false]);
+  if (!hideRevenue) stats.push(["omzet", num(d.revenue), true]);
   const shown = stats.slice(0, 4);
   const gap = 10 * u;
   const cw = (W - pad * 2 - gap) / 2;
   const ch = 64 * u;
   const rows = Math.ceil(shown.length / 2);
-  const highlights: [string, string][] = [];
+  const highlights: [string, string, string][] = [];
   const hour = num(d.busiest_hour);
-  if (str(d.top_resource)) highlights.push(["Paling diminati", str(d.top_resource)]);
-  if (str(d.top_item)) highlights.push(["Terlaris", str(d.top_item)]);
+  if (str(d.top_resource)) highlights.push(["★", "Paling diminati", str(d.top_resource)]);
+  if (str(d.top_item)) highlights.push(["🔥", "Terlaris", str(d.top_item)]);
   if (str(d.busiest_day))
-    highlights.push(["Paling ramai", `${str(d.busiest_day)}${hour >= 0 && d.busiest_hour != null ? `, ${String(hour).padStart(2, "0")}.00` : ""}`]);
+    highlights.push(["⏰", "Paling ramai", `${str(d.busiest_day)}${hour >= 0 && d.busiest_hour != null ? `, ${String(hour).padStart(2, "0")}.00` : ""}`]);
   if (str(d.top_customer) && num(d.top_customer_visits) > 1)
-    highlights.push(["Pelanggan setia", `${str(d.top_customer)} · ${num(d.top_customer_visits)}×`]);
+    highlights.push(["♥", "Pelanggan setia", `${str(d.top_customer)} · ${num(d.top_customer_visits)}×`]);
   const hl = highlights.slice(0, 3);
 
   const footerY = H - pad - 14 * u;
   const hlTop = footerY - 30 * u - hl.length * 26 * u;
   const gridTop = hlTop - 16 * u - rows * ch - (rows - 1) * gap;
-  shown.forEach(([label, value], i) => {
-    const x = pad + (i % 2) * (cw + gap);
-    const yy = gridTop + Math.floor(i / 2) * (ch + gap);
-    ctx.fillStyle = "rgba(255,255,255,0.1)";
-    roundRect(ctx, x, yy, cw, ch, 14 * u);
-    ctx.fill();
-    ctx.fillStyle = white;
-    ctx.font = font(900, 22);
-    ctx.fillText(fitText(ctx, value, cw - 24 * u), x + 12 * u, yy + 12 * u);
+  const statT = seg(0.4, 0.9);
+  shown.forEach(([label, value, money], i) => {
+    reveal(0.35 + i * 0.07, (dy) => {
+      const x = pad + (i % 2) * (cw + gap);
+      const yy = gridTop + Math.floor(i / 2) * (ch + gap) + dy;
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      roundRect(ctx, x, yy, cw, ch, 14 * u);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.14)";
+      ctx.lineWidth = 1 * u;
+      ctx.stroke();
+      ctx.fillStyle = white;
+      ctx.font = font(900, 22);
+      const v = value * statT;
+      ctx.fillText(fitText(ctx, money ? fmtRp(v) : fmtNum(v), cw - 24 * u), x + 12 * u, yy + 12 * u);
+      ctx.fillStyle = dim;
+      ctx.font = font(600, 11);
+      ctx.fillText(label, x + 12 * u, yy + 42 * u);
+    });
+  });
+
+  hl.forEach(([icon, label, value], i) => {
+    reveal(0.6 + i * 0.08, (dy) => {
+      const yy = hlTop + i * 26 * u + dy;
+      ctx.fillStyle = "#FBE2B0";
+      ctx.font = font(900, 13);
+      ctx.fillText(icon, pad, yy);
+      ctx.fillStyle = dim;
+      ctx.font = font(600, 12);
+      ctx.fillText(label, pad + 24 * u, yy + 1 * u);
+      const lw = ctx.measureText(`${label}  `).width;
+      ctx.fillStyle = white;
+      ctx.font = font(800, 13);
+      ctx.fillText(fitText(ctx, value, W - pad * 2 - 24 * u - lw), pad + 24 * u + lw, yy);
+    });
+  });
+
+  reveal(0.8, (dy) => {
     ctx.fillStyle = dim;
     ctx.font = font(600, 11);
-    ctx.fillText(label, x + 12 * u, yy + 42 * u);
+    ctx.fillText(str(d.tenant_slug) ? `${str(d.tenant_slug)}.bookinaja.com` : "Terima kasih!", pad, footerY + dy);
+    ctx.font = font(700, 10);
+    const brand = "dibuat dengan Bookinaja";
+    ctx.fillText(brand, W - pad - ctx.measureText(brand).width, footerY + 1 * u + dy);
   });
-
-  hl.forEach(([label, value], i) => {
-    const yy = hlTop + i * 26 * u;
-    ctx.fillStyle = "#FBE2B0";
-    ctx.font = font(900, 13);
-    ctx.fillText("★", pad, yy);
-    ctx.fillStyle = dim;
-    ctx.font = font(600, 12);
-    ctx.fillText(label, pad + 24 * u, yy + 1 * u);
-    const lw = ctx.measureText(`${label}  `).width;
-    ctx.fillStyle = white;
-    ctx.font = font(800, 13);
-    ctx.fillText(fitText(ctx, value, W - pad * 2 - 24 * u - lw), pad + 24 * u + lw, yy);
-  });
-
-  // Footer
-  ctx.fillStyle = dim;
-  ctx.font = font(600, 11);
-  ctx.fillText(str(d.tenant_slug) ? `${str(d.tenant_slug)}.bookinaja.com` : "Terima kasih!", pad, footerY);
-  ctx.font = font(700, 10);
-  const brand = "dibuat dengan Bookinaja";
-  ctx.fillText(brand, W - pad - ctx.measureText(brand).width, footerY + 1 * u);
 }
 
 export default function MonthlyRecapPage() {
@@ -187,17 +314,41 @@ export default function MonthlyRecapPage() {
     void load();
   }, [load]);
 
+  // Animasi: intro 2,2 dtk sekali (diulang lewat replayKey) + loop 6 dtk.
+  const [replayKey, setReplayKey] = useState(0);
   useEffect(() => {
     const c = canvasRef.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || !data) return;
-    void document.fonts?.ready.then(() => drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent));
-  }, [data, monthLabel, hideRevenue, isCurrent]);
+    let raf = 0;
+    let start = 0;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const tick = (now: number) => {
+      if (!start) start = now;
+      const el = now - start;
+      const intro = reduce ? 1 : Math.min(el / 2200, 1);
+      const loop = reduce ? 0.25 : (el / 6000) % 1;
+      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, intro, loop);
+      raf = requestAnimationFrame(tick);
+    };
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => {
+      raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [data, monthLabel, hideRevenue, isCurrent, replayKey]);
 
+  // Gambar keadaan akhir (intro selesai) ke canvas terpisah → PNG.
   const toBlob = () =>
-    new Promise<Blob>((resolve, reject) =>
-      canvasRef.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("render gagal"))), "image/png"),
-    );
+    new Promise<Blob>((resolve, reject) => {
+      if (!data) return reject(new Error("data kosong"));
+      const off = document.createElement("canvas");
+      off.width = W;
+      off.height = H;
+      const ctx = off.getContext("2d");
+      if (!ctx) return reject(new Error("canvas tak tersedia"));
+      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, 1, 0.25);
+      off.toBlob((b) => (b ? resolve(b) : reject(new Error("render gagal"))), "image/png");
+    });
 
   const download = async () => {
     const blob = await toBlob();
@@ -246,6 +397,13 @@ export default function MonthlyRecapPage() {
           <canvas ref={canvasRef} width={W} height={H} className="h-full w-full" />
           {loading ? <div className="absolute inset-0 animate-pulse bg-slate-200/60 dark:bg-white/10" /> : null}
         </div>
+      </div>
+
+      <div className="flex justify-center">
+        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setReplayKey((k) => k + 1)} disabled={!data}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          Putar ulang
+        </Button>
       </div>
 
       <div className="mx-auto flex w-full max-w-[360px] items-center justify-between gap-3">

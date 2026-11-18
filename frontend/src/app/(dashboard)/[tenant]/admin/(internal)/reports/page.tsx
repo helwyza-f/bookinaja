@@ -139,12 +139,6 @@ export default function ReportsIndexPage() {
       icon: TrendingUp,
     },
     {
-      title: "Rekap Bulanan",
-      description: "Kartu pencapaian bulan ini — siap dibagikan ke Story & WA.",
-      href: "/admin/reports/recap",
-      icon: Sparkles,
-    },
-    {
       title: "Uang Masuk",
       description: "Semua pembayaran yang diterima per tanggal bayar — termasuk DP untuk jadwal mendatang.",
       href: "/admin/reports/cash-in",
@@ -242,9 +236,18 @@ export default function ReportsIndexPage() {
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       {/* Judul + pemilih periode (preset chips + rentang khusus) — paritas mobile */}
       <header className="space-y-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-          Laporan
-        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+            Laporan
+          </h1>
+          <Link
+            href="/admin/reports/recap"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-50)] px-3 py-1.5 text-sm font-bold text-[var(--bookinaja-600)] transition hover:bg-[var(--bookinaja-100)] dark:bg-white/10 dark:text-white"
+          >
+            <Sparkles className="h-4 w-4" />
+            Rekap
+          </Link>
+        </div>
         <ReportPeriodBar period={period} />
       </header>
 

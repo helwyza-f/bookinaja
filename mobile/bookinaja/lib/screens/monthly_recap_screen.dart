@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
   bool _hideRevenue = true;
   bool _sharing = false;
   final _cardKey = GlobalKey();
+  final _recapKey = GlobalKey<RecapCardState>();
 
   @override
   void initState() {
@@ -73,6 +75,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
   Future<void> _share() async {
     setState(() => _sharing = true);
     try {
+      await _recapKey.currentState?.finish();
       final boundary = _cardKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final img = await boundary.toImage(pixelRatio: 1080 / boundary.size.width);
       final data = await img.toByteData(format: ui.ImageByteFormat.png);
@@ -83,6 +86,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal membagikan', subtitle: '$e');
     } finally {
+      _recapKey.currentState?.resume();
       if (mounted) setState(() => _sharing = false);
     }
   }
@@ -130,6 +134,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
                             : RepaintBoundary(
                                 key: _cardKey,
                                 child: RecapCard(
+                                  key: _recapKey,
                                   data: snap.data ?? const {},
                                   monthLabel: '${_months[_month.month - 1]} ${_month.year}',
                                   hideRevenue: _hideRevenue,
@@ -139,7 +144,14 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => _recapKey.currentState?.replay(),
+                  icon: const Icon(Icons.replay_rounded, size: 16),
+                  label: const Text('Putar ulang'),
+                ),
+              ),
               SwitchListTile.adaptive(
                 value: !_hideRevenue,
                 onChanged: (v) => setState(() => _hideRevenue = !v),
@@ -169,15 +181,72 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
 }
 
 /// Kartu rekap (dirender juga jadi PNG). Desain sama dgn canvas web.
-class RecapCard extends StatelessWidget {
+/// Animasi saat dibuka: angka menghitung naik, elemen muncul bertahap, orb
+/// cahaya melayang, kilau berkelip & konfeti. Sebelum dibagikan panggil
+/// [RecapCardState.finish] agar gambar = keadaan akhir.
+class RecapCard extends StatefulWidget {
   final Map<String, dynamic> data;
   final String monthLabel;
   final bool hideRevenue;
   final bool partial;
   const RecapCard({super.key, required this.data, required this.monthLabel, required this.hideRevenue, this.partial = false});
+  @override
+  State<RecapCard> createState() => RecapCardState();
+}
 
-  num _n(String k) => data[k] is num ? data[k] as num : (num.tryParse('${data[k] ?? ''}') ?? 0);
-  String _s(String k) => '${data[k] ?? ''}'.trim();
+class RecapCardState extends State<RecapCard> with TickerProviderStateMixin {
+  late final AnimationController _intro =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..forward();
+  late final AnimationController _loop =
+      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  bool _frozen = false;
+
+  /// Lompat ke frame akhir & bekukan latar (utk capture PNG).
+  Future<void> finish() async {
+    _intro.value = 1;
+    _loop.stop();
+    setState(() => _frozen = true);
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  void resume() {
+    if (!mounted) return;
+    setState(() => _frozen = false);
+    _loop.repeat();
+  }
+
+  void replay() {
+    resume();
+    _intro.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant RecapCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) _intro.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    _loop.dispose();
+    super.dispose();
+  }
+
+  num _n(String k) => widget.data[k] is num ? widget.data[k] as num : (num.tryParse('${widget.data[k] ?? ''}') ?? 0);
+  String _s(String k) => '${widget.data[k] ?? ''}'.trim();
+
+  /// Interval 0..1 dari intro dgn kurva easeOutCubic.
+  double _seg(double a, double b) =>
+      Curves.easeOutCubic.transform(((_intro.value - a) / (b - a)).clamp(0.0, 1.0));
+
+  Widget _reveal(double a, Widget child, double u) {
+    final t = _seg(a, a + 0.3);
+    return Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, (1 - t) * 18 * u), child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,12 +258,12 @@ class RecapCard extends StatelessWidget {
     final growth = prevMain > 0 ? ((main - prevMain) / prevMain * 100).round() : null;
     final hour = _n('busiest_hour').toInt();
 
-    final stats = <(String, String)>[
-      ('pelanggan dilayani', _num(_n('customers'))),
-      ('pelanggan baru', _num(_n('new_customers'))),
-      if (bookings > 0 && _n('hours') > 0) ('jam terpakai', _num(_n('hours'))),
-      if (bookings > 0 && orders > 0) ('pesanan kasir', _num(orders)),
-      if (!hideRevenue) ('omzet', _rp(_n('revenue'))),
+    final stats = <(String, num, bool)>[
+      ('pelanggan dilayani', _n('customers'), false),
+      ('pelanggan baru', _n('new_customers'), false),
+      if (bookings > 0 && _n('hours') > 0) ('jam terpakai', _n('hours'), false),
+      if (bookings > 0 && orders > 0) ('pesanan kasir', orders, false),
+      if (!widget.hideRevenue) ('omzet', _n('revenue'), true),
     ].take(4).toList();
 
     final highlights = <(IconData, String, String)>[
@@ -207,93 +276,204 @@ class RecapCard extends StatelessWidget {
     ].take(3).toList();
 
     const white = BK.card;
-    final dim = BK.card.withValues(alpha: 0.7);
+    final dim = BK.card.withValues(alpha: 0.72);
     return LayoutBuilder(builder: (context, cons) {
-      final u = cons.maxWidth / 360; // skala relatif lebar 360
-      return Container(
-        padding: EdgeInsets.all(24 * u),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(BK.r20),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [BK.heroTop, BK.heroBottom],
-          ),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('REKAP ${monthLabel.toUpperCase()}${partial ? ' · SEJAUH INI' : ''}',
-              style: TextStyle(color: dim, fontSize: 11 * u, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
-          SizedBox(height: 6 * u),
-          Text(_s('tenant_name'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: white, fontSize: 24 * u, fontWeight: FontWeight.w900, height: 1.1)),
-          const Spacer(flex: 2),
-          Text(_num(main),
-              style: TextStyle(color: white, fontSize: 84 * u, fontWeight: FontWeight.w900, height: 1, letterSpacing: -2)),
-          Text('$mainLabel bulan ini',
-              style: TextStyle(color: white, fontSize: 18 * u, fontWeight: FontWeight.w700)),
-          if (growth != null && growth != 0) ...[
-            SizedBox(height: 8 * u),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 10 * u, vertical: 4 * u),
-              decoration: BoxDecoration(
-                color: (growth > 0 ? BK.live : BK.crit).withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(BK.r20),
-              ),
-              child: Text('${growth > 0 ? '▲' : '▼'} ${growth.abs()}% dari bulan lalu',
-                  style: TextStyle(color: white, fontSize: 12 * u, fontWeight: FontWeight.w800)),
-            ),
-          ],
-          const Spacer(),
-          Wrap(spacing: 10 * u, runSpacing: 10 * u, children: [
-            for (final s in stats)
-              Container(
-                width: (cons.maxWidth - 48 * u - 10 * u) / 2,
-                padding: EdgeInsets.all(12 * u),
-                decoration: BoxDecoration(
-                  color: BK.card.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(BK.r14),
-                ),
+      final u = cons.maxWidth / 360;
+      return AnimatedBuilder(
+        animation: Listenable.merge([_intro, _loop]),
+        builder: (context, _) {
+          final loopT = _frozen ? 0.25 : _loop.value;
+          final count = _seg(0.15, 0.75);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(BK.r20),
+            child: CustomPaint(
+              painter: _RecapBgPainter(loop: loopT, intro: _intro.value, u: u),
+              child: Padding(
+                padding: EdgeInsets.all(24 * u),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(s.$2, style: TextStyle(color: white, fontSize: 22 * u, fontWeight: FontWeight.w900)),
-                  ),
-                  Text(s.$1, style: TextStyle(color: dim, fontSize: 11 * u, fontWeight: FontWeight.w600)),
+                  _reveal(0.0, Row(children: [
+                    Container(
+                      padding: EdgeInsets.symmetric(horizontal: 9 * u, vertical: 4 * u),
+                      decoration: BoxDecoration(
+                        color: BK.card.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(BK.r20),
+                      ),
+                      child: Text('✦ REKAP ${widget.monthLabel.toUpperCase()}${widget.partial ? ' · SEJAUH INI' : ''}',
+                          style: TextStyle(color: white, fontSize: 10 * u, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                    ),
+                  ]), u),
+                  SizedBox(height: 10 * u),
+                  _reveal(0.05, Text(_s('tenant_name'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: white, fontSize: 24 * u, fontWeight: FontWeight.w900, height: 1.1)), u),
+                  const Spacer(flex: 2),
+                  _reveal(0.12, ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(
+                      colors: [BK.card, BK.goldSoft],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ).createShader(r),
+                    child: Text(_num(main * count),
+                        style: TextStyle(color: white, fontSize: 92 * u, fontWeight: FontWeight.w900, height: 1, letterSpacing: -3)),
+                  ), u),
+                  _reveal(0.2, Text('$mainLabel bulan ini',
+                      style: TextStyle(color: white, fontSize: 18 * u, fontWeight: FontWeight.w700)), u),
+                  if (growth != null && growth != 0) ...[
+                    SizedBox(height: 10 * u),
+                    Transform.scale(
+                      alignment: Alignment.centerLeft,
+                      scale: Curves.elasticOut.transform(_seg(0.55, 0.85).clamp(0.0, 1.0)),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 10 * u, vertical: 5 * u),
+                        decoration: BoxDecoration(
+                          color: (growth > 0 ? BK.live : BK.crit).withValues(alpha: 0.28),
+                          borderRadius: BorderRadius.circular(BK.r20),
+                          border: Border.all(color: (growth > 0 ? BK.live : BK.crit).withValues(alpha: 0.6)),
+                        ),
+                        child: Text('${growth > 0 ? '▲' : '▼'} ${growth.abs()}% dari bulan lalu',
+                            style: TextStyle(color: white, fontSize: 12 * u, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Wrap(spacing: 10 * u, runSpacing: 10 * u, children: [
+                    for (int i = 0; i < stats.length; i++)
+                      _reveal(0.35 + i * 0.07, Container(
+                        width: (cons.maxWidth - 48 * u - 10 * u) / 2,
+                        padding: EdgeInsets.all(12 * u),
+                        decoration: BoxDecoration(
+                          color: BK.card.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(BK.r14),
+                          border: Border.all(color: BK.card.withValues(alpha: 0.14)),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              stats[i].$3 ? _rp(stats[i].$2 * _seg(0.4, 0.9)) : _num(stats[i].$2 * _seg(0.4, 0.9)),
+                              style: TextStyle(color: white, fontSize: 22 * u, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                          Text(stats[i].$1, style: TextStyle(color: dim, fontSize: 11 * u, fontWeight: FontWeight.w600)),
+                        ]),
+                      ), u),
+                  ]),
+                  SizedBox(height: 16 * u),
+                  for (int i = 0; i < highlights.length; i++)
+                    _reveal(0.6 + i * 0.08, Padding(
+                      padding: EdgeInsets.only(bottom: 8 * u),
+                      child: Row(children: [
+                        Icon(highlights[i].$1, color: BK.goldSoft, size: 16 * u),
+                        SizedBox(width: 8 * u),
+                        Text('${highlights[i].$2}  ', style: TextStyle(color: dim, fontSize: 12 * u, fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: Text(highlights[i].$3,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: white, fontSize: 13 * u, fontWeight: FontWeight.w800)),
+                        ),
+                      ]),
+                    ), u),
+                  const Spacer(),
+                  _reveal(0.8, Row(children: [
+                    Expanded(
+                      child: Text(
+                        _s('tenant_slug').isNotEmpty ? '${_s('tenant_slug')}.bookinaja.com' : 'Terima kasih!',
+                        style: TextStyle(color: dim, fontSize: 11 * u, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text('dibuat dengan Bookinaja',
+                        style: TextStyle(color: dim, fontSize: 10 * u, fontWeight: FontWeight.w700)),
+                  ]), u),
                 ]),
               ),
-          ]),
-          SizedBox(height: 16 * u),
-          for (final h in highlights)
-            Padding(
-              padding: EdgeInsets.only(bottom: 8 * u),
-              child: Row(children: [
-                Icon(h.$1, color: BK.goldSoft, size: 16 * u),
-                SizedBox(width: 8 * u),
-                Text('${h.$2}  ', style: TextStyle(color: dim, fontSize: 12 * u, fontWeight: FontWeight.w600)),
-                Expanded(
-                  child: Text(h.$3,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: white, fontSize: 13 * u, fontWeight: FontWeight.w800)),
-                ),
-              ]),
             ),
-          const Spacer(),
-          Row(children: [
-            Expanded(
-              child: Text(
-                _s('tenant_slug').isNotEmpty ? '${_s('tenant_slug')}.bookinaja.com' : 'Terima kasih!',
-                style: TextStyle(color: dim, fontSize: 11 * u, fontWeight: FontWeight.w600),
-              ),
-            ),
-            Text('dibuat dengan Bookinaja',
-                style: TextStyle(color: dim, fontSize: 10 * u, fontWeight: FontWeight.w700)),
-          ]),
-        ]),
+          );
+        },
       );
     });
   }
+}
+
+/// Latar kartu: gradasi + orb cahaya melayang + kilau berkelip + konfeti intro.
+/// Posisi deterministik (seed tetap) → kartu web & mobile serupa.
+class _RecapBgPainter extends CustomPainter {
+  final double loop; // 0..1 berulang
+  final double intro; // 0..1 sekali
+  final double u;
+  _RecapBgPainter({required this.loop, required this.intro, required this.u});
+
+  static const _confettiColors = [BK.goldSoft, BK.accentGradTop, BK.live, BK.card, BK.pend];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BK.heroTop, BK.heroBottom],
+        ).createShader(rect),
+    );
+    final a = loop * 2 * math.pi;
+    void orb(Offset c, double r, Color col) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [col, col.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
+
+    orb(Offset(size.width * (0.85 + 0.05 * math.sin(a)), size.height * (0.12 + 0.03 * math.cos(a))), 190 * u,
+        BK.accentGradTop.withValues(alpha: 0.45));
+    orb(Offset(size.width * (0.1 + 0.06 * math.cos(a)), size.height * (0.55 + 0.04 * math.sin(a))), 160 * u,
+        BK.accent.withValues(alpha: 0.35));
+    orb(Offset(size.width * (0.75 + 0.04 * math.sin(a + 2)), size.height * (0.95)), 150 * u, BK.gold.withValues(alpha: 0.22));
+
+    // Kilau (✦) berkelip.
+    final rnd = math.Random(7);
+    for (int i = 0; i < 14; i++) {
+      final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      final phase = rnd.nextDouble();
+      final tw = 0.5 + 0.5 * math.sin((loop + phase) * 2 * math.pi);
+      final r = (2 + rnd.nextDouble() * 3) * u * (0.6 + 0.4 * tw);
+      final paint = Paint()..color = BK.card.withValues(alpha: 0.25 + 0.55 * tw);
+      final path = Path()
+        ..moveTo(p.dx, p.dy - r * 2)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx + r * 2, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r * 2)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx - r * 2, p.dy)
+        ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r * 2);
+      canvas.drawPath(path, paint);
+    }
+
+    // Konfeti: jatuh dari atas selama intro, lalu menetap tipis di bagian atas.
+    final crnd = math.Random(11);
+    for (int i = 0; i < 36; i++) {
+      final x0 = crnd.nextDouble() * size.width;
+      final delay = crnd.nextDouble() * 0.3;
+      final t = ((intro - delay) / 0.7).clamp(0.0, 1.0);
+      final restY = crnd.nextDouble() * size.height * 0.28;
+      final y = -20 * u + (restY + 20 * u) * Curves.easeOutCubic.transform(t);
+      final x = x0 + math.sin((t * 3 + i) * math.pi) * 10 * u;
+      final rot = (t * 4 + i) * math.pi / 3;
+      final color = _confettiColors[i % _confettiColors.length].withValues(alpha: 0.85 - 0.45 * t);
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(rot);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 7 * u, height: 3.5 * u), Radius.circular(1 * u)),
+        Paint()..color = color,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RecapBgPainter old) => old.loop != loop || old.intro != intro || old.u != u;
 }
