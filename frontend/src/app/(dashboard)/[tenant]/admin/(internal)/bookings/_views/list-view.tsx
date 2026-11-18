@@ -146,13 +146,16 @@ export function BookingsListView({
     const now = new Date();
     if (rangePreset === "today") return { from: startOfDay(now), to: endOfDay(now) };
     if (rangePreset === "7days") {
-      return { from: startOfDay(now), to: endOfDay(addDays(now, 6)) };
+      // Urut "Terbaru dibuat" → 7 hari terakhir (waktu dibuat tak di masa depan).
+      return sortMode === "created"
+        ? { from: startOfDay(addDays(now, -6)), to: endOfDay(now) }
+        : { from: startOfDay(now), to: endOfDay(addDays(now, 6)) };
     }
     if (customRange?.from) {
       return { from: startOfDay(customRange.from), to: endOfDay(customRange.to ?? customRange.from) };
     }
     return undefined;
-  }, [customRange, rangePreset]);
+  }, [customRange, rangePreset, sortMode]);
 
   const uniqueResources = useMemo(
     () => Array.from(new Set(bookings.map((b) => b.resource_name))).sort(),

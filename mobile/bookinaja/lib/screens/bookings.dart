@@ -717,7 +717,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           child: Row(children: [
             _timeChip(ctrl, BookingListTime.today, Icons.today_rounded, 'Hari ini'),
             const SizedBox(width: 7),
-            _timeChip(ctrl, BookingListTime.upcoming, Icons.upcoming_rounded, 'Mendatang'),
+            _timeChip(ctrl, BookingListTime.week, Icons.date_range_rounded, '7 hari'),
+            const SizedBox(width: 7),
+            _timeChip(ctrl, BookingListTime.custom, Icons.edit_calendar_rounded, _customLabel(ctrl)),
           ]),
         ),
 
@@ -777,10 +779,30 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     );
   }
 
+  String _customLabel(BookingsController ctrl) {
+    final r = ctrl.customRange;
+    if (ctrl.timeMode != BookingListTime.custom || r == null) return 'Custom';
+    String f(DateTime d) => '${d.day}/${d.month}';
+    return r.start == r.end ? f(r.start) : '${f(r.start)}–${f(r.end)}';
+  }
+
+  Future<void> _pickCustomRange(BookingsController ctrl) async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 2),
+      lastDate: DateTime(now.year + 2),
+      initialDateRange: ctrl.customRange,
+      helpText: 'Pilih rentang tanggal',
+      saveText: 'Terapkan',
+    );
+    if (picked != null) ctrl.setCustomRange(picked);
+  }
+
   Widget _timeChip(BookingsController ctrl, BookingListTime mode, IconData icon, String label) {
     final on = ctrl.timeMode == mode;
     return GestureDetector(
-      onTap: () => ctrl.setTimeMode(mode),
+      onTap: () => mode == BookingListTime.custom ? _pickCustomRange(ctrl) : ctrl.setTimeMode(mode),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
