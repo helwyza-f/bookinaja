@@ -209,13 +209,14 @@ function drawRecap(
   }
 
   // Grid statistik.
+  // Omzet (bila ditampilkan) didahulukan supaya tak terpotong batas 4 kotak.
   const stats: [string, number, boolean][] = [
+    ...(hideRevenue ? [] : [["omzet", num(d.revenue), true] as [string, number, boolean]]),
     ["pelanggan dilayani", num(d.customers), false],
     ["pelanggan baru", num(d.new_customers), false],
   ];
   if (bookings > 0 && num(d.hours) > 0) stats.push(["jam terpakai", num(d.hours), false]);
   if (bookings > 0 && orders > 0) stats.push(["pesanan kasir", orders, false]);
-  if (!hideRevenue) stats.push(["omzet", num(d.revenue), true]);
   const shown = stats.slice(0, 4);
   const gap = 10 * u;
   const cw = (W - pad * 2 - gap) / 2;

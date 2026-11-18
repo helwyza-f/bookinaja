@@ -311,12 +311,13 @@ class RecapCardState extends State<RecapCard>
         : null;
     final hour = _n('busiest_hour').toInt();
 
+    // Omzet (bila ditampilkan) didahulukan supaya tak terpotong batas 4 kotak.
     final stats = <(String, num, bool)>[
+      if (!widget.hideRevenue) ('omzet', _n('revenue'), true),
       ('pelanggan dilayani', _n('customers'), false),
       ('pelanggan baru', _n('new_customers'), false),
       if (bookings > 0 && _n('hours') > 0) ('jam terpakai', _n('hours'), false),
       if (bookings > 0 && orders > 0) ('pesanan kasir', orders, false),
-      if (!widget.hideRevenue) ('omzet', _n('revenue'), true),
     ].take(4).toList();
 
     final highlights = <(IconData, String, String)>[
