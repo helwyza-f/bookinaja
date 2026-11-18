@@ -179,12 +179,12 @@ class DashboardController extends ChangeNotifier {
     });
   }
 
-  /// [silent] = rekonsiliasi di latar tanpa menampilkan skeleton (dipakai reload
-  /// dari event realtime). Kartu tetap tampil dengan angka lama sampai data baru
-  /// tiba; kegagalan silent dibiarkan (tak menimpa data ke layar error).
   static String _ymd(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  /// [silent] = rekonsiliasi di latar tanpa menampilkan skeleton (dipakai reload
+  /// dari event realtime). Kartu tetap tampil dengan angka lama sampai data baru
+  /// tiba; kegagalan silent dibiarkan (tak menimpa data ke layar error).
   Future<void> load({bool silent = false}) async {
     if (!_bookingMode) return; // pos_only: dashboard ini tak dipakai
     if (!silent) {

@@ -884,7 +884,7 @@ class _LiveRow extends StatelessWidget {
                 paid: 0,
               );
               await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
-              if (context.mounted) context.read<DashboardController>().load();
+              if (context.mounted) context.read<DashboardController>().load(silent: true); // senyap: tanpa skeleton
             },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -921,7 +921,7 @@ class _UpcomingRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(BK.rSm),
       onTap: () async {
         await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
-        if (context.mounted) context.read<DashboardController>().load();
+        if (context.mounted) context.read<DashboardController>().load(silent: true); // senyap: tanpa skeleton
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
