@@ -118,109 +118,120 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
         elevation: 0,
         title: Text('Rekap Bulanan', style: BKText.h2),
       ),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _future,
-        builder: (context, snap) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-            children: [
-              Row(
+      // Tablet/landscape: kolom kontrol maks 420 di tengah; lebar kartu
+      // disesuaikan tinggi layar agar kartu + navigasi bulan muat tanpa scroll.
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final cardW = math.min(
+            360.0,
+            math.max(240.0, (box.maxHeight - 130) * 9 / 16),
+          );
+          final side = math.max(16.0, (box.maxWidth - 420) / 2);
+          return FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              return ListView(
+                padding: EdgeInsets.fromLTRB(side, 4, side, 32),
                 children: [
-                  IconButton(
-                    onPressed: () => _shift(-1),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => _shift(-1),
+                        icon: const Icon(Icons.chevron_left_rounded),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${_months[_month.month - 1]} ${_month.year}',
+                          textAlign: TextAlign.center,
+                          style: BKText.title,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _isCurrent ? null : () => _shift(1),
+                        icon: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: Text(
-                      '${_months[_month.month - 1]} ${_month.year}',
-                      textAlign: TextAlign.center,
-                      style: BKText.title,
+                  const SizedBox(height: 8),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: cardW),
+                      child: AspectRatio(
+                        aspectRatio: 9 / 16,
+                        child: snap.connectionState != ConnectionState.done
+                            ? Container(
+                                decoration: BoxDecoration(
+                                  color: BK.card2,
+                                  borderRadius: BorderRadius.circular(BK.r20),
+                                ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : snap.hasError
+                            ? Center(
+                                child: Text(
+                                  'Gagal memuat: ${snap.error}',
+                                  style: BKText.bodyMdN,
+                                ),
+                              )
+                            : RepaintBoundary(
+                                key: _cardKey,
+                                child: RecapCard(
+                                  key: _recapKey,
+                                  data: snap.data ?? const {},
+                                  monthLabel:
+                                      '${_months[_month.month - 1]} ${_month.year}',
+                                  hideRevenue: _hideRevenue,
+                                  partial: _isCurrent,
+                                ),
+                              ),
+                      ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: _isCurrent ? null : () => _shift(1),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => _recapKey.currentState?.replay(),
+                      icon: const Icon(Icons.replay_rounded, size: 16),
+                      label: const Text('Putar ulang'),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    value: !_hideRevenue,
+                    onChanged: (v) => setState(() => _hideRevenue = !v),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Tampilkan omzet', style: BKText.bodyMd),
+                    subtitle: Text(
+                      'Matikan bila tak ingin angka omzet ikut dibagikan',
+                      style: BKText.hintN,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: snap.hasData && !_sharing ? _share : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BK.r14),
+                      ),
+                    ),
+                    icon: _sharing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: BK.card,
+                            ),
+                          )
+                        : const Icon(Icons.ios_share_rounded),
+                    label: const Text('Bagikan ke Story / WA'),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: AspectRatio(
-                    aspectRatio: 9 / 16,
-                    child: snap.connectionState != ConnectionState.done
-                        ? Container(
-                            decoration: BoxDecoration(
-                              color: BK.card2,
-                              borderRadius: BorderRadius.circular(BK.r20),
-                            ),
-                            child: const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                          )
-                        : snap.hasError
-                        ? Center(
-                            child: Text(
-                              'Gagal memuat: ${snap.error}',
-                              style: BKText.bodyMdN,
-                            ),
-                          )
-                        : RepaintBoundary(
-                            key: _cardKey,
-                            child: RecapCard(
-                              key: _recapKey,
-                              data: snap.data ?? const {},
-                              monthLabel:
-                                  '${_months[_month.month - 1]} ${_month.year}',
-                              hideRevenue: _hideRevenue,
-                              partial: _isCurrent,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => _recapKey.currentState?.replay(),
-                  icon: const Icon(Icons.replay_rounded, size: 16),
-                  label: const Text('Putar ulang'),
-                ),
-              ),
-              SwitchListTile.adaptive(
-                value: !_hideRevenue,
-                onChanged: (v) => setState(() => _hideRevenue = !v),
-                contentPadding: EdgeInsets.zero,
-                title: Text('Tampilkan omzet', style: BKText.bodyMd),
-                subtitle: Text(
-                  'Matikan bila tak ingin angka omzet ikut dibagikan',
-                  style: BKText.hintN,
-                ),
-              ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: snap.hasData && !_sharing ? _share : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.accent,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(BK.r14),
-                  ),
-                ),
-                icon: _sharing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: BK.card,
-                        ),
-                      )
-                    : const Icon(Icons.ios_share_rounded),
-                label: const Text('Bagikan ke Story / WA'),
-              ),
-            ],
+              );
+            },
           );
         },
       ),
