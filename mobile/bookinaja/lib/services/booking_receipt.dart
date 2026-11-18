@@ -20,13 +20,37 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
     return '$label${' ' * pad}$right';
   }
 
-  // Subtotal add-on & F&B (punya subtotal eksplisit). Sisa dari grand total
-  // dianggap harga layanan/sesi — menjaga kolom selalu menjumlah ke Total.
-  final ordersTotal = d.orders.fold<int>(0, (a, l) => a + l.subtotal);
-  final optionsTotal = d.options.fold<int>(0, (a, l) => a + l.subtotal);
-  final serviceSubtotal = (d.grandTotal - ordersTotal - optionsTotal).clamp(0, d.grandTotal);
+  // Baris sama (mis. tambah durasi beberapa kali) digabung — sama dengan
+  // Rincian di layar detail. Urutan: paket/opsi dulu, lalu add-on/F&B.
+  final keys = <String>[];
+  final qty = <String, int>{};
+  final sub = <String, int>{};
+  final names = <String, String>{};
+  for (final OrderLine it in [...d.options, ...d.orders]) {
+    final k = '${it.kind}::${it.name}';
+    if (!qty.containsKey(k)) {
+      keys.add(k);
+      qty[k] = 0;
+      sub[k] = 0;
+      names[k] = it.name;
+    }
+    qty[k] = qty[k]! + it.quantity;
+    sub[k] = sub[k]! + it.subtotal;
+  }
+  final itemsTotal = sub.values.fold<int>(0, (a, v) => a + v);
+  // Subtotal sebelum penyesuaian = Total − aturan harga + potongan.
+  final subtotal = d.grandTotal - d.ruleDiscount + d.discountAmount;
   final outstanding = (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal);
   final settled = d.isPaymentSettled;
+  final discLabel = d.promoCode.isNotEmpty
+      ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
+      : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+  String adjRow(String label, int value) {
+    final right = '${value < 0 ? '- ' : '+ '}Rp${rupiah(value.abs())}';
+    final l = _clip(label, width - right.length - 1);
+    final pad = (width - l.length - right.length).clamp(1, width);
+    return '$l${' ' * pad}$right';
+  }
 
   return <String>[
     'No. Booking : #${_shortCode(d.id)}',
@@ -38,12 +62,19 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
     if (s.showCashier && cashierName.trim().isNotEmpty) 'Kasir       : ${cashierName.trim()}',
     '',
     'RINCIAN',
-    amountRow(_clip(d.resourceName.trim().isEmpty ? 'Layanan & sesi' : d.resourceName.trim(), width - 12), serviceSubtotal),
-    for (final OrderLine it in [...d.options, ...d.orders]) ...[
-      amountRow(_clip(it.name, width - 12), it.subtotal),
-      if (it.quantity > 1) '  ${it.quantity} x Rp${rupiah((it.subtotal / it.quantity).round())}',
+    // Booking lama tanpa baris paket → satu baris layanan senilai subtotal.
+    if (keys.isEmpty)
+      amountRow(_clip(d.resourceName.trim().isEmpty ? 'Layanan & sesi' : d.resourceName.trim(), width - 12), subtotal),
+    for (final k in keys) ...[
+      amountRow(_clip(names[k]!, width - 12), sub[k]!),
+      if (qty[k]! > 1) '  ${qty[k]} x Rp${rupiah((sub[k]! / qty[k]!).round())}',
     ],
     '-' * width,
+    if (keys.isNotEmpty && (d.ruleDiscount != 0 || d.discountAmount > 0)) ...[
+      amountRow('Subtotal', itemsTotal),
+      if (d.ruleDiscount != 0) adjRow(d.ruleNames.isNotEmpty ? d.ruleNames : 'Aturan harga', d.ruleDiscount),
+      if (d.discountAmount > 0) adjRow(discLabel, -d.discountAmount),
+    ],
     amountRow('Total', d.grandTotal),
     amountRow('Dibayar', d.paidAmount),
     if (!settled) amountRow('Sisa', outstanding),
@@ -84,7 +115,7 @@ String _shortCode(String id) {
 }
 
 /// Potong teks agar tak melebihi [max] kolom (jaga baris item tetap rapi).
-String _clip(String v, int max) => v.length <= max ? v : '${v.substring(0, max - 1)}…';
+String _clip(String v, int max) => v.length <= max ? v : '${v.substring(0, max - 1)}.';
 
 String _fmtDate(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
