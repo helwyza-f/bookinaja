@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDownToLine,
+  Sparkles,
   Ban,
   Boxes,
   CheckCircle2,
@@ -136,6 +137,12 @@ export default function ReportsIndexPage() {
       description: `Omzet, penerimaan per metode, tren harian & terlaris dari ${incomeSource}.`,
       href: "/admin/reports/sales",
       icon: TrendingUp,
+    },
+    {
+      title: "Rekap Bulanan",
+      description: "Kartu pencapaian bulan ini — siap dibagikan ke Story & WA.",
+      href: "/admin/reports/recap",
+      icon: Sparkles,
     },
     {
       title: "Uang Masuk",

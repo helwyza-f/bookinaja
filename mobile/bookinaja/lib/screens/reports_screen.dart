@@ -29,6 +29,7 @@ import 'kasir_order_detail.dart';
 import 'customer_detail.dart';
 import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
+import 'monthly_recap_screen.dart';
 
 /// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
 /// laporan (hero + ledger). Periode pindah ke header (bukan chip melayang); tiap
@@ -234,6 +235,11 @@ class _Home extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
                 _RingkasanHeader(bundle: b, prev: c.prevSummary),
+                const SizedBox(height: 12),
+                _RecapBanner(
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const MonthlyRecapScreen())),
+                ),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -4347,6 +4353,38 @@ class _CashInSectionState extends State<_CashInSection> {
           ],
         ]);
       },
+    );
+  }
+}
+
+
+/// Banner ke Rekap Bulanan (kartu yang bisa dibagikan ke Story/WA).
+class _RecapBanner extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RecapBanner({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: BK.accentSoft,
+      borderRadius: BorderRadius.circular(BK.r16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.r16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            const Icon(Icons.auto_awesome_rounded, color: BK.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Rekap Bulanan', style: BKText.bodyMd),
+                Text('Kartu pencapaian bulan ini — siap dibagikan ke Story & WA', style: BKText.hintN),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: BK.accent),
+          ]),
+        ),
+      ),
     );
   }
 }

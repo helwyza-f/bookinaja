@@ -757,6 +757,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/expenses", cfg.BillingHandler.ListTenantExpenseReport)
 				reports.GET("/transactions", cfg.BillingHandler.ListTenantTransactionReport)
 				reports.GET("/cash-in", cfg.BillingHandler.ListTenantCashInReport)
+				reports.GET("/monthly-recap", cfg.BillingHandler.GetMonthlyRecap)
 				reports.GET("/customers", cfg.BillingHandler.ListTenantCustomerReport)
 				reports.GET("/ledger", cfg.BillingHandler.ListTenantLedgerEntries)
 				reports.GET("/midtrans-notifications", cfg.BillingHandler.ListTenantMidtransNotifications)

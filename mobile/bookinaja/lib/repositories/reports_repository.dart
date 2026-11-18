@@ -262,6 +262,12 @@ class ReportsRepository {
   }
 
   /// Pemakaian promo per kode pada periode (total potongan & jumlah transaksi).
+  /// Rekap bulanan utk dibagikan (month = YYYY-MM).
+  Future<Map<String, dynamic>> monthlyRecap(String month) async {
+    final res = await _api.get('/reports/monthly-recap?month=$month');
+    return res is Map<String, dynamic> ? res : <String, dynamic>{};
+  }
+
   /// Uang masuk per tanggal bayar (paritas web /admin/reports/cash-in).
   Future<CashInReport> cashIn({required DateTime from, required DateTime to, int pageSize = 200, int page = 1}) async {
     final res = await _api.get('/reports/cash-in?${_range(from, to)}&page=$page&page_size=$pageSize');
