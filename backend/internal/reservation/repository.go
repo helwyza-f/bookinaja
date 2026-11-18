@@ -2230,7 +2230,16 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 		COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) as total_resource,
-		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb
+		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb,
+		-- Pembuat booking: nama admin dari event booking.created; booking mandiri = "Pelanggan".
+		COALESCE((
+			SELECT CASE WHEN NULLIF(BTRIM(be.actor_name), '') IS NULL THEN NULL
+			            WHEN be.actor_type = 'customer' THEN 'Pelanggan'
+			            ELSE BTRIM(be.actor_name) END
+			FROM booking_events be
+			WHERE be.booking_id = b.id AND be.event_type = 'booking.created'
+			ORDER BY be.created_at ASC LIMIT 1
+		), '') as created_by_name
 		FROM bookings b
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
@@ -3038,4 +3047,15 @@ func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID 
 	}
 	r.InvalidateBookingCacheByID(ctx, bookingID)
 	return nil
+}
+
+// SetCreatedEventActor menandai event booking.created dengan admin pembuatnya
+// (CreateWithItems selalu mencatat "customer"). Dipakai jalur booking manual.
+func (r *Repository) SetCreatedEventActor(ctx context.Context, bookingID uuid.UUID, actor ActorContext) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE booking_events
+		SET actor_type = $2, actor_user_id = $3, actor_name = $4, actor_email = $5, actor_role = $6
+		WHERE booking_id = $1 AND event_type = 'booking.created'`,
+		bookingID, defaultString(actor.Type, "admin"), actor.UserID, actor.Name, actor.Email, actor.Role)
+	return err
 }

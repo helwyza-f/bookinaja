@@ -135,6 +135,9 @@ export function BookingsListView({
 }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  // Urutan: jadwal main (default) atau kapan booking dibuat (terbaru di atas).
+  // Saat "Terbaru dibuat", filter rentang tanggal juga memakai waktu dibuat.
+  const [sortMode, setSortMode] = useState<"schedule" | "created">("schedule");
   const [filterResource, setFilterResource] = useState(initialResource || "all");
   const [rangePreset, setRangePreset] = useState<RangePreset>("today");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
@@ -167,8 +170,9 @@ export function BookingsListView({
   }, [customRange, rangePreset]);
 
   const filteredBookings = useMemo(() => {
-    return bookings.filter((b) => {
-      const bDate = new Date(b.start_time);
+    const byCreated = sortMode === "created";
+    const rows = bookings.filter((b) => {
+      const bDate = new Date(byCreated && b.created_at ? b.created_at : b.start_time);
       const matchSearch =
         b.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         b.customer_phone.includes(searchQuery);
@@ -177,7 +181,13 @@ export function BookingsListView({
         !effectiveDateRange || (bDate >= effectiveDateRange.from && bDate <= effectiveDateRange.to);
       return matchSearch && matchResource && matchDate;
     });
-  }, [bookings, searchQuery, filterResource, effectiveDateRange]);
+    const t = (v?: string) => (v ? new Date(v).getTime() : 0);
+    return rows.sort((a, b) =>
+      byCreated
+        ? t(b.created_at) - t(a.created_at)
+        : t(a.start_time) - t(b.start_time),
+    );
+  }, [bookings, searchQuery, filterResource, effectiveDateRange, sortMode]);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
@@ -207,6 +217,29 @@ export function BookingsListView({
             )}
           >
             {preset.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1.5 text-xs">
+        <span className="text-slate-500 dark:text-slate-400">Urutkan:</span>
+        {(
+          [
+            { value: "schedule", label: "Jadwal" },
+            { value: "created", label: "Terbaru dibuat" },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => setSortMode(opt.value)}
+            className={cn(
+              "rounded-full px-2.5 py-1 font-semibold transition",
+              sortMode === opt.value
+                ? "bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-white/5",
+            )}
+          >
+            {opt.label}
           </button>
         ))}
       </div>
@@ -341,6 +374,12 @@ export function BookingsListView({
                         {b.resource_name ? `  ·  ${b.resource_name}` : ""}
                       </span>
                     </div>
+                    {b.created_at ? (
+                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                        Dibuat {format(new Date(b.created_at), "dd/MM HH:mm")}
+                        {b.created_by_name ? ` oleh ${b.created_by_name}` : ""}
+                      </div>
+                    ) : null}
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <Badge
                         className={cn(

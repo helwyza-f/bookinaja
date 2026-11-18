@@ -39,6 +39,8 @@ class Booking {
   final DateTime? endAt; // waktu selesai (untuk agenda kalender)
   final String payStatus; // payment_status mentah (biar label bayar presisi)
   final bool needsRefund; // customer sudah bayar tapi booking gugur → refund manual
+  final DateTime? createdAt; // kapan booking dibuat (urut "Terbaru dibuat")
+  final String createdBy; // pembuat: nama admin / "Pelanggan" ('' = tak diketahui)
 
   const Booking({
     required this.id,
@@ -53,6 +55,8 @@ class Booking {
     this.endAt,
     this.payStatus = '',
     this.needsRefund = false,
+    this.createdAt,
+    this.createdBy = '',
   });
 
   int get remaining => (total - paid).clamp(0, total);
@@ -83,6 +87,8 @@ class Booking {
       endAt: endAt ?? this.endAt,
       payStatus: payStatus ?? this.payStatus,
       needsRefund: needsRefund,
+      createdAt: createdAt,
+      createdBy: createdBy,
     );
   }
 
@@ -128,6 +134,8 @@ class Booking {
       endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.toLocal(),
       payStatus: '${j['payment_status'] ?? ''}',
       needsRefund: j['needs_refund'] == true,
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      createdBy: '${j['created_by_name'] ?? ''}',
     );
   }
 

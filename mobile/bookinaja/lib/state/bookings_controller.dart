@@ -24,6 +24,9 @@ class BookingsController extends ChangeNotifier {
   // Status pembayaran tetap tampil sbg pill info per baris; aksinya di detail/POS.
   String resourceFilter = ''; // '' = semua resource
   BookingListTime timeMode = BookingListTime.all;
+  // Urut "Terbaru dibuat": urut waktu dibuat (terbaru di atas), dan filter
+  // waktu memakai tanggal dibuat — sama dengan web.
+  bool sortByCreated = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -47,7 +50,7 @@ class BookingsController extends ChangeNotifier {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       list = list.where((b) {
-        final d = b.startAt;
+        final d = sortByCreated ? (b.createdAt ?? b.startAt) : b.startAt;
         if (d == null) return false;
         final day = DateTime(d.year, d.month, d.day);
         return switch (timeMode) {
@@ -63,7 +66,9 @@ class BookingsController extends ChangeNotifier {
     }
     // Urut jadwal (paling awal dulu) — konteks operasional per resource.
     final out = list.toList()
-      ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
+      ..sort((a, b) => sortByCreated
+          ? (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0))
+          : (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
     return out;
   }
 
@@ -78,6 +83,11 @@ class BookingsController extends ChangeNotifier {
     resourceFilter = r;
     timeMode = BookingListTime.today;
     query = '';
+    notifyListeners();
+  }
+
+  void setSortByCreated(bool v) {
+    sortByCreated = v;
     notifyListeners();
   }
 

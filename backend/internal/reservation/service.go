@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/bookingform"
+	"log"
 	"math"
 	"os"
 	"strings"
@@ -884,6 +885,21 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	// 9. EKSEKUSI PENYIMPANAN
 	if err := s.repo.CreateWithItems(ctx, newBooking, itemUUIDs, req.Duration, redemption); err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MENYIMPAN TRANSAKSI: %w", err)
+	}
+	// Tandai pembuat di event booking.created: admin (booking manual) atau
+	// pelanggan (booking mandiri, actor_name = nama pelanggan). Event lama tanpa
+	// nama tak diketahui pembuatnya → daftar tidak menampilkan label.
+	creator := actor
+	if !isManualWalkIn || creator.Type == "customer" {
+		creator = ActorContext{Type: "customer", Name: strings.TrimSpace(req.CustomerName)}
+		if creator.Name == "" {
+			creator.Name = "Pelanggan"
+		}
+	}
+	{
+		if err := s.repo.SetCreatedEventActor(ctx, newBooking.ID, creator); err != nil {
+			log.Printf("reservation: gagal tandai pembuat booking %s: %v", newBooking.ID, err)
+		}
 	}
 	s.customerService.InvalidateTenantCache(ctx, tID)
 	if detail, detailErr := s.repo.FindByID(ctx, newBooking.ID, tID); detailErr == nil {

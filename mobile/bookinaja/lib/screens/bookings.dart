@@ -687,6 +687,23 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       ]);
 
   // ── Mode List — berorientasi RESOURCE (waktu + resource; status = pill info) ──
+  Widget _sortChip(BookingsController ctrl, bool byCreated, String label) {
+    final on = ctrl.sortByCreated == byCreated;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.rPill),
+      onTap: () => ctrl.setSortByCreated(byCreated),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: on ? BK.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(BK.rPill),
+        ),
+        child: Text(label,
+            style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink3)),
+      ),
+    );
+  }
+
   Widget _listView(BookingsController ctrl) {
     final resources = ctrl.resources;
     return Column(
@@ -701,6 +718,17 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             _timeChip(ctrl, BookingListTime.today, Icons.today_rounded, 'Hari ini'),
             const SizedBox(width: 7),
             _timeChip(ctrl, BookingListTime.upcoming, Icons.upcoming_rounded, 'Mendatang'),
+          ]),
+        ),
+        const SizedBox(height: 7),
+        // Urutan daftar: jadwal main atau kapan booking dibuat.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Text('Urutkan:', style: BKText.hint.copyWith(color: BK.ink3)),
+            const SizedBox(width: 4),
+            _sortChip(ctrl, false, 'Jadwal'),
+            _sortChip(ctrl, true, 'Terbaru dibuat'),
           ]),
         ),
         const SizedBox(height: 9),
@@ -1062,6 +1090,15 @@ class _BookingRow extends StatelessWidget {
               // Jadwal + lokasi digabung satu baris agar kartu ringkas.
               _line(Icons.event_outlined,
                   [schedule, if (b.resource.trim().isNotEmpty) b.resource].join('  ·  ')),
+              if (b.createdAt != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'Dibuat ${_fmtCreated(b.createdAt!)}${b.createdBy.isNotEmpty ? ' oleh ${b.createdBy}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.micro.copyWith(color: BK.ink3),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(children: [
                 if (b.payInfo != null) Flexible(child: bookingPayBadge(b.payInfo!)),
@@ -1103,6 +1140,11 @@ String bookingDateLabel(DateTime? d) {
   const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
+}
+
+String _fmtCreated(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
 }
 
 /// Avatar inisial customer (menggantikan kotak gradient generik).
