@@ -85,6 +85,9 @@ class BookingsController extends ChangeNotifier {
 
   /// Rentang aktif [start, end). "7 hari" = 7 hari ke depan untuk urut jadwal,
   /// 7 hari terakhir untuk "Terbaru dibuat" (booking dibuat tak mungkin di masa depan).
+  /// Rentang aktif publik (utk label konteks di UI).
+  DateTimeRange? get activeRange => _activeRange();
+
   DateTimeRange? _activeRange() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
