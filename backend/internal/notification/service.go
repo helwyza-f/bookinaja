@@ -119,6 +119,13 @@ func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerI
 			for k, v := range data {
 				refs[k] = v
 			}
+			// Pengecualian pelaku = sama persis dengan push: excludeOwnerID (+ email-nya).
+			if ex := strings.TrimSpace(excludeOwnerID); ex != "" {
+				refs["exclude_id"] = ex
+				if em := s.repo.ActorEmail(ctx, ex); em != "" {
+					refs["exclude_email"] = em
+				}
+			}
 			ev.Refs = refs
 			_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tID.String()), ev)
 		}

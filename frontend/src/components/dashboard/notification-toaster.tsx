@@ -23,9 +23,10 @@ export function NotificationToaster() {
     onEvent: (event) => {
       if (event.type !== "notification.created") return;
       const refs = event.refs || {};
-      const actorId = String(refs.actor_user_id || "");
-      const actorEmail = String(refs.actor_email || "").toLowerCase();
-      if ((myId && actorId === myId) || (myEmail && actorEmail === myEmail)) return;
+      // Aturan pengecualian pelaku = push (server mengirim exclude_id + email).
+      const exId = String(refs.exclude_id || "");
+      const exEmail = String(refs.exclude_email || "").toLowerCase();
+      if ((myId && exId === myId) || (myEmail && exEmail === myEmail)) return;
 
       const title = String(event.summary?.title || "Notifikasi baru");
       const body = String(event.summary?.body || "");

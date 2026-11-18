@@ -34,12 +34,7 @@ func (s *Service) notifyStaffOfAdminChange(tenantID, bookingID uuid.UUID, actor 
 		if who := strings.TrimSpace(actor.Name); who != "" {
 			body += " — oleh " + who
 		}
-		data := map[string]string{
-			"type": typ, "booking_id": bookingID.String(),
-			// Web memakai ini untuk tidak men-toast aksi pelaku sendiri.
-			"actor_user_id": actorIDString(actor.UserID),
-			"actor_email":   strings.ToLower(strings.TrimSpace(actor.Email)),
-		}
+		data := map[string]string{"type": typ, "booking_id": bookingID.String()}
 		s.staffNotifier.NotifyTenantStaff(ctx, tenantID.String(), actorIDString(actor.UserID), title, body, data)
 	}()
 }
