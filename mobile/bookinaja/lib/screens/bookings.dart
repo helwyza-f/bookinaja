@@ -12,6 +12,7 @@ import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
 import '../ui/mascot.dart';
 import '../ui/toast.dart';
+import '../ui/adaptive_sheet.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -687,56 +688,18 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       ]);
 
   // ── Mode List — berorientasi RESOURCE (waktu + resource; status = pill info) ──
-  Widget _sortChip(BookingsController ctrl, bool byCreated, String label) {
-    final on = ctrl.sortByCreated == byCreated;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.rPill),
-      onTap: () => ctrl.setSortByCreated(byCreated),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: on ? BK.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(BK.rPill),
-        ),
-        child: Text(label,
-            style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink3)),
-      ),
-    );
-  }
-
   Widget _listView(BookingsController ctrl) {
-    final resources = ctrl.resources;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _SearchField(ctrl)),
-        const SizedBox(height: 11),
-        // Sumbu waktu.
+        // Satu baris: cari + tombol Filter (waktu, resource, urutan ada di sheet).
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(children: [
-            _timeChip(ctrl, BookingListTime.today, Icons.today_rounded, 'Hari ini'),
-            const SizedBox(width: 7),
-            _timeChip(ctrl, BookingListTime.week, Icons.date_range_rounded, '7 hari'),
-            const SizedBox(width: 7),
-            _timeChip(ctrl, BookingListTime.custom, Icons.edit_calendar_rounded, _customLabel(ctrl)),
+            Expanded(child: _SearchField(ctrl)),
+            const SizedBox(width: 8),
+            _filterButton(ctrl),
           ]),
-        ),
-
-        const SizedBox(height: 9),
-        // Sumbu resource — inti tab List. Chip dari resource yang ada di data.
-        SizedBox(
-          height: 34,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: resources.length + 1,
-            separatorBuilder: (_, _) => const SizedBox(width: 7),
-            itemBuilder: (_, i) {
-              if (i == 0) return _resChip(ctrl, '', 'Semua');
-              return _resChip(ctrl, resources[i - 1], resources[i - 1]);
-            },
-          ),
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -799,72 +762,171 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     if (picked != null) ctrl.setCustomRange(picked);
   }
 
-  Widget _timeChip(BookingsController ctrl, BookingListTime mode, IconData icon, String label) {
-    final on = ctrl.timeMode == mode;
-    return GestureDetector(
-      onTap: () => mode == BookingListTime.custom ? _pickCustomRange(ctrl) : ctrl.setTimeMode(mode),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: on ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: on ? BK.accent : BK.line),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 13, color: on ? Colors.white : BK.ink3),
-          const SizedBox(width: 5),
-          Text(label, style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
-        ]),
-      ),
-    );
-  }
+  String _timeLabel(BookingsController ctrl) => switch (ctrl.timeMode) {
+        BookingListTime.today => 'Hari ini',
+        BookingListTime.week => '7 hari',
+        BookingListTime.custom => _customLabel(ctrl),
+      };
 
-  Widget _resChip(BookingsController ctrl, String value, String label) {
-    final on = ctrl.resourceFilter == value;
-    return GestureDetector(
-      onTap: () => ctrl.setResource(value),
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        decoration: BoxDecoration(
-          color: on ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: on ? BK.accent : BK.line),
-        ),
-        child: Text(label,
-            style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
-      ),
-    );
-  }
+  /// Jumlah filter yang berbeda dari bawaan (Hari ini · Semua resource · Jadwal).
+  int _activeFilters(BookingsController ctrl) =>
+      (ctrl.timeMode != BookingListTime.today ? 1 : 0) +
+      (ctrl.resourceFilter.isNotEmpty ? 1 : 0) +
+      (ctrl.sortByCreated ? 1 : 0);
 
-  Widget _listHeader(BookingsController ctrl, int count) {
-    final res = ctrl.resourceFilter.isEmpty ? 'Semua resource' : ctrl.resourceFilter;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 16, 10),
-      child: Row(children: [
-        Icon(ctrl.resourceFilter.isEmpty ? Icons.grid_view_rounded : Icons.place_rounded, size: 15, color: BK.accent),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(res, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-        ),
-        const SizedBox(width: 8),
-        Text('· $count', style: BKText.hintN),
-        const Spacer(),
-        // Urutan daftar: jadwal main atau kapan booking dibuat (segmented, = web).
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: BK.card,
-            border: Border.all(color: BK.line),
-            borderRadius: BorderRadius.circular(BK.rPill),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _sortChip(ctrl, false, 'Jadwal'),
-            _sortChip(ctrl, true, 'Terbaru dibuat'),
+  Widget _filterButton(BookingsController ctrl) {
+    final n = _activeFilters(ctrl);
+    return Material(
+      color: n > 0 ? BK.accentSoft : BK.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BK.r14),
+        side: BorderSide(color: n > 0 ? BK.accent : BK.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.r14),
+        onTap: () => _openFilterSheet(ctrl),
+        child: SizedBox(
+          width: 48,
+          height: 46,
+          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            Icon(Icons.tune_rounded, size: 20, color: n > 0 ? BK.accent : BK.ink2),
+            if (n > 0)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
+                  child: Text('$n', style: BKText.micro.copyWith(color: BK.card, height: 1)),
+                ),
+              ),
           ]),
         ),
-      ]),
+      ),
+    );
+  }
+
+  Future<void> _openFilterSheet(BookingsController ctrl) {
+    Widget chip(String label, bool on, VoidCallback onTap, {IconData? icon}) => InkWell(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            decoration: BoxDecoration(
+              color: on ? BK.accentSoft : BK.card,
+              borderRadius: BorderRadius.circular(BK.rPill),
+              border: Border.all(color: on ? BK.accent : BK.line),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: on ? BK.accent : BK.ink3),
+                const SizedBox(width: 5),
+              ],
+              Text(label, style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
+            ]),
+          ),
+        );
+    Widget section(String title, Widget child) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: BKText.label),
+            const SizedBox(height: 10),
+            child,
+          ]),
+        );
+    return showAdaptiveSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => ListenableBuilder(
+        listenable: ctrl,
+        builder: (_, _) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.8),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Filter booking', style: BKText.h3),
+                const Spacer(),
+                if (_activeFilters(ctrl) > 0)
+                  TextButton(
+                    onPressed: () {
+                      ctrl.setTimeMode(BookingListTime.today);
+                      ctrl.setResource('');
+                      ctrl.setSortByCreated(false);
+                    },
+                    child: const Text('Reset'),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              section(
+                'WAKTU',
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  chip('Hari ini', ctrl.timeMode == BookingListTime.today,
+                      () => ctrl.setTimeMode(BookingListTime.today), icon: Icons.today_rounded),
+                  chip('7 hari', ctrl.timeMode == BookingListTime.week,
+                      () => ctrl.setTimeMode(BookingListTime.week), icon: Icons.date_range_rounded),
+                  chip(_customLabel(ctrl), ctrl.timeMode == BookingListTime.custom,
+                      () => _pickCustomRange(ctrl), icon: Icons.edit_calendar_rounded),
+                ]),
+              ),
+              section(
+                'URUTKAN',
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  chip('Jadwal', !ctrl.sortByCreated, () => ctrl.setSortByCreated(false), icon: Icons.event_rounded),
+                  chip('Terbaru dibuat', ctrl.sortByCreated, () => ctrl.setSortByCreated(true),
+                      icon: Icons.schedule_rounded),
+                ]),
+              ),
+              if (ctrl.resources.isNotEmpty)
+                section(
+                  'RESOURCE',
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    chip('Semua', ctrl.resourceFilter.isEmpty, () => ctrl.setResource('')),
+                    for (final r in ctrl.resources) chip(r, ctrl.resourceFilter == r, () => ctrl.setResource(r)),
+                  ]),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.accent,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                  ),
+                  onPressed: () => Navigator.of(sheetCtx).pop(),
+                  child: Text('Lihat ${ctrl.filtered.length} booking'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Ringkasan filter aktif (1 baris) — ketuk untuk membuka sheet Filter.
+  Widget _listHeader(BookingsController ctrl, int count) {
+    final parts = [
+      _timeLabel(ctrl),
+      ctrl.resourceFilter.isEmpty ? 'Semua resource' : ctrl.resourceFilter,
+      ctrl.sortByCreated ? 'Terbaru dibuat' : 'Jadwal',
+    ];
+    return InkWell(
+      onTap: () => _openFilterSheet(ctrl),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
+        child: Row(children: [
+          Expanded(
+            child: Text(parts.join(' · '),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(color: BK.ink2)),
+          ),
+          const SizedBox(width: 8),
+          Text('$count booking', style: BKText.hint),
+        ]),
+      ),
     );
   }
 
@@ -1091,7 +1153,8 @@ class _BookingRow extends StatelessWidget {
     final schedule = b.startAt != null
         ? [if (dateLabel.isNotEmpty) dateLabel, b.clockRange].where((e) => e.isNotEmpty).join(' · ')
         : b.time;
-    final remaining = b.total - b.paid;
+    // Batal / tak datang: sisa tak ditagih → jangan tampilkan "sisa".
+    final remaining = (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) ? 0 : b.total - b.paid;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {

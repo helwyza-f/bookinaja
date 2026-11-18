@@ -11,7 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Plus, Calendar as CalendarIcon, Search, LayoutGrid, Layers, Clock3 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Search, SlidersHorizontal, Clock3 } from "lucide-react";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
@@ -112,6 +112,32 @@ const getPaymentMeta = (booking: BookingRow) => {
   return { label: "Belum Dibayar", className: "bg-slate-500 text-white" };
 };
 
+function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-4">
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{title}</p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+        on
+          ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+          : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 const RANGE_PRESETS = [
   { value: "today", label: "Hari ini" },
   { value: "7days", label: "7 hari" },
@@ -172,6 +198,10 @@ export function BookingsListView({
     return "Custom";
   }, [customRange, rangePreset]);
 
+  // Jumlah filter yang berbeda dari bawaan (Hari ini · Semua resource · Jadwal).
+  const activeFilters =
+    (rangePreset !== "today" ? 1 : 0) + (filterResource !== "all" ? 1 : 0) + (sortMode === "created" ? 1 : 0);
+
   const filteredBookings = useMemo(() => {
     const byCreated = sortMode === "created";
     const rows = bookings.filter((b) => {
@@ -194,83 +224,103 @@ export function BookingsListView({
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
-      {/* Pencarian */}
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          placeholder="Cari customer / WA"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-10 rounded-xl pl-10"
-        />
-      </div>
-
-      {/* Sumbu waktu (chip) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {RANGE_PRESETS.map((preset) => (
-          <button
-            key={preset.value}
-            type="button"
-            onClick={() => setRangePreset(preset.value)}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-              rangePreset === preset.value
-                ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-            )}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-      {rangePreset === "custom" ? (
+      {/* Satu baris: cari + tombol Filter (waktu, urutan, resource di popover) — paritas mobile */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            placeholder="Cari customer / WA"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-10 rounded-xl pl-10"
+          />
+        </div>
         <Popover>
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              className="h-9 w-full justify-start rounded-lg border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-slate-800 dark:bg-slate-900/30"
+              className={cn(
+                "relative h-10 gap-2 rounded-xl px-3",
+                activeFilters > 0 &&
+                  "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white",
+              )}
             >
-              <CalendarIcon className="mr-2 h-4 w-4 text-[var(--bookinaja-600)]" />
-              {timeRangeLabel}
+              <SlidersHorizontal className="h-4 w-4" />
+              <span className="hidden sm:inline">Filter</span>
+              {activeFilters > 0 ? (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bookinaja-600)] px-1 text-[10px] font-bold text-white">
+                  {activeFilters}
+                </span>
+              ) : null}
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
-            align="start"
+            align="end"
+            className="max-h-[75vh] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950"
           >
-            <Calendar
-              mode="range"
-              selected={customRange}
-              onSelect={setCustomRange}
-              numberOfMonths={1}
-              className="w-full [--cell-size:2.4rem]"
-            />
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-extrabold text-slate-900 dark:text-white">Filter booking</p>
+              {activeFilters > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRangePreset("today");
+                    setFilterResource("all");
+                    setSortMode("schedule");
+                  }}
+                  className="text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
+
+            <FilterSection title="Waktu">
+              {RANGE_PRESETS.map((preset) => (
+                <FilterChip
+                  key={preset.value}
+                  on={rangePreset === preset.value}
+                  onClick={() => setRangePreset(preset.value)}
+                >
+                  {preset.value === "custom" && rangePreset === "custom" ? timeRangeLabel : preset.label}
+                </FilterChip>
+              ))}
+            </FilterSection>
+            {rangePreset === "custom" ? (
+              <div className="-mt-2 mb-4 rounded-xl border border-slate-200 p-1 dark:border-white/10">
+                <Calendar
+                  mode="range"
+                  selected={customRange}
+                  onSelect={setCustomRange}
+                  numberOfMonths={1}
+                  className="w-full [--cell-size:2.3rem]"
+                />
+              </div>
+            ) : null}
+
+            <FilterSection title="Urutkan">
+              <FilterChip on={sortMode === "schedule"} onClick={() => setSortMode("schedule")}>
+                Jadwal
+              </FilterChip>
+              <FilterChip on={sortMode === "created"} onClick={() => setSortMode("created")}>
+                Terbaru dibuat
+              </FilterChip>
+            </FilterSection>
+
+            {uniqueResources.length > 0 ? (
+              <FilterSection title="Resource">
+                <FilterChip on={filterResource === "all"} onClick={() => setFilterResource("all")}>
+                  Semua
+                </FilterChip>
+                {uniqueResources.map((r) => (
+                  <FilterChip key={r} on={filterResource === r} onClick={() => setFilterResource(r)}>
+                    {r}
+                  </FilterChip>
+                ))}
+              </FilterSection>
+            ) : null}
           </PopoverContent>
         </Popover>
-      ) : null}
-
-      {/* Sumbu resource (chip) */}
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0">
-        {[{ value: "all", label: "Semua" }, ...uniqueResources.map((r) => ({ value: r, label: r }))].map(
-          (r) => {
-            const on = filterResource === r.value;
-            return (
-              <button
-                key={r.value}
-                type="button"
-                onClick={() => setFilterResource(r.value)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                  on
-                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                    : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-                )}
-              >
-                {r.label}
-              </button>
-            );
-          },
-        )}
       </div>
 
       {/* Konten */}
@@ -307,38 +357,16 @@ export function BookingsListView({
         />
       ) : (
         <>
-          <div className="flex items-center gap-2 px-1 pt-1">
-            {filterResource === "all" ? (
-              <LayoutGrid className="h-4 w-4 text-[var(--bookinaja-600)]" />
-            ) : (
-              <Layers className="h-4 w-4 text-[var(--bookinaja-600)]" />
-            )}
-            <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
-              {filterResource === "all" ? "Semua resource" : filterResource}
+          {/* Ringkasan filter aktif (1 baris) */}
+          <div className="flex items-center gap-2 px-1 pt-1 text-xs">
+            <span className="truncate text-slate-600 dark:text-slate-300">
+              {[
+                timeRangeLabel,
+                filterResource === "all" ? "Semua resource" : filterResource,
+                sortMode === "created" ? "Terbaru dibuat" : "Jadwal",
+              ].join(" · ")}
             </span>
-            <span className="shrink-0 text-xs text-slate-400">· {filteredBookings.length} booking</span>
-            <div className="ml-auto flex shrink-0 rounded-full border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-slate-950">
-              {(
-                [
-                  { value: "schedule", label: "Jadwal" },
-                  { value: "created", label: "Terbaru dibuat" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setSortMode(opt.value)}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-[11px] font-semibold transition",
-                    sortMode === opt.value
-                      ? "bg-[var(--bookinaja-600)] text-white"
-                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <span className="ml-auto shrink-0 font-semibold text-slate-400">{filteredBookings.length} booking</span>
           </div>
           <div className="space-y-2">
             {filteredBookings.map((b) => {
