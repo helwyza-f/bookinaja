@@ -695,11 +695,11 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: on ? BK.accentSoft : Colors.transparent,
+          color: on ? BK.accent : Colors.transparent,
           borderRadius: BorderRadius.circular(BK.rPill),
         ),
         child: Text(label,
-            style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink3)),
+            style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink3)),
       ),
     );
   }
@@ -720,17 +720,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             _timeChip(ctrl, BookingListTime.upcoming, Icons.upcoming_rounded, 'Mendatang'),
           ]),
         ),
-        const SizedBox(height: 7),
-        // Urutan daftar: jadwal main atau kapan booking dibuat.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            Text('Urutkan:', style: BKText.hint.copyWith(color: BK.ink3)),
-            const SizedBox(width: 4),
-            _sortChip(ctrl, false, 'Jadwal'),
-            _sortChip(ctrl, true, 'Terbaru dibuat'),
-          ]),
-        ),
+
         const SizedBox(height: 9),
         // Sumbu resource — inti tab List. Chip dari resource yang ada di data.
         SizedBox(
@@ -837,7 +827,21 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
               style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 8),
-        Text('· $count booking', style: BKText.hintN),
+        Text('· $count', style: BKText.hintN),
+        const Spacer(),
+        // Urutan daftar: jadwal main atau kapan booking dibuat (segmented, = web).
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: BK.card,
+            border: Border.all(color: BK.line),
+            borderRadius: BorderRadius.circular(BK.rPill),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _sortChip(ctrl, false, 'Jadwal'),
+            _sortChip(ctrl, true, 'Terbaru dibuat'),
+          ]),
+        ),
       ]),
     );
   }
@@ -1091,13 +1095,9 @@ class _BookingRow extends StatelessWidget {
               _line(Icons.event_outlined,
                   [schedule, if (b.resource.trim().isNotEmpty) b.resource].join('  ·  ')),
               if (b.createdAt != null) ...[
-                const SizedBox(height: 3),
-                Text(
-                  'Dibuat ${_fmtCreated(b.createdAt!)}${b.createdBy.isNotEmpty ? ' oleh ${b.createdBy}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.micro.copyWith(color: BK.ink3),
-                ),
+                const SizedBox(height: 4),
+                _line(Icons.schedule_rounded,
+                    'Dibuat ${_fmtCreated(b.createdAt!)}${b.createdBy.isNotEmpty ? ' · ${b.createdBy}' : ''}'),
               ],
               const SizedBox(height: 8),
               Row(children: [
@@ -1144,7 +1144,7 @@ String bookingDateLabel(DateTime? d) {
 
 String _fmtCreated(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+  return '${bookingDateLabel(d)}, ${two(d.hour)}:${two(d.minute)}';
 }
 
 /// Avatar inisial customer (menggantikan kotak gradient generik).

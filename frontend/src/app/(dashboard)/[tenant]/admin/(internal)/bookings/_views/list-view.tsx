@@ -11,7 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Plus, Calendar as CalendarIcon, Search, LayoutGrid, Layers } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Search, LayoutGrid, Layers, Clock3 } from "lucide-react";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
@@ -220,29 +220,6 @@ export function BookingsListView({
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1.5 text-xs">
-        <span className="text-slate-500 dark:text-slate-400">Urutkan:</span>
-        {(
-          [
-            { value: "schedule", label: "Jadwal" },
-            { value: "created", label: "Terbaru dibuat" },
-          ] as const
-        ).map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => setSortMode(opt.value)}
-            className={cn(
-              "rounded-full px-2.5 py-1 font-semibold transition",
-              sortMode === opt.value
-                ? "bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-white/5",
-            )}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
       {rangePreset === "custom" ? (
         <Popover>
           <PopoverTrigger asChild>
@@ -336,7 +313,29 @@ export function BookingsListView({
             <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
               {filterResource === "all" ? "Semua resource" : filterResource}
             </span>
-            <span className="text-xs text-slate-400">· {filteredBookings.length} booking</span>
+            <span className="shrink-0 text-xs text-slate-400">· {filteredBookings.length} booking</span>
+            <div className="ml-auto flex shrink-0 rounded-full border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-slate-950">
+              {(
+                [
+                  { value: "schedule", label: "Jadwal" },
+                  { value: "created", label: "Terbaru dibuat" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setSortMode(opt.value)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[11px] font-semibold transition",
+                    sortMode === opt.value
+                      ? "bg-[var(--bookinaja-600)] text-white"
+                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="space-y-2">
             {filteredBookings.map((b) => {
@@ -375,9 +374,12 @@ export function BookingsListView({
                       </span>
                     </div>
                     {b.created_at ? (
-                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                        Dibuat {format(new Date(b.created_at), "dd/MM HH:mm")}
-                        {b.created_by_name ? ` oleh ${b.created_by_name}` : ""}
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+                        <Clock3 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">
+                          Dibuat {bookingDateShort(new Date(b.created_at))}, {format(new Date(b.created_at), "HH:mm")}
+                          {b.created_by_name ? ` · ${b.created_by_name}` : ""}
+                        </span>
                       </div>
                     ) : null}
                     <div className="mt-2 flex items-center justify-between gap-2">
