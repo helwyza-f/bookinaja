@@ -60,3 +60,16 @@ func (r *Repository) MarkAllRead(ctx context.Context, recipientType string, reci
 	`, recipientType, recipientID)
 	return err
 }
+
+// ActorEmail mengembalikan email pelaku dari accountID ATAU userID (account &
+// user staff tersambung lewat email, bukan FK) — sama dengan resolusi exclude
+// push di TokensForTenant, supaya toast web mengecualikan orang yang sama.
+func (r *Repository) ActorEmail(ctx context.Context, id string) string {
+	var email string
+	_ = r.db.GetContext(ctx, &email, `
+		SELECT LOWER(email) FROM accounts WHERE id::text = $1
+		UNION ALL
+		SELECT LOWER(email) FROM users WHERE id::text = $1
+		LIMIT 1`, id)
+	return email
+}

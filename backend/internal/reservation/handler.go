@@ -107,7 +107,11 @@ func (h *Handler) Create(c *gin.Context) {
 	isManualWalkIn := c.FullPath() == "/api/v1/bookings/manual"
 
 	// Memanggil service. Hasil kembalian menyertakan data Customer untuk generate JWT
-	b, cust, err := h.service.Create(c.Request.Context(), req, isManualWalkIn)
+	actor := ActorContext{Type: "customer"}
+	if isManualWalkIn {
+		actor = h.adminActor(c)
+	}
+	b, cust, err := h.service.Create(c.Request.Context(), req, isManualWalkIn, actor)
 	if err != nil {
 		// Jika terjadi bentrok jadwal, return 409 Conflict
 		if err.Error() == "MAAF, SLOT WAKTU TERSEBUT SUDAH TERISI" {
