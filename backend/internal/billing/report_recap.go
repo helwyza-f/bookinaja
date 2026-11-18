@@ -35,8 +35,6 @@ type MonthlyRecap struct {
 	BusiestHour    int     `json:"busiest_hour"` // 0-23, -1 bila tak ada
 	TopCustomer    string  `json:"top_customer"`
 	TopCustomerCnt int64   `json:"top_customer_visits"`
-	// Daily — jumlah booking+pesanan per hari (indeks 0 = tgl 1), utk grafik mini.
-	Daily []int64 `json:"daily"`
 }
 
 var recapWeekdays = []string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
@@ -149,21 +147,6 @@ func (r *Repository) MonthlyRecap(ctx context.Context, tenantID uuid.UUID, month
 		SELECT EXTRACT(HOUR FROM (at AT TIME ZONE $4))::int FROM t GROUP BY 1 ORDER BY COUNT(*) DESC, 1 LIMIT 1`,
 		tenantID, start, end, tz).Scan(&hour); err == nil {
 		out.BusiestHour = hour
-	}
-	days := int(end.Sub(start).Hours()/24 + 0.5)
-	out.Daily = make([]int64, days)
-	if rows, err := r.db.QueryxContext(ctx, `
-		WITH t AS (`+times+`)
-		SELECT EXTRACT(DAY FROM (at AT TIME ZONE $4))::int AS d, COUNT(*) FROM t GROUP BY 1`,
-		tenantID, start, end, tz); err == nil {
-		for rows.Next() {
-			var d int
-			var n int64
-			if rows.Scan(&d, &n) == nil && d >= 1 && d <= days {
-				out.Daily[d-1] = n
-			}
-		}
-		rows.Close()
 	}
 	out.TenantName = strings.TrimSpace(out.TenantName)
 	return out, nil

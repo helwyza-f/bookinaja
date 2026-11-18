@@ -232,7 +232,7 @@ function drawRecap(
     highlights.push(["♥", "Pelanggan setia", `${str(d.top_customer)} · ${num(d.top_customer_visits)}×`]);
   const hl = highlights.slice(0, 3);
 
-  // Tata letak dari bawah: footer → kartu sorotan → grid statistik → grafik harian.
+  // Tata letak dari bawah: footer → kartu sorotan → grid statistik.
   const footerY = H - pad - 20 * u;
   const rowH = 36 * u;
   const hlH = hl.length ? hl.length * rowH + 8 * u : 0;
@@ -258,29 +258,6 @@ function drawRecap(
       ctx.fillText(label, x + 12 * u, yy + 40 * u);
     });
   });
-
-  // Grafik mini aktivitas harian (puncak = emas).
-  const daily = (Array.isArray(d.daily) ? d.daily : []).map((e) => num(e));
-  const maxV = Math.max(0, ...daily);
-  if (maxV > 0) {
-    const chartH = 40 * u;
-    const chartTop = gridTop - 14 * u - chartH;
-    const grow = seg(0.3, 0.85);
-    const peak = daily.indexOf(maxV);
-    reveal(0.3, (dy) => {
-      ctx.fillStyle = "rgba(255,255,255,0.6)";
-      ctx.font = font(800, 9);
-      ctx.fillText("AKTIVITAS HARIAN", pad, chartTop - 16 * u + dy);
-      const bgap = 2 * u;
-      const bw = (W - pad * 2 - bgap * (daily.length - 1)) / daily.length;
-      daily.forEach((v, i) => {
-        const h = 3 * u + 37 * u * (v / maxV) * grow;
-        ctx.fillStyle = i === peak ? "#FBE2B0" : `rgba(255,255,255,${v > 0 ? 0.45 : 0.12})`;
-        roundRect(ctx, pad + i * (bw + bgap), chartTop + chartH - h + dy, bw, h, Math.min(2 * u, bw / 2));
-        ctx.fill();
-      });
-    });
-  }
 
   // Kartu kaca sorotan.
   if (hl.length) {

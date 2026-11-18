@@ -309,13 +309,6 @@ class RecapCardState extends State<RecapCard>
         ? ((main - prevMain) / prevMain * 100).round()
         : null;
     final hour = _n('busiest_hour').toInt();
-    final daily = [
-      for (final e
-          in (widget.data['daily'] is List
-              ? widget.data['daily'] as List
-              : const []))
-        e is num ? e.toDouble() : 0.0,
-    ];
 
     // Omzet (bila ditampilkan) didahulukan supaya tak terpotong batas 4 kotak.
     final stats = <(String, num, bool)>[
@@ -478,13 +471,7 @@ class RecapCardState extends State<RecapCard>
                         ),
                       ],
                       const Spacer(),
-                      if (daily.any((e) => e > 0))
-                        _reveal(
-                          0.3,
-                          _DailyBars(daily: daily, grow: _seg(0.3, 0.85), u: u),
-                          u,
-                        ),
-                      SizedBox(height: 14 * u),
+
                       Wrap(
                         spacing: 10 * u,
                         runSpacing: 10 * u,
@@ -494,7 +481,10 @@ class RecapCardState extends State<RecapCard>
                               0.35 + i * 0.07,
                               Container(
                                 width: (cons.maxWidth - 48 * u - 10 * u) / 2,
-                                padding: EdgeInsets.symmetric(horizontal: 12 * u, vertical: 9 * u),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12 * u,
+                                  vertical: 9 * u,
+                                ),
                                 decoration: BoxDecoration(
                                   color: BK.card.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(BK.r14),
@@ -785,59 +775,4 @@ class _ConfettiPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ConfettiPainter old) =>
       old.u != u || old.intro != intro;
-}
-
-/// Grafik mini aktivitas harian (booking + pesanan per tanggal); puncak = emas.
-class _DailyBars extends StatelessWidget {
-  final List<double> daily;
-  final double grow;
-  final double u;
-  const _DailyBars({required this.daily, required this.grow, required this.u});
-
-  @override
-  Widget build(BuildContext context) {
-    final maxV = daily.fold<double>(0, (m, e) => e > m ? e : m);
-    final peak = daily.indexOf(maxV);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'AKTIVITAS HARIAN',
-          style: TextStyle(
-            color: BK.card.withValues(alpha: 0.6),
-            fontSize: 9 * u,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-          ),
-        ),
-        SizedBox(height: 6 * u),
-        SizedBox(
-          height: 40 * u,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (int i = 0; i < daily.length; i++) ...[
-                if (i > 0) SizedBox(width: 2 * u),
-                Expanded(
-                  child: Container(
-                    height: maxV <= 0
-                        ? 2 * u
-                        : (3 * u + (37 * u) * (daily[i] / maxV) * grow),
-                    decoration: BoxDecoration(
-                      color: i == peak
-                          ? BK.goldSoft
-                          : BK.card.withValues(
-                              alpha: daily[i] > 0 ? 0.45 : 0.12,
-                            ),
-                      borderRadius: BorderRadius.circular(2 * u),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
