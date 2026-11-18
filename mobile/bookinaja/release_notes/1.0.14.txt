@@ -1,0 +1,10 @@
+<id-ID>
+Yang baru di versi ini:
+• Rekap Bulanan: kartu ringkasan bulan siap dibagikan ke Story/WA (tombol Rekap di Laporan)
+• Laporan Uang Masuk: semua pembayaran per tanggal bayar, termasuk DP jadwal mendatang
+• Filter booking baru: lebih ringkas, pilih rentang tanggal langsung di kalender
+• Daftar pelanggan & booking lebih cepat dimuat
+• Notifikasi saat admin lain membuat, menjadwal ulang, atau membatalkan booking
+• Nota lebih rapi & sama dengan rincian booking; cetak nota tak gagal lagi
+• Beranda tak lagi berkedip saat kembali dari detail booking
+</id-ID>
