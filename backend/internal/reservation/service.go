@@ -525,7 +525,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	}, nil
 }
 
-func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalkIn bool) (*Booking, *customer.Customer, error) {
+func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalkIn bool, actor ActorContext) (*Booking, *customer.Customer, error) {
 	// 1. PARSE RESOURCE ID & AMBIL DATA TENANT (KEAMANAN: TenantID dari DB, bukan JSON)
 	rID, err := uuid.Parse(req.ResourceID)
 	if err != nil {
@@ -844,6 +844,8 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			go s.custNotifier.NotifyCustomer(context.Background(), cust.ID, "booking_created_for_you",
 				"Booking dibuatkan", "Tenant membuatkan reservasi untukmu. Cek detailnya di aplikasi.", data)
 		}
+		// Dibuat admin → admin/staff lain ikut tahu (pelaku dikecualikan).
+		s.notifyStaffOfAdminChange(tID, newBooking.ID, actor, "booking.created", "Booking baru")
 	} else {
 		// Booking mandiri customer → beri tahu staff ada reservasi baru.
 		if s.staffNotifier != nil {
@@ -1053,6 +1055,11 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 		go s.loyaltyFlusher.Flush(context.Background(), tID, booking.CustomerID)
 	}
 
+	// Dibatalkan admin → admin/staff lain ikut tahu.
+	if status == "cancelled" {
+		s.notifyStaffOfAdminChange(tID, bID, actor, "booking.cancelled", "Booking dibatalkan")
+	}
+
 	// Booking dibatalkan oleh CUSTOMER → beri tahu staff (slot kembali kosong).
 	if status == "cancelled" && actor.Type == "customer" && s.staffNotifier != nil {
 		data := map[string]string{"type": "booking.cancelled", "booking_id": bID.String()}
@@ -1138,6 +1145,7 @@ func (s *Service) Reschedule(ctx context.Context, id, tenantID string, newStart,
 		go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_rescheduled",
 			"Jadwal diperbarui", "Jadwal booking kamu diubah tenant. Cek detail terbaru di aplikasi.", data)
 	}
+	s.notifyStaffOfAdminChange(tID, bID, actor, "booking.rescheduled", "Jadwal booking diubah")
 	return nil
 }
 
