@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { NotificationBell } from "@/components/dashboard/notification-bell";
+import { NotificationToaster } from "@/components/dashboard/notification-toaster";
 import { AdminSessionProvider } from "@/components/dashboard/admin-session-context";
 import { cn } from "@/lib/utils";
 import { catalogLabels } from "@/lib/category-taxonomy";
@@ -169,6 +170,7 @@ export default function DashboardInternalLayout({
 
   return (
     <AdminSessionProvider value={sessionValue}>
+      <NotificationToaster />
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
         <div className="tenant-admin-shell relative flex min-h-screen overflow-x-hidden bg-[var(--admin-page)] selection:bg-[var(--bookinaja-200)] dark:bg-[var(--admin-page)]">
           <aside
