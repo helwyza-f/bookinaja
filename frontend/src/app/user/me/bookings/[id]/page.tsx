@@ -509,10 +509,10 @@ export default function CustomerBookingDetail() {
 
   const groupedMainOptions = useMemo(
     () =>
-      groupedOptions.filter((item: any) =>
-        ["main", "main_option", "console_option"].includes(
-          String(item.item_type || "").toLowerCase(),
-        ),
+      // Semua selain add-on: paket, tambah durasi, & biaya lain dari admin
+      // (item_type "custom") — sama dengan Rincian di detail admin.
+      groupedOptions.filter(
+        (item: any) => !["add_on", "addon"].includes(String(item.item_type || "").toLowerCase()),
       ),
     [groupedOptions],
   );
@@ -520,7 +520,7 @@ export default function CustomerBookingDetail() {
   const groupedAddonOptions = useMemo(
     () =>
       groupedOptions.filter(
-        (item: any) => String(item.item_type || "").toLowerCase() === "add_on",
+        (item: any) => ["add_on", "addon"].includes(String(item.item_type || "").toLowerCase()),
       ),
     [groupedOptions],
   );

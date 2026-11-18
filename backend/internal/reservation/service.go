@@ -212,8 +212,8 @@ func renderReceiptTemplate(receipt *ReceiptContext) string {
 		"grand_total":      formatReceiptIDR(receipt.GrandTotal),
 		"deposit_amount":   formatReceiptIDR(receipt.DepositAmount),
 		"paid_amount":      formatReceiptIDR(receipt.PaidAmount),
-		"balance_due":      formatReceiptIDR(receipt.BalanceDue),
-		"payment_status":   defaultString(receipt.PaymentStatus, "-"),
+		"balance_due":      formatReceiptIDR(receiptRealDue(receipt)),
+		"payment_status":   receiptPaymentStatusLabel(receipt),
 		"payment_method":   receiptPaymentMethodLabel(receipt),
 	}
 
@@ -223,77 +223,136 @@ func renderReceiptTemplate(receipt *ReceiptContext) string {
 	return template
 }
 
+// receiptRealDue = sisa tagihan sebenarnya (total − dibayar; 0 bila lunas) —
+// sama dengan "Belum dibayar" di detail booking.
+func receiptRealDue(r *ReceiptContext) float64 {
+	if strings.EqualFold(strings.TrimSpace(r.PaymentStatus), "settled") {
+		return 0
+	}
+	return math.Max(r.GrandTotal-r.PaidAmount, 0)
+}
+
+func receiptPaymentStatusLabel(r *ReceiptContext) string {
+	if receiptRealDue(r) <= 0 && r.PaidAmount > 0 {
+		return "Lunas"
+	}
+	if r.PaidAmount > 0 {
+		return "Belum lunas"
+	}
+	return "Belum dibayar"
+}
+
+type receiptLine struct {
+	name     string
+	qty      int
+	total    float64
+	unitHint float64
+}
+
+// mergeReceiptLines menggabung baris bernama sama (mis. tambah durasi beberapa
+// kali) — sama dengan Rincian di detail booking.
+func mergeReceiptLines(in []receiptLine) []receiptLine {
+	idx := map[string]int{}
+	out := make([]receiptLine, 0, len(in))
+	for _, l := range in {
+		if l.qty <= 0 {
+			l.qty = 1
+		}
+		if i, ok := idx[l.name]; ok {
+			out[i].qty += l.qty
+			out[i].total += l.total
+			continue
+		}
+		idx[l.name] = len(out)
+		out = append(out, l)
+	}
+	return out
+}
+
+func appendReceiptLines(lines []string, header string, items []receiptLine) []string {
+	if len(items) == 0 {
+		return lines
+	}
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
+	lines = append(lines, header)
+	for _, it := range mergeReceiptLines(items) {
+		unit := math.Round(it.total / float64(it.qty))
+		lines = append(lines, formatReceiptItem(it.name, it.qty, unit, it.total)...)
+	}
+	return lines
+}
+
+func receiptRuleLabel(snapshot JSONB) string {
+	var rules []struct {
+		Name string `json:"name"`
+	}
+	_ = json.Unmarshal(snapshot, &rules)
+	names := []string{}
+	for _, r := range rules {
+		if n := strings.TrimSpace(r.Name); n != "" {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return "Aturan harga"
+	}
+	return strings.Join(names, ", ")
+}
+
 func buildReceiptLineItems(receipt *ReceiptContext) string {
 	lines := make([]string, 0, 24)
 
-	primaryItems := make([]BookingOptionDetail, 0)
-	addonItems := make([]BookingOptionDetail, 0)
+	primary := []receiptLine{}
+	addons := []receiptLine{}
 	for _, item := range receipt.Options {
+		l := receiptLine{name: defaultString(item.ItemName, "Item"), qty: item.Quantity, total: item.PriceAtBooking}
 		itemType := strings.ToLower(strings.TrimSpace(item.ItemType))
 		if itemType == "add_on" || itemType == "addon" {
-			addonItems = append(addonItems, item)
+			addons = append(addons, l)
 			continue
 		}
-		primaryItems = append(primaryItems, item)
+		primary = append(primary, l)
+	}
+	orders := []receiptLine{}
+	for _, item := range receipt.Orders {
+		orders = append(orders, receiptLine{name: defaultString(item.ItemName, "Menu"), qty: item.Quantity, total: item.Subtotal})
 	}
 
-	if len(primaryItems) > 0 {
-		lines = append(lines, "RINCIAN")
-		for _, item := range primaryItems {
-			qty := item.Quantity
-			if qty <= 0 {
-				qty = 1
-			}
-			total := item.PriceAtBooking
-			unit := total
-			if qty > 0 {
-				unit = math.Round(total / float64(qty))
-			}
-			lines = append(lines, formatReceiptItem(item.ItemName, qty, unit, total)...)
-		}
+	lines = appendReceiptLines(lines, "RINCIAN", primary)
+	if receipt.ReceiptShowAddons {
+		lines = appendReceiptLines(lines, "ADD-ON", addons)
 	}
-
-	if len(addonItems) > 0 && receipt.ReceiptShowAddons {
-		if len(lines) > 0 {
-			lines = append(lines, "")
-		}
-		lines = append(lines, "ADD-ON")
-		for _, item := range addonItems {
-			qty := item.Quantity
-			if qty <= 0 {
-				qty = 1
-			}
-			total := item.PriceAtBooking
-			unit := total
-			if qty > 0 {
-				unit = math.Round(total / float64(qty))
-			}
-			lines = append(lines, formatReceiptItem(item.ItemName, qty, unit, total)...)
-		}
-	}
-
-	if len(receipt.Orders) > 0 {
-		if len(lines) > 0 {
-			lines = append(lines, "")
-		}
-		lines = append(lines, "MENU / TAMBAHAN")
-		for _, item := range receipt.Orders {
-			qty := item.Quantity
-			if qty <= 0 {
-				qty = 1
-			}
-			total := item.Subtotal
-			unit := item.PriceAtPurchase
-			if unit <= 0 && qty > 0 {
-				unit = math.Round(total / float64(qty))
-			}
-			lines = append(lines, formatReceiptItem(item.ItemName, qty, unit, total)...)
-		}
-	}
+	lines = appendReceiptLines(lines, "MENU / TAMBAHAN", orders)
 
 	if len(lines) == 0 {
 		lines = append(lines, "RINCIAN")
 		lines = append(lines, formatReceiptItem(defaultString(receipt.ResourceName, "Transaksi"), 1, receipt.GrandTotal, receipt.GrandTotal)...)
+		return strings.Join(lines, "\n")
+	}
+
+	// Aturan harga (happy hour/BOGO) & potongan promo → Subtotal + penyesuaian,
+	// supaya jumlah baris cocok dengan Total (sama dengan detail booking).
+	rule := receipt.PricingRuleDiscount
+	disc := receipt.DiscountAmount
+	if rule != 0 || disc > 0 {
+		lines = append(lines, "")
+		lines = append(lines, formatReceiptRow("Subtotal", formatReceiptIDR(receipt.GrandTotal-rule+disc), 32))
+		if rule != 0 {
+			sign := "+ "
+			if rule < 0 {
+				sign = "- "
+			}
+			lines = append(lines, formatReceiptRow(receiptRuleLabel(receipt.PricingRuleSnapshot), sign+formatReceiptIDR(math.Abs(rule)), 32))
+		}
+		if disc > 0 {
+			label := "Diskon"
+			if receipt.PromoCode != nil && strings.TrimSpace(*receipt.PromoCode) != "" {
+				label = "Promo " + strings.TrimSpace(*receipt.PromoCode)
+			}
+			lines = append(lines, formatReceiptRow(label, "- "+formatReceiptIDR(disc), 32))
+		}
 	}
 
 	return strings.Join(lines, "\n")
@@ -317,7 +376,7 @@ func formatReceiptRow(left, right string, width int) string {
 	}
 	if len(left) > maxLeft {
 		if maxLeft > 1 {
-			left = left[:maxLeft-1] + "…"
+			left = left[:maxLeft-1] + "."
 		} else {
 			left = left[:maxLeft]
 		}
@@ -2809,7 +2868,6 @@ func (s *Service) afterItemsChange(ctx context.Context, bID, tID uuid.UUID, even
 	}
 }
 
-
 // SwapBookingPackage mengganti paket AWAL booking dgn paket lain milik resource
 // yang sama. Aturan jam & hari paket baru dicek terhadap jendela booking yang
 // sebenarnya [mulai, mulai + unit×durasi]. Sesi berjalan → jam selesai
@@ -2868,7 +2926,6 @@ func (s *Service) SwapBookingPackage(ctx context.Context, bookingID, tenantID, o
 	s.afterItemsChange(ctx, bID, tID, "charge.package.swapped", actor)
 	return nil
 }
-
 
 // UpdateFormAnswers mengganti jawaban pertanyaan booking (admin). Wajib tak
 // ditegakkan; pertanyaan diambil dari pengaturan tenant saat ini & disaring
