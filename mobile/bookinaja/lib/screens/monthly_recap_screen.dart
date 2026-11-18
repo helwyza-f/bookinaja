@@ -319,20 +319,20 @@ class RecapCardState extends State<RecapCard>
       if (bookings > 0 && orders > 0) ('pesanan kasir', orders, false),
     ].take(4).toList();
 
-    final highlights = <(IconData, String, String)>[
+    // Glyph teks (bukan ikon Material) — sama persis dgn canvas web.
+    final highlights = <(String, String, String)>[
       if (_s('top_resource').isNotEmpty)
-        (Icons.star_rounded, 'Paling diminati', _s('top_resource')),
-      if (_s('top_item').isNotEmpty)
-        (Icons.local_fire_department_rounded, 'Terlaris', _s('top_item')),
+        ('★', 'Paling diminati', _s('top_resource')),
+      if (_s('top_item').isNotEmpty) ('✦', 'Terlaris', _s('top_item')),
       if (_s('busiest_day').isNotEmpty)
         (
-          Icons.schedule_rounded,
+          '◷',
           'Paling ramai',
           '${_s('busiest_day')}${hour >= 0 ? ', ${hour.toString().padLeft(2, '0')}.00' : ''}',
         ),
       if (_s('top_customer').isNotEmpty && _n('top_customer_visits') > 1)
         (
-          Icons.favorite_rounded,
+          '♥',
           'Pelanggan setia',
           '${_s('top_customer')} · ${_n('top_customer_visits')}×',
         ),
@@ -393,7 +393,7 @@ class RecapCardState extends State<RecapCard>
                         0.05,
                         Text(
                           _s('tenant_name'),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: white,
@@ -434,6 +434,7 @@ class RecapCardState extends State<RecapCard>
                             color: white,
                             fontSize: 18 * u,
                             fontWeight: FontWeight.w700,
+                            height: 1.2,
                           ),
                         ),
                         u,
@@ -481,6 +482,7 @@ class RecapCardState extends State<RecapCard>
                               0.35 + i * 0.07,
                               Container(
                                 width: (cons.maxWidth - 48 * u - 10 * u) / 2,
+                                height: 64 * u,
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 12 * u,
                                   vertical: 9 * u,
@@ -565,10 +567,15 @@ class RecapCardState extends State<RecapCard>
                                             ),
                                             shape: BoxShape.circle,
                                           ),
-                                          child: Icon(
+                                          alignment: Alignment.center,
+                                          child: Text(
                                             highlights[i].$1,
-                                            color: BK.goldSoft,
-                                            size: 14 * u,
+                                            style: TextStyle(
+                                              color: BK.goldSoft,
+                                              fontSize: 11 * u,
+                                              fontWeight: FontWeight.w900,
+                                              height: 1,
+                                            ),
                                           ),
                                         ),
                                         SizedBox(width: 10 * u),
@@ -603,7 +610,6 @@ class RecapCardState extends State<RecapCard>
                             ],
                           ),
                         ),
-                      const Spacer(),
                       SizedBox(height: 12 * u),
                       _reveal(
                         0.8,
@@ -661,6 +667,17 @@ class RecapCardState extends State<RecapCard>
   }
 }
 
+/// Kilau: [x, y (fraksi), radius (×u), alpha] — salinan di web recap/page.tsx.
+const kRecapSparkles = <List<double>>[
+  [0.66, 0.16, 3.5, 0.5],
+  [0.9, 0.22, 2.5, 0.35],
+  [0.78, 0.3, 4.5, 0.55],
+  [0.62, 0.38, 2.2, 0.3],
+  [0.93, 0.36, 3.0, 0.45],
+  [0.72, 0.21, 2.0, 0.3],
+  [0.85, 0.12, 2.6, 0.4],
+];
+
 /// Latar kartu statis: gradasi + 3 orb cahaya + kilau tetap. Digambar sekali.
 class _RecapBgPainter extends CustomPainter {
   final double u;
@@ -705,25 +722,17 @@ class _RecapBgPainter extends CustomPainter {
       BK.gold.withValues(alpha: 0.22),
     );
 
-    final rnd = math.Random(7);
-    for (int i = 0; i < 7; i++) {
-      // Hanya di zona kosong kanan-atas (tak menimpa teks).
-      final p = Offset(
-        size.width * (0.6 + rnd.nextDouble() * 0.35),
-        size.height * (0.12 + rnd.nextDouble() * 0.3),
-      );
-      final r = (2 + rnd.nextDouble() * 3) * u;
+    // Posisi kilau tetap (fraksi lebar/tinggi, radius, alpha) — SAMA dgn web.
+    for (final k in kRecapSparkles) {
+      final p = Offset(size.width * k[0], size.height * k[1]);
+      final r = k[2] * u;
       final path = Path()
         ..moveTo(p.dx, p.dy - r * 2)
         ..quadraticBezierTo(p.dx, p.dy, p.dx + r * 2, p.dy)
         ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r * 2)
         ..quadraticBezierTo(p.dx, p.dy, p.dx - r * 2, p.dy)
         ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r * 2);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = BK.card.withValues(alpha: 0.2 + rnd.nextDouble() * 0.4),
-      );
+      canvas.drawPath(path, Paint()..color = BK.card.withValues(alpha: k[3]));
     }
   }
 

@@ -49,6 +49,17 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+// Kilau: [x, y (fraksi), radius (×u), alpha] — salinan kRecapSparkles mobile.
+const RECAP_SPARKLES: [number, number, number, number][] = [
+  [0.66, 0.16, 3.5, 0.5],
+  [0.9, 0.22, 2.5, 0.35],
+  [0.78, 0.3, 4.5, 0.55],
+  [0.62, 0.38, 2.2, 0.3],
+  [0.93, 0.36, 3.0, 0.45],
+  [0.72, 0.21, 2.0, 0.3],
+  [0.85, 0.12, 2.6, 0.4],
+];
+
 // PRNG deterministik (posisi kilau/konfeti sama tiap frame & dgn mobile).
 function seeded(seed: number) {
   let t = seed;
@@ -111,13 +122,12 @@ function drawRecap(
   orb(W * 0.1, H * 0.56, 160 * u, "rgba(47,107,255,0.35)");
   orb(W * 0.78, H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
 
-  // Kilau ✦ statis, hanya di zona kosong kanan-atas (tak menimpa teks).
-  const sr = seeded(7);
-  for (let i = 0; i < 7; i++) {
-    const x = W * (0.6 + sr() * 0.35);
-    const y = H * (0.12 + sr() * 0.3);
-    const r = (2 + sr() * 3) * u;
-    ctx.fillStyle = `rgba(255,255,255,${0.2 + sr() * 0.4})`;
+  // Kilau ✦ statis — posisi tetap, SAMA dgn kRecapSparkles mobile.
+  for (const [fx, fy, fr, fa] of RECAP_SPARKLES) {
+    const x = W * fx;
+    const y = H * fy;
+    const r = fr * u;
+    ctx.fillStyle = `rgba(255,255,255,${fa})`;
     ctx.beginPath();
     ctx.moveTo(x, y - r * 2);
     ctx.quadraticCurveTo(x, y, x + r * 2, y);
@@ -153,15 +163,15 @@ function drawRecap(
     ctx.font = font(800, 10);
     const w = ctx.measureText(label).width + 18 * u;
     ctx.fillStyle = "rgba(255,255,255,0.14)";
-    roundRect(ctx, pad, pad + dy, w, 22 * u, 11 * u);
+    roundRect(ctx, pad, pad + dy, w, 20 * u, 10 * u);
     ctx.fill();
     ctx.fillStyle = white;
-    ctx.fillText(label, pad + 9 * u, pad + 6 * u + dy);
+    ctx.fillText(label, pad + 9 * u, pad + 5 * u + dy);
   });
   reveal(0.05, (dy) => {
     ctx.fillStyle = white;
     ctx.font = font(900, 24);
-    ctx.fillText(fitText(ctx, str(d.tenant_name), W - pad * 2), pad, pad + 32 * u + dy);
+    ctx.fillText(fitText(ctx, str(d.tenant_name), W - pad * 2), pad, pad + 30 * u + dy);
   });
 
   // Angka utama (hitung naik, gradasi putih→emas).
@@ -171,42 +181,6 @@ function drawRecap(
   const prevMain = bookings > 0 ? num(d.prev_bookings) : num(d.prev_orders);
   const growth = prevMain > 0 ? Math.round(((main - prevMain) / prevMain) * 100) : null;
   const count = seg(0.15, 0.75);
-  const y0 = 180 * u;
-  reveal(0.12, (dy) => {
-    ctx.font = font(900, 80);
-    const tg = ctx.createLinearGradient(pad, y0, pad + 300 * u, y0 + 92 * u);
-    tg.addColorStop(0, "#FFFFFF");
-    tg.addColorStop(1, "#FBE2B0");
-    ctx.fillStyle = tg;
-    ctx.fillText(fmtNum(main * count), pad, y0 + dy);
-  });
-  reveal(0.2, (dy) => {
-    ctx.fillStyle = white;
-    ctx.font = font(700, 18);
-    ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y0 + 84 * u + dy);
-  });
-  if (growth != null && growth !== 0) {
-    const sc = elasticOut(seg(0.55, 0.85));
-    if (sc > 0) {
-      const label = `${growth > 0 ? "▲" : "▼"} ${Math.abs(growth)}% dari bulan lalu`;
-      ctx.font = font(800, 12);
-      const w = ctx.measureText(label).width + 20 * u;
-      const by = y0 + 116 * u;
-      ctx.save();
-      ctx.translate(pad, by + 12 * u);
-      ctx.scale(sc, sc);
-      ctx.translate(0, -12 * u);
-      ctx.fillStyle = growth > 0 ? "rgba(18,183,106,0.28)" : "rgba(240,68,56,0.28)";
-      roundRect(ctx, 0, 0, w, 25 * u, 12.5 * u);
-      ctx.fill();
-      ctx.strokeStyle = growth > 0 ? "rgba(18,183,106,0.6)" : "rgba(240,68,56,0.6)";
-      ctx.lineWidth = 1 * u;
-      ctx.stroke();
-      ctx.fillStyle = white;
-      ctx.fillText(label, 10 * u, 6.5 * u);
-      ctx.restore();
-    }
-  }
 
   // Grid statistik.
   // Omzet (bila ditampilkan) didahulukan supaya tak terpotong batas 4 kotak.
@@ -225,9 +199,9 @@ function drawRecap(
   const highlights: [string, string, string][] = [];
   const hour = num(d.busiest_hour);
   if (str(d.top_resource)) highlights.push(["★", "Paling diminati", str(d.top_resource)]);
-  if (str(d.top_item)) highlights.push(["🔥", "Terlaris", str(d.top_item)]);
+  if (str(d.top_item)) highlights.push(["✦", "Terlaris", str(d.top_item)]);
   if (str(d.busiest_day))
-    highlights.push(["⏰", "Paling ramai", `${str(d.busiest_day)}${hour >= 0 && d.busiest_hour != null ? `, ${String(hour).padStart(2, "0")}.00` : ""}`]);
+    highlights.push(["◷", "Paling ramai", `${str(d.busiest_day)}${hour >= 0 && d.busiest_hour != null ? `, ${String(hour).padStart(2, "0")}.00` : ""}`]);
   if (str(d.top_customer) && num(d.top_customer_visits) > 1)
     highlights.push(["♥", "Pelanggan setia", `${str(d.top_customer)} · ${num(d.top_customer_visits)}×`]);
   const hl = highlights.slice(0, 3);
@@ -235,10 +209,52 @@ function drawRecap(
   // Tata letak dari bawah: footer → kartu sorotan → grid statistik.
   const footerY = H - pad - 20 * u;
   const rowH = 36 * u;
-  const hlH = hl.length ? hl.length * rowH + 8 * u : 0;
+  const hlH = hl.length ? hl.length * rowH + (hl.length - 1) * u + 8 * u : 0;
   const hlTop = footerY - 12 * u - hlH;
   const gridTop = hlTop - (hl.length ? 10 * u : 0) - rows * ch - (rows - 1) * gap;
   const statT = seg(0.4, 0.9);
+  // Posisi angka = mobile: sisa ruang antara header & grid dibagi 2:1
+  // (Spacer flex 2 di atas, flex 1 di bawah).
+  const headerBottom = pad + 56.4 * u;
+  const hasBadge = growth != null && growth !== 0;
+  const blockH = (hasBadge ? 136 : 101.6) * u;
+  const y0 = headerBottom + Math.max(0, gridTop - headerBottom - blockH) * (2 / 3);
+  reveal(0.12, (dy) => {
+    ctx.font = font(900, 80);
+    const tg = ctx.createLinearGradient(pad, y0, pad + 300 * u, y0 + 92 * u);
+    tg.addColorStop(0, "#FFFFFF");
+    tg.addColorStop(1, "#FBE2B0");
+    ctx.fillStyle = tg;
+    ctx.fillText(fmtNum(main * count), pad, y0 + dy);
+  });
+  reveal(0.2, (dy) => {
+    ctx.fillStyle = white;
+    ctx.font = font(700, 18);
+    ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y0 + 82 * u + dy);
+  });
+  if (growth != null && growth !== 0) {
+    const sc = elasticOut(seg(0.55, 0.85));
+    if (sc > 0) {
+      const label = `${growth > 0 ? "▲" : "▼"} ${Math.abs(growth)}% dari bulan lalu`;
+      ctx.font = font(800, 12);
+      const w = ctx.measureText(label).width + 20 * u;
+      const by = y0 + 111.6 * u;
+      ctx.save();
+      ctx.translate(pad, by + 12 * u);
+      ctx.scale(sc, sc);
+      ctx.translate(0, -12 * u);
+      ctx.fillStyle = growth > 0 ? "rgba(18,183,106,0.28)" : "rgba(240,68,56,0.28)";
+      roundRect(ctx, 0, 0, w, 24.4 * u, 12.2 * u);
+      ctx.fill();
+      ctx.strokeStyle = growth > 0 ? "rgba(18,183,106,0.6)" : "rgba(240,68,56,0.6)";
+      ctx.lineWidth = 1 * u;
+      ctx.stroke();
+      ctx.fillStyle = white;
+      ctx.fillText(label, 10 * u, 6 * u);
+      ctx.restore();
+    }
+  }
+
   shown.forEach(([label, value, money], i) => {
     reveal(0.35 + i * 0.07, (dy) => {
       const x = pad + (i % 2) * (cw + gap);
@@ -270,7 +286,7 @@ function drawRecap(
   }
   hl.forEach(([icon, label, value], i) => {
     reveal(0.6 + i * 0.08, (dy) => {
-      const rowTop = hlTop + 4 * u + i * rowH;
+      const rowTop = hlTop + 4 * u + i * (rowH + u);
       if (i > 0) {
         ctx.fillStyle = "rgba(255,255,255,0.1)";
         ctx.fillRect(pad + 12 * u, rowTop, W - pad * 2 - 24 * u, 1 * u);
