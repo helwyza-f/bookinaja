@@ -376,8 +376,8 @@ func (h *Handler) ValidateCustomer(c *gin.Context) {
 
 	// Balikin data krusial untuk konfirmasi identitas di UI
 	c.JSON(http.StatusOK, gin.H{
-		"id":             cust.ID,
-		"name":           cust.Name,
+		"id":   cust.ID,
+		"name": cust.Name,
 	})
 }
 
@@ -733,8 +733,24 @@ func (h *Handler) ListLegacyContacts(c *gin.Context) {
 }
 
 // List database pelanggan untuk Admin CRM (Sorted by Spending)
+// List — GET /customers. Dengan ?limit= (opsional ?offset=, ?q=) → halaman
+// {items, total, summary}; tanpa itu → array (kompat klien lama, maks 2000).
 func (h *Handler) List(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
+	if raw := c.Query("limit"); raw != "" {
+		limit, _ := strconv.Atoi(raw)
+		offset, _ := strconv.Atoi(c.Query("offset"))
+		items, total, sum, err := h.service.ListByTenantPage(c.Request.Context(), tenantID, c.Query("q"), c.Query("sort"), limit, offset)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		if items == nil {
+			items = []Customer{}
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "summary": sum})
+		return
+	}
 	customers, err := h.service.ListByTenant(c.Request.Context(), tenantID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

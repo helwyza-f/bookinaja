@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { Calendar as CalendarIcon, LayoutGrid, List } from "lucide-react";
@@ -23,6 +23,14 @@ import { BookingsCalendarView } from "./_views/calendar-view";
 // (Kalender | Okupansi | List) yang ditukar via toggle slider, bukan rute terpisah.
 
 type BookingView = "calendar" | "occupancy" | "list";
+type BookingQuery = { from?: string; to?: string; by: "schedule" | "created" };
+
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayQuery = (): BookingQuery => {
+  const t = ymd(new Date());
+  return { from: t, to: t, by: "schedule" };
+};
 
 const SEGMENTS: { value: BookingView; label: string; icon: typeof List }[] = [
   { value: "calendar", label: "Kalender", icon: CalendarIcon },
@@ -46,24 +54,50 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  // Data diambil per rentang yang dibutuhkan view aktif (bukan semua booking):
+  // List = filter aktif, Kalender = bulan tampil, Okupansi = hari ini.
+  const [query, setQuery] = useState<BookingQuery | null>(() =>
+    parseView(searchParams.get("view")) === "occupancy" ? todayQuery() : null,
+  );
+  const reqSeq = useRef(0);
 
   const fetchBookings = useCallback(async () => {
-    setLoading(true);
+    if (!query) return;
+    const seq = ++reqSeq.current;
     setLoadError(false);
     try {
-      const res = await api.get("/bookings");
+      const res = await api.get("/bookings", { params: query });
+      if (seq !== reqSeq.current) return; // respons usang (rentang sudah berganti)
       setBookings(res.data || []);
     } catch {
+      if (seq !== reqSeq.current) return;
       setLoadError(true);
       toast.error("Gagal mengambil data reservasi");
     } finally {
-      setLoading(false);
+      if (seq === reqSeq.current) setLoading(false);
     }
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     void fetchBookings();
   }, [fetchBookings]);
+
+  const setQueryIfChanged = useCallback((next: BookingQuery) => {
+    setQuery((cur) =>
+      cur && cur.from === next.from && cur.to === next.to && cur.by === next.by ? cur : next,
+    );
+  }, []);
+  const onListRange = useCallback(
+    (range: { from: Date; to: Date } | undefined, by: "schedule" | "created") =>
+      setQueryIfChanged(
+        range ? { from: ymd(range.from), to: ymd(range.to), by } : { by },
+      ),
+    [setQueryIfChanged],
+  );
+  const onCalendarRange = useCallback(
+    (from: Date, to: Date) => setQueryIfChanged({ from: ymd(from), to: ymd(to), by: "schedule" }),
+    [setQueryIfChanged],
+  );
 
   // Langganan realtime tetap aktif (data booking ter-update langsung); indikator
   // visualnya dilepas agar toolbar tak sempit.
@@ -86,6 +120,7 @@ export default function BookingsPage() {
   // tombol back, & highlight nav tetap akurat.
   const changeView = (next: BookingView) => {
     setView(next);
+    if (next === "occupancy") setQueryIfChanged(todayQuery());
     const params = new URLSearchParams();
     if (next !== "calendar") params.set("view", next);
     const qs = params.toString();
@@ -140,6 +175,7 @@ export default function BookingsPage() {
             refetch={() => void fetchBookings()}
             canCreateBookings={canCreateBookings}
             initialResource={initialResource}
+            onRangeChange={onListRange}
           />
         ) : view === "occupancy" ? (
           <BookingsOccupancyView bookings={bookings} canCreateBookings={canCreateBookings} />
@@ -151,6 +187,7 @@ export default function BookingsPage() {
             refetch={() => void fetchBookings()}
             canCreateBookings={canCreateBookings}
             initialDate={searchParams.get("date") || undefined}
+            onRangeChange={onCalendarRange}
           />
         )}
       </div>

@@ -33,6 +33,36 @@ class BookingsController extends ChangeNotifier {
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
+  // Jendela data yang dimuat dari server — per rentang yg dibutuhkan view aktif
+  // (List = filter aktif, Kalender = bulan tampil, Okupansi = hari ini), bukan
+  // seluruh histori booking. Default: hari ini.
+  DateTimeRange? _window = _todayWindow();
+  bool _windowByCreated = false;
+  late String _windowKey = _keyOf(_window, false);
+
+  static DateTimeRange _todayWindow() {
+    final now = DateTime.now();
+    final t = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(start: t, end: t.add(const Duration(days: 1)));
+  }
+
+  static String _keyOf(DateTimeRange? r, bool byCreated) =>
+      r == null ? 'all|$byCreated' : '${r.start.toIso8601String()}|${r.end.toIso8601String()}|$byCreated';
+
+  /// Pastikan data yang dimuat mencakup [range] ([start, end), null = tanpa
+  /// batas tanggal, dibatasi server). Tak memuat ulang bila sama.
+  void useWindow(DateTimeRange? range, {bool byCreated = false}) {
+    final key = _keyOf(range, byCreated);
+    if (key == _windowKey) return;
+    _windowKey = key;
+    _window = range;
+    _windowByCreated = byCreated;
+    load(silent: true);
+  }
+
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   /// Daftar resource unik dari data (untuk chip filter). Urut alfabet.
   List<String> get resources {
     final set = (_state.data ?? const [])
@@ -219,7 +249,15 @@ class BookingsController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      _state = AsyncValue.data(await _repo.listAll());
+      final w = _window;
+      final key = _windowKey;
+      final data = await _repo.listAll(
+        from: w == null ? null : _ymd(w.start),
+        to: w == null ? null : _ymd(w.end.subtract(const Duration(days: 1))),
+        by: _windowByCreated ? 'created' : null,
+      );
+      if (key != _windowKey) return; // jendela sudah berganti; respons usang
+      _state = AsyncValue.data(data);
     } catch (e) {
       if (!silent || !_state.hasData) _state = AsyncValue.error(e);
     }

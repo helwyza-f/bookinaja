@@ -40,7 +40,7 @@ class BookingRepository {
   /// GET /bookings — daftar booking. [from]/[to] opsional (YYYY-MM-DD) untuk
   /// mempersempit ke rentang tanggal di server (dipakai filter kalender/rentang);
   /// tanpa itu, backend mengembalikan semua booking tenant.
-  Future<List<Booking>> listAll({String? from, String? to}) async {
+  Future<List<Booking>> listAll({String? from, String? to, String? by}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400)); // simulasi latency
       return sampleBookings;
@@ -49,6 +49,7 @@ class BookingRepository {
     final q = <String>[];
     if (from != null && from.isNotEmpty) q.add('from=$from');
     if (to != null && to.isNotEmpty) q.add('to=$to');
+    if (by != null && by.isNotEmpty) q.add('by=$by');
     final path = '/bookings${q.isEmpty ? '' : '?${q.join('&')}'}';
     final res = await _api.get(path);
     final list = _extractList(res);

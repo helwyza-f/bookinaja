@@ -1232,26 +1232,28 @@ function CustomerPickerDialog({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
+  // Cari di server (30 teratas) — tak memuat semua pelanggan.
   useEffect(() => {
-    api
-      .get("/customers")
-      .then((res) => {
-        const rows: Record<string, unknown>[] = Array.isArray(res.data) ? res.data : [];
-        setAll(
-          rows.map((r) => ({
-            id: String(r.id || ""),
-            name: String(r.name || ""),
-            phone: String(r.phone || ""),
-          })),
-        );
-      })
-      .catch(() => setAll([]));
-  }, []);
+    const term = q.trim();
+    const t = window.setTimeout(() => {
+      api
+        .get("/customers", { params: { limit: 30, q: term, sort: "frequent" } })
+        .then((res) => {
+          const rows: Record<string, unknown>[] = Array.isArray(res.data?.items) ? res.data.items : [];
+          setAll(
+            rows.map((r) => ({
+              id: String(r.id || ""),
+              name: String(r.name || ""),
+              phone: String(r.phone || ""),
+            })),
+          );
+        })
+        .catch(() => setAll([]));
+    }, term ? 250 : 0);
+    return () => window.clearTimeout(t);
+  }, [q]);
 
-  const query = q.trim().toLowerCase();
-  const items = (all || []).filter(
-    (c) => !query || c.name.toLowerCase().includes(query) || c.phone.includes(query),
-  );
+  const items = all || [];
 
   const useNew = () => {
     if (!phone.trim()) {
@@ -1295,7 +1297,7 @@ function CustomerPickerDialog({
             <div className="py-10 text-center text-sm text-slate-400">Memuat…</div>
           ) : items.length === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-slate-400">
-              {query ? "Tak ada pelanggan cocok." : "Belum ada pelanggan tersimpan."}
+              {q.trim() ? "Tak ada pelanggan cocok." : "Belum ada pelanggan tersimpan."}
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-white/5">

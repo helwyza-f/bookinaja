@@ -64,8 +64,28 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // ganti ke 2 Minggu / Bulan lewat header kalender.
   CalendarFormat _format = CalendarFormat.week;
 
+  /// Muat data sesuai kebutuhan view aktif (bukan seluruh histori booking).
+  void _syncWindow() {
+    if (!mounted) return;
+    final ctrl = context.read<BookingsController>();
+    switch (_index) {
+      case 0: // Kalender: grid bulan tampil ±7 hari (minggu yg terpotong bulan).
+        final m = DateTime(_focused.year, _focused.month, 1);
+        ctrl.useWindow(DateTimeRange(
+          start: m.subtract(const Duration(days: 7)),
+          end: DateTime(m.year, m.month + 1, 1).add(const Duration(days: 7)),
+        ));
+      case 1: // Okupansi: hari ini.
+        final t = DateUtils.dateOnly(DateTime.now());
+        ctrl.useWindow(DateTimeRange(start: t, end: t.add(const Duration(days: 1))));
+      default: // List: rentang filter aktif.
+        ctrl.useWindow(ctrl.activeRange, byCreated: ctrl.sortByCreated);
+    }
+  }
+
   void _goTab(int i) {
     _index = i;
+    _syncWindow();
     // Pill & panel keduanya digerakkan oleh _slide — cukup animasikan, tak perlu
     // setState (AnimatedBuilder yang mendengarkan _slide ikut ter-rebuild).
     _slide.animateTo(_index.toDouble(), curve: Curves.easeOutCubic);
@@ -81,6 +101,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<BookingsController>();
+    // Filter List bisa berubah (waktu/urutan) → selaraskan jendela data.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncWindow());
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -931,7 +953,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           _focused = foc;
         }),
         onFormatChanged: (f) => setState(() => _format = f),
-        onPageChanged: (foc) => _focused = foc,
+        onPageChanged: (foc) {
+          _focused = foc;
+          _syncWindow();
+        },
         headerStyle: HeaderStyle(
           titleCentered: true,
           formatButtonShowsNext: false,

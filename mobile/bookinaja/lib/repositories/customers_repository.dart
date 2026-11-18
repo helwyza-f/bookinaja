@@ -8,6 +8,35 @@ class CustomersRepository {
   CustomersRepository(this._api);
   final ApiClient _api;
 
+  /// Satu halaman pelanggan (cari & urut di server). GET /customers?limit=&offset=&q=&sort=
+  /// → {items, total, summary}. [sort]: '' (belanja), frequent, recent, name.
+  Future<({List<Customer> items, int total, int allTotal})> page({
+    String q = '',
+    String sort = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    if (AppConfig.useDemoData) {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      final ql = q.toLowerCase();
+      final all = sampleCustomers.where((c) => ql.isEmpty || c.name.toLowerCase().contains(ql) || c.phone.contains(ql)).toList();
+      return (items: all.skip(offset).take(limit).toList(), total: all.length, allTotal: sampleCustomers.length);
+    }
+    final qs = <String>['limit=$limit', 'offset=$offset'];
+    if (q.trim().isNotEmpty) qs.add('q=${Uri.encodeQueryComponent(q.trim())}');
+    if (sort.isNotEmpty) qs.add('sort=$sort');
+    final res = await _api.get('/customers?${qs.join('&')}');
+    final m = res is Map ? res : const {};
+    final items = (m['items'] is List ? m['items'] as List : const [])
+        .whereType<Map>()
+        .map((e) => Customer.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final sum = m['summary'] is Map ? m['summary'] as Map : const {};
+    int n(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+    return (items: items, total: n(m['total']), allTotal: n(sum['total']));
+  }
+
+  /// Daftar lama tanpa pagination (server membatasi 2000). Utamakan [page].
   Future<List<Customer>> list() async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 350));

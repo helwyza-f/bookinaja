@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,6 +114,7 @@ export function BookingsListView({
   refetch,
   canCreateBookings,
   initialResource,
+  onRangeChange,
 }: {
   bookings: BookingRow[];
   loading: boolean;
@@ -121,6 +122,8 @@ export function BookingsListView({
   refetch: () => void;
   canCreateBookings: boolean;
   initialResource?: string;
+  /** Rentang & sumbu tanggal yang perlu dimuat dari server (filter aktif). */
+  onRangeChange?: (range: { from: Date; to: Date } | undefined, by: "schedule" | "created") => void;
 }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
@@ -153,6 +156,10 @@ export function BookingsListView({
     [bookings],
   );
 
+
+  useEffect(() => {
+    onRangeChange?.(effectiveDateRange, sortMode);
+  }, [effectiveDateRange, sortMode, onRangeChange]);
 
   // Jumlah filter yang berbeda dari bawaan (Hari ini · Semua resource · Jadwal).
   const activeFilters =

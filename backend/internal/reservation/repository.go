@@ -2228,10 +2228,25 @@ func (r *Repository) ListUpcoming(ctx context.Context, resourceID uuid.UUID, fro
 // tunggal). [from]/[to] opsional (rentang tanggal YYYY-MM-DD, difilter pada
 // start_time; inklusif). Cache hanya dipakai untuk kueri tanpa rentang (jalur
 // umum "semua"/per-status) agar tak meledakkan key untuk rentang ad-hoc.
-func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, status, from, to string) ([]BookingDetail, error) {
+// BookingListMaxRows — batas aman jumlah baris /bookings (pencegah respons
+// membengkak saat data tenant sudah ribuan). Klien seharusnya mengirim from/to.
+const BookingListMaxRows = 1000
+
+func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, status, from, to, by string, limit int) ([]BookingDetail, error) {
 	from = strings.TrimSpace(from)
 	to = strings.TrimSpace(to)
-	useCache := from == "" && to == ""
+	if limit <= 0 || limit > BookingListMaxRows {
+		limit = BookingListMaxRows
+	}
+	// Kolom tanggal filter: jadwal (default) atau waktu dibuat (?by=created).
+	dateCol := "b.start_time"
+	order := " ORDER BY b.created_at DESC"
+	if by == "created" {
+		dateCol = "b.created_at"
+	} else if from != "" || to != "" {
+		order = " ORDER BY b.start_time ASC"
+	}
+	useCache := from == "" && to == "" && limit == BookingListMaxRows
 	cacheKey := reservationTenantBookingsCacheKey(tenantID, status)
 	if useCache {
 		var cached []BookingDetail
@@ -2267,16 +2282,20 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 		args = append(args, status)
 		query += fmt.Sprintf(" AND b.status = $%d", len(args))
 	}
+	// Batas hari diinterpretasi di zona tenant (bukan UTC sesi DB).
+	tzExpr := "COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta')"
 	if from != "" {
 		args = append(args, from)
-		query += fmt.Sprintf(" AND b.start_time >= $%d::date", len(args))
+		query += fmt.Sprintf(" AND %s >= ($%d::date::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
 	}
 	if to != "" {
 		args = append(args, to)
-		query += fmt.Sprintf(" AND b.start_time < ($%d::date + INTERVAL '1 day')", len(args))
+		query += fmt.Sprintf(" AND %s < (($%d::date + 1)::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
 	}
+	args = append(args, limit)
+	query += order + fmt.Sprintf(" LIMIT $%d", len(args))
 
-	if err := r.db.SelectContext(ctx, &res, query+" ORDER BY b.created_at DESC", args...); err != nil {
+	if err := r.db.SelectContext(ctx, &res, query, args...); err != nil {
 		return nil, err
 	}
 

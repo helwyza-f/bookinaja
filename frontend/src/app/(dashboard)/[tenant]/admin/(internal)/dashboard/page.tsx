@@ -391,7 +391,13 @@ export default function DashboardPage() {
           allowBookings
             ? api.get("/bookings/pos/active")
             : Promise.resolve(null),
-          allowBookings ? api.get("/bookings") : Promise.resolve(null),
+          // Jendela 60 hari ke belakang (lewat jadwal / perlu refund / kemarin)
+          // s.d. 30 hari ke depan (agenda berikutnya) — bukan seluruh histori.
+          allowBookings
+            ? api.get("/bookings", {
+                params: { from: ymd(new Date(Date.now() - 60 * 86400000)), to: ymd(new Date(Date.now() + 30 * 86400000)) },
+              })
+            : Promise.resolve(null),
           allowPos
             ? api.get("/pos/action-feed?window_minutes=360&limit=80")
             : Promise.resolve(null),

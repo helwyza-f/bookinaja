@@ -2072,7 +2072,7 @@ class _FlowState extends State<_Flow> {
 /// Bottom sheet pemilih pelanggan dari daftar CRM (cari nama/nomor).
 class _CustomerPickerSheet extends StatefulWidget {
   const _CustomerPickerSheet({required this.load});
-  final Future<List<Customer>> Function() load;
+  final Future<List<Customer>> Function(String q) load;
 
   @override
   State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
@@ -2083,6 +2083,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
   String? _error;
   final _search = TextEditingController();
   String _q = '';
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -2092,13 +2093,16 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _fetch() async {
+    final q = _q;
     try {
-      final list = await widget.load();
+      final list = await widget.load(q.trim());
+      if (q != _q) return; // query sudah berganti
       // Yang baru datang dulu (paling mungkin dicari), lalu nama.
       list.sort((a, b) {
         final la = a.lastVisit, lb = b.lastVisit;
@@ -2194,7 +2198,11 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                 controller: _search,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                onChanged: (v) => setState(() => _q = v),
+                onChanged: (v) {
+                  setState(() => _q = v);
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 250), _fetch);
+                },
                 style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
                   hintText: 'Cari nama atau No. WhatsApp',

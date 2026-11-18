@@ -719,7 +719,9 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Daftar pelanggan lengkap (kunjungan, terakhir datang) utk picker.
-  Future<List<Customer>> customerModels() => _customers.list();
+  /// Cari di server (50 teratas, terbaru datang dulu) — tak memuat semua pelanggan.
+  Future<List<Customer>> customerModels([String q = '']) async =>
+      (await _customers.page(q: q, sort: 'recent', limit: 50)).items;
 
   /// Muat daftar pelanggan (untuk picker "pilih dari daftar").
   Future<List<({String id, String name, String phone, String tier})>>

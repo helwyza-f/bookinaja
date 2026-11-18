@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   addMonths,
   addWeeks,
@@ -25,7 +24,7 @@ import {
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdminSurfaceEmpty, AdminSurfaceError } from "@/components/dashboard/admin-surface-state";
+import { AdminSurfaceError } from "@/components/dashboard/admin-surface-state";
 import { type BookingRow, isOperationallyActive } from "./booking-shared";
 
 function getBookingDate(value: string) {
@@ -103,8 +102,8 @@ export function BookingsCalendarView({
   loading,
   loadError,
   refetch,
-  canCreateBookings,
   initialDate,
+  onRangeChange,
 }: {
   bookings: BookingRow[];
   loading: boolean;
@@ -113,8 +112,9 @@ export function BookingsCalendarView({
   canCreateBookings: boolean;
   // ?date=YYYY-MM-DD → buka kalender di tanggal itu (mis. setelah buat booking).
   initialDate?: string;
+  /** Rentang tanggal yang perlu dimuat (grid bulan aktif + minggu tampil). */
+  onRangeChange?: (from: Date, to: Date) => void;
 }) {
-  const router = useRouter();
   const startDate = () => {
     const d = initialDate ? new Date(`${initialDate}T00:00:00`) : new Date();
     return Number.isNaN(d.getTime()) ? new Date() : d;
@@ -146,6 +146,21 @@ export function BookingsCalendarView({
         : endOfWeek(start, WEEK_OPTS);
     return eachDayOfInterval({ start, end });
   }, [anchor, calFormat]);
+
+  // Muat per bulan (grid penuh) + hari yang tampil, agar pindah minggu dalam
+  // bulan yang sama tak memicu request baru.
+  const fetchFrom = useMemo(() => {
+    const m = startOfWeek(startOfMonth(anchor), WEEK_OPTS);
+    return visibleDays[0] < m ? visibleDays[0] : m;
+  }, [anchor, visibleDays]);
+  const fetchTo = useMemo(() => {
+    const m = endOfWeek(endOfMonth(anchor), WEEK_OPTS);
+    const last = visibleDays[visibleDays.length - 1];
+    return last > m ? last : m;
+  }, [anchor, visibleDays]);
+  useEffect(() => {
+    onRangeChange?.(fetchFrom, fetchTo);
+  }, [fetchFrom, fetchTo, onRangeChange]);
 
   // Judul = bulan fokus (paritas TableCalendar mobile yg selalu tampilkan bulan,
   // bukan rentang minggu).
@@ -203,28 +218,6 @@ export function BookingsCalendarView({
           <Skeleton className="h-72 w-full rounded-2xl bg-slate-100 dark:bg-white/5" />
         </Card>
         <Skeleton className="h-24 rounded-2xl bg-slate-100 dark:bg-white/5" />
-      </div>
-    );
-  }
-
-  if (bookings.length === 0) {
-    return (
-      <div className="mx-auto w-full max-w-3xl">
-        <AdminSurfaceEmpty
-          title="Belum ada booking"
-          description="Kalender akan otomatis terisi setelah tenant mulai menerima booking."
-          action={
-            canCreateBookings ? (
-              <Button
-                onClick={() => router.push("/admin/bookings/new?mode=scheduled")}
-                className="rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Buat booking baru
-              </Button>
-            ) : undefined
-          }
-        />
       </div>
     );
   }

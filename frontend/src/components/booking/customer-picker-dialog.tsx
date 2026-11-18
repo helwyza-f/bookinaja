@@ -90,43 +90,30 @@ export function CustomerPickerDialog({
   onOpenChange: (open: boolean) => void;
   onSelect: (customer: PickableCustomer) => void;
 }) {
-  const [all, setAll] = useState<PickableCustomer[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("frequent");
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const loading = open && !loaded;
+  // Cari & urut di server (halaman 50 teratas) — tak memuat semua pelanggan.
+  const [result, setResult] = useState<{ key: string; rows: PickableCustomer[]; total: number } | null>(null);
+  const reqKey = `${query.trim()}|${sort}`;
+  const loading = open && result?.key !== reqKey;
+  const filtered = useMemo(() => result?.rows ?? [], [result]);
 
   useEffect(() => {
-    if (!open || loaded) return;
-    api
-      .get("/customers")
-      .then((res) => setAll((res.data || []) as PickableCustomer[]))
-      .catch(() => setAll([]))
-      .finally(() => setLoaded(true));
-  }, [open, loaded]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const qDigits = q.replace(/\D/g, "").replace(/^62/, "0");
-    const rows = q
-      ? all.filter((c) => {
-          if ((c.name || "").toLowerCase().includes(q)) return true;
-          if (!qDigits) return false;
-          const p = (c.phone || "").replace(/\D/g, "").replace(/^62/, "0");
-          return p.includes(qDigits.replace(/^0/, ""));
-        })
-      : all;
-    const byName = (a: PickableCustomer, b: PickableCustomer) =>
-      (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base" });
-    const time = (c: PickableCustomer) => (c.last_visit ? new Date(c.last_visit).getTime() || 0 : 0);
-    return [...rows].sort((a, b) => {
-      if (sort === "frequent") return (b.total_visits || 0) - (a.total_visits || 0) || time(b) - time(a) || byName(a, b);
-      if (sort === "recent") return time(b) - time(a) || byName(a, b);
-      return byName(a, b);
-    });
-  }, [all, query, sort]);
+    if (!open) return;
+    const key = reqKey;
+    const q = query.trim();
+    const t = window.setTimeout(() => {
+      api
+        .get("/customers", { params: { limit: 50, q, sort: sort === "name" ? "name" : sort } })
+        .then((res) =>
+          setResult({ key, rows: (res.data?.items || []) as PickableCustomer[], total: Number(res.data?.total ?? 0) }),
+        )
+        .catch(() => setResult({ key, rows: [], total: 0 }));
+    }, q ? 250 : 0);
+    return () => window.clearTimeout(t);
+  }, [open, reqKey, query, sort]);
 
   const pick = (c: PickableCustomer) => {
     onSelect(c);
@@ -163,7 +150,7 @@ export function CustomerPickerDialog({
         <DialogHeader className="px-5 pb-3 pt-5">
           <DialogTitle className="text-base font-semibold">Pilih pelanggan</DialogTitle>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {loading ? "Memuat…" : `${all.length} pelanggan tersimpan`}
+            {loading ? "Memuat…" : `${result?.total ?? filtered.length} pelanggan${query.trim() ? " cocok" : " tersimpan"}`}
           </p>
         </DialogHeader>
 

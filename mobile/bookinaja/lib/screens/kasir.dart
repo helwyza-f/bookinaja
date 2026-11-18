@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -2210,6 +2211,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
   List<Customer>? _all;
   String? _error;
   String _q = '';
+  Timer? _debounce;
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
 
@@ -2221,14 +2223,18 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
   }
 
+  // Cari di server (30 teratas) — tak memuat semua pelanggan.
   Future<void> _fetch() async {
+    final q = _q;
     try {
-      final list = await widget.repo.list();
+      final list = (await widget.repo.page(q: q.trim(), sort: 'frequent', limit: 30)).items;
+      if (q != _q) return;
       if (mounted) setState(() => _all = list);
     } catch (e) {
       if (mounted)
@@ -2369,7 +2375,11 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: TextField(
-                onChanged: (v) => setState(() => _q = v),
+                onChanged: (v) {
+                  setState(() => _q = v);
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 250), _fetch);
+                },
                 decoration: _dec('Cari nama atau No. HP', Icons.search_rounded),
               ),
             ),
