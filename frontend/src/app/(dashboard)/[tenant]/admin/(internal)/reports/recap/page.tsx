@@ -67,8 +67,8 @@ const elasticOut = (x: number) => {
 };
 
 /**
- * Gambar kartu. intro 0..1 (sekali: hitung naik, muncul bertahap, konfeti),
- * loop 0..1 (berulang: orb melayang, kilau berkelip). Download = intro 1.
+ * Gambar kartu. intro 0..1 (sekali: hitung naik, muncul bertahap, konfeti);
+ * latar statis. Download = intro 1.
  */
 function drawRecap(
   ctx: CanvasRenderingContext2D,
@@ -77,7 +77,6 @@ function drawRecap(
   hideRevenue: boolean,
   partial: boolean,
   intro = 1,
-  loop = 0.25,
 ) {
   const u = W / 360;
   const pad = 24 * u;
@@ -101,7 +100,6 @@ function drawRecap(
   g.addColorStop(1, "#12224A");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  const ang = loop * 2 * Math.PI;
   const orb = (x: number, y: number, r: number, rgba: string) => {
     const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
     rg.addColorStop(0, rgba);
@@ -109,19 +107,17 @@ function drawRecap(
     ctx.fillStyle = rg;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  orb(W * (0.85 + 0.05 * Math.sin(ang)), H * (0.12 + 0.03 * Math.cos(ang)), 190 * u, "rgba(122,162,255,0.45)");
-  orb(W * (0.1 + 0.06 * Math.cos(ang)), H * (0.55 + 0.04 * Math.sin(ang)), 160 * u, "rgba(47,107,255,0.35)");
-  orb(W * (0.75 + 0.04 * Math.sin(ang + 2)), H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
+  orb(W * 0.88, H * 0.13, 190 * u, "rgba(122,162,255,0.45)");
+  orb(W * 0.1, H * 0.56, 160 * u, "rgba(47,107,255,0.35)");
+  orb(W * 0.78, H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
 
-  // Kilau ✦ berkelip.
+  // Kilau ✦ statis.
   const sr = seeded(7);
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 10; i++) {
     const x = sr() * W;
     const y = sr() * H;
-    const phase = sr();
-    const tw = 0.5 + 0.5 * Math.sin((loop + phase) * 2 * Math.PI);
-    const r = (2 + sr() * 3) * u * (0.6 + 0.4 * tw);
-    ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.55 * tw})`;
+    const r = (2 + sr() * 3) * u;
+    ctx.fillStyle = `rgba(255,255,255,${0.2 + sr() * 0.4})`;
     ctx.beginPath();
     ctx.moveTo(x, y - r * 2);
     ctx.quadraticCurveTo(x, y, x + r * 2, y);
@@ -134,16 +130,16 @@ function drawRecap(
   // Konfeti jatuh saat intro, lalu menetap tipis di atas.
   const confetti = ["251,226,176", "122,162,255", "18,183,106", "255,255,255", "245,165,36"];
   const cr = seeded(11);
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 18; i++) {
     const x0 = cr() * W;
-    const delay = cr() * 0.3;
-    const restY = cr() * H * 0.28;
-    const t = Math.min(Math.max((intro - delay) / 0.7, 0), 1);
+    const delay = cr() * 0.25;
+    const restY = cr() * H * 0.26;
+    const t = Math.min(Math.max((intro - delay) / 0.75, 0), 1);
     const y = -20 * u + (restY + 20 * u) * easeOut(t);
-    const x = x0 + Math.sin((t * 3 + i) * Math.PI) * 10 * u;
+    const x = x0 + Math.sin((t * 3 + i) * Math.PI) * 8 * u;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(((t * 4 + i) * Math.PI) / 3);
+    ctx.rotate(((t * 3 + i) * Math.PI) / 3);
     ctx.fillStyle = `rgba(${confetti[i % confetti.length]},${0.85 - 0.45 * t})`;
     ctx.fillRect(-3.5 * u, -1.75 * u, 7 * u, 3.5 * u);
     ctx.restore();
@@ -314,7 +310,7 @@ export default function MonthlyRecapPage() {
     void load();
   }, [load]);
 
-  // Animasi: intro 2,2 dtk sekali (diulang lewat replayKey) + loop 6 dtk.
+  // Animasi intro 1,6 dtk sekali (diulang lewat replayKey), lalu diam.
   const [replayKey, setReplayKey] = useState(0);
   useEffect(() => {
     const c = canvasRef.current;
@@ -325,11 +321,10 @@ export default function MonthlyRecapPage() {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const tick = (now: number) => {
       if (!start) start = now;
-      const el = now - start;
-      const intro = reduce ? 1 : Math.min(el / 2200, 1);
-      const loop = reduce ? 0.25 : (el / 6000) % 1;
-      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, intro, loop);
-      raf = requestAnimationFrame(tick);
+      const intro = reduce ? 1 : Math.min((now - start) / 1600, 1);
+      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, intro);
+      // Berhenti setelah intro selesai — tak ada loop terus-menerus (ringan).
+      if (intro < 1) raf = requestAnimationFrame(tick);
     };
     void (document.fonts?.ready ?? Promise.resolve()).then(() => {
       raf = requestAnimationFrame(tick);
@@ -346,7 +341,7 @@ export default function MonthlyRecapPage() {
       off.height = H;
       const ctx = off.getContext("2d");
       if (!ctx) return reject(new Error("canvas tak tersedia"));
-      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, 1, 0.25);
+      drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, 1);
       off.toBlob((b) => (b ? resolve(b) : reject(new Error("render gagal"))), "image/png");
     });
 
