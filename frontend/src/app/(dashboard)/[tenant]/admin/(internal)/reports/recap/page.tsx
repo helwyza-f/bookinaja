@@ -111,11 +111,11 @@ function drawRecap(
   orb(W * 0.1, H * 0.56, 160 * u, "rgba(47,107,255,0.35)");
   orb(W * 0.78, H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
 
-  // Kilau ✦ statis.
+  // Kilau ✦ statis, hanya di zona kosong kanan-atas (tak menimpa teks).
   const sr = seeded(7);
-  for (let i = 0; i < 10; i++) {
-    const x = sr() * W;
-    const y = sr() * H;
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.6 + sr() * 0.35);
+    const y = H * (0.12 + sr() * 0.3);
     const r = (2 + sr() * 3) * u;
     ctx.fillStyle = `rgba(255,255,255,${0.2 + sr() * 0.4})`;
     ctx.beginPath();
@@ -140,7 +140,7 @@ function drawRecap(
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(((t * 3 + i) * Math.PI) / 3);
-    ctx.fillStyle = `rgba(${confetti[i % confetti.length]},${0.85 - 0.45 * t})`;
+    ctx.fillStyle = `rgba(${confetti[i % confetti.length]},${0.85 * (1 - t)})`;
     ctx.fillRect(-3.5 * u, -1.75 * u, 7 * u, 3.5 * u);
     ctx.restore();
   }
@@ -173,7 +173,7 @@ function drawRecap(
   const count = seg(0.15, 0.75);
   const y0 = 180 * u;
   reveal(0.12, (dy) => {
-    ctx.font = font(900, 92);
+    ctx.font = font(900, 80);
     const tg = ctx.createLinearGradient(pad, y0, pad + 300 * u, y0 + 92 * u);
     tg.addColorStop(0, "#FFFFFF");
     tg.addColorStop(1, "#FBE2B0");
@@ -183,7 +183,7 @@ function drawRecap(
   reveal(0.2, (dy) => {
     ctx.fillStyle = white;
     ctx.font = font(700, 18);
-    ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y0 + 96 * u + dy);
+    ctx.fillText(`${bookings > 0 ? "booking" : "pesanan"} bulan ini`, pad, y0 + 84 * u + dy);
   });
   if (growth != null && growth !== 0) {
     const sc = elasticOut(seg(0.55, 0.85));
@@ -191,7 +191,7 @@ function drawRecap(
       const label = `${growth > 0 ? "▲" : "▼"} ${Math.abs(growth)}% dari bulan lalu`;
       ctx.font = font(800, 12);
       const w = ctx.measureText(label).width + 20 * u;
-      const by = y0 + 128 * u;
+      const by = y0 + 116 * u;
       ctx.save();
       ctx.translate(pad, by + 12 * u);
       ctx.scale(sc, sc);
@@ -232,9 +232,12 @@ function drawRecap(
     highlights.push(["♥", "Pelanggan setia", `${str(d.top_customer)} · ${num(d.top_customer_visits)}×`]);
   const hl = highlights.slice(0, 3);
 
-  const footerY = H - pad - 14 * u;
-  const hlTop = footerY - 30 * u - hl.length * 26 * u;
-  const gridTop = hlTop - 16 * u - rows * ch - (rows - 1) * gap;
+  // Tata letak dari bawah: footer → kartu sorotan → grid statistik → grafik harian.
+  const footerY = H - pad - 20 * u;
+  const rowH = 36 * u;
+  const hlH = hl.length ? hl.length * rowH + 8 * u : 0;
+  const hlTop = footerY - 12 * u - hlH;
+  const gridTop = hlTop - (hl.length ? 10 * u : 0) - rows * ch - (rows - 1) * gap;
   const statT = seg(0.4, 0.9);
   shown.forEach(([label, value, money], i) => {
     reveal(0.35 + i * 0.07, (dy) => {
@@ -249,36 +252,91 @@ function drawRecap(
       ctx.fillStyle = white;
       ctx.font = font(900, 22);
       const v = value * statT;
-      ctx.fillText(fitText(ctx, money ? fmtRp(v) : fmtNum(v), cw - 24 * u), x + 12 * u, yy + 12 * u);
+      ctx.fillText(fitText(ctx, money ? fmtRp(v) : fmtNum(v), cw - 24 * u), x + 12 * u, yy + 11 * u);
       ctx.fillStyle = dim;
       ctx.font = font(600, 11);
-      ctx.fillText(label, x + 12 * u, yy + 42 * u);
+      ctx.fillText(label, x + 12 * u, yy + 40 * u);
     });
   });
 
+  // Grafik mini aktivitas harian (puncak = emas).
+  const daily = (Array.isArray(d.daily) ? d.daily : []).map((e) => num(e));
+  const maxV = Math.max(0, ...daily);
+  if (maxV > 0) {
+    const chartH = 40 * u;
+    const chartTop = gridTop - 14 * u - chartH;
+    const grow = seg(0.3, 0.85);
+    const peak = daily.indexOf(maxV);
+    reveal(0.3, (dy) => {
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.font = font(800, 9);
+      ctx.fillText("AKTIVITAS HARIAN", pad, chartTop - 16 * u + dy);
+      const bgap = 2 * u;
+      const bw = (W - pad * 2 - bgap * (daily.length - 1)) / daily.length;
+      daily.forEach((v, i) => {
+        const h = 3 * u + 37 * u * (v / maxV) * grow;
+        ctx.fillStyle = i === peak ? "#FBE2B0" : `rgba(255,255,255,${v > 0 ? 0.45 : 0.12})`;
+        roundRect(ctx, pad + i * (bw + bgap), chartTop + chartH - h + dy, bw, h, Math.min(2 * u, bw / 2));
+        ctx.fill();
+      });
+    });
+  }
+
+  // Kartu kaca sorotan.
+  if (hl.length) {
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    roundRect(ctx, pad, hlTop, W - pad * 2, hlH, 14 * u);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    ctx.lineWidth = 1 * u;
+    ctx.stroke();
+  }
   hl.forEach(([icon, label, value], i) => {
     reveal(0.6 + i * 0.08, (dy) => {
-      const yy = hlTop + i * 26 * u + dy;
+      const rowTop = hlTop + 4 * u + i * rowH;
+      if (i > 0) {
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.fillRect(pad + 12 * u, rowTop, W - pad * 2 - 24 * u, 1 * u);
+      }
+      const cy = rowTop + rowH / 2 + dy;
+      ctx.fillStyle = "rgba(251,226,176,0.16)";
+      ctx.beginPath();
+      ctx.arc(pad + 24 * u, cy, 12 * u, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
       ctx.fillStyle = "#FBE2B0";
-      ctx.font = font(900, 13);
-      ctx.fillText(icon, pad, yy);
+      ctx.font = font(900, 11);
+      ctx.fillText(icon, pad + 24 * u, cy + 0.5 * u);
+      ctx.textAlign = "left";
       ctx.fillStyle = dim;
       ctx.font = font(600, 12);
-      ctx.fillText(label, pad + 24 * u, yy + 1 * u);
-      const lw = ctx.measureText(`${label}  `).width;
+      ctx.fillText(label, pad + 46 * u, cy);
+      const lw = ctx.measureText(label).width;
       ctx.fillStyle = white;
       ctx.font = font(800, 13);
-      ctx.fillText(fitText(ctx, value, W - pad * 2 - 24 * u - lw), pad + 24 * u + lw, yy);
+      ctx.textAlign = "right";
+      ctx.fillText(fitText(ctx, value, W - pad * 2 - 70 * u - lw), W - pad - 12 * u, cy);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
     });
   });
 
+  // Footer: subdomain (dipersempit agar 1 baris) + pil ✦ Bookinaja.
   reveal(0.8, (dy) => {
+    ctx.font = font(800, 10);
+    const brand = "✦ Bookinaja";
+    const bw = ctx.measureText(brand).width + 16 * u;
+    const by = footerY + dy;
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    roundRect(ctx, W - pad - bw, by, bw, 20 * u, 10 * u);
+    ctx.fill();
+    ctx.fillStyle = white;
+    ctx.fillText(brand, W - pad - bw + 8 * u, by + 5 * u);
     ctx.fillStyle = dim;
     ctx.font = font(600, 11);
-    ctx.fillText(str(d.tenant_slug) ? `${str(d.tenant_slug)}.bookinaja.com` : "Terima kasih!", pad, footerY + dy);
-    ctx.font = font(700, 10);
-    const brand = "dibuat dengan Bookinaja";
-    ctx.fillText(brand, W - pad - ctx.measureText(brand).width, footerY + 1 * u + dy);
+    const slug = str(d.tenant_slug) ? `${str(d.tenant_slug)}.bookinaja.com` : "Terima kasih!";
+    ctx.fillText(fitText(ctx, slug, W - pad * 2 - bw - 10 * u), pad, by + 4 * u);
   });
 }
 

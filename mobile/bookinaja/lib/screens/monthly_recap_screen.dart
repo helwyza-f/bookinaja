@@ -263,7 +263,6 @@ class RecapCardState extends State<RecapCard>
     await WidgetsBinding.instance.endOfFrame;
   }
 
-
   void replay() => _intro.forward(from: 0);
 
   @override
@@ -310,6 +309,13 @@ class RecapCardState extends State<RecapCard>
         ? ((main - prevMain) / prevMain * 100).round()
         : null;
     final hour = _n('busiest_hour').toInt();
+    final daily = [
+      for (final e
+          in (widget.data['daily'] is List
+              ? widget.data['daily'] as List
+              : const []))
+        e is num ? e.toDouble() : 0.0,
+    ];
 
     // Omzet (bila ditampilkan) didahulukan supaya tak terpotong batas 4 kotak.
     final stats = <(String, num, bool)>[
@@ -418,7 +424,7 @@ class RecapCardState extends State<RecapCard>
                             _num(main * count),
                             style: TextStyle(
                               color: white,
-                              fontSize: 92 * u,
+                              fontSize: 80 * u,
                               fontWeight: FontWeight.w900,
                               height: 1,
                               letterSpacing: -3,
@@ -472,6 +478,13 @@ class RecapCardState extends State<RecapCard>
                         ),
                       ],
                       const Spacer(),
+                      if (daily.any((e) => e > 0))
+                        _reveal(
+                          0.3,
+                          _DailyBars(daily: daily, grow: _seg(0.3, 0.85), u: u),
+                          u,
+                        ),
+                      SizedBox(height: 14 * u),
                       Wrap(
                         spacing: 10 * u,
                         runSpacing: 10 * u,
@@ -481,7 +494,7 @@ class RecapCardState extends State<RecapCard>
                               0.35 + i * 0.07,
                               Container(
                                 width: (cons.maxWidth - 48 * u - 10 * u) / 2,
-                                padding: EdgeInsets.all(12 * u),
+                                padding: EdgeInsets.symmetric(horizontal: 12 * u, vertical: 9 * u),
                                 decoration: BoxDecoration(
                                   color: BK.card.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(BK.r14),
@@ -523,68 +536,123 @@ class RecapCardState extends State<RecapCard>
                             ),
                         ],
                       ),
-                      SizedBox(height: 16 * u),
-                      for (int i = 0; i < highlights.length; i++)
-                        _reveal(
-                          0.6 + i * 0.08,
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 8 * u),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  highlights[i].$1,
-                                  color: BK.goldSoft,
-                                  size: 16 * u,
-                                ),
-                                SizedBox(width: 8 * u),
-                                Text(
-                                  '${highlights[i].$2}  ',
-                                  style: TextStyle(
-                                    color: dim,
-                                    fontSize: 12 * u,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    highlights[i].$3,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: white,
-                                      fontSize: 13 * u,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      SizedBox(height: 10 * u),
+                      if (highlights.isNotEmpty)
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12 * u,
+                            vertical: 4 * u,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BK.card.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(BK.r14),
+                            border: Border.all(
+                              color: BK.card.withValues(alpha: 0.1),
                             ),
                           ),
-                          u,
+                          child: Column(
+                            children: [
+                              for (int i = 0; i < highlights.length; i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    color: BK.card.withValues(alpha: 0.1),
+                                  ),
+                                _reveal(
+                                  0.6 + i * 0.08,
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 6 * u,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 24 * u,
+                                          height: 24 * u,
+                                          decoration: BoxDecoration(
+                                            color: BK.goldSoft.withValues(
+                                              alpha: 0.16,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            highlights[i].$1,
+                                            color: BK.goldSoft,
+                                            size: 14 * u,
+                                          ),
+                                        ),
+                                        SizedBox(width: 10 * u),
+                                        Text(
+                                          highlights[i].$2,
+                                          style: TextStyle(
+                                            color: dim,
+                                            fontSize: 12 * u,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        SizedBox(width: 10 * u),
+                                        Expanded(
+                                          child: Text(
+                                            highlights[i].$3,
+                                            textAlign: TextAlign.right,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: white,
+                                              fontSize: 13 * u,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  u,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       const Spacer(),
+                      SizedBox(height: 12 * u),
                       _reveal(
                         0.8,
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                _s('tenant_slug').isNotEmpty
-                                    ? '${_s('tenant_slug')}.bookinaja.com'
-                                    : 'Terima kasih!',
-                                style: TextStyle(
-                                  color: dim,
-                                  fontSize: 11 * u,
-                                  fontWeight: FontWeight.w600,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _s('tenant_slug').isNotEmpty
+                                      ? '${_s('tenant_slug')}.bookinaja.com'
+                                      : 'Terima kasih!',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: dim,
+                                    fontSize: 11 * u,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
-                            Text(
-                              'dibuat dengan Bookinaja',
-                              style: TextStyle(
-                                color: dim,
-                                fontSize: 10 * u,
-                                fontWeight: FontWeight.w700,
+                            SizedBox(width: 10 * u),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8 * u,
+                                vertical: 4 * u,
+                              ),
+                              decoration: BoxDecoration(
+                                color: BK.card.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(BK.r20),
+                              ),
+                              child: Text(
+                                '✦ Bookinaja',
+                                style: TextStyle(
+                                  color: white,
+                                  fontSize: 10 * u,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ],
@@ -648,10 +716,11 @@ class _RecapBgPainter extends CustomPainter {
     );
 
     final rnd = math.Random(7);
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 7; i++) {
+      // Hanya di zona kosong kanan-atas (tak menimpa teks).
       final p = Offset(
-        rnd.nextDouble() * size.width,
-        rnd.nextDouble() * size.height,
+        size.width * (0.6 + rnd.nextDouble() * 0.35),
+        size.height * (0.12 + rnd.nextDouble() * 0.3),
       );
       final r = (2 + rnd.nextDouble() * 3) * u;
       final path = Path()
@@ -700,7 +769,7 @@ class _ConfettiPainter extends CustomPainter {
       final y = -20 * u + (restY + 20 * u) * Curves.easeOutCubic.transform(t);
       final x = x0 + math.sin((t * 3 + i) * math.pi) * 8 * u;
       paint.color = _colors[i % _colors.length].withValues(
-        alpha: 0.85 - 0.45 * t,
+        alpha: 0.85 * (1 - t),
       );
       canvas.save();
       canvas.translate(x, y);
@@ -716,4 +785,59 @@ class _ConfettiPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ConfettiPainter old) =>
       old.u != u || old.intro != intro;
+}
+
+/// Grafik mini aktivitas harian (booking + pesanan per tanggal); puncak = emas.
+class _DailyBars extends StatelessWidget {
+  final List<double> daily;
+  final double grow;
+  final double u;
+  const _DailyBars({required this.daily, required this.grow, required this.u});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxV = daily.fold<double>(0, (m, e) => e > m ? e : m);
+    final peak = daily.indexOf(maxV);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'AKTIVITAS HARIAN',
+          style: TextStyle(
+            color: BK.card.withValues(alpha: 0.6),
+            fontSize: 9 * u,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        SizedBox(height: 6 * u),
+        SizedBox(
+          height: 40 * u,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (int i = 0; i < daily.length; i++) ...[
+                if (i > 0) SizedBox(width: 2 * u),
+                Expanded(
+                  child: Container(
+                    height: maxV <= 0
+                        ? 2 * u
+                        : (3 * u + (37 * u) * (daily[i] / maxV) * grow),
+                    decoration: BoxDecoration(
+                      color: i == peak
+                          ? BK.goldSoft
+                          : BK.card.withValues(
+                              alpha: daily[i] > 0 ? 0.45 : 0.12,
+                            ),
+                      borderRadius: BorderRadius.circular(2 * u),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
