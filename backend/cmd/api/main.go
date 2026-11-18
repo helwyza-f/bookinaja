@@ -242,6 +242,7 @@ func main() {
 	// Fitur customer: favorit, notifikasi inbox, ulasan.
 	favoriteHdl := favorite.NewHandler(favorite.NewService(favorite.NewRepository(db)))
 	notificationSvc := notification.NewService(notification.NewRepository(db), pushSvc)
+	notificationSvc.SetRealtime(realtimeHub)
 	// Notifikasi staff kini lewat notificationSvc: tersimpan ke inbox tenant +
 	// push. push.Service jadi transport push staff.
 	notificationSvc.SetStaffPusher(pushSvc)

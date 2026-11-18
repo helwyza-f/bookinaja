@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 )
 
 const (
@@ -28,7 +29,16 @@ type Service struct {
 	repo        *Repository
 	pusher      customerPusher
 	staffPusher staffPusher
+	realtime    realtimePublisher
 }
+
+type realtimePublisher interface {
+	Publish(channel string, event platformrealtime.Event) error
+}
+
+// SetRealtime: notif staff baru juga disiarkan via WebSocket (event
+// "notification.created" di channel dashboard tenant) → web admin men-toast.
+func (s *Service) SetRealtime(p realtimePublisher) { s.realtime = p }
 
 func NewService(repo *Repository, pusher customerPusher) *Service {
 	return &Service{repo: repo, pusher: pusher}
@@ -88,7 +98,7 @@ func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerI
 		for k, v := range data {
 			jb[k] = v
 		}
-		if _, err := s.repo.Insert(ctx, Notification{
+		id, err := s.repo.Insert(ctx, Notification{
 			RecipientType: RecipientTenant,
 			RecipientID:   tID,
 			TenantID:      &tID,
@@ -96,8 +106,21 @@ func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerI
 			Title:         title,
 			Body:          body,
 			Data:          jb,
-		}); err != nil {
+		})
+		if err != nil {
 			log.Printf("notification: gagal simpan inbox tenant=%s: %v", tenantID, err)
+		} else if s.realtime != nil {
+			ev := platformrealtime.NewEvent("notification.created")
+			ev.TenantID = tID.String()
+			ev.EntityType = "notification"
+			ev.EntityID = id.String()
+			ev.Summary = map[string]any{"id": id.String(), "type": typ, "title": title, "body": body}
+			refs := map[string]any{}
+			for k, v := range data {
+				refs[k] = v
+			}
+			ev.Refs = refs
+			_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tID.String()), ev)
 		}
 	}
 	if s.staffPusher != nil {
