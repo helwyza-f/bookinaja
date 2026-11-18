@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownToLine,
   Ban,
   Boxes,
   CheckCircle2,
@@ -135,6 +136,12 @@ export default function ReportsIndexPage() {
       description: `Omzet, penerimaan per metode, tren harian & terlaris dari ${incomeSource}.`,
       href: "/admin/reports/sales",
       icon: TrendingUp,
+    },
+    {
+      title: "Uang Masuk",
+      description: "Semua pembayaran yang diterima per tanggal bayar — termasuk DP untuk jadwal mendatang.",
+      href: "/admin/reports/cash-in",
+      icon: ArrowDownToLine,
     },
     {
       title: "Promo & Voucher",

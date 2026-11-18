@@ -262,6 +262,27 @@ class ReportsRepository {
   }
 
   /// Pemakaian promo per kode pada periode (total potongan & jumlah transaksi).
+  /// Uang masuk per tanggal bayar (paritas web /admin/reports/cash-in).
+  Future<CashInReport> cashIn({required DateTime from, required DateTime to, int pageSize = 200, int page = 1}) async {
+    final res = await _api.get('/reports/cash-in?${_range(from, to)}&page=$page&page_size=$pageSize');
+    return CashInReport.parse(res);
+  }
+
+  /// Semua baris uang masuk (export).
+  Future<CashInReport> cashInAll({required DateTime from, required DateTime to}) async {
+    final first = await cashIn(from: from, to: to, pageSize: 500);
+    final rows = [...first.rows];
+    for (var page = 2; page <= 20 && rows.length < first.entries; page++) {
+      final next = await cashIn(from: from, to: to, pageSize: 500, page: page);
+      if (next.rows.isEmpty) break;
+      rows.addAll(next.rows);
+    }
+    return CashInReport(
+      total: first.total, entries: first.entries, bookingTotal: first.bookingTotal,
+      posTotal: first.posTotal, futureTotal: first.futureTotal, methods: first.methods, rows: rows,
+    );
+  }
+
   Future<List<PromoUsageRow>> promoUsage({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/promo-usage?${_range(from, to)}');
     return PromoUsageRow.parse(res);
@@ -290,5 +311,104 @@ class ReportsRepository {
       page++;
     }
     return all;
+  }
+}
+
+/// Laporan Uang Masuk (/reports/cash-in) — pembayaran per TANGGAL BAYAR.
+class CashInMethod {
+  final String code;
+  final String label;
+  final int amount;
+  final int count;
+  const CashInMethod({required this.code, required this.label, required this.amount, required this.count});
+}
+
+class CashInRow {
+  final String id;
+  final String entityId;
+  final bool isPos;
+  final String ref;
+  final String customer;
+  final String method;
+  final int amount;
+  final DateTime? date;
+  final DateTime? schedule;
+  final String scope;
+  const CashInRow({
+    required this.id,
+    required this.entityId,
+    required this.isPos,
+    required this.ref,
+    required this.customer,
+    required this.method,
+    required this.amount,
+    required this.date,
+    required this.schedule,
+    required this.scope,
+  });
+
+  /// Sama dgn web cashInScopeLabel.
+  String get scopeLabel => isPos ? 'Kasir' : (scope == 'deposit' ? 'DP booking' : 'Pelunasan booking');
+}
+
+class CashInReport {
+  final int total;
+  final int entries;
+  final int bookingTotal;
+  final int posTotal;
+  final int futureTotal;
+  final List<CashInMethod> methods;
+  final List<CashInRow> rows;
+  const CashInReport({
+    required this.total,
+    required this.entries,
+    required this.bookingTotal,
+    required this.posTotal,
+    required this.futureTotal,
+    required this.methods,
+    required this.rows,
+  });
+
+  static int _n(dynamic v) => v is num ? v.round() : (num.tryParse('${v ?? ''}') ?? 0).round();
+  static DateTime? _d(dynamic v) => v == null ? null : DateTime.tryParse('$v');
+
+  static CashInReport parse(dynamic res) {
+    final m = res is Map ? res : const {};
+    final s = m['summary'] is Map ? m['summary'] as Map : const {};
+    final methods = <CashInMethod>[
+      for (final e in (s['by_method'] is List ? s['by_method'] as List : const []))
+        if (e is Map)
+          CashInMethod(
+            code: '${e['code'] ?? ''}',
+            label: '${e['label'] ?? e['code'] ?? '-'}',
+            amount: _n(e['amount']),
+            count: _n(e['count']),
+          ),
+    ];
+    final rows = <CashInRow>[
+      for (final r in (m['items'] is List ? m['items'] as List : const []))
+        if (r is Map)
+          CashInRow(
+            id: '${r['id'] ?? ''}',
+            entityId: '${r['entity_id'] ?? ''}',
+            isPos: '${r['tipe'] ?? ''}' == 'pos',
+            ref: '${r['ref'] ?? ''}',
+            customer: '${r['customer'] ?? ''}',
+            method: '${r['payment_method_label'] ?? r['payment_method'] ?? ''}',
+            amount: _n(r['amount']),
+            date: _d(r['tanggal']),
+            schedule: _d(r['jadwal']),
+            scope: '${r['keterangan'] ?? ''}',
+          ),
+    ];
+    return CashInReport(
+      total: _n(s['total']),
+      entries: _n(s['entries']),
+      bookingTotal: _n(s['booking_total']),
+      posTotal: _n(s['pos_total']),
+      futureTotal: _n(s['future_total']),
+      methods: methods,
+      rows: rows,
+    );
   }
 }

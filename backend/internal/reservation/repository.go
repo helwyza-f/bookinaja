@@ -2078,6 +2078,22 @@ func (r *Repository) SettlePaymentCash(ctx context.Context, id, tenantID uuid.UU
 	if _, err := tx.ExecContext(ctx, query, id, tenantID); err != nil {
 		return err
 	}
+	// Catat nominal yang diterima sebagai pembayaran terverifikasi — sumber
+	// laporan "Uang masuk" & Z-Report (per tanggal bayar). Tanpa baris ini
+	// pelunasan tunai booking tak punya nominal & waktu terima.
+	if received := booking.GrandTotal - booking.PaidAmount; received > 0 {
+		now := time.Now()
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_payment_attempts (
+				id, booking_id, tenant_id, customer_id, method_code, method_label, category, verification_type, payment_scope,
+				amount, status, payer_note, metadata, submitted_at, verified_at, created_at, updated_at
+			) VALUES ($1,$2,$3,$4,'cash','Tunai','manual','manual','settlement',$5,'verified','Pelunasan tunai oleh admin',
+				'{"source":"admin_cash_settle","method":"cash"}'::jsonb,$6,$6,$6,$6)`,
+			uuid.New(), id, tenantID, booking.CustomerID, int64(math.Round(received)), now,
+		); err != nil {
+			return err
+		}
+	}
 	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
 		BookingID:   id,
 		TenantID:    tenantID,
