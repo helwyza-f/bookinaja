@@ -1071,3 +1071,61 @@ export type TenantStaff = {
 export function getPlatformTenantStaff(tenantId: string) {
   return safeGet<TenantStaff[]>(`/platform/tenants/${tenantId}/staff`, []);
 }
+
+export type TenantHealthStatus = "sticky" | "aktif" | "menurun" | "pasif" | "tidur" | "belum_pakai";
+
+export type TenantHealthRow = {
+  id: string;
+  name: string;
+  slug: string;
+  plan?: string | null;
+  subscription_state: string;
+  app_mode: string;
+  created_at: string;
+  age_days: number;
+  archived_at?: string | null;
+  owner_name?: string | null;
+  staff_count: number;
+  active_staff_7d: number;
+  tx_7d: number;
+  tx_prev_7d: number;
+  tx_28d: number;
+  active_days_14: number;
+  window_days_14: number;
+  last_activity_at?: string | null;
+  health: TenantHealthStatus;
+};
+
+export function getPlatformTenantHealth() {
+  return safeGet<TenantHealthRow[]>("/platform/tenants/health", []);
+}
+
+export type TenantInsightPeriod = {
+  key: string;
+  bookings: number;
+  bookings_cancelled: number;
+  bookings_deleted: number;
+  booking_value: number;
+  customers: number;
+  pos_orders: number;
+  revenue_paid: number;
+  transactions: number;
+  active_days: number;
+};
+
+export type TenantInsight = {
+  periods: Partial<Record<"today" | "d7" | "prev7" | "d30", TenantInsightPeriod>>;
+  booking_sources: { online: number; admin: number };
+  staff: {
+    id: string;
+    name: string;
+    role: string;
+    actions_7d: number;
+    actions_30d: number;
+    last_active_at?: string | null;
+  }[];
+};
+
+export function getPlatformTenantInsight(tenantId: string) {
+  return safeGet<TenantInsight | null>(`/platform/tenants/${tenantId}/insight`, null);
+}

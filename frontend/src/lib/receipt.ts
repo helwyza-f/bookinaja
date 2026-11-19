@@ -289,36 +289,33 @@ const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons =
       })
     : [];
 
-  if (primaryItems.length > 0) {
-    lines.push("RINCIAN");
-    primaryItems.forEach((item) => {
-      const qty = Math.max(Number(item.quantity || 1), 1);
-      const total = Number(item.price_at_booking || item.unit_price || 0);
-      const unit = qty > 0 ? Math.round(total / qty) : total;
-      lines.push(...formatReceiptItem(item.item_name || "Item", qty, unit, total, chars));
-    });
-  }
-
-  if (addonItems.length > 0) {
-    if (lines.length > 0) lines.push("");
-    lines.push("ADD-ON");
-    addonItems.forEach((item) => {
-      const qty = Math.max(Number(item.quantity || 1), 1);
-      const total = Number(item.price_at_booking || item.unit_price || 0);
-      const unit = qty > 0 ? Math.round(total / qty) : total;
-      lines.push(...formatReceiptItem(item.item_name || "Add-on", qty, unit, total, chars));
-    });
-  }
-
-  if (orders.length > 0) {
-    if (lines.length > 0) lines.push("");
-    lines.push(booking.receipt_kind === "pos" ? "ITEM TERJUAL" : "MENU / TAMBAHAN");
-    orders.forEach((item) => {
-      const qty = Math.max(Number(item.quantity || 1), 1);
-      const total = Number(item.subtotal || 0);
-      const unit = Number(item.price_at_purchase || (qty > 0 ? Math.round(total / qty) : total));
-      lines.push(...formatReceiptItem(item.item_name || "Menu", qty, unit, total, chars));
-    });
+  // Satu daftar seperti struk (paritas nota mobile): paket → add-on → F&B →
+  // biaya lain → tambahan setelah sesi.
+  type Opt = (typeof options)[number];
+  const optType = (o: Opt) => String(o.item_type || "").toLowerCase();
+  const isMain = (o: Opt) => ["main_option", "console_option", "main"].includes(optType(o));
+  const isAddon = (o: Opt) => optType(o) === "add_on" || optType(o) === "addon";
+  const post = (o: Opt) => Boolean((o as { post_session?: boolean }).post_session);
+  const pushOpt = (item: Opt) => {
+    const qty = Math.max(Number(item.quantity || 1), 1);
+    const total = Number(item.price_at_booking || item.unit_price || 0);
+    const unit = qty > 0 ? Math.round(total / qty) : total;
+    lines.push(...formatReceiptItem(item.item_name || "Item", qty, unit, total, chars));
+  };
+  const pushOrder = (item: (typeof orders)[number]) => {
+    const qty = Math.max(Number(item.quantity || 1), 1);
+    const total = Number(item.subtotal || 0);
+    const unit = Number(item.price_at_purchase || (qty > 0 ? Math.round(total / qty) : total));
+    lines.push(...formatReceiptItem(item.item_name || "Menu", qty, unit, total, chars));
+  };
+  const pre = [...primaryItems, ...addonItems].filter((o) => !post(o));
+  if (primaryItems.length + addonItems.length + orders.length > 0) {
+    lines.push(booking.receipt_kind === "pos" ? "ITEM TERJUAL" : "RINCIAN");
+    pre.filter(isMain).forEach(pushOpt);
+    pre.filter(isAddon).forEach(pushOpt);
+    orders.forEach(pushOrder);
+    pre.filter((o) => !isMain(o) && !isAddon(o)).forEach(pushOpt);
+    [...primaryItems, ...addonItems].filter(post).forEach(pushOpt);
   }
 
   if (lines.length === 0) {

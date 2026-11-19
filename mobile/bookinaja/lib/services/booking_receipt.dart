@@ -26,7 +26,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
   final qty = <String, int>{};
   final sub = <String, int>{};
   final names = <String, String>{};
-  for (final OrderLine it in [...d.options, ...d.orders]) {
+  for (final OrderLine it in d.orderedLines) {
     final k = '${it.kind}::${it.name}';
     if (!qty.containsKey(k)) {
       keys.add(k);

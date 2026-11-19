@@ -531,7 +531,7 @@ class _DetailView extends StatelessWidget {
         if (d.orders.isNotEmpty || d.options.isNotEmpty || (d.canEditItems && auth.can(Perm.posOrderAdd))) ...[
           _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
-            final lines = _aggregate([...d.options, ...d.orders]);
+            final lines = _aggregate(d.orderedLines);
             final editable = d.canEditItems && auth.can(Perm.posOrderAdd);
             final mainUnits = d.options.where((o) => o.isMainPackage).fold<int>(0, (n, o) => n + o.quantity);
             final reload = context.read<BookingDetailController>().load;

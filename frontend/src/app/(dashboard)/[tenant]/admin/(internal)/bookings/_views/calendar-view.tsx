@@ -25,7 +25,13 @@ import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminSurfaceError } from "@/components/dashboard/admin-surface-state";
-import { type BookingRow, isOperationallyActive } from "./booking-shared";
+import {
+  type BookingRow,
+  BOOKING_TONE,
+  BOOKING_TONE_LEGEND,
+  bookingTone,
+  isOperationallyActive,
+} from "./booking-shared";
 
 function getBookingDate(value: string) {
   const parsed = parseISO(value);
@@ -85,17 +91,6 @@ function getStatusMeta(booking: BookingRow) {
 }
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
-
-// Warna bar status untuk baris agenda (paritas statusColor mobile _AgendaRow).
-function statusBarClass(b: BookingRow) {
-  const s = String(b.status || "").toLowerCase();
-  const pay = String(b.payment_status || "").toLowerCase();
-  if (pay === "awaiting_verification") return "bg-amber-500";
-  if (s === "active" || s === "ongoing") return "bg-emerald-500";
-  if (s === "confirmed") return "bg-blue-500";
-  if (s === "cancelled" || s === "no_show") return "bg-slate-300 dark:bg-slate-600";
-  return "bg-[var(--bookinaja-500)]";
-}
 
 export function BookingsCalendarView({
   bookings,
@@ -336,6 +331,16 @@ export function BookingsCalendarView({
             </span>
           ) : null}
         </div>
+        {selectedDayBookings.length > 0 ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-2.5">
+            {BOOKING_TONE_LEGEND.map((t) => (
+              <span key={t} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className={cn("h-2 w-2 rounded-full", BOOKING_TONE[t].bar)} />
+                {BOOKING_TONE[t].label}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         {selectedDayBookings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400">
@@ -356,7 +361,7 @@ export function BookingsCalendarView({
                   className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-slate-950 dark:hover:border-slate-700"
                 >
                   {/* Bar status untuk pindai cepat. */}
-                  <span className={cn("h-10 w-1 shrink-0 rounded-full", statusBarClass(booking))} />
+                  <span className={cn("h-10 w-1 shrink-0 rounded-full", BOOKING_TONE[bookingTone(booking)].bar)} />
                   <div className="w-12 shrink-0">
                     <div className="text-sm font-extrabold text-slate-950 dark:text-white">
                       {format(start, "HH:mm")}

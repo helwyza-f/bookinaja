@@ -468,6 +468,78 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, limit
 	return items, nil
 }
 
+// HistoryPage = satu halaman Riwayat kasir + ringkasan seluruh rentang
+// (bukan cuma halaman yang dimuat) — supaya jumlah & total di layar benar.
+type HistoryPage struct {
+	Items       []Order `json:"items"`
+	Total       int     `json:"total"`
+	TotalAmount float64 `json:"total_amount"`
+}
+
+// ListHistory = transaksi final (bukan "open") per rentang waktu tenant.
+// rng: today (sejak tengah malam zona tenant) | week (7×24 jam) | month (30×24 jam) | all.
+func (r *Repository) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds []string, rng, search string, limit, offset int) (HistoryPage, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where := ` FROM sales_orders so
+		LEFT JOIN resources r ON r.id = so.resource_id
+		LEFT JOIN customers c ON c.id = so.customer_id
+		WHERE so.tenant_id = $1 AND so.deleted_at IS NULL AND LOWER(so.status) <> 'open'`
+	args := []any{tenantID}
+	if len(kinds) > 0 {
+		args = append(args, pq.Array(kinds))
+		where += fmt.Sprintf(" AND so.order_kind = ANY($%d)", len(args))
+	}
+	now := time.Now()
+	var from time.Time
+	switch rng {
+	case "today":
+		t := now.In(r.resolveTenantLocation(ctx, tenantID))
+		from = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+	case "week":
+		from = now.Add(-7 * 24 * time.Hour)
+	case "month":
+		from = now.Add(-30 * 24 * time.Hour)
+	}
+	if !from.IsZero() {
+		args = append(args, from)
+		where += fmt.Sprintf(" AND so.created_at >= $%d", len(args))
+	}
+	if q := strings.TrimSpace(search); q != "" {
+		args = append(args, "%"+q+"%")
+		where += fmt.Sprintf(` AND (
+			so.order_number ILIKE $%[1]d OR
+			COALESCE(c.name, '') ILIKE $%[1]d OR
+			COALESCE(c.phone, '') ILIKE $%[1]d OR
+			EXISTS (SELECT 1 FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id AND ctn.name ILIKE $%[1]d) OR
+			so.table_label ILIKE $%[1]d OR
+			COALESCE(r.name, '') ILIKE $%[1]d)`, len(args))
+	}
+
+	page := HistoryPage{Items: []Order{}}
+	var sum struct {
+		N   int     `db:"n"`
+		Amt float64 `db:"amt"`
+	}
+	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS n, COALESCE(SUM(so.grand_total), 0)::float8 AS amt`+where, args...); err != nil {
+		return page, err
+	}
+	page.Total, page.TotalAmount = sum.N, sum.Amt
+	args = append(args, limit, offset)
+	q := `SELECT so.*, COALESCE(r.name, '') AS resource_name,
+		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id), c.name, '') AS customer_name,
+		COALESCE(c.phone, '') AS customer_phone` + where +
+		fmt.Sprintf(" ORDER BY so.created_at DESC, so.id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
+	if err := r.db.SelectContext(ctx, &page.Items, q, args...); err != nil {
+		return page, err
+	}
+	return page, nil
+}
+
 func (r *Repository) ListOpenByTenant(ctx context.Context, tenantID uuid.UUID, limit int) ([]Order, error) {
 	if limit <= 0 {
 		limit = 20

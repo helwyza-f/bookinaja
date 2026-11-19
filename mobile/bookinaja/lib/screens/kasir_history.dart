@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -57,12 +59,57 @@ class KasirHistoryList extends StatefulWidget {
   State<KasirHistoryList> createState() => _KasirHistoryListState();
 }
 
-/// Filter rentang waktu untuk daftar riwayat (transaksi sudah final & lunas,
-/// jadi yang relevan adalah "kapan", bukan status bayar).
-enum _TimeFilter { today, week, month, all }
-
 class _KasirHistoryListState extends State<KasirHistoryList> {
-  _TimeFilter _filter = _TimeFilter.week;
+  final _searchCtl = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  void _onSearch(String v) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) context.read<PosController>().setHistorySearch(v);
+    });
+  }
+
+  // Cari Riwayat di server (paritas kotak cari web): no. order, pelanggan, WA, meja.
+  Widget _searchBar() {
+    OutlineInputBorder b(Color c) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(BK.r16),
+          borderSide: BorderSide(color: c),
+        );
+    return TextField(
+      controller: _searchCtl,
+      onChanged: _onSearch,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Cari order, customer, atau WA...',
+        prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+        suffixIcon: _searchCtl.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: () {
+                  _searchCtl.clear();
+                  _onSearch('');
+                },
+              ),
+        isDense: true,
+        filled: true,
+        fillColor: BK.card,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        border: b(BK.line),
+        enabledBorder: b(BK.line),
+        focusedBorder: b(BK.accent),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -79,30 +126,6 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     final s = o.paymentStatus.toLowerCase();
     return (s == 'settled' || s == 'paid') && o.balanceDue <= 0;
   }
-
-  // Batas bawah rentang (null = semua waktu). Hari ini = sejak tengah malam.
-  DateTime? _from(_TimeFilter f) {
-    final now = DateTime.now();
-    switch (f) {
-      case _TimeFilter.today:
-        return DateTime(now.year, now.month, now.day);
-      case _TimeFilter.week:
-        return now.subtract(const Duration(days: 7));
-      case _TimeFilter.month:
-        return now.subtract(const Duration(days: 30));
-      case _TimeFilter.all:
-        return null;
-    }
-  }
-
-  bool _within(PosOrder o, DateTime? from) {
-    if (from == null) return true;
-    final d = o.createdAt;
-    return d != null && !d.isBefore(from);
-  }
-
-  List<PosOrder> _apply(List<PosOrder> all) =>
-      all.where((o) => _within(o, _from(_filter))).toList();
 
   String _time(DateTime? d) {
     if (d == null) return '-';
@@ -129,6 +152,23 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   @override
   Widget build(BuildContext context) {
     final c = context.watch<PosController>();
+    return Column(children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+            widget.horizontalPadding, widget.horizontalPadding > 0 ? 12 : 0, widget.horizontalPadding, 0),
+        child: _searchBar(),
+      ),
+      SizedBox(
+        height: 2,
+        child: c.historyRefreshing && c.history.hasData
+            ? const LinearProgressIndicator(minHeight: 2, color: BK.accent, backgroundColor: Colors.transparent)
+            : null,
+      ),
+      Expanded(child: _body(c)),
+    ]);
+  }
+
+  Widget _body(PosController c) {
     return c.history.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
@@ -144,7 +184,8 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         ),
       ),
       data: (all) {
-        if (all.isEmpty) {
+        // Kosong total hanya bila rentang Semua; selain itu chip tetap tampil.
+        if (all.isEmpty && c.historyRange == 'all' && c.historySearch.trim().isEmpty) {
           return const StateView(
             mascot: MascotPose.empty,
             icon: Icons.receipt_long_rounded,
@@ -153,17 +194,16 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
             hint: 'Transaksi kasir akan muncul di sini.',
           );
         }
-        final orders = _apply(all);
-        final total = orders.fold<int>(0, (s, o) => s + o.grandTotal);
+        final orders = all;
         return Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 14, widget.horizontalPadding, 0),
+              padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 10, widget.horizontalPadding, 0),
               child: Column(
                 children: [
-                  _filterChips(all),
+                  _filterChips(c),
                   const SizedBox(height: 10),
-                  _summary(orders.length, total),
+                  _summary(c.historyTotal, c.historyAmount),
                 ],
               ),
             ),
@@ -175,15 +215,30 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                       icon: Icons.filter_alt_off_rounded,
                       color: BK.ink3,
                       title: 'Tidak ada transaksi',
-                      hint: 'Tak ada yang cocok dengan filter ini.',
+                      hint: 'Tak ada yang cocok dengan rentang waktu atau pencarian ini.',
                     )
                   : RefreshIndicator(
                       onRefresh: () => c.loadHistory(silent: true),
-                      child: ListView.separated(
-                        padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
-                        itemCount: orders.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (_, i) => _row(context, orders[i]),
+                      child: NotificationListener<ScrollNotification>(
+                        // Muat halaman berikut saat mendekati bawah (infinite scroll).
+                        onNotification: (n) {
+                          if (n.metrics.extentAfter < 400) c.loadMoreHistory();
+                          return false;
+                        },
+                        child: ListView.separated(
+                          padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
+                          itemCount: orders.length + (c.historyHasMore ? 1 : 0),
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          itemBuilder: (_, i) => i >= orders.length
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Center(
+                                    child: SizedBox(
+                                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                  ),
+                                )
+                              : _row(context, orders[i]),
+                        ),
                       ),
                     ),
             ),
@@ -193,18 +248,13 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
-  // Chip filter rentang waktu (Hari ini / 7 hari / 30 hari / Semua) + jumlah.
-  Widget _filterChips(List<PosOrder> all) {
-    int countIn(_TimeFilter f) {
-      final from = _from(f);
-      return all.where((o) => _within(o, from)).length;
-    }
-
-    final items = <({_TimeFilter f, String label, int count})>[
-      (f: _TimeFilter.today, label: 'Hari ini', count: countIn(_TimeFilter.today)),
-      (f: _TimeFilter.week, label: '7 hari', count: countIn(_TimeFilter.week)),
-      (f: _TimeFilter.month, label: '30 hari', count: countIn(_TimeFilter.month)),
-      (f: _TimeFilter.all, label: 'Semua', count: all.length),
+  // Chip rentang waktu (Hari ini / 7 hari / 30 hari / Semua) — data dari server.
+  Widget _filterChips(PosController c) {
+    const items = <({String r, String label})>[
+      (r: 'today', label: 'Hari ini'),
+      (r: 'week', label: '7 hari'),
+      (r: 'month', label: '30 hari'),
+      (r: 'all', label: 'Semua'),
     ];
     return SizedBox(
       height: 34,
@@ -215,10 +265,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           final it = items[i];
-          final active = _filter == it.f;
+          final active = c.historyRange == it.r;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _filter = it.f),
+            onTap: () => c.setHistoryRange(it.r),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               alignment: Alignment.center,
@@ -227,7 +277,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                 borderRadius: BorderRadius.circular(BK.rPill),
                 border: Border.all(color: active ? BK.accent : BK.line),
               ),
-              child: Text('${it.label} · ${it.count}',
+              child: Text(it.label,
                   style: BKText.caption.copyWith(
                       fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2)),
             ),

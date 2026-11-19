@@ -149,6 +149,25 @@ class PosRepository {
 
   /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
+  /// Riwayat kasir per rentang (today|week|month|all) — halaman + ringkasan
+  /// seluruh rentang dari server. GET /sales-orders?range=… (paritas web).
+  Future<({List<PosOrder> items, int total, int amount})> historyPage({
+    required String range,
+    String search = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final q = search.trim().isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search.trim())}';
+    final res = await _api.get('/sales-orders?kind=menu&range=$range&limit=$limit&offset=$offset$q');
+    final m = res is Map ? res : const {};
+    final items = (m['items'] is List ? m['items'] as List : const [])
+        .whereType<Map>()
+        .map((e) => PosOrder.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    int n(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+    return (items: items, total: n(m['total']), amount: n(m['total_amount']));
+  }
+
   Future<List<PosOrder>> listRecentOrders({int limit = 40}) async {
     final res = await _api.get('/sales-orders?limit=$limit&kind=menu');
     final items = (res is Map && res['items'] is List)

@@ -227,14 +227,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   Widget _okupansiView(BookingsController ctrl) {
     final freeColor = BK.card2; // kosong = abu netral (latar tenang, booking pop)
     const pastColor = BK.line; // jam lewat = abu sedikit lebih tua
-    // Nada per-status untuk blok booking. Hijau DIPESAN untuk "kosong", jadi
-    // lunas memakai biru (bukan hijau) agar tak bentrok dengan sel kosong.
-    (Color, Color) tone(BookingStatus s) => switch (s) {
-      BookingStatus.dp => (BK.pendSoft, BK.pend),
-      BookingStatus.review => (BK.critSoft, BK.crit),
-      BookingStatus.pending => (BK.accentSoft, BK.accent), // baru/belum bayar = biru
-      _ => (BK.liveSoft, BK.live), // live / paid = hijau (lunas = beres)
-    };
+    // Nada blok booking = nada agenda kalender (bookingTone).
     _roomsFuture ??= _loadOkData();
     return FutureBuilder<(List<ResourceListItem>, ({int openMin, int closeMin}))>(
       future: _roomsFuture,
@@ -415,7 +408,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             final right = xAt(b.endAt ?? b.startAt!.add(const Duration(hours: 1)));
             final span = right - left;
             if (span < 3) continue;
-            final (cbg, cfg) = tone(b.status);
+            final (cbg, cfg) = bookingToneColors(bookingTone(b));
             final w = (span - 4).clamp(16.0, double.infinity);
             blocks.add(Positioned(
               left: left + 2,
@@ -565,10 +558,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               _legend(freeColor, 'Kosong'),
+              _legend(BK.accentSoft, 'Berlangsung'),
+              _legend(BK.pendSoft, 'Akan datang'),
               _legend(BK.liveSoft, 'Lunas'),
-              _legend(BK.pendSoft, 'DP'),
-              _legend(BK.critSoft, 'Verifikasi'),
-              _legend(BK.accentSoft, 'Pending'),
+              _legend(BK.critSoft, 'Belum lunas'),
               if (inRange)
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 3, height: 12, decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(2))),
@@ -906,6 +899,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     child: Text('${agenda.length}', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                   ),
               ]),
+              if (agenda.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                bookingToneLegend(),
+              ],
               const SizedBox(height: 10),
               if (agenda.isEmpty)
                 Padding(
@@ -1028,7 +1025,7 @@ class _AgendaRow extends StatelessWidget {
             width: 4, height: 40,
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
-              color: statusColor(b.status),
+              color: agendaColor(b),
               borderRadius: BorderRadius.circular(BK.rPill),
             ),
           ),
@@ -1238,6 +1235,49 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
       ),
     ]),
   );
+}
+
+/// Nada warna booking di kalender & okupansi (permintaan tenant, paritas web
+/// bookingTone): batal/no-show = abu · berlangsung = biru · lunas = hijau ·
+/// sesi lewat tapi belum lunas = merah · akan datang = kuning.
+enum BookingTone { berjalan, lunas, nunggak, datang, batal }
+
+BookingTone bookingTone(Booking b, [DateTime? now]) {
+  final t = now ?? DateTime.now();
+  if (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) return BookingTone.batal;
+  final lunas = b.status == BookingStatus.paid || (b.total > 0 && b.remaining == 0);
+  final ended = b.status == BookingStatus.done || (b.endAt != null && b.endAt!.isBefore(t));
+  final started = b.status == BookingStatus.live || (b.startAt != null && !b.startAt!.isAfter(t));
+  if (started && !ended && b.status != BookingStatus.done) return BookingTone.berjalan;
+  if (lunas) return BookingTone.lunas;
+  if (ended) return BookingTone.nunggak;
+  return BookingTone.datang;
+}
+
+/// (latar lembut, warna utama) per nada.
+(Color, Color) bookingToneColors(BookingTone t) => switch (t) {
+      BookingTone.berjalan => (BK.accentSoft, BK.accent),
+      BookingTone.lunas => (BK.liveSoft, BK.live),
+      BookingTone.nunggak => (BK.critSoft, BK.crit),
+      BookingTone.datang => (BK.pendSoft, BK.pend),
+      BookingTone.batal => (BK.card2, BK.ink3),
+    };
+
+Color agendaColor(Booking b) => bookingToneColors(bookingTone(b)).$2;
+
+/// Keterangan warna (dipakai di agenda kalender).
+Widget bookingToneLegend() {
+  Widget item(Color c, String l) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(l, style: BKText.captionN),
+      ]);
+  return Wrap(spacing: 12, runSpacing: 4, children: [
+    item(BK.accent, 'Berlangsung'),
+    item(BK.pend, 'Akan datang'),
+    item(BK.live, 'Lunas'),
+    item(BK.crit, 'Belum lunas'),
+  ]);
 }
 
 /// Warna nada status booking — dipakai untuk aksen (mis. strip baris agenda).

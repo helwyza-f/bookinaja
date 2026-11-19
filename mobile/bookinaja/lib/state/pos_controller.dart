@@ -126,6 +126,43 @@ class PosController extends ChangeNotifier {
   AsyncValue<List<PosOrder>> get openOrders => _openOrders;
   AsyncValue<List<PosOrder>> _history = const AsyncValue.loading();
   AsyncValue<List<PosOrder>> get history => _history;
+  // Riwayat: rentang aktif + ringkasan seluruh rentang (server) + paging.
+  String historyRange = 'week';
+  String historySearch = '';
+  bool historyRefreshing = false; // ganti rentang/cari: data lama tetap tampil
+  int historyTotal = 0;
+  int historyAmount = 0;
+  bool historyLoadingMore = false;
+  int _historySeq = 0;
+  bool get historyHasMore => (_history.data?.length ?? 0) < historyTotal;
+
+  void setHistoryRange(String r) {
+    if (r == historyRange) return;
+    historyRange = r;
+    loadHistory(silent: true);
+  }
+
+  void setHistorySearch(String q) {
+    if (q.trim() == historySearch.trim()) return;
+    historySearch = q;
+    loadHistory(silent: true);
+  }
+
+  Future<void> loadMoreHistory() async {
+    final cur = _history.data;
+    if (cur == null || historyLoadingMore || !historyHasMore) return;
+    historyLoadingMore = true;
+    notifyListeners();
+    final seq = _historySeq;
+    try {
+      final p = await _repo.historyPage(range: historyRange, search: historySearch, offset: cur.length);
+      if (seq == _historySeq) _history = AsyncValue.data([...cur, ...p.items]);
+    } catch (_) {
+      // biarkan; scroll berikutnya mencoba lagi
+    }
+    historyLoadingMore = false;
+    notifyListeners();
+  }
   Timer? _ordersRefreshDebounce;
 
   void _onRealtimeEvent(RealtimeEvent event) {
@@ -188,8 +225,17 @@ class PosController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      _history = AsyncValue.data(await _repo.listRecentOrders());
+      final seq = ++_historySeq;
+      historyRefreshing = true;
+      notifyListeners();
+      final p = await _repo.historyPage(range: historyRange, search: historySearch);
+      if (seq != _historySeq) return;
+      historyRefreshing = false;
+      historyTotal = p.total;
+      historyAmount = p.amount;
+      _history = AsyncValue.data(p.items);
     } catch (e) {
+      historyRefreshing = false;
       _history = AsyncValue.error(e);
     }
     notifyListeners();
@@ -204,6 +250,8 @@ class PosController extends ChangeNotifier {
     _historyEnsured = false;
     _openOrders = const AsyncValue.loading();
     _history = const AsyncValue.loading();
+    historySearch = '';
+    historyRange = 'week';
     _menu = const AsyncValue.loading();
     paymentMethods = const [];
     _cart.clear();

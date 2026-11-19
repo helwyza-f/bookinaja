@@ -21,6 +21,7 @@ import {
 import { TenantSubscriptionCard } from "@/components/tenant-subscription-card";
 import { formatIDR, formatNumber, formatDate, formatDateTime } from "@/lib/format";
 import { StatCard } from "@/components/stat-card";
+import { TenantInsightPanel } from "@/components/tenant-insight";
 import { StatusBadge } from "@/components/status-badge";
 import { appModeLabel } from "@/lib/app-mode";
 import { Badge } from "@/components/ui/badge";
@@ -218,6 +219,8 @@ export default function TenantDetailPage({
               <StatCard title="Customer baru" value={formatNumber(activitySummary.customers)} icon={UserRoundPlus} loading={activityLoading} />
             </div>
           </div>
+
+          <TenantInsightPanel tenantId={id} />
 
           <Card>
             <CardHeader className="flex-row items-center justify-between gap-3">
