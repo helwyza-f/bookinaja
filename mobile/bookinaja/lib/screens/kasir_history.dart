@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -58,6 +60,56 @@ class KasirHistoryList extends StatefulWidget {
 }
 
 class _KasirHistoryListState extends State<KasirHistoryList> {
+  final _searchCtl = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  void _onSearch(String v) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) context.read<PosController>().setHistorySearch(v);
+    });
+  }
+
+  // Cari Riwayat di server (paritas kotak cari web): no. order, pelanggan, WA, meja.
+  Widget _searchBar() {
+    OutlineInputBorder b(Color c) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(BK.r16),
+          borderSide: BorderSide(color: c),
+        );
+    return TextField(
+      controller: _searchCtl,
+      onChanged: _onSearch,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Cari order, customer, atau WA...',
+        prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+        suffixIcon: _searchCtl.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: () {
+                  _searchCtl.clear();
+                  _onSearch('');
+                },
+              ),
+        isDense: true,
+        filled: true,
+        fillColor: BK.card,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        border: b(BK.line),
+        enabledBorder: b(BK.line),
+        focusedBorder: b(BK.accent),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -100,6 +152,23 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   @override
   Widget build(BuildContext context) {
     final c = context.watch<PosController>();
+    return Column(children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+            widget.horizontalPadding, widget.horizontalPadding > 0 ? 12 : 0, widget.horizontalPadding, 0),
+        child: _searchBar(),
+      ),
+      SizedBox(
+        height: 2,
+        child: c.historyRefreshing && c.history.hasData
+            ? const LinearProgressIndicator(minHeight: 2, color: BK.accent, backgroundColor: Colors.transparent)
+            : null,
+      ),
+      Expanded(child: _body(c)),
+    ]);
+  }
+
+  Widget _body(PosController c) {
     return c.history.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
@@ -116,7 +185,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
       ),
       data: (all) {
         // Kosong total hanya bila rentang Semua; selain itu chip tetap tampil.
-        if (all.isEmpty && c.historyRange == 'all') {
+        if (all.isEmpty && c.historyRange == 'all' && c.historySearch.trim().isEmpty) {
           return const StateView(
             mascot: MascotPose.empty,
             icon: Icons.receipt_long_rounded,
@@ -129,7 +198,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         return Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 14, widget.horizontalPadding, 0),
+              padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 10, widget.horizontalPadding, 0),
               child: Column(
                 children: [
                   _filterChips(c),
@@ -146,7 +215,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                       icon: Icons.filter_alt_off_rounded,
                       color: BK.ink3,
                       title: 'Tidak ada transaksi',
-                      hint: 'Tak ada transaksi di rentang waktu ini.',
+                      hint: 'Tak ada yang cocok dengan rentang waktu atau pencarian ini.',
                     )
                   : RefreshIndicator(
                       onRefresh: () => c.loadHistory(silent: true),

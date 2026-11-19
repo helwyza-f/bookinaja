@@ -128,6 +128,8 @@ class PosController extends ChangeNotifier {
   AsyncValue<List<PosOrder>> get history => _history;
   // Riwayat: rentang aktif + ringkasan seluruh rentang (server) + paging.
   String historyRange = 'week';
+  String historySearch = '';
+  bool historyRefreshing = false; // ganti rentang/cari: data lama tetap tampil
   int historyTotal = 0;
   int historyAmount = 0;
   bool historyLoadingMore = false;
@@ -137,7 +139,13 @@ class PosController extends ChangeNotifier {
   void setHistoryRange(String r) {
     if (r == historyRange) return;
     historyRange = r;
-    loadHistory();
+    loadHistory(silent: true);
+  }
+
+  void setHistorySearch(String q) {
+    if (q.trim() == historySearch.trim()) return;
+    historySearch = q;
+    loadHistory(silent: true);
   }
 
   Future<void> loadMoreHistory() async {
@@ -147,7 +155,7 @@ class PosController extends ChangeNotifier {
     notifyListeners();
     final seq = _historySeq;
     try {
-      final p = await _repo.historyPage(range: historyRange, offset: cur.length);
+      final p = await _repo.historyPage(range: historyRange, search: historySearch, offset: cur.length);
       if (seq == _historySeq) _history = AsyncValue.data([...cur, ...p.items]);
     } catch (_) {
       // biarkan; scroll berikutnya mencoba lagi
@@ -218,12 +226,16 @@ class PosController extends ChangeNotifier {
     }
     try {
       final seq = ++_historySeq;
-      final p = await _repo.historyPage(range: historyRange);
+      historyRefreshing = true;
+      notifyListeners();
+      final p = await _repo.historyPage(range: historyRange, search: historySearch);
       if (seq != _historySeq) return;
+      historyRefreshing = false;
       historyTotal = p.total;
       historyAmount = p.amount;
       _history = AsyncValue.data(p.items);
     } catch (e) {
+      historyRefreshing = false;
       _history = AsyncValue.error(e);
     }
     notifyListeners();
@@ -238,6 +250,8 @@ class PosController extends ChangeNotifier {
     _historyEnsured = false;
     _openOrders = const AsyncValue.loading();
     _history = const AsyncValue.loading();
+    historySearch = '';
+    historyRange = 'week';
     _menu = const AsyncValue.loading();
     paymentMethods = const [];
     _cart.clear();

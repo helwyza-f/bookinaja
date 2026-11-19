@@ -153,10 +153,12 @@ class PosRepository {
   /// seluruh rentang dari server. GET /sales-orders?range=… (paritas web).
   Future<({List<PosOrder> items, int total, int amount})> historyPage({
     required String range,
+    String search = '',
     int limit = 50,
     int offset = 0,
   }) async {
-    final res = await _api.get('/sales-orders?kind=menu&range=$range&limit=$limit&offset=$offset');
+    final q = search.trim().isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search.trim())}';
+    final res = await _api.get('/sales-orders?kind=menu&range=$range&limit=$limit&offset=$offset$q');
     final m = res is Map ? res : const {};
     final items = (m['items'] is List ? m['items'] as List : const [])
         .whereType<Map>()

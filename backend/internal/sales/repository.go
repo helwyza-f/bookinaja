@@ -515,6 +515,8 @@ func (r *Repository) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds 
 			so.order_number ILIKE $%[1]d OR
 			COALESCE(c.name, '') ILIKE $%[1]d OR
 			COALESCE(c.phone, '') ILIKE $%[1]d OR
+			EXISTS (SELECT 1 FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id AND ctn.name ILIKE $%[1]d) OR
+			so.table_label ILIKE $%[1]d OR
 			COALESCE(r.name, '') ILIKE $%[1]d)`, len(args))
 	}
 
@@ -528,7 +530,9 @@ func (r *Repository) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds 
 	}
 	page.Total, page.TotalAmount = sum.N, sum.Amt
 	args = append(args, limit, offset)
-	q := `SELECT so.*, COALESCE(r.name, '') AS resource_name` + where +
+	q := `SELECT so.*, COALESCE(r.name, '') AS resource_name,
+		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id), c.name, '') AS customer_name,
+		COALESCE(c.phone, '') AS customer_phone` + where +
 		fmt.Sprintf(" ORDER BY so.created_at DESC, so.id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 	if err := r.db.SelectContext(ctx, &page.Items, q, args...); err != nil {
 		return page, err
