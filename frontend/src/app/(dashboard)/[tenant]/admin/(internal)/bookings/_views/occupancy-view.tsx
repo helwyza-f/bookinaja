@@ -11,50 +11,13 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { operatingWindow } from "@/lib/slot-engine";
 import { AdminSurfaceEmpty } from "@/components/dashboard/admin-surface-state";
-import type { BookingRow } from "./booking-shared";
+import { type BookingRow, BOOKING_TONE, BOOKING_TONE_LEGEND, bookingTone } from "./booking-shared";
 
 // View Okupansi — paritas _okupansiView mobile (bookings.dart). Peta room × jam
 // untuk HARI INI. Booking dari induk; room + Jam Operasional di-fetch sendiri.
 
 type ResourceItem = { id: string; name: string; category?: string; status?: string };
 type OperatingHours = { openMin: number; closeMin: number };
-
-type Tone = { bg: string; border: string; text: string };
-const TONE: Record<"live" | "dp" | "review" | "pending", Tone> = {
-  live: {
-    bg: "bg-emerald-50 dark:bg-emerald-500/15",
-    border: "border-l-emerald-500",
-    text: "text-emerald-700 dark:text-emerald-300",
-  },
-  dp: {
-    bg: "bg-amber-50 dark:bg-amber-500/15",
-    border: "border-l-amber-500",
-    text: "text-amber-700 dark:text-amber-300",
-  },
-  review: {
-    bg: "bg-red-50 dark:bg-red-500/15",
-    border: "border-l-red-500",
-    text: "text-red-700 dark:text-red-300",
-  },
-  pending: {
-    bg: "bg-[var(--bookinaja-50)] dark:bg-[var(--bookinaja-500)]/15",
-    border: "border-l-[var(--bookinaja-500)]",
-    text: "text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-300)]",
-  },
-};
-
-function toneFor(b: BookingRow): Tone {
-  const status = String(b.status || "").toLowerCase();
-  const pay = String(b.payment_status || "").toLowerCase();
-  const deposit = Number(b.deposit_amount || 0);
-  const balance = Number(b.balance_due || 0);
-  if (pay === "awaiting_verification") return TONE.review;
-  if (status === "active" || status === "ongoing" || pay === "settled" || (pay === "paid" && balance === 0)) {
-    return TONE.live;
-  }
-  if (pay === "partial_paid" || (pay === "paid" && deposit > 0)) return TONE.dp;
-  return TONE.pending;
-}
 
 function two(n: number) {
   return n.toString().padStart(2, "0");
@@ -376,10 +339,9 @@ export function BookingsOccupancyView({
       <Card className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Legend className="bg-slate-100 dark:bg-slate-800" label="Kosong" />
-          <Legend className="bg-emerald-50 dark:bg-emerald-500/20" label="Lunas" />
-          <Legend className="bg-amber-50 dark:bg-amber-500/20" label="DP" />
-          <Legend className="bg-red-50 dark:bg-red-500/20" label="Verifikasi" />
-          <Legend className="bg-[var(--bookinaja-50)] dark:bg-[var(--bookinaja-500)]/20" label="Pending" />
+          {BOOKING_TONE_LEGEND.map((t) => (
+            <Legend key={t} className={BOOKING_TONE[t].bg} label={BOOKING_TONE[t].label} />
+          ))}
           {model.inRange ? (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3 w-[3px] rounded bg-[var(--bookinaja-500)]" />
@@ -522,7 +484,7 @@ export function BookingsOccupancyView({
                           const right = xAt(end);
                           const span = right - left;
                           if (span < 3) return null;
-                          const tone = toneFor(b);
+                          const tone = BOOKING_TONE[bookingTone(b)];
                           const w = Math.max(16, span - 4);
                           return (
                             <button

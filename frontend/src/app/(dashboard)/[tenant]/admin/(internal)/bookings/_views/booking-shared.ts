@@ -83,3 +83,63 @@ export function patchBookingFromEvent(
   });
   return found ? next : prev;
 }
+
+// Nada warna booking di kalender & okupansi (permintaan tenant, paritas
+// bookingTone mobile): batal = abu · berlangsung = biru · lunas = hijau ·
+// sesi lewat belum lunas = merah · akan datang = kuning.
+export type BookingTone = "berjalan" | "lunas" | "nunggak" | "datang" | "batal";
+
+export function bookingTone(b: BookingRow, now = Date.now()): BookingTone {
+  const s = String(b.status || "").toLowerCase();
+  const pay = String(b.payment_status || "").toLowerCase();
+  if (s === "cancelled" || s === "no_show") return "batal";
+  const lunas = pay === "settled" || (pay === "paid" && Number(b.balance_due || 0) === 0);
+  const start = new Date(b.start_time).getTime();
+  const end = new Date(b.end_time).getTime();
+  const ended = s === "completed" || (!Number.isNaN(end) && end < now);
+  const started = s === "active" || s === "ongoing" || (!Number.isNaN(start) && start <= now);
+  if (started && !ended) return "berjalan";
+  if (lunas) return "lunas";
+  if (ended) return "nunggak";
+  return "datang";
+}
+
+export const BOOKING_TONE: Record<BookingTone, { bar: string; bg: string; border: string; text: string; label: string }> = {
+  berjalan: {
+    bar: "bg-blue-500",
+    bg: "bg-blue-50 dark:bg-blue-500/15",
+    border: "border-l-blue-500",
+    text: "text-blue-700 dark:text-blue-300",
+    label: "Berlangsung",
+  },
+  datang: {
+    bar: "bg-amber-400",
+    bg: "bg-amber-50 dark:bg-amber-500/15",
+    border: "border-l-amber-500",
+    text: "text-amber-700 dark:text-amber-300",
+    label: "Akan datang",
+  },
+  lunas: {
+    bar: "bg-emerald-500",
+    bg: "bg-emerald-50 dark:bg-emerald-500/15",
+    border: "border-l-emerald-500",
+    text: "text-emerald-700 dark:text-emerald-300",
+    label: "Lunas",
+  },
+  nunggak: {
+    bar: "bg-red-500",
+    bg: "bg-red-50 dark:bg-red-500/15",
+    border: "border-l-red-500",
+    text: "text-red-700 dark:text-red-300",
+    label: "Belum lunas",
+  },
+  batal: {
+    bar: "bg-slate-300 dark:bg-slate-600",
+    bg: "bg-slate-100 dark:bg-white/5",
+    border: "border-l-slate-400",
+    text: "text-slate-500 dark:text-slate-400",
+    label: "Batal",
+  },
+};
+
+export const BOOKING_TONE_LEGEND: BookingTone[] = ["berjalan", "datang", "lunas", "nunggak"];
