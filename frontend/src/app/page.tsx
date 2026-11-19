@@ -29,7 +29,8 @@ async function getInitialDiscoveryFeed(): Promise<DiscoveryFeedResponse | null> 
   const apiURL =
     process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
   try {
-    const res = await fetch(`${apiURL}/public/discover/feed`, { cache: "no-store" });
+    // Cache 60 dtk: feed jelajah tak perlu real-time; hemat render + panggilan API.
+    const res = await fetch(`${apiURL}/public/discover/feed`, { next: { revalidate: 60 } });
     if (!res.ok) return null;
     return (await res.json()) as DiscoveryFeedResponse;
   } catch {

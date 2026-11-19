@@ -179,6 +179,9 @@ class DashboardController extends ChangeNotifier {
     });
   }
 
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   /// [silent] = rekonsiliasi di latar tanpa menampilkan skeleton (dipakai reload
   /// dari event realtime). Kartu tetap tampil dengan angka lama sampai data baru
   /// tiba; kegagalan silent dibiarkan (tak menimpa data ke layar error).
@@ -196,7 +199,11 @@ class DashboardController extends ChangeNotifier {
       final r = await Future.wait([
         _canAnalytics ? _repo.summaryToday() : Future.value(null),
         _canBookings ? _repo.activeSessions() : Future.value(const <LiveSession>[]),
-        _canBookings ? _repo.listAll() : Future.value(const <Booking>[]),
+        // Jendela 60 hari ke belakang (perlu tindakan/refund) s.d. 30 hari ke
+        // depan (akan datang) — bukan seluruh histori booking.
+        _canBookings
+            ? _repo.listAll(from: _ymd(DateTime.now().subtract(const Duration(days: 60))), to: _ymd(DateTime.now().add(const Duration(days: 30))))
+            : Future.value(const <Booking>[]),
       ]);
       final s = r[0] as ({int omzet, int bookingsToday})?;
       omzet = s?.omzet ?? 0;

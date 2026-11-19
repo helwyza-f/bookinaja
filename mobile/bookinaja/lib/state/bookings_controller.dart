@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
@@ -7,7 +8,8 @@ import '../repositories/booking_repository.dart';
 import 'async_value.dart';
 
 /// Sumbu waktu untuk tab List booking (ortogonal thd filter resource).
-enum BookingListTime { all, today, upcoming }
+/// Rentang waktu daftar — sama dengan web: Hari ini / 7 hari / Custom.
+enum BookingListTime { today, week, custom }
 
 /// Memuat & menyaring daftar booking.
 class BookingsController extends ChangeNotifier {
@@ -23,9 +25,43 @@ class BookingsController extends ChangeNotifier {
   // Tab List berorientasi RESOURCE (bukan status): filter per resource + waktu.
   // Status pembayaran tetap tampil sbg pill info per baris; aksinya di detail/POS.
   String resourceFilter = ''; // '' = semua resource
-  BookingListTime timeMode = BookingListTime.all;
+  BookingListTime timeMode = BookingListTime.today;
+  DateTimeRange? customRange; // dipakai saat timeMode == custom (null = semua)
+  // Urut "Terbaru dibuat": urut waktu dibuat (terbaru di atas), dan filter
+  // waktu memakai tanggal dibuat — sama dengan web.
+  bool sortByCreated = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
+
+  // Jendela data yang dimuat dari server — per rentang yg dibutuhkan view aktif
+  // (List = filter aktif, Kalender = bulan tampil, Okupansi = hari ini), bukan
+  // seluruh histori booking. Default: hari ini.
+  DateTimeRange? _window = _todayWindow();
+  bool _windowByCreated = false;
+  late String _windowKey = _keyOf(_window, false);
+
+  static DateTimeRange _todayWindow() {
+    final now = DateTime.now();
+    final t = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(start: t, end: t.add(const Duration(days: 1)));
+  }
+
+  static String _keyOf(DateTimeRange? r, bool byCreated) =>
+      r == null ? 'all|$byCreated' : '${r.start.toIso8601String()}|${r.end.toIso8601String()}|$byCreated';
+
+  /// Pastikan data yang dimuat mencakup [range] ([start, end), null = tanpa
+  /// batas tanggal, dibatasi server). Tak memuat ulang bila sama.
+  void useWindow(DateTimeRange? range, {bool byCreated = false}) {
+    final key = _keyOf(range, byCreated);
+    if (key == _windowKey) return;
+    _windowKey = key;
+    _window = range;
+    _windowByCreated = byCreated;
+    load(silent: true);
+  }
+
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Daftar resource unik dari data (untuk chip filter). Urut alfabet.
   List<String> get resources {
@@ -43,18 +79,12 @@ class BookingsController extends ChangeNotifier {
     if (resourceFilter.isNotEmpty) {
       list = list.where((b) => b.resource.trim() == resourceFilter);
     }
-    if (timeMode != BookingListTime.all) {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
+    final range = _activeRange();
+    if (range != null) {
       list = list.where((b) {
-        final d = b.startAt;
+        final d = sortByCreated ? (b.createdAt ?? b.startAt) : b.startAt;
         if (d == null) return false;
-        final day = DateTime(d.year, d.month, d.day);
-        return switch (timeMode) {
-          BookingListTime.today => day == today,
-          BookingListTime.upcoming => !day.isBefore(today),
-          BookingListTime.all => true,
-        };
+        return !d.isBefore(range.start) && d.isBefore(range.end);
       });
     }
     final q = query.trim().toLowerCase();
@@ -63,7 +93,9 @@ class BookingsController extends ChangeNotifier {
     }
     // Urut jadwal (paling awal dulu) — konteks operasional per resource.
     final out = list.toList()
-      ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
+      ..sort((a, b) => sortByCreated
+          ? (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0))
+          : (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
     return out;
   }
 
@@ -81,8 +113,43 @@ class BookingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rentang aktif [start, end). "7 hari" = 7 hari ke depan untuk urut jadwal,
+  /// 7 hari terakhir untuk "Terbaru dibuat" (booking dibuat tak mungkin di masa depan).
+  /// Rentang aktif publik (utk label konteks di UI).
+  DateTimeRange? get activeRange => _activeRange();
+
+  DateTimeRange? _activeRange() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    switch (timeMode) {
+      case BookingListTime.today:
+        return DateTimeRange(start: today, end: today.add(const Duration(days: 1)));
+      case BookingListTime.week:
+        return sortByCreated
+            ? DateTimeRange(start: today.subtract(const Duration(days: 6)), end: today.add(const Duration(days: 1)))
+            : DateTimeRange(start: today, end: today.add(const Duration(days: 7)));
+      case BookingListTime.custom:
+        final r = customRange;
+        if (r == null) return null;
+        final s = DateTime(r.start.year, r.start.month, r.start.day);
+        final e = DateTime(r.end.year, r.end.month, r.end.day).add(const Duration(days: 1));
+        return DateTimeRange(start: s, end: e);
+    }
+  }
+
+  void setCustomRange(DateTimeRange? r) {
+    timeMode = BookingListTime.custom;
+    customRange = r;
+    notifyListeners();
+  }
+
+  void setSortByCreated(bool v) {
+    sortByCreated = v;
+    notifyListeners();
+  }
+
   void setTimeMode(BookingListTime m) {
-    timeMode = timeMode == m ? BookingListTime.all : m;
+    timeMode = m;
     notifyListeners();
   }
 
@@ -182,7 +249,15 @@ class BookingsController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      _state = AsyncValue.data(await _repo.listAll());
+      final w = _window;
+      final key = _windowKey;
+      final data = await _repo.listAll(
+        from: w == null ? null : _ymd(w.start),
+        to: w == null ? null : _ymd(w.end.subtract(const Duration(days: 1))),
+        by: _windowByCreated ? 'created' : null,
+      );
+      if (key != _windowKey) return; // jendela sudah berganti; respons usang
+      _state = AsyncValue.data(data);
     } catch (e) {
       if (!silent || !_state.hasData) _state = AsyncValue.error(e);
     }

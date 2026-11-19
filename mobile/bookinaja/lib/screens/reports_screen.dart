@@ -29,6 +29,7 @@ import 'kasir_order_detail.dart';
 import 'customer_detail.dart';
 import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
+import 'monthly_recap_screen.dart';
 
 /// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
 /// laporan (hero + ledger). Periode pindah ke header (bukan chip melayang); tiap
@@ -104,11 +105,12 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, promo, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus, stok }
+enum ReportKind { sales, cashIn, promo, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus, stok }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
     ReportKind.sales => 'Laporan Penjualan',
+    ReportKind.cashIn => 'Uang Masuk',
     ReportKind.promo => 'Promo & Voucher',
     ReportKind.terlaris => 'Terlaris',
     ReportKind.kas => 'Rekap Kas & Shift',
@@ -124,6 +126,7 @@ extension _KindMeta on ReportKind {
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, metode, tren & terlaris',
+    ReportKind.cashIn => 'Pembayaran diterima per tanggal bayar',
     ReportKind.promo => 'Potongan, pemakaian & promo teratas',
     ReportKind.terlaris => 'Produk & layanan paling laku',
     ReportKind.kas => 'Riwayat tutup buku per sesi & selisih',
@@ -139,6 +142,7 @@ extension _KindMeta on ReportKind {
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
+    ReportKind.cashIn => Icons.south_rounded,
     ReportKind.promo => Icons.sell_rounded,
     ReportKind.terlaris => Icons.local_fire_department_rounded,
     ReportKind.kas => Icons.point_of_sale_rounded,
@@ -185,6 +189,7 @@ class _Home extends StatelessWidget {
     final kinds = <ReportKind>[
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
+      ReportKind.cashIn,
       ReportKind.promo,
       // Hanya bila laci/sesi kas diaktifkan (opt-in) — tanpa itu selalu kosong.
       if (cash.anyFeatureOn) ReportKind.kas,
@@ -217,6 +222,15 @@ class _Home extends StatelessWidget {
         elevation: 0,
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _RecapButton(
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const MonthlyRecapScreen())),
+            ),
+          ),
+        ],
         bottom: _PeriodHeader(controller: c),
       ),
       body: RefreshIndicator(
@@ -449,6 +463,8 @@ class _DetailState extends State<_Detail> {
     switch (kind) {
       case ReportKind.sales:
         return [_SalesSection(sales: c.sales, auth: auth, bundle: b)];
+      case ReportKind.cashIn:
+        return const [_CashInSection()];
       case ReportKind.promo:
         return [_PromoReportSection(bundle: b)];
       case ReportKind.terlaris:
@@ -688,6 +704,36 @@ class _DetailState extends State<_Detail> {
               columns: const [ReportColumn('Tanggal'), ReportColumn('Omzet', numeric: true, money: true), ReportColumn('Diterima', numeric: true, money: true), ReportColumn('Transaksi', numeric: true)],
               rows: [for (final t in sd.series) [d(t.day).substring(0, 10), t.revenue, t.received, t.txn]],
             ),
+        ]);
+      case ReportKind.cashIn:
+        final ci = await repo.cashInAll(from: c.range.from, to: c.range.to);
+        return doc([
+          ReportTable(
+            title: 'Ringkasan',
+            columns: const [ReportColumn('Metrik'), ReportColumn('Nilai', numeric: true, money: true)],
+            rows: [
+              ['Total uang masuk', ci.total],
+              ['Dari booking', ci.bookingTotal],
+              ['Dari kasir', ci.posTotal],
+              ['Untuk jadwal setelah periode', ci.futureTotal],
+            ],
+          ),
+          ReportTable(
+            title: 'Per Metode Bayar',
+            columns: const [ReportColumn('Metode'), ReportColumn('Transaksi', numeric: true), ReportColumn('Jumlah', numeric: true, money: true)],
+            rows: [for (final m in ci.methods) [m.label, m.count, m.amount]],
+          ),
+          ReportTable(
+            title: 'Rincian Pembayaran',
+            columns: const [
+              ReportColumn('Waktu bayar'), ReportColumn('Jenis'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
+              ReportColumn('Metode'), ReportColumn('Jadwal'), ReportColumn('Jumlah', numeric: true, money: true),
+            ],
+            rows: [
+              for (final r in ci.rows)
+                [d(r.date), r.scopeLabel, r.ref, r.customer, r.method, d(r.schedule), r.amount],
+            ],
+          ),
         ]);
       case ReportKind.promo:
         List<PromoUsageRow> pu = const [];
@@ -1006,6 +1052,9 @@ class _DetailHero extends StatelessWidget {
         return _hero('Omzet', 'Rp ${rupiah(b.omzet)}',
             'Diterima Rp ${rupiah(b.diterima)} · ${b.transaksi} transaksi',
             ReportBundle.deltaPct(b.omzet, prev?.omzet ?? 0));
+      case ReportKind.cashIn:
+        // Data dimuat di _CashInSection → hero dirender di sana.
+        return const SizedBox.shrink();
       case ReportKind.promo:
         return _hero('Potongan promo', 'Rp ${rupiah(b.promoDiscount)}',
             '${b.promoOrders} transaksi berpromo periode ini',
@@ -4140,4 +4189,200 @@ Widget reportHeroCard(String cap, String big, String sub, double? delta) {
       Text(sub, style: BKText.hintN.copyWith(color: Colors.white70)),
     ]),
   );
+}
+
+
+// ============================ UANG MASUK ============================
+
+/// Uang Masuk — paritas web /admin/reports/cash-in: pembayaran yang DITERIMA
+/// per tanggal bayar (DP hari ini utk jadwal minggu depan tercatat hari ini).
+class _CashInSection extends StatefulWidget {
+  const _CashInSection();
+  @override
+  State<_CashInSection> createState() => _CashInSectionState();
+}
+
+class _CashInSectionState extends State<_CashInSection> {
+  Future<CashInReport>? _future;
+  String? _key;
+
+  static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  String _dt(DateTime? x) {
+    if (x == null) return '';
+    final l = x.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${l.day} ${_mon[l.month - 1]} · ${two(l.hour)}:${two(l.minute)}';
+  }
+
+  String _day(DateTime? x) {
+    if (x == null) return '';
+    final l = x.toLocal();
+    return '${l.day} ${_mon[l.month - 1]}';
+  }
+
+  void _open(BuildContext context, CashInRow r) {
+    if (r.entityId.isEmpty) return;
+    _openTxn(
+      context,
+      TxnRow.fromJson({
+        'id': r.entityId,
+        'tipe': r.isPos ? 'pos' : 'booking',
+        'customer': r.customer,
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = context.watch<ReportsController>().range;
+    if (_key != r.key) {
+      _key = r.key;
+      _future = context.read<ReportsRepository>().cashIn(from: r.from, to: r.to);
+    }
+    return FutureBuilder<CashInReport>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const _CardLoading(lines: 4);
+        if (snap.hasError) return _sectionError('${snap.error}');
+        final ci = snap.data!;
+        final maxM = ci.methods.fold<int>(0, (m, e) => e.amount > m ? e.amount : m);
+        Widget tile(String label, int v) => Expanded(
+              child: BKCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hint),
+                  const SizedBox(height: 4),
+                  Text('Rp ${rupiah(v)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+                ]),
+              ),
+            );
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          reportHeroCard('Uang masuk', 'Rp ${rupiah(ci.total)}',
+              '${ci.entries} pembayaran diterima · per tanggal bayar', null),
+          const SizedBox(height: 12),
+          Row(children: [
+            tile('Dari booking', ci.bookingTotal),
+            const SizedBox(width: 8),
+            tile('Dari kasir', ci.posTotal),
+            const SizedBox(width: 8),
+            tile('Utk jadwal mendatang', ci.futureTotal),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
+            style: BKText.hintN,
+          ),
+          const SizedBox(height: 16),
+          if (ci.rows.isEmpty)
+            _empty('Belum ada uang masuk pada periode ini.')
+          else ...[
+            _sectionLabel('PER METODE BAYAR', count: ci.methods.length),
+            const SizedBox(height: 8),
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              child: Column(children: [
+                for (int i = 0; i < ci.methods.length; i++) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(ci.methods[i].label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+                            Text('${ci.methods[i].count} pembayaran', style: BKText.hintN),
+                          ]),
+                        ),
+                        Text('Rp ${rupiah(ci.methods[i].amount)}', style: BKText.bodyMd),
+                      ]),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(BK.r20),
+                        child: LinearProgressIndicator(
+                          value: maxM > 0 ? ci.methods[i].amount / maxM : 0,
+                          minHeight: 5,
+                          backgroundColor: BK.card2,
+                          color: BK.accent,
+                        ),
+                      ),
+                    ]),
+                  ),
+                  if (i < ci.methods.length - 1) const Divider(height: 1, color: BK.line),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 20),
+            _sectionLabel('RINCIAN PEMBAYARAN', count: ci.entries),
+            const SizedBox(height: 8),
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Column(children: [
+                for (int i = 0; i < ci.rows.length; i++) ...[
+                  InkWell(
+                    onTap: () => _open(context, ci.rows[i]),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              ci.rows[i].customer.isNotEmpty && ci.rows[i].customer != '-'
+                                  ? ci.rows[i].customer
+                                  : (ci.rows[i].isPos ? 'Order ${ci.rows[i].ref}' : 'Booking'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BKText.bodyMd,
+                            ),
+                            const SizedBox(height: 2),
+                            Text('${_dt(ci.rows[i].date)} · ${ci.rows[i].scopeLabel} · ${ci.rows[i].method}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                            if (ci.rows[i].schedule != null)
+                              Text('Jadwal ${_day(ci.rows[i].schedule)}', style: BKText.hintN),
+                          ]),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('+ Rp ${rupiah(ci.rows[i].amount)}', style: BKText.bodyMd.copyWith(color: BK.live)),
+                      ]),
+                    ),
+                  ),
+                  if (i < ci.rows.length - 1) const Divider(height: 1, color: BK.line),
+                ],
+              ]),
+            ),
+            if (ci.entries > ci.rows.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Menampilkan ${ci.rows.length} terbaru dari ${ci.entries}. Ekspor untuk semua.',
+                    style: BKText.hintN),
+              ),
+          ],
+        ]);
+      },
+    );
+  }
+}
+
+
+/// Tombol "Rekap" di pojok kanan header Laporan → Rekap Bulanan.
+class _RecapButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RecapButton({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: BK.accentSoft,
+      borderRadius: BorderRadius.circular(BK.r20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.r20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.auto_awesome_rounded, color: BK.accent, size: 16),
+            const SizedBox(width: 6),
+            Text('Rekap', style: BKText.bodyMd.copyWith(color: BK.accent)),
+          ]),
+        ),
+      ),
+    );
+  }
 }

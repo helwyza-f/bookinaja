@@ -820,6 +820,10 @@ func (s *Service) ListTenantTransactionReport(ctx context.Context, tenantID uuid
 	return s.repo.ListTenantTransactionReport(ctx, tenantID, q)
 }
 
+func (s *Service) ListTenantCashInReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
+	return s.repo.ListTenantCashInReport(ctx, tenantID, q)
+}
+
 func (s *Service) ListTenantCustomerReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	return s.repo.ListTenantCustomerReport(ctx, tenantID, q)
 }
@@ -1569,7 +1573,6 @@ func (s *Service) PlanCatalog(ctx context.Context) (map[string]map[string]int64,
 	}
 	return out, nil
 }
-
 
 // realBalanceDue = sisa tagihan nyata (total − dibayar). Kolom balance_due =
 // total − max(dibayar, DP), sehingga booking Tanpa DP yang belum bayar hanya

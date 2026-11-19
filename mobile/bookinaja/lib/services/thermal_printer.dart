@@ -193,6 +193,10 @@ class ThermalPrinter {
     final profile = _profile ??= await CapabilityProfile.load();
     final size = paperSize == '80' ? PaperSize.mm80 : PaperSize.mm58;
     final gen = Generator(size, profile);
+    // Semua teks lewat _posSafe: printer ESC/POS hanya kenal Latin-1, karakter
+    // seperti "–" (en dash) atau emoji membuat gen.text melempar error.
+    List<int> txt(String s, {PosStyles styles = const PosStyles()}) =>
+        gen.text(_posSafe(s), styles: styles);
     final hAlign = _align(headerAlign);
     final fAlign = _align(footerAlign);
     List<int> bytes = [];
@@ -213,21 +217,21 @@ class ThermalPrinter {
     }
 
     if (tenantName.trim().isNotEmpty) {
-      bytes += gen.text(tenantName.trim(),
+      bytes += txt(tenantName.trim(),
           styles: PosStyles(
               align: hAlign, bold: true, height: PosTextSize.size2, width: PosTextSize.size2));
     }
     if (title.trim().isNotEmpty) {
-      bytes += gen.text(title.trim(),
+      bytes += txt(title.trim(),
           styles: PosStyles(
               align: hAlign, bold: true, height: PosTextSize.size2, width: PosTextSize.size2));
     }
     if (subtitle.trim().isNotEmpty) {
-      bytes += gen.text(subtitle.trim(), styles: PosStyles(align: hAlign));
+      bytes += txt(subtitle.trim(), styles: PosStyles(align: hAlign));
     }
     if (address.trim().isNotEmpty) {
       for (final line in address.trim().split('\n')) {
-        bytes += gen.text(line, styles: PosStyles(align: hAlign));
+        bytes += txt(line, styles: PosStyles(align: hAlign));
       }
     }
     if (logoOk ||
@@ -239,13 +243,13 @@ class ThermalPrinter {
     }
 
     for (final line in body.split('\n')) {
-      bytes += gen.text(line, styles: const PosStyles(align: PosAlign.left));
+      bytes += txt(line, styles: const PosStyles(align: PosAlign.left));
     }
 
     if (footer.trim().isNotEmpty) {
       bytes += gen.hr();
       for (final line in footer.trim().split('\n')) {
-        bytes += gen.text(line, styles: PosStyles(align: fAlign, bold: true));
+        bytes += txt(line, styles: PosStyles(align: fAlign, bold: true));
       }
     }
     if (wordmark.trim().isNotEmpty) {
@@ -253,7 +257,7 @@ class ThermalPrinter {
       bytes += gen.feed(1);
       final max = paperSize == '80' ? 48 : 32;
       final w = wordmark.trim();
-      bytes += gen.text(w.length > max ? w.substring(0, max) : w, styles: const PosStyles(align: PosAlign.center));
+      bytes += txt(w.length > max ? w.substring(0, max) : w, styles: const PosStyles(align: PosAlign.center));
     }
 
     // Feed pendek agar baris terakhir lewat garis sobek — TANPA gen.cut().
@@ -330,4 +334,27 @@ class ThermalPrinter {
       await ensureConnected();
     } catch (_) {}
   }
+}
+
+
+/// Ubah teks jadi aman untuk printer thermal (Latin-1): ganti tanda baca
+/// Unicode umum dengan padanan ASCII, buang karakter lain (emoji, dll).
+String _posSafe(String s) {
+  const map = {
+    '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u2010': '-', '\u2011': '-',
+    '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"',
+    '\u2026': '...', '\u2022': '*', '\u00B7': '.', '\u00A0': ' ',
+    '\u202F': ' ', '\u2009': ' ', '\u200B': '', '\u2192': '->', '\u00D7': 'x',
+  };
+  final out = StringBuffer();
+  for (final r in s.runes) {
+    final ch = String.fromCharCode(r);
+    final m = map[ch];
+    if (m != null) {
+      out.write(m);
+    } else if (r == 0x0A || (r >= 0x20 && r <= 0x7E)) {
+      out.write(ch);
+    }
+  }
+  return out.toString();
 }

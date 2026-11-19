@@ -9,6 +9,8 @@ export type BookingRow = {
   customer_phone: string;
   resource_name: string;
   start_time: string;
+  created_at?: string;
+  created_by_name?: string;
   end_time: string;
   status: string;
   payment_status?: string;

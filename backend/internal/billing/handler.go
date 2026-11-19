@@ -458,6 +458,20 @@ func (h *Handler) ListTenantTransactionReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// ListTenantCashInReport — Uang masuk per tanggal bayar.
+func (h *Handler) ListTenantCashInReport(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListTenantCashInReport(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) ListTenantCustomerReport(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {

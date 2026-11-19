@@ -245,8 +245,39 @@ export const renderReceiptText = (
 const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons = true) => {
   const lines: string[] = [];
 
-  const options = Array.isArray(booking.options) ? booking.options : [];
-  const orders = Array.isArray(booking.orders) ? booking.orders : [];
+  // Baris sama (mis. tambah durasi beberapa kali) digabung — sama seperti Rincian di detail.
+  const mergeBy = <T extends { item_name?: string; quantity?: number }>(
+    rows: T[],
+    keyOf: (r: T) => string,
+    sum: (a: T, b: T) => T,
+  ) => {
+    const map = new Map<string, T>();
+    rows.forEach((r) => {
+      const k = keyOf(r);
+      const prev = map.get(k);
+      map.set(k, prev ? sum(prev, r) : { ...r });
+    });
+    return Array.from(map.values());
+  };
+  const options = mergeBy(
+    Array.isArray(booking.options) ? booking.options : [],
+    (r) => `${String(r.item_type || "").toLowerCase()}::${r.item_name || ""}`,
+    (a, b) => ({
+      ...a,
+      quantity: Math.max(Number(a.quantity || 1), 1) + Math.max(Number(b.quantity || 1), 1),
+      price_at_booking:
+        Number(a.price_at_booking || a.unit_price || 0) + Number(b.price_at_booking || b.unit_price || 0),
+    }),
+  );
+  const orders = mergeBy(
+    Array.isArray(booking.orders) ? booking.orders : [],
+    (r) => `${r.item_name || ""}::${Number(r.price_at_purchase || 0)}`,
+    (a, b) => ({
+      ...a,
+      quantity: Math.max(Number(a.quantity || 1), 1) + Math.max(Number(b.quantity || 1), 1),
+      subtotal: Number(a.subtotal || 0) + Number(b.subtotal || 0),
+    }),
+  );
   const primaryItems = options.filter((item) => {
     const type = String(item.item_type || "").toLowerCase();
     return type !== "add_on" && type !== "addon";

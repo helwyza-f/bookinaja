@@ -1,21 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Plus, Calendar as CalendarIcon, Search, LayoutGrid, Layers } from "lucide-react";
+import { Plus, CalendarDays, Calendar as CalendarIcon, Search, SlidersHorizontal, Clock3 } from "lucide-react";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
+import { BookingFilterPanel, bookingRangeLabel, type RangePreset } from "./booking-filter-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AdminSurfaceEmpty,
@@ -28,7 +23,6 @@ import {
   isOperationallyActive,
 } from "./booking-shared";
 
-type RangePreset = "today" | "7days" | "custom";
 
 // Avatar inisial customer — paritas kartu booking mobile (accentSoft + accent).
 function AvatarInitial({ name, className }: { name?: string; className?: string }) {
@@ -112,11 +106,6 @@ const getPaymentMeta = (booking: BookingRow) => {
   return { label: "Belum Dibayar", className: "bg-slate-500 text-white" };
 };
 
-const RANGE_PRESETS = [
-  { value: "today", label: "Hari ini" },
-  { value: "7days", label: "7 hari" },
-  { value: "custom", label: "Custom" },
-] as const;
 
 export function BookingsListView({
   bookings,
@@ -125,6 +114,7 @@ export function BookingsListView({
   refetch,
   canCreateBookings,
   initialResource,
+  onRangeChange,
 }: {
   bookings: BookingRow[];
   loading: boolean;
@@ -132,43 +122,53 @@ export function BookingsListView({
   refetch: () => void;
   canCreateBookings: boolean;
   initialResource?: string;
+  /** Rentang & sumbu tanggal yang perlu dimuat dari server (filter aktif). */
+  onRangeChange?: (range: { from: Date; to: Date } | undefined, by: "schedule" | "created") => void;
 }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  // Urutan: jadwal main (default) atau kapan booking dibuat (terbaru di atas).
+  // Saat "Terbaru dibuat", filter rentang tanggal juga memakai waktu dibuat.
+  const [sortMode, setSortMode] = useState<"schedule" | "created">("schedule");
   const [filterResource, setFilterResource] = useState(initialResource || "all");
   const [rangePreset, setRangePreset] = useState<RangePreset>("today");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const presetLabel = rangePreset === "today" ? "Hari ini" : rangePreset === "7days" ? "7 hari" : "Custom";
 
   const effectiveDateRange = useMemo(() => {
     const now = new Date();
     if (rangePreset === "today") return { from: startOfDay(now), to: endOfDay(now) };
     if (rangePreset === "7days") {
-      return { from: startOfDay(now), to: endOfDay(addDays(now, 6)) };
+      // Urut "Terbaru dibuat" → 7 hari terakhir (waktu dibuat tak di masa depan).
+      return sortMode === "created"
+        ? { from: startOfDay(addDays(now, -6)), to: endOfDay(now) }
+        : { from: startOfDay(now), to: endOfDay(addDays(now, 6)) };
     }
     if (customRange?.from) {
       return { from: startOfDay(customRange.from), to: endOfDay(customRange.to ?? customRange.from) };
     }
     return undefined;
-  }, [customRange, rangePreset]);
+  }, [customRange, rangePreset, sortMode]);
 
   const uniqueResources = useMemo(
     () => Array.from(new Set(bookings.map((b) => b.resource_name))).sort(),
     [bookings],
   );
 
-  const timeRangeLabel = useMemo(() => {
-    if (rangePreset === "today") return "Hari ini";
-    if (rangePreset === "7days") return "7 hari";
-    if (customRange?.from && customRange?.to) {
-      return `${format(customRange.from, "dd MMM")} - ${format(customRange.to, "dd MMM yyyy")}`;
-    }
-    if (customRange?.from) return format(customRange.from, "dd MMM yyyy");
-    return "Custom";
-  }, [customRange, rangePreset]);
+
+  useEffect(() => {
+    onRangeChange?.(effectiveDateRange, sortMode);
+  }, [effectiveDateRange, sortMode, onRangeChange]);
+
+  // Jumlah filter yang berbeda dari bawaan (Hari ini · Semua resource · Jadwal).
+  const activeFilters =
+    (rangePreset !== "today" ? 1 : 0) + (filterResource !== "all" ? 1 : 0) + (sortMode === "created" ? 1 : 0);
 
   const filteredBookings = useMemo(() => {
-    return bookings.filter((b) => {
-      const bDate = new Date(b.start_time);
+    const byCreated = sortMode === "created";
+    const rows = bookings.filter((b) => {
+      const bDate = new Date(byCreated && b.created_at ? b.created_at : b.start_time);
       const matchSearch =
         b.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         b.customer_phone.includes(searchQuery);
@@ -177,87 +177,60 @@ export function BookingsListView({
         !effectiveDateRange || (bDate >= effectiveDateRange.from && bDate <= effectiveDateRange.to);
       return matchSearch && matchResource && matchDate;
     });
-  }, [bookings, searchQuery, filterResource, effectiveDateRange]);
+    const t = (v?: string) => (v ? new Date(v).getTime() : 0);
+    return rows.sort((a, b) =>
+      byCreated
+        ? t(b.created_at) - t(a.created_at)
+        : t(a.start_time) - t(b.start_time),
+    );
+  }, [bookings, searchQuery, filterResource, effectiveDateRange, sortMode]);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
-      {/* Pencarian */}
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          placeholder="Cari customer / WA"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-10 rounded-xl pl-10"
+      {/* Satu baris: cari + tombol Filter (waktu, urutan, resource di popover) — paritas mobile */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            placeholder="Cari customer / WA"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-10 rounded-xl pl-10"
+          />
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => setFilterOpen(true)}
+          className={cn(
+            "relative h-10 gap-2 rounded-xl px-3",
+            activeFilters > 0 &&
+              "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white",
+          )}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          <span className="hidden sm:inline">Filter</span>
+          {activeFilters > 0 ? (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bookinaja-600)] px-1 text-[10px] font-bold text-white">
+              {activeFilters}
+            </span>
+          ) : null}
+        </Button>
+        <BookingFilterPanel
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+          rangePreset={rangePreset}
+          setRangePreset={setRangePreset}
+          customRange={customRange}
+          setCustomRange={setCustomRange}
+          sortMode={sortMode}
+          setSortMode={setSortMode}
+          filterResource={filterResource}
+          setFilterResource={setFilterResource}
+          resources={uniqueResources}
+          activeRange={effectiveDateRange}
+          activeFilters={activeFilters}
+          count={filteredBookings.length}
         />
-      </div>
-
-      {/* Sumbu waktu (chip) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {RANGE_PRESETS.map((preset) => (
-          <button
-            key={preset.value}
-            type="button"
-            onClick={() => setRangePreset(preset.value)}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-              rangePreset === preset.value
-                ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-            )}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-      {rangePreset === "custom" ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className="h-9 w-full justify-start rounded-lg border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-slate-800 dark:bg-slate-900/30"
-            >
-              <CalendarIcon className="mr-2 h-4 w-4 text-[var(--bookinaja-600)]" />
-              {timeRangeLabel}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
-            align="start"
-          >
-            <Calendar
-              mode="range"
-              selected={customRange}
-              onSelect={setCustomRange}
-              numberOfMonths={1}
-              className="w-full [--cell-size:2.4rem]"
-            />
-          </PopoverContent>
-        </Popover>
-      ) : null}
-
-      {/* Sumbu resource (chip) */}
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0">
-        {[{ value: "all", label: "Semua" }, ...uniqueResources.map((r) => ({ value: r, label: r }))].map(
-          (r) => {
-            const on = filterResource === r.value;
-            return (
-              <button
-                key={r.value}
-                type="button"
-                onClick={() => setFilterResource(r.value)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                  on
-                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
-                    : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5",
-                )}
-              >
-                {r.label}
-              </button>
-            );
-          },
-        )}
       </div>
 
       {/* Konten */}
@@ -294,17 +267,27 @@ export function BookingsListView({
         />
       ) : (
         <>
-          <div className="flex items-center gap-2 px-1 pt-1">
-            {filterResource === "all" ? (
-              <LayoutGrid className="h-4 w-4 text-[var(--bookinaja-600)]" />
-            ) : (
-              <Layers className="h-4 w-4 text-[var(--bookinaja-600)]" />
-            )}
-            <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
-              {filterResource === "all" ? "Semua resource" : filterResource}
+          {/* Ringkasan filter aktif + rentang tanggal nyata — klik = buka Filter */}
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            className="flex w-full items-center gap-1.5 px-1 pt-1 text-left text-xs"
+          >
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[var(--bookinaja-600)]" />
+            <span className="min-w-0 truncate">
+              <span className="font-extrabold text-slate-900 dark:text-white">{presetLabel}</span>
+              <span className="text-slate-400">  {bookingRangeLabel(effectiveDateRange)}</span>
+              {filterResource !== "all" || sortMode === "created" ? (
+                <span className="text-slate-500 dark:text-slate-400">
+                  {"  ·  "}
+                  {[filterResource !== "all" ? filterResource : "", sortMode === "created" ? "Terbaru dibuat" : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              ) : null}
             </span>
-            <span className="text-xs text-slate-400">· {filteredBookings.length} booking</span>
-          </div>
+            <span className="ml-auto shrink-0 font-semibold text-slate-400">{filteredBookings.length} booking</span>
+          </button>
           <div className="space-y-2">
             {filteredBookings.map((b) => {
               const statusMeta = getBookingStatusMeta(b);
@@ -341,6 +324,15 @@ export function BookingsListView({
                         {b.resource_name ? `  ·  ${b.resource_name}` : ""}
                       </span>
                     </div>
+                    {b.created_at ? (
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+                        <Clock3 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">
+                          Dibuat {bookingDateShort(new Date(b.created_at))}, {format(new Date(b.created_at), "HH:mm")}
+                          {b.created_by_name ? ` · ${b.created_by_name}` : ""}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <Badge
                         className={cn(

@@ -1625,10 +1625,16 @@ export function BookingDetailView({
     payment_status: booking.payment_status,
     options: booking.options,
     orders: booking.orders,
-    // Potongan promo booking → baris diskon di nota (subtotal = total + potongan).
-    ...(Number(booking.discount_amount || 0) > 0
+    // Aturan harga (happy hour/BOGO) & potongan promo → baris penyesuaian di nota,
+    // subtotal = total − aturan + potongan (sama dengan Rincian di detail).
+    ...(Number(booking.discount_amount || 0) > 0 || pricingRuleDiscount !== 0
       ? {
-          items_subtotal: Number(booking.grand_total || 0) + Number(booking.discount_amount || 0),
+          items_subtotal:
+            Number(booking.grand_total || 0) +
+            Number(booking.discount_amount || 0) -
+            pricingRuleDiscount,
+          rule_adjust: pricingRuleDiscount,
+          rule_label: pricingRuleNames || "Aturan harga",
           discount_amount: Number(booking.discount_amount || 0),
           discount_label: booking.promo_code ? `Promo ${booking.promo_code}` : "Diskon",
         }

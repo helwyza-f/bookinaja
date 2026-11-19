@@ -4,7 +4,7 @@
 // daftar ringkas (nama · kunjungan · WA) → detail: header + status data,
 // KPI 2×2 (kunjungan, belanja, rata-rata, reward), WA/Telepon, member harga
 // khusus, kartu stempel, info, catatan, riwayat. Tanpa tier/poin (dipensiunkan).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import {
   CalendarCheck,
@@ -267,20 +267,62 @@ export default function CustomersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
-  const fetchCustomers = async () => {
-    try {
-      const res = await api.get("/customers");
-      setCustomers(res.data || []);
-    } catch {
-      toast.error("Gagal memuat data pelanggan");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Halaman 50 per muat + cari di server; muat lanjutan saat scroll mendekati
+  // akhir daftar (infinite scroll). Ringkasan dari server (seluruh pelanggan).
+  const PAGE = 50;
+  const [total, setTotal] = useState(0);
+  const [serverSummary, setServerSummary] = useState({ total: 0, active: 0, spent: 0 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const reqSeq = useRef(0);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const fetchPage = useCallback(
+    async (offset: number) => {
+      const seq = ++reqSeq.current;
+      if (offset > 0) setLoadingMore(true);
+      try {
+        const res = await api.get("/customers", { params: { limit: PAGE, offset, q: query.trim() } });
+        if (seq !== reqSeq.current) return;
+        const items = (res.data?.items || []) as CustomerRow[];
+        setCustomers((cur) => (offset === 0 ? items : [...cur, ...items]));
+        setTotal(Number(res.data?.total || 0));
+        const sm = res.data?.summary || {};
+        setServerSummary({
+          total: Number(sm.total || 0),
+          active: Number(sm.active_30d || 0),
+          spent: Number(sm.total_spent || 0),
+        });
+      } catch {
+        if (seq === reqSeq.current) toast.error("Gagal memuat data pelanggan");
+      } finally {
+        if (seq === reqSeq.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [query],
+  );
+  const fetchCustomers = useCallback(() => fetchPage(0), [fetchPage]);
 
   useEffect(() => {
-    void fetchCustomers();
-  }, []);
+    const t = window.setTimeout(() => void fetchPage(0), query.trim() ? 250 : 0);
+    return () => window.clearTimeout(t);
+  }, [fetchPage, query]);
+
+  const hasMore = customers.length < total;
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !loadingMore) void fetchPage(customers.length);
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, loadingMore, customers.length, fetchPage]);
 
   const fetchDetail = async (id: string) => {
     setSelectedId(id);
@@ -332,13 +374,7 @@ export default function CustomersPage() {
     }
   };
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter((c) =>
-      [c.name, c.phone, c.email, c.global_name].some((v) => (v || "").toLowerCase().includes(q)),
-    );
-  }, [customers, query]);
+  const filtered = customers;
 
   const d = detail;
   const avg = d && d.total_visits > 0 ? d.total_spent / d.total_visits : null;
@@ -351,13 +387,7 @@ export default function CustomersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDesktop, filtered]);
 
-  const summary = useMemo(() => {
-    const monthAgo = Date.now() - 30 * 86_400_000;
-    return {
-      active: customers.filter((c) => c.last_visit && new Date(c.last_visit).getTime() >= monthAgo).length,
-      spent: customers.reduce((a, c) => a + (c.total_spent || 0), 0),
-    };
-  }, [customers]);
+  const summary = serverSummary;
 
   const openEdit = () => {
     if (!d) return;
@@ -531,7 +561,7 @@ export default function CustomersPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Pelanggan</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {loading ? "Memuat…" : `${customers.length} pelanggan tersimpan`}
+            {loading ? "Memuat…" : `${serverSummary.total} pelanggan tersimpan`}
           </p>
         </div>
         <div className="flex w-full gap-2 sm:max-w-md">
@@ -556,9 +586,9 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {!loading && customers.length > 0 ? (
+      {!loading && serverSummary.total > 0 ? (
         <div className="hidden grid-cols-3 gap-3 sm:grid">
-          <SummaryTile icon={Users} label="Total pelanggan" value={String(customers.length)} />
+          <SummaryTile icon={Users} label="Total pelanggan" value={String(serverSummary.total)} />
           <SummaryTile icon={History} label="Aktif 30 hari" value={String(summary.active)} />
           <SummaryTile icon={Wallet} label="Total belanja" value={shortRp(summary.spent)} />
         </div>
@@ -628,6 +658,11 @@ export default function CustomersPage() {
               })}
             </div>
           )}
+          {!loading && hasMore ? (
+            <div ref={sentinelRef} className="py-4 text-center text-xs text-slate-400">
+              {loadingMore ? "Memuat…" : `Menampilkan ${customers.length} dari ${total}`}
+            </div>
+          ) : null}
         </div>
 
         {isDesktop ? (

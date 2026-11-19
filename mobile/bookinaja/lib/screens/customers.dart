@@ -112,11 +112,25 @@ class _CustomersScreenState extends State<CustomersScreen> {
               }
               return RefreshIndicator(
                 onRefresh: ctrl.load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _CustomerRow(list[i]),
+                child: NotificationListener<ScrollNotification>(
+                  // Infinite scroll: muat halaman berikutnya saat dekat akhir.
+                  onNotification: (n) {
+                    if (n.metrics.pixels >= n.metrics.maxScrollExtent - 400) ctrl.loadMore();
+                    return false;
+                  },
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    itemCount: list.length + (ctrl.hasMore ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => i < list.length
+                        ? _CustomerRow(list[i])
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Center(
+                              child: Text('Menampilkan ${list.length} dari ${ctrl.total}', style: BKText.hintN),
+                            ),
+                          ),
+                  ),
                 ),
               );
             },

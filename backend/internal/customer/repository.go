@@ -994,19 +994,11 @@ func (r *Repository) ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID
 	return nil
 }
 
-
-
-
-func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Customer, error) {
-	var customers []Customer
-	cacheKey := fmt.Sprintf("customer:tenant:%s", tenantID.String())
-	if r.cacheGet(ctx, cacheKey, &customers) {
-		return customers, nil
-	}
-	// Pelanggan tenant = punya booking ATAU self-order (sales_orders) di tenant ini.
-	// Sebelumnya hanya cek bookings, sehingga customer yang cuma self-order/menu
-	// tak pernah muncul di daftar pelanggan (CRM) POS.
-	query := `
+// Pelanggan tenant = punya booking ATAU self-order (sales_orders) di tenant ini,
+// alias/notes per tenant, atau dibuat tenant ini. $1 = tenant_id.
+// Dipecah SELECT / FROM karena c.* sudah punya kolom total_spent & last_visit
+// → alias di subquery jadi ambigu; urut & filter pakai ekspresi lengkap.
+const customerListSelectSQL = `
 		SELECT
 			c.*,
 			(SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1) AS tenant_alias,
@@ -1020,8 +1012,9 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 			NULLIF(GREATEST(
 				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
 				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
-			), 'epoch'::timestamptz) AS last_visit
-		FROM customers c
+			), 'epoch'::timestamptz) AS last_visit`
+
+const customerListFromSQL = `		FROM customers c
 		LEFT JOIN LATERAL (
 			SELECT
 				COUNT(*) FILTER (WHERE b.status IN ('confirmed', 'pending', 'active', 'ongoing', 'completed')) AS total_visits,
@@ -1044,8 +1037,24 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
 		) OR EXISTS (
 			SELECT 1 FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = $1
-		) OR c.tenant_id = $1
-		ORDER BY (COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0)) DESC, c.updated_at DESC`
+		) OR c.tenant_id = $1`
+
+const (
+	custSpentExpr     = `(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))`
+	custLastExpr      = `NULLIF(GREATEST(COALESCE(bstats.last_visit, 'epoch'::timestamptz), COALESCE(ostats.last_visit, 'epoch'::timestamptz)), 'epoch'::timestamptz)`
+	customerListOrder = ` ORDER BY ` + custSpentExpr + ` DESC, c.updated_at DESC`
+)
+
+// CustomerListMaxRows — batas aman GET /customers tanpa pagination (klien lama).
+const CustomerListMaxRows = 2000
+
+func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Customer, error) {
+	var customers []Customer
+	cacheKey := fmt.Sprintf("customer:tenant:%s", tenantID.String())
+	if r.cacheGet(ctx, cacheKey, &customers) {
+		return customers, nil
+	}
+	query := customerListSelectSQL + customerListFromSQL + customerListOrder + fmt.Sprintf(` LIMIT %d`, CustomerListMaxRows)
 	err := r.db.SelectContext(ctx, &customers, query, tenantID)
 	for i := range customers {
 		customers[i].ApplyTenantAlias()
@@ -1054,6 +1063,87 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
 	}
 	return customers, err
+}
+
+// CustomerPageSummary — ringkasan seluruh pelanggan tenant (bukan per halaman).
+type CustomerPageSummary struct {
+	Total      int   `db:"total" json:"total"`
+	Active30d  int   `db:"active_30d" json:"active_30d"`
+	TotalSpent int64 `db:"total_spent" json:"total_spent"`
+}
+
+// FindByTenantPage — satu halaman pelanggan + total hasil pencarian + ringkasan.
+// [q] mencari nama (global/alias), telepon, email.
+func (r *Repository) FindByTenantPage(ctx context.Context, tenantID uuid.UUID, q, sort string, limit, offset int) ([]Customer, int, CustomerPageSummary, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	// customerListFromSQL diakhiri WHERE (...) OR ... → bungkus agar AND aman.
+	from := customerListFromSQL
+	args := []any{tenantID}
+	search := ""
+	if t := strings.TrimSpace(q); t != "" {
+		args = append(args, "%"+t+"%")
+		search = ` AND (c.name ILIKE $2 OR c.phone ILIKE $2 OR COALESCE(c.email,'') ILIKE $2
+			OR EXISTS (SELECT 1 FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1 AND n.name ILIKE $2)`
+		// Nomor: cocokkan digit saja, abaikan awalan 0/62 (0812… = 62812…).
+		digits := strings.Map(func(r rune) rune {
+			if r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, t)
+		digits = strings.TrimPrefix(digits, "62")
+		digits = strings.TrimPrefix(digits, "0")
+		if len(digits) >= 3 {
+			args = append(args, "%"+digits+"%")
+			search += ` OR regexp_replace(COALESCE(c.phone,''), '\D', '', 'g') LIKE $3`
+		}
+		search += `)`
+	}
+	order := customerListOrder
+	switch sort {
+	case "frequent":
+		order = ` ORDER BY (COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0)) DESC, ` + custLastExpr + ` DESC NULLS LAST, c.name ASC`
+	case "recent":
+		order = ` ORDER BY ` + custLastExpr + ` DESC NULLS LAST, c.name ASC`
+	case "name":
+		order = ` ORDER BY LOWER(COALESCE((SELECT n.name FROM customer_tenant_names n WHERE n.customer_id = c.id AND n.tenant_id = $1), c.name)) ASC`
+	}
+	var sum CustomerPageSummary
+	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS total,
+			COUNT(*) FILTER (WHERE lv >= NOW() - INTERVAL '30 days') AS active_30d,
+			COALESCE(SUM(ts),0)::bigint AS total_spent
+		FROM (SELECT `+custSpentExpr+` AS ts, `+custLastExpr+` AS lv `+from+`) x`, tenantID); err != nil {
+		return nil, 0, sum, err
+	}
+	total := sum.Total
+	if search != "" {
+		if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM (SELECT c.id `+wrapWhere(from)+search+`) x`, args...); err != nil {
+			return nil, 0, sum, err
+		}
+	}
+	var customers []Customer
+	query := customerListSelectSQL + wrapWhere(from) + search + order + fmt.Sprintf(` LIMIT %d OFFSET %d`, limit, offset)
+	if err := r.db.SelectContext(ctx, &customers, query, args...); err != nil {
+		return nil, 0, sum, err
+	}
+	for i := range customers {
+		customers[i].ApplyTenantAlias()
+	}
+	return customers, total, sum, nil
+}
+
+// wrapWhere mengurung kondisi WHERE terakhir (gabungan OR) agar bisa di-AND-kan.
+func wrapWhere(from string) string {
+	i := strings.LastIndex(from, "WHERE ")
+	if i < 0 {
+		return from
+	}
+	return from[:i] + "WHERE (" + from[i+len("WHERE "):] + ")"
 }
 
 // SegmentCustomer = baris ringkas hasil segmentasi CRM (Fase 3).

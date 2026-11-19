@@ -220,8 +220,10 @@ func (h *Handler) ListAll(c *gin.Context) {
 	status := c.Query("status")
 	from := c.Query("from")
 	to := c.Query("to")
-
-	bookings, err := h.service.ListByTenant(c.Request.Context(), tenantID, status, from, to)
+	// ?by=created → from/to memfilter waktu dibuat (bukan jadwal);
+	// ?limit= opsional, dibatasi BookingListMaxRows.
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	bookings, err := h.service.ListByTenant(c.Request.Context(), tenantID, status, from, to, c.Query("by"), limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

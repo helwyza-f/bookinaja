@@ -976,7 +976,6 @@ func (s *Service) SyncStats(ctx context.Context, customerID uuid.UUID, totalSpen
 	return s.repo.IncrementStats(ctx, customerID, totalSpent)
 }
 
-
 // GetDashboardData menyiapkan data untuk Portal Customer (/me) dengan pemisahan Active vs History.
 func (s *Service) GetDashboardData(ctx context.Context, customerID uuid.UUID) (*CustomerDashboardData, error) {
 	cust, err := s.repo.FindByID(ctx, customerID)
@@ -1447,6 +1446,14 @@ func (s *Service) ListByTenant(ctx context.Context, tenantID string) ([]Customer
 	return s.repo.FindByTenant(ctx, tID)
 }
 
+func (s *Service) ListByTenantPage(ctx context.Context, tenantID, q, sort string, limit, offset int) ([]Customer, int, CustomerPageSummary, error) {
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return nil, 0, CustomerPageSummary{}, fmt.Errorf("id tenant tidak valid")
+	}
+	return s.repo.FindByTenantPage(ctx, tID, q, sort, limit, offset)
+}
+
 // Segment mengembalikan pelanggan tenant yang cocok segmen RFM (Fase 3 CRM).
 func (s *Service) Segment(ctx context.Context, tenantID, segType string, lapsedDays, limit int) ([]SegmentCustomer, error) {
 	tID, err := uuid.Parse(tenantID)
@@ -1686,8 +1693,6 @@ func (s *Service) AdminUpdateCustomer(ctx context.Context, id, tenantID string, 
 	_ = s.repo.SetTenantName(ctx, cID, tID, strings.TrimSpace(req.Name), nil)
 	return s.repo.AdminUpdateCustomer(ctx, cID, tID, req)
 }
-
-
 
 func (s *Service) sendOTP(ctx context.Context, key, phone, name, purpose string) error {
 	if err := s.enforceOTPSendLimit(ctx, key); err != nil {

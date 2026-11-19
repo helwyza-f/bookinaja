@@ -2078,6 +2078,22 @@ func (r *Repository) SettlePaymentCash(ctx context.Context, id, tenantID uuid.UU
 	if _, err := tx.ExecContext(ctx, query, id, tenantID); err != nil {
 		return err
 	}
+	// Catat nominal yang diterima sebagai pembayaran terverifikasi — sumber
+	// laporan "Uang masuk" & Z-Report (per tanggal bayar). Tanpa baris ini
+	// pelunasan tunai booking tak punya nominal & waktu terima.
+	if received := booking.GrandTotal - booking.PaidAmount; received > 0 {
+		now := time.Now()
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO booking_payment_attempts (
+				id, booking_id, tenant_id, customer_id, method_code, method_label, category, verification_type, payment_scope,
+				amount, status, payer_note, metadata, submitted_at, verified_at, created_at, updated_at
+			) VALUES ($1,$2,$3,$4,'cash','Tunai','manual','manual','settlement',$5,'verified','Pelunasan tunai oleh admin',
+				'{"source":"admin_cash_settle","method":"cash"}'::jsonb,$6,$6,$6,$6)`,
+			uuid.New(), id, tenantID, booking.CustomerID, int64(math.Round(received)), now,
+		); err != nil {
+			return err
+		}
+	}
 	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
 		BookingID:   id,
 		TenantID:    tenantID,
@@ -2212,10 +2228,25 @@ func (r *Repository) ListUpcoming(ctx context.Context, resourceID uuid.UUID, fro
 // tunggal). [from]/[to] opsional (rentang tanggal YYYY-MM-DD, difilter pada
 // start_time; inklusif). Cache hanya dipakai untuk kueri tanpa rentang (jalur
 // umum "semua"/per-status) agar tak meledakkan key untuk rentang ad-hoc.
-func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, status, from, to string) ([]BookingDetail, error) {
+// BookingListMaxRows — batas aman jumlah baris /bookings (pencegah respons
+// membengkak saat data tenant sudah ribuan). Klien seharusnya mengirim from/to.
+const BookingListMaxRows = 1000
+
+func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, status, from, to, by string, limit int) ([]BookingDetail, error) {
 	from = strings.TrimSpace(from)
 	to = strings.TrimSpace(to)
-	useCache := from == "" && to == ""
+	if limit <= 0 || limit > BookingListMaxRows {
+		limit = BookingListMaxRows
+	}
+	// Kolom tanggal filter: jadwal (default) atau waktu dibuat (?by=created).
+	dateCol := "b.start_time"
+	order := " ORDER BY b.created_at DESC"
+	if by == "created" {
+		dateCol = "b.created_at"
+	} else if from != "" || to != "" {
+		order = " ORDER BY b.start_time ASC"
+	}
+	useCache := from == "" && to == "" && limit == BookingListMaxRows
 	cacheKey := reservationTenantBookingsCacheKey(tenantID, status)
 	if useCache {
 		var cached []BookingDetail
@@ -2230,7 +2261,16 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 		COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') as timezone,
 		COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = b.tenant_id), c.name) as customer_name, c.phone as customer_phone, res.name as resource_name,
 		COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) as total_resource,
-		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb
+		COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_fnb,
+		-- Pembuat booking: nama admin dari event booking.created; booking mandiri = "Pelanggan".
+		COALESCE((
+			SELECT CASE WHEN NULLIF(BTRIM(be.actor_name), '') IS NULL THEN NULL
+			            WHEN be.actor_type = 'customer' THEN 'Pelanggan'
+			            ELSE BTRIM(be.actor_name) END
+			FROM booking_events be
+			WHERE be.booking_id = b.id AND be.event_type = 'booking.created'
+			ORDER BY be.created_at ASC LIMIT 1
+		), '') as created_by_name
 		FROM bookings b
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
@@ -2242,16 +2282,20 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 		args = append(args, status)
 		query += fmt.Sprintf(" AND b.status = $%d", len(args))
 	}
+	// Batas hari diinterpretasi di zona tenant (bukan UTC sesi DB).
+	tzExpr := "COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta')"
 	if from != "" {
 		args = append(args, from)
-		query += fmt.Sprintf(" AND b.start_time >= $%d::date", len(args))
+		query += fmt.Sprintf(" AND %s >= ($%d::date::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
 	}
 	if to != "" {
 		args = append(args, to)
-		query += fmt.Sprintf(" AND b.start_time < ($%d::date + INTERVAL '1 day')", len(args))
+		query += fmt.Sprintf(" AND %s < (($%d::date + 1)::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
 	}
+	args = append(args, limit)
+	query += order + fmt.Sprintf(" LIMIT $%d", len(args))
 
-	if err := r.db.SelectContext(ctx, &res, query+" ORDER BY b.created_at DESC", args...); err != nil {
+	if err := r.db.SelectContext(ctx, &res, query, args...); err != nil {
 		return nil, err
 	}
 
@@ -3038,4 +3082,15 @@ func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID 
 	}
 	r.InvalidateBookingCacheByID(ctx, bookingID)
 	return nil
+}
+
+// SetCreatedEventActor menandai event booking.created dengan admin pembuatnya
+// (CreateWithItems selalu mencatat "customer"). Dipakai jalur booking manual.
+func (r *Repository) SetCreatedEventActor(ctx context.Context, bookingID uuid.UUID, actor ActorContext) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE booking_events
+		SET actor_type = $2, actor_user_id = $3, actor_name = $4, actor_email = $5, actor_role = $6
+		WHERE booking_id = $1 AND event_type = 'booking.created'`,
+		bookingID, defaultString(actor.Type, "admin"), actor.UserID, actor.Name, actor.Email, actor.Role)
+	return err
 }

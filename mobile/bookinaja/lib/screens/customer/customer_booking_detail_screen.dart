@@ -665,15 +665,53 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       );
 
   // --- Rincian pesanan ---
-  Widget _itemsCard(BookingDetail d) => BKCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final o in d.options) _lineRow(o.name, o.quantity, o.subtotal),
-            for (final o in d.orders) _lineRow(o.name, o.quantity, o.subtotal),
+  // Baris sama digabung + penyesuaian harga/diskon → sama dengan Rincian admin.
+  Widget _itemsCard(BookingDetail d) {
+    final keys = <String>[];
+    final qty = <String, int>{};
+    final sub = <String, int>{};
+    final names = <String, String>{};
+    for (final o in [...d.options, ...d.orders]) {
+      final k = '${o.kind}::${o.name}';
+      if (!qty.containsKey(k)) {
+        keys.add(k);
+        qty[k] = 0;
+        sub[k] = 0;
+        names[k] = o.name;
+      }
+      qty[k] = qty[k]! + o.quantity;
+      sub[k] = sub[k]! + o.subtotal;
+    }
+    final hasAdj = d.ruleDiscount != 0 || d.discountAmount > 0;
+    final itemsTotal = sub.values.fold<int>(0, (a, v) => a + v);
+    final discLabel = d.promoCode.isNotEmpty
+        ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
+        : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+    Widget adj(String label, String value, Color color) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(child: Text(label, style: BKText.bodyN.copyWith(color: BK.ink))),
+            Text(value, style: BKText.bodyStrong.copyWith(color: color)),
+          ]),
+        );
+    return BKCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final k in keys) _lineRow(names[k]!, qty[k]!, sub[k]!),
+          if (hasAdj) ...[
+            const Divider(height: 18, color: BK.line),
+            adj('Subtotal', 'Rp${rupiah(itemsTotal)}', BK.ink),
+            if (d.ruleDiscount != 0)
+              adj(d.ruleNames.isNotEmpty ? d.ruleNames : 'Aturan harga',
+                  '${d.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(d.ruleDiscount.abs())}',
+                  d.ruleDiscount < 0 ? BK.live : BK.ink),
+            if (d.discountAmount > 0) adj(discLabel, '− Rp${rupiah(d.discountAmount)}', BK.live),
           ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 
   Widget _lineRow(String name, int qty, int subtotal) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
