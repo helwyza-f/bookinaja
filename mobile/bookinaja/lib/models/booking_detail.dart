@@ -343,6 +343,19 @@ class BookingDetail {
   final List<PaymentAttempt> attempts;
   final List<OrderLine> orders;
   final List<OrderLine> options;
+
+  /// Rincian berurutan seperti struk: paket utama → add-on → F&B → biaya lain
+  /// → tambahan setelah sesi (urutan dalam kelompok = urutan backend/ditambah).
+  List<OrderLine> get orderedLines {
+    final pre = options.where((o) => !o.postSession).toList();
+    final custom = pre.where((o) => o.itemType == 'custom').toList();
+    return [
+      ...pre.where((o) => o.itemType != 'custom'),
+      ...orders,
+      ...custom,
+      ...options.where((o) => o.postSession),
+    ];
+  }
   final List<TimelineEvent> events;
   final List<PaymentMethodOption> paymentMethods;
 

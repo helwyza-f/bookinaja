@@ -671,7 +671,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     final qty = <String, int>{};
     final sub = <String, int>{};
     final names = <String, String>{};
-    for (final o in [...d.options, ...d.orders]) {
+    for (final o in d.orderedLines) {
       final k = '${o.kind}::${o.name}';
       if (!qty.containsKey(k)) {
         keys.add(k);

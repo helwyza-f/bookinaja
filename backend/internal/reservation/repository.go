@@ -870,7 +870,14 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 		FROM booking_options bo
 		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, b.ID)
+		ORDER BY bo.post_session ASC,
+			CASE
+				WHEN ri.item_type IN ('main_option', 'console_option', 'main') THEN 0
+				WHEN ri.item_type = 'add_on' THEN 1
+				WHEN bo.resource_item_id IS NULL THEN 3
+				ELSE 2
+			END,
+			bo.created_at ASC, bo.price_at_booking DESC, bo.id`, b.ID)
 	if err != nil {
 		return err
 	}
@@ -883,7 +890,7 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
-		ORDER BY oi.created_at DESC`, b.ID)
+		ORDER BY oi.created_at ASC, oi.id`, b.ID)
 	if err != nil {
 		return err
 	}
@@ -2643,7 +2650,14 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 		FROM booking_options bo
 		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id
 		WHERE bo.booking_id = $1
-		ORDER BY bo.post_session ASC, bo.price_at_booking DESC`, receipt.ID); err != nil {
+		ORDER BY bo.post_session ASC,
+			CASE
+				WHEN ri.item_type IN ('main_option', 'console_option', 'main') THEN 0
+				WHEN ri.item_type = 'add_on' THEN 1
+				WHEN bo.resource_item_id IS NULL THEN 3
+				ELSE 2
+			END,
+			bo.created_at ASC, bo.price_at_booking DESC, bo.id`, receipt.ID); err != nil {
 		return nil, err
 	}
 
@@ -2654,7 +2668,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
-		ORDER BY oi.created_at DESC`, receipt.ID); err != nil {
+		ORDER BY oi.created_at ASC, oi.id`, receipt.ID); err != nil {
 		return nil, err
 	}
 
