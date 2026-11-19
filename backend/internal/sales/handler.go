@@ -334,6 +334,18 @@ func (h *Handler) List(c *gin.Context) {
 			}
 		}
 	}
+	// Mode Riwayat (?range=today|week|month|all): transaksi final per rentang,
+	// halaman offset + ringkasan total seluruh rentang.
+	if rng := strings.TrimSpace(c.Query("range")); rng != "" {
+		offset, _ := strconv.Atoi(c.Query("offset"))
+		page, err := h.service.ListHistory(c.Request.Context(), tenantID, kinds, rng, c.Query("search"), limit, offset)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, page)
+		return
+	}
 	items, err := h.service.ListByTenant(c.Request.Context(), tenantID, limit, c.Query("status"), c.Query("search"), kinds)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

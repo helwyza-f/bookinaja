@@ -668,6 +668,10 @@ func (s *Service) ListByTenant(ctx context.Context, tenantID uuid.UUID, limit in
 	return s.repo.ListByTenant(ctx, tenantID, limit, status, search, kinds)
 }
 
+func (s *Service) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds []string, rng, search string, limit, offset int) (HistoryPage, error) {
+	return s.repo.ListHistory(ctx, tenantID, kinds, rng, search, limit, offset)
+}
+
 func (s *Service) ListOpenByTenant(ctx context.Context, tenantID uuid.UUID, limit int) ([]Order, error) {
 	return s.repo.ListOpenByTenant(ctx, tenantID, limit)
 }

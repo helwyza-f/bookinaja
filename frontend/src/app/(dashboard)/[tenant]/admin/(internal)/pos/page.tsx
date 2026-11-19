@@ -488,7 +488,11 @@ export default function POSPage() {
   const [historyRange, setHistoryRange] = useState<"today" | "week" | "month" | "all">("week");
   const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const historyLoadedRef = useRef(false);
+  // Ringkasan seluruh rentang dari server (bukan cuma baris yang dimuat).
+  const [historyMeta, setHistoryMeta] = useState<{ total: number; amount: number } | null>(null);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const historyReqRef = useRef(0);
+  const historySentinelRef = useRef<HTMLDivElement>(null);
 
   const canReadPos = hasPermission(adminUser, "pos.read");
   const canOperateSession = hasPermission(adminUser, [
@@ -542,28 +546,60 @@ export default function POSPage() {
     return () => query.removeEventListener("change", syncViewport);
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    if (!canReadPos) return;
-    setHistoryLoading(true);
-    try {
-      const res = await api.get("/sales-orders", {
-        params: { limit: 50, kind: "menu" },
-      });
-      setHistoryRows(Array.isArray(res.data?.items) ? res.data.items : []);
-      historyLoadedRef.current = true;
-    } catch {
-      setHistoryRows([]);
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, [canReadPos]);
+  // Riwayat per rentang + cari di server, halaman 50 (infinite scroll).
+  const HISTORY_PAGE = 50;
+  const loadHistory = useCallback(
+    async (more = false) => {
+      if (!canReadPos) return;
+      const seq = more ? historyReqRef.current : ++historyReqRef.current;
+      if (more) setHistoryLoadingMore(true);
+      else setHistoryLoading(true);
+      try {
+        const res = await api.get("/sales-orders", {
+          params: {
+            kind: "menu",
+            range: historyRange,
+            search: searchQuery.trim() || undefined,
+            limit: HISTORY_PAGE,
+            offset: more ? historyRows.length : 0,
+          },
+        });
+        if (seq !== historyReqRef.current) return;
+        const items: HistoryRow[] = Array.isArray(res.data?.items) ? res.data.items : [];
+        setHistoryRows((prev) => (more ? [...prev, ...items] : items));
+        setHistoryMeta({ total: Number(res.data?.total || 0), amount: Number(res.data?.total_amount || 0) });
+      } catch {
+        if (seq === historyReqRef.current && !more) {
+          setHistoryRows([]);
+          setHistoryMeta(null);
+        }
+      } finally {
+        if (more) setHistoryLoadingMore(false);
+        else if (seq === historyReqRef.current) setHistoryLoading(false);
+      }
+    },
+    [canReadPos, historyRange, searchQuery, historyRows.length],
+  );
+  const loadHistoryRef = useRef(loadHistory);
+  loadHistoryRef.current = loadHistory;
 
-  // Muat Riwayat lazy sekali saat tab pertama dibuka (paritas mobile).
+  // Muat ulang saat tab Riwayat dibuka / rentang / kata kunci berubah (debounce cari).
   useEffect(() => {
-    if (board === "history" && !historyLoadedRef.current) {
-      void loadHistory();
-    }
-  }, [board, loadHistory]);
+    if (board !== "history") return;
+    const t = window.setTimeout(() => void loadHistoryRef.current(false), searchQuery.trim() ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [board, historyRange, searchQuery]);
+
+  const historyHasMore = historyMeta != null && historyRows.length < historyMeta.total;
+  useEffect(() => {
+    const el = historySentinelRef.current;
+    if (!el || !historyHasMore) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting && !historyLoadingMore) void loadHistoryRef.current(true);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [historyHasMore, historyLoadingMore, historyRows.length]);
 
   const openActionDetail = useCallback(
     async (item: POSFeedItem) => {
@@ -825,30 +861,6 @@ export default function POSPage() {
   );
   const currentLane = laneDefs.find((l) => l.key === lane) ?? laneDefs[0];
 
-  // Batas bawah rentang waktu Riwayat (null = semua).
-  const historyFrom = (range: typeof historyRange): number | null => {
-    const now = Date.now();
-    if (range === "today") return new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-    if (range === "week") return now - 7 * 86400000;
-    if (range === "month") return now - 30 * 86400000;
-    return null;
-  };
-  const historyInRange = (r: HistoryRow, from: number | null) => {
-    if (from == null) return true;
-    if (!r.created_at) return false;
-    const t = new Date(r.created_at).getTime();
-    return !Number.isNaN(t) && t >= from;
-  };
-  const filteredHistory = useMemo(
-    () => historyRows.filter((r) => historyInRange(r, historyFrom(historyRange))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [historyRows, historyRange],
-  );
-  const historyTotal = useMemo(
-    () => filteredHistory.reduce((s, r) => s + Math.round(Number(r.grand_total || 0)), 0),
-    [filteredHistory],
-  );
-
   const closeDetail = () => {
     setSelectedAction(null);
     setSelectedKey(null);
@@ -999,7 +1011,7 @@ export default function POSPage() {
           </div>
         ) : (
           <div className="space-y-2.5">
-            {historyRows.length > 0 ? (
+            {historyMeta || historyRows.length > 0 ? (
               <>
                 {/* Filter rentang waktu (Riwayat = transaksi final → "kapan"). */}
                 <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
@@ -1011,7 +1023,6 @@ export default function POSPage() {
                       { v: "all", label: "Semua" },
                     ] as const
                   ).map((r) => {
-                    const count = historyRows.filter((h) => historyInRange(h, historyFrom(r.v))).length;
                     const on = historyRange === r.v;
                     return (
                       <button
@@ -1026,9 +1037,6 @@ export default function POSPage() {
                         )}
                       >
                         {r.label}
-                        <span className={cn("ml-1.5", on ? "text-[var(--bookinaja-600)] dark:text-white" : "text-slate-400")}>
-                          {count}
-                        </span>
                       </button>
                     );
                   })}
@@ -1037,12 +1045,12 @@ export default function POSPage() {
                 <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/[0.03]">
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                     <ReceiptText className="h-4 w-4 text-slate-400" />
-                    {filteredHistory.length} transaksi
+                    {historyMeta?.total ?? historyRows.length} transaksi
                   </div>
                   <div className="text-sm">
                     <span className="text-xs text-slate-400">Total </span>
                     <span className="font-extrabold tabular-nums text-slate-950 dark:text-white">
-                      Rp{new Intl.NumberFormat("id-ID").format(historyTotal)}
+                      Rp{new Intl.NumberFormat("id-ID").format(Math.round(historyMeta?.amount ?? 0))}
                     </span>
                   </div>
                 </div>
@@ -1052,7 +1060,7 @@ export default function POSPage() {
               <div className="flex justify-center py-16">
                 <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
               </div>
-            ) : historyRows.length === 0 ? (
+            ) : historyRows.length === 0 && historyRange === "all" && !searchQuery.trim() ? (
               <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500">
                   <ReceiptText className="h-7 w-7" />
@@ -1075,19 +1083,19 @@ export default function POSPage() {
                   </Button>
                 ) : null}
               </div>
-            ) : filteredHistory.length === 0 ? (
+            ) : historyRows.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-10 text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
                 <ReceiptText className="h-6 w-6 text-slate-300 dark:text-slate-600" />
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   Tidak ada transaksi
                 </p>
                 <p className="max-w-xs text-xs text-slate-500 dark:text-slate-400">
-                  Tak ada yang cocok dengan rentang waktu ini.
+                  Tak ada yang cocok dengan rentang waktu atau pencarian ini.
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
-                {filteredHistory.map((r) => {
+                {historyRows.map((r) => {
                   const unpaid = r.status === "open" || r.payment_status === "unpaid";
                   return (
                     <button
@@ -1129,6 +1137,11 @@ export default function POSPage() {
                     </button>
                   );
                 })}
+                {historyHasMore ? (
+                  <div ref={historySentinelRef} className="flex justify-center py-3">
+                    <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
