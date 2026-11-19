@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Star,
   Timer,
-  UtensilsCrossed,
   Wallet,
   Zap,
 } from "lucide-react";
@@ -545,6 +544,20 @@ export default function CustomerBookingDetail() {
   }, [booking?.orders]);
   const enableFnb = booking?.controller_features?.enable_fnb !== false;
   const enableAddons = booking?.controller_features?.enable_addons !== false;
+  const orderedLines = useMemo(() => {
+    const t = (o: any) => String(o.item_type || "").toLowerCase();
+    const isMain = (o: any) => ["main_option", "console_option", "main"].includes(t(o));
+    const isAddon = (o: any) => t(o) === "add_on" || t(o) === "addon";
+    const pre = groupedOptions.filter((o: any) => !o.post_session);
+    const opt = (o: any) => ({ kind: "option", item: o, main: isMain(o) });
+    return [
+      ...pre.filter(isMain).map(opt),
+      ...pre.filter(isAddon).map(opt),
+      ...groupedOrders.map((o: any) => ({ kind: "order", item: o, main: false })),
+      ...pre.filter((o: any) => !isMain(o) && !isAddon(o)).map(opt),
+      ...groupedOptions.filter((o: any) => o.post_session).map(opt),
+    ];
+  }, [groupedOptions, groupedOrders]);
   const hasAddonSnapshot = groupedAddonOptions.length > 0;
   const hasFnbSnapshot = groupedOrders.length > 0;
 
@@ -937,66 +950,30 @@ export default function CustomerBookingDetail() {
             </Badge>
           </div>
 
-          <div className="mt-3 space-y-3">
-            <div>
-              <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
-                <Wallet className="h-4 w-4 text-blue-600" />
-                Layanan utama
-              </div>
-              <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
-                {groupedMainOptions.length ? (
-                  groupedMainOptions.map((opt: any) => (
-                    <LineRow
-                      key={`${opt.item_name}-${opt.item_type}`}
-                      title={opt.item_name}
-                      subtitle={`${opt.quantity} ${getUnitLabel(booking.unit_duration)} · Rp ${Number(opt.unitPrice || 0).toLocaleString("id-ID")}`}
-                      value={`Rp ${Number(opt.totalPrice || 0).toLocaleString("id-ID")}`}
-                    />
-                  ))
+          {/* Satu daftar seperti struk (paritas mobile): paket → add-on → F&B →
+              biaya lain → tambahan setelah sesi. */}
+          <div className="mt-2 divide-y divide-slate-100 dark:divide-white/5">
+            {orderedLines.length ? (
+              orderedLines.map((line: any) =>
+                line.kind === "order" ? (
+                  <LineRow
+                    key={`f-${String(line.item.item_name || "").toLowerCase()}`}
+                    title={line.item.item_name}
+                    subtitle={`${line.item.quantity} porsi · Rp ${Number(line.item.price_at_purchase || 0).toLocaleString("id-ID")}`}
+                    value={`Rp ${Number(line.item.subtotal || 0).toLocaleString("id-ID")}`}
+                  />
                 ) : (
-                  <p className="py-2 text-xs text-slate-400 dark:text-slate-500">Belum ada layanan utama.</p>
-                )}
-              </div>
-            </div>
-
-            {/* Grup kosong disembunyikan (paritas mobile) — hanya tampil bila ada item. */}
-            {groupedAddonOptions.length ? (
-              <div className="border-t border-slate-200 pt-3 dark:border-white/10">
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
-                  <CreditCard className="h-4 w-4 text-emerald-600" />
-                  Add-on
-                </div>
-                <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
-                  {groupedAddonOptions.map((opt: any) => (
-                    <LineRow
-                      key={`${opt.item_name}-${opt.item_type}`}
-                      title={opt.item_name}
-                      subtitle={`${opt.quantity} unit · Rp ${Number(opt.unitPrice || 0).toLocaleString("id-ID")}`}
-                      value={`Rp ${Number(opt.totalPrice || 0).toLocaleString("id-ID")}`}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {groupedOrders.length ? (
-              <div className="border-t border-slate-200 pt-3 dark:border-white/10">
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
-                  <UtensilsCrossed className="h-4 w-4 text-orange-500" />
-                  Pesanan Menu
-                </div>
-                <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
-                  {groupedOrders.map((order: any) => (
-                    <LineRow
-                      key={String(order.item_name || "").toLowerCase()}
-                      title={order.item_name}
-                      subtitle={`${order.quantity} porsi · Rp ${Number(order.price_at_purchase || 0).toLocaleString("id-ID")}`}
-                      value={`Rp ${Number(order.subtotal || 0).toLocaleString("id-ID")}`}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
+                  <LineRow
+                    key={`o-${line.item.item_name}-${line.item.item_type}`}
+                    title={`${line.item.item_name}${line.item.post_session ? " · setelah sesi" : ""}`}
+                    subtitle={`${line.item.quantity} ${line.main ? getUnitLabel(booking.unit_duration) : "unit"} · Rp ${Number(line.item.unitPrice || 0).toLocaleString("id-ID")}`}
+                    value={`Rp ${Number(line.item.totalPrice || 0).toLocaleString("id-ID")}`}
+                  />
+                ),
+              )
+            ) : (
+              <p className="py-2 text-xs text-slate-400 dark:text-slate-500">Belum ada item.</p>
+            )}
           </div>
         </Card>
 

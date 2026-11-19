@@ -12,12 +12,9 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Utensils,
-  Package,
   Receipt,
   CreditCard,
   ShieldCheck,
-  Layers,
   Zap,
   MoreVertical,
   Trash2,
@@ -524,6 +521,10 @@ function AdminControlCard({
  * /admin/bookings/[id] dan sheet booking di POS (embedded), agar di HP
  * tampilannya sama.
  */
+function isMainItemType(t?: string) {
+  return ["main_option", "console_option", "main"].includes(String(t || "").toLowerCase());
+}
+
 export function BookingDetailView({
   bookingId,
   embedded = false,
@@ -727,6 +728,24 @@ export function BookingDetailView({
     () => groupedOptions.filter((item) => item.item_type !== "main_option"),
     [groupedOptions],
   );
+  // Rincian satu daftar seperti struk (paritas mobile orderedLines):
+  // paket utama → add-on → F&B → biaya lain → tambahan setelah sesi.
+  const orderedLines = useMemo(() => {
+    type Opt = (typeof groupedOptions)[number];
+    type Ord = (typeof groupedOrders)[number];
+    const pre = groupedOptions.filter((o) => !o.post_session);
+    const isAddon = (o: Opt) => ["add_on", "addon"].includes(String(o.item_type || "").toLowerCase());
+    const isCustom = (o: Opt) => !isMainItemType(o.item_type) && !isAddon(o);
+    const opt = (o: Opt) => ({ kind: "option" as const, opt: o });
+    const ord = (o: Ord) => ({ kind: "order" as const, order: o });
+    return [
+      ...pre.filter((o) => isMainItemType(o.item_type)).map(opt),
+      ...pre.filter(isAddon).map(opt),
+      ...groupedOrders.map(ord),
+      ...pre.filter(isCustom).map(opt),
+      ...groupedOptions.filter((o) => o.post_session).map(opt),
+    ];
+  }, [groupedOptions, groupedOrders]);
   const hasAddonSnapshot = addonOptions.length > 0;
   const hasFnbSnapshot = groupedOrders.length > 0;
   const controllerAddonItems = useMemo(
@@ -2218,38 +2237,41 @@ export function BookingDetailView({
             ) : null}
 
             <div className="space-y-5">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-slate-950 dark:text-white">
-                  <Package className="h-4 w-4 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]" />
-                  <p className="text-sm font-semibold">Layanan utama</p>
-                </div>
-                {mainOptions.length > 0 ? (
-                  <div className="space-y-3">
-                    {mainOptions.map((opt) => (
+              {orderedLines.length > 0 ? (
+                <div className="space-y-3">
+                  {orderedLines.map((line) => {
+                    const isOpt = line.kind === "option";
+                    const name = isOpt ? line.opt.item_name : line.order.item_name;
+                    const qty = isOpt ? line.opt.quantity : line.order.quantity;
+                    const unit = isOpt ? Number(line.opt.displayUnitPrice || 0) : Number(line.order.price_at_purchase || 0);
+                    const total = isOpt ? Number(line.opt.totalPrice || 0) : Number(line.order.subtotal || 0);
+                    const main = isOpt && isMainItemType(line.opt.item_type);
+                    return (
                       <div
-                        key={opt.id}
+                        key={isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`}
                         className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-base font-semibold leading-tight text-slate-950 dark:text-white">
-                              {opt.item_name}
+                              {name}
+                              {isOpt && line.opt.post_session ? (
+                                <span className="ml-1.5 text-xs font-medium text-slate-400">· setelah sesi</span>
+                              ) : null}
                             </p>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
+                              {qty} unit | Rp {formatIDR(unit)}
                             </p>
                           </div>
                           <div className="flex items-center">
-                            <p className="text-base font-semibold text-slate-950 dark:text-white">
-                              Rp {formatIDR(Number(opt.totalPrice || 0))}
-                            </p>
-                            {canEditItems && Number(opt.base_quantity || 0) > 0 && !opt.post_session ? (
+                            <p className="text-base font-semibold text-slate-950 dark:text-white">Rp {formatIDR(total)}</p>
+                            {isOpt && main && canEditItems && Number(line.opt.base_quantity || 0) > 0 && !line.opt.post_session ? (
                               <SwapPackageButton
                                 bookingId={booking.id}
-                                optionId={lastId(opt.ids)}
-                                currentItemId={opt.resource_item_id}
-                                currentName={opt.item_name}
-                                units={Number(opt.quantity || 1)}
+                                optionId={lastId(line.opt.ids)}
+                                currentItemId={line.opt.resource_item_id}
+                                currentName={line.opt.item_name}
+                                units={Number(line.opt.quantity || 1)}
                                 startIso={booking.start_time}
                                 tz={bookingTz}
                                 sessionActive={status === "active"}
@@ -2258,132 +2280,29 @@ export function BookingDetailView({
                               />
                             ) : null}
                             {canEditItems &&
-                            mainUnitCount > 1 &&
-                            Number(opt.quantity || 0) > Number(opt.base_quantity || 0) ? (
+                            (!isOpt ||
+                              !main ||
+                              (mainUnitCount > 1 && Number(line.opt.quantity || 0) > Number(line.opt.base_quantity || 0))) ? (
                               <ReduceItemButton
                                 bookingId={booking.id}
-                                kind="option"
-                                itemId={lastId(opt.ids)}
-                                name={opt.item_name}
-                                unitPrice={Number(opt.displayUnitPrice || 0)}
+                                kind={isOpt ? "option" : "order"}
+                                itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
+                                name={name}
+                                unitPrice={unit}
                                 onChanged={() => fetchDetail("background")}
                               />
                             ) : null}
                           </div>
                         </div>
-                        {opt.post_session ? (
-                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ada tambahan setelah sesi</p>
-                        ) : null}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada layanan utama.
-                  </div>
-                )}
-              </div>
-
-              {enableAddons || hasAddonSnapshot ? (
-              <div className="border-t border-slate-100 pt-5 dark:border-white/10">
-                <div className="flex items-center gap-2 text-slate-950 dark:text-white">
-                  <Layers className="h-4 w-4 text-emerald-500" />
-                  <p className="text-sm font-semibold">Add-on</p>
+                    );
+                  })}
                 </div>
-                {addonOptions.length > 0 ? (
-                  <div className="mt-3 space-y-3">
-                    {addonOptions.map((opt) => (
-                      <div
-                        key={opt.id}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold leading-tight text-slate-950 dark:text-white">
-                              {opt.item_name}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              {opt.quantity} unit | Rp {formatIDR(opt.displayUnitPrice)}
-                            </p>
-                          </div>
-                          <div className="flex items-center">
-                            <p className="text-base font-semibold text-slate-950 dark:text-white">
-                              Rp {formatIDR(Number(opt.totalPrice || 0))}
-                            </p>
-                            {canEditItems ? (
-                              <ReduceItemButton
-                                bookingId={booking.id}
-                                kind="option"
-                                itemId={lastId(opt.ids)}
-                                name={opt.item_name}
-                                unitPrice={Number(opt.displayUnitPrice || 0)}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                          </div>
-                        </div>
-                        {opt.post_session ? (
-                          <p className="mt-1 text-[11px] font-medium text-amber-600">Ditambah setelah sesi</p>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-3 rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada add-on.
-                  </div>
-                )}
-              </div>
-              ) : null}
-
-              {enableFnb || hasFnbSnapshot ? (
-              <div className="border-t border-slate-100 pt-5 dark:border-white/10">
-                <div className="flex items-center gap-2 text-slate-950 dark:text-white">
-                  <Utensils className="h-4 w-4 text-orange-500" />
-                  <p className="text-sm font-semibold">Pesanan Menu</p>
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                  Belum ada item.
                 </div>
-                {groupedOrders.length > 0 ? (
-                  <div className="mt-3 space-y-3">
-                    {groupedOrders.map((order) => (
-                      <div
-                        key={order.fnb_item_id || order.id}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold leading-tight text-slate-950 dark:text-white">
-                              {order.item_name}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              {order.quantity} unit | Rp {formatIDR(Number(order.price_at_purchase || 0))}
-                            </p>
-                          </div>
-                          <div className="flex items-center">
-                            <p className="text-base font-semibold text-slate-950 dark:text-white">
-                              Rp {formatIDR(Number(order.subtotal || 0))}
-                            </p>
-                            {canEditItems ? (
-                              <ReduceItemButton
-                                bookingId={booking.id}
-                                kind="order"
-                                itemId={lastId(order.ids)}
-                                name={order.item_name}
-                                unitPrice={Number(order.price_at_purchase || 0)}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-3 rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada pesanan F&amp;B.
-                  </div>
-                )}
-              </div>
-              ) : null}
+              )}
 
               {hasPromo ? (
                 <div className="border-t border-slate-100 pt-5 dark:border-white/10">
