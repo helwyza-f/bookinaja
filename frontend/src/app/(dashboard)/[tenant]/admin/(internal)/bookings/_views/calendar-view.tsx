@@ -86,15 +86,20 @@ function getStatusMeta(booking: BookingRow) {
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-// Warna bar status untuk baris agenda (paritas statusColor mobile _AgendaRow).
+// Warna strip agenda (paritas agendaColor mobile, permintaan tenant):
+// lunas = hijau · sesi lewat tapi belum lunas = merah · berlangsung = biru ·
+// akan datang = kuning · batal/no-show = abu.
 function statusBarClass(b: BookingRow) {
   const s = String(b.status || "").toLowerCase();
   const pay = String(b.payment_status || "").toLowerCase();
-  if (pay === "awaiting_verification") return "bg-amber-500";
-  if (s === "active" || s === "ongoing") return "bg-emerald-500";
-  if (s === "confirmed") return "bg-blue-500";
   if (s === "cancelled" || s === "no_show") return "bg-slate-300 dark:bg-slate-600";
-  return "bg-[var(--bookinaja-500)]";
+  if (pay === "settled" || (pay === "paid" && Number(b.balance_due || 0) === 0)) return "bg-emerald-500";
+  const now = Date.now();
+  const end = new Date(b.end_time).getTime();
+  const start = new Date(b.start_time).getTime();
+  if (s === "completed" || (!Number.isNaN(end) && end < now)) return "bg-red-500";
+  if (s === "active" || s === "ongoing" || (!Number.isNaN(start) && start <= now)) return "bg-blue-500";
+  return "bg-amber-400";
 }
 
 export function BookingsCalendarView({

@@ -1028,7 +1028,7 @@ class _AgendaRow extends StatelessWidget {
             width: 4, height: 40,
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
-              color: statusColor(b.status),
+              color: agendaColor(b),
               borderRadius: BorderRadius.circular(BK.rPill),
             ),
           ),
@@ -1238,6 +1238,21 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
       ),
     ]),
   );
+}
+
+/// Warna strip agenda kalender (permintaan tenant):
+/// lunas = hijau · sesi lewat tapi belum lunas = merah · berlangsung = biru ·
+/// akan datang = kuning · batal/no-show = abu.
+Color agendaColor(Booking b, [DateTime? now]) {
+  final t = now ?? DateTime.now();
+  if (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) return BK.ink3;
+  final lunas = b.status == BookingStatus.paid || (b.total > 0 && b.remaining == 0);
+  if (lunas) return BK.live;
+  final ended = b.status == BookingStatus.done || (b.endAt != null && b.endAt!.isBefore(t));
+  if (ended) return BK.crit;
+  final started = b.status == BookingStatus.live || (b.startAt != null && !b.startAt!.isAfter(t));
+  if (started) return BK.accent;
+  return BK.pend;
 }
 
 /// Warna nada status booking — dipakai untuk aksen (mis. strip baris agenda).
