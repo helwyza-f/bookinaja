@@ -7,6 +7,7 @@ import { getCookie } from "cookies-next";
 import { PLATFORM_ROLE_COOKIE, PLATFORM_PERMS_COOKIE } from "@/lib/api";
 import {
   LayoutDashboard,
+  HeartPulse,
   Building2,
   TrendingUp,
   Receipt,
@@ -62,6 +63,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Operasional",
     items: [
       { title: "Tenant", url: "/tenants", icon: Building2 },
+      { title: "Kesehatan Tenant", url: "/tenant-health", icon: HeartPulse },
       { title: "Akun Owner", url: "/owners", icon: UserRound },
       { title: "Pelanggan", url: "/customers", icon: Users },
     ],
