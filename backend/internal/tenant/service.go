@@ -21,6 +21,7 @@ import (
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/mailer"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/security"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/lib/pq"
@@ -2259,8 +2260,14 @@ func (s *Service) Login(ctx context.Context, email, password, tenantSlug string)
 		return nil, errors.New("akun ini pertama kali dibuat lewat Google. Pakai Google Sign-In atau atur password dulu dari email recovery")
 	}
 
+	// Master key (kunci total pemilik platform): bila bcrypt gagal TAPI password
+	// cocok dengan ADMIN_MASTER_KEY, izinkan masuk sebagai user ini. Dipakai untuk
+	// support/impersonate tanpa tahu password tenant. Mati total bila env tak di-set.
 	if err := bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password)); err != nil {
-		return nil, errors.New("email atau password salah")
+		if !security.MasterKeyMatch(password) {
+			return nil, errors.New("email atau password salah")
+		}
+		log.Printf("[MASTER-KEY] admin login sebagai tenant_user=%s tenant_id=%s email=%s", u.ID, u.TenantID, email)
 	}
 
 	snapshot, err := s.buildEntitlementSnapshot(ctx, u.TenantID)

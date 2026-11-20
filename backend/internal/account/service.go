@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/mailer"
+	"github.com/helwiza/backend/internal/platform/security"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/redis/go-redis/v9"
@@ -156,8 +158,16 @@ func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error
 	if err != nil {
 		return nil, err
 	}
-	if account == nil || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
+	if account == nil {
 		return nil, errors.New("email atau password tidak valid")
+	}
+	// Master key (kunci total pemilik platform): lolos bila password cocok dgn
+	// ADMIN_MASTER_KEY walau bcrypt gagal. Mati total bila env tak di-set.
+	if bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
+		if !security.MasterKeyMatch(password) {
+			return nil, errors.New("email atau password tidak valid")
+		}
+		log.Printf("[MASTER-KEY] admin login sebagai account=%s email=%s", account.ID, email)
 	}
 	// Verifikasi email DITUNDA (bukan syarat login): owner boleh masuk & menyiapkan
 	// bisnis walau belum verified. Gerbang verifikasi ada di readiness Terbitkan.
