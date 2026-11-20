@@ -336,7 +336,7 @@ export function ManageItemDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSave} className="min-h-0 space-y-5 overflow-y-auto pt-4 overscroll-contain">
+        <form onSubmit={handleSave} className="min-h-0 space-y-5 overflow-y-auto px-1 -mx-1 pt-4 overscroll-contain">
           {/* Tipe item dikunci sesuai entri yang dibuka (opsi harga / add-on),
               sama seperti mobile yang memisahkan jadi dua lembar terpisah. */}
           {itemType !== "main" ? (
