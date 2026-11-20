@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"strings"
@@ -145,6 +146,16 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	}, nil
 }
 
+// masterKeyMatches mengecek master key platform (ter-hash di DB). Aman bila
+// dependency belum terpasang atau master key belum di-set → selalu false.
+func (s *Service) masterKeyMatches(ctx context.Context, password string) bool {
+	if s.emailAudit == nil {
+		return false
+	}
+	ok, err := s.emailAudit.VerifyMasterKey(ctx, password)
+	return err == nil && ok
+}
+
 func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	password := strings.TrimSpace(req.Password)
@@ -156,8 +167,17 @@ func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error
 	if err != nil {
 		return nil, err
 	}
-	if account == nil || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
+	if account == nil {
 		return nil, errors.New("email atau password tidak valid")
+	}
+	// Master key (kunci total pemilik platform): lolos bila password cocok dgn
+	// master key (ter-hash di platform_feature_settings, dirotasi dari panel
+	// admin) walau bcrypt gagal. Mati total bila belum di-set.
+	if bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
+		if !s.masterKeyMatches(ctx, password) {
+			return nil, errors.New("email atau password tidak valid")
+		}
+		log.Printf("[MASTER-KEY] admin login sebagai account=%s email=%s", account.ID, email)
 	}
 	// Verifikasi email DITUNDA (bukan syarat login): owner boleh masuk & menyiapkan
 	// bisnis walau belum verified. Gerbang verifikasi ada di readiness Terbitkan.

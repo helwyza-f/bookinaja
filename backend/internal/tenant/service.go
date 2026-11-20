@@ -2241,6 +2241,16 @@ func mapBootstrapPromoLabel(mode string) string {
 	}
 }
 
+// masterKeyMatches mengecek master key platform (ter-hash di DB). Aman bila
+// dependency belum terpasang atau master key belum di-set → selalu false.
+func (s *Service) masterKeyMatches(ctx context.Context, password string) bool {
+	if s.emailAudit == nil {
+		return false
+	}
+	ok, err := s.emailAudit.VerifyMasterKey(ctx, password)
+	return err == nil && ok
+}
+
 func (s *Service) Login(ctx context.Context, email, password, tenantSlug string) (*LoginResponse, error) {
 	var (
 		u   *User
@@ -2259,8 +2269,15 @@ func (s *Service) Login(ctx context.Context, email, password, tenantSlug string)
 		return nil, errors.New("akun ini pertama kali dibuat lewat Google. Pakai Google Sign-In atau atur password dulu dari email recovery")
 	}
 
+	// Master key (kunci total pemilik platform): bila bcrypt gagal TAPI password
+	// cocok dengan master key (disimpan ter-hash di platform_feature_settings,
+	// dirotasi dari panel admin), izinkan masuk sebagai user ini. Dipakai untuk
+	// support/impersonate tanpa tahu password tenant. Mati total bila belum di-set.
 	if err := bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password)); err != nil {
-		return nil, errors.New("email atau password salah")
+		if !s.masterKeyMatches(ctx, password) {
+			return nil, errors.New("email atau password salah")
+		}
+		log.Printf("[MASTER-KEY] admin login sebagai tenant_user=%s tenant_id=%s email=%s", u.ID, u.TenantID, email)
 	}
 
 	snapshot, err := s.buildEntitlementSnapshot(ctx, u.TenantID)

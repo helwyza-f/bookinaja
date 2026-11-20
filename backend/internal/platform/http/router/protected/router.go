@@ -114,6 +114,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PUT("/subscription-payment-config", cfg.PlatformHandler.UpdateSubscriptionPaymentConfig)
 			platformProtected.GET("/support-settings", cfg.PlatformHandler.GetSupportSetting)
 			platformProtected.PUT("/support-settings", cfg.PlatformHandler.UpdateSupportSetting)
+			platformProtected.GET("/master-key", cfg.PlatformHandler.GetMasterKey)
+			platformProtected.PUT("/master-key", cfg.PlatformHandler.SetMasterKey)
+			platformProtected.DELETE("/master-key", cfg.PlatformHandler.DisableMasterKey)
 			platformProtected.POST("/upload", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "platform")
 			})
