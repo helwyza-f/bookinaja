@@ -25,6 +25,7 @@ export function TenantInsightPanel({ tenantId }: { tenantId: string }) {
   const d30 = periods.d30;
   const online = n(data?.booking_sources?.online);
   const admin = n(data?.booking_sources?.admin);
+  const unknown = n(data?.booking_sources?.unknown);
   const sourceTotal = online + admin;
   const cancel30 = n(d30?.bookings_cancelled) + n(d30?.bookings_deleted);
   const all30 = n(d30?.bookings) + n(d30?.bookings_deleted);
@@ -99,6 +100,14 @@ export function TenantInsightPanel({ tenantId }: { tenantId: string }) {
               <span className="text-muted-foreground">Diinput admin/staf</span>
               <span className="font-medium tabular-nums">{formatNumber(admin)}</span>
             </div>
+            {unknown > 0 && (
+              <div className="mb-2 flex justify-between">
+                <span className="text-muted-foreground" title="Booking sebelum 18 Nov 2026 belum mencatat siapa pembuatnya">
+                  Tidak tercatat (data lama)
+                </span>
+                <span className="font-medium tabular-nums text-muted-foreground">{formatNumber(unknown)}</span>
+              </div>
+            )}
             {sourceTotal > 0 && (
               <div className="flex h-2 overflow-hidden rounded-full bg-muted">
                 <div className="bg-primary" style={{ width: `${(online / sourceTotal) * 100}%` }} />

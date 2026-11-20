@@ -154,7 +154,13 @@ FROM bk JOIN pos USING (key) JOIN days USING (key)`
 
 const tenantInsightSourceSQL = `
 SELECT
-	CASE WHEN be.actor_type = 'customer' THEN 'online' ELSE 'admin' END AS source,
+	-- Sebelum 2026-11-18 event booking.created selalu ber-actor 'customer' tanpa
+	-- nama (termasuk booking yg diinput admin) → tak bisa dibedakan: 'unknown'.
+	CASE
+		WHEN be.actor_type = 'admin' THEN 'admin'
+		WHEN be.actor_type = 'customer' AND NULLIF(TRIM(COALESCE(be.actor_name, '')), '') IS NOT NULL THEN 'online'
+		ELSE 'unknown'
+	END AS source,
 	COUNT(*) AS bookings
 FROM booking_events be
 WHERE be.tenant_id::text = $1 AND be.event_type = 'booking.created'
@@ -213,7 +219,7 @@ func (r *Repository) GetTenantInsight(ctx context.Context, tenantID string) (map
 	if err != nil {
 		return nil, err
 	}
-	sources := map[string]any{"online": int64(0), "admin": int64(0)}
+	sources := map[string]any{"online": int64(0), "admin": int64(0), "unknown": int64(0)}
 	for _, row := range sourceRows {
 		if key, ok := row["source"].(string); ok {
 			sources[key] = row["bookings"]
