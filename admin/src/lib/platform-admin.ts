@@ -518,6 +518,24 @@ export async function updatePlatformSupportSetting(supportWhatsapp: string) {
   return res.data as SupportSetting;
 }
 
+export type MasterKeyStatus = { enabled: boolean; updated_at: string };
+
+export function getPlatformMasterKey() {
+  return safeGet<MasterKeyStatus>("/platform/master-key", {
+    enabled: false,
+    updated_at: "",
+  });
+}
+
+export async function setPlatformMasterKey(key: string) {
+  const res = await api.put("/platform/master-key", { key });
+  return (res.data?.status ?? res.data) as MasterKeyStatus;
+}
+
+export async function disablePlatformMasterKey() {
+  await api.delete("/platform/master-key");
+}
+
 // Upload aset platform (gambar) → mengembalikan URL publik.
 export async function uploadPlatformImage(file: File): Promise<string> {
   const form = new FormData();

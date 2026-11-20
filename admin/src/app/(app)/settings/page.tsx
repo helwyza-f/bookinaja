@@ -3,6 +3,7 @@
 import { AppVersionCard } from "@/components/app-version-card";
 import { SupportSettingsCard } from "@/components/support-settings-card";
 import { MidtransSettingsCard } from "@/components/midtrans-settings-card";
+import { MasterKeyCard } from "@/components/master-key-card";
 
 // Gateway langganan kini hanya Midtrans (Xendit dipensiunkan 2026-11), jadi
 // pemilih gateway dihapus — cukup atur key & mode Midtrans.
@@ -14,6 +15,8 @@ export default function SettingsPage() {
       <AppVersionCard />
 
       <SupportSettingsCard />
+
+      <MasterKeyCard />
     </div>
   );
 }

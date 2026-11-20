@@ -157,6 +157,37 @@ func (s *Service) LoadPlanFeatureSettings(ctx context.Context) (*PlanFeatureSett
 	return settings, nil
 }
 
+// MasterKeyStatus mengembalikan status master key (aktif/tidak + kapan terakhir
+// di-rotate). TIDAK pernah mengembalikan nilai key-nya.
+func (s *Service) MasterKeyStatus(ctx context.Context) (*MasterKeyInfo, error) {
+	hash, updatedAt, err := s.repo.GetMasterKeyHash(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &MasterKeyInfo{Enabled: hash != "", UpdatedAt: updatedAt}, nil
+}
+
+// SetMasterKey menyetel/merotasi master key. Disimpan sebagai hash bcrypt.
+func (s *Service) SetMasterKey(ctx context.Context, plain string) (*MasterKeyInfo, error) {
+	plain = strings.TrimSpace(plain)
+	if len(plain) < 10 {
+		return nil, errors.New("master key minimal 10 karakter")
+	}
+	hashed, err := bcrypt.GenerateFromPassword([]byte(plain), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetMasterKeyHash(ctx, string(hashed)); err != nil {
+		return nil, err
+	}
+	return s.MasterKeyStatus(ctx)
+}
+
+// DisableMasterKey menonaktifkan master key sepenuhnya.
+func (s *Service) DisableMasterKey(ctx context.Context) error {
+	return s.repo.ClearMasterKey(ctx)
+}
+
 func (s *Service) UpdatePlanFeatureSettings(ctx context.Context, plans map[string][]string) (*PlanFeatureSettings, error) {
 	if plans == nil {
 		return nil, errors.New("plan features wajib diisi")

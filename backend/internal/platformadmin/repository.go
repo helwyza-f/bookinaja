@@ -13,6 +13,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Repository struct {
@@ -122,6 +123,67 @@ func (r *Repository) UpdatePaymentGatewaySetting(ctx context.Context, gateway st
 type PlanFeatureSettings struct {
 	Plans     map[string][]string `json:"plans"`
 	UpdatedAt time.Time           `json:"updated_at"`
+}
+
+// MasterKeyInfo: metadata master key (tanpa pernah mengembalikan nilainya).
+type MasterKeyInfo struct {
+	Enabled   bool      `json:"enabled"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetMasterKeyHash membaca hash bcrypt master key dari platform_feature_settings.
+// Mengembalikan string kosong (enabled=false) bila belum pernah di-set.
+func (r *Repository) GetMasterKeyHash(ctx context.Context) (string, time.Time, error) {
+	var row struct {
+		ValueJSON json.RawMessage `db:"value_json"`
+		UpdatedAt time.Time       `db:"updated_at"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT value_json, updated_at
+		FROM platform_feature_settings
+		WHERE key = 'admin_master_key'
+		LIMIT 1`)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", time.Time{}, nil
+		}
+		return "", time.Time{}, err
+	}
+	var payload struct {
+		Hash string `json:"hash"`
+	}
+	_ = json.Unmarshal(row.ValueJSON, &payload)
+	return strings.TrimSpace(payload.Hash), row.UpdatedAt, nil
+}
+
+// SetMasterKeyHash menyimpan (rotate) hash bcrypt master key.
+func (r *Repository) SetMasterKeyHash(ctx context.Context, hash string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('admin_master_key', jsonb_build_object('hash', $1::text), NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET
+			value_json = jsonb_build_object('hash', $1::text),
+			updated_at = NOW()`,
+		hash,
+	)
+	return err
+}
+
+// ClearMasterKey menonaktifkan master key (hapus barisnya).
+func (r *Repository) ClearMasterKey(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM platform_feature_settings WHERE key = 'admin_master_key'`)
+	return err
+}
+
+// VerifyMasterKey mengembalikan true bila password cocok dengan master key aktif.
+// Selalu false bila master key tidak di-set, sehingga jalur login normal tak berubah.
+func (r *Repository) VerifyMasterKey(ctx context.Context, password string) (bool, error) {
+	hash, _, err := r.GetMasterKeyHash(ctx)
+	if err != nil || hash == "" {
+		return false, err
+	}
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil, nil
 }
 
 type revenueReportRow struct {

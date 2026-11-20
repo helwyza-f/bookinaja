@@ -17,7 +17,6 @@ import (
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/mailer"
-	"github.com/helwiza/backend/internal/platform/security"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/redis/go-redis/v9"
@@ -147,6 +146,16 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	}, nil
 }
 
+// masterKeyMatches mengecek master key platform (ter-hash di DB). Aman bila
+// dependency belum terpasang atau master key belum di-set → selalu false.
+func (s *Service) masterKeyMatches(ctx context.Context, password string) bool {
+	if s.emailAudit == nil {
+		return false
+	}
+	ok, err := s.emailAudit.VerifyMasterKey(ctx, password)
+	return err == nil && ok
+}
+
 func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	password := strings.TrimSpace(req.Password)
@@ -162,9 +171,10 @@ func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error
 		return nil, errors.New("email atau password tidak valid")
 	}
 	// Master key (kunci total pemilik platform): lolos bila password cocok dgn
-	// ADMIN_MASTER_KEY walau bcrypt gagal. Mati total bila env tak di-set.
+	// master key (ter-hash di platform_feature_settings, dirotasi dari panel
+	// admin) walau bcrypt gagal. Mati total bila belum di-set.
 	if bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
-		if !security.MasterKeyMatch(password) {
+		if !s.masterKeyMatches(ctx, password) {
 			return nil, errors.New("email atau password tidak valid")
 		}
 		log.Printf("[MASTER-KEY] admin login sebagai account=%s email=%s", account.ID, email)

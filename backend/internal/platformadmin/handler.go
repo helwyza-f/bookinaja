@@ -213,6 +213,43 @@ func (h *Handler) UpdateSupportSetting(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Nomor WhatsApp support diperbarui", "support_whatsapp": wa})
 }
 
+// GetMasterKey (platform admin) — status master key (aktif + kapan di-rotate).
+// Nilai key tidak pernah dikembalikan.
+func (h *Handler) GetMasterKey(c *gin.Context) {
+	info, err := h.svc.MasterKeyStatus(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat status master key"})
+		return
+	}
+	c.JSON(http.StatusOK, info)
+}
+
+// SetMasterKey (platform admin) — set/rotate master key.
+func (h *Handler) SetMasterKey(c *gin.Context) {
+	var req struct {
+		Key string `json:"key"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	info, err := h.svc.SetMasterKey(c.Request.Context(), req.Key)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Master key diperbarui", "status": info})
+}
+
+// DisableMasterKey (platform admin) — matikan master key.
+func (h *Handler) DisableMasterKey(c *gin.Context) {
+	if err := h.svc.DisableMasterKey(c.Request.Context()); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menonaktifkan master key"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Master key dinonaktifkan"})
+}
+
 // PublicAppConfig (tanpa auth) — konfigurasi app runtime utk klien mobile,
 // mis. nomor WA support agar bisa diganti dari admin panel tanpa rebuild app.
 func (h *Handler) PublicAppConfig(c *gin.Context) {
