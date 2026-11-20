@@ -1372,13 +1372,27 @@ func (r *Repository) GetTenantDailyActivity(ctx context.Context, tenantID string
 			JOIN tenant_ctx tc ON tc.id = so.tenant_id
 			WHERE so.created_at >= NOW() - ($2::int * INTERVAL '1 day')
 			GROUP BY 1
+		), customer_first AS (
+			-- Pelanggan bersifat global (customers.tenant_id bisa NULL), jadi
+			-- "customer baru" = tanggal transaksi PERTAMA pelanggan di tenant ini.
+			SELECT x.customer_id, MIN(x.created_at) AS first_at
+			FROM (
+				SELECT b.customer_id, b.created_at FROM bookings b
+				JOIN tenant_ctx tc ON tc.id = b.tenant_id
+				WHERE b.deleted_at IS NULL AND b.status <> 'cancelled' AND b.customer_id IS NOT NULL
+				UNION ALL
+				SELECT so.customer_id, so.created_at FROM sales_orders so
+				JOIN tenant_ctx tc ON tc.id = so.tenant_id
+				WHERE so.deleted_at IS NULL AND so.status <> 'cancelled' AND so.customer_id IS NOT NULL
+			) x
+			GROUP BY x.customer_id
 		), customer_daily AS (
 			SELECT
-				(c.created_at AT TIME ZONE tc.timezone)::date AS activity_date,
+				(cf.first_at AT TIME ZONE tc.timezone)::date AS activity_date,
 				COUNT(*) AS new_customers
-			FROM customers c
-			JOIN tenant_ctx tc ON tc.id = c.tenant_id
-			WHERE c.created_at >= NOW() - ($2::int * INTERVAL '1 day')
+			FROM customer_first cf
+			CROSS JOIN tenant_ctx tc
+			WHERE cf.first_at >= NOW() - ($2::int * INTERVAL '1 day')
 			GROUP BY 1
 		)
 		SELECT
