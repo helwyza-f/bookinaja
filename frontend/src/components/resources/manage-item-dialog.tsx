@@ -11,10 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Zap,
-  PlusCircle,
   Camera,
   Trophy,
   Briefcase,
@@ -317,82 +315,41 @@ export function ManageItemDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[94vw] flex-col overflow-hidden rounded-[2rem] border-none bg-background p-4 shadow-2xl sm:w-auto sm:max-w-[500px] sm:p-6">
-        <DialogHeader className="shrink-0 space-y-2 text-left">
-          <DialogTitle className="text-2xl font-black italic uppercase tracking-tighter leading-none">
-            MANAGE <span className="text-blue-600">{config.title}</span>
+        <DialogHeader className="shrink-0 space-y-1.5 text-left">
+          <DialogTitle className="text-xl font-bold leading-tight">
+            {editingItem
+              ? itemType === "main"
+                ? "Edit opsi harga"
+                : "Edit add-on"
+              : itemType === "main"
+                ? "Tambah opsi harga"
+                : "Tambah add-on"}
           </DialogTitle>
-          <DialogDescription className="text-[10px] font-bold text-slate-400 uppercase tracking-widest italic leading-relaxed">
-            Konfigurasi tarif utama dan layanan tambahan untuk{" "}
-            <span className="text-slate-900 dark:text-white font-black px-1 underline decoration-blue-600">
+          <DialogDescription className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
+            {itemType === "main"
+              ? "Paket harga yang bisa dipesan customer"
+              : "Layanan tambahan opsional"}{" "}
+            untuk{" "}
+            <span className="font-semibold text-slate-900 dark:text-white">
               {resourceName}
             </span>
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSave} className="min-h-0 space-y-5 overflow-y-auto pt-4 overscroll-contain">
-          {/* TIPE ITEM (DIATAS AGAR KONTEKS JELAS) */}
-          <div className="space-y-3">
-            <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 px-1 italic">
-              KATEGORI PILIHAN
-            </Label>
-            <RadioGroup
-              value={itemType}
-              onValueChange={(v) => {
-                setItemType(v);
-                setPriceUnit(v === "main" ? "hour" : "pcs");
-                setUnitDuration(v === "main" ? 60 : 0);
-                setCustomDuration(false);
+          {/* Tipe item dikunci sesuai entri yang dibuka (opsi harga / add-on),
+              sama seperti mobile yang memisahkan jadi dua lembar terpisah. */}
+          {itemType !== "main" ? (
+            <AddonCopyPicker
+              editing={!!editingItem}
+              currentResourceId={resourceId}
+              onPick={(nm, price) => {
+                setName(nm.toUpperCase());
+                setRawPrice(price);
+                setDisplayPrice(formatIDR(price));
               }}
-              className="grid grid-cols-2 gap-2.5"
-            >
-              <div className="relative">
-                <RadioGroupItem
-                  value="main"
-                  id="main"
-                  className="peer sr-only"
-                />
-                <Label
-                  htmlFor="main"
-                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-slate-50 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-3 hover:bg-slate-100 dark:hover:bg-slate-800 peer-data-[state=checked]:border-blue-600 peer-data-[state=checked]:bg-blue-50 dark:peer-data-[state=checked]:bg-blue-900/20 transition-all cursor-pointer h-20"
-                >
-                  <div
-                    className={cn(
-                      "mb-2",
-                      itemType === "main" ? "text-blue-600" : "text-slate-300",
-                    )}
-                  >
-                    {config.mainIcon}
-                  </div>
-                  <span className="text-[10px] font-black uppercase tracking-tight text-center leading-none">
-                    {config.mainLabel}
-                  </span>
-                </Label>
-              </div>
-              <div className="relative">
-                <RadioGroupItem
-                  value="addon"
-                  id="addon"
-                  className="peer sr-only"
-                />
-                <Label
-                  htmlFor="addon"
-                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-slate-50 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-3 hover:bg-slate-100 dark:hover:bg-slate-800 peer-data-[state=checked]:border-orange-500 peer-data-[state=checked]:bg-orange-50 dark:peer-data-[state=checked]:bg-orange-900/20 transition-all cursor-pointer text-center h-20"
-                >
-                  <PlusCircle
-                    className={cn(
-                      "mb-2 h-5 w-5",
-                      itemType === "addon"
-                        ? "text-orange-500"
-                        : "text-slate-300",
-                    )}
-                  />
-                  <span className="text-[10px] font-black uppercase tracking-tight leading-none">
-                    Layanan / Alat
-                  </span>
-                </Label>
-              </div>
-            </RadioGroup>
-          </div>
+            />
+          ) : null}
 
           {/* NAMA ITEM */}
           <div className="space-y-1.5">
@@ -673,14 +630,14 @@ export function ManageItemDialog({
           <Button
             type="submit"
             disabled={loading}
-            className="w-full h-14 rounded-[2rem] bg-slate-900 dark:bg-blue-600 hover:bg-black dark:hover:bg-blue-700 font-black uppercase tracking-[0.2em] text-[9px] shadow-xl text-white transition-all active:scale-95 border-b-8 border-slate-800 dark:border-blue-800"
+            className="w-full h-13 rounded-2xl bg-slate-900 dark:bg-blue-600 hover:bg-black dark:hover:bg-blue-700 font-semibold text-sm shadow-lg text-white transition-all active:scale-95"
           >
             {loading ? (
               <Loader2 className="animate-spin h-5 w-5" />
             ) : editingItem ? (
-              "SIMPAN PERUBAHAN"
+              "Simpan"
             ) : (
-              "TAMBAHKAN KE UNIT"
+              "Tambah"
             )}
           </Button>
         </form>
@@ -712,5 +669,107 @@ function Loader2({ className }: { className?: string }) {
         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
       ></path>
     </svg>
+  );
+}
+
+// --- Salin dari add-on lain (parity dgn mobile) ---
+type CatalogAddon = { name: string; price: number; resourceName: string };
+
+function AddonCopyPicker({
+  editing,
+  currentResourceId,
+  onPick,
+}: {
+  editing: boolean;
+  currentResourceId: string;
+  onPick: (name: string, price: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [items, setItems] = useState<CatalogAddon[]>([]);
+
+  // Hanya untuk add-on BARU (bukan saat edit), sama seperti mobile.
+  if (editing) return null;
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && !loaded) {
+      setLoading(true);
+      try {
+        const res = await api.get("/admin/resources/addons-catalog");
+        const rows = (res.data?.data ?? res.data ?? []) as Array<{
+          resource_id: string;
+          resource_name: string;
+          addons?: Array<{ name: string; price: number }>;
+        }>;
+        const flat: CatalogAddon[] = [];
+        for (const r of rows) {
+          if (r.resource_id === currentResourceId) continue;
+          for (const a of r.addons ?? []) {
+            flat.push({ name: a.name, price: a.price, resourceName: r.resource_name });
+          }
+        }
+        setItems(flat);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+        setLoaded(true);
+      }
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+      <button
+        type="button"
+        onClick={toggle}
+        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
+      >
+        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+          Salin dari add-on lain
+        </span>
+        <span className="text-[10px] font-medium text-slate-400">
+          {open ? "Tutup" : "Buka"}
+        </span>
+      </button>
+      {open ? (
+        <div className="max-h-44 overflow-y-auto border-t border-slate-200 px-2 py-2 dark:border-slate-800">
+          {loading ? (
+            <p className="px-2 py-3 text-xs text-slate-400">Memuat…</p>
+          ) : items.length === 0 ? (
+            <p className="px-2 py-3 text-xs text-slate-400">
+              Belum ada add-on di resource lain untuk disalin.
+            </p>
+          ) : (
+            items.map((a, i) => (
+              <button
+                key={`${a.name}-${i}`}
+                type="button"
+                onClick={() => {
+                  onPick(a.name, a.price);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {a.name}
+                  </span>
+                  <span className="block truncate text-[10px] text-slate-400">
+                    {a.resourceName}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Rp{new Intl.NumberFormat("id-ID").format(a.price)}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
