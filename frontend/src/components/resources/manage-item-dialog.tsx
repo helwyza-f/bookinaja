@@ -600,14 +600,6 @@ export function ManageItemDialog({
             </div>
           ) : null}
 
-          {/* ADDON note */}
-          {itemType === "addon" && (
-            <div className="rounded-xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-[11px] font-medium text-orange-700 dark:border-orange-500/20 dark:bg-orange-900/10 dark:text-orange-200">
-              Layanan tambahan dihitung per unit dan bisa dipilih customer saat
-              booking.
-            </div>
-          )}
-
           {/* DEFAULT CHECKBOX */}
           {itemType === "main" && (
             <div className="flex items-center space-x-3 p-3.5 rounded-2xl border-2 border-dashed bg-blue-50/50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900 transition-all">
@@ -699,15 +691,24 @@ function AddonCopyPicker({
       setLoading(true);
       try {
         const res = await api.get("/admin/resources/addons-catalog");
-        const rows = (res.data?.data ?? res.data ?? []) as Array<{
+        // Endpoint mengembalikan { items: [...] }.
+        const rows = (res.data?.items ??
+          res.data?.data ??
+          res.data ??
+          []) as Array<{
           resource_id: string;
           resource_name: string;
           addons?: Array<{ name: string; price: number }>;
         }>;
         const flat: CatalogAddon[] = [];
-        for (const r of rows) {
+        const seen = new Set<string>();
+        for (const r of Array.isArray(rows) ? rows : []) {
           if (r.resource_id === currentResourceId) continue;
           for (const a of r.addons ?? []) {
+            // Dedupe nama+harga yang sama (add-on identik lintas room).
+            const key = `${a.name}|${a.price}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
             flat.push({ name: a.name, price: a.price, resourceName: r.resource_name });
           }
         }
