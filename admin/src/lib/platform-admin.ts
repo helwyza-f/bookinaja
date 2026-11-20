@@ -1115,7 +1115,7 @@ export type TenantInsightPeriod = {
 
 export type TenantInsight = {
   periods: Partial<Record<"today" | "d7" | "prev7" | "d30", TenantInsightPeriod>>;
-  booking_sources: { online: number; admin: number };
+  booking_sources: { online: number; admin: number; unknown?: number };
   staff: {
     id: string;
     name: string;
