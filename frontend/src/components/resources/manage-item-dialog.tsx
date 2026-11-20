@@ -233,7 +233,9 @@ export function ManageItemDialog({
     const payload = {
       name: name.toUpperCase(),
       price: rawPrice,
-      price_unit: priceUnit,
+      // Add-on selalu flat per item (parity dgn mobile): simpan satuan "pcs",
+      // bukan mewarisi satuan opsi harga (yg bisa "hour" dan bikin data rancu).
+      price_unit: itemType === "main" ? priceUnit : "pcs",
       unit_duration: itemType === "main" ? Number(unitDuration) : 0,
       is_default: itemType === "addon" ? false : isDefault,
       // Universal mapping: console_option diganti menjadi main_option
@@ -425,6 +427,14 @@ export function ManageItemDialog({
               required
             />
           </div>
+
+          {/* CATATAN ADD-ON (parity dgn mobile): add-on selalu flat per item */}
+          {itemType !== "main" ? (
+            <p className="px-1 text-[11px] font-medium leading-relaxed text-slate-500 dark:text-slate-400">
+              Add-on dihitung per pcs (per item). Customer memilih jumlahnya saat
+              booking.
+            </p>
+          ) : null}
 
           {/* POLA JUAL + DURASI (main + timed) */}
           {itemType === "main" ? (
