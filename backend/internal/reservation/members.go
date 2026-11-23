@@ -43,11 +43,19 @@ func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]Mem
 	return out, err
 }
 
-// customerInTenant — pastikan customer memang milik tenant ini.
+// customerInTenant — pastikan customer memang terkait tenant ini.
+// Customer bersifat GLOBAL (customers.tenant_id sering NULL), jadi keterkaitan
+// ditentukan lewat transaksi (booking/sales_order) di tenant — sama seperti
+// daftar pelanggan tenant (internal/customer). Cek customers.tenant_id tetap
+// dipertahankan untuk data lama yg sudah ter-set.
 func (r *Repository) customerInTenant(ctx context.Context, tenantID, customerID uuid.UUID) (bool, error) {
 	var ok bool
-	err := r.db.GetContext(ctx, &ok,
-		`SELECT EXISTS(SELECT 1 FROM customers WHERE id = $1 AND tenant_id = $2)`, customerID, tenantID)
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT
+			EXISTS(SELECT 1 FROM customers WHERE id = $1 AND tenant_id = $2)
+			OR EXISTS(SELECT 1 FROM bookings WHERE customer_id = $1 AND tenant_id = $2)
+			OR EXISTS(SELECT 1 FROM sales_orders WHERE customer_id = $1 AND tenant_id = $2)`,
+		customerID, tenantID)
 	return ok, err
 }
 
