@@ -511,6 +511,28 @@ func RequirePermission(required ...string) gin.HandlerFunc {
 	}
 }
 
+// RequireBookingInsight menggerbang ringkasan analitik booking (omzet & statistik
+// booking) untuk beranda: boleh dgn analytics.read, atau dashboard.read SELAMA
+// staf tak terkunci ke laporan kanal kasir saja (reports.cashier tanpa
+// reports.booking) — kalau tidak, omzet booking bocor ke staf kasir lewat
+// beranda. Owner selalu lolos.
+func RequireBookingInsight() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if HasAnyPermission(c, "analytics.read") {
+			c.Next()
+			return
+		}
+		if HasAnyPermission(c, "dashboard.read") {
+			cashierOnly := HasAnyPermission(c, "reports.cashier") && !HasAnyPermission(c, "reports.booking")
+			if !cashierOnly {
+				c.Next()
+				return
+			}
+		}
+		abortForbidden(c, "Akses modul ditolak")
+	}
+}
+
 func RequireAnyTenantFeature(db *sqlx.DB, features ...access.Feature) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if len(features) == 0 || db == nil {

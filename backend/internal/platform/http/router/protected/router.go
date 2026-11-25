@@ -817,10 +817,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			bookings := adminArea.Group("/bookings")
 			{
 				bookings.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.ListAll)
-				bookings.GET("/analytics-summary", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), cfg.ReservationHandler.GetAnalyticsSummary)
+				// Ringkasan analitik booking (beranda + halaman analitik): analytics.read,
+				// atau dashboard.read bila staf tak terkunci ke kanal kasir saja.
+				bookings.GET("/analytics-summary", middleware.RequireBookingInsight(), cfg.ReservationHandler.GetAnalyticsSummary)
 				// Analitik lanjutan = benefit Pro (fitur advanced_analytics): jam
 				// sibuk, hari sibuk, retensi. Di-gate plan + izin.
-				bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
+				bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
 				bookings.GET("/:id", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.GetDetail)
 				bookings.GET("/:id/payment-attempts", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.BillingHandler.ListBookingPaymentAttempts)
 				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.Delete)
