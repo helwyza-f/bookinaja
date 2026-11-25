@@ -362,7 +362,9 @@ export default function DashboardPage() {
         const allowBookings = hasPermission(scope, "bookings.read");
         const allowResources = hasPermission(scope, "resources.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
-        const allowReports = ownerOnly || hasPermission(scope, "reports.read");
+        // Baris transaksi /reports/* = izin laporan penjualan kanal mana pun
+        // (backend mengunci kanalnya).
+        const allowReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
         // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
         // laporan — selaras home kasir mobile.
         const allowRecentTxns = appMode === "pos_only" && allowReports;
@@ -969,7 +971,7 @@ export default function DashboardPage() {
   // owner) & digerbang per izin/fitur — menggantikan tombol "Baru" di toolbar.
   const scope = { role, permission_keys: permissions };
   const canCreateBookings = ownerOnly || hasPermission(scope, "bookings.create");
-  const canReadReports = ownerOnly || hasPermission(scope, "reports.read");
+  const canReadReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
   // "Kas" buka dialog sesi kas in-place (paritas CashScreen mobile), bukan
   // pindah halaman — hanya saat fitur sesi kas menyala untuk tenant ini.
   const cash = useCashSession();

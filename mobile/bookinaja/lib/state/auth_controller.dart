@@ -1,3 +1,4 @@
+import '../models/permissions.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -236,7 +237,7 @@ class AuthController extends ChangeNotifier {
     _plan = res.plan;
     _planFeatures = res.planFeatures;
     if (res.role.isNotEmpty) _bootstrapRole = res.role;
-    _permissions = res.permissionKeys.toSet();
+    _permissions = Perm.expand(res.permissionKeys);
     if (res.businessCategory.isNotEmpty) _businessCategory = res.businessCategory;
     _offersSelfOrder = res.offersSelfOrder;
     _selfOrderEnabled = res.selfOrderEnabled;

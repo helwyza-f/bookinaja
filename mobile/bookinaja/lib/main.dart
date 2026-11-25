@@ -478,7 +478,8 @@ class _HomeShellState extends State<HomeShell> {
       dash.setPermissions(
         bookings: auth.can(Perm.bookingsRead),
         analytics: auth.can(Perm.analyticsRead),
-        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        // Data /reports/* = izin laporan penjualan kanal mana pun (backend kunci kanal).
+        reports: auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]),
         pos: auth.can(Perm.posRead),
       );
       dash.setKasirActive(auth.kasirEnabled); // POS-aware sebelum load pertama
@@ -505,7 +506,8 @@ class _HomeShellState extends State<HomeShell> {
       dash.setPermissions(
         bookings: auth.can(Perm.bookingsRead),
         analytics: auth.can(Perm.analyticsRead),
-        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        // Data /reports/* = izin laporan penjualan kanal mana pun (backend kunci kanal).
+        reports: auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]),
         pos: auth.can(Perm.posRead),
       );
       dash.setKasirActive(auth.kasirEnabled);

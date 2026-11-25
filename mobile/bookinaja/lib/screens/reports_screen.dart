@@ -43,12 +43,12 @@ class ReportsScreen extends StatelessWidget {
     // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
     // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
     final auth = context.watch<AuthController>();
-    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier, Perm.reportsBooking])) {
+    if (!auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking])) {
       return const _ReportsLocked();
     }
     // Izin laporan penjualan per kanal saja → hanya Penjualan/Transaksi/Uang
     // Masuk, tanpa laba/biaya. Kanal booking/kasir dari izin + mode workspace.
-    final full = auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]);
+    final full = auth.can(Perm.reportsFinance);
     final canBooking = auth.bookingEnabled && (full || auth.can(Perm.reportsBooking));
     final canPos = auth.posModeActive && (full || auth.can(Perm.reportsCashier));
     return ChangeNotifierProvider(

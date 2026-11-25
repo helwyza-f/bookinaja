@@ -109,8 +109,11 @@ export const PERMISSION_IMPLICATIONS: Record<string, string[]> = {
   "promos.status": ["promos.read"],
   "promos.delete": ["promos.read"],
   // Yang boleh Laporan/analitik pasti boleh Beranda (ringkasan lebih ringan).
-  "reports.read": ["dashboard.read", "reports.cashier", "reports.booking"],
-  "analytics.read": ["dashboard.read"],
+  // Paritas backend permissions.go: reports.read = alias lama → reports.finance.
+  // Laporan keuangan mencakup laporan penjualan kedua kanal + Home.
+  // analytics.read TIDAK menurunkan dashboard.read (analitik ≠ omzet).
+  "reports.read": ["reports.finance"],
+  "reports.finance": ["dashboard.read", "reports.cashier", "reports.booking"],
 };
 
 export const PERMISSION_GROUPS = [
@@ -436,9 +439,9 @@ export const PERMISSION_GROUPS = [
         help: "Penjualan, Transaksi, dan Uang Masuk dari kasir saja. Tanpa laba rugi, biaya, piutang, atau pelanggan.",
       },
       {
-        key: "reports.read",
-        label: "Laporan - lihat",
-        help: "Membuka halaman laporan lengkap, audit transaksi, ledger, dan export CSV.",
+        key: "reports.finance",
+        label: "Laporan keuangan & operasional - lihat",
+        help: "Laba rugi, biaya, piutang, pelanggan, okupansi, pembatalan, rekap. Termasuk laporan penjualan booking & kasir.",
       },
     ],
   },
@@ -516,7 +519,7 @@ export const RECOMMENDED_ROLE_PRESETS = [
       "receipts.send",
       "receipts.print",
       "analytics.read",
-      "reports.read",
+      "reports.finance",
     ],
   },
 ] as const;
@@ -654,7 +657,7 @@ export const ROLE_PERMISSION_CATALOG: RolePermissionGroup[] = [
       p("analytics.read", "Lihat analitik"),
       p("reports.booking", "Lihat laporan penjualan booking", "booking"),
       p("reports.cashier", "Lihat laporan penjualan kasir", "kasir"),
-      p("reports.read", "Lihat laporan lengkap"),
+      p("reports.finance", "Lihat laporan keuangan & operasional"),
       p("receipts.print", "Cetak nota"),
       p("receipts.send", "Kirim nota"),
     ],
@@ -668,7 +671,7 @@ export const ROLE_PERMISSION_CATALOG: RolePermissionGroup[] = [
   { title: "Kelola tim", icon: UsersRound, scope: "always", perms: [p("staff.manage", "Kelola staff & peran")] },
 ];
 
-// Preset cepat (paritas mobile _presets). Kasir sengaja TANPA reports.read.
+// Preset cepat (paritas mobile _presets). Kasir sengaja TANPA laporan keuangan.
 export const ROLE_PRESETS: { label: string; keys: readonly string[] }[] = [
   {
     label: "Kasir",
@@ -681,7 +684,7 @@ export const ROLE_PRESETS: { label: string; keys: readonly string[] }[] = [
       "sessions.start", "sessions.extend", "sessions.complete",
       "pos.read", "pos.order.add", "pos.checkout", "pos.cash.settle",
       "resources.read", "fnb.read", "fnb.create", "fnb.update", "customers.read",
-      "expenses.read", "expenses.create", "analytics.read", "reports.read",
+      "expenses.read", "expenses.create", "analytics.read", "reports.finance",
       "receipts.print", "receipts.send",
     ],
   },
@@ -694,3 +697,22 @@ export const ROLE_PRESETS: { label: string; keys: readonly string[] }[] = [
     ],
   },
 ];
+
+
+/** Izin yang otomatis ikut menyala (dan dikunci di editor peran) karena izin
+ *  lain yang dipilih — mis. laporan keuangan ⇒ laporan penjualan booking &
+ *  kasir. Hanya implikasi yang ditampilkan sbg toggle di katalog peran. */
+export const ROLE_TOGGLE_IMPLIED_BY: Record<string, string> = {
+  "reports.booking": "reports.finance",
+  "reports.cashier": "reports.finance",
+};
+
+/** Normalisasi izin peran saat dibuka di editor: alias lama → key katalog. */
+export function normalizeRolePermissionKeys(keys: string[]): string[] {
+  const out = new Set(keys);
+  if (out.has("reports.read")) {
+    out.delete("reports.read");
+    out.add("reports.finance");
+  }
+  return [...out];
+}

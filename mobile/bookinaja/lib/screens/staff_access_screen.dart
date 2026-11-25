@@ -517,7 +517,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
     _desc = TextEditingController(text: e?.description ?? '');
-    _perms = {...?e?.permissionKeys};
+    _perms = normalizeRolePermissionKeys(e?.permissionKeys ?? const []);
     _isDefault = e?.isDefault ?? false;
   }
 
@@ -528,8 +528,17 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
     super.dispose();
   }
 
+  /// Izin induk yang membuat [key] otomatis menyala (mis. laporan keuangan ⇒
+  /// penjualan booking & kasir) — toggle-nya tampil menyala + terkunci.
+  String? _impliedBy(String key) {
+    final parent = kRoleToggleImpliedBy[key];
+    return parent != null && _perms.contains(parent) ? parent : null;
+  }
+
+  bool _isOn(String key) => _perms.contains(key) || _impliedBy(key) != null;
+
   int _selectedCount(List<PermissionGroup> cat) =>
-      cat.expand((g) => g.perms).where((p) => _perms.contains(p.key)).length;
+      cat.expand((g) => g.perms).where((p) => _isOn(p.key)).length;
 
   Future<void> _save(StaffController c) async {
     final name = _name.text.trim();
@@ -710,7 +719,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
             'sessions.start', 'sessions.extend', 'sessions.complete',
             'pos.read', 'pos.order.add', 'pos.checkout', 'pos.cash.settle',
             'resources.read', 'fnb.read', 'fnb.create', 'fnb.update', 'customers.read',
-            'expenses.read', 'expenses.create', 'analytics.read', 'reports.read',
+            'expenses.read', 'expenses.create', 'analytics.read', 'reports.finance',
             'receipts.print', 'receipts.send',
           }),
           chip('Staf Booking', const {
@@ -725,7 +734,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
 
   Widget _permGroup(PermissionGroup g) {
     final groupKeys = g.perms.map((p) => p.key).toList();
-    final allOn = groupKeys.every(_perms.contains);
+    final allOn = groupKeys.every(_isOn);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -757,21 +766,29 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
         ),
         const Divider(height: 1, color: BK.line),
         for (final p in g.perms)
-          InkWell(
-            onTap: () => setState(() => _perms.contains(p.key) ? _perms.remove(p.key) : _perms.add(p.key)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Row(children: [
-                Expanded(child: Text(p.label, style: BKText.bodyMdN)),
-                Switch(
-                  value: _perms.contains(p.key),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: BK.accent,
-                  onChanged: (v) => setState(() => v ? _perms.add(p.key) : _perms.remove(p.key)),
-                ),
-              ]),
-            ),
-          ),
+          Builder(builder: (_) {
+            final locked = _impliedBy(p.key) != null;
+            return InkWell(
+              onTap: locked ? null : () => setState(() => _perms.contains(p.key) ? _perms.remove(p.key) : _perms.add(p.key)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.label, style: BKText.bodyMdN),
+                      if (locked) const Text('Termasuk dalam laporan keuangan & operasional', style: BKText.smallN),
+                    ]),
+                  ),
+                  Switch(
+                    value: _isOn(p.key),
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: BK.accent,
+                    onChanged: locked ? null : (v) => setState(() => v ? _perms.add(p.key) : _perms.remove(p.key)),
+                  ),
+                ]),
+              ),
+            );
+          }),
       ]),
     );
   }

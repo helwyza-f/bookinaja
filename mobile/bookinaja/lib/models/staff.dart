@@ -170,7 +170,7 @@ const List<PermissionGroup> kPermissionCatalog = [
     PermissionDef('analytics.read', 'Lihat analitik'),
     PermissionDef('reports.booking', 'Lihat laporan penjualan booking', scope: PermScope.booking),
     PermissionDef('reports.cashier', 'Lihat laporan penjualan kasir', scope: PermScope.kasir),
-    PermissionDef('reports.read', 'Lihat laporan lengkap'),
+    PermissionDef('reports.finance', 'Lihat laporan keuangan & operasional'),
     PermissionDef('receipts.print', 'Cetak nota'),
     PermissionDef('receipts.send', 'Kirim nota'),
   ]),
@@ -197,4 +197,18 @@ List<PermissionGroup> permissionCatalogFor({required bool booking, required bool
       .map((g) => PermissionGroup(g.title, g.icon, g.perms.where((p) => inScope(p.scope)).toList(), scope: g.scope))
       .where((g) => g.perms.isNotEmpty)
       .toList();
+}
+
+/// Toggle yang otomatis menyala & terkunci karena izin lain (paritas web
+/// ROLE_TOGGLE_IMPLIED_BY): laporan keuangan ⇒ laporan penjualan kedua kanal.
+const Map<String, String> kRoleToggleImpliedBy = {
+  'reports.booking': 'reports.finance',
+  'reports.cashier': 'reports.finance',
+};
+
+/// Normalisasi izin peran saat dibuka di editor: alias lama → key katalog.
+Set<String> normalizeRolePermissionKeys(Iterable<String> keys) {
+  final out = <String>{...keys};
+  if (out.remove('reports.read')) out.add('reports.finance');
+  return out;
 }

@@ -756,11 +756,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 
 			reports := adminArea.Group("/reports")
-			// Grup menerima reports.cashier (laporan kasir); reports.read mengembang
-			// ke reports.cashier. Laporan di luar Penjualan/Transaksi/Uang Masuk
-			// dikunci lagi ke reports.read per route (fullReports).
+			// Grup = laporan penjualan per kanal (reports.cashier / reports.booking;
+			// kanal dikunci di billing.lockedReportSource). reports.finance (dan
+			// alias lama reports.read) mengembang ke keduanya. Laporan keuangan &
+			// operasional dikunci lagi ke reports.finance per route (fullReports).
 			reports.Use(middleware.RequirePermission(tenant.PermissionReportsCashier, tenant.PermissionReportsBooking))
-			fullReports := middleware.RequirePermission(tenant.PermissionReportsRead)
+			fullReports := middleware.RequirePermission(tenant.PermissionReportsFinance)
 			{
 				reports.GET("/revenue", cfg.BillingHandler.ListTenantRevenueReport)
 				reports.GET("/expenses", fullReports, cfg.BillingHandler.ListTenantExpenseReport)

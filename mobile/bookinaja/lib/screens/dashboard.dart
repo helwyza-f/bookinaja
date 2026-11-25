@@ -1177,7 +1177,7 @@ List<Widget> _bookingQuick(BuildContext context, AuthController auth) => [
       if (auth.kasirEnabled && context.watch<CashController>().sessionEnabled)
         _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,
             onTap: () => _go(context, const CashScreen())),
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier, Perm.reportsBooking]))
+      if (auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking]))
         _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1), // design-ok: aksen varian one-off
             onTap: () => _go(context, const ReportsScreen())),
       if (auth.can(Perm.expensesRead))
@@ -1200,12 +1200,15 @@ class _KasirDashboard extends StatelessWidget {
       // Tak punya keduanya → tak auto-fetch (UI tampilkan state terkunci).
       create: (ctx) {
         final a = ctx.read<AuthController>();
-        final canReports = a.can(Perm.reportsRead);
+        // Laporan penjualan kanal mana pun → overview /reports (backend kunci
+        // kanal); biaya hanya dgn laporan keuangan.
+        final canReports = a.canAny(const [Perm.reportsBooking, Perm.reportsCashier]);
         final canDash = a.can(Perm.dashboardRead);
         return ReportsController(
           ctx.read<ReportsRepository>(),
           autoLoad: canReports || canDash,
           summaryOnly: !canReports && canDash,
+          fullReports: a.can(Perm.reportsFinance),
         );
       },
       child: const _KasirDashboardView(),
@@ -1237,7 +1240,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       _boundSlug = slug;
       // Muat hanya yang berizin — staff tanpa reports.read/pos.read tetap dapat
       // dashboard terbatas, bukan 403.
-      _yesterday = (auth.can(Perm.reportsRead) || auth.can(Perm.dashboardRead))
+      _yesterday = (auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]) || auth.can(Perm.dashboardRead))
           ? _loadYesterday()
           : null;
       _openOrders = auth.can(Perm.posRead) ? _loadOpenOrders() : Future.value(const <PosOrder>[]);
@@ -1276,10 +1279,11 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final yesterday = today.subtract(const Duration(days: 1));
     // Staff dashboard-only (tanpa reports.read) pakai endpoint ringkasan agar
     // tak menembak /reports (403).
-    if (!auth.can(Perm.reportsRead) && auth.can(Perm.dashboardRead)) {
+    if (!auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]) && auth.can(Perm.dashboardRead)) {
       return repo.dashboardSummary(from: yesterday, to: yesterday);
     }
-    final (bundle, _) = await repo.overview(from: yesterday, to: yesterday);
+    final (bundle, _) =
+        await repo.overview(from: yesterday, to: yesterday, withExpenses: auth.can(Perm.reportsFinance));
     return bundle;
   }
 
@@ -1290,7 +1294,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final reports = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
     final cash = context.watch<CashController>();
-    final canReports = auth.can(Perm.reportsRead); // baris transaksi butuh ini
+    final canReports = auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]); // baris transaksi butuh ini
     final canDash = auth.can(Perm.dashboardRead); // ringkasan omzet (Home)
     final canSummary = canReports || canDash; // boleh lihat ringkasan omzet
     final state = reports.overview;

@@ -44,7 +44,7 @@ const DASHBOARD_PERMISSIONS = [
   "pos.read",
   "fnb.read",
   "analytics.read",
-  "reports.read",
+  "reports.finance",
 ];
 
 const ROUTE_RULES: RouteRule[] = [
@@ -74,12 +74,13 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
   // Laporan penjualan per kanal (reports.cashier / reports.booking): hub + Penjualan/Transaksi/Uang Masuk saja.
-  // reports.read mengembang ke reports.cashier. Sub-laporan lain tetap reports.read.
+  // reports.finance (alias lama reports.read) mencakup keduanya. Sub-laporan
+  // keuangan & operasional lain = reports.finance.
   { prefix: "/admin/reports", exact: true, permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports/sales", permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports/transactions", permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier", "reports.booking"] },
-  { prefix: "/admin/reports", permissions: ["reports.read"] },
+  { prefix: "/admin/reports", permissions: ["reports.finance"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },
   { prefix: "/admin/expenses", permissions: ["expenses.read"] },

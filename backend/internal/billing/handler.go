@@ -422,6 +422,12 @@ func (h *Handler) TenantDashboardSummary(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	// Staf terkunci ke satu kanal (q.Source dipaksa parseReportQuery) hanya
+	// melihat omzet kanalnya; biaya = angka seluruh bisnis → tak dikirim.
+	if lockedReportSource(c) != "" {
+		c.JSON(http.StatusOK, gin.H{"revenue": revenue.Summary, "expenses": map[string]any{}})
+		return
+	}
 	expenses, err := h.svc.ListTenantExpenseReport(c.Request.Context(), tenantID, q)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -526,27 +532,37 @@ func parseTenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	return tenantID, true
 }
 
-// lockedReportSource: kanal yang DIPAKSA untuk laporan penjualan berdasarkan
-// izin. "" = bebas (owner, reports.read, atau punya izin booking+kasir).
-// "pos" = hanya izin reports.cashier; "booking" = hanya reports.booking.
-// reports.read mengembang ke keduanya, jadi pemilik izin penuh tak terkunci.
-func lockedReportSource(c *gin.Context) string {
-	if !strings.Contains(c.FullPath(), "/reports/") || c.GetString("userRole") == "owner" {
-		return ""
+// reportChannelPerms membaca izin kanal laporan (sudah di-expand middleware:
+// reports.finance / reports.read ⇒ keduanya). Owner = keduanya.
+func reportChannelPerms(c *gin.Context) (booking, cashier, finance bool) {
+	if c.GetString("userRole") == "owner" {
+		return true, true, true
 	}
 	raw, _ := c.Get("permissions")
 	perms, _ := raw.([]string)
-	var cashier, booking bool
 	for _, p := range perms {
 		switch p {
-		case "reports.read":
-			return ""
 		case "reports.cashier":
 			cashier = true
 		case "reports.booking":
 			booking = true
+		case "reports.finance":
+			finance = true
 		}
 	}
+	return
+}
+
+// lockedReportSource: kanal yang DIPAKSA berdasarkan izin, untuk /reports/* dan
+// ringkasan beranda. "" = bebas (owner, keduanya, atau tanpa izin kanal sama
+// sekali — mis. hanya dashboard.read). "pos" = hanya reports.cashier;
+// "booking" = hanya reports.booking.
+func lockedReportSource(c *gin.Context) string {
+	path := c.FullPath()
+	if !strings.Contains(path, "/reports/") && !strings.Contains(path, "/dashboard/summary") {
+		return ""
+	}
+	booking, cashier, _ := reportChannelPerms(c)
 	switch {
 	case cashier && !booking:
 		return "pos"

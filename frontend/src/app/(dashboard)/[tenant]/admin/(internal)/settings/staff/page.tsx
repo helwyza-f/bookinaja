@@ -32,7 +32,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
 import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
-import { ROLE_PERMISSION_CATALOG, ROLE_PRESETS, expandPermissionKeys, type RolePermissionGroup } from "@/lib/permission-catalog";
+import {
+  ROLE_PERMISSION_CATALOG,
+  ROLE_PRESETS,
+  ROLE_TOGGLE_IMPLIED_BY,
+  expandPermissionKeys,
+  normalizeRolePermissionKeys,
+  type RolePermissionGroup,
+} from "@/lib/permission-catalog";
 import { isOwner } from "@/lib/admin-access";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Eye, EyeOff, Plus, Shield, Star, Trash2, Users } from "lucide-react";
@@ -572,12 +579,19 @@ function RoleEditorDialog({
     if (!open) return;
     setName(existing?.name ?? "");
     setDesc(existing?.description ?? "");
-    setPerms(new Set(existing?.permission_keys ?? []));
+    setPerms(new Set(normalizeRolePermissionKeys(existing?.permission_keys ?? [])));
     setIsDefault(existing?.is_default ?? false);
   }, [open, existing]);
 
   const catKeys = useMemo(() => new Set(catalog.flatMap((g) => g.perms.map((p) => p.key))), [catalog]);
-  const selected = [...perms].filter((k) => catKeys.has(k)).length;
+  // Toggle yang tercakup izin lain (mis. laporan keuangan ⇒ penjualan booking &
+  // kasir): tampil menyala + terkunci, tak perlu disimpan terpisah.
+  const impliedBy = (key: string) => {
+    const parent = ROLE_TOGGLE_IMPLIED_BY[key];
+    return parent && perms.has(parent) ? parent : null;
+  };
+  const isOn = (key: string) => perms.has(key) || Boolean(impliedBy(key));
+  const selected = [...catKeys].filter((k) => isOn(k)).length;
 
   const toggle = (key: string, on: boolean) =>
     setPerms((prev) => {
@@ -591,7 +605,7 @@ function RoleEditorDialog({
     setPerms((prev) => {
       const next = new Set(prev);
       const keys = g.perms.map((p) => p.key);
-      const allOn = keys.every((k) => next.has(k));
+      const allOn = keys.every((k) => next.has(k) || (ROLE_TOGGLE_IMPLIED_BY[k] && next.has(ROLE_TOGGLE_IMPLIED_BY[k])));
       keys.forEach((k) => (allOn ? next.delete(k) : next.add(k)));
       return next;
     });
@@ -696,7 +710,7 @@ function RoleEditorDialog({
             <div className="space-y-3">
               {catalog.map((g) => {
                 const Icon = g.icon;
-                const allOn = g.perms.every((p) => perms.has(p.key));
+                const allOn = g.perms.every((p) => isOn(p.key));
                 return (
                   <div key={g.title} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950">
                     <button
@@ -711,15 +725,26 @@ function RoleEditorDialog({
                       </span>
                     </button>
                     <div className="border-t border-slate-200 dark:border-white/10">
-                      {g.perms.map((p) => (
-                        <label
-                          key={p.key}
-                          className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition hover:bg-slate-50 dark:hover:bg-white/5"
-                        >
-                          <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{p.label}</span>
-                          <Switch checked={perms.has(p.key)} onCheckedChange={(v) => toggle(p.key, v)} />
-                        </label>
-                      ))}
+                      {g.perms.map((p) => {
+                        const locked = Boolean(impliedBy(p.key));
+                        return (
+                          <label
+                            key={p.key}
+                            className={cn(
+                              "flex items-center gap-3 px-3.5 py-2.5 transition",
+                              locked ? "cursor-default" : "cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5",
+                            )}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm text-slate-700 dark:text-slate-200">{p.label}</span>
+                              {locked && (
+                                <span className="block text-[11px] text-slate-400">Termasuk dalam laporan keuangan & operasional</span>
+                              )}
+                            </span>
+                            <Switch checked={isOn(p.key)} disabled={locked} onCheckedChange={(v) => toggle(p.key, v)} />
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 );

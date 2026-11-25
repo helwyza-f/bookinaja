@@ -1,7 +1,7 @@
 "use client";
 
 // Kanal laporan penjualan (Semua / Booking / Kasir). Izin menentukan kanal yang
-// boleh dilihat: reports.read = semua; reports.booking / reports.cashier = per
+// boleh dilihat: reports.finance = semua; reports.booking / reports.cashier = per
 // kanal (keduanya = bebas pilih). Mode workspace ikut menyaring (pos_only tanpa
 // booking, booking_only tanpa kasir). Backend tetap mengunci kanal bila staf
 // hanya punya satu izin — filter di sini hanya UX. Pilihan diingat per tab.
@@ -32,7 +32,7 @@ function readStored(): ReportChannel {
 
 export function useReportChannel() {
   const { user, appMode } = useAdminSession();
-  const full = hasPermission(user, "reports.read");
+  const full = hasPermission(user, "reports.finance");
   const canBooking = appMode !== "pos_only" && (full || hasPermission(user, "reports.booking"));
   const canPos = appMode !== "booking_only" && (full || hasPermission(user, "reports.cashier"));
   const selectable = canBooking && canPos;
