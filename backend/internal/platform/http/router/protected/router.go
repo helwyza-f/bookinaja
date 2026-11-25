@@ -782,6 +782,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/profit-loss", fullReports, cfg.BillingHandler.GetTenantProfitLoss)
 				// Piutang per pelanggan (+ nomor WA untuk tagih).
 				reports.GET("/receivables-customers", fullReports, cfg.BillingHandler.GetTenantReceivablesByCustomer)
+				// Drill-down: nota belum lunas satu pelanggan (?customer_id=).
+				reports.GET("/receivables-customer", fullReports, cfg.BillingHandler.GetTenantReceivablesForCustomer)
 				// Ringkasan alasan batal & pelanggan no-show.
 				reports.GET("/cancellation-insight", fullReports, cfg.BillingHandler.GetTenantCancellationInsight)
 				// Layanan/resource terlaris (sisi booking) — padanan product-mix.

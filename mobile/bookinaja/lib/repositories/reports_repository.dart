@@ -171,6 +171,12 @@ class ReportsRepository {
     return InsightRow.parse(res is Map ? res['items'] : null, label: 'customer', value: 'amount', extra: 'dp_amount', date: 'oldest');
   }
 
+  /// Nota belum lunas satu pelanggan (drill Piutang). customerId '' = tanpa pelanggan.
+  Future<List<TxnRow>> receivablesForCustomer(String customerId) async {
+    final res = await _api.get('/reports/receivables-customer?customer_id=${Uri.encodeComponent(customerId)}');
+    return ReportBundle.parseTxns(res);
+  }
+
   /// Ringkasan alasan batal + pelanggan no-show pada periode.
   Future<(List<InsightRow>, List<InsightRow>)> cancellationInsight({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/cancellation-insight?${_range(from, to)}');

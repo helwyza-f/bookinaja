@@ -1410,6 +1410,24 @@ func (r *Repository) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UU
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// ReceivablesForCustomer — semua nota bersisa (sisa > 0) milik satu pelanggan
+// (posisi saat ini, lintas periode) untuk drill-down laporan Piutang.
+// customerID "" = nota tanpa pelanggan. Filter/urut dikerjakan klien.
+func (r *Repository) ReceivablesForCustomer(ctx context.Context, tenantID uuid.UUID, customerID string) (TenantSeriesRes, error) {
+	rows, err := r.db.QueryxContext(ctx, r.revenueReportBaseSQL()+` SELECT * FROM report
+		WHERE sisa > 0 AND COALESCE(customer_id, '') = $2
+		ORDER BY tanggal ASC
+		LIMIT 2000`, tenantID, customerID)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 // CancellationInsight — ringkasan alasan batal/refund & pelanggan yang no-show
 // pada periode (bahan keputusan: wajib DP / daftar hitam).
 func (r *Repository) CancellationInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (CancellationInsightRes, error) {

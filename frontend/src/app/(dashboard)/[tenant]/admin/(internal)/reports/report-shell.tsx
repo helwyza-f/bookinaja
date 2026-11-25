@@ -16,15 +16,26 @@ export function ReportPage({ children }: { children: ReactNode }) {
   return <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">{children}</div>;
 }
 
-export function ReportHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+export function ReportHeader({
+  title,
+  actions,
+  backHref = "/admin/reports",
+  backLabel = "Laporan",
+}: {
+  title: string;
+  actions?: ReactNode;
+  /** Drill-down (mis. detail pelanggan Piutang) kembali ke laporan induknya. */
+  backHref?: string;
+  backLabel?: string;
+}) {
   return (
     <div className="space-y-1">
       <Link
-        href="/admin/reports"
+        href={backHref}
         className="-ml-1 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" />
-        Laporan
+        {backLabel}
       </Link>
       <div className="flex items-center justify-between gap-3">
         <h1 className="truncate text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">{title}</h1>

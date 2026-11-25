@@ -29,6 +29,7 @@ import 'kasir_order_detail.dart';
 import 'customer_detail.dart';
 import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
+import '../widgets/ingredient_create_form.dart' show bkChoiceChip;
 import 'monthly_recap_screen.dart';
 
 /// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
@@ -2708,33 +2709,6 @@ class _PiutangSection extends StatelessWidget {
                 ]),
               ),
             ],
-            const SizedBox(height: 16),
-            _sectionLabel('BELUM LUNAS', count: unpaid.length),
-            const SizedBox(height: 8),
-            if (unpaid.isEmpty)
-              _empty('Tidak ada tagihan tertunggak di halaman ini.')
-            else
-              BKCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: Column(children: [
-                  for (int i = 0; i < unpaid.length; i++) ...[
-                    _TxnRowTile(unpaid[i], showOutstanding: true),
-                    if (i < unpaid.length - 1) const Divider(height: 1, color: BK.line),
-                  ],
-                ]),
-              ),
-            if (page.hasMore) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: OutlinedButton(
-                  onPressed: controller.loadingMore ? null : controller.loadMoreTxns,
-                  style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
-                  child: controller.loadingMore
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Muat lebih banyak'),
-                ),
-              ),
-            ],
           ],
         );
       },
@@ -4115,7 +4089,11 @@ class _DebtorTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final age = r.date == null ? 0 : DateTime.now().difference(r.date!).inDays;
     final wa = _wa(r.phone);
-    return Padding(
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => _ReceivablesCustomerScreen(debtor: r),
+      )),
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(children: [
         Expanded(
@@ -4149,7 +4127,214 @@ class _DebtorTile extends StatelessWidget {
             },
           ),
         ],
+        const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
       ]),
+      ),
+    );
+  }
+}
+
+enum _RcvSort { oldest, newest, largest }
+
+/// Drill Piutang per pelanggan — semua nota belum lunasnya (posisi saat ini,
+/// lintas periode). Filter kanal/umur/status + urutan di klien (paritas web
+/// /admin/reports/receivables/customer). Baris → detail nota.
+class _ReceivablesCustomerScreen extends StatefulWidget {
+  final InsightRow debtor;
+  const _ReceivablesCustomerScreen({required this.debtor});
+  @override
+  State<_ReceivablesCustomerScreen> createState() => _ReceivablesCustomerScreenState();
+}
+
+class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> {
+  late Future<List<TxnRow>> _future;
+  String _channel = 'all'; // all | booking | pos
+  String _age = 'all'; // all | 0_7 | 8_30 | 30_plus
+  String _pay = 'all'; // all | dp | unpaid
+  _RcvSort _sort = _RcvSort.oldest;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() => _future = context.read<ReportsRepository>().receivablesForCustomer(widget.debtor.id);
+
+  static int _days(TxnRow t) => t.date == null ? 0 : DateTime.now().difference(t.date!).inDays.clamp(0, 1 << 30);
+
+  static String _bucket(int d) => d <= 7 ? '0_7' : (d <= 30 ? '8_30' : '30_plus');
+
+  List<TxnRow> _apply(List<TxnRow> rows) {
+    final out = rows.where((t) {
+      if (_channel == 'booking' && t.isPos) return false;
+      if (_channel == 'pos' && !t.isPos) return false;
+      if (_age != 'all' && _bucket(_days(t)) != _age) return false;
+      if (_pay == 'dp' && t.paid <= 0) return false;
+      if (_pay == 'unpaid' && t.paid > 0) return false;
+      return true;
+    }).toList();
+    int ts(TxnRow t) => t.date?.millisecondsSinceEpoch ?? 0;
+    out.sort((a, b) => switch (_sort) {
+          _RcvSort.largest => b.outstanding.compareTo(a.outstanding),
+          _RcvSort.newest => ts(b).compareTo(ts(a)),
+          _RcvSort.oldest => ts(a).compareTo(ts(b)),
+        });
+    return out;
+  }
+
+  Widget _chips(String current, List<(String, String)> opts, void Function(String) onPick) => Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final o in opts) bkChoiceChip(o.$2, current == o.$1, () => setState(() => onPick(o.$1))),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.debtor;
+    final wa = _DebtorTile._wa(r.phone);
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text(r.label, style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            if (wa.isNotEmpty)
+              IconButton(
+                tooltip: 'Tagih via WhatsApp',
+                icon: const Icon(Icons.chat_outlined, color: BK.live),
+                onPressed: () async {
+                  final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(r.value)}'
+                      '${r.count > 1 ? ' (${r.count} nota)' : ''}. Terima kasih.';
+                  final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
+                  if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && context.mounted) {
+                    BkToast.error(context, 'Tak bisa membuka WhatsApp');
+                  }
+                },
+              ),
+          ],
+        ),
+        body: FutureBuilder<List<TxnRow>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.all(16), child: _CardLoading(lines: 4));
+            }
+            if (snap.hasError) return _errorView(context, '${snap.error}', () async => setState(_load));
+            final all = snap.data ?? const <TxnRow>[];
+            final rows = _apply(all);
+            final total = all.fold<int>(0, (s, t) => s + t.outstanding);
+            final dp = all.where((t) => t.paid > 0).fold<int>(0, (s, t) => s + t.outstanding);
+            final oldest = all.fold<int>(0, (m, t) => _days(t) > m ? _days(t) : m);
+            final shown = rows.fold<int>(0, (s, t) => s + t.outstanding);
+            final mixed = all.any((t) => t.isPos) && all.any((t) => !t.isPos);
+            final filtered = _channel != 'all' || _age != 'all' || _pay != 'all';
+            return RefreshIndicator(
+              onRefresh: () async {
+                setState(_load);
+                await _future;
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: BK.pendSoft,
+                      borderRadius: BorderRadius.circular(BK.radius),
+                      border: Border.all(color: BK.pend.withValues(alpha: 0.25)),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Sisa piutang', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
+                      const SizedBox(height: 6),
+                      Text('Rp ${rupiah(total)}',
+                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${all.length} nota · tertua $oldest hari${dp > 0 ? ' · DP belum dilunasi Rp ${rupiah(dp)}' : ''}'
+                        '${r.phone.isNotEmpty ? ' · ${r.phone}' : ''}',
+                        style: BKText.hintN,
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  if (mixed) ...[
+                    _chips(_channel, const [('all', 'Semua kanal'), ('booking', 'Booking'), ('pos', 'Kasir')], (v) => _channel = v),
+                    const SizedBox(height: 6),
+                  ],
+                  _chips(_age, const [('all', 'Semua umur'), ('0_7', '0–7 hari'), ('8_30', '8–30 hari'), ('30_plus', '>30 hari')],
+                      (v) => _age = v),
+                  const SizedBox(height: 6),
+                  _chips(_pay, const [('all', 'Semua status'), ('dp', 'Sudah DP'), ('unpaid', 'Belum bayar')], (v) => _pay = v),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    _sectionLabel('NOTA BELUM LUNAS', count: rows.length),
+                    const Spacer(),
+                    PopupMenuButton<_RcvSort>(
+                      initialValue: _sort,
+                      onSelected: (v) => setState(() => _sort = v),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: _RcvSort.oldest, child: Text('Terlama dulu')),
+                        PopupMenuItem(value: _RcvSort.newest, child: Text('Terbaru dulu')),
+                        PopupMenuItem(value: _RcvSort.largest, child: Text('Sisa terbesar')),
+                      ],
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.sort, size: 16, color: BK.accent),
+                        const SizedBox(width: 4),
+                        Text(
+                          switch (_sort) {
+                            _RcvSort.oldest => 'Terlama',
+                            _RcvSort.newest => 'Terbaru',
+                            _RcvSort.largest => 'Sisa terbesar',
+                          },
+                          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                  if (filtered) ...[
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Expanded(
+                        child: Text('Menampilkan ${rows.length} dari ${all.length} · Rp ${rupiah(shown)}', style: BKText.hintN),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _channel = 'all';
+                          _age = 'all';
+                          _pay = 'all';
+                        }),
+                        child: const Text('Reset'),
+                      ),
+                    ]),
+                  ],
+                  const SizedBox(height: 8),
+                  if (rows.isEmpty)
+                    _empty(all.isEmpty ? 'Tidak ada piutang — semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
+                  else
+                    BKCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                      child: Column(children: [
+                        for (int i = 0; i < rows.length; i++) ...[
+                          _TxnRowTile(rows[i], showOutstanding: true),
+                          if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+                        ],
+                      ]),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

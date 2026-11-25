@@ -666,6 +666,14 @@ func (h *Handler) GetTenantReceivablesByCustomer(c *gin.Context) {
 	})
 }
 
+// GetTenantReceivablesForCustomer — nota belum lunas satu pelanggan
+// (?customer_id=; kosong = tanpa pelanggan).
+func (h *Handler) GetTenantReceivablesForCustomer(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
+		return h.svc.ReceivablesForCustomer(c.Request.Context(), id, strings.TrimSpace(c.Query("customer_id")))
+	})
+}
+
 // GetTenantCancellationInsight — alasan batal & pelanggan no-show.
 func (h *Handler) GetTenantCancellationInsight(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
