@@ -2152,7 +2152,13 @@ export function BookingDetailView({
         />
 
         {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
-        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+        <Card
+          onClick={canEditNote ? openNoteDialog : undefined}
+          className={cn(
+            "rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]",
+            canEditNote && "cursor-pointer transition hover:border-slate-300 dark:hover:border-white/20",
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-950 dark:text-white">
               Catatan internal

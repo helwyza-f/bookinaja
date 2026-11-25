@@ -1876,7 +1876,13 @@ function TimedBookingControlHubInner({
           ) : null}
 
           {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
-          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+          <section
+            onClick={canWriteBookings ? openNoteDialog : undefined}
+            className={cn(
+              "mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]",
+              canWriteBookings && "cursor-pointer transition hover:border-slate-300 dark:hover:border-white/20",
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-semibold text-slate-950 dark:text-white">
                 Catatan internal

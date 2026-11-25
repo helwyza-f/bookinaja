@@ -760,23 +760,32 @@ class _DetailView extends StatelessWidget {
   Color _sessionDot(BookingDetail d) =>
       !d.isActive ? BK.pend : (_isOvertime(d) ? BK.crit : BK.live);
 
+  // Paritas kartu web: edit hanya dgn izin bookings.update; seluruh kartu
+  // bisa ditap (bukan cuma ikon pensil).
   Widget _notesCard(BuildContext context, BookingDetail d, bool disabled) {
+    final canEdit = context.read<AuthController>().can(Perm.bookingsUpdate) && !disabled;
+    final empty = d.internalNote.isEmpty;
     return BKCard(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Text(
-            d.internalNote.isEmpty ? 'Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer).' : d.internalNote,
-            style: BKText.bodySmN.copyWith(color: d.internalNote.isEmpty ? BK.ink3 : BK.ink2, height: 1.4, fontStyle: d.internalNote.isEmpty ? FontStyle.italic : FontStyle.normal),
-          ),
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: canEdit ? () => _editNote(context, d) : null,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Text(
+                empty ? 'Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer).' : d.internalNote,
+                style: BKText.bodySmN.copyWith(color: empty ? BK.ink3 : BK.ink2, height: 1.4, fontStyle: empty ? FontStyle.italic : FontStyle.normal),
+              ),
+            ),
+            if (canEdit) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.edit_outlined, size: 18, color: BK.ink3),
+            ],
+          ]),
         ),
-        const SizedBox(width: 8),
-        IconButton(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-          icon: const Icon(Icons.edit_note_rounded, size: 20, color: BK.ink3),
-          onPressed: disabled ? null : () => _editNote(context, d),
-        ),
-      ]),
+      ),
     );
   }
 
