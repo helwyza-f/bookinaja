@@ -74,7 +74,7 @@ class InventoryRepository {
       'track_stock': track,
       'unit': unit,
       'low_stock_threshold': lowStockThreshold,
-      if (costPrice != null) 'cost_price': costPrice,
+      'cost_price': ?costPrice,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
