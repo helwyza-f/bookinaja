@@ -68,11 +68,13 @@ class InventoryRepository {
     required bool track,
     String unit = '',
     double? lowStockThreshold,
+    double? costPrice, // null = tak diubah
   }) async {
     final res = await _api.put('/admin/inventory/items/$itemId/track', body: {
       'track_stock': track,
       'unit': unit,
       'low_stock_threshold': lowStockThreshold,
+      if (costPrice != null) 'cost_price': costPrice,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }

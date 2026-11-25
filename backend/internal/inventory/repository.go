@@ -319,11 +319,12 @@ func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID
 		SET track_stock = $3,
 			unit = COALESCE(NULLIF($4, ''), unit),
 			low_stock_threshold = $5,
+			cost_price = COALESCE($6, cost_price),
 			-- Berhenti lacak: item yg disembunyikan "otomatis habis" (stok <= 0)
 			-- dimunculkan lagi di kasir; stok tak lagi jadi alasan menyembunyikan.
 			is_available = CASE WHEN NOT $3 AND stock_qty <= 0 THEN true ELSE is_available END
 		WHERE id = $1 AND tenant_id = $2`,
-		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold)
+		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold, req.CostPrice)
 	if err != nil {
 		return Item{}, err
 	}

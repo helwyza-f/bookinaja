@@ -170,6 +170,10 @@ func (h *Handler) SetTracking(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if req.CostPrice != nil && *req.CostPrice < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "harga beli tidak boleh negatif"})
+		return
+	}
 	item, err := h.service.SetTracking(c.Request.Context(), tenantID, itemID, req)
 	if err != nil {
 		fail(c, err)

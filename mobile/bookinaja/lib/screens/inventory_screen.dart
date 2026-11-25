@@ -2253,6 +2253,7 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
   late String _unit;
   late final TextEditingController _custom;
   late final TextEditingController _threshold;
+  late final TextEditingController _cost;
   bool _saving = false;
 
   @override
@@ -2264,6 +2265,8 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
     _threshold = TextEditingController(
       text: th == null ? '' : (th == th.roundToDouble() ? th.toStringAsFixed(0) : th.toStringAsFixed(2)),
     );
+    final cp = widget.item.costPrice.round();
+    _cost = TextEditingController(text: cp > 0 ? rupiah(cp) : '');
     _custom.addListener(() {
       final v = _custom.text.trim();
       setState(() => _unit = v.isEmpty ? (_units.contains(_unit) ? _unit : 'pcs') : v);
@@ -2274,6 +2277,7 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
   void dispose() {
     _custom.dispose();
     _threshold.dispose();
+    _cost.dispose();
     super.dispose();
   }
 
@@ -2284,6 +2288,10 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
       BkToast.warning(context, '"Ingatkan bila tinggal" harus angka ≥ 0');
       return;
     }
+    // Kirim hanya bila diubah — harga beli rata-rata (pecahan) tak tertimpa pembulatan.
+    final costText = _cost.text.trim();
+    final cost = parseThousands(costText);
+    final costChanged = costText.isNotEmpty && cost != widget.item.costPrice.round();
     setState(() => _saving = true);
     try {
       await widget.repo.setTracking(
@@ -2291,6 +2299,7 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
         track: true,
         unit: _unit.trim().isEmpty ? 'pcs' : _unit.trim(),
         lowStockThreshold: n,
+        costPrice: costChanged ? cost.toDouble() : null,
       );
       if (mounted) {
         BkToast.success(context, 'Pengaturan lacak disimpan');
@@ -2344,6 +2353,16 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text('Status jadi "Menipis" saat stok ≤ angka ini. Kosongkan bila tidak perlu.',
+                style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
+          ),
+          const SizedBox(height: 14),
+          bkFieldLabel('Harga beli (modal)'),
+          bkTextField(_cost, 'mis. 2.900', money: true, prefix: 'Rp', suffix: '/$_unit', enabled: !_saving),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+                'Dipakai menghitung modal & untung penjualan berikutnya. Laporan yang sudah lewat tidak berubah. '
+                'Terima stok dengan harga beli juga memperbarui angka ini (rata-rata).',
                 style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
           ),
           const SizedBox(height: 20),

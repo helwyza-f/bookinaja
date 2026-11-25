@@ -141,6 +141,9 @@ type SetTrackingReq struct {
 	TrackStock        bool     `json:"track_stock"`
 	Unit              string   `json:"unit"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
+	// CostPrice opsional: koreksi harga beli (HPP) per satuan. nil = tak diubah.
+	// HPP penjualan lampau aman — ledger menyimpan unit_cost per mutasi.
+	CostPrice *float64 `json:"cost_price"`
 }
 
 // OpnameLineReq = upsert satu baris hitungan fisik.

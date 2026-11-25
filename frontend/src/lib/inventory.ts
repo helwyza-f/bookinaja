@@ -202,7 +202,7 @@ export async function adjustStock(body: {
 
 export async function setTracking(
   itemId: string,
-  body: { track_stock: boolean; unit?: string; low_stock_threshold?: number | null },
+  body: { track_stock: boolean; unit?: string; low_stock_threshold?: number | null; cost_price?: number },
 ): Promise<InventoryItem> {
   const { data } = await api.put(`/admin/inventory/items/${itemId}/track`, {
     unit: "",

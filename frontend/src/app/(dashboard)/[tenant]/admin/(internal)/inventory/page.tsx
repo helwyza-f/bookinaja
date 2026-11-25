@@ -460,6 +460,20 @@ export default function InventoryPage() {
                               {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
                               {it.category && <span className="hidden sm:inline">· {it.category}</span>}
                             </div>
+                            {it.kind !== "ingredient" && it.cost_price > 0 && (
+                              <div
+                                className={cn(
+                                  "mt-0.5 text-xs",
+                                  (it.price ?? 0) > 0 && (it.price ?? 0) < it.cost_price
+                                    ? "text-rose-600"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                Modal {formatIDR(it.cost_price)}
+                                {(it.price ?? 0) > 0 &&
+                                  ` · untung ${formatIDR((it.price ?? 0) - it.cost_price)} (${Math.round((((it.price ?? 0) - it.cost_price) / (it.price ?? 1)) * 100)}%)`}
+                              </div>
+                            )}
                           </div>
                           {canAdjust && (
                             <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -1328,6 +1342,7 @@ function TrackingDialog({
   const [threshold, setThreshold] = useState(
     item.low_stock_threshold != null ? String(item.low_stock_threshold) : "",
   );
+  const [cost, setCost] = useState(item.cost_price > 0 ? String(Math.round(item.cost_price)) : "");
   const [saving, setSaving] = useState<"save" | "stop" | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [confirmConvert, setConfirmConvert] = useState(false);
@@ -1339,12 +1354,17 @@ function TrackingDialog({
       toast.error("“Ingatkan bila tinggal” harus angka ≥ 0");
       return;
     }
+    const costDigits = cost.replace(/[^0-9]/g, "");
+    const costN = costDigits === "" ? null : Number(costDigits);
+    // Kirim hanya bila diubah — harga beli rata-rata (pecahan) tak tertimpa pembulatan.
+    const costChanged = track && costN != null && costN !== Math.round(item.cost_price);
     setSaving(track ? "save" : "stop");
     try {
       const updated = await setTracking(item.id, {
         track_stock: track,
         unit: unit.trim() || "pcs",
         low_stock_threshold: n,
+        ...(costChanged ? { cost_price: costN } : {}),
       });
       toast.success(track ? "Pengaturan lacak disimpan" : `${item.name} tidak dilacak lagi`);
       onSaved(updated);
@@ -1440,6 +1460,23 @@ function TrackingDialog({
               <p className="text-xs text-muted-foreground">
                 Status jadi <span className="font-semibold text-amber-600">Menipis</span> saat stok ≤ angka ini. Kosongkan
                 bila tidak perlu.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Harga beli / {unit || "pcs"} (modal)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+                <Input
+                  inputMode="numeric"
+                  value={cost ? Number(cost.replace(/[^0-9]/g, "") || 0).toLocaleString("id-ID") : ""}
+                  onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="mis. 2.900"
+                  className="pl-10"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Dipakai menghitung modal & untung penjualan berikutnya. Laporan penjualan yang sudah lewat tidak berubah.
+                Terima stok dengan harga beli juga memperbarui angka ini (rata-rata).
               </p>
             </div>
           </div>
