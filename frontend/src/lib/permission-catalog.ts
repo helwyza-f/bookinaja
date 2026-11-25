@@ -90,7 +90,7 @@ export const PERMISSION_IMPLICATIONS: Record<string, string[]> = {
   "promos.status": ["promos.read"],
   "promos.delete": ["promos.read"],
   // Yang boleh Laporan/analitik pasti boleh Beranda (ringkasan lebih ringan).
-  "reports.read": ["dashboard.read"],
+  "reports.read": ["dashboard.read", "reports.cashier"],
   "analytics.read": ["dashboard.read"],
 };
 
@@ -405,6 +405,11 @@ export const PERMISSION_GROUPS = [
         key: "analytics.read",
         label: "Analytics - lihat",
         help: "Membuka analytics ringan untuk ringkasan operasional harian.",
+      },
+      {
+        key: "reports.cashier",
+        label: "Laporan kasir - lihat",
+        help: "Hanya laporan Penjualan, Transaksi, dan Uang Masuk. Tanpa laba rugi, biaya, piutang, atau pelanggan.",
       },
       {
         key: "reports.read",

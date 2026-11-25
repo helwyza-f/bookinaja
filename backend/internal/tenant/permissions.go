@@ -68,14 +68,16 @@ const (
 
 	PermissionAnalyticsRead = "analytics.read"
 	PermissionReportsRead   = "reports.read"
+	// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk (tanpa laba/biaya/piutang/pelanggan).
+	PermissionReportsCashier = "reports.cashier"
 
 	// Inventory (stok). Read boleh diberikan luas; adjust (restock/waste/manual)
 	// & opname sensitif → owner-only default, bisa didelegasikan.
 	PermissionInventoryRead   = "inventory.read"
 	PermissionInventoryAdjust = "inventory.adjust"
 	PermissionInventoryOpname = "inventory.opname"
-	PermissionReceiptsSend  = "receipts.send"
-	PermissionReceiptsPrint = "receipts.print"
+	PermissionReceiptsSend    = "receipts.send"
+	PermissionReceiptsPrint   = "receipts.print"
 
 	PermissionLegacyBookingsWrite   = "bookings.write"
 	PermissionLegacyPosManage       = "pos.manage"
@@ -145,10 +147,11 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionExpensesUpdate: {},
 	PermissionExpensesDelete: {},
 
-	PermissionAnalyticsRead: {},
-	PermissionReportsRead:   {},
-	PermissionReceiptsSend:  {},
-	PermissionReceiptsPrint: {},
+	PermissionAnalyticsRead:  {},
+	PermissionReportsRead:    {},
+	PermissionReportsCashier: {},
+	PermissionReceiptsSend:   {},
+	PermissionReceiptsPrint:  {},
 
 	PermissionInventoryRead:   {},
 	PermissionInventoryAdjust: {},
@@ -255,7 +258,7 @@ var permissionImplications = map[string][]string{
 	PermissionPromosDelete: {PermissionPromosRead},
 
 	// Yang boleh Laporan/analitik pasti boleh Home (ringkasan lebih ringan).
-	PermissionReportsRead:   {PermissionDashboardRead},
+	PermissionReportsRead:   {PermissionDashboardRead, PermissionReportsCashier},
 	PermissionAnalyticsRead: {PermissionDashboardRead},
 
 	// Adjust/opname mengandaikan bisa melihat stok.

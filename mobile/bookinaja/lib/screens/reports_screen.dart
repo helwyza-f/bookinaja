@@ -43,11 +43,13 @@ class ReportsScreen extends StatelessWidget {
     // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
     // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
     final auth = context.watch<AuthController>();
-    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead])) {
+    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier])) {
       return const _ReportsLocked();
     }
+    // Izin "laporan kasir" saja → hanya Penjualan/Transaksi/Uang Masuk, tanpa laba/biaya.
+    final cashierOnly = !auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]);
     return ChangeNotifierProvider(
-      create: (ctx) => ReportsController(ctx.read<ReportsRepository>()),
+      create: (ctx) => ReportsController(ctx.read<ReportsRepository>(), cashierOnly: cashierOnly),
       child: const _Home(),
     );
   }
@@ -186,7 +188,10 @@ class _Home extends StatelessWidget {
     // bukan hanya hasPosActivity (dulu menyembunyikan Kas di tenant booking_only
     // yang mengaktifkan kas).
     final cash = context.watch<CashController>();
-    final kinds = <ReportKind>[
+    final cashierOnly = c.cashierOnly;
+    final kinds = cashierOnly
+        ? const [ReportKind.sales, ReportKind.cashIn, ReportKind.transaksi]
+        : <ReportKind>[
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
       ReportKind.cashIn,
@@ -223,7 +228,7 @@ class _Home extends StatelessWidget {
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
         actions: [
-          Padding(
+          if (!cashierOnly) Padding(
             padding: const EdgeInsets.only(right: 12),
             child: _RecapButton(
               onTap: () => Navigator.of(context)
@@ -243,7 +248,7 @@ class _Home extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
-                _RingkasanHeader(bundle: b, prev: c.prevSummary),
+                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: !cashierOnly),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -1446,15 +1451,18 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
 class _RingkasanHeader extends StatelessWidget {
   final ReportBundle bundle;
   final ReportBundle? prev;
-  const _RingkasanHeader({required this.bundle, this.prev});
+  final bool showLaba;
+  const _RingkasanHeader({required this.bundle, this.prev, this.showLaba = true});
 
   @override
   Widget build(BuildContext context) {
     final b = bundle;
     return Column(
       children: [
-        _labaHero(b, prev),
-        const SizedBox(height: 12),
+        if (showLaba) ...[
+          _labaHero(b, prev),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
           Expanded(child: _kpi('Omzet', 'Rp ${rupiah(b.omzet)}', BK.accent, Icons.trending_up_rounded,
               _delta(b.omzet, prev?.omzet, true))),

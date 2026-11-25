@@ -135,7 +135,6 @@ export default function SalesInsightPage() {
 
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [prev, setPrev] = useState<Summary | null>(null);
-  const [, setExpenseTotal] = useState(0);
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const [methods, setMethods] = useState<MethodLine[]>([]);
   const [products, setProducts] = useState<ProductLine[]>([]);
@@ -156,9 +155,8 @@ export default function SalesInsightPage() {
         prev_to: p.to,
       };
       const rangeParams = { from: range.from, to: range.to };
-      const [rev, exp, insight, brk, resMix] = await Promise.all([
+      const [rev, insight, brk, resMix] = await Promise.all([
         api.get("/reports/revenue", { params: revParams }),
-        api.get("/reports/expenses", { params: { from: range.from, to: range.to, page: 1, page_size: 1 } }),
         api.get("/reports/sales-insight", { params: { ...rangeParams, bucket: "day" } }),
         api.get("/reports/sales-breakdown", { params: rangeParams }),
         api.get("/reports/resource-mix", { params: rangeParams }),
@@ -204,7 +202,6 @@ export default function SalesInsightPage() {
             }
           : null,
       );
-      setExpenseTotal(num(exp.data?.summary?.total));
       // Pemakaian promo per kode — hanya bila ada transaksi berpromo (best-effort).
       if (num(rs.promo_orders) > 0) {
         try {

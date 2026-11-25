@@ -203,7 +203,7 @@ class MoreHubScreen extends StatelessWidget {
 
     // KEUANGAN — laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier]))
         _tile(
           context,
           Icons.bar_chart,

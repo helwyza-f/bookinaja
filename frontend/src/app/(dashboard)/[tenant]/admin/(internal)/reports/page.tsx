@@ -41,23 +41,32 @@ type ReportMenu = {
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
-
-
 export default function ReportsIndexPage() {
   const { appMode, user } = useAdminSession();
   const bookingEnabled = appMode !== "pos_only";
   const posActive = appMode !== "booking_only";
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
   // berizin) — selaras gating endpoint /reports/deleted.
-  const canSeeDeleted = hasPermission(user, ["bookings.delete", "orders.delete"]);
+  const canSeeDeleted = hasPermission(user, [
+    "bookings.delete",
+    "orders.delete",
+  ]);
   // "Stok" = akses modul Inventory yang sudah ada (gated plan + izin baca).
   const canSeeStock = canAccessAdminRoute("/admin/inventory", user);
+  // Staf dgn izin "Laporan kasir" saja: cuma Penjualan/Transaksi/Uang Masuk,
+  // tanpa laba/biaya (endpoint lain ditolak backend).
+  const fullReports = hasPermission(user, "reports.read");
 
   // Ringkasan periode (mirror reports_screen.dart: hero Laba + grid KPI).
   // Periode bersama semua laporan (mirror ReportsController mobile).
   const period = useReportPeriod();
   const range = period.range;
-  const [revenue, setRevenue] = useState({ total: 0, paid: 0, outstanding: 0, entries: 0 });
+  const [revenue, setRevenue] = useState({
+    total: 0,
+    paid: 0,
+    outstanding: 0,
+    entries: 0,
+  });
   const [expense, setExpense] = useState({ total: 0 });
   // Rekap Kas & Shift hanya relevan bila tenant mengaktifkan laci/sesi kas
   // (opt-in, default mati) — paritas mobile cash.anyFeatureOn.
@@ -65,7 +74,11 @@ export default function ReportsIndexPage() {
   useEffect(() => {
     api
       .get("/admin/cash/settings")
-      .then((r) => setCashOn(Boolean(r.data?.cash_session_enabled || r.data?.cash_drawer_enabled)))
+      .then((r) =>
+        setCashOn(
+          Boolean(r.data?.cash_session_enabled || r.data?.cash_drawer_enabled),
+        ),
+      )
       .catch(() => setCashOn(false));
   }, []);
   const [loading, setLoading] = useState(true);
@@ -77,7 +90,9 @@ export default function ReportsIndexPage() {
       const params = { from: range.from, to: range.to, page: 1, page_size: 1 };
       const [rev, exp] = await Promise.all([
         api.get("/reports/revenue", { params }),
-        api.get("/reports/expenses", { params }),
+        fullReports
+          ? api.get("/reports/expenses", { params })
+          : Promise.resolve({ data: {} }),
       ]);
       const rs = rev.data?.summary || {};
       const es = exp.data?.summary || {};
@@ -88,14 +103,16 @@ export default function ReportsIndexPage() {
         entries: Number(rs.entries || 0),
       });
       // Pembelian stok (restock) sudah dihitung lewat HPP → bukan biaya operasional.
-      setExpense({ total: Number(es.total || 0) - Number(es.stock_total || 0) });
+      setExpense({
+        total: Number(es.total || 0) - Number(es.stock_total || 0),
+      });
     } catch {
       // Diamkan: hero/KPI opsional; daftar laporan tetap bisa dibuka.
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [range.from, range.to]);
+  }, [range.from, range.to, fullReports]);
 
   useEffect(() => {
     void load();
@@ -104,16 +121,44 @@ export default function ReportsIndexPage() {
   // Laba kotor = pendapatan DITERIMA − biaya (paritas report.dart: laba = diterima − biaya).
   // Dulu pakai omzet (revenue.total) → angka web lebih besar dari mobile saat ada piutang,
   // dan tak konsisten dgn subtitle hero yang sudah menulis "Diterima − Biaya".
-  const laba = useMemo(() => revenue.paid - expense.total, [revenue.paid, expense.total]);
+  const laba = useMemo(
+    () => revenue.paid - expense.total,
+    [revenue.paid, expense.total],
+  );
   const labaPositive = laba >= 0;
 
   // KPI — paritas _kpi mobile: ikon berwarna + label + nilai. Tanpa oranye:
   // Piutang pakai biru brand (bukan amber) sesuai arah palet terbaru.
-  const kpis: { label: string; value: string; icon: LucideIcon; color: string }[] = [
-    { label: "Omzet", value: formatIDR(revenue.total), icon: TrendingUp, color: "text-[var(--bookinaja-600)]" },
-    { label: "Diterima", value: formatIDR(revenue.paid), icon: CheckCircle2, color: "text-emerald-600" },
-    { label: "Piutang", value: formatIDR(revenue.outstanding), icon: Hourglass, color: "text-[var(--bookinaja-600)]" },
-    { label: "Transaksi", value: String(revenue.entries), icon: ReceiptText, color: "text-slate-700 dark:text-slate-200" },
+  const kpis: {
+    label: string;
+    value: string;
+    icon: LucideIcon;
+    color: string;
+  }[] = [
+    {
+      label: "Omzet",
+      value: formatIDR(revenue.total),
+      icon: TrendingUp,
+      color: "text-[var(--bookinaja-600)]",
+    },
+    {
+      label: "Diterima",
+      value: formatIDR(revenue.paid),
+      icon: CheckCircle2,
+      color: "text-emerald-600",
+    },
+    {
+      label: "Piutang",
+      value: formatIDR(revenue.outstanding),
+      icon: Hourglass,
+      color: "text-[var(--bookinaja-600)]",
+    },
+    {
+      label: "Transaksi",
+      value: String(revenue.entries),
+      icon: ReceiptText,
+      color: "text-slate-700 dark:text-slate-200",
+    },
   ];
 
   // Deskripsi & ketersediaan tile mengikuti mode (mirror reports_screen.dart):
@@ -131,7 +176,7 @@ export default function ReportsIndexPage() {
   // Ringkasan Penjualan → Rekap Kas → Transaksi → Piutang → Pengeluaran →
   // Pelanggan → Pembatalan → Laba rugi → Okupansi → Transaksi dihapus → Stok.
   // Terlaris disatukan ke Laporan Penjualan (section Produk/Layanan) — paritas mobile.
-  const reportMenus: ReportMenu[] = [
+  const allReportMenus: ReportMenu[] = [
     {
       title: "Laporan Penjualan",
       description: `Omzet, penerimaan per metode, tren harian & terlaris dari ${incomeSource}.`,
@@ -140,7 +185,8 @@ export default function ReportsIndexPage() {
     },
     {
       title: "Uang Masuk",
-      description: "Semua pembayaran yang diterima per tanggal bayar — termasuk DP untuk jadwal mendatang.",
+      description:
+        "Semua pembayaran yang diterima per tanggal bayar — termasuk DP untuk jadwal mendatang.",
       href: "/admin/reports/cash-in",
       icon: ArrowDownToLine,
     },
@@ -169,13 +215,15 @@ export default function ReportsIndexPage() {
     },
     {
       title: "Piutang",
-      description: "Umur sisa tagihan saat ini per rentang 0–7 / 8–30 / >30 hari.",
+      description:
+        "Umur sisa tagihan saat ini per rentang 0–7 / 8–30 / >30 hari.",
       href: "/admin/reports/receivables",
       icon: Coins,
     },
     {
       title: "Pengeluaran",
-      description: "Catatan biaya operasional berdasarkan kategori, supplier, tanggal, dan nominal.",
+      description:
+        "Catatan biaya operasional berdasarkan kategori, supplier, tanggal, dan nominal.",
       href: "/admin/reports/expenses",
       icon: Wallet,
     },
@@ -195,7 +243,8 @@ export default function ReportsIndexPage() {
     },
     {
       title: "Laba & rugi",
-      description: "Pendapatan diterima dikurangi biaya untuk periode terpilih, lengkap dengan margin.",
+      description:
+        "Pendapatan diterima dikurangi biaya untuk periode terpilih, lengkap dengan margin.",
       href: "/admin/reports/profit-loss",
       icon: Scale,
     },
@@ -214,7 +263,8 @@ export default function ReportsIndexPage() {
       ? [
           {
             title: "Transaksi dihapus",
-            description: "Audit nota yang dihapus (soft-delete) untuk pemeriksaan.",
+            description:
+              "Audit nota yang dihapus (soft-delete) untuk pemeriksaan.",
             href: "/admin/reports/deleted",
             icon: Trash2,
           } satisfies ReportMenu,
@@ -224,13 +274,22 @@ export default function ReportsIndexPage() {
       ? [
           {
             title: "Stok",
-            description: "Posisi stok, nilai persediaan, dan pergerakan di modul Inventory.",
+            description:
+              "Posisi stok, nilai persediaan, dan pergerakan di modul Inventory.",
             href: "/admin/inventory",
             icon: Boxes,
           } satisfies ReportMenu,
         ]
       : []),
   ];
+  const CASHIER_REPORTS = [
+    "/admin/reports/sales",
+    "/admin/reports/transactions",
+    "/admin/reports/cash-in",
+  ];
+  const reportMenus = fullReports
+    ? allReportMenus
+    : allReportMenus.filter((m) => CASHIER_REPORTS.includes(m.href));
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
@@ -240,36 +299,43 @@ export default function ReportsIndexPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
             Laporan
           </h1>
-          <Link
-            href="/admin/reports/recap"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-50)] px-3 py-1.5 text-sm font-bold text-[var(--bookinaja-600)] transition hover:bg-[var(--bookinaja-100)] dark:bg-white/10 dark:text-white"
-          >
-            <Sparkles className="h-4 w-4" />
-            Rekap
-          </Link>
+          {fullReports && (
+            <Link
+              href="/admin/reports/recap"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-50)] px-3 py-1.5 text-sm font-bold text-[var(--bookinaja-600)] transition hover:bg-[var(--bookinaja-100)] dark:bg-white/10 dark:text-white"
+            >
+              <Sparkles className="h-4 w-4" />
+              Rekap
+            </Link>
+          )}
         </div>
         <ReportPeriodBar period={period} />
       </header>
 
       {/* Hero Laba — gradient biru brand (paritas _labaHero mobile) */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
-        <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-white/70" />
-          <span className="text-xs font-medium text-white/70">
-            {labaPositive ? "Laba kotor" : "Rugi"}
-          </span>
+      {fullReports && (
+        <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-white/70" />
+            <span className="text-xs font-medium text-white/70">
+              {labaPositive ? "Laba kotor" : "Rugi"}
+            </span>
+          </div>
+          {loading ? (
+            <Skeleton className="mt-3 h-9 w-56 bg-white/20" />
+          ) : (
+            <>
+              <p className="mt-2 text-3xl font-extrabold text-white">
+                {formatIDR(laba)}
+              </p>
+              <p className="mt-1 text-xs text-white/70">
+                Diterima {formatIDR(revenue.paid)} − Biaya{" "}
+                {formatIDR(expense.total)}
+              </p>
+            </>
+          )}
         </div>
-        {loading ? (
-          <Skeleton className="mt-3 h-9 w-56 bg-white/20" />
-        ) : (
-          <>
-            <p className="mt-2 text-3xl font-extrabold text-white">{formatIDR(laba)}</p>
-            <p className="mt-1 text-xs text-white/70">
-              Diterima {formatIDR(revenue.paid)} − Biaya {formatIDR(expense.total)}
-            </p>
-          </>
-        )}
-      </div>
+      )}
 
       {/* KPI grid (paritas _kpi mobile: ikon berwarna + label + nilai) */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">

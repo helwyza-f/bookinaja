@@ -756,16 +756,20 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 
 			reports := adminArea.Group("/reports")
-			reports.Use(middleware.RequirePermission(tenant.PermissionReportsRead))
+			// Grup menerima reports.cashier (laporan kasir); reports.read mengembang
+			// ke reports.cashier. Laporan di luar Penjualan/Transaksi/Uang Masuk
+			// dikunci lagi ke reports.read per route (fullReports).
+			reports.Use(middleware.RequirePermission(tenant.PermissionReportsCashier))
+			fullReports := middleware.RequirePermission(tenant.PermissionReportsRead)
 			{
 				reports.GET("/revenue", cfg.BillingHandler.ListTenantRevenueReport)
-				reports.GET("/expenses", cfg.BillingHandler.ListTenantExpenseReport)
+				reports.GET("/expenses", fullReports, cfg.BillingHandler.ListTenantExpenseReport)
 				reports.GET("/transactions", cfg.BillingHandler.ListTenantTransactionReport)
 				reports.GET("/cash-in", cfg.BillingHandler.ListTenantCashInReport)
-				reports.GET("/monthly-recap", cfg.BillingHandler.GetMonthlyRecap)
-				reports.GET("/customers", cfg.BillingHandler.ListTenantCustomerReport)
-				reports.GET("/ledger", cfg.BillingHandler.ListTenantLedgerEntries)
-				reports.GET("/midtrans-notifications", cfg.BillingHandler.ListTenantMidtransNotifications)
+				reports.GET("/monthly-recap", fullReports, cfg.BillingHandler.GetMonthlyRecap)
+				reports.GET("/customers", fullReports, cfg.BillingHandler.ListTenantCustomerReport)
+				reports.GET("/ledger", fullReports, cfg.BillingHandler.ListTenantLedgerEntries)
+				reports.GET("/midtrans-notifications", fullReports, cfg.BillingHandler.ListTenantMidtransNotifications)
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
@@ -774,11 +778,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Pilihan filter dinamis (kasir & metode yang dipakai) untuk daftar transaksi.
 				reports.GET("/transaction-filters", cfg.BillingHandler.GetTenantTransactionFilters)
 				// Laba-Rugi: omzet − diskon − HPP (ledger stok) − biaya − susut + tren 6 bulan.
-				reports.GET("/profit-loss", cfg.BillingHandler.GetTenantProfitLoss)
+				reports.GET("/profit-loss", fullReports, cfg.BillingHandler.GetTenantProfitLoss)
 				// Piutang per pelanggan (+ nomor WA untuk tagih).
-				reports.GET("/receivables-customers", cfg.BillingHandler.GetTenantReceivablesByCustomer)
+				reports.GET("/receivables-customers", fullReports, cfg.BillingHandler.GetTenantReceivablesByCustomer)
 				// Ringkasan alasan batal & pelanggan no-show.
-				reports.GET("/cancellation-insight", cfg.BillingHandler.GetTenantCancellationInsight)
+				reports.GET("/cancellation-insight", fullReports, cfg.BillingHandler.GetTenantCancellationInsight)
 				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
@@ -786,16 +790,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Breakdown dimensi (kanal/kasir/jam) untuk drill-down Penjualan.
 				reports.GET("/sales-breakdown", cfg.BillingHandler.GetTenantSalesBreakdown)
 				// Umur piutang (aging) seluruh tenant untuk laporan Piutang.
-				reports.GET("/aging", cfg.BillingHandler.GetTenantAgingSummary)
+				reports.GET("/aging", fullReports, cfg.BillingHandler.GetTenantAgingSummary)
 				// Nota batal / no-show / perlu-refund (laporan Pembatalan, Fase 3).
-				reports.GET("/cancellations", cfg.BillingHandler.GetTenantCancellationReport)
+				reports.GET("/cancellations", fullReports, cfg.BillingHandler.GetTenantCancellationReport)
 				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
-				reports.GET("/utilization", cfg.BillingHandler.GetTenantUtilization)
+				reports.GET("/utilization", fullReports, cfg.BillingHandler.GetTenantUtilization)
 				// Transaksi dihapus (soft-delete) — audit owner: siapa/kapan/alasan.
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.
-				reports.GET("/deleted", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
-				reports.GET("/deleted-by-staff", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedByStaff)
+				reports.GET("/deleted", fullReports, middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
+				reports.GET("/deleted-by-staff", fullReports, middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedByStaff)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

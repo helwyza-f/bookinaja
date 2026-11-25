@@ -1177,7 +1177,7 @@ List<Widget> _bookingQuick(BuildContext context, AuthController auth) => [
       if (auth.kasirEnabled && context.watch<CashController>().sessionEnabled)
         _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,
             onTap: () => _go(context, const CashScreen())),
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier]))
         _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1), // design-ok: aksen varian one-off
             onTap: () => _go(context, const ReportsScreen())),
       if (auth.can(Perm.expensesRead))

@@ -76,7 +76,8 @@ class ReportsController extends ChangeNotifier {
   /// [summaryOnly] true → ambil ringkasan lewat endpoint `dashboard.read`
   /// (tanpa baris transaksi), untuk staff yang boleh Home tapi tidak boleh
   /// membuka modul Laporan. Dipakai dashboard beranda, bukan hub Laporan penuh.
-  ReportsController(this._repo, {bool autoLoad = true, this._summaryOnly = false})
+  /// [cashierOnly] true → staf izin `reports.cashier` saja: overview tanpa biaya.
+  ReportsController(this._repo, {bool autoLoad = true, this._summaryOnly = false, this.cashierOnly = false})
       : _autoLoad = autoLoad {
     if (autoLoad) {
       _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
@@ -86,6 +87,7 @@ class ReportsController extends ChangeNotifier {
   final ReportsRepository _repo;
   final bool _autoLoad;
   final bool _summaryOnly;
+  final bool cashierOnly;
   bool get canLoad => _autoLoad;
 
   ReportRange range = ReportRange.of(ReportPeriod.today);
@@ -192,6 +194,7 @@ class ReportsController extends ChangeNotifier {
           prevFrom: prev.from,
           prevTo: prev.to,
           pageSize: _pageSize,
+          withExpenses: !cashierOnly,
         );
         st.overview = AsyncValue.data(bundle);
         st.prevSummary = prevSummary;

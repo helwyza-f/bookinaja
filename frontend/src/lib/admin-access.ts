@@ -20,6 +20,8 @@ export type AdminSessionUser = {
 
 type RouteRule = {
   prefix: string;
+  /** Cocok hanya path persis prefix (tanpa sub-path). */
+  exact?: boolean;
   ownerOnly?: boolean;
   permissions?: string[];
   feature?: TenantFeatureKey;
@@ -71,6 +73,12 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
+  // Laporan kasir (reports.cashier): hub + Penjualan/Transaksi/Uang Masuk saja.
+  // reports.read mengembang ke reports.cashier. Sub-laporan lain tetap reports.read.
+  { prefix: "/admin/reports", exact: true, permissions: ["reports.cashier"] },
+  { prefix: "/admin/reports/sales", permissions: ["reports.cashier"] },
+  { prefix: "/admin/reports/transactions", permissions: ["reports.cashier"] },
+  { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier"] },
   { prefix: "/admin/reports", permissions: ["reports.read"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },
@@ -124,7 +132,7 @@ export function getAdminRouteGate(
   }
 
   const matchingRule = ROUTE_RULES.find((rule) =>
-    normalizedPath === rule.prefix || normalizedPath.startsWith(`${rule.prefix}/`),
+    normalizedPath === rule.prefix || (!rule.exact && normalizedPath.startsWith(`${rule.prefix}/`)),
   );
 
   if (!matchingRule) {

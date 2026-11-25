@@ -30,6 +30,7 @@ class ReportsRepository {
     DateTime? prevFrom,
     DateTime? prevTo,
     int pageSize = 50,
+    bool withExpenses = true,
   }) async {
     final prevQ = (prevFrom != null && prevTo != null)
         ? '&prev_from=${_fmt(prevFrom)}&prev_to=${_fmt(prevTo)}'
@@ -38,7 +39,8 @@ class ReportsRepository {
     // Paralel — dulu berurutan (revenue lalu expenses) → 2× latensi tiap ganti periode.
     final results = await Future.wait([
       _api.get('/reports/revenue?$q$prevQ'),
-      _api.get('/reports/expenses?$q'),
+      // Staf laporan kasir tak boleh baca biaya (403) → lewati.
+      if (withExpenses) _api.get('/reports/expenses?$q') else Future.value(null),
     ]);
     final revenue = results[0];
     final expenses = results[1];

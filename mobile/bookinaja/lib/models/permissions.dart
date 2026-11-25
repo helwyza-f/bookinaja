@@ -85,6 +85,8 @@ class Perm {
   // Laporan & nota
   static const analyticsRead = 'analytics.read';
   static const reportsRead = 'reports.read';
+  /// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk.
+  static const reportsCashier = 'reports.cashier';
   static const receiptsPrint = 'receipts.print';
   static const receiptsSend = 'receipts.send';
 }

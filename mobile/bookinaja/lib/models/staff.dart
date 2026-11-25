@@ -166,6 +166,7 @@ const List<PermissionGroup> kPermissionCatalog = [
   ]),
   PermissionGroup('Laporan & nota', Icons.bar_chart, [
     PermissionDef('analytics.read', 'Lihat analitik'),
+    PermissionDef('reports.cashier', 'Lihat laporan kasir (penjualan, transaksi, uang masuk)'),
     PermissionDef('reports.read', 'Lihat laporan'),
     PermissionDef('receipts.print', 'Cetak nota'),
     PermissionDef('receipts.send', 'Kirim nota'),
