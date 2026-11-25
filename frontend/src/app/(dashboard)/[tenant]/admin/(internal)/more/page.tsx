@@ -127,7 +127,7 @@ function buildTiles(
 
     // ── KEUANGAN ──
     { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },
-    { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam & hari sibuk, retensi pelanggan", icon: LineChart, mode: "booking" },
+    { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam ramai, menu laku, retensi pelanggan", icon: LineChart },
     { section: "finance", href: "/admin/expenses", label: "Biaya operasional", hint: "Catat pengeluaran", icon: Banknote },
     { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: bookingOn ? "Metode, gateway, QRIS, DP & pembatalan" : "Metode, gateway & QRIS", icon: Wallet },
 

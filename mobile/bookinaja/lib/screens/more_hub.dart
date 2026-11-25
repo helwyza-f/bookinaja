@@ -211,8 +211,9 @@ class MoreHubScreen extends StatelessWidget {
           'Pendapatan & transaksi',
           () => go(const ReportsScreen()),
         ),
-      // Analitik lanjutan = data booking (jam sibuk, retensi) → tak ada di pos_only.
-      if (auth.bookingEnabled && auth.can(Perm.analyticsRead))
+      // Analitik lanjutan di semua mode (paritas sidebar web): heatmap & kontribusi
+      // menu ikut order kasir; keterisian unit otomatis tersembunyi tanpa booking.
+      if (auth.can(Perm.analyticsRead))
         _tile(
           context,
           Icons.insights_outlined,
