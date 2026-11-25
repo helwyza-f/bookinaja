@@ -849,6 +849,10 @@ export function BookingDetailView({
   const [recordDepositDialogOpen, setRecordDepositDialogOpen] = useState(false);
   const [overrideDepositDialogOpen, setOverrideDepositDialogOpen] = useState(false);
   const [recordDepositNotes, setRecordDepositNotes] = useState("DP diterima langsung oleh admin.");
+  // Metode DP (paritas _ManualPaySheet mobile): Tunai → record-deposit; metode
+  // manual lain (transfer/QRIS/EDC/e-wallet) → manual-payment scope deposit,
+  // langsung tercatat karena dicatat admin. Gateway (auto) tak ditawarkan.
+  const [depositMethod, setDepositMethod] = useState("cash");
   const [overrideDepositReason, setOverrideDepositReason] = useState(
     "Booking dijalankan tanpa DP.",
   );
@@ -1452,6 +1456,7 @@ export function BookingDetailView({
     if (!recordDepositDialogOpen) return;
     setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
     setDepositAmountEditing(false);
+    setDepositMethod("cash");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
 
@@ -1468,10 +1473,20 @@ export function BookingDetailView({
         toast.error("Nominal DP melebihi total booking");
         return;
       }
-      await api.post(`/bookings/${params.id}/record-deposit`, {
-        notes: String(recordDepositNotes || "").trim(),
-        ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
-      });
+      if (depositMethod === "cash") {
+        await api.post(`/bookings/${params.id}/record-deposit`, {
+          notes: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
+        });
+      } else {
+        await api.post(`/bookings/${params.id}/manual-payment`, {
+          booking_id: params.id,
+          scope: "deposit",
+          method: depositMethod,
+          note: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
+        });
+      }
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
       fetchDetail();
@@ -2406,7 +2421,13 @@ export function BookingDetailView({
               {(() => {
                 const defaultDp = Number(booking?.deposit_amount || 0);
                 const amount = parseThousands(depositAmountInput) || defaultDp;
-                const received = parseThousands(depositCash);
+                const isCashDp = depositMethod === "cash";
+                const received = isCashDp ? parseThousands(depositCash) : 0;
+                // Tunai selalu ada; metode non-tunai = metode aktif berverifikasi manual.
+                const dpMethods = [
+                  { code: "cash", display_name: "Tunai (cash)" },
+                  ...settleMethods.filter((m) => m.code !== "cash" && m.verification_type !== "auto"),
+                ];
                 const change = received - amount;
                 const cashShort = received > 0 && change < 0;
                 return (
@@ -2460,21 +2481,52 @@ export function BookingDetailView({
                         </p>
                       </div>
 
-                      {/* Metode pembayaran (tunai — sesuai handler record-deposit) */}
+                      {/* Metode pembayaran — paritas sheet catat DP mobile */}
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                           Metode pembayaran
                         </p>
-                        <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] px-4 py-3 dark:bg-white/5">
-                          <Receipt className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
-                          <p className="flex-1 text-sm font-semibold text-[var(--bookinaja-700)] dark:text-white">
-                            Tunai (cash)
-                          </p>
-                          <CheckCircle2 className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                        <div className="mt-2 space-y-2">
+                          {dpMethods.map((method) => {
+                            const on = depositMethod === method.code;
+                            const Icon = paymentMethodIcon(method.code);
+                            return (
+                              <button
+                                key={method.code}
+                                type="button"
+                                onClick={() => setDepositMethod(method.code)}
+                                className={cn(
+                                  "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition",
+                                  on
+                                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                                    : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
+                                )}
+                              >
+                                <Icon
+                                  className={cn(
+                                    "h-5 w-5 shrink-0",
+                                    on ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" : "text-slate-400",
+                                  )}
+                                />
+                                <p
+                                  className={cn(
+                                    "min-w-0 flex-1 truncate text-sm font-semibold",
+                                    on ? "text-[var(--bookinaja-700)] dark:text-white" : "text-slate-900 dark:text-white",
+                                  )}
+                                >
+                                  {method.display_name}
+                                </p>
+                                {on ? (
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                                ) : null}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      {/* Uang diterima + kembalian (opsional, display-only) */}
+                      {/* Uang diterima + kembalian (opsional, display-only) — tunai saja */}
+                      {isCashDp ? (
                       <div className="space-y-2">
                         <label className="text-sm font-semibold text-slate-900 dark:text-white">
                           Uang diterima (opsional)
@@ -2544,6 +2596,8 @@ export function BookingDetailView({
                           </div>
                         ) : null}
                       </div>
+
+                      ) : null}
 
                       {/* Catatan admin */}
                       <div className="space-y-2">

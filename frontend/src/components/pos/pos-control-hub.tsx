@@ -880,7 +880,15 @@ function TimedBookingControlHubInner({
   };
 
   const [dpInput, setDpInput] = useState("");
+  // Metode DP: Tunai → record-deposit; metode manual lain → manual-payment
+  // scope deposit (langsung tercatat karena dicatat admin). Gateway tak ditawarkan.
+  const [dpMethod, setDpMethod] = useState("cash");
+  const dpMethods: POSPaymentMethod[] = [
+    { code: "cash", display_name: "Tunai (cash)", verification_type: "manual" },
+    ...paymentMethods.filter((m) => m.code !== "cash" && m.verification_type !== "auto"),
+  ];
   useEffect(() => {
+    if (recordDepositDialogOpen) setDpMethod("cash");
     if (recordDepositDialogOpen) setDpInput(formatIDR(depositAmount));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
@@ -889,10 +897,20 @@ function TimedBookingControlHubInner({
     try {
       setPaymentProcessing(true);
       const dpAmount = Number(String(dpInput).replace(/\D/g, "")) || depositAmount;
-      await api.post(`/bookings/${session.id}/record-deposit`, {
-        notes: String(recordDepositNotes || "").trim(),
-        ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
-      });
+      if (dpMethod === "cash") {
+        await api.post(`/bookings/${session.id}/record-deposit`, {
+          notes: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
+        });
+      } else {
+        await api.post(`/bookings/${session.id}/manual-payment`, {
+          booking_id: session.id,
+          scope: "deposit",
+          method: dpMethod,
+          note: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
+        });
+      }
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
       await onRefresh(session.id);
@@ -2062,6 +2080,10 @@ function TimedBookingControlHubInner({
                 />
               </div>
               <p className="text-xs text-slate-500">Ubah bila uang yang diterima berbeda dari DP booking.</p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-900">Metode pembayaran</label>
+              <PaymentMethodSelector methods={dpMethods} selectedCode={dpMethod} onSelect={setDpMethod} />
             </div>
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               Setelah dicatat, booking tidak lagi menunggu DP.
