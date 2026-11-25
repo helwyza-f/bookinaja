@@ -168,14 +168,9 @@ const PRODUCT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-type ActionFeedRow = {
-  id: string;
-  kind?: string;
-  status?: string;
-  payment_status?: string;
-  action_label?: string;
-  priority?: number;
-};
+// Order kasir terbuka (bon berjalan / belum bayar / verifikasi bukti) —
+// sumber sama dgn mobile (GET /sales-orders/open → posActionOrders).
+type OpenOrderRow = { id: string };
 
 type RecentTxnRow = {
   id: string;
@@ -289,7 +284,7 @@ export default function DashboardPage() {
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
-  const [actionFeed, setActionFeed] = useState<ActionFeedRow[]>([]);
+  const [openOrders, setOpenOrders] = useState<OpenOrderRow[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(
     null,
   );
@@ -413,8 +408,9 @@ export default function DashboardPage() {
                 params: { from: ymd(new Date(Date.now() - 60 * 86400000)), to: ymd(new Date(Date.now() + 30 * 86400000)) },
               })
             : Promise.resolve(null),
-          allowPos
-            ? api.get("/pos/action-feed?window_minutes=360&limit=80")
+          // Hanya mode gabungan (booking_pos), paritas DashboardController._loadPos.
+          allowPos && appMode === "booking_pos"
+            ? api.get("/sales-orders/open")
             : Promise.resolve(null),
           allowDashboardSummary
             ? api.get("/admin/dashboard/summary", {
@@ -459,11 +455,12 @@ export default function DashboardPage() {
             ? normalizeBookings(bookingsRes.value?.data)
             : [],
         );
-        setActionFeed(
-          actionFeedRes.status === "fulfilled"
-            ? actionFeedRes.value?.data?.items || []
-            : [],
-        );
+        {
+          const raw = actionFeedRes.status === "fulfilled" ? actionFeedRes.value?.data : null;
+          setOpenOrders(
+            Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [],
+          );
+        }
         {
           const rawTxns: Record<string, unknown>[] =
             recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
@@ -647,12 +644,6 @@ export default function DashboardPage() {
           isSameDay(booking.start_time || booking.created_at, today),
         )
         .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
-    const actionRequiredCount = actionFeed.length;
-    const verificationCount = actionFeed.filter(
-      (item) =>
-        String(item.payment_status || "").toLowerCase() ===
-        "awaiting_verification",
-    ).length;
 
     return {
       totalResources,
@@ -662,12 +653,10 @@ export default function DashboardPage() {
       maintenanceResources,
       todayBookings,
       todayRevenue,
-      actionRequiredCount,
-      verificationCount,
       plan: subscription?.plan || "-",
       status: subscription?.status || "-",
     };
-  }, [actionFeed, bookings, resources, sessions, subscription, revenueToday]);
+  }, [bookings, resources, sessions, subscription, revenueToday]);
 
   // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
   // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
@@ -809,26 +798,12 @@ export default function DashboardPage() {
       tone: ActionTone;
     }> = [];
 
-    if (canManagePos && metrics.verificationCount > 0) {
+    // Urutan & teks item = _actions() dashboard.dart mobile.
+    if (canManagePos && openOrders.length > 0) {
       items.push({
-        label: "Verifikasi pembayaran",
-        value: String(metrics.verificationCount),
-        detail: "Bukti bayar manual menunggu persetujuan.",
-        href: "/admin/pos",
-        icon: CheckCircle2,
-        tone: "amber",
-      });
-    }
-
-    const otherActions = Math.max(
-      0,
-      metrics.actionRequiredCount - metrics.verificationCount,
-    );
-    if (canManagePos && otherActions > 0) {
-      items.push({
-        label: "Antrian POS",
-        value: String(otherActions),
-        detail: "Sesi atau pembayaran yang perlu dituntaskan.",
+        label: "Order kasir terbuka",
+        value: String(openOrders.length),
+        detail: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.",
         href: "/admin/pos",
         icon: Clock3,
         tone: "sky",
@@ -895,8 +870,7 @@ export default function DashboardPage() {
     bookings,
     canManagePos,
     canReadBookings,
-    metrics.actionRequiredCount,
-    metrics.verificationCount,
+    openOrders.length,
     overtimeSessions,
     staleSessions,
   ]);

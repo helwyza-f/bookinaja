@@ -149,48 +149,18 @@ class DashboardScreen extends StatelessWidget {
       // Mode booking_pos: order kasir yang perlu ditindak (bon terbuka / belum
       // bayar / verifikasi bukti) ikut tampil di Home dengan baris aktual yang
       // bisa langsung ditap — bukan hanya di tab POS.
-      // Kategori aksi booking — sama persis dgn kartu "Perlu ditindak" web
-      // (belum ditutup / lewat waktu / lewat jadwal / perlu refund).
-      if (_bookingActions(dash).isNotEmpty) ...[
+      // Kategori "Perlu ditindak" — urutan, teks & sumber SAMA dgn actionQueue
+      // web: order kasir terbuka / belum ditutup / lewat waktu / lewat jadwal /
+      // perlu refund. Jumlah count = needsActionTotal (badge hero).
+      if (_actions(dash).isNotEmpty) ...[
         _SectionLabel('PERLU DITINDAK', count: dash.needsActionTotal, countColor: BK.pend),
         const SizedBox(height: 9),
         BKCard(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(children: [
-            for (final (i, a) in _bookingActions(dash).indexed) ...[
+            for (final (i, a) in _actions(dash).indexed) ...[
               _ActionItem(a),
-              if (i < _bookingActions(dash).length - 1) const Divider(height: 1, color: BK.line),
-            ],
-          ]),
-        ),
-        SizedBox(height: dash.posActionOrders.isEmpty ? 18 : 9),
-      ],
-      if (dash.posActionOrders.isNotEmpty) ...[
-        if (_bookingActions(dash).isEmpty) ...[
-          _SectionLabel('PERLU DITINDAK', count: dash.needsActionTotal, countColor: BK.pend),
-          const SizedBox(height: 9),
-        ],
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Column(children: [
-            for (int i = 0; i < dash.posActionOrders.length && i < 3; i++) ...[
-              _AttentionOrderRow(dash.posActionOrders[i]),
-              if (i < dash.posActionOrders.length - 1 && i < 2)
-                const Divider(height: 1, color: BK.line),
-            ],
-            if (dash.posActionOrders.length > 3) ...[
-              const Divider(height: 1, color: BK.line),
-              InkWell(
-                onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text('Lihat ${dash.posActionOrders.length - 3} order lainnya',
-                        style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
-                    const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
-                  ]),
-                ),
-              ),
+              if (i < _actions(dash).length - 1) const Divider(height: 1, color: BK.line),
             ],
           ]),
         ),
@@ -970,8 +940,10 @@ class _TileStrip extends StatelessWidget {
 
 typedef _Act = ({String label, int count, String detail, IconData icon, Color color});
 
-/// Item "Perlu ditindak" sisi booking — urutan & teks sama dgn actionQueue web.
-List<_Act> _bookingActions(DashboardController d) => [
+/// Item "Perlu ditindak" — urutan & teks sama dgn actionQueue web.
+List<_Act> _actions(DashboardController d) => [
+      if (d.posNeedsAction > 0)
+        (label: 'Order kasir terbuka', count: d.posNeedsAction, detail: 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.', icon: Icons.schedule_rounded, color: BK.accent),
       if (d.staleCount > 0)
         (label: 'Belum ditutup', count: d.staleCount, detail: 'Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.', icon: Icons.error_outline, color: BK.crit),
       if (d.overtimeCount > 0)
@@ -987,7 +959,7 @@ class _ActionItem extends StatelessWidget {
   const _ActionItem(this.a);
   @override
   Widget build(BuildContext context) {
-    final soft = a.color == BK.crit ? BK.critSoft : BK.pendSoft;
+    final soft = a.color == BK.crit ? BK.critSoft : (a.color == BK.accent ? BK.accentSoft : BK.pendSoft);
     return InkWell(
       onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
       child: Padding(
