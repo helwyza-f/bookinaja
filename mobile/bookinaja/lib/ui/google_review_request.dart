@@ -51,46 +51,54 @@ class GoogleReviewRequest extends StatelessWidget {
     if (placeId.isEmpty) return const SizedBox.shrink();
     final msg = googleReviewMessage(placeId, customerName: customerName, tenantName: tenantName);
     final wa = _wa;
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r10)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            const Icon(Icons.star_rounded, color: BK.gold, size: 18),
-            const SizedBox(width: 6),
-            Text('Minta ulasan Google', style: BKText.bodyN.copyWith(fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(height: 2),
-          Text(
-            'Kirim link ulasan ke ${customerName.trim().isNotEmpty ? customerName.trim() : 'pelanggan'} dari WhatsApp kamu sendiri.',
-            style: BKText.captionN,
+    // Satu baris ringkas (tak lagi kotak + 3 tombol yang menumpuk di layar
+    // sempit): ikon · judul · [Kirim WA] · ⋮ (salin pesan / link).
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.r10),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(children: [
+          const Icon(Icons.star_rounded, color: BK.gold, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Minta ulasan Google', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyN.copyWith(fontWeight: FontWeight.w800)),
+              Text(wa.isNotEmpty ? 'Kirim link lewat WhatsApp' : 'Salin link untuk dikirim',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+            ]),
           ),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            if (wa.isNotEmpty)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: BK.live),
-                onPressed: () => launchUrl(
-                  Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}'),
-                  mode: LaunchMode.externalApplication,
-                ),
-                icon: const Icon(Icons.chat_rounded, size: 16),
-                label: const Text('Kirim via WhatsApp'),
+          if (wa.isNotEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: BK.live,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
-            OutlinedButton.icon(
-              onPressed: () => copyGoogleReview(context, msg, 'Pesan'),
-              icon: const Icon(Icons.copy_rounded, size: 16),
-              label: const Text('Salin pesan'),
+              onPressed: () => launchUrl(
+                Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}'),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.chat_rounded, size: 16),
+              label: const Text('Kirim'),
             ),
-            TextButton(
-              onPressed: () => copyGoogleReview(context, googleReviewUrl(placeId), 'Link ulasan'),
-              child: const Text('Salin link saja'),
-            ),
-          ]),
-        ],
+          PopupMenuButton<int>(
+            tooltip: 'Opsi lain',
+            icon: const Icon(Icons.more_vert_rounded, size: 20, color: BK.ink3),
+            onSelected: (v) => v == 0
+                ? copyGoogleReview(context, msg, 'Pesan')
+                : copyGoogleReview(context, googleReviewUrl(placeId), 'Link ulasan'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 0, child: Text('Salin pesan')),
+              PopupMenuItem(value: 1, child: Text('Salin link saja')),
+            ],
+          ),
+        ]),
       ),
     );
   }

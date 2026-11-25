@@ -1,6 +1,12 @@
 "use client";
 
-import { Copy, MessageCircle, Star } from "lucide-react";
+import { MessageCircle, MoreVertical, Star } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { googleReviewUrl } from "@/lib/utils";
@@ -50,29 +56,34 @@ export function GoogleReviewRequest({
   if (!placeId) return null;
   const message = buildGoogleReviewMessage(placeId, customerName, tenantName);
   const wa = waNumber(customerPhone);
+  // Satu baris ringkas (paritas mobile): ikon · judul · [Kirim WA] · ⋮.
   return (
-    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-amber-50">
-      <p className="flex items-center gap-1.5 text-sm font-semibold">
-        <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> Minta ulasan Google
-      </p>
-      <p className="mt-0.5 text-xs opacity-80">
-        Kirim link ulasan ke {customerName?.trim() || "pelanggan"} dari WhatsApp kamu sendiri.
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {wa ? (
-          <Button size="sm" asChild className="bg-emerald-600 text-white hover:bg-emerald-700">
-            <a href={`https://wa.me/${wa}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
-              <MessageCircle className="mr-1 h-3.5 w-3.5" /> Kirim via WhatsApp
-            </a>
-          </Button>
-        ) : null}
-        <Button size="sm" variant="outline" onClick={() => void copy(message, "Pesan")}>
-          <Copy className="mr-1 h-3.5 w-3.5" /> Salin pesan
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => void copy(googleReviewUrl(placeId), "Link ulasan")}>
-          Salin link saja
-        </Button>
+    <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-1 dark:border-white/10 dark:bg-white/[0.03]">
+      <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Minta ulasan Google</p>
+        <p className="truncate text-xs text-slate-500">
+          {wa ? "Kirim link lewat WhatsApp" : "Salin link untuk dikirim"}
+        </p>
       </div>
+      {wa ? (
+        <Button size="sm" variant="ghost" asChild className="h-8 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-300">
+          <a href={`https://wa.me/${wa}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+            <MessageCircle className="mr-1 h-3.5 w-3.5" /> Kirim
+          </a>
+        </Button>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400" aria-label="Opsi lain">
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => void copy(message, "Pesan")}>Salin pesan</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void copy(googleReviewUrl(placeId), "Link ulasan")}>Salin link saja</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
