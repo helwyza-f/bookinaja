@@ -13,7 +13,15 @@ const sampleBookings = <Booking>[
 
 class LiveSession {
   final String id, code, resource, customer, remaining, endsAt;
-  const LiveSession(this.resource, this.customer, this.remaining, this.endsAt, {this.id = '', this.code = ''});
+  // Untuk tile dashboard (status waktu + bayar) — lihat ui/dashboard_tile.dart.
+  final DateTime? startAt, endAt;
+  final int total, paid;
+  final String payStatus;
+  const LiveSession(this.resource, this.customer, this.remaining, this.endsAt,
+      {this.id = '', this.code = '', this.startAt, this.endAt, this.total = 0, this.paid = 0, this.payStatus = ''});
+
+  /// Sisa menit ke jam selesai (negatif = lewat; null = tanpa batas).
+  int? get remainingMin => endAt?.difference(DateTime.now()).inMinutes;
 }
 
 const sampleLive = <LiveSession>[

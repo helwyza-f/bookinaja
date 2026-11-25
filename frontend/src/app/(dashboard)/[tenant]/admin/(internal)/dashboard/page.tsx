@@ -21,10 +21,8 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
-  Timer,
   Wallet,
   X,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -54,6 +52,15 @@ import {
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
+import {
+  DASH_ROWS,
+  STALE_SESSION_MIN,
+  liveTime,
+  payPill,
+  relLabel,
+  whenLabel,
+  type PayPill,
+} from "./dashboard-tile";
 
 type ResourceRow = {
   id: string;
@@ -73,6 +80,9 @@ type SessionRow = {
   total_fnb?: number;
   created_at?: string;
   status?: string;
+  payment_status?: string;
+  paid_amount?: number;
+  balance_due?: number;
 };
 
 type BookingRow = {
@@ -87,6 +97,9 @@ type BookingRow = {
   total_resource?: number;
   total_fnb?: number;
   needs_refund?: boolean;
+  payment_status?: string;
+  paid_amount?: number;
+  balance_due?: number;
 };
 
 type SubscriptionRow = {
@@ -660,8 +673,12 @@ export default function DashboardPage() {
   // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
   const upcomingBookings = useMemo(() => {
     const nowMs = Date.now();
+    // Sesi yang dimulai lebih awal dari jadwal sudah ada di Sesi aktif —
+    // jangan tampil dua kali (paritas mobile).
+    const liveIds = new Set(sessions.map((s) => s.id));
     return bookings
       .filter((booking) => {
+        if (liveIds.has(booking.id)) return false;
         const start = parseSafeDate(booking.start_time);
         if (!start) return false;
         const status = String(booking.status || "").toLowerCase();
@@ -674,7 +691,7 @@ export default function DashboardPage() {
           (parseSafeDate(a.start_time)?.getTime() || 0) -
           (parseSafeDate(b.start_time)?.getTime() || 0),
       );
-  }, [bookings]);
+  }, [bookings, sessions]);
 
   const greetingName = useMemo(() => {
     const raw = String(sessionUser?.name || "").trim();
@@ -748,12 +765,15 @@ export default function DashboardPage() {
         const remainingMin = end
           ? Math.round((end.getTime() - now) / 60000)
           : null;
+        const start = parseSafeDate(session.start_time);
         return {
           id: session.id,
           resourceName: session.resource_name || "Tanpa unit",
           customerName: session.customer_name || "Guest",
+          startLabel: start ? format(start, "HH:mm") : null,
           endLabel: end ? format(end, "HH:mm") : null,
           remainingMin,
+          pay: payPill(session),
         };
       })
       .sort(
@@ -763,12 +783,19 @@ export default function DashboardPage() {
       );
   }, [sessions]);
 
+  // Sesi lewat selesai > 24 jam = lupa ditutup, bukan sedang berjalan.
+  // Dipisah agar Sesi aktif & angka Berlangsung tak membengkak (paritas mobile).
+  const isStale = (s: { remainingMin: number | null }) =>
+    s.remainingMin != null && s.remainingMin < -STALE_SESSION_MIN;
+  const activeLive = useMemo(() => liveSessions.filter((s) => !isStale(s)), [liveSessions]);
+  const staleSessions = liveSessions.length - activeLive.length;
+
   const overtimeSessions = useMemo(
     () =>
-      liveSessions.filter(
+      activeLive.filter(
         (session) => session.remainingMin != null && session.remainingMin < 0,
       ).length,
-    [liveSessions],
+    [activeLive],
   );
 
   type ActionTone = "amber" | "rose" | "sky";
@@ -805,6 +832,17 @@ export default function DashboardPage() {
         href: "/admin/pos",
         icon: Clock3,
         tone: "sky",
+      });
+    }
+
+    if (canReadBookings && staleSessions > 0) {
+      items.push({
+        label: "Belum ditutup",
+        value: String(staleSessions),
+        detail: "Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.",
+        href: "/admin/bookings?view=list",
+        icon: AlertCircle,
+        tone: "rose",
       });
     }
 
@@ -860,6 +898,7 @@ export default function DashboardPage() {
     metrics.actionRequiredCount,
     metrics.verificationCount,
     overtimeSessions,
+    staleSessions,
   ]);
 
   // Total "perlu aksi" untuk badge hero (paritas needsActionTotal mobile).
@@ -875,7 +914,7 @@ export default function DashboardPage() {
     if (bookingEnabled && canReadBookings) {
       return [
         { label: "Booking", value: String(metrics.todayBookings) },
-        { label: "Berlangsung", value: String(metrics.activeSessions) },
+        { label: "Berlangsung", value: String(activeLive.length) },
         { label: "Akan datang", value: String(upcomingBookings.length) },
       ];
     }
@@ -891,7 +930,7 @@ export default function DashboardPage() {
     bookingEnabled,
     canManagePos,
     canReadBookings,
-    metrics.activeSessions,
+    activeLive.length,
     metrics.todayBookings,
     revenueToday,
     upcomingBookings.length,
@@ -1438,9 +1477,9 @@ export default function DashboardPage() {
               title="Sesi aktif"
               description="Sesi yang berjalan di lantai sekarang."
             >
-              {liveSessions.length ? (
+              {activeLive.length ? (
                 <div className="space-y-2">
-                  {liveSessions.slice(0, 6).map((session) => (
+                  {activeLive.slice(0, DASH_ROWS).map((session) => (
                     <LiveSessionRow key={session.id} session={session} />
                   ))}
                 </div>
@@ -1449,11 +1488,11 @@ export default function DashboardPage() {
                   Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
                 </div>
               )}
-              {canManagePos && liveSessions.length ? (
+              {canManagePos && activeLive.length ? (
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/pos" prefetch={false}>
-                      Buka POS
+                      {activeLive.length > DASH_ROWS ? `Lihat semua (${activeLive.length})` : "Buka POS"}
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
@@ -1557,34 +1596,25 @@ export default function DashboardPage() {
             >
               {upcomingBookings.length ? (
                 <div className="space-y-2">
-                  {upcomingBookings.slice(0, 6).map((booking) => {
+                  {upcomingBookings.slice(0, DASH_ROWS).map((booking) => {
                     const start = parseSafeDate(booking.start_time);
                     return (
                       <Link
                         key={booking.id}
                         href={`/admin/bookings/${booking.id}`}
                         prefetch={false}
-                        className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
+                        className="group flex items-center gap-3 rounded-xl border border-l-4 border-[var(--admin-line-soft)] border-l-amber-400 bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:border-l-amber-400 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/12 dark:text-sky-300">
-                          <CalendarClock className="h-4 w-4" />
-                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
                             {booking.customer_name || "Guest"}
+                            <span className="font-normal text-slate-400"> · {booking.resource_name || "-"}</span>
                           </div>
                           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                            {booking.resource_name || "-"}
+                            {start ? `${whenLabel(start)} · ${relLabel(start)}` : "-"}
                           </div>
                         </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                            {start ? format(start, "HH:mm") : "-"}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                            {start ? format(start, "dd MMM") : ""}
-                          </div>
-                        </div>
+                        <PayPillBadge pay={payPill(booking)} />
                       </Link>
                     );
                   })}
@@ -1598,7 +1628,7 @@ export default function DashboardPage() {
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/bookings" prefetch={false}>
-                      Lihat semua booking
+                      {upcomingBookings.length > DASH_ROWS ? `Lihat semua (${upcomingBookings.length})` : "Lihat semua booking"}
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
@@ -1626,6 +1656,24 @@ export default function DashboardPage() {
 }
 
 
+const PAY_TONE: Record<PayPill["tone"], string> = {
+  green: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-700 dark:bg-amber-500/12 dark:text-amber-300",
+  red: "bg-rose-50 text-rose-700 dark:bg-rose-500/12 dark:text-rose-300",
+  slate: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
+};
+
+function PayPillBadge({ pay }: { pay: PayPill | null }) {
+  if (!pay) return null;
+  return (
+    <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold", PAY_TONE[pay.tone])}>
+      {pay.label}
+    </span>
+  );
+}
+
+// Tile sesi berjalan — paritas _LiveRow mobile: strip warna status waktu,
+// "Pelanggan · Unit", "13:00–17:00 · Sisa/Lewat …", pill status bayar.
 function LiveSessionRow({
   session,
 }: {
@@ -1633,66 +1681,43 @@ function LiveSessionRow({
     id: string;
     resourceName: string;
     customerName: string;
+    startLabel: string | null;
     endLabel: string | null;
     remainingMin: number | null;
+    pay: PayPill | null;
   };
 }) {
-  const overtime = session.remainingMin != null && session.remainingMin < 0;
-  const endingSoon =
-    session.remainingMin != null &&
-    session.remainingMin >= 0 &&
-    session.remainingMin <= 15;
-
-  const remainingLabel =
-    session.remainingMin == null
-      ? "Tanpa batas waktu"
-      : overtime
-        ? `Lewat ${Math.abs(session.remainingMin)} mnt`
-        : `Sisa ${session.remainingMin} mnt`;
+  const t = liveTime(session.remainingMin);
+  const strip = t.tone === "over" ? "border-l-rose-500" : t.tone === "soon" ? "border-l-amber-400" : "border-l-blue-500";
+  const timeColor =
+    t.tone === "over"
+      ? "font-semibold text-rose-600 dark:text-rose-300"
+      : t.tone === "soon"
+        ? "font-semibold text-amber-600 dark:text-amber-300"
+        : "";
+  const range = session.startLabel && session.endLabel ? `${session.startLabel}–${session.endLabel}` : session.endLabel ? `s.d. ${session.endLabel}` : "";
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5">
-      <div
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-          overtime
-            ? "bg-rose-50 text-rose-600 dark:bg-rose-500/12 dark:text-rose-300"
-            : endingSoon
-              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/12 dark:text-amber-300"
-              : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300",
-        )}
-      >
-        <Zap className="h-4 w-4" />
-      </div>
+    <Link
+      href={`/admin/bookings/${session.id}`}
+      prefetch={false}
+      className={cn(
+        "group flex items-center gap-3 rounded-xl border border-l-4 border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:bg-slate-100 dark:hover:bg-slate-900/60",
+        strip,
+      )}
+    >
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-          {session.resourceName}
+          {session.customerName}
+          <span className="font-normal text-slate-400"> · {session.resourceName}</span>
         </div>
         <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-          {session.customerName}
+          {range ? `${range} · ` : ""}
+          <span className={timeColor}>{t.label}</span>
         </div>
       </div>
-      <div className="shrink-0 text-right">
-        <div
-          className={cn(
-            "text-sm font-semibold",
-            overtime
-              ? "text-rose-600 dark:text-rose-300"
-              : endingSoon
-                ? "text-amber-600 dark:text-amber-300"
-                : "text-slate-950 dark:text-white",
-          )}
-        >
-          {remainingLabel}
-        </div>
-        {session.endLabel ? (
-          <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-slate-400 dark:text-slate-500">
-            <Timer className="h-3 w-3" />
-            selesai {session.endLabel}
-          </div>
-        ) : null}
-      </div>
-    </div>
+      <PayPillBadge pay={session.pay} />
+    </Link>
   );
 }
 

@@ -26,9 +26,9 @@ import '../models/subscription_view.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
+import '../ui/dashboard_tile.dart';
 import '../widgets/grace_banner.dart';
 import 'booking_detail.dart';
-import 'bookings.dart' show bookingPayBadge;
 import 'paywall_screen.dart';
 import 'create_booking.dart';
 import 'kasir.dart';
@@ -149,9 +149,27 @@ class DashboardScreen extends StatelessWidget {
       // Mode booking_pos: order kasir yang perlu ditindak (bon terbuka / belum
       // bayar / verifikasi bukti) ikut tampil di Home dengan baris aktual yang
       // bisa langsung ditap — bukan hanya di tab POS.
-      if (dash.posActionOrders.isNotEmpty) ...[
-        _SectionLabel('PERLU DITINDAK', count: dash.posNeedsAction, countColor: BK.pend),
+      // Kategori aksi booking — sama persis dgn kartu "Perlu ditindak" web
+      // (belum ditutup / lewat waktu / lewat jadwal / perlu refund).
+      if (_bookingActions(dash).isNotEmpty) ...[
+        _SectionLabel('PERLU DITINDAK', count: dash.needsActionTotal, countColor: BK.pend),
         const SizedBox(height: 9),
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(children: [
+            for (final (i, a) in _bookingActions(dash).indexed) ...[
+              _ActionItem(a),
+              if (i < _bookingActions(dash).length - 1) const Divider(height: 1, color: BK.line),
+            ],
+          ]),
+        ),
+        SizedBox(height: dash.posActionOrders.isEmpty ? 18 : 9),
+      ],
+      if (dash.posActionOrders.isNotEmpty) ...[
+        if (_bookingActions(dash).isEmpty) ...[
+          _SectionLabel('PERLU DITINDAK', count: dash.needsActionTotal, countColor: BK.pend),
+          const SizedBox(height: 9),
+        ],
         BKCard(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(children: [
@@ -184,9 +202,23 @@ class DashboardScreen extends StatelessWidget {
         BKCard(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(children: [
-            for (int i = 0; i < dash.live.length; i++) ...[
+            for (int i = 0; i < dash.live.length && i < kDashRows; i++) ...[
               _LiveRow(dash.live[i]),
-              if (i < dash.live.length - 1) const Divider(height: 1, color: BK.line),
+              if (i < dash.live.length - 1 && i < kDashRows - 1) const Divider(height: 1, color: BK.line),
+            ],
+            if (dash.live.length > kDashRows) ...[
+              const Divider(height: 1, color: BK.line),
+              InkWell(
+                onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('Lihat semua (${dash.live.length})',
+                        style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
+                  ]),
+                ),
+              ),
             ],
           ]),
         ),
@@ -888,24 +920,103 @@ class _LiveRow extends StatelessWidget {
             },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Builder(builder: (context) {
+          final (label, tone) = liveTime(s.remainingMin);
+          final strip = switch (tone) { LiveTone.over => BK.crit, LiveTone.soon => BK.pend, LiveTone.ok => BK.accent };
+          final range = s.startAt != null && s.endAt != null
+              ? '${hhmm(s.startAt)}–${hhmm(s.endAt)} · '
+              : (s.endAt != null ? 's.d. ${hhmm(s.endAt)} · ' : '');
+          return Row(children: [
+            _TileStrip(strip),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${s.customer} · ${s.resource}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: range),
+                    TextSpan(
+                      text: label,
+                      style: tone == LiveTone.ok ? null : TextStyle(fontWeight: FontWeight.w800, color: strip),
+                    ),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.hintN,
+                ),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            payPillBadge(payPill(total: s.total, paid: s.paid, payStatus: s.payStatus)),
+          ]);
+        }),
+      ),
+    );
+  }
+}
+
+/// Strip warna tegak di kiri tile (status waktu) — padanan border-l-4 web.
+class _TileStrip extends StatelessWidget {
+  final Color color;
+  const _TileStrip(this.color);
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 4,
+        height: 38,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.rPill)),
+      );
+}
+
+typedef _Act = ({String label, int count, String detail, IconData icon, Color color});
+
+/// Item "Perlu ditindak" sisi booking — urutan & teks sama dgn actionQueue web.
+List<_Act> _bookingActions(DashboardController d) => [
+      if (d.staleCount > 0)
+        (label: 'Belum ditutup', count: d.staleCount, detail: 'Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.', icon: Icons.error_outline, color: BK.crit),
+      if (d.overtimeCount > 0)
+        (label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
+      if (d.overdueCount > 0)
+        (label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
+      if (d.refundCount > 0)
+        (label: 'Perlu refund', count: d.refundCount, detail: 'Pelanggan sudah bayar tapi booking tidak berlaku.', icon: Icons.account_balance_wallet_outlined, color: BK.crit),
+    ];
+
+class _ActionItem extends StatelessWidget {
+  final _Act a;
+  const _ActionItem(this.a);
+  @override
+  Widget build(BuildContext context) {
+    final soft = a.color == BK.crit ? BK.critSoft : BK.pendSoft;
+    return InkWell(
+      onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-            child: const Icon(Icons.play_arrow_rounded, color: BK.live, size: 22),
+            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.rSm)),
+            child: Icon(a.icon, size: 18, color: a.color),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${s.resource} · ${s.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
-              const SizedBox(height: 1),
-              Text('${s.remaining} · selesai ${s.endsAt}', style: BKText.hintN),
+              Row(children: [
+                Flexible(child: Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong)),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.rPill)),
+                  child: Text('${a.count}', style: BKText.micro.copyWith(color: a.color)),
+                ),
+              ]),
+              const SizedBox(height: 2),
+              Text(a.detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.hintN),
             ]),
           ),
-          const SizedBox(width: 6),
-          _statusPill(BookingStatus.live),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
         ]),
       ),
     );
@@ -926,27 +1037,24 @@ class _UpcomingRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-            child: Text(b.resource.trim().isNotEmpty ? b.resource.trim()[0].toUpperCase() : '?', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-          ),
+          const _TileStrip(BK.pend),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${b.resource} · ${b.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
-              const SizedBox(height: 1),
-              Text('${_when(b.startAt)} · ${_rel(b.startAt)}', style: BKText.hintN),
-              if (b.payInfo != null) ...[
-                const SizedBox(height: 7),
-                bookingPayBadge(b.payInfo!, large: true),
-              ],
+              Text('${b.customer} · ${b.resource}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(b.startAt == null ? '-' : '${whenLabel(b.startAt!)} · ${relLabel(b.startAt!)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
             ]),
           ),
           const SizedBox(width: 6),
-          _statusPill(b.status),
+          payPillBadge(payPill(
+            total: b.total,
+            paid: b.paid,
+            payStatus: b.payStatus,
+            cancelled: b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow,
+            needsRefund: b.needsRefund,
+          )),
         ]),
       ),
     );
@@ -1115,41 +1223,6 @@ String _today() {
   const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
-}
-
-String _when(DateTime? d) {
-  if (d == null) return '-';
-  final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-  final now = DateTime.now();
-  if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
-  const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  return '${dow[d.weekday - 1]} ${d.day} · $hm';
-}
-
-String _rel(DateTime? d) {
-  if (d == null) return '';
-  final mins = d.difference(DateTime.now()).inMinutes;
-  if (mins < 60) return 'dalam ${mins < 1 ? 1 : mins}m';
-  if (mins < 24 * 60) return 'dalam ${mins ~/ 60}j';
-  return 'dalam ${mins ~/ (24 * 60)} hari';
-}
-
-Widget _statusPill(BookingStatus status) {
-  final (label, fg, bg) = switch (status) {
-    BookingStatus.live => ('Live', BK.live, BK.liveSoft),
-    BookingStatus.review => ('Review', BK.pend, BK.pendSoft),
-    BookingStatus.dp => ('DP', BK.accent, BK.accentSoft),
-    BookingStatus.paid => ('Lunas', BK.live, BK.liveSoft),
-    BookingStatus.done => ('Belum lunas', BK.pend, BK.pendSoft),
-    BookingStatus.cancelled => ('Batal', BK.crit, BK.critSoft),
-    BookingStatus.noShow => ('No-show', BK.ink3, BK.card2),
-    BookingStatus.pending => ('Pending', BK.ink3, BK.card2),
-  };
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.rPill)),
-    child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg, letterSpacing: .3)),
-  );
 }
 
 void _go(BuildContext c, Widget page) => Navigator.of(c).push(adaptiveRoute(page));
