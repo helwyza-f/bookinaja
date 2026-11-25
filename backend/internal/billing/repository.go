@@ -1363,7 +1363,7 @@ func (r *Repository) TransactionFilterOptions(ctx context.Context, tenantID uuid
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := r.revenueReportBaseSQL()
-	whereSQL, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal"}, tenantID)
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{DateColumn: "tanggal", SourceColumn: "tipe"}, tenantID)
 	out := TransactionFilterOptionsRes{Kasir: []string{}, Methods: []map[string]any{}}
 	if err := r.db.SelectContext(ctx, &out.Kasir, base+` SELECT kasir FROM report`+whereSQL+`
 		GROUP BY kasir ORDER BY COUNT(*) DESC, kasir`, args...); err != nil {

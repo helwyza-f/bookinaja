@@ -43,7 +43,8 @@ const formatIDR = (value?: number) =>
 
 export default function ReportsIndexPage() {
   const { appMode, user } = useAdminSession();
-  const bookingEnabled = appMode !== "pos_only";
+  // Laporan kasir (tanpa reports.read) = data kasir saja → teks seperti pos_only.
+  const bookingEnabled = appMode !== "pos_only" && hasPermission(user, "reports.read");
   const posActive = appMode !== "booking_only";
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
   // berizin) — selaras gating endpoint /reports/deleted.

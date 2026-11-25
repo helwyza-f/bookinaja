@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -525,7 +526,33 @@ func parseTenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	return tenantID, true
 }
 
+// cashierOnlyReports: staf yang membuka /reports hanya lewat izin
+// "reports.cashier" (tanpa reports.read). Laporannya dibatasi ke kanal kasir
+// (POS) — omzet booking tak boleh terlihat. reports.read mengembang ke
+// reports.cashier, jadi pemilik izin penuh tak terpengaruh.
+func cashierOnlyReports(c *gin.Context) bool {
+	if !strings.Contains(c.FullPath(), "/reports/") || c.GetString("userRole") == "owner" {
+		return false
+	}
+	raw, _ := c.Get("permissions")
+	perms, _ := raw.([]string)
+	for _, p := range perms {
+		if p == "reports.read" {
+			return false
+		}
+	}
+	return true
+}
+
 func parseReportQuery(c *gin.Context) ReportQuery {
+	q := parseReportQueryRaw(c)
+	if cashierOnlyReports(c) {
+		q.Source = "pos"
+	}
+	return q
+}
+
+func parseReportQueryRaw(c *gin.Context) ReportQuery {
 	page, pageSize := parsePagination(c, 1, 50)
 	return ReportQuery{
 		Page:     page,
@@ -655,6 +682,11 @@ func (h *Handler) GetTenantProductMix(c *gin.Context) {
 func (h *Handler) GetTenantResourceMix(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
+		return
+	}
+	// Layanan terbooking = data booking → kosong untuk laporan kasir.
+	if cashierOnlyReports(c) {
+		c.JSON(http.StatusOK, TenantSeriesRes{Items: []map[string]any{}})
 		return
 	}
 	res, err := h.svc.ResourceMix(c.Request.Context(), tenantID, parseReportQuery(c))

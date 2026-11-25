@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasPermission } from "@/lib/admin-access";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
@@ -56,6 +58,10 @@ export default function CashInReportPage() {
   const period = useReportPeriod();
   const range = period.range;
   const [loading, setLoading] = useState(true);
+  // Staf "laporan kasir" (tanpa reports.read): backend sudah membatasi ke kanal
+  // kasir → sembunyikan kartu & catatan khusus booking.
+  const { user } = useAdminSession();
+  const cashierOnly = !hasPermission(user, "reports.read");
   const [summary, setSummary] = useState<Summary>({ total: 0, entries: 0, booking: 0, pos: 0, future: 0 });
   const [methods, setMethods] = useState<Method[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -177,6 +183,7 @@ export default function CashInReportPage() {
         loading={loading}
       />
 
+      {!cashierOnly && (
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: "Dari booking", value: summary.booking },
@@ -193,9 +200,11 @@ export default function CashInReportPage() {
           </Card>
         ))}
       </div>
+      )}
       <p className="px-1 text-xs text-slate-400">
-        Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan
-        Penjualan yang mengikuti tanggal jadwal.
+        {cashierOnly
+          ? "Pembayaran order kasir, dihitung saat uang diterima."
+          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
       </p>
 
       {loading ? (

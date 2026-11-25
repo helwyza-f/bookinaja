@@ -367,12 +367,12 @@ class _DetailState extends State<_Detail> {
         c.ensureBreakdown(); // drill-down kanal/kasir/jam
         // Ringkasan kini juga tampilkan Layanan terlaris (resource booking) →
         // muat resource-mix bila mode punya booking.
-        if (context.read<AuthController>().bookingEnabled) c.ensureResourceMix();
+        if (context.read<AuthController>().bookingEnabled && !c.cashierOnly) c.ensureResourceMix();
         break;
       case ReportKind.terlaris:
         final auth = context.read<AuthController>();
         if (auth.hasPosActivity) c.ensureSales();
-        if (auth.bookingEnabled) c.ensureResourceMix();
+        if (auth.bookingEnabled && !c.cashierOnly) c.ensureResourceMix();
         break;
       case ReportKind.pelanggan:
         c.ensureCustomers();
@@ -630,7 +630,7 @@ class _DetailState extends State<_Detail> {
       case ReportKind.sales:
       case ReportKind.terlaris:
         await c.ensureSales();
-        if (auth.bookingEnabled) await c.ensureResourceMix();
+        if (auth.bookingEnabled && !c.cashierOnly) await c.ensureResourceMix();
         final sd = c.sales.data;
         final hybrid = b.bookingRevenue > 0 || b.posRevenue > 0;
         // Produk terlaris (POS) & layanan terbooking, urut jumlah terbanyak.
@@ -1325,13 +1325,14 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
   void initState() {
     super.initState();
     // Tanpa POS tapi ada booking → mulai di tab Layanan.
-    if (!widget.auth.hasPosActivity && widget.auth.bookingEnabled) _tab = 1;
+    if (!widget.auth.hasPosActivity && widget.auth.bookingEnabled && !context.read<ReportsController>().cashierOnly) _tab = 1;
   }
 
   @override
   Widget build(BuildContext context) {
     final showProduk = widget.auth.hasPosActivity;
-    final showLayanan = widget.auth.bookingEnabled;
+    // Laporan kasir: data booking disembunyikan (backend sudah membatasi ke POS).
+    final showLayanan = widget.auth.bookingEnabled && !context.watch<ReportsController>().cashierOnly;
     final both = showProduk && showLayanan;
     final tab = both ? _tab : (showProduk ? 0 : 1);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1702,7 +1703,8 @@ class _SalesSectionState extends State<_SalesSection> {
         // (hero) → kenapa segitu (Rincian omzet) → dari mana (kanal/metode) →
         // kapan (tren) → siapa yang jual (per kasir/jam) → apa yang laku
         // (terlaris). Section seragam: label + kartu, jeda 20.
-        final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity;
+        final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity &&
+            !context.watch<ReportsController>().cashierOnly;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2531,8 +2533,9 @@ class _TxnSection extends StatelessWidget {
           onSelected: (v) => c.setTxnFilter(f.copyWith(status: v)),
         ),
       ),
-      const SizedBox(width: 8),
-      Expanded(
+      // Laporan kasir: kanal sudah dikunci ke Kasir oleh backend → filter disembunyikan.
+      if (!c.cashierOnly) const SizedBox(width: 8),
+      if (!c.cashierOnly) Expanded(
         child: _filterMenu<String?>(
           label: f.typeLabel,
           value: f.type,
@@ -4268,7 +4271,7 @@ class _CashInSectionState extends State<_CashInSection> {
           reportHeroCard('Uang masuk', 'Rp ${rupiah(ci.total)}',
               '${ci.entries} pembayaran diterima · per tanggal bayar', null),
           const SizedBox(height: 12),
-          Row(children: [
+          if (!context.watch<ReportsController>().cashierOnly) Row(children: [
             tile('Dari booking', ci.bookingTotal),
             const SizedBox(width: 8),
             tile('Dari kasir', ci.posTotal),

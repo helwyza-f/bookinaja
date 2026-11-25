@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasPermission } from "@/lib/admin-access";
 import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
@@ -124,8 +125,10 @@ function items(res: unknown): Record<string, unknown>[] {
 }
 
 export default function SalesInsightPage() {
-  const { appMode } = useAdminSession();
-  const bookingEnabled = appMode !== "pos_only";
+  const { appMode, user } = useAdminSession();
+  // Staf "laporan kasir" (tanpa reports.read) = data kanal kasir saja (dibatasi
+  // backend) → perlakukan seperti pos_only: tanpa kanal & layanan terbooking.
+  const bookingEnabled = appMode !== "pos_only" && hasPermission(user, "reports.read");
   const posActive = appMode !== "booking_only";
 
   // Periode bersama semua laporan (mirror ReportsController mobile).
