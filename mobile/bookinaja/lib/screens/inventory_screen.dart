@@ -845,6 +845,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       Text(it.qtyLabel, style: BKText.hintN),
                     ],
                   ),
+                  if (it.hasMargin) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Modal ${rupiah(it.costPrice.round())} · untung ${rupiah(it.margin.round())}'
+                      ' (${(it.margin / it.price * 100).round()}%)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.micro.copyWith(
+                        color: it.margin < 0 ? BK.crit : BK.ink3,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -27,6 +27,9 @@ export type InventoryItem = {
   stock_qty: number;
   low_stock_threshold: number | null;
   cost_price: number;
+  /** Harga jual & dijual-tidaknya (dari daftar stok) — untuk untung per menu. */
+  price?: number;
+  is_sellable?: boolean;
   /** Satuan beli terakhir yg dipakai (mis. "kg" ×1000); "" = belum pernah. */
   purchase_unit: string;
   purchase_factor: number;

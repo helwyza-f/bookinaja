@@ -1709,6 +1709,15 @@ function ReportPanel({
     };
   }, [items]);
 
+  // Untung per menu: menu ber-resep (HPP dari takaran bahan) + item jual yang
+  // dilacak stoknya (HPP = harga beli rata-rata). Item tanpa harga beli dilewati.
+  const marginRows = useMemo(() => {
+    const fromStock = items
+      .filter((it) => it.track_stock && it.is_sellable && (it.price ?? 0) > 0 && it.cost_price > 0)
+      .map((it) => ({ item_id: it.id, name: it.name, item_price: it.price ?? 0, hpp_per_portion: it.cost_price }));
+    return [...recipeMenus, ...fromStock].sort((a, b) => a.name.localeCompare(b.name));
+  }, [items, recipeMenus]);
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1718,12 +1727,12 @@ function ReportPanel({
         <StatCard label="Nilai stok" value={formatIDR(summary.value)} />
       </div>
 
-      {recipeMenus.length > 0 && (
+      {marginRows.length > 0 && (
         <Card>
           <CardContent className="py-3">
             <h3 className="mb-2 text-sm font-semibold">Modal (HPP) & untung per menu</h3>
             <div className="space-y-1.5">
-              {recipeMenus.map((m) => {
+              {marginRows.map((m) => {
                 const margin = m.item_price - m.hpp_per_portion;
                 const pct = m.item_price > 0 ? Math.round((margin / m.item_price) * 100) : 0;
                 return (

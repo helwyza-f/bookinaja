@@ -32,6 +32,9 @@ type Item struct {
 	StockQty          float64   `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64  `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64   `db:"cost_price" json:"cost_price"`
+	// Harga jual & dijual-tidaknya (hanya diisi ListItems) — utk untung per menu.
+	Price      float64 `db:"price" json:"price"`
+	IsSellable bool    `db:"is_sellable" json:"is_sellable"`
 	// Satuan beli yg diingat (mis. "kg" ×1000). Kosong = belum pernah dipilih.
 	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit"`
 	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor"`
