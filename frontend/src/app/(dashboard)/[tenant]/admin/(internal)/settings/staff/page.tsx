@@ -104,9 +104,10 @@ export default function StaffSettingsPage() {
   const catalog = useMemo<RolePermissionGroup[]>(() => {
     const booking = appMode !== "pos_only";
     const kasir = appMode !== "booking_only";
-    let cat = ROLE_PERMISSION_CATALOG.filter((g) =>
-      g.scope === "booking" ? booking : g.scope === "kasir" ? kasir : true,
-    );
+    const inScope = (s?: string) => (s === "booking" ? booking : s === "kasir" ? kasir : true);
+    let cat = ROLE_PERMISSION_CATALOG.filter((g) => inScope(g.scope))
+      .map((g) => ({ ...g, perms: g.perms.filter((x) => inScope(x.scope)) }))
+      .filter((g) => g.perms.length > 0);
     if (!isOwner(user)) {
       const own = new Set(expandPermissionKeys(user?.permission_keys));
       cat = cat.map((g) => ({ ...g, perms: g.perms.filter((p) => own.has(p.key)) })).filter((g) => g.perms.length > 0);

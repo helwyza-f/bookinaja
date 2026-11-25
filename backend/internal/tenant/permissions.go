@@ -70,6 +70,8 @@ const (
 	PermissionReportsRead   = "reports.read"
 	// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk (tanpa laba/biaya/piutang/pelanggan).
 	PermissionReportsCashier = "reports.cashier"
+	// Laporan booking saja: Penjualan, Transaksi, Uang Masuk kanal booking.
+	PermissionReportsBooking = "reports.booking"
 
 	// Inventory (stok). Read boleh diberikan luas; adjust (restock/waste/manual)
 	// & opname sensitif → owner-only default, bisa didelegasikan.
@@ -150,6 +152,7 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionAnalyticsRead:  {},
 	PermissionReportsRead:    {},
 	PermissionReportsCashier: {},
+	PermissionReportsBooking: {},
 	PermissionReceiptsSend:   {},
 	PermissionReceiptsPrint:  {},
 
@@ -258,7 +261,7 @@ var permissionImplications = map[string][]string{
 	PermissionPromosDelete: {PermissionPromosRead},
 
 	// Yang boleh Laporan/analitik pasti boleh Home (ringkasan lebih ringan).
-	PermissionReportsRead:   {PermissionDashboardRead, PermissionReportsCashier},
+	PermissionReportsRead:   {PermissionDashboardRead, PermissionReportsCashier, PermissionReportsBooking},
 	PermissionAnalyticsRead: {PermissionDashboardRead},
 
 	// Adjust/opname mengandaikan bisa melihat stok.

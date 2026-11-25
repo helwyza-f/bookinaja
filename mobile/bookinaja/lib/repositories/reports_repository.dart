@@ -5,13 +5,20 @@ import '../models/report.dart';
 /// timeseries,payment-breakdown,product-mix}.
 /// Periode via query ?from=YYYY-MM-DD&to=YYYY-MM-DD (to inklusif per hari).
 class ReportsRepository {
-  ReportsRepository(this._api);
+  ReportsRepository(this._api, {this.source});
   final ApiClient _api;
+
+  /// Kanal laporan penjualan ('booking' | 'pos'); null = semua. Diteruskan ke
+  /// semua endpoint /reports/* lewat query `source` (backend memfilter kolom
+  /// tipe). Salinan per-layar via [withSource] agar dashboard tak ikut terfilter.
+  final String? source;
+  ReportsRepository withSource(String? s) => ReportsRepository(_api, source: s);
 
   String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String _range(DateTime from, DateTime to) => 'from=${_fmt(from)}&to=${_fmt(to)}';
+  String _range(DateTime from, DateTime to) =>
+      'from=${_fmt(from)}&to=${_fmt(to)}${source != null ? '&source=$source' : ''}';
 
   /// Analitik lanjutan (fitur Pro): jam sibuk, hari sibuk, retensi.
   /// Melempar ApiException(403) bila plan tenant belum mendukung → caller

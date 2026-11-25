@@ -43,13 +43,17 @@ class ReportsScreen extends StatelessWidget {
     // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
     // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
     final auth = context.watch<AuthController>();
-    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier])) {
+    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead, Perm.reportsCashier, Perm.reportsBooking])) {
       return const _ReportsLocked();
     }
-    // Izin "laporan kasir" saja → hanya Penjualan/Transaksi/Uang Masuk, tanpa laba/biaya.
-    final cashierOnly = !auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]);
+    // Izin laporan penjualan per kanal saja → hanya Penjualan/Transaksi/Uang
+    // Masuk, tanpa laba/biaya. Kanal booking/kasir dari izin + mode workspace.
+    final full = auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]);
+    final canBooking = auth.bookingEnabled && (full || auth.can(Perm.reportsBooking));
+    final canPos = auth.kasirEnabled && (full || auth.can(Perm.reportsCashier));
     return ChangeNotifierProvider(
-      create: (ctx) => ReportsController(ctx.read<ReportsRepository>(), cashierOnly: cashierOnly),
+      create: (ctx) => ReportsController(ctx.read<ReportsRepository>(),
+          fullReports: full, canBooking: canBooking, canPos: canPos),
       child: const _Home(),
     );
   }
@@ -188,8 +192,8 @@ class _Home extends StatelessWidget {
     // bukan hanya hasPosActivity (dulu menyembunyikan Kas di tenant booking_only
     // yang mengaktifkan kas).
     final cash = context.watch<CashController>();
-    final cashierOnly = c.cashierOnly;
-    final kinds = cashierOnly
+    final limited = !c.fullReports;
+    final kinds = limited
         ? const [ReportKind.sales, ReportKind.cashIn, ReportKind.transaksi]
         : <ReportKind>[
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
@@ -228,7 +232,7 @@ class _Home extends StatelessWidget {
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
         actions: [
-          if (!cashierOnly) Padding(
+          if (!limited) Padding(
             padding: const EdgeInsets.only(right: 12),
             child: _RecapButton(
               onTap: () => Navigator.of(context)
@@ -248,7 +252,8 @@ class _Home extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
-                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: !cashierOnly),
+                if (c.selectable) ...[_ChannelBar(controller: c), const SizedBox(height: 12)],
+                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: !limited && c.channel == 'all'),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -347,6 +352,9 @@ class _DetailState extends State<_Detail> {
   bool _printing = false;
   bool _exporting = false;
   String? _lastRangeKey;
+  /// Laporan penjualan yang punya filter kanal (Semua/Booking/Kasir).
+  bool get _channelKind =>
+      kind == ReportKind.sales || kind == ReportKind.cashIn || kind == ReportKind.transaksi;
 
   ReportKind get kind => widget.kind;
 
@@ -404,8 +412,8 @@ class _DetailState extends State<_Detail> {
   Widget build(BuildContext context) {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
-    if (kind.periodMode == _PeriodMode.range && _lastRangeKey != c.range.key) {
-      _lastRangeKey = c.range.key;
+    if (kind.periodMode == _PeriodMode.range && _lastRangeKey != c.loadKey) {
+      _lastRangeKey = c.loadKey;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
@@ -422,7 +430,9 @@ class _DetailState extends State<_Detail> {
         elevation: 0,
         centerTitle: false,
         titleSpacing: 8,
-        title: Text(kind.label, style: BKText.title),
+        title: Text(
+            _channelKind && c.channel != 'all' ? '${kind.label} ${c.channel == 'pos' ? 'Kasir' : 'Booking'}' : kind.label,
+            style: BKText.title),
         actions: [
           if (kind == ReportKind.sales)
             IconButton(
@@ -452,6 +462,7 @@ class _DetailState extends State<_Detail> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
+                if (_channelKind && c.selectable) ...[_ChannelBar(controller: c), const SizedBox(height: 12)],
                 _DetailHero(kind: kind, bundle: b, prev: c.prevSummary, sales: c.sales),
                 if (kind != ReportKind.stok) const SizedBox(height: 16),
                 ..._sectionFor(context, c, auth, b),
@@ -1330,7 +1341,7 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
 
   @override
   Widget build(BuildContext context) {
-    final showProduk = widget.auth.hasPosActivity;
+    final showProduk = widget.auth.hasPosActivity && !context.watch<ReportsController>().bookingOnly;
     // Laporan kasir: data booking disembunyikan (backend sudah membatasi ke POS).
     final showLayanan = widget.auth.bookingEnabled && !context.watch<ReportsController>().cashierOnly;
     final both = showProduk && showLayanan;
@@ -1704,7 +1715,7 @@ class _SalesSectionState extends State<_SalesSection> {
         // kapan (tren) → siapa yang jual (per kasir/jam) → apa yang laku
         // (terlaris). Section seragam: label + kartu, jeda 20.
         final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity &&
-            !context.watch<ReportsController>().cashierOnly;
+            context.watch<ReportsController>().channel == 'all';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2533,16 +2544,7 @@ class _TxnSection extends StatelessWidget {
           onSelected: (v) => c.setTxnFilter(f.copyWith(status: v)),
         ),
       ),
-      // Laporan kasir: kanal sudah dikunci ke Kasir oleh backend → filter disembunyikan.
-      if (!c.cashierOnly) const SizedBox(width: 8),
-      if (!c.cashierOnly) Expanded(
-        child: _filterMenu<String?>(
-          label: f.typeLabel,
-          value: f.type,
-          items: const {null: 'Semua kanal', 'booking': 'Booking', 'pos': 'Kasir'},
-          onSelected: (v) => c.setTxnFilter(f.copyWith(type: v)),
-        ),
-      ),
+      // Kanal booking/kasir kini lewat _ChannelBar di atas laporan.
     ]);
   }
 
@@ -4271,7 +4273,7 @@ class _CashInSectionState extends State<_CashInSection> {
           reportHeroCard('Uang masuk', 'Rp ${rupiah(ci.total)}',
               '${ci.entries} pembayaran diterima · per tanggal bayar', null),
           const SizedBox(height: 12),
-          if (!context.watch<ReportsController>().cashierOnly) Row(children: [
+          if (context.watch<ReportsController>().channel == 'all') Row(children: [
             tile('Dari booking', ci.bookingTotal),
             const SizedBox(width: 8),
             tile('Dari kasir', ci.posTotal),
@@ -4394,6 +4396,45 @@ class _RecapButton extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// Filter kanal laporan penjualan: Semua / Booking / Kasir (paritas web
+/// ReportChannelFilter). Hanya tampil bila pengguna boleh kedua kanal.
+class _ChannelBar extends StatelessWidget {
+  final ReportsController controller;
+  const _ChannelBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [('all', 'Semua'), ('booking', 'Booking'), ('pos', 'Kasir')];
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+      child: Row(children: [
+        for (final it in items)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => controller.setChannel(it.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: controller.channel == it.$1 ? BK.card : Colors.transparent,
+                  borderRadius: BorderRadius.circular(BK.r8),
+                ),
+                child: Text(it.$2,
+                    style: BKText.bodyMd.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: controller.channel == it.$1 ? BK.ink : BK.ink3)),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

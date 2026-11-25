@@ -759,7 +759,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// Grup menerima reports.cashier (laporan kasir); reports.read mengembang
 			// ke reports.cashier. Laporan di luar Penjualan/Transaksi/Uang Masuk
 			// dikunci lagi ke reports.read per route (fullReports).
-			reports.Use(middleware.RequirePermission(tenant.PermissionReportsCashier))
+			reports.Use(middleware.RequirePermission(tenant.PermissionReportsCashier, tenant.PermissionReportsBooking))
 			fullReports := middleware.RequirePermission(tenant.PermissionReportsRead)
 			{
 				reports.GET("/revenue", cfg.BillingHandler.ListTenantRevenueReport)

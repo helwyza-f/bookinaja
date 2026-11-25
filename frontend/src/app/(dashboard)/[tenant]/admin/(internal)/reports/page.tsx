@@ -30,6 +30,7 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { canAccessAdminRoute, hasPermission } from "@/lib/admin-access";
 import { useReportPeriod } from "@/lib/report-period";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportChannelFilter, useReportChannel } from "@/components/reports/report-channel";
 
 type ReportMenu = {
   title: string;
@@ -42,10 +43,12 @@ const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
 export default function ReportsIndexPage() {
-  const { appMode, user } = useAdminSession();
-  // Laporan kasir (tanpa reports.read) = data kasir saja → teks seperti pos_only.
-  const bookingEnabled = appMode !== "pos_only" && hasPermission(user, "reports.read");
-  const posActive = appMode !== "booking_only";
+  const { user } = useAdminSession();
+  // Kanal laporan (Semua/Booking/Kasir) — dari izin + mode; terkunci bila staf
+  // hanya punya satu izin penjualan per kanal.
+  const ch = useReportChannel();
+  const bookingEnabled = ch.showBooking;
+  const posActive = ch.showPos;
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
   // berizin) — selaras gating endpoint /reports/deleted.
   const canSeeDeleted = hasPermission(user, [
@@ -54,9 +57,11 @@ export default function ReportsIndexPage() {
   ]);
   // "Stok" = akses modul Inventory yang sudah ada (gated plan + izin baca).
   const canSeeStock = canAccessAdminRoute("/admin/inventory", user);
-  // Staf dgn izin "Laporan kasir" saja: cuma Penjualan/Transaksi/Uang Masuk,
-  // tanpa laba/biaya (endpoint lain ditolak backend).
-  const fullReports = hasPermission(user, "reports.read");
+  // Staf dgn izin laporan penjualan per kanal saja: cuma Penjualan/Transaksi/
+  // Uang Masuk, tanpa laba/biaya (endpoint lain ditolak backend).
+  const fullReports = ch.full;
+  // Hero laba = diterima − biaya seluruh bisnis → hanya utk kanal Semua.
+  const showLaba = fullReports && ch.channel === "all";
 
   // Ringkasan periode (mirror reports_screen.dart: hero Laba + grid KPI).
   // Periode bersama semua laporan (mirror ReportsController mobile).
@@ -90,8 +95,8 @@ export default function ReportsIndexPage() {
       setRefreshing(true);
       const params = { from: range.from, to: range.to, page: 1, page_size: 1 };
       const [rev, exp] = await Promise.all([
-        api.get("/reports/revenue", { params }),
-        fullReports
+        api.get("/reports/revenue", { params: { ...params, ...ch.params } }),
+        showLaba
           ? api.get("/reports/expenses", { params })
           : Promise.resolve({ data: {} }),
       ]);
@@ -113,7 +118,8 @@ export default function ReportsIndexPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [range.from, range.to, fullReports]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to, showLaba, ch.channel]);
 
   useEffect(() => {
     void load();
@@ -283,14 +289,14 @@ export default function ReportsIndexPage() {
         ]
       : []),
   ];
-  const CASHIER_REPORTS = [
+  const SALES_REPORTS = [
     "/admin/reports/sales",
     "/admin/reports/transactions",
     "/admin/reports/cash-in",
   ];
   const reportMenus = fullReports
     ? allReportMenus
-    : allReportMenus.filter((m) => CASHIER_REPORTS.includes(m.href));
+    : allReportMenus.filter((m) => SALES_REPORTS.includes(m.href));
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
@@ -311,10 +317,11 @@ export default function ReportsIndexPage() {
           )}
         </div>
         <ReportPeriodBar period={period} />
+        {ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       </header>
 
       {/* Hero Laba — gradient biru brand (paritas _labaHero mobile) */}
-      {fullReports && (
+      {showLaba && (
         <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
           <div className="flex items-center gap-2">
             <Wallet className="h-4 w-4 text-white/70" />

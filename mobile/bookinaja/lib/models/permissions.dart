@@ -87,6 +87,8 @@ class Perm {
   static const reportsRead = 'reports.read';
   /// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk.
   static const reportsCashier = 'reports.cashier';
+  /// Laporan booking saja: Penjualan, Transaksi, Uang Masuk kanal booking.
+  static const reportsBooking = 'reports.booking';
   static const receiptsPrint = 'receipts.print';
   static const receiptsSend = 'receipts.send';
 }

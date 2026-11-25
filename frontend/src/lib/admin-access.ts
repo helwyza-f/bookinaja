@@ -73,12 +73,12 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
-  // Laporan kasir (reports.cashier): hub + Penjualan/Transaksi/Uang Masuk saja.
+  // Laporan penjualan per kanal (reports.cashier / reports.booking): hub + Penjualan/Transaksi/Uang Masuk saja.
   // reports.read mengembang ke reports.cashier. Sub-laporan lain tetap reports.read.
-  { prefix: "/admin/reports", exact: true, permissions: ["reports.cashier"] },
-  { prefix: "/admin/reports/sales", permissions: ["reports.cashier"] },
-  { prefix: "/admin/reports/transactions", permissions: ["reports.cashier"] },
-  { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier"] },
+  { prefix: "/admin/reports", exact: true, permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/sales", permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/transactions", permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports", permissions: ["reports.read"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },

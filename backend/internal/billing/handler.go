@@ -526,28 +526,40 @@ func parseTenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	return tenantID, true
 }
 
-// cashierOnlyReports: staf yang membuka /reports hanya lewat izin
-// "reports.cashier" (tanpa reports.read). Laporannya dibatasi ke kanal kasir
-// (POS) — omzet booking tak boleh terlihat. reports.read mengembang ke
-// reports.cashier, jadi pemilik izin penuh tak terpengaruh.
-func cashierOnlyReports(c *gin.Context) bool {
+// lockedReportSource: kanal yang DIPAKSA untuk laporan penjualan berdasarkan
+// izin. "" = bebas (owner, reports.read, atau punya izin booking+kasir).
+// "pos" = hanya izin reports.cashier; "booking" = hanya reports.booking.
+// reports.read mengembang ke keduanya, jadi pemilik izin penuh tak terkunci.
+func lockedReportSource(c *gin.Context) string {
 	if !strings.Contains(c.FullPath(), "/reports/") || c.GetString("userRole") == "owner" {
-		return false
+		return ""
 	}
 	raw, _ := c.Get("permissions")
 	perms, _ := raw.([]string)
+	var cashier, booking bool
 	for _, p := range perms {
-		if p == "reports.read" {
-			return false
+		switch p {
+		case "reports.read":
+			return ""
+		case "reports.cashier":
+			cashier = true
+		case "reports.booking":
+			booking = true
 		}
 	}
-	return true
+	switch {
+	case cashier && !booking:
+		return "pos"
+	case booking && !cashier:
+		return "booking"
+	}
+	return ""
 }
 
 func parseReportQuery(c *gin.Context) ReportQuery {
 	q := parseReportQueryRaw(c)
-	if cashierOnlyReports(c) {
-		q.Source = "pos"
+	if locked := lockedReportSource(c); locked != "" {
+		q.Source = locked
 	}
 	return q
 }
@@ -682,11 +694,6 @@ func (h *Handler) GetTenantProductMix(c *gin.Context) {
 func (h *Handler) GetTenantResourceMix(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
-		return
-	}
-	// Layanan terbooking = data booking → kosong untuk laporan kasir.
-	if cashierOnlyReports(c) {
-		c.JSON(http.StatusOK, TenantSeriesRes{Items: []map[string]any{}})
 		return
 	}
 	res, err := h.svc.ResourceMix(c.Request.Context(), tenantID, parseReportQuery(c))

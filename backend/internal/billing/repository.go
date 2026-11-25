@@ -1783,6 +1783,10 @@ func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q
 // ProductMix — produk terjual (POS): qty + omzet per item dalam rentang.
 func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
+	// Produk terjual = data kasir (sales_order_items) → kosong bila kanal booking.
+	if q.Source == "booking" {
+		return TenantSeriesRes{Items: []map[string]any{}}, nil
+	}
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	where := []string{"o.tenant_id = $1", "o.deleted_at IS NULL", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
 	args := []any{tenantID}
@@ -1849,6 +1853,10 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 // resource dalam rentang. Padanan [ProductMix] untuk sisi reservasi.
 func (r *Repository) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
+	// Layanan terbooking = data booking → kosong bila kanal kasir.
+	if q.Source == "pos" {
+		return TenantSeriesRes{Items: []map[string]any{}}, nil
+	}
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	where := []string{"b.tenant_id = $1", "b.deleted_at IS NULL", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
 	args := []any{tenantID}

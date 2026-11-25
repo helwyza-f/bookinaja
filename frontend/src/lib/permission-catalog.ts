@@ -109,7 +109,7 @@ export const PERMISSION_IMPLICATIONS: Record<string, string[]> = {
   "promos.status": ["promos.read"],
   "promos.delete": ["promos.read"],
   // Yang boleh Laporan/analitik pasti boleh Beranda (ringkasan lebih ringan).
-  "reports.read": ["dashboard.read", "reports.cashier"],
+  "reports.read": ["dashboard.read", "reports.cashier", "reports.booking"],
   "analytics.read": ["dashboard.read"],
 };
 
@@ -426,9 +426,14 @@ export const PERMISSION_GROUPS = [
         help: "Membuka analytics ringan untuk ringkasan operasional harian.",
       },
       {
+        key: "reports.booking",
+        label: "Laporan penjualan booking - lihat",
+        help: "Penjualan, Transaksi, dan Uang Masuk dari booking saja. Tanpa laba rugi, biaya, piutang, atau pelanggan.",
+      },
+      {
         key: "reports.cashier",
-        label: "Laporan kasir - lihat",
-        help: "Hanya laporan Penjualan, Transaksi, dan Uang Masuk. Tanpa laba rugi, biaya, piutang, atau pelanggan.",
+        label: "Laporan penjualan kasir - lihat",
+        help: "Penjualan, Transaksi, dan Uang Masuk dari kasir saja. Tanpa laba rugi, biaya, piutang, atau pelanggan.",
       },
       {
         key: "reports.read",
@@ -540,10 +545,10 @@ export type RolePermissionGroup = {
   title: string;
   icon: LucideIcon;
   scope: RolePermissionScope;
-  perms: { key: string; label: string }[];
+  perms: { key: string; label: string; scope?: RolePermissionScope }[];
 };
 
-const p = (key: string, label: string) => ({ key, label });
+const p = (key: string, label: string, scope?: RolePermissionScope) => ({ key, label, scope });
 
 export const ROLE_PERMISSION_CATALOG: RolePermissionGroup[] = [
   { title: "Beranda", icon: Home, scope: "always", perms: [p("dashboard.read", "Lihat beranda & ringkasan")] },
@@ -647,8 +652,9 @@ export const ROLE_PERMISSION_CATALOG: RolePermissionGroup[] = [
     scope: "always",
     perms: [
       p("analytics.read", "Lihat analitik"),
-      p("reports.cashier", "Lihat laporan kasir (penjualan, transaksi, uang masuk)"),
-      p("reports.read", "Lihat laporan"),
+      p("reports.booking", "Lihat laporan penjualan booking", "booking"),
+      p("reports.cashier", "Lihat laporan penjualan kasir", "kasir"),
+      p("reports.read", "Lihat laporan lengkap"),
       p("receipts.print", "Cetak nota"),
       p("receipts.send", "Kirim nota"),
     ],

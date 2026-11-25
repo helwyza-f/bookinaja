@@ -29,6 +29,7 @@ import { ReportExportButtons } from "./report-export-buttons";
 import { prevRange, useReportPeriod } from "@/lib/report-period";
 import { deltaPct, ReportCard, ReportHeader, ReportHero, ReportPage, ReportSection } from "./report-shell";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportChannelFilter, useReportChannel } from "@/components/reports/report-channel";
 
 export type ReportKind =
   | "revenue"
@@ -190,6 +191,14 @@ export function ReportDetailClient({
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Kanal penjualan (Semua/Booking/Kasir) untuk laporan transaksi/omzet —
+  // dari izin + mode; terkunci bila staf hanya punya satu izin kanal.
+  const ch = useReportChannel();
+  const salesKind = kind === "revenue" || kind === "transactions";
+  useEffect(() => {
+    if (!salesKind) return;
+    setFilters((f) => (f.source === ch.channel ? f : { ...f, source: ch.channel, page: 1 }));
+  }, [salesKind, ch.channel]);
   useEffect(() => {
     setFilters((f) =>
       f.from === period.range.from && f.to === period.range.to
@@ -212,6 +221,7 @@ export function ReportDetailClient({
     const params: Record<string, string> = {};
     if (filters.from) params.from = filters.from;
     if (filters.to) params.to = filters.to;
+    if (filters.source !== "all") params.source = filters.source;
     api
       .get("/reports/transaction-filters", { params })
       .then((res) => {
@@ -225,7 +235,7 @@ export function ReportDetailClient({
         });
       })
       .catch(() => {});
-  }, [hasFilterOpts, filters.from, filters.to]);
+  }, [hasFilterOpts, filters.from, filters.to, filters.source]);
 
   const load = useCallback(async () => {
     try {
@@ -266,8 +276,6 @@ export function ReportDetailClient({
   const metricCards = useMemo(() => buildMetrics(kind, rows, summary), [kind, rows, summary]);
   const hasStatusFilter = kind === "revenue" || kind === "transactions";
   const hasMethodFilter = kind !== "customers";
-  // "Buku" — pemisahan pendapatan Booking vs Menu/POS untuk laporan transaksi.
-  const hasBookFilter = kind === "transactions";
   const hasDiscountFilter = kind === "revenue" || kind === "transactions";
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));
 
@@ -294,8 +302,12 @@ export function ReportDetailClient({
 
   return (
     <ReportPage>
-      <ReportHeader title={config.title} actions={<ReportExportButtons buildDoc={buildDoc} />} />
+      <ReportHeader
+        title={salesKind && ch.label ? `${config.title} ${ch.label}` : config.title}
+        actions={<ReportExportButtons buildDoc={buildDoc} />}
+      />
       <ReportPeriodBar period={period} />
+      {salesKind && ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       <ReportHero caption={hero.caption} value={hero.value} sub={hero.sub} delta={hero.delta} loading={loading} />
 
       {extraMetrics.length ? (
@@ -333,7 +345,7 @@ export function ReportDetailClient({
             placeholder="Cari nomor, pelanggan, status"
             className="h-10 rounded-xl bg-white dark:bg-slate-950"
           />
-          {hasStatusFilter || hasBookFilter || hasMethodFilter ? (
+          {hasStatusFilter || hasMethodFilter ? (
             <div className="grid grid-cols-2 gap-2">
               {hasStatusFilter ? (
                 <select value={filters.status} onChange={(e) => updateFilter({ status: e.target.value })} className={sel}>
@@ -345,13 +357,6 @@ export function ReportDetailClient({
                   <option value="failed">Gagal</option>
                   <option value="expired">Kedaluwarsa</option>
                   <option value="cancelled">Dibatalkan</option>
-                </select>
-              ) : null}
-              {hasBookFilter ? (
-                <select value={filters.source} onChange={(e) => updateFilter({ source: e.target.value })} className={sel}>
-                  <option value="all">Semua kanal</option>
-                  <option value="booking_payment">Booking</option>
-                  <option value="sales_order_payment">Menu / kasir</option>
                 </select>
               ) : null}
               {hasStatusFilter ? (
@@ -908,6 +913,9 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   if (filters.kasir !== "all" && (kind === "revenue" || kind === "transactions")) params.kasir = filters.kasir;
   if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.discount = filters.discount;
+  }
+  if (filters.source !== "all" && (kind === "revenue" || kind === "transactions")) {
+    params.source = filters.source;
   }
   // Kunci stabil promo_id (tahan rename); fallback ke kode promo bila id kosong.
   if (kind === "revenue" || kind === "transactions") {

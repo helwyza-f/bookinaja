@@ -72,7 +72,9 @@ class StaffRole {
 class PermissionDef {
   final String key;
   final String label;
-  const PermissionDef(this.key, this.label);
+  /// Scope per izin (opsional) — disaring seperti scope grup.
+  final PermScope scope;
+  const PermissionDef(this.key, this.label, {this.scope = PermScope.always});
 }
 
 /// Scope mode aplikasi tempat sekelompok izin relevan. Editor peran menyaring
@@ -166,8 +168,9 @@ const List<PermissionGroup> kPermissionCatalog = [
   ]),
   PermissionGroup('Laporan & nota', Icons.bar_chart, [
     PermissionDef('analytics.read', 'Lihat analitik'),
-    PermissionDef('reports.cashier', 'Lihat laporan kasir (penjualan, transaksi, uang masuk)'),
-    PermissionDef('reports.read', 'Lihat laporan'),
+    PermissionDef('reports.booking', 'Lihat laporan penjualan booking', scope: PermScope.booking),
+    PermissionDef('reports.cashier', 'Lihat laporan penjualan kasir', scope: PermScope.kasir),
+    PermissionDef('reports.read', 'Lihat laporan lengkap'),
     PermissionDef('receipts.print', 'Cetak nota'),
     PermissionDef('receipts.send', 'Kirim nota'),
   ]),
@@ -184,14 +187,14 @@ const List<PermissionGroup> kPermissionCatalog = [
 /// Katalog izin yang relevan untuk mode workspace. [booking]/[kasir] mengikuti
 /// AuthController.bookingEnabled / kasirEnabled. Grup `always` selalu muncul.
 List<PermissionGroup> permissionCatalogFor({required bool booking, required bool kasir}) {
-  return kPermissionCatalog.where((g) {
-    switch (g.scope) {
-      case PermScope.booking:
-        return booking;
-      case PermScope.kasir:
-        return kasir;
-      case PermScope.always:
-        return true;
-    }
-  }).toList();
+  bool inScope(PermScope s) => switch (s) {
+        PermScope.booking => booking,
+        PermScope.kasir => kasir,
+        PermScope.always => true,
+      };
+  return kPermissionCatalog
+      .where((g) => inScope(g.scope))
+      .map((g) => PermissionGroup(g.title, g.icon, g.perms.where((p) => inScope(p.scope)).toList(), scope: g.scope))
+      .where((g) => g.perms.isNotEmpty)
+      .toList();
 }
