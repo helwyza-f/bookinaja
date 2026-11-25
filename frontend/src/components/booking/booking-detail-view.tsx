@@ -1,5 +1,6 @@
 "use client";
 
+import { ProofAttach } from "@/components/booking/proof-attach";
 import { type BookingFormAnswer } from "@/components/booking/booking-questions";
 import { BookingAnswersCard } from "@/components/booking/booking-answers-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -853,6 +854,7 @@ export function BookingDetailView({
   // manual lain (transfer/QRIS/EDC/e-wallet) → manual-payment scope deposit,
   // langsung tercatat karena dicatat admin. Gateway (auto) tak ditawarkan.
   const [depositMethod, setDepositMethod] = useState("cash");
+  const [depositProof, setDepositProof] = useState("");
   const [overrideDepositReason, setOverrideDepositReason] = useState(
     "Booking dijalankan tanpa DP.",
   );
@@ -1457,6 +1459,7 @@ export function BookingDetailView({
     setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
     setDepositAmountEditing(false);
     setDepositMethod("cash");
+    setDepositProof("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
 
@@ -1484,6 +1487,7 @@ export function BookingDetailView({
           scope: "deposit",
           method: depositMethod,
           note: String(recordDepositNotes || "").trim(),
+          ...(depositProof ? { proof_url: depositProof } : {}),
           ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
         });
       }
@@ -2597,7 +2601,9 @@ export function BookingDetailView({
                         ) : null}
                       </div>
 
-                      ) : null}
+                      ) : (
+                        <ProofAttach bookingId={String(params.id)} value={depositProof} onChange={setDepositProof} />
+                      )}
 
                       {/* Catatan admin */}
                       <div className="space-y-2">

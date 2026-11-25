@@ -51,6 +51,7 @@ import {
 } from "./addons-catalog-dialog";
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
 import api from "@/lib/api";
+import { ProofAttach } from "@/components/booking/proof-attach";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
@@ -883,12 +884,14 @@ function TimedBookingControlHubInner({
   // Metode DP: Tunai → record-deposit; metode manual lain → manual-payment
   // scope deposit (langsung tercatat karena dicatat admin). Gateway tak ditawarkan.
   const [dpMethod, setDpMethod] = useState("cash");
+  const [dpProof, setDpProof] = useState("");
   const dpMethods: POSPaymentMethod[] = [
     { code: "cash", display_name: "Tunai (cash)", verification_type: "manual" },
     ...paymentMethods.filter((m) => m.code !== "cash" && m.verification_type !== "auto"),
   ];
   useEffect(() => {
     if (recordDepositDialogOpen) setDpMethod("cash");
+    if (recordDepositDialogOpen) setDpProof("");
     if (recordDepositDialogOpen) setDpInput(formatIDR(depositAmount));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
@@ -908,6 +911,7 @@ function TimedBookingControlHubInner({
           scope: "deposit",
           method: dpMethod,
           note: String(recordDepositNotes || "").trim(),
+          ...(dpProof ? { proof_url: dpProof } : {}),
           ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
         });
       }
@@ -2085,6 +2089,7 @@ function TimedBookingControlHubInner({
               <label className="text-sm font-semibold text-slate-900">Metode pembayaran</label>
               <PaymentMethodSelector methods={dpMethods} selectedCode={dpMethod} onSelect={setDpMethod} />
             </div>
+            {dpMethod !== "cash" ? <ProofAttach bookingId={session.id} value={dpProof} onChange={setDpProof} /> : null}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               Setelah dicatat, booking tidak lagi menunggu DP.
             </div>
