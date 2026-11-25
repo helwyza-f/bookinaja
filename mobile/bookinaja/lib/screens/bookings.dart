@@ -1,6 +1,7 @@
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../theme.dart';
 import '../models/booking.dart';
@@ -877,9 +878,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
         List<Booking> eventsFor(DateTime day) => byDay[DateUtils.dateOnly(day)] ?? const [];
 
-        // Terbaru di atas: urut jam-mulai menurun.
+        // Kronologis: urut jam-mulai menaik (paritas agenda web).
         final agenda = [...eventsFor(_selected)]
-          ..sort((a, b) => (b.startAt ?? DateTime(0)).compareTo(a.startAt ?? DateTime(0)));
+          ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
 
         return RefreshIndicator(
           onRefresh: ctrl.load,
@@ -957,6 +958,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         headerStyle: HeaderStyle(
           titleCentered: true,
           formatButtonShowsNext: false,
+          // "Nov 2026" — nama bulan panjang bikin judul terlipat 2 baris.
+          titleTextFormatter: (d, locale) => DateFormat('MMM yyyy', locale).format(d),
           titleTextStyle: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
           formatButtonTextStyle: BKText.small.copyWith(color: BK.accent),
           formatButtonDecoration: BoxDecoration(
@@ -1272,12 +1275,20 @@ Widget bookingToneLegend() {
         const SizedBox(width: 5),
         Text(l, style: BKText.captionN),
       ]);
-  return Wrap(spacing: 12, runSpacing: 4, children: [
-    item(BK.accent, 'Berlangsung'),
-    item(BK.pend, 'Akan datang'),
-    item(BK.live, 'Lunas'),
-    item(BK.crit, 'Belum lunas'),
-  ]);
+  // Selalu 1 baris: mengecil (scaleDown) di layar sempit / font besar.
+  return FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      item(BK.accent, 'Berlangsung'),
+      const SizedBox(width: 12),
+      item(BK.pend, 'Akan datang'),
+      const SizedBox(width: 12),
+      item(BK.live, 'Lunas'),
+      const SizedBox(width: 12),
+      item(BK.crit, 'Belum lunas'),
+    ]),
+  );
 }
 
 /// Warna nada status booking — dipakai untuk aksen (mis. strip baris agenda).
