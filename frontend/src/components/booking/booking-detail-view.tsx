@@ -35,6 +35,7 @@ import {
   BadgeCheck,
   Banknote,
   History,
+  XCircle,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -182,6 +183,7 @@ type BookingDetail = {
   customer_phone?: string;
   tenant_name?: string;
   tenant_google_place_id?: string;
+  cancellation_reason?: string | null;
   resource_name?: string;
   start_time: string;
   end_time: string;
@@ -1811,13 +1813,21 @@ export function BookingDetailView({
             )}
           >
             <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4" />
+              {status === "completed" ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              )}
               {status === "completed" ? "Booking selesai" : "Booking dibatalkan"}
             </div>
+            {/* Paritas booking_detail.dart: alasan batal tampil di kartu final. */}
+            {status !== "completed" && booking.cancellation_reason?.trim() ? (
+              <p className="mt-1 text-xs">Alasan: {booking.cancellation_reason.trim()}</p>
+            ) : null}
             {/* Sisa = total - dibayar (balance_due DB = total - DP, bukan utang riil). */}
             {status === "completed" &&
             Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0) > 0 ? (
-              <p className="mt-1 text-xs">
+              <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                 Masih ada sisa tagihan Rp
                 {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))} — lunasi
                 di bawah.
