@@ -165,6 +165,10 @@ class PosController extends ChangeNotifier {
   }
   Timer? _ordersRefreshDebounce;
 
+  /// Ada item yg stoknya dihitung (terlacak/resep) → katalog perlu ikut segar.
+  bool get _menuHasStock =>
+      (_menu.data ?? const []).any((m) => m.trackStock || m.hasRecipe);
+
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     final entity = (event.entityType ?? '').toLowerCase();
@@ -189,6 +193,9 @@ class PosController extends ChangeNotifier {
       _ordersRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
         if (_openOrders.hasData) loadOpenOrders(silent: true);
         if (_history.hasData) loadHistory(silent: true);
+        // Penjualan/hapus order memotong/mengembalikan stok item terlacak →
+        // sisa stok di katalog kasir ikut diperbarui.
+        if (_menu.hasData && _menuHasStock) load(silent: true);
       });
     }
   }

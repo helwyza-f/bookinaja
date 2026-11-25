@@ -92,6 +92,9 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 	if r.rdb != nil {
 		if val, err := r.rdb.Get(ctx, cacheKey).Result(); err == nil {
 			if err := json.Unmarshal([]byte(val), &items); err == nil {
+				// Stok & ketersediaan item terlacak berubah tiap penjualan (ledger
+				// tak membuang cache ini) → selalu timpa dgn nilai terbaru.
+				r.overlayStock(ctx, tenantID, items)
 				// Overlay resep dihitung fresh (stok bahan dinamis).
 				r.overlayRecipes(ctx, tenantID, items)
 				return items, nil
@@ -123,6 +126,31 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 	}
 	r.overlayRecipes(ctx, tenantID, items)
 	return items, nil
+}
+
+// overlayStock menimpa stock_qty & is_available item terlacak dari DB (cache
+// katalog bisa basi sampai 30 menit). Best-effort: gagal query → no-op.
+func (r *Repository) overlayStock(ctx context.Context, tenantID uuid.UUID, items []Item) {
+	rows := []struct {
+		ID          uuid.UUID `db:"id"`
+		StockQty    float64   `db:"stock_qty"`
+		IsAvailable bool      `db:"is_available"`
+	}{}
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT id, stock_qty, is_available FROM fnb_items
+		WHERE tenant_id = $1 AND is_sellable = true AND track_stock = true`, tenantID); err != nil {
+		return
+	}
+	fresh := make(map[uuid.UUID]int, len(rows))
+	for i, row := range rows {
+		fresh[row.ID] = i
+	}
+	for i := range items {
+		if j, ok := fresh[items[i].ID]; ok {
+			items[i].StockQty = rows[j].StockQty
+			items[i].IsAvailable = rows[j].IsAvailable
+		}
+	}
 }
 
 // overlayRecipes menandai item ber-resep aktif + menghitung "cukup untuk N porsi"

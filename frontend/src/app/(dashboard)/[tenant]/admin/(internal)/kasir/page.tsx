@@ -172,8 +172,9 @@ export default function KasirPage() {
     return () => ro.disconnect();
   }, []);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  // silent = segarkan di latar (mis. sesudah transaksi) tanpa spinner.
+  const load = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
     api
       .get("/fnb")
       .then((res) => {
@@ -687,6 +688,8 @@ export default function KasirPage() {
   // via WA + auto-print. Dipakai tunai/manual & QRIS otomatis.
   const finishSale = (orderId: string, methodCode: string, isCash: boolean, cashReceived: number, paymentStatus: string) => {
     const opts = { methodCode, isCash, cashReceived };
+    // Stok item terlacak terpotong → katalog (item habis otomatis tersembunyi) disegarkan.
+    load(true);
     {
         // Label ringkas utk struk (cash → "Tunai"), sama dgn mobile.
         const methodLabel =
