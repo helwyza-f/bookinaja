@@ -277,6 +277,7 @@ export default function DashboardPage() {
   const {
     user: sessionUser,
     appMode,
+    kasirEnabled,
     tenantName,
     currentWorkspace,
     trialInfo,
@@ -408,8 +409,9 @@ export default function DashboardPage() {
                 params: { from: ymd(new Date(Date.now() - 60 * 86400000)), to: ymd(new Date(Date.now() + 30 * 86400000)) },
               })
             : Promise.resolve(null),
-          // Hanya mode gabungan (booking_pos), paritas DashboardController._loadPos.
-          allowPos && appMode === "booking_pos"
+          // Mode booking + kasir aktif (kasirEnabled = rumus sama dgn
+          // auth.kasirEnabled mobile), paritas DashboardController._loadPos.
+          allowPos && appMode !== "pos_only" && kasirEnabled
             ? api.get("/sales-orders/open")
             : Promise.resolve(null),
           allowDashboardSummary
@@ -569,7 +571,7 @@ export default function DashboardPage() {
         }
       }
     },
-    [appMode, ownerOnly, permissions, role],
+    [appMode, kasirEnabled, ownerOnly, permissions, role],
   );
 
   useEffect(() => {
@@ -815,7 +817,7 @@ export default function DashboardPage() {
         label: "Belum ditutup",
         value: String(staleSessions),
         detail: "Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/pos", // = OperationsScreen mobile
         icon: AlertCircle,
         tone: "rose",
       });
@@ -826,7 +828,7 @@ export default function DashboardPage() {
         label: "Sesi lewat waktu",
         value: String(overtimeSessions),
         detail: "Sudah melewati jam selesai, cek untuk closing.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/pos", // = OperationsScreen mobile
         icon: AlertCircle,
         tone: "rose",
       });
@@ -846,7 +848,7 @@ export default function DashboardPage() {
         label: "Lewat jadwal",
         value: String(overdueCount),
         detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/pos", // = OperationsScreen mobile
         icon: CalendarClock,
         tone: "amber",
       });
@@ -859,7 +861,7 @@ export default function DashboardPage() {
         label: "Perlu refund",
         value: String(refundCount),
         detail: "Pelanggan sudah bayar tapi booking tidak berlaku.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/pos", // = OperationsScreen mobile
         icon: Wallet,
         tone: "rose",
       });
