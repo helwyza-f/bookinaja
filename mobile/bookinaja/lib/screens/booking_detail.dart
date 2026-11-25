@@ -410,7 +410,7 @@ class _DetailView extends StatelessWidget {
             ]),
           ),
         // Jarak kartu final ↔ tombol aksi utama (Lunasi) di bawahnya.
-        if (d.isFinal) const SizedBox(height: 14),
+        if (d.isFinal) const SizedBox(height: 12), // = space-y-3 web
         // Konteks: booking sedang menunggu DP dari customer.
         if (d.needsRefund) _needsRefundBanner(context, d, auth.can(Perm.posCashSettle) && !disabled),
         if (d.canRecordDeposit) _waitingDpBanner(d),
