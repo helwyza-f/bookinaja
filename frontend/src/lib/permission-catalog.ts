@@ -1,3 +1,22 @@
+import {
+  BarChart3,
+  Boxes,
+  Calculator,
+  CalendarDays,
+  Home,
+  Megaphone,
+  MonitorSmartphone,
+  PlayCircle,
+  Settings,
+  Store,
+  Tag,
+  Users,
+  UsersRound,
+  UtensilsCrossed,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
 export const LEGACY_PERMISSION_ALIASES = [
   "bookings.write",
   "pos.manage",
@@ -513,3 +532,159 @@ export function expandPermissionKeys(permissionKeys?: string[] | null) {
 
   return queue;
 }
+
+// ── Katalog editor peran (paritas mobile models/staff.dart kPermissionCatalog) ──
+// Label & urutan identik dgn mobile; scope menyaring grup per app_mode.
+export type RolePermissionScope = "booking" | "kasir" | "always";
+export type RolePermissionGroup = {
+  title: string;
+  icon: LucideIcon;
+  scope: RolePermissionScope;
+  perms: { key: string; label: string }[];
+};
+
+const p = (key: string, label: string) => ({ key, label });
+
+export const ROLE_PERMISSION_CATALOG: RolePermissionGroup[] = [
+  { title: "Beranda", icon: Home, scope: "always", perms: [p("dashboard.read", "Lihat beranda & ringkasan")] },
+  {
+    title: "Booking",
+    icon: CalendarDays,
+    scope: "booking",
+    perms: [
+      p("bookings.read", "Lihat booking"),
+      p("bookings.create", "Buat booking"),
+      p("bookings.update", "Ubah booking"),
+      p("bookings.confirm", "Konfirmasi booking"),
+      p("bookings.cancel", "Batalkan booking"),
+      p("bookings.delete", "Hapus booking"),
+    ],
+  },
+  {
+    title: "Sesi",
+    icon: PlayCircle,
+    scope: "booking",
+    perms: [p("sessions.start", "Mulai sesi"), p("sessions.extend", "Perpanjang sesi"), p("sessions.complete", "Selesaikan sesi")],
+  },
+  {
+    title: "Kasir / POS",
+    icon: Calculator,
+    scope: "kasir",
+    perms: [
+      p("pos.read", "Lihat kasir"),
+      p("pos.order.add", "Tambah item order"),
+      p("pos.checkout", "Checkout / bayar"),
+      p("pos.cash.settle", "Setor kas"),
+      p("pos.cash.drawer", "Buka laci kas"),
+      p("orders.edit", "Ubah item order"),
+      p("orders.cancel", "Batalkan order"),
+      p("orders.delete", "Hapus order (permanen)"),
+    ],
+  },
+  {
+    title: "Resource",
+    icon: Store,
+    scope: "booking",
+    perms: [
+      p("resources.read", "Lihat resource"),
+      p("resources.create", "Tambah resource"),
+      p("resources.update", "Ubah resource"),
+      p("resources.delete", "Hapus resource"),
+    ],
+  },
+  {
+    title: "Menu",
+    icon: UtensilsCrossed,
+    scope: "kasir",
+    perms: [p("fnb.read", "Lihat menu"), p("fnb.create", "Tambah menu"), p("fnb.update", "Ubah menu"), p("fnb.delete", "Hapus menu")],
+  },
+  {
+    title: "Stok & Inventory",
+    icon: Boxes,
+    scope: "always",
+    perms: [p("inventory.read", "Lihat stok"), p("inventory.adjust", "Terima/sesuaikan stok"), p("inventory.opname", "Stock opname")],
+  },
+  {
+    title: "Perangkat pintar",
+    icon: MonitorSmartphone,
+    scope: "booking",
+    perms: [
+      p("devices.read", "Lihat perangkat"),
+      p("devices.claim", "Klaim perangkat"),
+      p("devices.assign", "Tautkan ke resource"),
+      p("devices.control", "Kontrol perangkat"),
+      p("devices.manage", "Kelola perangkat"),
+    ],
+  },
+  {
+    title: "Pelanggan",
+    icon: Users,
+    scope: "always",
+    perms: [p("customers.read", "Lihat pelanggan"), p("customers.create", "Tambah pelanggan"), p("customers.update", "Ubah pelanggan")],
+  },
+  {
+    title: "Promo",
+    icon: Tag,
+    scope: "always",
+    perms: [
+      p("promos.read", "Lihat promo"),
+      p("promos.create", "Buat promo"),
+      p("promos.update", "Ubah promo"),
+      p("promos.status", "Aktif/nonaktif promo"),
+      p("promos.delete", "Hapus promo"),
+    ],
+  },
+  { title: "Broadcast", icon: Megaphone, scope: "always", perms: [p("broadcast.send", "Kirim broadcast/pengumuman")] },
+  {
+    title: "Biaya operasional",
+    icon: Wallet,
+    scope: "always",
+    perms: [p("expenses.read", "Lihat biaya"), p("expenses.create", "Catat biaya"), p("expenses.update", "Ubah biaya"), p("expenses.delete", "Hapus biaya")],
+  },
+  {
+    title: "Laporan & nota",
+    icon: BarChart3,
+    scope: "always",
+    perms: [
+      p("analytics.read", "Lihat analitik"),
+      p("reports.cashier", "Lihat laporan kasir (penjualan, transaksi, uang masuk)"),
+      p("reports.read", "Lihat laporan"),
+      p("receipts.print", "Cetak nota"),
+      p("receipts.send", "Kirim nota"),
+    ],
+  },
+  {
+    title: "Setelan",
+    icon: Settings,
+    scope: "always",
+    perms: [p("settings.payments", "Setelan pembayaran"), p("settings.receipts", "Setelan nota"), p("settings.content", "Profil & konten halaman")],
+  },
+  { title: "Kelola tim", icon: UsersRound, scope: "always", perms: [p("staff.manage", "Kelola staff & peran")] },
+];
+
+// Preset cepat (paritas mobile _presets). Kasir sengaja TANPA reports.read.
+export const ROLE_PRESETS: { label: string; keys: readonly string[] }[] = [
+  {
+    label: "Kasir",
+    keys: ["pos.read", "pos.order.add", "pos.checkout", "pos.cash.settle", "fnb.read", "customers.read", "receipts.print"],
+  },
+  {
+    label: "Manajer",
+    keys: [
+      "bookings.read", "bookings.create", "bookings.update", "bookings.confirm", "bookings.cancel",
+      "sessions.start", "sessions.extend", "sessions.complete",
+      "pos.read", "pos.order.add", "pos.checkout", "pos.cash.settle",
+      "resources.read", "fnb.read", "fnb.create", "fnb.update", "customers.read",
+      "expenses.read", "expenses.create", "analytics.read", "reports.read",
+      "receipts.print", "receipts.send",
+    ],
+  },
+  {
+    label: "Staf Booking",
+    keys: [
+      "bookings.read", "bookings.create", "bookings.update", "bookings.confirm", "bookings.cancel",
+      "sessions.start", "sessions.extend", "sessions.complete",
+      "resources.read", "customers.read", "analytics.read",
+    ],
+  },
+];
