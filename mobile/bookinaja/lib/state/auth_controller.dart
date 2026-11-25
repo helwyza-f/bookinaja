@@ -114,6 +114,10 @@ class AuthController extends ChangeNotifier {
   /// Mati hanya di mode `pos_only` (kasir saja).
   bool get bookingEnabled => _appMode.appMode != 'pos_only';
 
+  /// Mode punya transaksi kasir (semua selain `booking_only`) — sumbu kanal
+  /// "Kasir" di laporan & izin per kanal. Paritas web `appMode !== "booking_only"`.
+  bool get posModeActive => _appMode.appMode != 'booking_only';
+
   /// Kasir A (walk-in / customer, berdiri sendiri): quick action dashboard &
   /// tile More hub. Selalu aktif di `pos_only`; di `booking_pos` ikut toggle.
   bool get kasirEnabled =>

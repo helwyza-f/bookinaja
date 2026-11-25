@@ -578,7 +578,8 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
     final auth = context.watch<AuthController>();
     // Katalog izin disaring sesuai mode workspace: booking-only sembunyikan
     // grup kasir, pos-only sembunyikan grup booking/sesi/resource/pelanggan.
-    var cat = permissionCatalogFor(booking: auth.bookingEnabled, kasir: auth.kasirEnabled);
+    // Paritas web: grup kasir tampil di semua mode selain booking_only.
+    var cat = permissionCatalogFor(booking: auth.bookingEnabled, kasir: auth.posModeActive);
     // Anti-eskalasi (mirror backend): non-owner hanya bisa memberi izin yang ia
     // miliki sendiri. Sembunyikan izin di luar cakupannya agar tak bikin peran
     // yang pasti ditolak 403 saat disimpan.

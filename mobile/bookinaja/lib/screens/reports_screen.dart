@@ -50,7 +50,7 @@ class ReportsScreen extends StatelessWidget {
     // Masuk, tanpa laba/biaya. Kanal booking/kasir dari izin + mode workspace.
     final full = auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]);
     final canBooking = auth.bookingEnabled && (full || auth.can(Perm.reportsBooking));
-    final canPos = auth.kasirEnabled && (full || auth.can(Perm.reportsCashier));
+    final canPos = auth.posModeActive && (full || auth.can(Perm.reportsCashier));
     return ChangeNotifierProvider(
       create: (ctx) => ReportsController(ctx.read<ReportsRepository>(),
           fullReports: full, canBooking: canBooking, canPos: canPos),
@@ -4282,7 +4282,9 @@ class _CashInSectionState extends State<_CashInSection> {
           ]),
           const SizedBox(height: 8),
           Text(
-            'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
+            context.watch<ReportsController>().channel == 'pos'
+                ? 'Pembayaran order kasir, dihitung saat uang diterima.'
+                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
             style: BKText.hintN,
           ),
           const SizedBox(height: 16),
