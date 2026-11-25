@@ -24,16 +24,33 @@ export function syncTenantCookies(tenantSlug?: string | null) {
   }
 }
 
+// Cookie token admin/akun hidup selama refresh token (60 hari): JWT di dalamnya
+// boleh kedaluwarsa (7 hari) — interceptor memperbaruinya via refresh. Dulu
+// cookie 7/30 hari ≠ JWT 7 hari → cookie basi lolos middleware lalu API 401
+// menendang pengguna ke login di tengah pemakaian.
 export function setAdminAuthCookie(token: string) {
   setCookie("auth_token", token, {
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: 60 * 60 * 24 * 60,
     ...COOKIE_BASE_OPTIONS,
   });
 }
 
 export function setAccountAuthCookie(token: string) {
   setCookie("account_token", token, {
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: 60 * 60 * 24 * 60,
+    ...COOKIE_BASE_OPTIONS,
+  });
+}
+
+// Refresh token akun (60 hari, sliding). Access token hanya 7 hari → saat API
+// membalas 401, interceptor menukar ini ke /auth/refresh (lihat lib/api.ts),
+// jadi pengguna tak ditendang ke login di tengah pemakaian.
+export const ACCOUNT_REFRESH_COOKIE = "account_refresh";
+
+export function setAccountRefreshCookie(token?: string | null) {
+  if (!token) return;
+  setCookie(ACCOUNT_REFRESH_COOKIE, token, {
+    maxAge: 60 * 60 * 24 * 60,
     ...COOKIE_BASE_OPTIONS,
   });
 }
@@ -68,6 +85,8 @@ export function clearCustomerSession(options?: { keepTenantSlug?: boolean }) {
 export function clearAccountSession() {
   deleteCookie("account_token", COOKIE_BASE_OPTIONS);
   deleteCookie("account_token", { path: "/" });
+  deleteCookie(ACCOUNT_REFRESH_COOKIE, COOKIE_BASE_OPTIONS);
+  deleteCookie(ACCOUNT_REFRESH_COOKIE, { path: "/" });
 }
 
 /**

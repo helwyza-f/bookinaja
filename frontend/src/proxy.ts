@@ -5,7 +5,10 @@ import type { NextRequest } from "next/server";
 export default async function proxy(req: NextRequest) {
   const url = req.nextUrl;
   const path = url.pathname;
-  const accountToken = req.cookies.get("account_token")?.value;
+  // Refresh token akun ikut dihitung sbg sesi: access token basi diperbarui
+  // interceptor (lib/api.ts) setelah halaman terbuka.
+  const accountToken =
+    req.cookies.get("account_token")?.value || req.cookies.get("account_refresh")?.value;
   const adminToken = req.cookies.get("auth_token")?.value;
   const customerToken = req.cookies.get("customer_auth")?.value;
 
@@ -96,7 +99,7 @@ export default async function proxy(req: NextRequest) {
     if (redirectTarget) {
       if (redirectTarget === "/admin/login") {
         return NextResponse.redirect(
-          buildRootUrl(req, "/login", `?next=${encodeURIComponent(req.url)}`, rootConfig)
+          buildRootUrl(req, "/login", `?next=${encodeURIComponent(publicRequestUrl(req))}`, rootConfig)
         );
       }
       return NextResponse.redirect(new URL(redirectTarget, req.url));
@@ -194,6 +197,14 @@ function stripPort(value: string) {
 
 function isLocalRootHost(hostname: string) {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "lvh.me";
+}
+
+// URL publik request (domain tenant asli). Di belakang reverse proxy, req.url
+// berisi alamat internal container (mis. https://0.0.0.0:3000/...) → link
+// "next" setelah login jadi rusak. Pakai header host (+ x-forwarded-host).
+function publicRequestUrl(req: NextRequest) {
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
+  return `${resolveRequestProtocol(req)}//${host}${req.nextUrl.pathname}${req.nextUrl.search}`;
 }
 
 function resolveRequestProtocol(req: NextRequest) {
