@@ -690,6 +690,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       ),
                     ],
                   ),
+                  if (m.itemPrice > 0 && m.hppPerPortion > 0) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Modal ${rupiah(m.hppPerPortion)} · untung ${rupiah(m.margin)}'
+                      ' (${(m.margin / m.itemPrice * 100).round()}%)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.micro.copyWith(
+                        color: m.margin < 0 ? BK.crit : BK.ink3,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
