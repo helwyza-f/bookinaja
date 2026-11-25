@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { NoteDialog } from "@/components/booking/note-dialog";
 import {
   ChevronUp,
   ChevronDown,
@@ -699,7 +700,6 @@ function TimedBookingControlHubInner({
     "Booking dijalankan tanpa DP.",
   );
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
   const { midtransReady, waitForSnap } = useMidtransSnap();
 
@@ -859,17 +859,14 @@ function TimedBookingControlHubInner({
   };
 
   const openNoteDialog = () => {
-    setNoteDraft(internalNote);
     setNoteDialogOpen(true);
   };
 
-  const handleSaveNote = async () => {
+  const handleSaveNote = async (note: string) => {
     try {
       setNoteSaving(true);
-      await api.put(`/bookings/${session.id}/note`, {
-        note: String(noteDraft || "").trim(),
-      });
-      toast.success("Catatan disimpan");
+      await api.put(`/bookings/${session.id}/note`, { note });
+      toast.success(note ? "Catatan disimpan" : "Catatan dihapus");
       setNoteDialogOpen(false);
       await onRefresh(session.id);
     } catch (error) {
@@ -2015,43 +2012,13 @@ function TimedBookingControlHubInner({
       </div>
 
       {/* DIALOGS */}
-      <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-3xl p-0">
-          <DialogHeader className="px-6 pt-6">
-            <DialogTitle>Catatan internal</DialogTitle>
-            <DialogDescription>
-              Catatan ini hanya terlihat oleh tim, bukan customer.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="px-6 py-5">
-            <textarea
-              value={noteDraft}
-              onChange={(event) => setNoteDraft(event.target.value)}
-              className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              placeholder="Contoh: Customer minta meja dekat jendela."
-            />
-          </div>
-          <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-2xl"
-              onClick={() => setNoteDialogOpen(false)}
-              disabled={noteSaving}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700"
-              onClick={() => void handleSaveNote()}
-              disabled={noteSaving}
-            >
-              {noteSaving ? "Menyimpan..." : "Simpan catatan"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <NoteDialog
+        open={noteDialogOpen}
+        onOpenChange={setNoteDialogOpen}
+        initial={internalNote}
+        saving={noteSaving}
+        onSave={handleSaveNote}
+      />
 
       <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
         <DialogContent

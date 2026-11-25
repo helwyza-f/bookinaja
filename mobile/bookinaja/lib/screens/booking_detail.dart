@@ -782,12 +782,16 @@ class _DetailView extends StatelessWidget {
 
   Future<void> _editNote(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
-    final note = await showDialog<String>(
+    final note = await showAdaptiveSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => _NoteDialog(initial: d.internalNote),
     );
     if (note != null && context.mounted) {
-      await _run(context, () => c.updateNote(note.trim()), 'Catatan disimpan');
+      await _run(context, () => c.updateNote(note.trim()), note.trim().isEmpty ? 'Catatan dihapus' : 'Catatan disimpan');
     }
   }
 
@@ -1693,9 +1697,11 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
 
 }
 
-/// Dialog catatan internal. Controller hidup di State-nya sendiri agar
-/// di-dispose SETELAH route dialog benar-benar lepas (mencegah assertion
-/// `_dependents.isEmpty` saat dispose sinkron di tengah animasi tutup).
+/// Editor catatan internal — PARITAS NoteDialog web (components/booking/
+/// note-dialog.tsx): judul + ikon gembok "Hanya terlihat tim", textarea fokus
+/// otomatis, penghitung 0/500, Simpan aktif hanya bila berubah, "Hapus catatan"
+/// bila sudah ada isi. Return: null = batal, String (bisa '') = simpan.
+/// Controller di State sendiri agar dispose aman setelah animasi tutup.
 class _NoteDialog extends StatefulWidget {
   final String initial;
   const _NoteDialog({required this.initial});
@@ -1703,6 +1709,8 @@ class _NoteDialog extends StatefulWidget {
   @override
   State<_NoteDialog> createState() => _NoteDialogState();
 }
+
+const int _kNoteMax = 500;
 
 class _NoteDialogState extends State<_NoteDialog> {
   late final TextEditingController _ctrl = TextEditingController(text: widget.initial);
@@ -1715,20 +1723,71 @@ class _NoteDialogState extends State<_NoteDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Catatan internal'),
-      content: TextField(
-        controller: _ctrl,
-        autofocus: true,
-        maxLines: 4,
-        minLines: 3,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: 'mis. Customer bawa anak kecil, titip kursi tambahan', border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)), isDense: true),
+    final text = _ctrl.text;
+    final changed = text.trim() != widget.initial.trim();
+    final hasInitial = widget.initial.trim().isNotEmpty;
+    return Padding(
+      // Naik bersama keyboard (bottom sheet); di tablet Dialog sudah menanganinya.
+      padding: EdgeInsets.only(bottom: isTabletDevice(context) ? 0 : MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (!isTabletDevice(context))
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
+              ),
+            ),
+          Text('Catatan internal', style: BKText.title),
+          const SizedBox(height: 4),
+          Row(children: [
+            const Icon(Icons.lock_outline_rounded, size: 14, color: BK.ink3),
+            const SizedBox(width: 5),
+            Expanded(child: Text('Hanya terlihat tim, tidak oleh pelanggan.', style: BKText.captionN)),
+          ]),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            minLines: 4,
+            maxLines: 8,
+            maxLength: _kNoteMax,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.sentences,
+            style: BKText.bodyN,
+            decoration: InputDecoration(
+              hintText: 'Contoh: Customer bawa anak kecil, titip kursi tambahan.',
+              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.all(14),
+              counterStyle: BKText.captionN,
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: const BorderSide(color: BK.line)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            if (hasInitial)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
+                onPressed: () => Navigator.pop(context, ''),
+                child: const Text('Hapus catatan'),
+              ),
+            const Spacer(),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+            const SizedBox(width: 6),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: changed ? () => Navigator.pop(context, _ctrl.text) : null,
+              child: const Text('Simpan'),
+            ),
+          ]),
+        ]),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: () => Navigator.pop(context, _ctrl.text), child: const Text('Simpan')),
-      ],
     );
   }
 }

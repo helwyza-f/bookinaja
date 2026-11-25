@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { GoogleReviewRequest } from "@/components/admin/google-review-request";
+import { NoteDialog } from "@/components/booking/note-dialog";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
@@ -865,7 +866,6 @@ export function BookingDetailView({
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
-  const [noteText, setNoteText] = useState("");
   // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile — tak buka tab baru.
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofZoom, setProofZoom] = useState(false);
@@ -1597,11 +1597,11 @@ export function BookingDetailView({
     }
   };
 
-  const handleUpdateNote = async () => {
+  const handleUpdateNote = async (note: string) => {
     setUpdating(true);
     try {
-      await api.put(`/bookings/${params.id}/note`, { note: String(noteText || "").trim() });
-      toast.success("Catatan tersimpan");
+      await api.put(`/bookings/${params.id}/note`, { note });
+      toast.success(note ? "Catatan disimpan" : "Catatan dihapus");
       setNoteDialogOpen(false);
       fetchDetail();
     } catch {
@@ -1630,7 +1630,6 @@ export function BookingDetailView({
   };
 
   const openNoteDialog = () => {
-    setNoteText(String(booking?.internal_note || ""));
     setNoteDialogOpen(true);
   };
 
@@ -2800,35 +2799,13 @@ export function BookingDetailView({
               </div>
             </DialogContent>
           </Dialog>
-          <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
-            <DialogContent
-              className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
-              onOpenAutoFocus={(event) => event.preventDefault()}
-            >
-              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left">
-                <DialogTitle>Catatan internal</DialogTitle>
-                <DialogDescription>
-                  Catatan bebas untuk komunikasi antar-shift. Tidak terlihat oleh customer.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 px-6 py-5">
-                <textarea
-                  value={noteText}
-                  onChange={(event) => setNoteText(event.target.value)}
-                  className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                  placeholder="Contoh: Customer bawa anak kecil, titip kursi tambahan."
-                />
-              </div>
-              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setNoteDialogOpen(false)} disabled={updating}>
-                  Batal
-                </Button>
-                <Button type="button" className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => void handleUpdateNote()} disabled={updating}>
-                  {updating ? "Memproses..." : "Simpan"}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <NoteDialog
+            open={noteDialogOpen}
+            onOpenChange={setNoteDialogOpen}
+            initial={String(booking?.internal_note || "")}
+            saving={updating}
+            onSave={handleUpdateNote}
+          />
 
           {/* Lightbox bukti bayar — tampil in-place + zoom (paritas InteractiveViewer
               mobile), tanpa pindah halaman/tab. */}
