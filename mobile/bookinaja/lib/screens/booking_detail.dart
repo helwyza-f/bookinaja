@@ -548,13 +548,7 @@ class _DetailView extends StatelessWidget {
         // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
         // "Lunas" hanya saat pembayaran benar-benar settled.
         _sectionLabel('Ringkasan pembayaran'),
-        SummaryTiles([
-          SummaryTile('Total', 'Rp${rupiah(d.grandTotal)}', BK.ink),
-          SummaryTile('Dibayar', 'Rp${rupiah(d.paidAmount)}', BK.live),
-          d.isPaymentSettled
-              ? const SummaryTile('Status', 'Lunas', BK.live)
-              : SummaryTile('Belum dibayar', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', BK.pend),
-        ]),
+        _paymentSummary(d),
         if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
           const SizedBox(height: 10),
           Container(
@@ -1004,6 +998,55 @@ class _DetailView extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
+  }
+
+  // Ringkasan pembayaran: satu kartu — sisa (angka utama), progress dibayar,
+  // lalu baris Total / Dibayar. Angka tak pernah terpotong walau nominal besar.
+  Widget _paymentSummary(BookingDetail d) {
+    final total = d.grandTotal;
+    final paid = d.paidAmount.clamp(0, total);
+    final due = (total - paid).clamp(0, total);
+    final settled = d.isPaymentSettled;
+    final pct = total <= 0 ? (settled ? 1.0 : 0.0) : paid / total;
+    Widget row(String l, String v, {Color color = BK.ink}) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Expanded(child: Text(l, style: BKText.bodySmN.copyWith(color: BK.ink2))),
+            Text(v, style: BKText.bodyMd.copyWith(color: color)),
+          ]),
+        );
+    return BKCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(settled ? 'Status' : 'Belum dibayar', style: BKText.caption),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(settled ? 'Lunas' : 'Rp${rupiah(due)}',
+                    style: BKText.h2.copyWith(color: settled ? BK.live : BK.pend)),
+              ),
+            ]),
+          ),
+          Text('${(pct * 100).round()}% dibayar', style: BKText.small.copyWith(color: BK.ink3)),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          child: LinearProgressIndicator(
+            value: pct.toDouble(),
+            minHeight: 6,
+            backgroundColor: BK.line,
+            valueColor: const AlwaysStoppedAnimation(BK.live),
+          ),
+        ),
+        const SizedBox(height: 4),
+        row('Total', 'Rp${rupiah(total)}'),
+        row('Dibayar', 'Rp${rupiah(paid)}', color: paid > 0 ? BK.live : BK.ink),
+      ]),
+    );
   }
 
   Widget _waitingDpBanner(BookingDetail d) => Container(
