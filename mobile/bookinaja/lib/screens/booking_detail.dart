@@ -593,7 +593,7 @@ class _DetailView extends StatelessWidget {
                   final canReduce = editable && o.id.isNotEmpty &&
                       (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity));
                   final sub = [
-                    if (o.quantity > 1) '${o.quantity} × Rp${rupiah((o.subtotal / o.quantity).round())}',
+                    if (o.quantity > 1 || o.isMainPackage) '${o.quantity} × Rp${rupiah((o.subtotal / (o.quantity > 0 ? o.quantity : 1)).round())}',
                     if (o.postSession) 'setelah sesi',
                   ].join(' · ');
                   final tappable = canSwap || canReduce;
@@ -608,13 +608,13 @@ class _DetailView extends StatelessWidget {
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+                            Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMdN.copyWith(color: BK.ink)),
                             if (sub.isNotEmpty)
                               Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: BKText.hintN.copyWith(color: BK.ink3))),
                           ]),
                         ),
                         const SizedBox(width: 10),
-                        Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
+                        Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMdN.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   );
@@ -624,11 +624,20 @@ class _DetailView extends StatelessWidget {
                 row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
               const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
               row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
-              row('Dibayar', '− Rp${rupiah(d.paidAmount.clamp(0, d.grandTotal))}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
-              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
-              d.isPaymentSettled
-                  ? _totalRow('Sisa', 'Lunas', color: BK.live)
-                  : _totalRow('Sisa', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', color: BK.pend),
+              row('Dibayar', '− Rp${rupiah(d.paidAmount.clamp(0, d.grandTotal))}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.ink2),
+              const SizedBox(height: 10),
+              // Blok Sisa bertint (oranye = masih ada sisa, hijau = lunas) → status
+              // bayar terbaca sekilas, seperti kaki struk.
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: d.isPaymentSettled ? BK.liveSoft : BK.pendSoft,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: d.isPaymentSettled
+                    ? _totalRow('Sisa', 'Lunas', color: BK.live)
+                    : _totalRow('Sisa', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', color: BK.pend),
+              ),
             ])),
             ]);
           }),
