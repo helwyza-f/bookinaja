@@ -134,55 +134,26 @@ class BookingItemsAdder extends StatelessWidget {
       (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
     if (compact) {
-      return TextButton.icon(
-        style: TextButton.styleFrom(
-          foregroundColor: BK.accent,
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-        ),
-        icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Tambah'),
-        onPressed: () async {
-          final kind = await showAdaptiveSheet<String>(
-            context: context,
-            backgroundColor: Colors.transparent,
-            builder: (ctx) => Container(
-              decoration: const BoxDecoration(
-                color: BK.card,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
+      // Satu langkah: chip kecil langsung membuka sheet pilihan item.
+      return Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final a in actions)
+          InkWell(
+            borderRadius: BorderRadius.circular(BK.rPill),
+            onTap: () => _open(context, a.kind),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rPill),
               ),
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-              child: SafeArea(
-                top: false,
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Tambah ke pesanan', style: BKText.title),
-                  const SizedBox(height: 2),
-                  Text(
-                    d.isActive
-                        ? 'Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai.'
-                        : 'Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah.',
-                    style: BKText.captionN,
-                  ),
-                  const SizedBox(height: 10),
-                  for (final a in actions)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        width: 38, height: 38,
-                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
-                        child: Icon(a.icon, size: 20, color: BK.accent),
-                      ),
-                      title: Text(a.label, style: BKText.bodyStrong),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-                      onTap: () => Navigator.pop(ctx, a.kind),
-                    ),
-                ]),
-              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(a.icon, size: 15, color: BK.accent),
+                const SizedBox(width: 4),
+                Text(a.label, style: BKText.small.copyWith(color: BK.accent)),
+              ]),
             ),
-          );
-          if (kind != null && context.mounted) await _open(context, kind);
-        },
-      );
+          ),
+      ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [

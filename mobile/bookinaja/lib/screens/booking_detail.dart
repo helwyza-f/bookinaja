@@ -610,25 +610,9 @@ class _DetailView extends StatelessWidget {
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // Header seksi + 1 tombol "Tambah" (sheet: Durasi/Add-on/Menu/
-              // Biaya lain) → isi pesanan yg pertama terlihat, bukan tombolnya.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(2, 12, 0, 4),
-                child: Row(children: [
-                  const Expanded(child: DetailSectionHeader('Rincian pesanan')),
-                  if (editable)
-                    BookingItemsAdder(
-                      d: d,
-                      onChanged: reload,
-                      fnbEnabled: auth.sessionFnbEnabled,
-                      addonEnabled: auth.sessionAddonEnabled,
-                      compact: true,
-                    ),
-                ]),
-              ),
-              if (!editable) const SizedBox(height: 6),
+              _sectionLabel('Rincian pesanan'),
               BKCard(child: Column(children: [
-              if (lines.isEmpty)
+              if (lines.isEmpty && !editable)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),
               for (final o in lines)
                 Row(children: [
@@ -665,6 +649,20 @@ class _DetailView extends StatelessWidget {
                       ),
                     ),
                 ]),
+              // Tambah item: chip satu-langkah di bawah daftar item.
+              if (editable) ...[
+                if (lines.isNotEmpty) const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: BookingItemsAdder(
+                    d: d,
+                    onChanged: reload,
+                    fnbEnabled: auth.sessionFnbEnabled,
+                    addonEnabled: auth.sessionAddonEnabled,
+                    compact: true,
+                  ),
+                ),
+              ],
               if (hasDiscount) ...[
                 const Divider(height: 14, color: BK.line),
                 row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),
