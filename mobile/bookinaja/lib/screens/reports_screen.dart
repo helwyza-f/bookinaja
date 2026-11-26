@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -1087,7 +1088,9 @@ class _DetailHero extends StatelessWidget {
             ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
         final aging = context.watch<ReportsController>().aging.data;
-        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}',
+        // Posisi saat ini (semua nota belum lunas), bukan per periode — sama
+        // dgn bucket umur & daftar pelanggan di bawahnya (= web).
+        return _hero('Total piutang', aging == null ? '…' : 'Rp ${rupiah(aging.totalAmount)}',
             aging == null ? 'Nota belum lunas' : '${aging.totalCount} nota belum lunas', null);
       case ReportKind.biaya:
         return _hero(
@@ -2619,37 +2622,46 @@ class _AgingBuckets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget cell(String label, int count, int amount, Color color) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.r10),
-              border: Border.all(color: BK.line),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Text(label, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
-              ]),
-              const SizedBox(height: 6),
-              Text('Rp ${rupiah(amount)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text('$count nota', style: BKText.hintN),
+    final total = aging.amt0 + aging.amt1 + aging.amt2;
+    final buckets = [
+      ('0–7 hari', aging.count0, aging.amt0, BK.live),
+      ('8–30 hari', aging.count1, aging.amt1, BK.pend),
+      ('>30 hari', aging.count2, aging.amt2, BK.crit),
+    ];
+    // Satu kartu: bar proporsi + 3 baris (label · nota · nominal rata kanan) —
+    // nominal tak pernah terpotong seperti grid 3 kolom sebelumnya.
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: SizedBox(
+            height: 6,
+            child: total <= 0
+                ? Container(color: BK.line)
+                : Row(children: [
+                    for (final b in buckets)
+                      if (b.$3 > 0) Expanded(flex: b.$3, child: Container(color: b.$4)),
+                  ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final b in buckets)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: b.$4, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Text(b.$1, style: BKText.body),
+              const SizedBox(width: 6),
+              Text('· ${b.$2} nota', style: BKText.hintN),
+              const Spacer(),
+              Text('Rp ${rupiah(b.$3)}',
+                  style: BKText.bodyStrong.copyWith(color: b.$3 == 0 ? BK.ink3 : BK.ink)),
             ]),
           ),
-        );
-    return Row(children: [
-      cell('0–7 hr', aging.count0, aging.amt0, BK.live),
-      const SizedBox(width: 8),
-      cell('8–30 hr', aging.count1, aging.amt1, BK.pend),
-      const SizedBox(width: 8),
-      cell('>30 hr', aging.count2, aging.amt2, BK.crit),
-    ]);
+      ]),
+    );
   }
 }
 
@@ -2675,24 +2687,9 @@ class _PiutangSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: BK.pendSoft,
-                borderRadius: BorderRadius.circular(BK.radius),
-                border: Border.all(color: BK.pend.withValues(alpha: 0.25)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Total piutang',
-                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
-                const SizedBox(height: 6),
-                Text('Rp ${rupiah(bundle.piutang)}',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
-              ]),
-            ),
             if (agingHasData) ...[
-              const SizedBox(height: 12),
+              _sectionLabel('UMUR PIUTANG'),
+              const SizedBox(height: 8),
               _AgingBuckets(aging: aging),
             ],
             if (controller.receivablesByCustomer.isNotEmpty) ...[
@@ -4095,7 +4092,8 @@ class _DebtorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final age = r.date == null ? 0 : DateTime.now().difference(r.date!).inDays;
+    // Nota bertanggal ke depan (booking belum jalan) → 0, bukan minus.
+    final age = r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
     final wa = _wa(r.phone);
     return InkWell(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -4109,7 +4107,7 @@ class _DebtorTile extends StatelessWidget {
             Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
             const SizedBox(height: 2),
             Text(
-              '${r.count} nota · tertua $age hari${r.extra > 0 ? ' · sisa DP Rp ${rupiah(r.extra)}' : ''}',
+              '${r.count} nota · ${age == 0 ? 'hari ini' : 'tertua $age hari'}${r.extra > 0 ? ' · sisa DP Rp ${rupiah(r.extra)}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: BKText.hintN,

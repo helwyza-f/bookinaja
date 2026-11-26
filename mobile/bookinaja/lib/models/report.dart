@@ -516,6 +516,7 @@ class AgingSummary {
   }
 
   int get totalCount => count0 + count1 + count2;
+  int get totalAmount => amt0 + amt1 + amt2;
 }
 
 /// Label ramah untuk kode metode bayar mentah.

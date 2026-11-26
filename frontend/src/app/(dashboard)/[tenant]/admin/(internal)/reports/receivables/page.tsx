@@ -42,10 +42,10 @@ function daysSince(iso?: string): number {
   return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
 }
 
-const BUCKETS: { key: string; label: string; hint: string }[] = [
-  { key: "0_7", label: "0–7 hari", hint: "Baru / masih wajar" },
-  { key: "8_30", label: "8–30 hari", hint: "Perlu ditagih" },
-  { key: "30_plus", label: ">30 hari", hint: "Berisiko macet" },
+const BUCKETS: { key: string; label: string; dot: string }[] = [
+  { key: "0_7", label: "0–7 hari", dot: "bg-emerald-500" },
+  { key: "8_30", label: "8–30 hari", dot: "bg-amber-500" },
+  { key: "30_plus", label: ">30 hari", dot: "bg-rose-500" },
 ];
 
 const formatIDR = (value?: number) =>
@@ -110,34 +110,39 @@ export default function ReceivablesReportPage() {
       />
 
       <ReportSection label="Umur piutang">
-        <section className="grid gap-3 md:grid-cols-3">
-        {BUCKETS.map((bucket) => {
-          const row = byBucket.get(bucket.key);
-          const amount = Number(row?.amount || 0);
-          const count = Number(row?.count || 0);
-          return (
-            <Card
-              key={bucket.key}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-950 dark:text-white">
-                  {bucket.label}
-                </p>
-                <span className="text-[11px] text-slate-400">{count} nota</span>
+        {/* Satu kartu: bar proporsi + 3 baris (= mobile). */}
+        <Card className="rounded-2xl border border-slate-200 bg-white px-4 pb-1.5 pt-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+          {loading ? (
+            <Skeleton className="h-28 w-full" />
+          ) : (
+            <>
+              <div className="flex h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                {BUCKETS.map((b) => {
+                  const amt = Number(byBucket.get(b.key)?.amount || 0);
+                  return amt > 0 && totals.amount > 0 ? (
+                    <div key={b.key} className={b.dot} style={{ width: `${(amt / totals.amount) * 100}%` }} />
+                  ) : null;
+                })}
               </div>
-              {loading ? (
-                <Skeleton className="mt-3 h-7 w-28" />
-              ) : (
-                <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">
-                  {formatIDR(amount)}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{bucket.hint}</p>
-            </Card>
-          );
-        })}
-      </section>
+              <div className="mt-2">
+                {BUCKETS.map((b) => {
+                  const row = byBucket.get(b.key);
+                  const amount = Number(row?.amount || 0);
+                  return (
+                    <div key={b.key} className="flex items-center gap-2 py-2 text-sm">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${b.dot}`} />
+                      <span className="text-slate-700 dark:text-slate-200">{b.label}</span>
+                      <span className="text-xs text-slate-400">· {Number(row?.count || 0)} nota</span>
+                      <span className={`ml-auto font-semibold ${amount === 0 ? "text-slate-400" : "text-slate-900 dark:text-white"}`}>
+                        {formatIDR(amount)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </Card>
       </ReportSection>
 
       {/* Per pelanggan — urut sisa terbesar, dengan tombol tagih via WA. */}
@@ -159,7 +164,7 @@ export default function ReceivablesReportPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{d.customer || "-"}</p>
                       <p className="text-xs text-slate-500">
-                        {d.count} nota · tertua {age} hari
+                        {d.count} nota · {age === 0 ? "hari ini" : `tertua ${age} hari`}
                         {Number(d.dp_amount || 0) > 0 ? ` · sisa DP ${formatIDR(Number(d.dp_amount))}` : ""}
                         {d.phone ? ` · ${d.phone}` : ""}
                       </p>
