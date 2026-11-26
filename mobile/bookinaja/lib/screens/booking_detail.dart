@@ -507,7 +507,7 @@ class _DetailView extends StatelessWidget {
             // Alternatif: tombol sekunder (outline) di bawah tombol utama.
             if (alts.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 6),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Row(children: [
                   for (int i = 0; i < alts.length; i++) ...[
                     if (i > 0) const SizedBox(width: 8),

@@ -2032,7 +2032,7 @@ export function BookingDetailView({
               ) : null}
 
               {altActions.length > 0 ? (
-                <div className="-mt-1 mb-4 grid auto-cols-fr grid-flow-col gap-2">
+                <div className="-mt-2 mb-4 grid auto-cols-fr grid-flow-col gap-2">
                   {altActions.map((a) => (
                     <Button
                       key={a.key}
