@@ -92,7 +92,8 @@ class BookingRepository {
           endAt: DateTime.tryParse(end)?.toLocal(),
           total: money(a['grand_total']),
           paid: money(a['paid_amount']),
-          payStatus: '${a['payment_status'] ?? ''}');
+          payStatus: '${a['payment_status'] ?? ''}',
+          status: '${a['status'] ?? 'active'}'.toLowerCase());
     }).toList();
   }
 

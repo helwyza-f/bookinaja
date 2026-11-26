@@ -24,7 +24,7 @@ export type DashBooking = PayFields & {
   end_time?: string;
 };
 
-export type ActionKind = "pos" | "stale" | "overtime" | "overdue" | "refund";
+export type ActionKind = "pos" | "stale" | "overtime" | "overdue" | "unpaid" | "refund";
 
 export const ACTION_META: Record<ActionKind, { label: string; detail: string }> = {
   pos: { label: "Order kasir terbuka", detail: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek." },
@@ -34,6 +34,7 @@ export const ACTION_META: Record<ActionKind, { label: string; detail: string }> 
     label: "Lewat jadwal",
     detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
   },
+  unpaid: { label: "Belum lunas", detail: "Booking sudah selesai tapi masih ada tagihan." },
   refund: { label: "Perlu refund", detail: "Pelanggan sudah bayar tapi booking tidak berlaku." },
 };
 
@@ -53,7 +54,13 @@ const byStart = (a: DashBooking, b: DashBooking) =>
 
 /** Pembagian kategori — RUMUS SAMA dgn DashboardController.load mobile. */
 export function classifyActions(sessions: DashSession[], bookings: DashBooking[], now = Date.now()) {
-  const withMin = sessions.map((s) => ({ s, m: remainingMinOf(s, now) }));
+  // /bookings/pos/active juga mengirim booking SELESAI yg belum lunas (agar bisa
+  // ditagih dari POS). Itu piutang, bukan sesi berjalan → pisahkan.
+  const isRunning = (s: DashSession) => ["active", "ongoing"].includes(String(s.status || "").toLowerCase());
+  const unpaid = sessions
+    .filter((s) => !isRunning(s))
+    .sort((a, b) => (parse(a.start_time)?.getTime() || 0) - (parse(b.start_time)?.getTime() || 0));
+  const withMin = sessions.filter(isRunning).map((s) => ({ s, m: remainingMinOf(s, now) }));
   const stale = withMin
     .filter((x) => x.m != null && x.m < -STALE_SESSION_MIN)
     .sort((a, b) => (a.m ?? 0) - (b.m ?? 0))
@@ -73,7 +80,7 @@ export function classifyActions(sessions: DashSession[], bookings: DashBooking[]
     })
     .sort(byStart);
   const refund = bookings.filter((b) => b.needs_refund).sort(byStart);
-  return { active, stale, overtime, overdue, refund };
+  return { active, stale, overtime, overdue, unpaid, refund };
 }
 
 const PAY_TONE: Record<PayPill["tone"], string> = {

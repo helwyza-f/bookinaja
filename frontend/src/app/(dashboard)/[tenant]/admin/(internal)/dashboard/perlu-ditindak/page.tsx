@@ -35,13 +35,14 @@ type OpenOrder = {
   created_at?: string;
 };
 
-const KINDS: ActionKind[] = ["pos", "stale", "overtime", "overdue", "refund"];
+const KINDS: ActionKind[] = ["pos", "stale", "overtime", "overdue", "unpaid", "refund"];
 
 const HINT: Record<ActionKind, string> = {
   pos: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.",
   stale: "Sesi lewat lebih dari sehari tapi belum diselesaikan. Buka lalu akhiri / lunasi.",
   overtime: "Sudah melewati jam selesai — akhiri atau perpanjang sesi.",
   overdue: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
+  unpaid: "Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.",
   refund: "Pelanggan sudah bayar tapi booking tidak berlaku — kembalikan dana.",
 };
 
@@ -76,7 +77,7 @@ function PerluDitindak() {
       if (kind === "pos") {
         const res = await api.get("/sales-orders/open", { params: { limit: 100 } });
         setOrders(asList<OpenOrder>(res.data));
-      } else if (kind === "stale" || kind === "overtime") {
+      } else if (kind === "stale" || kind === "overtime" || kind === "unpaid") {
         const res = await api.get("/bookings/pos/active");
         setSessions(asList<DashSession>(res.data));
       } else {
@@ -107,6 +108,8 @@ function PerluDitindak() {
           ? c.overtime.map((s) => <LiveSessionTile key={s.id} session={s} />)
           : kind === "overdue"
             ? c.overdue.map((b) => <BookingTile key={b.id} booking={b} />)
+            : kind === "unpaid"
+              ? c.unpaid.map((b) => <BookingTile key={b.id} booking={b} tone="rose" />)
             : c.refund.map((b) => <BookingTile key={b.id} booking={b} tone="rose" />);
 
   return (

@@ -806,6 +806,18 @@ export default function DashboardPage() {
       });
     }
 
+    // Selesai tapi masih ada tagihan (piutang) — dulu salah masuk "Belum ditutup".
+    if (canReadBookings && classified.unpaid.length > 0) {
+      items.push({
+        label: "Belum lunas",
+        value: String(classified.unpaid.length),
+        detail: "Booking sudah selesai tapi masih ada tagihan.",
+        href: "/admin/dashboard/perlu-ditindak?kind=unpaid",
+        icon: Wallet,
+        tone: "amber",
+      });
+    }
+
     // Sudah bayar tapi booking gugur → admin wajib refund manual (paritas mobile).
     const refundCount = classified.refund.length;
     if (canReadBookings && refundCount > 0) {

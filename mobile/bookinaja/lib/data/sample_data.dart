@@ -17,8 +17,13 @@ class LiveSession {
   final DateTime? startAt, endAt;
   final int total, paid;
   final String payStatus;
+  /// Status booking mentah. /bookings/pos/active juga mengirim booking
+  /// 'completed' yg belum lunas — itu piutang, bukan sesi berjalan.
+  final String status;
   const LiveSession(this.resource, this.customer, this.remaining, this.endsAt,
-      {this.id = '', this.code = '', this.startAt, this.endAt, this.total = 0, this.paid = 0, this.payStatus = ''});
+      {this.id = '', this.code = '', this.startAt, this.endAt, this.total = 0, this.paid = 0, this.payStatus = '', this.status = 'active'});
+
+  bool get isRunning => status == 'active' || status == 'ongoing';
 
   /// Sisa menit ke jam selesai (negatif = lewat; null = tanpa batas).
   int? get remainingMin => endAt?.difference(DateTime.now()).inMinutes;

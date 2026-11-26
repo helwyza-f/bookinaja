@@ -981,6 +981,8 @@ List<_Act> _actions(DashboardController d) => [
         (kind: 'overtime', label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
       if (d.overdueCount > 0)
         (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
+      if (d.unpaidCount > 0)
+        (kind: 'unpaid', label: 'Belum lunas', count: d.unpaidCount, detail: 'Booking sudah selesai tapi masih ada tagihan.', icon: Icons.account_balance_wallet_outlined, color: BK.pend),
       if (d.refundCount > 0)
         (kind: 'refund', label: 'Perlu refund', count: d.refundCount, detail: 'Pelanggan sudah bayar tapi booking tidak berlaku.', icon: Icons.account_balance_wallet_outlined, color: BK.crit),
     ];
@@ -999,6 +1001,7 @@ class _ActionListScreen extends StatelessWidget {
     'stale': 'Sesi lewat lebih dari sehari tapi belum diselesaikan. Buka lalu akhiri / lunasi.',
     'overtime': 'Sudah melewati jam selesai — akhiri atau perpanjang sesi.',
     'overdue': 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.',
+    'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.',
     'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku — kembalikan dana.',
   };
 
@@ -1010,6 +1013,7 @@ class _ActionListScreen extends StatelessWidget {
       'stale' => [for (final s in d.staleSessions) _LiveRow(s)],
       'overtime' => [for (final s in d.overtimeSessions) _LiveRow(s)],
       'overdue' => [for (final b in d.overdueBookings) _UpcomingRow(b, strip: BK.pend)],
+      'unpaid' => [for (final b in d.unpaidDone) _UpcomingRow(b, strip: BK.crit)],
       'refund' => [for (final b in d.refundBookings) _UpcomingRow(b, strip: BK.crit)],
       _ => const <Widget>[],
     };
