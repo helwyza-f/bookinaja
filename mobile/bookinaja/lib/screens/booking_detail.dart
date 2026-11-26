@@ -567,6 +567,20 @@ class _DetailView extends StatelessWidget {
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _sectionLabel('Tagihan'),
+              // Tambah item: grid tombol di atas kartu Tagihan (1 tap).
+              if (editable) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: BookingItemsAdder(
+                    d: d,
+                    onChanged: reload,
+                    fnbEnabled: auth.sessionFnbEnabled,
+                    addonEnabled: auth.sessionAddonEnabled,
+                    compact: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               BKCard(child: Column(children: [
               if (lines.isEmpty && !editable)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),
@@ -601,13 +615,6 @@ class _DetailView extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
-                        if (editable)
-                          SizedBox(
-                            width: 22,
-                            child: tappable
-                                ? const Align(alignment: Alignment.centerRight, child: Icon(Icons.more_vert_rounded, size: 16, color: BK.ink3))
-                                : null,
-                          ),
                       ]),
                     ),
                   );
@@ -622,20 +629,6 @@ class _DetailView extends StatelessWidget {
               d.isPaymentSettled
                   ? _totalRow('Sisa', 'Lunas', color: BK.live)
                   : _totalRow('Sisa', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', color: BK.pend),
-              // Tambah item: chip satu-langkah di bawah daftar item.
-              if (editable) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: BookingItemsAdder(
-                    d: d,
-                    onChanged: reload,
-                    fnbEnabled: auth.sessionFnbEnabled,
-                    addonEnabled: auth.sessionAddonEnabled,
-                    compact: true,
-                  ),
-                ),
-              ],
             ])),
             ]);
           }),

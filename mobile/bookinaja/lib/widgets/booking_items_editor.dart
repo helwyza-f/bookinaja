@@ -140,6 +140,7 @@ class BookingItemsAdder extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               foregroundColor: BK.accent,
               side: const BorderSide(color: BK.line),
+              backgroundColor: BK.card,
               minimumSize: const Size(0, 38),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
