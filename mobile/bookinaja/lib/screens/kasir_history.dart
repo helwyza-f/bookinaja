@@ -133,21 +133,18 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
   }
 
-  Pill _payBadge(PosOrder o) {
+  // Status bayar dalam bahasa Indonesia (tak lagi menampilkan kode mentah
+  // seperti "unpaid").
+  (String, Color) _payStatus(PosOrder o) {
     final s = o.paymentStatus.toLowerCase();
-    if (s == 'settled' || s == 'paid') return Pill.live('Lunas');
-    if (s.contains('await') || s.contains('verif')) return Pill.pend('Verifikasi');
-    if (s == 'rejected') return Pill.crit('Ditolak');
-    if (s == 'partial_paid') return Pill.acc('DP');
-    return Pill.mut(o.paymentStatus.isEmpty ? 'Belum bayar' : o.paymentStatus);
+    if ((s == 'settled' || s == 'paid') && o.balanceDue <= 0) return ('Lunas', BK.live);
+    if (s.contains('await') || s.contains('verif')) return ('Verifikasi', BK.pend);
+    if (s == 'rejected') return ('Ditolak', BK.crit);
+    if (s == 'partial_paid') return ('Sebagian', BK.pend);
+    if (s == 'refunded') return ('Refund', BK.ink3);
+    return ('Belum bayar', BK.pend);
   }
 
-  // Ikon kanal (dine-in / takeaway / kasir) untuk konteks cepat.
-  IconData _channelIcon(PosOrder o) {
-    if (o.isDineIn) return Icons.restaurant_rounded;
-    if (o.isTakeaway) return Icons.takeout_dining_rounded;
-    return Icons.storefront_rounded;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,10 +222,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                           if (n.metrics.extentAfter < 400) c.loadMoreHistory();
                           return false;
                         },
-                        child: ListView.separated(
+                        child: ListView.builder(
                           padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
                           itemCount: orders.length + (c.historyHasMore ? 1 : 0),
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
                           itemBuilder: (_, i) => i >= orders.length
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8),
@@ -237,7 +233,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                         width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                                   ),
                                 )
-                              : _row(context, orders[i]),
+                              : _row(context, orders[i], first: i == 0, last: i == orders.length - 1),
                         ),
                       ),
                     ),
@@ -307,10 +303,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
-  Widget _row(BuildContext context, PosOrder o) {
-    final badge = _payBadge(o);
-    final iconColor = _isPaid(o) ? BK.live : BK.ink3;
-    // Kanal selalu tampil → baris tak pernah "polos" walau walk-in tanpa nama.
+  // Baris ringkas dalam satu kartu bergaris (pola sama dgn tab Aktif).
+  Widget _row(BuildContext context, PosOrder o, {required bool first, required bool last}) {
+    final st = _payStatus(o);
     final channel = o.isDineIn
         ? (o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : 'Pesan di Meja')
         : o.isTakeaway
@@ -321,72 +316,54 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
       if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
       if (_time(o.createdAt) != '-') _time(o.createdAt),
     ].join(' · ');
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () {
-        Navigator.of(context).push(
-          adaptiveRoute(KasirOrderDetailScreen(orderId: o.id)),
-        );
-      },
-      child: BKCard(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(BK.r14),
-              ),
-              child: Icon(_channelIcon(o), color: iconColor, size: 22),
-            ),
-            const SizedBox(width: 12),
+    final paid = _isPaid(o);
+    final radius = BorderRadius.vertical(
+      top: first ? const Radius.circular(BK.radius) : Radius.zero,
+      bottom: last ? const Radius.circular(BK.radius) : Radius.zero,
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: radius,
+        border: Border(
+          left: const BorderSide(color: BK.line),
+          right: const BorderSide(color: BK.line),
+          top: first ? const BorderSide(color: BK.line) : BorderSide.none,
+          bottom: const BorderSide(color: BK.line),
+        ),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => Navigator.of(context).push(adaptiveRoute(KasirOrderDetailScreen(orderId: o.id))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+          child: Row(children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          o.orderNumber,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.t145,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      badge,
-                    ],
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(o.orderNumber, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd)),
+                  const SizedBox(width: 10),
+                  Text('Rp${rupiah(o.grandTotal)}', style: BKText.bodyMd.copyWith(color: paid ? BK.ink : BK.pend)),
+                ]),
+                const SizedBox(height: 3),
+                Row(children: [
+                  Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(color: BK.ink3))),
+                  const SizedBox(width: 10),
+                  Container(width: 6, height: 6, decoration: BoxDecoration(color: st.$2, shape: BoxShape.circle)),
+                  const SizedBox(width: 5),
+                  Text(
+                    o.balanceDue > 0 && !paid ? '${st.$1} · sisa Rp${rupiah(o.balanceDue)}' : st.$1,
+                    style: BKText.hintN.copyWith(color: st.$2, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 4),
-                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        'Rp${rupiah(o.grandTotal)}',
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
-                      ),
-                      if (o.balanceDue > 0) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          'Sisa Rp${rupiah(o.balanceDue)}',
-                          style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
+                ]),
+              ]),
             ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-          ],
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
+          ]),
         ),
       ),
     );
   }
+
 }

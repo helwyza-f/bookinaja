@@ -7,7 +7,6 @@ import '../models/pos_action_item.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_feed_controller.dart';
 import '../theme.dart';
-import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
@@ -362,29 +361,6 @@ String _conditionLabel(PosActionItem it, DateTime now) {
   return 'Perlu aksi';
 }
 
-/// Aksi ringkas untuk footer kartu — pendek agar tak pernah terpotong.
-String _shortAction(PosActionItem it, DateTime now) {
-  if (it.requiresVerification) return 'Review bukti';
-  if (it.needsBookingSettlement) return 'Pelunasan';
-  if (it.isSalesOrder) {
-    final s = it.status.toLowerCase();
-    if (s == 'paid') return 'Tutup';
-    if (s == 'completed') return 'Lihat';
-    if (s == 'cancelled') return 'Arsip';
-    if (s == 'pending_payment') return 'Tuntaskan';
-    return 'Lengkapi';
-  }
-  final s = it.status.toLowerCase();
-  final p = it.paymentStatus.toLowerCase();
-  if (const {'pending', 'confirmed'}.contains(s) &&
-      const {'pending', 'partial_paid', 'unpaid', 'failed', 'expired'}.contains(p)) {
-    return 'Tuntaskan';
-  }
-  if (it.isActiveBooking) return 'Buka sesi';
-  if (it.isUpcomingBooking(now, PosFeedController.windowMinutes)) return 'Siapkan';
-  return 'Detail';
-}
-
 typedef _Lanes = ({
   List<PosActionItem> prioritas,
   List<PosActionItem> live,
@@ -581,10 +557,22 @@ class _LanePanel extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: refresh,
-      child: responsiveCardColumns(
-        context,
-        [for (final it in items) _PosActionCard(item: it, onTap: () => onOpen(it))],
+      // Satu kartu bergaris, baris ringkas (pola sama dgn Piutang/Biaya) →
+      // ±8 transaksi per layar, bukan 3 kartu tinggi.
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: EdgeInsets.only(bottom: FloatingNavScope.reserveOf(context)),
+        children: [
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(children: [
+              for (int i = 0; i < items.length; i++) ...[
+                if (i > 0) const Divider(height: 1, color: BK.line),
+                _PosActionCard(item: items[i], onTap: () => onOpen(items[i])),
+              ],
+            ]),
+          ),
+        ],
       ),
     );
   }
@@ -611,12 +599,7 @@ class _PosActionCard extends StatelessWidget {
     final owed = settled ? 0.0 : (partial && item.balanceDue > 0 ? item.balanceDue : item.total);
     final showOwed = !settled && owed > 0;
     final amount = showOwed ? owed : item.total;
-    final amountLabel = showOwed ? (partial ? 'Sisa tagihan' : 'Belum dibayar') : 'Nilai transaksi';
     final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
-    // Warna & label tipe agar kartu Booking vs Order kasir langsung terbaca beda:
-    // strip tepi kiri + overline + avatar berwarna sesuai tipe.
-    final typeColor = isSales ? const Color(0xFF6366F1) : BK.accent; // design-ok: aksen varian one-off
-    final typeLabel = isSales ? 'ORDER KASIR' : 'BOOKING';
     // Judul kartu — identitas yang mudah diingat & bisa dicari. Nama customer
     // bila ada; walk-in kasir pakai kode bon pendek (segmen akhir orderNumber,
     // yang juga tercetak di struk) alih-alih "Walk-in" generik yang bikin semua
@@ -634,207 +617,55 @@ class _PosActionCard extends StatelessWidget {
     final c = item.createdAt;
     final clock = c == null ? '' : '${c.hour.toString().padLeft(2, '0')}:${c.minute.toString().padLeft(2, '0')}';
 
+    // Baris ringkas: judul + nominal; lalu "unit · jam · tipe" + status.
+    // Status hanya diwarnai bila penting (lewat waktu/live/verifikasi).
+    final where = isSales
+        ? (item.isDineIn
+            ? (item.tableLabel.isNotEmpty ? 'Meja ${item.tableLabel}' : 'Pesan di Meja')
+            : item.isTakeaway
+                ? 'App · Bawa pulang'
+                : (clock.isEmpty ? 'Kasir' : 'Kasir · $clock'))
+        : '$unit · ${_windowLabel(item)}';
+    final subtitle = [
+      where,
+      if (item.fulfillmentBadge.isNotEmpty) item.fulfillmentBadge,
+      if (!isSales && item.isActiveBooking) _conditionLabel(item, now),
+    ].join(' · ');
+    final amountColor = settled ? BK.live : (showOwed ? BK.pend : BK.ink);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(BK.radius),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: isSales ? const Color(0xFFFAFAFF) : Colors.white, // design-ok: aksen varian one-off
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.line),
-          boxShadow: const [
-            BoxShadow(color: Color(0x0A0D1526), blurRadius: 14, offset: Offset(0, 5)), // design-ok: shadow ink custom
-          ],
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Strip tipe di tepi kiri — penanda paling cepat terbaca.
-              Container(width: 5, color: typeColor),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Baris 1 — identitas + status.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _avatar(isSales, typeColor),
-                const SizedBox(width: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        typeLabel,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.6,
-                          color: typeColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        titleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      // Wrap (bukan Row): saat sempit, badge fulfillment turun ke
-                      // baris berikut alih-alih memotong teks channel ("Bawa pu…").
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            isSales
-                                ? (item.isDineIn
-                                    ? (item.tableLabel.isNotEmpty
-                                        ? 'Meja ${item.tableLabel}'
-                                        : 'Pesan di Meja')
-                                    : item.isTakeaway
-                                        ? 'App · Bawa pulang'
-                                        : (clock.isEmpty ? 'Kasir' : 'Kasir · $clock'))
-                                : unit,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: item.isSelfOrder ? BK.accent : BK.ink3,
-                              fontWeight: item.isSelfOrder ? FontWeight.w700 : FontWeight.w500),
-                          ),
-                          if (item.fulfillmentBadge.isNotEmpty)
-                            Builder(builder: (_) {
-                              final c = item.fulfillmentStatus == 'ready'
-                                  ? BK.live
-                                  : item.fulfillmentStatus == 'preparing'
-                                      ? BK.pend
-                                      : item.fulfillmentStatus == 'awaiting_payment'
-                                          ? BK.crit
-                                          : BK.accent;
-                              return Pill(item.fulfillmentBadge, fg: c, bg: _soft(c));
-                            }),
-                        ],
-                      ),
-                    ],
-                  ),
+                  child: Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
                 ),
                 const SizedBox(width: 10),
-                _pill(meta),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (!isSales) ...[
-              // Baris 2 — jadwal & countdown untuk booking saja.
-              Row(
-                children: [
-                  _infoPill(Icons.schedule_rounded, _windowLabel(item)),
-                  const SizedBox(width: 8),
-                  _infoPill(Icons.timelapse_rounded, _conditionLabel(item, now)),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-            Divider(height: 1, color: BK.line),
-            const SizedBox(height: 8),
-            // Baris 3 — nominal & aksi.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      amountLabel,
-                      style: BKText.micro.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Rp${rupiah(amount.round())}',
-                      style: BKText.title.copyWith(color: showOwed ? BK.crit : BK.ink),
-                    ),
-                  ],
+                Text('Rp${rupiah(amount.round())}', style: BKText.bodyMd.copyWith(color: amountColor)),
+              ]),
+              const SizedBox(height: 3),
+              Row(children: [
+                Expanded(
+                  child: Text(subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.hintN.copyWith(color: item.isSelfOrder ? BK.accent : BK.ink3)),
                 ),
-                const Spacer(),
-                Text(
-                  _shortAction(item, now),
-                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: BK.accent, size: 18),
-              ],
-            ),
-          ],
-                  ),
-                ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Container(width: 6, height: 6, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Text(meta.label, style: BKText.hintN.copyWith(color: meta.color, fontWeight: FontWeight.w600)),
+              ]),
+            ]),
           ),
-        ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
+        ]),
       ),
     );
   }
-
-  Widget _avatar(bool isSales, Color typeColor) {
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isSales ? typeColor.withValues(alpha: .12) : BK.accentSoft,
-        borderRadius: BorderRadius.circular(BK.rSm),
-      ),
-      child: isSales
-          ? Icon(Icons.shopping_bag_outlined, size: 20, color: typeColor)
-          : Text(
-              item.customerName.trim().isNotEmpty
-                  ? item.customerName.trim()[0].toUpperCase()
-                  : '?',
-              style: BKText.h2.copyWith(color: BK.accent),
-            ),
-    );
-  }
-
-  Widget _infoPill(IconData icon, String text) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: BK.card2,
-          borderRadius: BorderRadius.circular(BK.rSm),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: BK.ink3),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _pill(_StatusMeta m) => Pill(m.label, fg: m.color, bg: _soft(m.color));
 }
 
-/// Padankan warna sinyal ke token "soft"-nya untuk latar pill.
-Color _soft(Color c) {
-  if (c == BK.live) return BK.liveSoft;
-  if (c == BK.pend) return BK.pendSoft;
-  if (c == BK.crit) return BK.critSoft;
-  if (c == BK.accent) return BK.accentSoft;
-  return BK.card2;
-}
