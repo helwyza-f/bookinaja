@@ -2902,38 +2902,37 @@ class _DihapusSection extends StatelessWidget {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        Widget stat(String label, String value, Color color, {String? sub}) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+        // Rincian dalam satu kartu bergaris (bukan 3 kotak sejajar yang
+        // terpotong). Jumlah & nilai total sudah ada di hero.
+        Widget row(Color dot, String label, String value, {String? sub, Color? valueColor}) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: BKText.bodyMdN.copyWith(color: BK.ink)),
+                    if (sub != null) Text(sub, style: BKText.hintN.copyWith(color: BK.ink3)),
                   ]),
-                  const SizedBox(height: 6),
-                  Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                  if (sub != null) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                ]),
-              ),
+                ),
+                Text(value, style: BKText.bodyMd.copyWith(color: valueColor ?? BK.ink)),
+              ]),
             );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              stat('Dihapus', '${d.entries}', BK.crit,
-                  sub: 'Rp ${rupiah(d.totalValue)}'),
-              const SizedBox(width: 8),
-              stat('Booking / Kasir', '${d.bookingCount} / ${d.posCount}', BK.ink3),
-              const SizedBox(width: 8),
-              stat('Sudah dibayar', 'Rp ${rupiah(d.paidValue)}', BK.accent,
-                  sub: 'tinjau refund'),
-            ]),
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Column(children: [
+                row(BK.accent, 'Booking', '${d.bookingCount} nota'),
+                const Divider(height: 1, color: BK.line),
+                row(BK.ink3, 'Kasir', '${d.posCount} nota'),
+                const Divider(height: 1, color: BK.line),
+                row(BK.pend, 'Sudah dibayar', 'Rp${rupiah(d.paidValue)}',
+                    sub: 'Uang masuk yang perlu ditinjau refund',
+                    valueColor: d.paidValue > 0 ? BK.pend : BK.ink),
+              ]),
+            ),
             if (d.paidValue > 0) ...[
               const SizedBox(height: 10),
               Container(

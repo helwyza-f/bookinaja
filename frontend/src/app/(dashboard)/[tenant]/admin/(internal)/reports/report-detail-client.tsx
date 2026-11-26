@@ -758,18 +758,30 @@ function ReportRichSection({
 
   // Transaksi dihapus — jumlah & nilai (dari ringkasan server).
   if (kind === "deleted") {
-    const entries = Number(summary.entries || rows.length);
-    const nilai = Number(summary.total || rows.reduce((s, r) => s + Number(r.total || 0), 0));
     const dibayar = Number(summary.paid || rows.reduce((s, r) => s + Number(r.dibayar || 0), 0));
+    const bookingCount = Number(summary.booking_count ?? 0);
+    const posCount = Number(summary.pos_count ?? 0);
+    // Paritas mobile: satu kartu bergaris, bukan 3 kotak sejajar yg terpotong.
+    // Jumlah & nilai total sudah di hero.
+    const items: Array<{ dot: string; label: string; sub?: string; value: string; warn?: boolean }> = [
+      { dot: "bg-[var(--bookinaja-600)]", label: "Booking", value: `${bookingCount} nota` },
+      { dot: "bg-slate-400", label: "Kasir", value: `${posCount} nota` },
+      { dot: "bg-amber-500", label: "Sudah dibayar", sub: "Uang masuk yang perlu ditinjau refund", value: formatIDR(dibayar), warn: dibayar > 0 },
+    ];
     return (
-      <Section label="Ringkasan audit">
-        <StatStrip
-          cells={[
-            { label: "Nota dihapus", value: `${entries}`, count: "nota", color: "#667085" },
-            { label: "Nilai", value: formatIDR(nilai), color: "#F04438" },
-            { label: "Sudah dibayar", value: formatIDR(dibayar), color: "#F79009" },
-          ]}
-        />
+      <Section label="Rincian">
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4 dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
+          {items.map((it) => (
+            <div key={it.label} className="flex items-center gap-3 py-3">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${it.dot}`} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-slate-900 dark:text-white">{it.label}</p>
+                {it.sub ? <p className="text-xs text-slate-400">{it.sub}</p> : null}
+              </div>
+              <p className={`shrink-0 text-sm font-semibold ${it.warn ? "text-amber-600" : "text-slate-900 dark:text-white"}`}>{it.value}</p>
+            </div>
+          ))}
+        </div>
       </Section>
     );
   }
