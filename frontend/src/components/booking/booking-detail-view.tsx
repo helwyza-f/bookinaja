@@ -1224,10 +1224,10 @@ export function BookingDetailView({
         ? "complete"
         : canRecordDeposit
           ? "deposit"
-          : canConfirm
-            ? "confirm"
-            : canStart
-              ? "start"
+          : canStart
+            ? "start"
+            : canConfirm
+              ? "confirm"
               : canOverrideDeposit
                 ? "override"
                 : null;
@@ -1235,8 +1235,18 @@ export function BookingDetailView({
   const primaryAction = primaryActionKey
     ? adminActions.find((action) => action.key === primaryActionKey) || null
     : null;
-  const secondaryActions = adminActions.filter(
-    (action) => action.key !== primaryAction?.key,
+  // Peta aksi (= mobile): 1 tombol utama → maks 1-2 link alternatif di
+  // bawahnya → sisanya (admin/berisiko) di menu ⋯ header. "Mulai sesi" yang
+  // belum bisa (perlu DP) tak ditampilkan sebagai kartu mati.
+  const ALT_KEYS = new Set(["override", ...(needDeposit ? ["confirm"] : [])]);
+  const altActions = adminActions.filter(
+    (a) => a.key !== primaryAction?.key && ALT_KEYS.has(a.key) && !a.disabled,
+  );
+  const menuActions = adminActions.filter(
+    (a) =>
+      a.key !== primaryAction?.key &&
+      !ALT_KEYS.has(a.key) &&
+      ["confirm", "reschedule", "no-show", "cancel"].includes(a.key),
   );
 
   const allEvents = booking?.events || [];
@@ -1694,26 +1704,6 @@ export function BookingDetailView({
           </Button>
           <div className="flex items-center gap-2">
             <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            {booking.customer_link ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-full px-3 text-xs"
-                title="Link login otomatis ke detail booking ini — kirim manual ke pelanggan"
-                onClick={async () => {
-                  const link = booking.customer_link || "";
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
-                  } catch {
-                    window.prompt("Salin link ini:", link);
-                  }
-                }}
-              >
-                <Link2 className="mr-1.5 h-3.5 w-3.5" />
-                Salin link
-              </Button>
-            ) : null}
             <ReceiptShareButton
               booking={receiptData}
               subject="Nota booking"
@@ -1721,24 +1711,53 @@ export function BookingDetailView({
               label="Kirim via WA"
               className="h-8 rounded-full px-3 text-xs"
             />
-            {canDeleteBooking ? (
+            {booking.customer_link || menuActions.length > 0 || canDeleteBooking ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
+                    aria-label="Aksi lain"
                     className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                  <DropdownMenuItem
-                    onClick={handleDeleteBooking}
-                    disabled={updating}
-                    className="rounded-xl text-rose-600 focus:text-rose-600"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Hapus permanen
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
+                  {booking.customer_link && status !== "completed" && status !== "cancelled" && status !== "no_show" ? (
+                    <DropdownMenuItem
+                      className="rounded-xl"
+                      onClick={async () => {
+                        const link = booking.customer_link || "";
+                        try {
+                          await navigator.clipboard.writeText(link);
+                          toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
+                        } catch {
+                          window.prompt("Salin link ini:", link);
+                        }
+                      }}
+                    >
+                      <Link2 className="mr-2 h-4 w-4" /> Salin link pelanggan
+                    </DropdownMenuItem>
+                  ) : null}
+                  {menuActions.map((a) => (
+                    <DropdownMenuItem
+                      key={a.key}
+                      onClick={a.onClick}
+                      disabled={a.disabled}
+                      className={cn("rounded-xl", a.tone === "danger" && "text-rose-600 focus:text-rose-600")}
+                    >
+                      <a.icon className="mr-2 h-4 w-4" /> {a.title}
+                    </DropdownMenuItem>
+                  ))}
+                  {canDeleteBooking && (status === "completed" || status === "cancelled") ? (
+                    <DropdownMenuItem
+                      onClick={handleDeleteBooking}
+                      disabled={updating}
+                      className="rounded-xl text-rose-600 focus:text-rose-600"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> Hapus dari laporan
+                    </DropdownMenuItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
@@ -2012,50 +2031,22 @@ export function BookingDetailView({
                 </div>
               ) : null}
 
-              {secondaryActions.length > 0 ? (
-                <div className="space-y-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Aksi lain
-                  </p>
-                  <div className="grid grid-cols-1 gap-3">
-                    {secondaryActions.map((action) =>
-                      action.menuItems ? (
-                        <DropdownMenu key={action.key}>
-                          <DropdownMenuTrigger asChild>
-                            <AdminControlCard
-                              title={action.title}
-                              description={action.description}
-                              icon={action.icon}
-                              disabled={action.disabled}
-                              tone={action.tone}
-                            />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                            {action.menuItems.map((item) => (
-                              <DropdownMenuItem
-                                key={item.key}
-                                onClick={item.onClick}
-                                className={cn("rounded-xl", item.className)}
-                                disabled={item.disabled}
-                              >
-                                <item.icon size={14} className="mr-2" /> {item.label}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : (
-                        <AdminControlCard
-                          key={action.key}
-                          title={action.title}
-                          description={action.description}
-                          icon={action.icon}
-                          onClick={action.onClick}
-                          disabled={action.disabled}
-                          tone={action.tone}
-                        />
-                      ),
-                    )}
-                  </div>
+              {altActions.length > 0 ? (
+                <div className="-mt-2 mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
+                  {altActions.map((a) => (
+                    <button
+                      key={a.key}
+                      type="button"
+                      onClick={a.onClick}
+                      disabled={updating}
+                      className={cn(
+                        "text-sm font-semibold underline decoration-current/30 underline-offset-4 transition hover:decoration-current disabled:opacity-50",
+                        a.key === "override" ? "text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-300",
+                      )}
+                    >
+                      {a.key === "confirm" ? "Kunci slot, DP menyusul" : "Mulai tanpa DP"}
+                    </button>
+                  ))}
                 </div>
               ) : null}
               {Number(booking?.deposit_amount || 0) > 0 && !hasPaidDp && (status === "pending" || status === "confirmed") && !hasDepositOverride ? (

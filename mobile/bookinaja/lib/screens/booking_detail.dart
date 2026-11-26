@@ -196,24 +196,7 @@ class _DetailView extends StatelessWidget {
         actions: [
           // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
           // jarang dipakai & tak perlu dominan. Hanya booking terminal + izin.
-          if (c.detail != null && c.detail!.isFinal && auth.can(Perm.bookingsDelete))
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert_rounded),
-              onSelected: (v) {
-                if (v == 'delete') _confirmDelete(context);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'delete',
-                  enabled: !c.acting,
-                  child: Row(children: const [
-                    Icon(Icons.delete_outline, size: 18, color: BK.crit),
-                    SizedBox(width: 10),
-                    Text('Hapus dari laporan', style: TextStyle(color: BK.crit)),
-                  ]),
-                ),
-              ],
-            ),
+          if (c.detail != null) ..._menuActions(context, c, auth),
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
         ],
       ),
@@ -231,6 +214,51 @@ class _DetailView extends StatelessWidget {
       // (sudah lunas). Keduanya butuh izin receipts.send.
       bottomNavigationBar: _receiptBar(context, c, auth),
     );
+  }
+
+  /// Menu ⋯ AppBar: aksi admin & berisiko (jarang) — dikumpulkan di satu
+  /// tempat. Merah = berisiko. Kosong → ikon tak tampil.
+  List<Widget> _menuActions(BuildContext context, BookingDetailController c, AuthController auth) {
+    final d = c.detail!;
+    final closed = d.isFinal || d.statusRaw == 'no_show';
+    final items = <(String, IconData, bool, Future<void> Function())>[
+      if (!closed && d.customerLink.isNotEmpty)
+        ('Salin link pelanggan', Icons.link_rounded, false, () async {
+          await Clipboard.setData(ClipboardData(text: d.customerLink));
+          if (context.mounted) BkToast.success(context, 'Link disalin — tempel di chat WhatsApp pelanggan');
+        }),
+      if (!closed && d.canReschedule && auth.can(Perm.bookingsUpdate))
+        ('Jadwalkan ulang', Icons.event_repeat_rounded, false, () => _rescheduleSheet(context, d)),
+      // Konfirmasi manual saat DP sudah aman (saat DP masih ditunggu → link
+      // "Kunci slot" di bawah tombol utama).
+      if (!closed && d.canConfirm && !d.canRecordDeposit && auth.can(Perm.bookingsConfirm))
+        ('Konfirmasi booking', Icons.check_circle_outline, false, () => _run(context, c.confirm, 'Booking dikonfirmasi')),
+      if (!closed && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
+        ('Tandai tidak hadir', Icons.person_off_outlined, true, () => _confirmNoShow(context)),
+      if (!closed && d.canCancel && auth.can(Perm.bookingsCancel))
+        ('Batalkan booking', Icons.cancel_outlined, true, () => _confirmCancel(context)),
+      if (d.isFinal && auth.can(Perm.bookingsDelete))
+        ('Hapus dari laporan', Icons.delete_outline, true, () => _confirmDelete(context)),
+    ];
+    if (items.isEmpty) return const [];
+    return [
+      PopupMenuButton<int>(
+        icon: const Icon(Icons.more_vert_rounded),
+        enabled: !c.acting,
+        onSelected: (i) => items[i].$4(),
+        itemBuilder: (_) => [
+          for (int i = 0; i < items.length; i++)
+            PopupMenuItem(
+              value: i,
+              child: Row(children: [
+                Icon(items[i].$2, size: 18, color: items[i].$3 ? BK.crit : BK.ink2),
+                const SizedBox(width: 10),
+                Text(items[i].$1, style: TextStyle(color: items[i].$3 ? BK.crit : BK.ink)),
+              ]),
+            ),
+        ],
+      ),
+    ];
   }
 
   Widget? _receiptBar(BuildContext context, BookingDetailController c, AuthController auth) {
@@ -426,14 +454,14 @@ class _DetailView extends StatelessWidget {
             primary = _primary('${d.depositActionLabel} · Rp${rupiah(amountDueNow)}', BK.accent,
                 disabled ? null : () => _payDeposit(context, d));
           } else if (d.canStart && auth.can(Perm.sessionsStart)) {
-            primary = _primary('▶ Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai'));
+            primary = _primary('Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai'));
           } else if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle)) {
             // Sesi aktif + masih ada sisa: akhiri lalu langsung buka pelunasan
             // (backend hanya menerima pelunasan setelah sesi selesai).
-            primary = _primary(_isOvertime(d) ? '■ Akhiri & Lunasi (lewat waktu)' : '■ Akhiri & Lunasi · Rp${rupiah(outstanding)}',
+            primary = _primary('Akhiri & lunasi · Rp${rupiah(outstanding)}',
                 _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _completeAndSettle(context));
           } else if (d.canComplete && auth.can(Perm.sessionsComplete)) {
-            primary = _primary(_isOvertime(d) ? '■ Akhiri sesi (lewat waktu)' : '■ Akhiri sesi',
+            primary = _primary('Akhiri sesi',
                 _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri'));
           } else if (d.canSettle && auth.can(Perm.posCashSettle)) {
             primary = _primary('Lunasi · Rp${rupiah(outstanding)}', BK.accent, disabled ? null : () => _paySettle(context, d));
@@ -441,40 +469,66 @@ class _DetailView extends StatelessWidget {
           return primary ?? const SizedBox.shrink();
         }),
 
-        // === AKSI LAIN (sekunder): perpanjang, F&B/add-on, jadwal ulang, nota,
-        // no-show, dan override (paling bawah — bypass kebijakan). ===
+        // === ALTERNATIF + AKSI CEPAT. Peta: tombol utama (state) → paling
+        // banyak 1 link alternatif → baris ikon aksi cepat (hanya bila editor
+        // "Rincian pesanan" tak tampil, agar tak dobel). Aksi admin/berisiko
+        // (salin link, jadwal ulang, konfirmasi manual, no-show, batal, hapus)
+        // ada di menu ⋯ AppBar → _menuActions. ===
         Builder(builder: (_) {
-          final acts = <Widget>[
-            // Primary sudah "Akhiri & Lunasi" → sediakan "Akhiri saja" (bayar nanti).
+          Widget link(String label, VoidCallback onTap, {Color color = BK.ink2}) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Center(
+                  child: TextButton(
+                    onPressed: disabled ? null : onTap,
+                    style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
+                    child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: color, decoration: TextDecoration.underline, decorationColor: color.withValues(alpha: 0.4))),
+                  ),
+                ),
+              );
+          final alts = <Widget>[
             if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
-              _primary('Akhiri saja (lunasi nanti)', BK.accent,
-                  disabled ? null : () => _run(context, context.read<BookingDetailController>().end, 'Sesi diakhiri'), outline: true),
-            if (!d.isFinal && d.isActive && auth.can(Perm.sessionsExtend))
-              _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
-            if (!d.isFinal && d.isActive && (auth.sessionFnbEnabled || auth.sessionAddonEnabled) && auth.can(Perm.posOrderAdd))
-              _catalogButtons(context, d, disabled),
-            // Konfirmasi manual. DP masih ditunggu → "Kunci slot (DP menyusul)":
-            // slot aman dari auto-batal, DP tetap ditagih sebelum sesi dimulai.
-            if (!d.isFinal && d.canConfirm && auth.can(Perm.bookingsConfirm))
-              _primary(d.canRecordDeposit ? 'Kunci slot (${d.depositTerm} menyusul)' : 'Konfirmasi booking', BK.accent,
-                  disabled ? null : () => _run(context, context.read<BookingDetailController>().confirm,
-                      d.canRecordDeposit ? 'Slot dikunci — ${d.depositTerm} tetap ditagih' : 'Booking dikonfirmasi'), outline: true),
-            // Link login-otomatis ke detail booking → kirim manual ke pelanggan.
-            if (!d.isFinal && d.customerLink.isNotEmpty)
-              _primary('Salin link untuk pelanggan', BK.accent, () async {
-                await Clipboard.setData(ClipboardData(text: d.customerLink));
-                if (context.mounted) BkToast.success(context, 'Link disalin — tempel di chat WhatsApp pelanggan');
-              }, outline: true),
-            if (!d.isFinal && d.canReschedule && auth.can(Perm.bookingsUpdate))
-              _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
-            // Cetak nota (thermal) & Kirim WhatsApp dipindah ke CTA bawah
-            // (_receiptBar) — selalu tersedia utk reprint, tak memenuhi body.
-            if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
-              _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
-            if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.sessionsStart)) _overrideLink(context, disabled),
+              link('Akhiri tanpa lunasi', () => _run(context, c.end, 'Sesi diakhiri')),
+            if (d.canRecordDeposit && d.canConfirm && auth.can(Perm.bookingsConfirm))
+              link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci — ${d.depositTerm} tetap ditagih')),
+            if (d.canOverrideDeposit && auth.can(Perm.sessionsStart))
+              link('Mulai tanpa ${d.depositTerm}', () => _overrideDeposit(context), color: BK.pend),
           ];
-          if (acts.isEmpty) return const SizedBox.shrink();
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), _groupLabel('Aksi lain'), ...acts]);
+          final editorShown = d.canEditItems && auth.can(Perm.posOrderAdd);
+          final quick = <(IconData, String, VoidCallback)>[
+            if (d.isActive && !editorShown) ...[
+              if (auth.can(Perm.sessionsExtend)) (Icons.more_time_rounded, 'Perpanjang', () => _extendSheet(context, d)),
+              if (auth.can(Perm.posOrderAdd) && auth.sessionFnbEnabled) (Icons.restaurant_outlined, 'Menu', () => _fnbSheet(context, d)),
+              if (auth.can(Perm.posOrderAdd) && auth.sessionAddonEnabled) (Icons.add_circle_outline, 'Add-on', () => _addonSheet(context, d)),
+            ],
+          ];
+          if (alts.isEmpty && quick.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ...alts,
+            if (quick.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 6),
+                child: Row(children: [
+                  for (int i = 0; i < quick.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(BK.rSm),
+                        onTap: disabled ? null : quick[i].$3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+                          child: Column(children: [
+                            Icon(quick[i].$1, size: 18, color: BK.accent),
+                            const SizedBox(height: 3),
+                            Text(quick[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.smallN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+              ),
+          ]);
         }),
     ];
 
@@ -625,19 +679,7 @@ class _DetailView extends StatelessWidget {
 
     ];
 
-    final cancel = <Widget>[
-        if (d.canCancel && auth.can(Perm.bookingsCancel)) ...[
-          const SizedBox(height: 18),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: BK.critSoft, foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(vertical: 14)),
-            onPressed: disabled ? null : () => _confirmCancel(context),
-            child: const Text('Batalkan booking'),
-          ),
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
-        ],
-        // "Hapus dari laporan" dipindah ke menu titik-3 di AppBar (aksi
-        // destruktif jarang, tak perlu dominan di body).
-    ];
+    final cancel = <Widget>[]; // Batalkan dipindah ke menu ⋯ AppBar.
 
     // Layar review/aksi → satu panel lebih rapi hierarkinya (dua panel memecah
     // fokus). Di tablet cukup di-center & dibatasi lebar agar tak melar.
@@ -993,38 +1035,6 @@ class _DetailView extends StatelessWidget {
     return '${d.day} ${mon[d.month - 1]} $hm';
   }
 
-  // Label grup aksi (tanpa divider) — memisahkan "Sesi" vs "Pembayaran".
-  Widget _groupLabel(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 6, 2, 9),
-        child: Text(t.toUpperCase(), style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1)),
-      );
-
-  // Tombol F&B / Add-on (reflow: dua → berdampingan, satu → penuh).
-  Widget _catalogButtons(BuildContext context, BookingDetail d, bool disabled) {
-    OutlinedButton catalogBtn(IconData icon, String label, VoidCallback onTap) => OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(foregroundColor: BK.ink, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 12)),
-          onPressed: disabled ? null : onTap,
-          icon: Icon(icon, size: 18),
-          label: Text(label),
-        );
-    // Gerbang tunggal = Mode Aplikasi (kontrol owner sebenarnya). Flag
-    // per-booking controller_features.enable_fnb dulu jadi gate kedua yang
-    // redundan (key beda di booking_form_config yg sama, default true, tanpa UI)
-    // → "hidden state" yang bisa menyembunyikan tombol tanpa penjelasan. Dibuang.
-    final auth = context.read<AuthController>();
-    final btns = <Widget>[
-      if (auth.sessionFnbEnabled) catalogBtn(Icons.ramen_dining, 'Tambah Menu', () => _fnbSheet(context, d)),
-      if (auth.sessionAddonEnabled) catalogBtn(Icons.add_circle_outline, 'Add-on', () => _addonSheet(context, d)),
-    ];
-    if (btns.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: btns.length == 1
-          ? SizedBox(width: double.infinity, child: btns.first)
-          : Row(children: [Expanded(child: btns[0]), const SizedBox(width: 9), Expanded(child: btns[1])]),
-    );
-  }
-
   // Satu baris riwayat pembayaran (verified/rejected) — bisa buka bukti lagi.
   Widget _historyRow(BuildContext context, PaymentAttempt a) {
     final ok = a.isVerified;
@@ -1069,32 +1079,18 @@ class _DetailView extends StatelessWidget {
 
   // Override DP: tombol sekunder (outline) — kelihatan jelas tapi tidak
   // sekuat CTA utama, dengan hint konsekuensinya.
-  Widget _overrideLink(BuildContext context, bool disabled) {
-    onTap() async {
-      final c = context.read<BookingDetailController>();
-      final reason = await _askReason(
-        context,
-        'Mulai tanpa DP?',
-        'Alasan',
-        description: 'Sesi dijalankan tanpa DP. Pelunasan nanti memakai total penuh. Booking ini masih menunggu DP dari customer.',
-        hint: 'mis. pelanggan lama, bayar nanti',
-        confirmLabel: 'Ya, mulai tanpa DP',
-        confirmColor: BK.pend,
-      );
-      if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif — sesi bisa dimulai');
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(foregroundColor: BK.ink, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 13)),
-          onPressed: disabled ? null : onTap,
-          icon: const Icon(Icons.lock_open_outlined, size: 17),
-          label: const Text('Mulai tanpa DP (override)', style: TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        const Padding(padding: EdgeInsets.only(top: 3, left: 4), child: Text('Jalankan sesi tanpa DP; pelunasan nanti pakai total penuh.', style: BKText.smallN)),
-      ]),
+  Future<void> _overrideDeposit(BuildContext context) async {
+    final c = context.read<BookingDetailController>();
+    final reason = await _askReason(
+      context,
+      'Mulai tanpa DP?',
+      'Alasan',
+      description: 'Sesi dijalankan tanpa DP. Pelunasan nanti memakai total penuh. Booking ini masih menunggu DP dari customer.',
+      hint: 'mis. pelanggan lama, bayar nanti',
+      confirmLabel: 'Ya, mulai tanpa DP',
+      confirmColor: BK.pend,
     );
+    if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif — sesi bisa dimulai');
   }
 
   // Catat DP / pembayaran muka: langsung cash kalau tak ada metode manual,
