@@ -1299,6 +1299,14 @@ function StockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void }) {
   const price = it.price ?? 0;
   const margin = price - it.cost_price;
   const hasMargin = it.kind !== "ingredient" && !!it.is_sellable && price > 0 && it.cost_price > 0;
+  const value = Math.max(0, it.stock_qty) * (it.cost_price || 0);
+  const beli = it.cost_price > 0 ? `Beli ${formatIDR(Math.round(it.cost_price))}` : "Harga beli belum diisi";
+  const priceLine =
+    it.kind === "ingredient"
+      ? it.cost_price > 0
+        ? `${beli}/${it.unit}`
+        : beli
+      : [price > 0 ? `Jual ${formatIDR(price)}` : "", beli].filter(Boolean).join(" · ");
   return (
     <div
       role="button"
@@ -1316,18 +1324,24 @@ function StockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void }) {
             </span>
           )}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           {itemBadge(it)}
-          {hasMargin ? (
-            <span className={cn(margin < 0 && "text-rose-600")}>
-              Untung {formatIDR(Math.round(margin))} ({Math.round((margin / price) * 100)}%)
-            </span>
-          ) : null}
+          {/* Harga ringkas (paritas _priceLine mobile): jual · beli; bahan = beli/satuan. */}
+          <span className="truncate">{priceLine}</span>
         </div>
       </div>
-      <span className={cn("shrink-0 text-sm font-bold tabular-nums", isFreshTracked(it) && "text-muted-foreground")}>
-        {stockQtyLabel(it)}
-      </span>
+      <div className="shrink-0 text-right">
+        <div className={cn("text-sm font-bold tabular-nums", isFreshTracked(it) && "text-muted-foreground")}>
+          {stockQtyLabel(it)}
+        </div>
+        {hasMargin ? (
+          <div className={cn("text-[11px] font-semibold", margin < 0 ? "text-rose-600" : "text-emerald-600")}>
+            untung {Math.round((margin / price) * 100)}%
+          </div>
+        ) : value > 0 ? (
+          <div className="text-[11px] font-semibold text-muted-foreground">nilai {formatIDR(Math.round(value))}</div>
+        ) : null}
+      </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </div>
   );

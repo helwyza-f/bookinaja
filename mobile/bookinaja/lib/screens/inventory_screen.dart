@@ -884,27 +884,54 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r20)),
                   child: Text(label, style: BKText.small.copyWith(color: color, fontWeight: FontWeight.w800)),
                 ),
-                if (it.hasMargin) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Untung ${rupiah(it.margin.round())} (${(it.margin / it.price * 100).round()}%)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.micro.copyWith(color: it.margin < 0 ? BK.crit : BK.ink3),
-                    ),
+                const SizedBox(width: 8),
+                // Harga ringkas (paritas StockRow web): jual · beli; bahan = beli/satuan.
+                Flexible(
+                  child: Text(
+                    _priceLine(it),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.micro.copyWith(color: BK.ink3),
                   ),
-                ],
+                ),
               ]),
             ]),
           ),
           const SizedBox(width: 10),
-          Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: fresh ? BK.ink3 : BK.ink)),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: fresh ? BK.ink3 : BK.ink)),
+            if (_sideLine(it) case (final String t, final Color c)) ...[
+              const SizedBox(height: 2),
+              Text(t, style: BKText.micro.copyWith(color: c, fontWeight: FontWeight.w700)),
+            ],
+          ]),
           const SizedBox(width: 4),
           const Icon(Icons.chevron_right_rounded, color: BK.ink3),
         ]),
       ),
     );
+  }
+
+  static String _rp(double v) => 'Rp${rupiah(v.round())}';
+
+  /// "Jual Rp8.000 · Beli Rp2.875" (produk) / "Beli Rp24/g" (bahan). Harga
+  /// yg belum diisi ditulis "belum diisi" agar jelas kenapa untung kosong.
+  String _priceLine(InventoryItem it) {
+    final beli = it.costPrice > 0 ? 'Beli ${_rp(it.costPrice)}' : 'Harga beli belum diisi';
+    if (it.kind == 'ingredient') return it.costPrice > 0 ? '$beli/${it.unit}' : beli;
+    final jual = it.price > 0 ? 'Jual ${_rp(it.price)}' : '';
+    return [if (jual.isNotEmpty) jual, beli].join(' · ');
+  }
+
+  /// Info kecil di bawah jumlah: untung % (produk) / nilai stok (bahan).
+  (String, Color)? _sideLine(InventoryItem it) {
+    if (it.hasMargin) {
+      final pct = (it.margin / it.price * 100).round();
+      return ('untung $pct%', it.margin < 0 ? BK.crit : BK.live);
+    }
+    final value = (it.stockQty > 0 ? it.stockQty : 0) * it.costPrice;
+    if (value > 0) return ('nilai ${_rp(value)}', BK.ink3);
+    return null;
   }
 
   Future<void> _openDetail(InventoryItem it) async {
