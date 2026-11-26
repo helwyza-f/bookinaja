@@ -383,14 +383,6 @@ class _AdvancedAnalyticsState extends State<AdvancedAnalyticsScreen> {
     final back = (ret['returning_customers'] as num?)?.toInt() ?? 0;
     final baru = (ret['new_customers'] as num?)?.toInt() ?? 0;
     final rate = ((ret['repeat_rate'] as num?)?.toDouble() ?? 0) * 100;
-    Widget stat(String label, String value, Color color) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value,
-                style: BKText.h2.copyWith(color: color, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 2),
-            Text(label, style: BKText.hintN),
-          ]),
-        );
     return BKCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -405,12 +397,21 @@ class _AdvancedAnalyticsState extends State<AdvancedAnalyticsScreen> {
                     color: BK.accent, fontWeight: FontWeight.w800)),
           ),
         ]),
-        const SizedBox(height: 14),
-        Row(children: [
-          stat('Total pelanggan', '$total', BK.ink),
-          stat('Kembali', '$back', BK.accent),
-          stat('Baru', '$baru', BK.live),
-        ]),
+        const SizedBox(height: 6),
+        for (final r in [
+          ('Total pelanggan', '$total', BK.ink),
+          ('Kembali lagi', '$back', BK.accent),
+          ('Pelanggan baru', '$baru', BK.live),
+        ]) ...[
+          const Divider(height: 1, color: BK.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Expanded(child: Text(r.$1, style: BKText.bodyMdN.copyWith(color: BK.ink))),
+              Text(r.$2, style: BKText.bodyMd.copyWith(color: r.$3)),
+            ]),
+          ),
+        ],
       ]),
     );
   }

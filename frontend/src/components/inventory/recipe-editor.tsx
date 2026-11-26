@@ -1,5 +1,6 @@
 "use client";
 
+import { StatList } from "@/components/bk/stat-list";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Plus, Search, Trash2, X } from "lucide-react";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { IngredientCreateForm } from "@/components/inventory/ingredient-form";
 import { formatIDR } from "@/lib/pricing";
 import {
@@ -204,20 +204,21 @@ export function RecipeEditorPanel({
 
   const summary = (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/40 p-3 text-center">
-        <Stat label="Cukup untuk" value={portions < 0 ? "—" : `${portions} porsi`} />
-        <Stat label="Modal / porsi" value={lines.length ? formatIDR(hpp) : "—"} />
-        <Stat
-          label="Margin"
-          value={price > 0 && lines.length ? formatIDR(margin) : "—"}
-          tone={price > 0 && lines.length ? (margin < 0 ? "bad" : "good") : undefined}
-        />
-      </div>
-      {price > 0 && lines.length > 0 && (
-        <p className="px-1 text-[11px] text-muted-foreground">
-          Harga jual {formatIDR(price)} · modal {price > 0 ? Math.round((hpp / price) * 100) : 0}% dari harga
-        </p>
-      )}
+      <StatList
+        rows={[
+          { label: "Cukup untuk", value: portions < 0 ? "—" : `${portions} porsi` },
+          {
+            label: "Modal / porsi",
+            value: lines.length ? formatIDR(hpp) : "—",
+            sub: price > 0 && lines.length > 0 ? `${Math.round((hpp / price) * 100)}% dari harga jual ${formatIDR(price)}` : undefined,
+          },
+          {
+            label: "Untung / porsi",
+            value: price > 0 && lines.length ? formatIDR(margin) : "—",
+            valueClass: price > 0 && lines.length ? (margin < 0 ? "text-rose-600" : "text-emerald-600") : undefined,
+          },
+        ]}
+      />
       <div className="flex items-center justify-between gap-3 rounded-xl border p-3">
         <div>
           <div className="text-sm font-medium">Resep aktif</div>
@@ -370,23 +371,6 @@ export function RecipeEditorPanel({
         <div className="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Ringkasan</div>
         {summary}
       </aside>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "good" | "bad" }) {
-  return (
-    <div className="min-w-0">
-      <div
-        className={cn(
-          "truncate text-sm font-bold tabular-nums",
-          tone === "bad" && "text-rose-600",
-          tone === "good" && "text-emerald-600",
-        )}
-      >
-        {value}
-      </div>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
     </div>
   );
 }

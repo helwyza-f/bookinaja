@@ -1,5 +1,6 @@
 "use client";
 
+import { StatList } from "@/components/bk/stat-list";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   CalendarCheck,
@@ -662,24 +663,6 @@ function ColumnChart({ bars, color }: { bars: { value: number; label: string; hi
   );
 }
 
-// Strip ringkasan 2–3 kotak (paritas aging buckets / kartu ringkas mobile).
-function StatStrip({ cells }: { cells: { label: string; value: string; count?: string; color: string }[] }) {
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {cells.map((c) => (
-        <Card key={c.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">{c.label}</p>
-          </div>
-          <p className="mt-1.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">{c.value}</p>
-          {c.count ? <p className="text-[11px] text-slate-400">{c.count}</p> : null}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 function ReportRichSection({
   kind,
   rows,
@@ -740,17 +723,28 @@ function ReportRichSection({
 
   // Pembatalan per jenis (batal / no-show / refund) — dari baris termuat.
   if (kind === "cancellations") {
-    const order: { key: string; label: string; color: string }[] = [
-      { key: "Dibatalkan", label: "Dibatalkan", color: "#F04438" },
-      { key: "No-show", label: "No-show", color: "#F79009" },
-      { key: "Refund", label: "Refund", color: "#6938EF" },
+    const order: { key: string; label: string; dot: string; valueClass?: string }[] = [
+      { key: "Dibatalkan", label: "Dibatalkan", dot: "bg-rose-500" },
+      { key: "No-show", label: "No-show", dot: "bg-amber-500" },
+      { key: "Refund", label: "Perlu refund", dot: "bg-[var(--bookinaja-600)]", valueClass: "text-[var(--bookinaja-600)]" },
     ];
     const counts = new Map<string, number>();
-    for (const r of rows) counts.set(String(r.jenis_batal || "-"), (counts.get(String(r.jenis_batal || "-")) || 0) + 1);
+    const values = new Map<string, number>();
+    for (const r of rows) {
+      const k = String(r.jenis_batal || "-");
+      counts.set(k, (counts.get(k) || 0) + 1);
+      values.set(k, (values.get(k) || 0) + Number(r.total || 0));
+    }
+    // Paritas mobile: satu kartu bergaris (jumlah · nilai), bukan 3 kotak.
     return (
       <Section label="Ringkasan periode">
-        <StatStrip
-          cells={order.map((o) => ({ label: o.label, value: `${counts.get(o.key) || 0}`, count: "nota", color: o.color }))}
+        <StatList
+          rows={order.map((o) => ({
+            label: o.label,
+            dot: o.dot,
+            value: `${counts.get(o.key) || 0} · ${formatIDR(values.get(o.key) || 0)}`,
+            valueClass: (counts.get(o.key) || 0) > 0 ? o.valueClass : undefined,
+          }))}
         />
       </Section>
     );
@@ -763,25 +757,21 @@ function ReportRichSection({
     const posCount = Number(summary.pos_count ?? 0);
     // Paritas mobile: satu kartu bergaris, bukan 3 kotak sejajar yg terpotong.
     // Jumlah & nilai total sudah di hero.
-    const items: Array<{ dot: string; label: string; sub?: string; value: string; warn?: boolean }> = [
-      { dot: "bg-[var(--bookinaja-600)]", label: "Booking", value: `${bookingCount} nota` },
-      { dot: "bg-slate-400", label: "Kasir", value: `${posCount} nota` },
-      { dot: "bg-amber-500", label: "Sudah dibayar", sub: "Uang masuk yang perlu ditinjau refund", value: formatIDR(dibayar), warn: dibayar > 0 },
-    ];
     return (
       <Section label="Rincian">
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4 dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
-          {items.map((it) => (
-            <div key={it.label} className="flex items-center gap-3 py-3">
-              <span className={`h-2 w-2 shrink-0 rounded-full ${it.dot}`} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-slate-900 dark:text-white">{it.label}</p>
-                {it.sub ? <p className="text-xs text-slate-400">{it.sub}</p> : null}
-              </div>
-              <p className={`shrink-0 text-sm font-semibold ${it.warn ? "text-amber-600" : "text-slate-900 dark:text-white"}`}>{it.value}</p>
-            </div>
-          ))}
-        </div>
+        <StatList
+          rows={[
+            { label: "Booking", value: `${bookingCount} nota`, dot: "bg-[var(--bookinaja-600)]" },
+            { label: "Kasir", value: `${posCount} nota`, dot: "bg-slate-400" },
+            {
+              label: "Sudah dibayar",
+              sub: "Uang masuk yang perlu ditinjau refund",
+              value: formatIDR(dibayar),
+              dot: "bg-amber-500",
+              valueClass: dibayar > 0 ? "text-amber-600" : undefined,
+            },
+          ]}
+        />
       </Section>
     );
   }

@@ -17,6 +17,7 @@ import '../state/inventory_controller.dart';
 import '../state/async_value.dart';
 import '../state/report_period.dart';
 import '../state/reports_controller.dart';
+import '../ui/stat_list_card.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/range_calendar_sheet.dart';
@@ -2726,35 +2727,14 @@ class _PembatalanSection extends StatelessWidget {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        Widget stat(String label, int count, int value, Color color) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text('$count', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                  Text('Rp ${rupiah(value)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                ]),
-              ),
-            );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              stat('Dibatalkan', d.cancelledCount, d.cancelledValue, BK.crit),
-              const SizedBox(width: 8),
-              stat('No-show', d.noshowCount, d.noshowValue, BK.pend),
-              const SizedBox(width: 8),
-              stat('Perlu refund', d.refundCount, d.refundValue, BK.accent),
+            StatListCard([
+              StatRow('Dibatalkan', '${d.cancelledCount} · Rp${rupiah(d.cancelledValue)}', dot: BK.crit),
+              StatRow('No-show', '${d.noshowCount} · Rp${rupiah(d.noshowValue)}', dot: BK.pend),
+              StatRow('Perlu refund', '${d.refundCount} · Rp${rupiah(d.refundValue)}', dot: BK.accent,
+                  valueColor: d.refundCount > 0 ? BK.accent : null),
             ]),
             if (controller.cancelReasons.isNotEmpty) ...[
               const SizedBox(height: 18),
@@ -2902,37 +2882,15 @@ class _DihapusSection extends StatelessWidget {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        // Rincian dalam satu kartu bergaris (bukan 3 kotak sejajar yang
-        // terpotong). Jumlah & nilai total sudah ada di hero.
-        Widget row(Color dot, String label, String value, {String? sub, Color? valueColor}) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(label, style: BKText.bodyMdN.copyWith(color: BK.ink)),
-                    if (sub != null) Text(sub, style: BKText.hintN.copyWith(color: BK.ink3)),
-                  ]),
-                ),
-                Text(value, style: BKText.bodyMd.copyWith(color: valueColor ?? BK.ink)),
-              ]),
-            );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BKCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Column(children: [
-                row(BK.accent, 'Booking', '${d.bookingCount} nota'),
-                const Divider(height: 1, color: BK.line),
-                row(BK.ink3, 'Kasir', '${d.posCount} nota'),
-                const Divider(height: 1, color: BK.line),
-                row(BK.pend, 'Sudah dibayar', 'Rp${rupiah(d.paidValue)}',
-                    sub: 'Uang masuk yang perlu ditinjau refund',
-                    valueColor: d.paidValue > 0 ? BK.pend : BK.ink),
-              ]),
-            ),
+            StatListCard([
+              StatRow('Booking', '${d.bookingCount} nota', dot: BK.accent),
+              StatRow('Kasir', '${d.posCount} nota', dot: BK.ink3),
+              StatRow('Sudah dibayar', 'Rp${rupiah(d.paidValue)}', dot: BK.pend,
+                  sub: 'Uang masuk yang perlu ditinjau refund', valueColor: d.paidValue > 0 ? BK.pend : null),
+            ]),
             if (d.paidValue > 0) ...[
               const SizedBox(height: 10),
               Container(
@@ -3118,37 +3076,12 @@ class _StokSectionState extends State<_StokSection> {
           for (final it in items.where((e) => e.hasMargin)) (it.name, it.price.round(), it.costPrice.round()),
         ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
 
-        Widget stat(String label, String v, Color c) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                ]),
-              ),
-            );
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             reportHeroCard('Nilai stok', 'Rp ${rupiah(value)}',
                 '${items.length} item dilacak · $low menipis · $out habis', null),
             const SizedBox(height: 16),
-            Row(children: [
-              stat('Item dilacak', '${items.length}', BK.accent),
-              const SizedBox(width: 8),
-              stat('Menipis / Habis', '$low / $out', out > 0 ? BK.crit : BK.pend),
-            ]),
             const SizedBox(height: 18),
             _sectionLabel('DAFTAR', count: items.length),
             const SizedBox(height: 8),

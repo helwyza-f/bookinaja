@@ -1,5 +1,6 @@
 "use client";
 
+import { StatList } from "@/components/bk/stat-list";
 import { useState, useMemo, useEffect } from "react";
 import { NoteDialog } from "@/components/booking/note-dialog";
 import {
@@ -1480,35 +1481,19 @@ function TimedBookingControlHubInner({
                   <div className="text-sm font-semibold text-slate-950 dark:text-white">
                     Ringkasan pembayaran
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
-                    <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(Number(session.grand_total || 0))}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
-                    <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                      Rp{formatIDR(Number(session.paid_amount || 0))}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {balanceDue > 0 ? "Belum dibayar" : "Status"}
-                    </div>
-                    <div
-                      className={cn(
-                        "mt-1 text-sm font-semibold",
-                        balanceDue > 0
-                          ? "text-rose-600 dark:text-rose-400"
-                          : "text-emerald-600 dark:text-emerald-400",
-                      )}
-                    >
-                      {balanceDue > 0 ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
-                    </div>
-                  </div>
-                  </div>
+                  <StatList
+                    rows={[
+                      { label: "Total", value: `Rp${formatIDR(Number(session.grand_total || 0))}` },
+                      {
+                        label: "Dibayar",
+                        value: `Rp${formatIDR(Number(session.paid_amount || 0))}`,
+                        valueClass: Number(session.paid_amount || 0) > 0 ? "text-emerald-600 dark:text-emerald-400" : undefined,
+                      },
+                      balanceDue > 0
+                        ? { label: "Sisa", value: `Rp${formatIDR(balanceDue)}`, valueClass: "text-amber-600 dark:text-amber-400" }
+                        : { label: "Status", value: "Lunas", valueClass: "text-emerald-600 dark:text-emerald-400" },
+                    ]}
+                  />
                 </div>
               ) : null}
             </>

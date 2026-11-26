@@ -8,6 +8,7 @@ import '../realtime/realtime_event.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
+import '../ui/stat_list_card.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
@@ -289,12 +290,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        SummaryTiles([
-          SummaryTile('Total', 'Rp${rupiah(order.grandTotal)}', BK.ink),
-          SummaryTile('Dibayar', 'Rp${rupiah(order.paidAmount)}', BK.live),
+        StatListCard([
+          StatRow('Total', 'Rp${rupiah(order.grandTotal)}'),
+          StatRow('Dibayar', 'Rp${rupiah(order.paidAmount)}', valueColor: order.paidAmount > 0 ? BK.live : null),
           hasBalance
-              ? SummaryTile('Sisa', 'Rp${rupiah(order.balanceDue)}', BK.crit)
-              : const SummaryTile('Status', 'Lunas', BK.live),
+              ? StatRow('Sisa', 'Rp${rupiah(order.balanceDue)}', valueColor: BK.pend)
+              : const StatRow('Status', 'Lunas', valueColor: BK.live),
         ]),
         // Subtotal sebelum potongan — tanpa baris ini Total tampak tak cocok
         // dengan jumlah harga item saat ada promo/aturan harga.

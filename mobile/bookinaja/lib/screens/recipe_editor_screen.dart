@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
+import '../ui/stat_list_card.dart';
 import '../theme.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/bk_sheet_frame.dart';
@@ -567,37 +568,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Widget _summaryCard(double portions, int hpp, int margin) {
     final has = _lines.isNotEmpty && hpp > 0;
-    Widget stat(String label, String value, {Color? color}) => Expanded(
-          child: Column(children: [
-            Text(value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: color ?? BK.ink)),
-            const SizedBox(height: 2),
-            Text(label, style: BKText.micro.copyWith(color: BK.ink3)),
-          ]),
-        );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      decoration: BoxDecoration(
-        color: BK.card2,
-        borderRadius: BorderRadius.circular(BK.r14),
-        border: Border.all(color: BK.line),
-      ),
-      child: Column(children: [
-        Row(children: [
-          stat('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
-          stat('Modal / porsi', has ? 'Rp${_rupiah(hpp)}' : '—'),
-          stat('Margin', has && _itemPrice > 0 ? 'Rp${_rupiah(margin)}' : '—',
-              color: has && _itemPrice > 0 ? (margin >= 0 ? BK.live : BK.crit) : null),
-        ]),
-        if (has && _itemPrice > 0) ...[
-          const SizedBox(height: 10),
-          Text('Harga jual Rp${_rupiah(_itemPrice)} · modal ${(hpp * 100 / _itemPrice).round()}% dari harga',
-              style: BKText.micro.copyWith(color: BK.ink3)),
-        ],
-      ]),
-    );
+    final hasPrice = has && _itemPrice > 0;
+    return StatListCard([
+      StatRow('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
+      StatRow('Modal / porsi', has ? 'Rp${_rupiah(hpp)}' : '—',
+          sub: hasPrice ? '${(hpp * 100 / _itemPrice).round()}% dari harga jual Rp${_rupiah(_itemPrice)}' : null),
+      StatRow('Untung / porsi', hasPrice ? 'Rp${_rupiah(margin)}' : '—',
+          valueColor: hasPrice ? (margin >= 0 ? BK.live : BK.crit) : null),
+    ]);
   }
 
   static String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
