@@ -5,9 +5,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Sesi lewat selesai > ambang ini = "belum ditutup" (lupa checkout), bukan
-/// sesi berjalan — dikeluarkan dari Sesi aktif & hitungan Berlangsung.
-const int kStaleSessionMin = 24 * 60;
 
 /// Jumlah baris per section dashboard (web & mobile sama).
 const int kDashRows = 5;

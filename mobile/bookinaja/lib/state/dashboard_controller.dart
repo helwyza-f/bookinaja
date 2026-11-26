@@ -85,9 +85,6 @@ class DashboardController extends ChangeNotifier {
   /// Sesi live yang lewat jam selesai (< 24 jam) — perlu checkout/perpanjang.
   int get overtimeCount => live.where((s) => (s.remainingMin ?? 0) < 0).length;
 
-  /// Sesi lewat > 24 jam = lupa ditutup. Dipisah dari [live] (paritas web).
-  List<LiveSession> staleSessions = const [];
-  int get staleCount => staleSessions.length;
 
   /// Booking SELESAI tapi belum lunas (ikut terkirim di /bookings/pos/active) —
   /// piutang, bukan sesi. Item "Belum lunas" (paritas classified.unpaid web).
@@ -108,7 +105,7 @@ class DashboardController extends ChangeNotifier {
   /// Total aksi menunggu untuk hero — RUMUS SAMA dgn web (jumlah item
   /// "Perlu ditindak"): order kasir + belum ditutup + lewat waktu + lewat
   /// jadwal + perlu refund.
-  int get needsActionTotal => posNeedsAction + staleCount + overtimeCount + overdueCount + unpaidCount + refundCount;
+  int get needsActionTotal => posNeedsAction + overtimeCount + overdueCount + unpaidCount + refundCount;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -127,7 +124,6 @@ class DashboardController extends ChangeNotifier {
     } else {
       _refreshDebounce?.cancel();
       omzet = bookingsToday = needsAction = activeCount = 0;
-      staleSessions = const [];
       unpaidDone = const [];
       overdueBookings = const [];
       refundBookings = const [];
@@ -262,11 +258,10 @@ class DashboardController extends ChangeNotifier {
           )).toList()
         ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
       final allLive = fromPos.where((s) => s.isRunning).toList();
-      bool stale(LiveSession s) => (s.remainingMin ?? 0) < -kStaleSessionMin;
-      staleSessions = allLive.where(stale).toList()
-        ..sort((a, b) => (a.remainingMin ?? 0).compareTo(b.remainingMin ?? 0));
       // Paling mendesak dulu (lewat → hampir habis → sisanya), paritas web.
-      live = allLive.where((s) => !stale(s)).toList()
+      // Lewat waktu berapa pun lamanya tetap sesi berjalan (dulu >24 jam
+      // dipisah jadi "Belum ditutup" — digabung ke Sesi lewat waktu).
+      live = [...allLive]
         ..sort((a, b) => (a.remainingMin ?? 1 << 30).compareTo(b.remainingMin ?? 1 << 30));
       activeCount = live.length;
       final bookings = r[2] as List<Booking>;

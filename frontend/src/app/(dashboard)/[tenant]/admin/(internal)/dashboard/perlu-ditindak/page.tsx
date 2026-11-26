@@ -1,7 +1,7 @@
 "use client";
 
 // Daftar lengkap satu kategori "Perlu ditindak" dari Beranda:
-// ?kind=pos|stale|overtime|overdue|refund. Klasifikasi = classifyActions
+// ?kind=pos|overtime|overdue|unpaid|refund. Klasifikasi = classifyActions
 // (sama dgn kartu Beranda & mobile _ActionListScreen). Tiap baris → detail.
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -35,11 +35,10 @@ type OpenOrder = {
   created_at?: string;
 };
 
-const KINDS: ActionKind[] = ["pos", "stale", "overtime", "overdue", "unpaid", "refund"];
+const KINDS: ActionKind[] = ["pos", "overtime", "overdue", "unpaid", "refund"];
 
 const HINT: Record<ActionKind, string> = {
   pos: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.",
-  stale: "Sesi lewat lebih dari sehari tapi belum diselesaikan. Buka lalu akhiri / lunasi.",
   overtime: "Sudah melewati jam selesai — akhiri atau perpanjang sesi.",
   overdue: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
   unpaid: "Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.",
@@ -62,7 +61,8 @@ export default function PerluDitindakPage() {
 
 function PerluDitindak() {
   const sp = useSearchParams();
-  const raw = sp.get("kind") || "";
+  // Tautan lama ?kind=stale (Belum ditutup) → digabung ke Sesi lewat waktu.
+  const raw = sp.get("kind") === "stale" ? "overtime" : sp.get("kind") || "";
   const kind: ActionKind = (KINDS as string[]).includes(raw) ? (raw as ActionKind) : "overdue";
   const meta = ACTION_META[kind];
 
@@ -77,7 +77,7 @@ function PerluDitindak() {
       if (kind === "pos") {
         const res = await api.get("/sales-orders/open", { params: { limit: 100 } });
         setOrders(asList<OpenOrder>(res.data));
-      } else if (kind === "stale" || kind === "overtime" || kind === "unpaid") {
+      } else if (kind === "overtime" || kind === "unpaid") {
         const res = await api.get("/bookings/pos/active");
         setSessions(asList<DashSession>(res.data));
       } else {
@@ -102,9 +102,7 @@ function PerluDitindak() {
   const rows: React.ReactNode[] =
     kind === "pos"
       ? orders.map((o) => <OrderTile key={o.id} order={o} />)
-      : kind === "stale"
-        ? c.stale.map((s) => <LiveSessionTile key={s.id} session={s} />)
-        : kind === "overtime"
+      : kind === "overtime"
           ? c.overtime.map((s) => <LiveSessionTile key={s.id} session={s} />)
           : kind === "overdue"
             ? c.overdue.map((b) => <BookingTile key={b.id} booking={b} />)

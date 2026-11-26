@@ -975,8 +975,6 @@ typedef _Act = ({String kind, String label, int count, String detail, IconData i
 List<_Act> _actions(DashboardController d) => [
       if (d.posNeedsAction > 0)
         (kind: 'pos', label: 'Order kasir terbuka', count: d.posNeedsAction, detail: 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.', icon: Icons.schedule_rounded, color: BK.accent),
-      if (d.staleCount > 0)
-        (kind: 'stale', label: 'Belum ditutup', count: d.staleCount, detail: 'Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.', icon: Icons.error_outline, color: BK.crit),
       if (d.overtimeCount > 0)
         (kind: 'overtime', label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
       if (d.overdueCount > 0)
@@ -998,7 +996,6 @@ class _ActionListScreen extends StatelessWidget {
 
   static const _hints = {
     'pos': 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.',
-    'stale': 'Sesi lewat lebih dari sehari tapi belum diselesaikan. Buka lalu akhiri / lunasi.',
     'overtime': 'Sudah melewati jam selesai — akhiri atau perpanjang sesi.',
     'overdue': 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.',
     'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.',
@@ -1010,7 +1007,6 @@ class _ActionListScreen extends StatelessWidget {
     final d = context.watch<DashboardController>();
     final List<Widget> tiles = switch (kind) {
       'pos' => [for (final o in d.posActionOrders) BKCard(padding: const EdgeInsets.symmetric(horizontal: 14), child: _AttentionOrderRow(o))],
-      'stale' => [for (final s in d.staleSessions) _LiveRow(s)],
       'overtime' => [for (final s in d.overtimeSessions) _LiveRow(s)],
       'overdue' => [for (final b in d.overdueBookings) _UpcomingRow(b, strip: BK.pend)],
       'unpaid' => [for (final b in d.unpaidDone) _UpcomingRow(b, strip: BK.crit)],

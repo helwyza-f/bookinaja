@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { STALE_SESSION_MIN, liveTime, payPill, relLabel, whenLabel, type PayFields, type PayPill } from "./dashboard-tile";
+import { liveTime, payPill, relLabel, whenLabel, type PayFields, type PayPill } from "./dashboard-tile";
 
 export type DashSession = PayFields & {
   id: string;
@@ -24,11 +24,10 @@ export type DashBooking = PayFields & {
   end_time?: string;
 };
 
-export type ActionKind = "pos" | "stale" | "overtime" | "overdue" | "unpaid" | "refund";
+export type ActionKind = "pos" | "overtime" | "overdue" | "unpaid" | "refund";
 
 export const ACTION_META: Record<ActionKind, { label: string; detail: string }> = {
   pos: { label: "Order kasir terbuka", detail: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek." },
-  stale: { label: "Belum ditutup", detail: "Sesi sudah lewat lebih dari sehari tapi belum diselesaikan." },
   overtime: { label: "Sesi lewat waktu", detail: "Sudah melewati jam selesai, cek untuk closing." },
   overdue: {
     label: "Lewat jadwal",
@@ -61,13 +60,9 @@ export function classifyActions(sessions: DashSession[], bookings: DashBooking[]
     .filter((s) => !isRunning(s))
     .sort((a, b) => (parse(a.start_time)?.getTime() || 0) - (parse(b.start_time)?.getTime() || 0));
   const withMin = sessions.filter(isRunning).map((s) => ({ s, m: remainingMinOf(s, now) }));
-  const stale = withMin
-    .filter((x) => x.m != null && x.m < -STALE_SESSION_MIN)
-    .sort((a, b) => (a.m ?? 0) - (b.m ?? 0))
-    .map((x) => x.s);
-  const staleIds = new Set(stale.map((s) => s.id));
+  // Lewat waktu = semua sesi berjalan yg melewati jam selesai, berapa pun
+  // lamanya (dulu dipecah >24 jam "Belum ditutup" — digabung, sama saja).
   const active = withMin
-    .filter((x) => !staleIds.has(x.s.id))
     .sort((a, b) => (a.m ?? Number.POSITIVE_INFINITY) - (b.m ?? Number.POSITIVE_INFINITY))
     .map((x) => x.s);
   const overtime = active.filter((s) => (remainingMinOf(s, now) ?? 0) < 0);
@@ -80,7 +75,7 @@ export function classifyActions(sessions: DashSession[], bookings: DashBooking[]
     })
     .sort(byStart);
   const refund = bookings.filter((b) => b.needs_refund).sort(byStart);
-  return { active, stale, overtime, overdue, unpaid, refund };
+  return { active, overtime, overdue, unpaid, refund };
 }
 
 const PAY_TONE: Record<PayPill["tone"], string> = {

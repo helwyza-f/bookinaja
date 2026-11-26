@@ -744,7 +744,6 @@ export default function DashboardPage() {
   // Pembagian kategori bersama (dashboard-tiles.ts) — sama dgn mobile.
   const classified = useMemo(() => classifyActions(sessions, bookings), [sessions, bookings]);
   const activeLive = classified.active;
-  const staleSessions = classified.stale.length;
   const overtimeSessions = classified.overtime.length;
 
   type ActionTone = "amber" | "rose" | "sky";
@@ -767,17 +766,6 @@ export default function DashboardPage() {
         href: "/admin/dashboard/perlu-ditindak?kind=pos",
         icon: Clock3,
         tone: "sky",
-      });
-    }
-
-    if (canReadBookings && staleSessions > 0) {
-      items.push({
-        label: "Belum ditutup",
-        value: String(staleSessions),
-        detail: "Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.",
-        href: "/admin/dashboard/perlu-ditindak?kind=stale",
-        icon: AlertCircle,
-        tone: "rose",
       });
     }
 
@@ -838,7 +826,6 @@ export default function DashboardPage() {
     canReadBookings,
     openOrders.length,
     overtimeSessions,
-    staleSessions,
   ]);
 
   // Total "perlu aksi" untuk badge hero (paritas needsActionTotal mobile).

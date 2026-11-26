@@ -16,10 +16,6 @@ export type PayFields = {
   needs_refund?: boolean;
 };
 
-/** Sesi lewat selesai > ambang ini dianggap "belum ditutup" (lupa checkout),
- *  bukan sesi yang berjalan — dikeluarkan dari Sesi aktif & hitungan Berlangsung. */
-export const STALE_SESSION_MIN = 24 * 60;
-
 /** Jumlah baris per section dashboard (web & mobile sama). */
 export const DASH_ROWS = 5;
 
