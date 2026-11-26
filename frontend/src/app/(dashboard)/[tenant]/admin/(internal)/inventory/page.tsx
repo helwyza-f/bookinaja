@@ -13,6 +13,9 @@ import {
   PlusCircle,
   Boxes,
   ClipboardCheck,
+  Minus,
+  ArrowRight,
+  Trash2,
   History,
   PackagePlus,
   PowerOff,
@@ -1122,15 +1125,32 @@ function AdjustDialog({
   const purchaseTotal = Math.round(qtyN * costN);
   const showPurchase = reason === "restock" && costN > 0 && qtyN > 0;
 
+  const hasQty = qty.trim() !== "" && parseNum(qty) != null;
+  // manual = set nilai absolut → hitung delta dari selisih (paritas _delta mobile)
+  const delta = reason === "manual" ? qtyBase - item.stock_qty : reason === "waste" ? -qtyBase : qtyBase;
+  const after = item.stock_qty + (hasQty ? delta : 0);
+  const MODE = {
+    restock: { label: "Terima", hint: "Stok bertambah", icon: PackagePlus, on: "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300", btn: "bg-emerald-600 hover:bg-emerald-700", chip: "bg-emerald-600" },
+    waste: { label: "Rusak/Buang", hint: "Stok berkurang", icon: Trash2, on: "border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300", btn: "bg-rose-600 hover:bg-rose-700", chip: "bg-rose-600" },
+    manual: { label: "Koreksi", hint: "Samakan hitungan", icon: ClipboardCheck, on: "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300", btn: "bg-blue-600 hover:bg-blue-700", chip: "bg-blue-600" },
+  } as const;
+  const qLabel = `${fmtNum(qtyN)} ${buy.label}`;
+  const cta = !hasQty
+    ? "Simpan"
+    : reason === "waste"
+      ? `Catat ${qLabel} keluar`
+      : reason === "manual"
+        ? `Setel stok jadi ${qLabel}`
+        : `Tambah ${qLabel}`;
+  const step = (by: number) => setQty(fmtNum(Math.max(0, (parseNum(qty) ?? 0) + by)));
+
   async function submit() {
     const n = qtyBase;
-    if (!Number.isFinite(n) || n <= 0) {
-      toast.error("Jumlah harus lebih dari 0");
+    // Koreksi boleh 0 (stok fisik habis); lainnya wajib > 0.
+    if (!hasQty || !Number.isFinite(n) || n < 0 || (reason !== "manual" && n <= 0)) {
+      toast.error("Isi jumlah dulu");
       return;
     }
-    // manual = set nilai absolut → hitung delta dari selisih
-    const delta =
-      reason === "manual" ? n - item.stock_qty : reason === "waste" ? -n : n;
     if (delta === 0) {
       toast.error("Tidak ada perubahan");
       return;
@@ -1164,56 +1184,87 @@ function AdjustDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Sesuaikan stok — {item.name}</DialogTitle>
+          <DialogTitle>{item.name}</DialogTitle>
           <DialogDescription>
             Stok saat ini: <b>{stockQtyLabel(item)}</b>
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-1">
-            {(
-              [
-                { key: "restock", label: "Restock" },
-                { key: "waste", label: "Waste" },
-                { key: "manual", label: "Koreksi" },
-              ] as const
-            ).map((r) => (
-              <Button
-                key={r.key}
-                size="sm"
-                variant={reason === r.key ? "default" : "outline"}
-                onClick={() => setReason(r.key)}
-              >
-                {r.label}
-              </Button>
-            ))}
+        <div className="space-y-3.5">
+          {/* Mode — kartu ber-ikon & berwarna (paritas _modeCards mobile). */}
+          <div className="grid grid-cols-3 gap-2">
+            {(["restock", "waste", "manual"] as const).map((k) => {
+              const m = MODE[k];
+              const Icon = m.icon;
+              const on = reason === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setReason(k)}
+                  className={cn(
+                    "flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-3 transition",
+                    on ? m.on : "border-slate-200 bg-white text-slate-900 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-white",
+                  )}
+                >
+                  <Icon className={cn("h-5 w-5", !on && "text-slate-400")} />
+                  <span className="text-xs font-extrabold">{m.label}</span>
+                  <span className="text-[10px] text-slate-500">{m.hint}</span>
+                </button>
+              );
+            })}
           </div>
           {["g", "ml", "pcs"].includes(item.unit) && (
-            <div className="space-y-1.5">
-              <Label className="text-xs">Diisi per</Label>
-              <BuyUnitPicker base={familyBase} value={buy} onChange={setBuy} />
+            <div className="flex items-center gap-3">
+              <Label className="shrink-0 text-xs">Diisi per</Label>
+              <div className="min-w-0 flex-1">
+                <BuyUnitPicker base={familyBase} value={buy} onChange={setBuy} />
+              </div>
             </div>
           )}
-          <div className="space-y-1">
-            <Label>
-              {reason === "manual" ? "Hitungan fisik" : "Jumlah"} <span className="text-rose-600">*</span>
-            </Label>
-            <SuffixInput
-              value={qty}
-              onChange={setQty}
-              placeholder={reason === "manual" ? "mis. 12" : "mis. 5"}
-              suffix={buy.label}
-            />
+          {/* Jumlah besar + stepper */}
+          <div className="rounded-2xl border border-slate-200 bg-white px-2 pb-2.5 pt-3 text-center dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+              {reason === "manual" ? "Hitungan fisik" : reason === "waste" ? "Jumlah keluar" : "Jumlah masuk"}
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <button type="button" onClick={() => step(-1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200">
+                <Minus className="h-4 w-4" />
+              </button>
+              <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1.5">
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  placeholder="0"
+                  className="w-full min-w-0 bg-transparent text-center text-[34px] font-black tabular-nums outline-none placeholder:text-slate-200"
+                />
+                <span className="shrink-0 text-sm font-semibold text-slate-400">{buy.label}</span>
+              </div>
+              <button type="button" onClick={() => step(1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200">
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
             {buy.factor !== 1 && qtyBase > 0 && (
               <p className="text-[11px] font-medium text-primary">
                 = {fmtNum(qtyBase)} {item.unit}
               </p>
             )}
-            {reason === "manual" && (
-              <p className="text-xs text-muted-foreground">
-                Sistem akan mencatat selisih dari stok saat ini.
-              </p>
-            )}
+          </div>
+          {/* Pratinjau stok sekarang → sesudah */}
+          <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm dark:bg-white/5">
+            <span className="text-xs text-slate-500">Stok</span>
+            <span className="ml-auto font-semibold tabular-nums text-slate-400">{fmtNum(item.stock_qty)}</span>
+            <ArrowRight className="h-4 w-4 text-slate-400" />
+            <span className={cn("font-extrabold tabular-nums", after < 0 && "text-rose-600")}>
+              {fmtNum(Math.max(0, after))} {item.unit}
+            </span>
+            {hasQty && delta !== 0 ? (
+              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-black text-white", MODE[reason].chip)}>
+                {delta > 0 ? "+" : "−"}
+                {fmtNum(Math.abs(delta))}
+              </span>
+            ) : null}
           </div>
           {reason === "restock" && (
             <div className="space-y-1">
@@ -1271,17 +1322,41 @@ function AdjustDialog({
               )}
             </div>
           )}
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label>Catatan (opsional)</Label>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            {reason === "waste" && (
+              <div className="flex flex-wrap gap-1.5">
+                {["Kedaluwarsa", "Tumpah/jatuh", "Rusak", "Dipakai sendiri"].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setNote(note === r ? "" : r)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-bold transition",
+                      note === r
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200",
+                    )}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              placeholder={reason === "waste" ? "atau tulis alasan lain" : "mis. nota #123"}
+            />
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
             Batal
           </Button>
-          <Button onClick={submit} disabled={saving}>
-            Simpan
+          <Button onClick={submit} disabled={saving} className={cn("text-white", MODE[reason].btn)}>
+            {saving ? "Menyimpan..." : cta}
           </Button>
         </DialogFooter>
       </DialogContent>
