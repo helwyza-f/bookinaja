@@ -2259,9 +2259,10 @@ class _StockItemScreen extends StatefulWidget {
 
 class _StockItemScreenState extends State<_StockItemScreen> {
   late InventoryItem _it = widget.item;
-  List<StockMovement>? _rows; // null = memuat
-  String _filter = 'all'; // all | in | out
+  List<StockMovement>? _rows; // null = memuat (≤200 terbaru: ringkasan 7 hari)
+  int _total = 0;
   bool _changed = false;
+  static const _previewRows = 5;
 
   @override
   void initState() {
@@ -2271,8 +2272,13 @@ class _StockItemScreenState extends State<_StockItemScreen> {
 
   Future<void> _loadMoves() async {
     try {
-      final r = await _repo.movements(_it.id);
-      if (mounted) setState(() => _rows = r);
+      final r = await _repo.movementsPage(_it.id, limit: 200);
+      if (mounted) {
+        setState(() {
+          _rows = r.rows;
+          _total = r.total;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _rows = const []);
     }
@@ -2451,10 +2457,7 @@ class _StockItemScreenState extends State<_StockItemScreen> {
                 if (!_fresh) ...[
                   ..._insight(),
                   const SizedBox(height: 20),
-                  Row(children: [
-                    Expanded(child: _label('RIWAYAT STOK')),
-                    _filterChips(),
-                  ]),
+                  _label('RIWAYAT TERBARU'),
                   const SizedBox(height: 9),
                   _history(),
                 ],
@@ -2605,10 +2608,6 @@ class _StockItemScreenState extends State<_StockItemScreen> {
     ];
   }
 
-  Widget _filterChips() => Wrap(spacing: 6, children: [
-        for (final (k, l) in const [('all', 'Semua'), ('in', 'Masuk'), ('out', 'Keluar')])
-          bkChoiceChip(l, _filter == k, () => setState(() => _filter = k)),
-      ]);
 
   Widget _hero() {
     final (color, label) = _status;
@@ -2749,79 +2748,231 @@ class _StockItemScreenState extends State<_StockItemScreen> {
             ]),
           );
         }
-        // Saldo berjalan dihitung dari SEMUA baris (sebelum filter): baris
-        // terbaru berakhir di stok saat ini.
-        final bal = <String, double>{};
-        double run = _it.stockQty;
-        for (final m in all) {
-          bal[m.id] = run;
-          run -= m.delta;
-        }
-        final rows = all.where((m) => _filter == 'all' || (_filter == 'in' ? m.delta > 0 : m.delta < 0)).toList();
-        if (rows.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: Text(_filter == 'in' ? 'Belum ada stok masuk.' : 'Belum ada stok keluar.', style: BKText.captionN)),
-          );
-        }
-        final children = <Widget>[];
-        String? lastDay;
-        for (int i = 0; i < rows.length; i++) {
-          final m = rows[i];
-          final local = m.createdAt?.toLocal();
-          final day = local == null ? '—' : _dayLabel(local);
-          if (day != lastDay) {
-            if (lastDay != null) children.add(const SizedBox(height: 14));
-            children.add(Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 6),
-              child: Text(day, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
-            ));
-            lastDay = day;
-          }
-          final (icon, color, title) = _reason(m.reason);
-          final pos = m.delta >= 0;
-          final meta = [
-            if (local != null) '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}',
-            if (m.actorName.isNotEmpty) m.actorName,
-            if (m.note.isNotEmpty) m.note,
-          ].join(' · ');
-          children.add(Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.r10),
-              border: Border.all(color: BK.line),
+        // Detail cukup beberapa terbaru; selengkapnya di layar Riwayat stok
+        // (berhalaman, filter, saldo dari server).
+        final rows = all.take(_previewRows).toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ..._movementList(rows, _it.unit),
+          if (_total > _previewRows)
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => _StockHistoryScreen(item: _it, repo: _repo),
+              )),
+              child: Text('Lihat semua riwayat ($_total)'),
             ),
-            child: Row(children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-                child: Icon(icon, size: 18, color: color),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: BKText.bodyStrong),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.captionN),
-                  ],
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('${pos ? '+' : '−'}${_num(m.delta.abs())} ${_it.unit}',
-                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: pos ? BK.live : BK.crit)),
-                const SizedBox(height: 2),
-                Text('sisa ${_num(bal[m.id] ?? 0)}', style: BKText.micro.copyWith(color: BK.ink3)),
-              ]),
-            ]),
-          ));
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        ]);
       },
+    );
+  }
+}
+
+
+String _mvNum(double v) => _StockItemScreenState._num(v);
+
+/// Daftar mutasi dikelompokkan per hari (header "Hari ini/Kemarin/Sel, 24 Nov").
+/// Dipakai detail (pratinjau) & layar Riwayat stok. Saldo = balance_after server.
+List<Widget> _movementList(List<StockMovement> rows, String unit) {
+  final out = <Widget>[];
+  String? lastDay;
+  for (final m in rows) {
+    final local = m.createdAt?.toLocal();
+    final day = local == null ? '—' : _StockItemScreenState._dayLabel(local);
+    if (day != lastDay) {
+      if (lastDay != null) out.add(const SizedBox(height: 14));
+      out.add(Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 6),
+        child: Text(day, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
+      ));
+      lastDay = day;
+    }
+    final (icon, color, title) = _StockItemScreenState._reason(m.reason);
+    final pos = m.delta >= 0;
+    final meta = [
+      if (local != null) '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}',
+      if (m.actorName.isNotEmpty) m.actorName,
+      if (m.note.isNotEmpty) m.note,
+    ].join(' · ');
+    out.add(Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r10),
+        border: Border.all(color: BK.line),
+      ),
+      child: Row(children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: color),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: BKText.bodyStrong),
+            if (meta.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(meta, style: BKText.captionN),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${pos ? '+' : '−'}${_mvNum(m.delta.abs())} $unit',
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: pos ? BK.live : BK.crit)),
+          if (m.balanceAfter != null) ...[
+            const SizedBox(height: 2),
+            Text('sisa ${_mvNum(m.balanceAfter!)}', style: BKText.micro.copyWith(color: BK.ink3)),
+          ],
+        ]),
+      ]),
+    ));
+  }
+  return out;
+}
+
+/// Riwayat stok lengkap — berhalaman (30/muat), filter Semua/Masuk/Keluar,
+/// muat otomatis saat digulir ke bawah. Paritas tampilan riwayat web.
+class _StockHistoryScreen extends StatefulWidget {
+  final InventoryItem item;
+  final InventoryRepository repo;
+  const _StockHistoryScreen({required this.item, required this.repo});
+  @override
+  State<_StockHistoryScreen> createState() => _StockHistoryScreenState();
+}
+
+class _StockHistoryScreenState extends State<_StockHistoryScreen> {
+  static const _page = 30;
+  final _scroll = ScrollController();
+  String _dir = '';
+  final List<StockMovement> _rows = [];
+  int _total = 0;
+  bool _loading = false;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.extentAfter < 400) _more();
+    });
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _hasMore => _rows.length < _total;
+
+  Future<void> _reload() async {
+    setState(() {
+      _rows.clear();
+      _total = 0;
+      _error = false;
+    });
+    await _fetch();
+  }
+
+  Future<void> _more() async {
+    if (_loading || !_hasMore || _error) return;
+    await _fetch();
+  }
+
+  Future<void> _fetch() async {
+    setState(() => _loading = true);
+    final dir = _dir;
+    try {
+      final r = await widget.repo.movementsPage(widget.item.id, limit: _page, offset: _rows.length, dir: dir);
+      if (!mounted || dir != _dir) return; // filter berganti saat memuat
+      setState(() {
+        _rows.addAll(r.rows);
+        _total = r.total;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Riwayat stok', style: BKText.title),
+            Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+          ]),
+        ),
+        body: RefreshIndicator(
+          color: BK.accent,
+          onRefresh: _reload,
+          child: ListView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            children: [
+              Row(children: [
+                for (final (k, l) in const [('', 'Semua'), ('in', 'Masuk'), ('out', 'Keluar')])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: bkChoiceChip(l, _dir == k, () {
+                      if (_dir == k) return;
+                      _dir = k;
+                      _reload();
+                    }),
+                  ),
+                const Spacer(),
+                if (_total > 0) Text('$_total catatan', style: BKText.captionN),
+              ]),
+              const SizedBox(height: 14),
+              if (_rows.isEmpty && _loading)
+                const BKInlineListSkeleton(rows: 5)
+              else if (_rows.isEmpty && _error)
+                Center(
+                  child: TextButton(onPressed: _reload, child: const Text('Gagal memuat — coba lagi')),
+                )
+              else if (_rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text(
+                      _dir == 'in' ? 'Belum ada stok masuk.' : (_dir == 'out' ? 'Belum ada stok keluar.' : 'Belum ada riwayat.'),
+                      style: BKText.captionN,
+                    ),
+                  ),
+                )
+              else ...[
+                ..._movementList(_rows, widget.item.unit),
+                if (_hasMore)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: _loading
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : TextButton(onPressed: _more, child: const Text('Muat lagi')),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(child: Text('Sudah semua', style: BKText.micro.copyWith(color: BK.ink3))),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

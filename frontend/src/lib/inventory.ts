@@ -55,6 +55,8 @@ export type StockMovement = {
   note: string;
   actor_name: string;
   created_at: string | null;
+  /** Stok sesudah mutasi ini (dihitung server; benar walau dipaginasi). */
+  balance_after: number | null;
 };
 
 export type OpnameSession = {
@@ -212,15 +214,20 @@ export async function setTracking(
   return toItem(data ?? {});
 }
 
-export async function listMovements(
+export async function listMovements(itemId: string, limit = 100): Promise<StockMovement[]> {
+  return (await listMovementsPage(itemId, { limit })).rows;
+}
+
+/** Kartu stok berhalaman. dir: "in" | "out" | "" (semua); total = sesuai filter. */
+export async function listMovementsPage(
   itemId: string,
-  limit = 100,
-): Promise<StockMovement[]> {
-  const { data } = await api.get(
-    `/admin/inventory/items/${itemId}/movements?limit=${limit}`,
-  );
+  { limit = 30, offset = 0, dir = "" }: { limit?: number; offset?: number; dir?: "" | "in" | "out" } = {},
+): Promise<{ rows: StockMovement[]; total: number }> {
+  const p = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (dir) p.set("dir", dir);
+  const { data } = await api.get(`/admin/inventory/items/${itemId}/movements?${p.toString()}`);
   const list = Array.isArray(data?.movements) ? data.movements : [];
-  return list.map((m: Record<string, unknown>) => ({
+  const rows: StockMovement[] = list.map((m: Record<string, unknown>) => ({
     id: str(m.id),
     delta: num(m.delta),
     reason: str(m.reason),
@@ -228,8 +235,10 @@ export async function listMovements(
     unit_cost: m.unit_cost == null ? null : int(m.unit_cost),
     note: str(m.note),
     actor_name: str(m.actor_name),
-    created_at: m.created_at ? str(m.created_at) : null,
+    created_at: m.created_at == null ? null : str(m.created_at),
+    balance_after: m.balance_after == null ? null : num(m.balance_after),
   }));
+  return { rows, total: typeof data?.total === "number" ? data.total : rows.length };
 }
 
 export async function currentOpname(): Promise<OpnameView> {

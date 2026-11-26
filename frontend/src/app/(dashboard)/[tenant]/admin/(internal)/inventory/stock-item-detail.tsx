@@ -27,7 +27,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatIDR } from "@/lib/pricing";
-import { isFreshTracked, listMovements, type InventoryItem, type StockMovement } from "@/lib/inventory";
+import { isFreshTracked, listMovementsPage, type InventoryItem, type StockMovement } from "@/lib/inventory";
 
 export type AdjustMode = "restock" | "waste" | "manual";
 
@@ -88,16 +88,19 @@ export function StockItemDetail({
   const value = Math.max(0, it.stock_qty) * (it.cost_price || 0);
 
   const [rows, setRows] = useState<StockMovement[] | null>(null);
-  const [filter, setFilter] = useState<"all" | "in" | "out">("all");
+  const [total, setTotal] = useState(0);
+  // Riwayat lengkap = tampilan sendiri (paritas _StockHistoryScreen mobile).
+  const [showAll, setShowAll] = useState(false);
   // Waktu riwayat dimuat — patokan jendela 7 hari (Date.now() tak boleh di render).
   const [loadedAt, setLoadedAt] = useState(0);
   // Muat ulang riwayat tiap item berubah (objek baru sesudah aksi tersimpan).
   useEffect(() => {
     let alive = true;
-    listMovements(it.id)
+    listMovementsPage(it.id, { limit: 200 })
       .then((r) => {
         if (!alive) return;
-        setRows(r);
+        setRows(r.rows);
+        setTotal(r.total);
         setLoadedAt(Date.now());
       })
       .catch(() => alive && setRows([]));
@@ -119,16 +122,7 @@ export function StockItemDetail({
         ] as [string, string][])),
   ];
 
-  // Saldo berjalan dari SEMUA baris (sebelum filter): terbaru = stok saat ini.
-  const bal = new Map<string, number>();
-  if (rows) {
-    let run = it.stock_qty;
-    for (const m of rows) {
-      bal.set(m.id, run);
-      run -= m.delta;
-    }
-  }
-  const shown = (rows ?? []).filter((m) => filter === "all" || (filter === "in" ? m.delta > 0 : m.delta < 0));
+  const preview = (rows ?? []).slice(0, 5);
 
   // Ringkasan 7 hari — rumus sama dgn _insight mobile.
   const since = loadedAt - 7 * 86_400_000;
@@ -149,6 +143,8 @@ export function StockItemDetail({
     [MinusCircle, "Rusak/Buang", "waste", false],
     [NotebookPen, "Koreksi", "manual", false],
   ];
+
+  if (showAll) return <HistoryView item={it} onBack={() => setShowAll(false)} />;
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -278,82 +274,33 @@ export function StockItemDetail({
         </section>
       ) : null}
 
-      {/* Riwayat */}
+      {/* Riwayat terbaru (5) — selengkapnya di tampilan Riwayat stok. */}
       {!fresh ? (
-      <section className="space-y-2">
-        <div className="flex items-center gap-2 px-1">
-          <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat stok</span>
-          {(["all", "in", "out"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setFilter(k)}
-              className={cn(
-                "rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition",
-                filter === k
-                  ? "border-blue-600 bg-blue-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300",
-              )}
-            >
-              {k === "all" ? "Semua" : k === "in" ? "Masuk" : "Keluar"}
-            </button>
-          ))}
-        </div>
-        {rows == null ? (
-          <Skeleton className="h-40 w-full rounded-xl" />
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-8 text-center dark:border-white/10 dark:bg-white/[0.03]">
-            <History className="h-7 w-7 text-slate-400" />
-            <div className="text-sm font-semibold">Belum ada riwayat</div>
-            <div className="text-xs text-slate-500">Stok masuk, terjual & koreksi akan tercatat di sini.</div>
-          </div>
-        ) : shown.length === 0 ? (
-          <p className="py-5 text-center text-xs text-slate-500">
-            {filter === "in" ? "Belum ada stok masuk." : "Belum ada stok keluar."}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {shown.map((m, i) => {
-              const d = m.created_at ? new Date(m.created_at) : null;
-              const day = d ? dayLabel(d) : "—";
-              const prev = i > 0 && shown[i - 1].created_at ? dayLabel(new Date(shown[i - 1].created_at!)) : null;
-              const r = REASON[m.reason] ?? REASON_DEFAULT;
-              const Icon = r.icon;
-              const pos = m.delta >= 0;
-              const meta = [
-                d ? d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "",
-                m.actor_name || "",
-                m.note || "",
-              ]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <div key={m.id}>
-                  {day !== prev ? (
-                    <div className={cn("px-1 pb-1.5 text-xs font-bold text-slate-600 dark:text-slate-300", i > 0 && "pt-2")}>{day}</div>
-                  ) : null}
-                  <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", r.tone)}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold">{r.label}</div>
-                      {meta ? <div className="truncate text-xs text-slate-500">{meta}</div> : null}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className={cn("text-sm font-extrabold tabular-nums", pos ? "text-emerald-600" : "text-rose-600")}>
-                        {pos ? "+" : "−"}
-                        {fmt(Math.abs(m.delta))} {it.unit}
-                      </div>
-                      <div className="text-[11px] text-slate-400">sisa {fmt(bal.get(m.id) ?? 0)}</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        <section className="space-y-2">
+          <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat terbaru</div>
+          {rows == null ? (
+            <Skeleton className="h-40 w-full rounded-xl" />
+          ) : rows.length === 0 ? (
+            <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-8 text-center dark:border-white/10 dark:bg-white/[0.03]">
+              <History className="h-7 w-7 text-slate-400" />
+              <div className="text-sm font-semibold">Belum ada riwayat</div>
+              <div className="text-xs text-slate-500">Stok masuk, terjual & koreksi akan tercatat di sini.</div>
+            </div>
+          ) : (
+            <>
+              <MovementList rows={preview} unit={it.unit} />
+              {total > preview.length ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  className="w-full rounded-lg py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10"
+                >
+                  Lihat semua riwayat ({total})
+                </button>
+              ) : null}
+            </>
+          )}
+        </section>
       ) : null}
 
       {/* Pengaturan */}
@@ -403,5 +350,153 @@ function MenuRow({
       </span>
       <ChevronRight className="h-4 w-4 text-slate-400" />
     </button>
+  );
+}
+
+/** Daftar mutasi per hari — dipakai pratinjau detail & Riwayat stok (= _movementList mobile). */
+function MovementList({ rows, unit }: { rows: StockMovement[]; unit: string }) {
+  return (
+    <div className="space-y-2">
+      {rows.map((m, i) => {
+        const d = m.created_at ? new Date(m.created_at) : null;
+        const day = d ? dayLabel(d) : "—";
+        const prev = i > 0 && rows[i - 1].created_at ? dayLabel(new Date(rows[i - 1].created_at!)) : null;
+        const r = REASON[m.reason] ?? REASON_DEFAULT;
+        const Icon = r.icon;
+        const pos = m.delta >= 0;
+        const meta = [
+          d ? d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "",
+          m.actor_name || "",
+          m.note || "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <div key={m.id}>
+            {day !== prev ? (
+              <div className={cn("px-1 pb-1.5 text-xs font-bold text-slate-600 dark:text-slate-300", i > 0 && "pt-2")}>{day}</div>
+            ) : null}
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/[0.03]">
+              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", r.tone)}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">{r.label}</div>
+                {meta ? <div className="text-xs text-slate-500">{meta}</div> : null}
+              </div>
+              <div className="shrink-0 text-right">
+                <div className={cn("text-sm font-extrabold tabular-nums", pos ? "text-emerald-600" : "text-rose-600")}>
+                  {pos ? "+" : "−"}
+                  {fmt(Math.abs(m.delta))} {unit}
+                </div>
+                {m.balance_after != null ? (
+                  <div className="text-[11px] text-slate-400">sisa {fmt(m.balance_after)}</div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Riwayat stok lengkap: filter, 30 per muat, "Muat lagi". */
+function HistoryView({ item, onBack }: { item: InventoryItem; onBack: () => void }) {
+  const PAGE = 30;
+  const [dir, setDir] = useState<"" | "in" | "out">("");
+  const [rows, setRows] = useState<StockMovement[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    listMovementsPage(item.id, { limit: PAGE, offset: 0, dir })
+      .then((r) => {
+        if (!alive) return;
+        setRows(r.rows);
+        setTotal(r.total);
+      })
+      .catch(() => alive && setRows([]))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [item.id, dir]);
+
+  const more = async () => {
+    setLoading(true);
+    try {
+      const r = await listMovementsPage(item.id, { limit: PAGE, offset: rows.length, dir });
+      setRows((p) => [...p, ...r.rows]);
+      setTotal(r.total);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="space-y-1">
+        <button
+          type="button"
+          onClick={onBack}
+          className="-ml-1 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" /> {item.name}
+        </button>
+        <h1 className="text-xl font-extrabold tracking-tight">Riwayat stok</h1>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {([
+          ["", "Semua"],
+          ["in", "Masuk"],
+          ["out", "Keluar"],
+        ] as const).map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => {
+              if (k === dir) return;
+              setLoading(true);
+              setRows([]);
+              setDir(k);
+            }}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-bold transition",
+              dir === k
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300",
+            )}
+          >
+            {l}
+          </button>
+        ))}
+        {total > 0 ? <span className="ml-auto text-xs text-slate-500">{total} catatan</span> : null}
+      </div>
+      {rows.length === 0 && loading ? (
+        <Skeleton className="h-64 w-full rounded-xl" />
+      ) : rows.length === 0 ? (
+        <p className="py-10 text-center text-xs text-slate-500">
+          {dir === "in" ? "Belum ada stok masuk." : dir === "out" ? "Belum ada stok keluar." : "Belum ada riwayat."}
+        </p>
+      ) : (
+        <>
+          <MovementList rows={rows} unit={item.unit} />
+          {rows.length < total ? (
+            <button
+              type="button"
+              onClick={() => void more()}
+              disabled={loading}
+              className="w-full rounded-lg py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-60 dark:hover:bg-blue-500/10"
+            >
+              {loading ? "Memuat…" : "Muat lagi"}
+            </button>
+          ) : (
+            <p className="py-2 text-center text-[11px] text-slate-400">Sudah semua</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

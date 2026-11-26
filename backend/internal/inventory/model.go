@@ -60,6 +60,10 @@ type Movement struct {
 	ActorUserID *uuid.UUID `db:"-" json:"-"`
 	ActorName   string     `db:"actor_name" json:"actor_name"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	// BalanceAfter = stok sesudah mutasi ini (dihitung server dari stok kini −
+	// mutasi yg lebih baru) — benar walau dipaginasi/difilter. Hanya diisi
+	// oleh ItemMovements.
+	BalanceAfter float64 `db:"balance_after" json:"balance_after"`
 }
 
 // SetActor menandai pelaku mutasi (nil aman untuk aksi sistem).

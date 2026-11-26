@@ -125,6 +125,8 @@ class StockMovement {
   final String note;
   final String actorName;
   final DateTime? createdAt;
+  /// Stok sesudah mutasi ini (dihitung server, benar walau dipaginasi).
+  final double? balanceAfter;
 
   const StockMovement({
     required this.id,
@@ -135,6 +137,7 @@ class StockMovement {
     this.note = '',
     this.actorName = '',
     this.createdAt,
+    this.balanceAfter,
   });
 
   factory StockMovement.fromJson(Map<String, dynamic> j) => StockMovement(
@@ -146,6 +149,7 @@ class StockMovement {
         note: _str(j['note']),
         actorName: _str(j['actor_name']),
         createdAt: _date(j['created_at']),
+        balanceAfter: j['balance_after'] == null ? null : _num(j['balance_after']),
       );
 }
 
