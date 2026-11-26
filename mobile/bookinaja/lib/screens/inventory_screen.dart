@@ -854,124 +854,64 @@ class _InventoryScreenState extends State<InventoryScreen> {
   // Baru dilacak & belum pernah diisi (stok 0, tanpa harga) → bukan "Habis".
   static bool _fresh(InventoryItem it) => !it.hasMovements && it.stockQty == 0;
 
+  /// Baris ringkas: nama, status + sisa, modal/untung. Semua aksi (terima
+  /// stok, pengaturan, kartu stok, resep, berhenti lacak) ada di layar detail.
   Widget _itemRow(InventoryItem it) {
     final fresh = _fresh(it);
     final (color, label) = fresh ? (BK.ink3, 'Belum diisi') : _statusStyle(it.status);
     return InkWell(
-      onTap: () => _showMovements(it),
+      onTap: () => _openDetail(it),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          it.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.bodyStrong,
-                        ),
-                      ),
-                      if (it.kind == 'ingredient') ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BK.ink3.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(BK.r4),
-                          ),
-                          child: Text(
-                            'Bahan',
-                            style: BKText.micro.copyWith(
-                              color: BK.ink2,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong)),
+                if (it.kind == 'ingredient') ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: BK.ink3.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r4)),
+                    child: Text('Bahan', style: BKText.micro.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(BK.r20),
-                        ),
-                        child: Text(
-                          label,
-                          style: BKText.small.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(it.qtyLabel, style: BKText.hintN),
-                    ],
-                  ),
-                  if (it.hasMargin) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      'Modal ${rupiah(it.costPrice.round())} · untung ${rupiah(it.margin.round())}'
-                      ' (${(it.margin / it.price * 100).round()}%)',
+                ],
+              ]),
+              const SizedBox(height: 4),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r20)),
+                  child: Text(label, style: BKText.small.copyWith(color: color, fontWeight: FontWeight.w800)),
+                ),
+                if (it.hasMargin) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Untung ${rupiah(it.margin.round())} (${(it.margin / it.price * 100).round()}%)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BKText.micro.copyWith(
-                        color: it.margin < 0 ? BK.crit : BK.ink3,
-                      ),
+                      style: BKText.micro.copyWith(color: it.margin < 0 ? BK.crit : BK.ink3),
                     ),
-                  ],
+                  ),
                 ],
-              ),
-            ),
-            if (_canAdjust) ...[
-              if (it.kind == 'ingredient') ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: () => _editIngredient(it),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Edit bahan',
-                  icon: const Icon(Icons.edit_outlined, size: 18, color: BK.ink2),
-                ),
-              ] else ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: () => _productMenu(it),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Lainnya',
-                  icon: const Icon(Icons.more_horiz_rounded, size: 20, color: BK.ink2),
-                ),
-              ],
-              const SizedBox(width: 4),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BK.accent,
-                  side: const BorderSide(color: BK.line),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                onPressed: () => _restock(it),
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: Text(fresh ? 'Isi stok' : 'Stok'),
-              ),
-            ],
-          ],
-        ),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: fresh ? BK.ink3 : BK.ink)),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+        ]),
       ),
     );
+  }
+
+  Future<void> _openDetail(InventoryItem it) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => _StockItemScreen(item: it, repo: _repo, canAdjust: _canAdjust)),
+    );
+    if (changed == true && mounted) _load();
   }
 
   (Color, String) _statusStyle(String status) {
@@ -985,172 +925,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
       default:
         return (BK.ink3, 'Tak dilacak');
     }
-  }
-
-  // --- Restock / adjust ---
-  Future<void> _restock(InventoryItem it) async {
-    final result = await showAdaptiveSheet<_AdjustResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AdjustSheet(item: it),
-    );
-    if (result == null) return;
-    try {
-      await _repo.adjust(
-        itemId: it.id,
-        delta: result.delta,
-        reason: result.reason,
-        unitCost: result.unitCost,
-        note: result.note,
-        purchaseUnit: result.buy.label,
-        purchaseFactor: result.buy.factor,
-        purchase: result.purchase,
-      );
-      if (!mounted) return;
-      BkToast.success(context, result.purchase != null ? 'Stok diperbarui & pembelian dicatat' : 'Stok diperbarui');
-      await _load();
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
-    }
-  }
-
-  // --- Menu produk dilacak: kartu stok / berhenti lacak (salah pilih) ---
-  Future<void> _productMenu(InventoryItem it) async {
-    final act = await showAdaptiveSheet<String>(
-      context: context,
-      maxWidth: kCompactDialogWidth,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => BkSheetFrame(
-        title: it.name,
-        subtitle: 'Stok ${it.qtyLabel}',
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _MenuGroup(children: [
-            _MenuAction(
-              icon: Icons.tune_rounded,
-              title: 'Pengaturan lacak',
-              subtitle: 'Satuan & batas pengingat stok menipis',
-              onTap: () => Navigator.pop(ctx, 'settings'),
-            ),
-            _MenuAction(
-              icon: Icons.history_rounded,
-              title: 'Lihat kartu stok',
-              subtitle: 'Riwayat stok masuk & keluar',
-              onTap: () => Navigator.pop(ctx, 'history'),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          _MenuGroup(children: [
-            _MenuAction(
-              icon: Icons.restaurant_menu_rounded,
-              title: 'Ubah jadi menu resep',
-              subtitle: 'Stok dihitung dari bahan baku',
-              onTap: () => Navigator.pop(ctx, 'recipe'),
-            ),
-            _MenuAction(
-              icon: Icons.do_not_disturb_on_outlined,
-              title: 'Berhenti lacak stok',
-              subtitle: 'Tetap dijual, stok tak dihitung lagi',
-              danger: true,
-              onTap: () => Navigator.pop(ctx, 'untrack'),
-            ),
-          ]),
-        ]),
-      ),
-    );
-    if (!mounted || act == null) return;
-    if (act == 'history') return _showMovements(it);
-    if (act == 'recipe') return _convertToRecipe(it);
-    if (act == 'settings') {
-      final saved = await showAdaptiveSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        maxWidth: kCompactDialogWidth,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _TrackSettingsSheet(item: it, repo: _repo),
-      );
-      if (saved == true && mounted) _load();
-      return;
-    }
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: BK.card,
-        title: Text('Berhenti lacak ${it.name}?', style: BKText.title),
-        content: Text(
-            'Stok produk ini tidak lagi dihitung & tidak muncul di daftar Stok. Riwayat mutasinya tetap tersimpan, dan bisa dilacak lagi kapan saja.',
-            style: BKText.bodyN.copyWith(height: 1.4)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(d, false),
-              style: TextButton.styleFrom(foregroundColor: BK.ink3),
-              child: const Text('Batal')),
-          TextButton(
-              onPressed: () => Navigator.pop(d, true),
-              style: TextButton.styleFrom(foregroundColor: BK.crit),
-              child: const Text('Berhenti lacak')),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    try {
-      await _repo.setTracking(itemId: it.id, track: false);
-      if (!mounted) return;
-      BkToast.success(context, '${it.name} tidak dilacak lagi');
-      await _load();
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
-    }
-  }
-
-  // --- Barang jadi → menu resep ---
-  Future<void> _convertToRecipe(InventoryItem it) async {
-    if (it.stockQty != 0) {
-      final yes = await showDialog<bool>(
-        context: context,
-        builder: (d) => AlertDialog(
-          backgroundColor: BK.card,
-          title: Text('Ubah ${it.name} jadi menu resep?', style: BKText.title),
-          content: Text(
-              'Sisa stok ${it.qtyLabel} akan dinolkan saat resep disimpan (tercatat di kartu stok). '
-              'Setelah itu tiap terjual memotong stok bahan baku.',
-              style: BKText.bodyN.copyWith(height: 1.4)),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(d, false),
-                style: TextButton.styleFrom(foregroundColor: BK.ink3),
-                child: const Text('Batal')),
-            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Lanjut isi resep')),
-          ],
-        ),
-      );
-      if (yes != true || !mounted) return;
-    }
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: it.id, itemName: it.name)),
-    );
-    if (changed == true && mounted) _load();
-  }
-
-  // --- Edit konfigurasi bahan ---
-  Future<void> _editIngredient(InventoryItem it) async {
-    final saved = await showAdaptiveSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EditIngredientSheet(item: it, repo: _repo),
-    );
-    if (saved == true && mounted) _load();
-  }
-
-  // --- Kartu stok ---
-  Future<void> _showMovements(InventoryItem it) async {
-    showAdaptiveSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _MovementsSheet(item: it, repo: _repo),
-    );
   }
 
   // --- Opname ---
@@ -1175,13 +949,14 @@ class _AdjustResult {
 /// Sheet terima stok / penyesuaian: pilih jenis (masuk/keluar/koreksi) + jumlah.
 class _AdjustSheet extends StatefulWidget {
   final InventoryItem item;
-  const _AdjustSheet({required this.item});
+  final String initialMode;
+  const _AdjustSheet({required this.item, this.initialMode = 'restock'});
   @override
   State<_AdjustSheet> createState() => _AdjustSheetState();
 }
 
 class _AdjustSheetState extends State<_AdjustSheet> {
-  String _mode = 'restock'; // restock | waste | manual
+  late String _mode = widget.initialMode; // restock | waste | manual
   final _qty = TextEditingController();
   final _cost = TextEditingController();
   final _note = TextEditingController();
@@ -1594,154 +1369,6 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
 }
 
 /// Sheet kartu stok (riwayat mutasi) satu item.
-class _MovementsSheet extends StatelessWidget {
-  final InventoryItem item;
-  final InventoryRepository repo;
-  const _MovementsSheet({required this.item, required this.repo});
-
-  String _reasonLabel(String r) {
-    switch (r) {
-      case 'restock':
-        return 'Terima stok';
-      case 'sale':
-        return 'Terjual';
-      case 'void_return':
-        return 'Dikembalikan';
-      case 'opname_adjust':
-        return 'Penyesuaian opname';
-      case 'waste':
-        return 'Rusak/Buang';
-      default:
-        return 'Koreksi';
-    }
-  }
-
-  static String _fmtNumU(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-
-  static String _fmtDate(DateTime d) {
-    const bulan = [
-      '',
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final hh = d.hour.toString().padLeft(2, '0');
-    final mm = d.minute.toString().padLeft(2, '0');
-    return '${d.day} ${bulan[d.month]} $hh:$mm';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return BkDraggableSheet(
-      builder: (_, controller) => BkSheetFrame(
-        title: item.name,
-        subtitle: 'Kartu stok · ${item.qtyLabel}',
-        scrollable: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: FutureBuilder<List<StockMovement>>(
-                future: repo.movements(item.id),
-                builder: (_, snap) {
-                  if (!snap.hasData) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: BK.accent),
-                    );
-                  }
-                  final rows = snap.data!;
-                  if (rows.isEmpty) {
-                    return Center(
-                      child: Text('Belum ada mutasi', style: BKText.hintN),
-                    );
-                  }
-                  // Saldo berjalan: baris terbaru (i=0) berakhir di stok saat ini;
-                  // mundur dgn mengurangi delta baris yang lebih baru.
-                  final balances = <double>[];
-                  double run = item.stockQty;
-                  for (int i = 0; i < rows.length; i++) {
-                    balances.add(run);
-                    run -= rows[i].delta;
-                  }
-                  return ListView.separated(
-                    controller: controller,
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, color: BK.line),
-                    itemBuilder: (_, i) {
-                      final m = rows[i];
-                      final pos = m.delta >= 0;
-                      final qtyStr = _fmtNumU(m.delta.abs());
-                      final meta = [
-                        if (m.createdAt != null) _fmtDate(m.createdAt!),
-                        if (m.actorName.isNotEmpty) m.actorName,
-                        if (m.note.isNotEmpty) m.note,
-                      ].join(' · ');
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _reasonLabel(m.reason),
-                                    style: BKText.bodyStrong,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    meta,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BKText.hintN,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${pos ? '+' : '−'}$qtyStr ${item.unit}',
-                                  style: BKText.bodyStrong.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: pos ? BK.live : BK.crit,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '→ ${_fmtNumU(balances[i])} ${item.unit}',
-                                  style: BKText.micro.copyWith(color: BK.ink3),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Layar Stock Opname: hitung fisik tiap item terlacak, lihat selisih, tutup.
 class OpnameScreen extends StatefulWidget {
   const OpnameScreen({super.key});
@@ -2512,6 +2139,441 @@ class _MenuAction extends StatelessWidget {
           Icon(Icons.chevron_right_rounded, size: 20, color: danger ? BK.crit.withValues(alpha: 0.6) : BK.ink3),
         ]),
       ),
+    );
+  }
+}
+
+// ============================================================================
+// Detail item stok (produk dilacak / bahan baku) — PARITAS halaman web
+// /admin/inventory/item/[id]. Hero status+stok, aksi cepat (Terima / Kurangi /
+// Koreksi), pengaturan, lalu riwayat stok (timeline per hari, saldo berjalan).
+// Pop dgn `true` bila ada perubahan agar daftar memuat ulang.
+// ============================================================================
+class _StockItemScreen extends StatefulWidget {
+  final InventoryItem item;
+  final InventoryRepository repo;
+  final bool canAdjust;
+  const _StockItemScreen({required this.item, required this.repo, required this.canAdjust});
+  @override
+  State<_StockItemScreen> createState() => _StockItemScreenState();
+}
+
+class _StockItemScreenState extends State<_StockItemScreen> {
+  late InventoryItem _it = widget.item;
+  late Future<List<StockMovement>> _moves = widget.repo.movements(_it.id);
+  bool _changed = false;
+
+  InventoryRepository get _repo => widget.repo;
+  bool get _isIngredient => _it.kind == 'ingredient';
+  bool get _fresh => !_it.hasMovements && _it.stockQty == 0;
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  Future<void> _refresh() async {
+    try {
+      final all = await _repo.items();
+      final found = all.where((e) => e.id == _it.id);
+      if (!mounted) return;
+      setState(() {
+        if (found.isNotEmpty) _it = found.first;
+        _moves = _repo.movements(_it.id);
+      });
+    } catch (_) {}
+  }
+
+  void _markChanged() => _changed = true;
+
+  Future<void> _adjust(String mode) async {
+    final result = await showAdaptiveSheet<_AdjustResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AdjustSheet(item: _it, initialMode: mode),
+    );
+    if (result == null) return;
+    try {
+      await _repo.adjust(
+        itemId: _it.id,
+        delta: result.delta,
+        reason: result.reason,
+        unitCost: result.unitCost,
+        note: result.note,
+        purchaseUnit: result.buy.label,
+        purchaseFactor: result.buy.factor,
+        purchase: result.purchase,
+      );
+      if (!mounted) return;
+      _markChanged();
+      BkToast.success(context, result.purchase != null ? 'Stok diperbarui & pembelian dicatat' : 'Stok diperbarui');
+      await _refresh();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    }
+  }
+
+  Future<void> _settings() async {
+    final saved = await showAdaptiveSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      maxWidth: _isIngredient ? kContentMaxWidth : kCompactDialogWidth,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _isIngredient
+          ? _EditIngredientSheet(item: _it, repo: _repo)
+          : _TrackSettingsSheet(item: _it, repo: _repo),
+    );
+    if (saved == true && mounted) {
+      _markChanged();
+      await _refresh();
+      // Bahan bisa dihapus dari sheet edit → tak ada lagi di daftar.
+      if (mounted && _isIngredient) {
+        final all = await _repo.items();
+        if (mounted && !all.any((e) => e.id == _it.id)) Navigator.of(context).pop(true);
+      }
+    }
+  }
+
+  Future<void> _toRecipe() async {
+    if (_it.stockQty != 0) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: BK.card,
+          title: Text('Ubah ${_it.name} jadi menu resep?', style: BKText.title),
+          content: Text(
+              'Sisa stok ${_it.qtyLabel} akan dinolkan saat resep disimpan (tercatat di kartu stok). '
+              'Setelah itu tiap terjual memotong stok bahan baku.',
+              style: BKText.bodyN.copyWith(height: 1.4)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), style: TextButton.styleFrom(foregroundColor: BK.ink3), child: const Text('Batal')),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Lanjut isi resep')),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+    }
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: _it.id, itemName: _it.name)),
+    );
+    // Jadi menu resep → keluar dari daftar produk dilacak.
+    if (changed == true && mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _untrack() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Berhenti lacak ${_it.name}?', style: BKText.title),
+        content: Text(
+            'Stok produk ini tidak lagi dihitung & tidak muncul di daftar Stok. Riwayat mutasinya tetap tersimpan, dan bisa dilacak lagi kapan saja.',
+            style: BKText.bodyN.copyWith(height: 1.4)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), style: TextButton.styleFrom(foregroundColor: BK.ink3), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(d, true), style: TextButton.styleFrom(foregroundColor: BK.crit), child: const Text('Berhenti lacak')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await _repo.setTracking(itemId: _it.id, track: false);
+      if (!mounted) return;
+      BkToast.success(context, '${_it.name} tidak dilacak lagi');
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    }
+  }
+
+  (Color, String) get _status {
+    if (_fresh) return (BK.ink3, 'Belum diisi');
+    return switch (_it.status) {
+      'out' => (BK.crit, 'Habis'),
+      'low' => (BK.pend, 'Menipis'),
+      'ok' => (BK.live, 'Aman'),
+      _ => (BK.ink3, 'Tak dilacak'),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: TabletCentered(
+        background: BK.bg,
+        child: Scaffold(
+          backgroundColor: BK.bg,
+          appBar: AppBar(
+            backgroundColor: BK.bg,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+            elevation: 0,
+            title: Text(_it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title),
+          ),
+          body: RefreshIndicator(
+            color: BK.accent,
+            onRefresh: _refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              children: [
+                _hero(),
+                if (widget.canAdjust) ...[
+                  const SizedBox(height: 14),
+                  _quickActions(),
+                ],
+                const SizedBox(height: 20),
+                _label('RIWAYAT STOK'),
+                const SizedBox(height: 9),
+                _history(),
+                if (widget.canAdjust) ...[
+                  const SizedBox(height: 20),
+                  _label('PENGATURAN'),
+                  const SizedBox(height: 9),
+                  _MenuGroup(children: [
+                    _MenuAction(
+                      icon: _isIngredient ? Icons.edit_outlined : Icons.tune_rounded,
+                      title: _isIngredient ? 'Edit bahan' : 'Pengaturan lacak',
+                      subtitle: _isIngredient ? 'Nama, satuan, harga beli & batas menipis' : 'Satuan, harga beli & batas menipis',
+                      onTap: _settings,
+                    ),
+                    if (!_isIngredient) ...[
+                      _MenuAction(
+                        icon: Icons.restaurant_menu_rounded,
+                        title: 'Ubah jadi menu resep',
+                        subtitle: 'Stok dihitung dari bahan baku',
+                        onTap: _toRecipe,
+                      ),
+                      _MenuAction(
+                        icon: Icons.do_not_disturb_on_outlined,
+                        title: 'Berhenti lacak stok',
+                        subtitle: 'Tetap dijual, stok tak dihitung lagi',
+                        danger: true,
+                        onTap: _untrack,
+                      ),
+                    ],
+                  ]),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String t) => Text(t, style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1));
+
+  Widget _hero() {
+    final (color, label) = _status;
+    final th = _it.lowStockThreshold;
+    final value = (_it.stockQty > 0 ? _it.stockQty : 0) * _it.costPrice;
+    final stats = <(String, String)>[
+      ('Harga beli', _it.costPrice > 0 ? 'Rp${rupiah(_it.costPrice.round())}' : '—'),
+      if (_it.hasMargin) ...[
+        ('Harga jual', 'Rp${rupiah(_it.price.round())}'),
+        ('Untung', '${rupiah(_it.margin.round())} (${(_it.margin / _it.price * 100).round()}%)'),
+      ] else ...[
+        ('Nilai stok', value > 0 ? 'Rp${rupiah(value.round())}' : '—'),
+        ('Batas menipis', th != null ? '${_num(th)} ${_it.unit}' : '—'),
+      ],
+    ];
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: BK.heroGradient),
+        borderRadius: BorderRadius.circular(BK.r20),
+        boxShadow: const [BoxShadow(color: BK.shadowHero, blurRadius: 24, offset: Offset(0, 10))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(_isIngredient ? 'STOK BAHAN' : 'STOK',
+              style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rPill)),
+            child: Text(label, style: BKText.micro.copyWith(color: color, fontWeight: FontWeight.w900)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text(_num(_it.stockQty),
+              style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1)),
+          const SizedBox(width: 6),
+          Text(_it.unit, style: BKText.bodyMd.copyWith(color: Colors.white70, fontWeight: FontWeight.w700)),
+        ]),
+        if (!_it.hasMargin && th == null && _it.costPrice <= 0)
+          Text('Isi harga beli & batas menipis di Pengaturan.', style: BKText.captionN.copyWith(color: Colors.white70)),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(BK.r10),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(children: [
+            for (final (i, st) in stats.indexed) ...[
+              if (i > 0) Container(width: 1, height: 36, color: Colors.white24),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  child: Column(children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(st.$2, style: BKText.bodyStrong.copyWith(color: Colors.white, fontWeight: FontWeight.w900)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(st.$1, style: BKText.micro.copyWith(color: Colors.white70, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _quickActions() {
+    Widget btn(IconData icon, String label, Color color, String mode, {bool primary = false}) => Expanded(
+          child: Material(
+            color: primary ? BK.accent : BK.card,
+            borderRadius: BorderRadius.circular(BK.r16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(BK.r16),
+              onTap: () => _adjust(mode),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(BK.r16),
+                  border: primary ? null : Border.all(color: BK.line),
+                ),
+                child: Column(children: [
+                  Icon(icon, size: 22, color: primary ? Colors.white : color),
+                  const SizedBox(height: 6),
+                  Text(label,
+                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: primary ? Colors.white : BK.ink)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [
+      btn(Icons.add_box_outlined, _fresh ? 'Isi stok' : 'Terima stok', BK.accent, 'restock', primary: true),
+      const SizedBox(width: 10),
+      btn(Icons.remove_circle_outline, 'Rusak/Buang', BK.crit, 'waste'),
+      const SizedBox(width: 10),
+      btn(Icons.edit_note_rounded, 'Koreksi', BK.ink2, 'manual'),
+    ]);
+  }
+
+  static (IconData, Color, String) _reason(String r) => switch (r) {
+        'restock' => (Icons.south_west_rounded, BK.live, 'Terima stok'),
+        'sale' => (Icons.shopping_bag_outlined, BK.accent, 'Terjual'),
+        'void_return' => (Icons.undo_rounded, BK.live, 'Dikembalikan'),
+        'opname_adjust' => (Icons.fact_check_outlined, BK.pend, 'Penyesuaian opname'),
+        'waste' => (Icons.delete_outline_rounded, BK.crit, 'Rusak/Buang'),
+        _ => (Icons.edit_note_rounded, BK.ink2, 'Koreksi'),
+      };
+
+  static String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    final diff = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    if (diff == 0) return 'Hari ini';
+    if (diff == 1) return 'Kemarin';
+    const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}${d.year != now.year ? ' ${d.year}' : ''}';
+  }
+
+  Widget _history() {
+    return FutureBuilder<List<StockMovement>>(
+      future: _moves,
+      builder: (_, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const BKInlineListSkeleton(rows: 3);
+        }
+        final rows = snap.data ?? const <StockMovement>[];
+        if (rows.isEmpty) {
+          return BKCard(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            child: Column(children: [
+              const Icon(Icons.history_rounded, size: 30, color: BK.ink3),
+              const SizedBox(height: 8),
+              Text('Belum ada riwayat', style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('Stok masuk, terjual & koreksi akan tercatat di sini.',
+                  textAlign: TextAlign.center, style: BKText.captionN),
+            ]),
+          );
+        }
+        // Saldo berjalan: baris terbaru (i=0) berakhir di stok saat ini.
+        final balances = <double>[];
+        double run = _it.stockQty;
+        for (final m in rows) {
+          balances.add(run);
+          run -= m.delta;
+        }
+        final children = <Widget>[];
+        String? lastDay;
+        for (int i = 0; i < rows.length; i++) {
+          final m = rows[i];
+          final local = m.createdAt?.toLocal();
+          final day = local == null ? '—' : _dayLabel(local);
+          if (day != lastDay) {
+            if (lastDay != null) children.add(const SizedBox(height: 14));
+            children.add(Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 6),
+              child: Text(day, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
+            ));
+            lastDay = day;
+          }
+          final (icon, color, title) = _reason(m.reason);
+          final pos = m.delta >= 0;
+          final meta = [
+            if (local != null) '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}',
+            if (m.actorName.isNotEmpty) m.actorName,
+            if (m.note.isNotEmpty) m.note,
+          ].join(' · ');
+          children.add(Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.r10),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+                child: Icon(icon, size: 18, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: BKText.bodyStrong),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+                  ],
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${pos ? '+' : '−'}${_num(m.delta.abs())} ${_it.unit}',
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: pos ? BK.live : BK.crit)),
+                const SizedBox(height: 2),
+                Text('sisa ${_num(balances[i])}', style: BKText.micro.copyWith(color: BK.ink3)),
+              ]),
+            ]),
+          ));
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+      },
     );
   }
 }

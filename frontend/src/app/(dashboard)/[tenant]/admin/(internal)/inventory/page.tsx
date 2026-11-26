@@ -15,7 +15,6 @@ import {
   ClipboardCheck,
   History,
   PackagePlus,
-  Pencil,
   PowerOff,
   Search,
   Settings2,
@@ -42,6 +41,7 @@ import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { StockItemDetail, type AdjustMode } from "./stock-item-detail";
 import { BuyUnitPicker, IngredientCreateForm, parseNum, SuffixInput, type BuyUnit } from "@/components/inventory/ingredient-form";
 import {
   adjustStock,
@@ -50,7 +50,6 @@ import {
   currentOpname,
   getInventorySettings,
   listInventoryItems,
-  listMovements,
   listRecipeMenus,
   opnameHistory,
   openOpname,
@@ -72,17 +71,7 @@ import {
   type InventorySettings,
   type OpnameView,
   type RecipeMenu,
-  type StockMovement,
 } from "@/lib/inventory";
-
-const REASON_LABELS: Record<string, string> = {
-  restock: "Restock",
-  sale: "Terjual",
-  void_return: "Void / retur",
-  opname_adjust: "Opname",
-  waste: "Waste / rusak",
-  manual: "Koreksi manual",
-};
 
 function itemBadge(it: InventoryItem) {
   if (isFreshTracked(it)) {
@@ -155,7 +144,12 @@ export default function InventoryPage() {
   const [adjustTarget, setAdjustTarget] = useState<InventoryItem | null>(null);
   const [editIngredientTarget, setEditIngredientTarget] = useState<InventoryItem | null>(null);
   const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
-  const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
+  const [adjustMode, setAdjustMode] = useState<AdjustMode>("restock");
+  // Detail item = layar sendiri (?item=<id>), paritas _StockItemScreen mobile.
+  const detailId = searchParams.get("item");
+  const detailItem = useMemo(() => (detailId ? items.find((i) => i.id === detailId) ?? null : null), [detailId, items]);
+  const openDetail = (it: InventoryItem) => router.push(`${pathname}?item=${it.id}`);
+  const closeDetail = () => router.push(pathname);
   const [showAddIngredient, setShowAddIngredient] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -346,6 +340,38 @@ export default function InventoryPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
+      {detailItem ? (
+        <StockItemDetail
+          item={detailItem}
+          canAdjust={canAdjust}
+          onBack={closeDetail}
+          onAdjust={(mode) => {
+            setAdjustMode(mode);
+            setAdjustTarget(detailItem);
+          }}
+          onSettings={() =>
+            detailItem.kind === "ingredient" ? setEditIngredientTarget(detailItem) : setTrackTarget(detailItem)
+          }
+          onConvert={() => router.push(recipeHref(detailItem.id, detailItem.name, detailItem.price ?? 0))}
+          onUntrack={async () => {
+            if (
+              !window.confirm(
+                `Berhenti lacak ${detailItem.name}? Stok tidak lagi dihitung & tidak muncul di daftar Stok. Riwayat tetap tersimpan.`,
+              )
+            )
+              return;
+            try {
+              const updated = await setTracking(detailItem.id, { track_stock: false });
+              toast.success(`${detailItem.name} tidak dilacak lagi`);
+              setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              closeDetail();
+            } catch {
+              toast.error("Gagal");
+            }
+          }}
+        />
+      ) : (
+      <>
       <PageHeader
         right={
           <div className="flex items-center gap-2">
@@ -407,9 +433,7 @@ export default function InventoryPage() {
               setItems((prev) => [...prev, it]);
               setShowAddIngredient(false);
             }}
-            onAdjust={setAdjustTarget}
-            onEdit={setEditIngredientTarget}
-            onCard={setCardTarget}
+            onCard={openDetail}
           />
         </TabsContent>
 
@@ -439,62 +463,7 @@ export default function InventoryPage() {
                   ) : (
                     <Card className="divide-y overflow-hidden p-0">
                       {filtered.map((it) => (
-                        <div
-                          key={it.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => setCardTarget(it)}
-                          onKeyDown={(e) => e.key === "Enter" && setCardTarget(it)}
-                          className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate font-semibold">{it.name}</span>
-                              {it.kind === "ingredient" && (
-                                <span className="rounded bg-slate-500/10 px-1.5 py-px text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                                  Bahan
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                              {itemBadge(it)}
-                              <span className="font-medium text-foreground">{stockQtyLabel(it)}</span>
-                              {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
-                              {it.category && <span className="hidden sm:inline">· {it.category}</span>}
-                            </div>
-                            {it.kind !== "ingredient" && it.cost_price > 0 && (
-                              <div
-                                className={cn(
-                                  "mt-0.5 text-xs",
-                                  (it.price ?? 0) > 0 && (it.price ?? 0) < it.cost_price
-                                    ? "text-rose-600"
-                                    : "text-muted-foreground",
-                                )}
-                              >
-                                Modal {formatIDR(it.cost_price)}
-                                {(it.price ?? 0) > 0 &&
-                                  ` · untung ${formatIDR((it.price ?? 0) - it.cost_price)} (${Math.round((((it.price ?? 0) - it.cost_price) / (it.price ?? 1)) * 100)}%)`}
-                              </div>
-                            )}
-                          </div>
-                          {canAdjust && (
-                            <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                              {it.kind === "ingredient" ? (
-                                <Button variant="ghost" size="icon" title="Edit bahan" onClick={() => setEditIngredientTarget(it)}>
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                              ) : (
-                                <Button variant="ghost" size="icon" title="Pengaturan lacak" onClick={() => setTrackTarget(it)}>
-                                  <Settings2 className="h-4 w-4" />
-                                </Button>
-                              )}
-                              <Button variant="outline" size="sm" onClick={() => setAdjustTarget(it)}>
-                                <Plus className="mr-1 h-3.5 w-3.5" /> {isFreshTracked(it) ? "Isi stok" : "Stok"}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                        <StockRow key={it.id} it={it} onOpen={() => openDetail(it)} />                      ))}
                     </Card>
                   )}
                 </section>
@@ -586,10 +555,13 @@ export default function InventoryPage() {
           <ReportPanel items={items} recipeMenus={recipeMenus} />
         </TabsContent>
       </Tabs>
+      </>
+      )}
 
       {adjustTarget && (
         <AdjustDialog
           item={adjustTarget}
+          initialReason={adjustMode}
           onClose={() => setAdjustTarget(null)}
           onSaved={(updated) => {
             setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -622,9 +594,6 @@ export default function InventoryPage() {
           }}
         />
       )}
-      {cardTarget && (
-        <MovementsDialog item={cardTarget} onClose={() => setCardTarget(null)} />
-      )}
       {ingredientDialog}
       {showSettings && settings && (
         <SettingsDialog
@@ -651,8 +620,6 @@ function IngredientsPanel({
   showAdd,
   onShowAdd,
   onCreated,
-  onAdjust,
-  onEdit,
   onCard,
 }: {
   ingredients: InventoryItem[];
@@ -660,8 +627,6 @@ function IngredientsPanel({
   showAdd: boolean;
   onShowAdd: (v: boolean) => void;
   onCreated: (it: InventoryItem) => void;
-  onAdjust: (it: InventoryItem) => void;
-  onEdit: (it: InventoryItem) => void;
   onCard: (it: InventoryItem) => void;
 }) {
   const [q, setQ] = useState("");
@@ -709,35 +674,7 @@ function IngredientsPanel({
           <SectionLabel label="Bahan baku" count={shown.length} />
           <Card className="divide-y overflow-hidden p-0">
             {shown.map((it) => (
-              <div
-                key={it.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onCard(it)}
-                onKeyDown={(e) => e.key === "Enter" && onCard(it)}
-                className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{it.name}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {itemBadge(it)}
-                    <span className="font-medium text-foreground">{stockQtyLabel(it)}</span>
-                    {it.low_stock_threshold != null && <span>· min {it.low_stock_threshold}</span>}
-                    {it.cost_price > 0 && <span>· {formatIDR(it.cost_price)}/{it.unit}</span>}
-                  </div>
-                </div>
-                {canAdjust && (
-                  <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <Button variant="ghost" size="icon" title="Edit bahan" onClick={() => onEdit(it)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => onAdjust(it)}>
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Stok
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
+              <StockRow key={it.id} it={it} onOpen={() => onCard(it)} />            ))}
           </Card>
         </section>
       )}
@@ -1156,14 +1093,16 @@ function EditIngredientDialog({
 
 function AdjustDialog({
   item,
+  initialReason = "restock",
   onClose,
   onSaved,
 }: {
   item: InventoryItem;
+  initialReason?: "restock" | "waste" | "manual";
   onClose: () => void;
   onSaved: (item: InventoryItem) => void;
 }) {
-  const [reason, setReason] = useState<"restock" | "waste" | "manual">("restock");
+  const [reason, setReason] = useState<"restock" | "waste" | "manual">(initialReason);
   const [qty, setQty] = useState("");
   const [unitCost, setUnitCost] = useState("");
   const [note, setNote] = useState("");
@@ -1353,6 +1292,46 @@ function AdjustDialog({
 // ---------------- Pengaturan lacak (satuan, ambang, berhenti lacak) ----------------
 
 const TRACK_UNITS = ["pcs", "porsi", "cup", "botol", "gelas", "pack", "kaleng", "slice"];
+
+// Baris ringkas daftar Stok — paritas _itemRow mobile: nama, status, untung,
+// jumlah di kanan + chevron. Semua aksi ada di halaman detail (?item=).
+function StockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void }) {
+  const price = it.price ?? 0;
+  const margin = price - it.cost_price;
+  const hasMargin = it.kind !== "ingredient" && !!it.is_sellable && price > 0 && it.cost_price > 0;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => e.key === "Enter" && onOpen()}
+      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-semibold">{it.name}</span>
+          {it.kind === "ingredient" && (
+            <span className="rounded bg-slate-500/10 px-1.5 py-px text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+              Bahan
+            </span>
+          )}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {itemBadge(it)}
+          {hasMargin ? (
+            <span className={cn(margin < 0 && "text-rose-600")}>
+              Untung {formatIDR(Math.round(margin))} ({Math.round((margin / price) * 100)}%)
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <span className={cn("shrink-0 text-sm font-bold tabular-nums", isFreshTracked(it) && "text-muted-foreground")}>
+        {stockQtyLabel(it)}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </div>
+  );
+}
 
 function SectionLabel({ label, count }: { label: string; count: number }) {
   return (
@@ -1560,65 +1539,6 @@ function TrackingDialog({
 }
 
 // ---------------- Movements (kartu stok) ----------------
-
-function MovementsDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
-  const [rows, setRows] = useState<StockMovement[] | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    listMovements(item.id)
-      .then((r) => alive && setRows(r))
-      .catch(() => alive && setRows([]));
-    return () => {
-      alive = false;
-    };
-  }, [item.id]);
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Kartu stok — {item.name}</DialogTitle>
-          <DialogDescription>Stok saat ini: {stockQtyLabel(item)}</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
-          {rows == null ? (
-            <Skeleton className="h-40 w-full" />
-          ) : rows.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Belum ada mutasi.</p>
-          ) : (
-            rows.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-medium">
-                    {REASON_LABELS[m.reason] ?? m.reason}
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {m.created_at ? new Date(m.created_at).toLocaleString("id-ID") : ""}
-                    {m.actor_name && ` · ${m.actor_name}`}
-                    {m.note && ` · ${m.note}`}
-                  </div>
-                </div>
-                <div
-                  className={cn(
-                    "shrink-0 text-sm font-semibold tabular-nums",
-                    m.delta >= 0 ? "text-emerald-600" : "text-rose-600",
-                  )}
-                >
-                  {m.delta >= 0 ? "+" : ""}
-                  {m.delta} {item.unit}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 // ---------------- Settings dialog ----------------
 
