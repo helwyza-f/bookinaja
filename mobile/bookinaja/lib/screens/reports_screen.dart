@@ -30,7 +30,6 @@ import 'kasir_order_detail.dart';
 import 'customer_detail.dart';
 import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
-import '../widgets/ingredient_create_form.dart' show bkChoiceChip;
 import 'monthly_recap_screen.dart';
 
 /// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
@@ -3785,8 +3784,7 @@ void _openTxn(BuildContext context, TxnRow t) {
 
 class _TxnRowTile extends StatelessWidget {
   final TxnRow t;
-  final bool showOutstanding;
-  const _TxnRowTile(this.t, {this.showOutstanding = false});
+  const _TxnRowTile(this.t);
 
   @override
   Widget build(BuildContext context) {
@@ -3842,8 +3840,8 @@ class _TxnRowTile extends StatelessWidget {
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(
-              showOutstanding ? 'Sisa Rp ${rupiah(t.outstanding)}' : 'Rp ${rupiah(t.total)}',
-              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: showOutstanding ? BK.pend : BK.ink),
+              'Rp ${rupiah(t.total)}',
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.ink),
             ),
             const SizedBox(height: 3),
             _payPill(t.paymentStatus),
@@ -4092,51 +4090,14 @@ class _DebtorListState extends State<_DebtorList> {
   static int _age(InsightRow r) => r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
 
   Future<void> _openFilter() async {
-    var oldest = _oldest, overdue = _overdue;
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) {
-          Widget opt(String label, bool on, VoidCallback tap) => ListTile(
-                dense: true,
-                title: Text(label, style: BKText.bodyMd),
-                trailing: on ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
-                onTap: () => set(tap),
-              );
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(
-                  child: Container(
-                    width: 40, height: 4,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
-                  ),
-                ),
-                Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('URUTKAN', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                opt('Sisa terbesar', !oldest, () => oldest = false),
-                opt('Nota terlama', oldest, () => oldest = true),
-                Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 2), child: Text('TAMPILKAN', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                opt('Semua pelanggan', !overdue, () => overdue = false),
-                opt('Lewat 30 hari', overdue, () => overdue = true),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Terapkan')),
-                ),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
-    if (ok != true) return;
+    final res = await _showFilterSheet(context, [
+      ('Urutkan', const [('size', 'Sisa terbesar'), ('age', 'Nota terlama')], _oldest ? 'age' : 'size'),
+      ('Tampilkan', const [('all', 'Semua pelanggan'), ('overdue', 'Lewat 30 hari')], _overdue ? 'overdue' : 'all'),
+    ]);
+    if (res == null) return;
     setState(() {
-      _oldest = oldest;
-      _overdue = overdue;
+      _oldest = res[0] == 'age';
+      _overdue = res[1] == 'overdue';
     });
   }
 
@@ -4177,21 +4138,7 @@ class _DebtorListState extends State<_DebtorList> {
           ),
         ),
         const SizedBox(width: 8),
-        Material(
-          color: filtered ? BK.accent.withValues(alpha: 0.08) : BK.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BK.rSm),
-            side: BorderSide(color: filtered ? BK.accent : BK.line),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(BK.rSm),
-            onTap: _openFilter,
-            child: SizedBox(
-              width: 44, height: 44,
-              child: Icon(Icons.tune_rounded, size: 20, color: filtered ? BK.accent : BK.ink2),
-            ),
-          ),
-        ),
+        _filterIconButton(active: filtered, onTap: _openFilter),
       ]),
       const SizedBox(height: 8),
       if (rows.isEmpty)
@@ -4261,9 +4208,75 @@ class _DebtorTile extends StatelessWidget {
 
 enum _RcvSort { oldest, newest, largest }
 
+/// Sheet urut/filter bersama (Piutang): tiap grup = judul + opsi pilih-satu.
+/// Mengembalikan pilihan baru per grup, atau null bila ditutup tanpa Terapkan.
+Future<List<String>?> _showFilterSheet(
+  BuildContext context,
+  List<(String title, List<(String key, String label)> opts, String selected)> groups,
+) {
+  final sel = [for (final g in groups) g.$3];
+  return showModalBottomSheet<List<String>>(
+    context: context,
+    backgroundColor: BK.card,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                margin: const EdgeInsets.only(bottom: 4),
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
+              ),
+            ),
+            for (int gi = 0; gi < groups.length; gi++) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+                child: Text(groups[gi].$1.toUpperCase(), style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              for (final o in groups[gi].$2)
+                ListTile(
+                  dense: true,
+                  title: Text(o.$2, style: BKText.bodyMd),
+                  trailing: sel[gi] == o.$1 ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
+                  onTap: () => set(() => sel[gi] = o.$1),
+                ),
+            ],
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FilledButton(onPressed: () => Navigator.of(ctx).pop(sel), child: const Text('Terapkan')),
+            ),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Tombol ikon filter (biru saat ada filter non-default).
+Widget _filterIconButton({required bool active, required VoidCallback onTap, double size = 44}) => Material(
+      color: active ? BK.accent.withValues(alpha: 0.08) : BK.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BK.rSm),
+        side: BorderSide(color: active ? BK.accent : BK.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.rSm),
+        onTap: onTap,
+        child: SizedBox(
+          width: size, height: size,
+          child: Icon(Icons.tune_rounded, size: 20, color: active ? BK.accent : BK.ink2),
+        ),
+      ),
+    );
+
 /// Drill Piutang per pelanggan — semua nota belum lunasnya (posisi saat ini,
-/// lintas periode). Filter kanal/umur/status + urutan di klien (paritas web
-/// /admin/reports/receivables/customer). Baris → detail nota.
+/// lintas periode). Hero + tombol Tagih WA + daftar nota ringkas; urut/filter
+/// lewat ikon (sheet). Baris → detail nota. Paritas web receivables/customer.
 class _ReceivablesCustomerScreen extends StatefulWidget {
   final InsightRow debtor;
   const _ReceivablesCustomerScreen({required this.debtor});
@@ -4290,6 +4303,8 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
 
   static String _bucket(int d) => d <= 7 ? '0_7' : (d <= 30 ? '8_30' : '30_plus');
 
+  bool get _filtered => _channel != 'all' || _age != 'all' || _pay != 'all' || _sort != _RcvSort.oldest;
+
   List<TxnRow> _apply(List<TxnRow> rows) {
     final out = rows.where((t) {
       if (_channel == 'booking' && t.isPos) return false;
@@ -4308,13 +4323,31 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
     return out;
   }
 
-  Widget _chips(String current, List<(String, String)> opts, void Function(String) onPick) => Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final o in opts) bkChoiceChip(o.$2, current == o.$1, () => setState(() => onPick(o.$1))),
-        ],
-      );
+  Future<void> _openFilter(bool mixed) async {
+    final res = await _showFilterSheet(context, [
+      ('Urutkan', const [('oldest', 'Terlama dulu'), ('newest', 'Terbaru dulu'), ('largest', 'Sisa terbesar')], _sort.name),
+      ('Umur', const [('all', 'Semua'), ('0_7', '0–7 hari'), ('8_30', '8–30 hari'), ('30_plus', 'Lewat 30 hari')], _age),
+      ('Status bayar', const [('all', 'Semua'), ('dp', 'Sudah DP'), ('unpaid', 'Belum bayar')], _pay),
+      if (mixed) ('Kanal', const [('all', 'Semua'), ('booking', 'Booking'), ('pos', 'Kasir')], _channel),
+    ]);
+    if (res == null) return;
+    setState(() {
+      _sort = _RcvSort.values.byName(res[0]);
+      _age = res[1];
+      _pay = res[2];
+      if (mixed) _channel = res[3];
+    });
+  }
+
+  Future<void> _tagih(String wa, int total, int count) async {
+    final r = widget.debtor;
+    final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(total)}'
+        '${count > 1 ? ' ($count nota)' : ''}. Terima kasih.';
+    final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      BkToast.error(context, 'Tak bisa membuka WhatsApp');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4330,21 +4363,6 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
           scrolledUnderElevation: 0,
           elevation: 0,
           title: Text(r.label, style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            if (wa.isNotEmpty)
-              IconButton(
-                tooltip: 'Tagih via WhatsApp',
-                icon: const Icon(Icons.chat_outlined, color: BK.live),
-                onPressed: () async {
-                  final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(r.value)}'
-                      '${r.count > 1 ? ' (${r.count} nota)' : ''}. Terima kasih.';
-                  final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
-                  if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && context.mounted) {
-                    BkToast.error(context, 'Tak bisa membuka WhatsApp');
-                  }
-                },
-              ),
-          ],
         ),
         body: FutureBuilder<List<TxnRow>>(
           future: _future,
@@ -4356,11 +4374,8 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
             final all = snap.data ?? const <TxnRow>[];
             final rows = _apply(all);
             final total = all.fold<int>(0, (s, t) => s + t.outstanding);
-            final dp = all.where((t) => t.paid > 0).fold<int>(0, (s, t) => s + t.outstanding);
             final oldest = all.fold<int>(0, (m, t) => _days(t) > m ? _days(t) : m);
-            final shown = rows.fold<int>(0, (s, t) => s + t.outstanding);
             final mixed = all.any((t) => t.isPos) && all.any((t) => !t.isPos);
-            final filtered = _channel != 'all' || _age != 'all' || _pay != 'all';
             return RefreshIndicator(
               onRefresh: () async {
                 setState(_load);
@@ -4369,87 +4384,59 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: BK.pendSoft,
-                      borderRadius: BorderRadius.circular(BK.radius),
-                      border: Border.all(color: BK.pend.withValues(alpha: 0.25)),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Sisa piutang', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
-                      const SizedBox(height: 6),
-                      Text('Rp ${rupiah(total)}',
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${all.length} nota · tertua $oldest hari${dp > 0 ? ' · DP belum dilunasi Rp ${rupiah(dp)}' : ''}'
-                        '${r.phone.isNotEmpty ? ' · ${r.phone}' : ''}',
-                        style: BKText.hintN,
-                      ),
-                    ]),
+                  reportHeroCard(
+                    'Sisa piutang',
+                    'Rp ${rupiah(total)}',
+                    [
+                      '${all.length} nota',
+                      if (oldest > 0) 'tertua $oldest hari',
+                      if (r.phone.isNotEmpty) r.phone,
+                    ].join(' · '),
+                    null,
                   ),
-                  const SizedBox(height: 14),
-                  if (mixed) ...[
-                    _chips(_channel, const [('all', 'Semua kanal'), ('booking', 'Booking'), ('pos', 'Kasir')], (v) => _channel = v),
-                    const SizedBox(height: 6),
-                  ],
-                  _chips(_age, const [('all', 'Semua umur'), ('0_7', '0–7 hari'), ('8_30', '8–30 hari'), ('30_plus', '>30 hari')],
-                      (v) => _age = v),
-                  const SizedBox(height: 6),
-                  _chips(_pay, const [('all', 'Semua status'), ('dp', 'Sudah DP'), ('unpaid', 'Belum bayar')], (v) => _pay = v),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    _sectionLabel('NOTA BELUM LUNAS', count: rows.length),
-                    const Spacer(),
-                    PopupMenuButton<_RcvSort>(
-                      initialValue: _sort,
-                      onSelected: (v) => setState(() => _sort = v),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: _RcvSort.oldest, child: Text('Terlama dulu')),
-                        PopupMenuItem(value: _RcvSort.newest, child: Text('Terbaru dulu')),
-                        PopupMenuItem(value: _RcvSort.largest, child: Text('Sisa terbesar')),
-                      ],
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.sort, size: 16, color: BK.accent),
-                        const SizedBox(width: 4),
-                        Text(
-                          switch (_sort) {
-                            _RcvSort.oldest => 'Terlama',
-                            _RcvSort.newest => 'Terbaru',
-                            _RcvSort.largest => 'Sisa terbesar',
-                          },
-                          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                  if (wa.isNotEmpty && total > 0) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _tagih(wa, total, all.length),
+                        icon: const Icon(Icons.send_rounded, size: 18),
+                        label: const Text('Tagih via WhatsApp'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BK.live,
+                          side: BorderSide(color: BK.live.withValues(alpha: 0.4)),
+                          backgroundColor: BK.card,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                         ),
-                      ]),
-                    ),
-                  ]),
-                  if (filtered) ...[
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Expanded(
-                        child: Text('Menampilkan ${rows.length} dari ${all.length} · Rp ${rupiah(shown)}', style: BKText.hintN),
                       ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(children: [
+                    Expanded(
+                      child: _sectionLabel('NOTA BELUM LUNAS', count: rows.length),
+                    ),
+                    if (_filtered)
                       TextButton(
                         onPressed: () => setState(() {
                           _channel = 'all';
                           _age = 'all';
                           _pay = 'all';
+                          _sort = _RcvSort.oldest;
                         }),
                         child: const Text('Reset'),
                       ),
-                    ]),
-                  ],
+                    _filterIconButton(active: _filtered, onTap: () => _openFilter(mixed), size: 36),
+                  ]),
                   const SizedBox(height: 8),
                   if (rows.isEmpty)
                     _empty(all.isEmpty ? 'Tidak ada piutang — semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
                   else
                     BKCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                       child: Column(children: [
                         for (int i = 0; i < rows.length; i++) ...[
-                          _TxnRowTile(rows[i], showOutstanding: true),
+                          _RcvNoteTile(rows[i]),
                           if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
                         ],
                       ]),
@@ -4459,6 +4446,49 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Baris nota piutang ringkas — nama pelanggan tak diulang (sudah di judul).
+/// Kiri: resource/order + tanggal & umur. Kanan: sisa + status bayar.
+class _RcvNoteTile extends StatelessWidget {
+  final TxnRow t;
+  const _RcvNoteTile(this.t);
+
+  @override
+  Widget build(BuildContext context) {
+    final days = t.date == null ? 0 : math.max(0, DateTime.now().difference(t.date!).inDays);
+    final title = t.isPos
+        ? (t.itemCount > 0 ? 'Order kasir · ${t.itemCount} item' : 'Order kasir')
+        : (t.resource.isNotEmpty && t.resource != '-' ? t.resource : 'Booking');
+    final when = t.date == null ? '' : '${t.date!.day} ${_monShort(t.date!.month)} ${t.date!.year}';
+    return InkWell(
+      onTap: () => _openTxn(context, t),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(
+                [if (when.isNotEmpty) when, days == 0 ? 'hari ini' : '$days hari'].join(' · '),
+                style: BKText.hintN,
+              ),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(t.outstanding)}',
+                style: BKText.bodyStrong.copyWith(color: days > 30 ? BK.crit : BK.ink)),
+            const SizedBox(height: 2),
+            Text(t.paid > 0 ? 'DP Rp ${rupiah(t.paid)}' : 'Belum bayar', style: BKText.hintN),
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
+        ]),
       ),
     );
   }
