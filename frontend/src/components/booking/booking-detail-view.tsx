@@ -2032,20 +2032,19 @@ export function BookingDetailView({
               ) : null}
 
               {altActions.length > 0 ? (
-                <div className="-mt-2 mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
-                  {altActions.map((a) => (
+                <div className="-mt-2 mb-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
+                  {altActions.map((a, i) => (
+                    <span key={a.key} className="flex items-center gap-2">
+                    {i > 0 ? <span className="text-slate-300 dark:text-slate-600">·</span> : null}
                     <button
-                      key={a.key}
                       type="button"
                       onClick={a.onClick}
                       disabled={updating}
-                      className={cn(
-                        "text-sm font-semibold underline decoration-current/30 underline-offset-4 transition hover:decoration-current disabled:opacity-50",
-                        a.key === "override" ? "text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-300",
-                      )}
+                      className="rounded-md px-1.5 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/5"
                     >
                       {a.key === "confirm" ? "Kunci slot, DP menyusul" : "Mulai tanpa DP"}
                     </button>
+                    </span>
                   ))}
                 </div>
               ) : null}

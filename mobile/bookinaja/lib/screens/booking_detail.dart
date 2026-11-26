@@ -475,15 +475,15 @@ class _DetailView extends StatelessWidget {
         // (salin link, jadwal ulang, konfirmasi manual, no-show, batal, hapus)
         // ada di menu ⋯ AppBar → _menuActions. ===
         Builder(builder: (_) {
-          Widget link(String label, VoidCallback onTap, {Color color = BK.ink2}) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Center(
-                  child: TextButton(
-                    onPressed: disabled ? null : onTap,
-                    style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
-                    child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: color, decoration: TextDecoration.underline, decorationColor: color.withValues(alpha: 0.4))),
-                  ),
+          Widget link(String label, VoidCallback onTap) => TextButton(
+                onPressed: disabled ? null : onTap,
+                style: TextButton.styleFrom(
+                  foregroundColor: BK.ink2,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 36),
                 ),
+                child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
               );
           final alts = <Widget>[
             if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
@@ -491,7 +491,7 @@ class _DetailView extends StatelessWidget {
             if (d.canRecordDeposit && d.canConfirm && auth.can(Perm.bookingsConfirm))
               link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci — ${d.depositTerm} tetap ditagih')),
             if (d.canOverrideDeposit && auth.can(Perm.sessionsStart))
-              link('Mulai tanpa ${d.depositTerm}', () => _overrideDeposit(context), color: BK.pend),
+              link('Mulai tanpa ${d.depositTerm}', () => _overrideDeposit(context)),
           ];
           final editorShown = d.canEditItems && auth.can(Perm.posOrderAdd);
           final quick = <(IconData, String, VoidCallback)>[
@@ -503,7 +503,21 @@ class _DetailView extends StatelessWidget {
           ];
           if (alts.isEmpty && quick.isEmpty) return const SizedBox.shrink();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ...alts,
+            // Alternatif: satu baris ringkas di bawah tombol utama, dipisah "·".
+            if (alts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (int i = 0; i < alts.length; i++) ...[
+                      if (i > 0) Text('·', style: BKText.bodySm.copyWith(color: BK.ink3)),
+                      alts[i],
+                    ],
+                  ],
+                ),
+              ),
             if (quick.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 6),
