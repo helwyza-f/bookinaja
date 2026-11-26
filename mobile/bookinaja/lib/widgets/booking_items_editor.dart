@@ -135,7 +135,7 @@ class BookingItemsAdder extends StatelessWidget {
     ];
     if (compact) {
       // Satu langkah: grid 2 kolom tombol outline tipis, sama lebar.
-      Widget btn(({String kind, String label, IconData icon}) a) => OutlinedButton(
+      Widget btn(({String kind, String label, IconData icon}) a) => OutlinedButton.icon(
             onPressed: () => _open(context, a.kind),
             style: OutlinedButton.styleFrom(
               foregroundColor: BK.accent,
@@ -144,9 +144,9 @@ class BookingItemsAdder extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               minimumSize: const Size(0, 40),
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
-            child: Text('+ ${a.label}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(color: BK.accent)),
+            icon: Icon(a.icon, size: 16, color: BK.accent),
+            label: Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(color: BK.accent)),
           );
       return Column(children: [
         for (int i = 0; i < actions.length; i += 2)
