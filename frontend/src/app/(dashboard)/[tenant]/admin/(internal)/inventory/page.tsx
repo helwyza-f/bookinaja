@@ -588,7 +588,6 @@ export default function InventoryPage() {
         <TrackingDialog
           item={trackTarget}
           onClose={() => setTrackTarget(null)}
-          onConvert={() => router.push(recipeHref(trackTarget.id, trackTarget.name))}
           onSaved={(updated) => {
             setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             setTrackTarget(null);
@@ -1408,12 +1407,10 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
 function TrackingDialog({
   item,
   onClose,
-  onConvert,
   onSaved,
 }: {
   item: InventoryItem;
   onClose: () => void;
-  onConvert: () => void;
   onSaved: (item: InventoryItem) => void;
 }) {
   const [unit, setUnit] = useState(item.unit || "pcs");
@@ -1422,8 +1419,6 @@ function TrackingDialog({
   );
   const [cost, setCost] = useState(item.cost_price > 0 ? String(Math.round(item.cost_price)) : "");
   const [saving, setSaving] = useState<"save" | "stop" | null>(null);
-  const [confirmStop, setConfirmStop] = useState(false);
-  const [confirmConvert, setConfirmConvert] = useState(false);
   const customUnit = !TRACK_UNITS.includes(unit);
 
   async function save(track: boolean) {
@@ -1453,149 +1448,91 @@ function TrackingDialog({
     }
   }
 
+  const [customMode, setCustomMode] = useState(customUnit);
+  const custom = customMode || customUnit;
+
+  // Urutan & isi = _TrackSettingsSheet mobile: harga beli → ambang → satuan.
+  // Ubah jadi resep / berhenti lacak ada di halaman detail item.
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Pengaturan lacak</DialogTitle>
           <DialogDescription>
-            {item.name} · stok sekarang <span className="font-semibold text-foreground">{stockQtyLabel(item)}</span>
+            {item.name} · stok {stockQtyLabel(item)}
           </DialogDescription>
         </DialogHeader>
-
-        {confirmConvert ? (
-          <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-            <p className="font-semibold">Ubah {item.name} jadi menu resep?</p>
-            <p className="text-muted-foreground">
-              Sisa stok <span className="font-semibold text-foreground">{stockQtyLabel(item)}</span> akan dinolkan saat
-              resep disimpan (tercatat di kartu stok). Setelah itu tiap terjual memotong stok bahan baku.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirmConvert(false)}>
-                Batal
-              </Button>
-              <Button size="sm" onClick={onConvert}>
-                Lanjut isi resep
-              </Button>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Harga beli</Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+              <Input
+                inputMode="numeric"
+                value={cost ? Number(cost.replace(/[^0-9]/g, "") || 0).toLocaleString("id-ID") : ""}
+                onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="mis. 2.900"
+                className="pl-10 pr-16"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">/{unit || "pcs"}</span>
             </div>
+            <p className="text-xs text-muted-foreground">Untuk modal & untung penjualan berikutnya.</p>
           </div>
-        ) : confirmStop ? (
-          <div className="space-y-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm">
-            <p className="font-semibold">Berhenti melacak {item.name}?</p>
-            <p className="text-muted-foreground">
-              Stok tidak lagi berkurang saat terjual dan item tak akan diblokir saat habis. Riwayat kartu stok tetap
-              tersimpan.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirmStop(false)} disabled={saving !== null}>
-                Batal
-              </Button>
-              <Button variant="destructive" size="sm" onClick={() => save(false)} disabled={saving !== null}>
-                Ya, berhenti lacak
-              </Button>
+          <div className="space-y-1.5">
+            <Label>Ingatkan bila tinggal</Label>
+            <div className="relative">
+              <Input
+                inputMode="decimal"
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+                placeholder="mis. 5"
+                className="pr-16"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{unit || "pcs"}</span>
             </div>
+            <p className="text-xs text-muted-foreground">Jadi &quot;Menipis&quot; saat stok ≤ angka ini.</p>
           </div>
-        ) : (
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label>Satuan</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {TRACK_UNITS.map((u) => (
+          <div className="space-y-1.5">
+            <Label>Satuan</Label>
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {[...TRACK_UNITS, "Lainnya"].map((u) => {
+                const on = u === "Lainnya" ? custom : !custom && unit === u;
+                return (
                   <button
                     key={u}
                     type="button"
-                    onClick={() => setUnit(u)}
+                    onClick={() => {
+                      if (u === "Lainnya") {
+                        setCustomMode(true);
+                        if (!customUnit) setUnit("");
+                      } else {
+                        setCustomMode(false);
+                        setUnit(u);
+                      }
+                    }}
                     className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-semibold transition",
-                      unit === u ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
+                      "shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition",
+                      on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
                     )}
                   >
                     {u}
                   </button>
-                ))}
-              </div>
-              <Input
-                value={customUnit ? unit : ""}
-                onChange={(e) => setUnit(e.target.value)}
-                placeholder="Satuan lain (opsional), mis. bungkus"
-                className="h-9"
-              />
+                );
+              })}
             </div>
-            <div className="space-y-1.5">
-              <Label>Ingatkan bila tinggal</Label>
-              <div className="relative">
-                <Input
-                  inputMode="decimal"
-                  value={threshold}
-                  onChange={(e) => setThreshold(e.target.value)}
-                  placeholder="mis. 5"
-                  className="pr-16"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                  {unit || "pcs"}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Status jadi <span className="font-semibold text-amber-600">Menipis</span> saat stok ≤ angka ini. Kosongkan
-                bila tidak perlu.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Harga beli / {unit || "pcs"} (modal)</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
-                <Input
-                  inputMode="numeric"
-                  value={cost ? Number(cost.replace(/[^0-9]/g, "") || 0).toLocaleString("id-ID") : ""}
-                  onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
-                  placeholder="mis. 2.900"
-                  className="pl-10"
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Dipakai menghitung modal & untung penjualan berikutnya. Laporan penjualan yang sudah lewat tidak berubah.
-                Terima stok dengan harga beli juga memperbarui angka ini (rata-rata).
-              </p>
-            </div>
+            {custom ? (
+              <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="mis. bungkus" className="h-9" />
+            ) : null}
           </div>
-        )}
-
-        {!confirmStop && !confirmConvert && (
-          <button
-            type="button"
-            onClick={() => (item.stock_qty !== 0 ? setConfirmConvert(true) : onConvert())}
-            disabled={saving !== null}
-            className="flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition hover:bg-accent"
-          >
-            <Blend className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="flex-1">
-              <span className="block font-semibold">Ubah jadi menu resep</span>
-              <span className="block text-xs text-muted-foreground">Untuk menu racikan — stok dihitung dari bahan baku.</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-          </button>
-        )}
-
-        {!confirmStop && !confirmConvert && (
-          <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
-            <Button
-              variant="ghost"
-              className="text-rose-600 hover:bg-rose-500/10 hover:text-rose-600"
-              onClick={() => setConfirmStop(true)}
-              disabled={saving !== null}
-            >
-              <PowerOff className="mr-1.5 h-4 w-4" /> Berhenti lacak
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={onClose} disabled={saving !== null}>
-                Batal
-              </Button>
-              <Button onClick={() => save(true)} disabled={saving !== null}>
-                Simpan
-              </Button>
-            </div>
-          </DialogFooter>
-        )}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving !== null}>
+            Batal
+          </Button>
+          <Button onClick={() => save(true)} disabled={saving !== null}>
+            Simpan
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

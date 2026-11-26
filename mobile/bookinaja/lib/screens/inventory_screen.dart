@@ -2114,8 +2114,17 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
     }
   }
 
+  bool _customMode = false;
+
   @override
   Widget build(BuildContext context) {
+    final custom = _customMode || !_units.contains(_unit);
+    Widget chip(String label, bool on, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: bkChoiceChip(label, on, _saving ? () {} : onTap),
+        );
+    // Urutan = yg paling sering diubah dulu: harga beli → ambang → satuan.
+    // Paritas TrackingDialog web.
     return BkSheetFrame(
       title: 'Pengaturan lacak',
       subtitle: '${widget.item.name} · stok ${widget.item.qtyLabel}',
@@ -2123,50 +2132,33 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bkFieldLabel('Satuan'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final u in _units)
-                ChoiceChip(
-                  label: Text(u),
-                  selected: _unit == u,
-                  showCheckmark: false,
-                  selectedColor: BK.accent,
-                  labelStyle: BKText.smallN.copyWith(
-                    color: _unit == u ? Colors.white : BK.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onSelected: _saving
-                      ? null
-                      : (_) {
-                          _custom.text = '';
-                          setState(() => _unit = u);
-                        },
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          bkTextField(_custom, 'Satuan lain (opsional), mis. bungkus', enabled: !_saving),
+          bkFieldLabel('Harga beli'),
+          bkTextField(_cost, 'mis. 2.900', money: true, prefix: 'Rp', suffix: '/$_unit', enabled: !_saving),
+          _hint('Untuk modal & untung penjualan berikutnya.'),
           const SizedBox(height: 14),
           bkFieldLabel('Ingatkan bila tinggal'),
           bkTextField(_threshold, 'mis. 5', number: true, suffix: _unit, enabled: !_saving),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text('Status jadi "Menipis" saat stok ≤ angka ini. Kosongkan bila tidak perlu.',
-                style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
-          ),
+          _hint('Jadi "Menipis" saat stok ≤ angka ini.'),
           const SizedBox(height: 14),
-          bkFieldLabel('Harga beli (modal)'),
-          bkTextField(_cost, 'mis. 2.900', money: true, prefix: 'Rp', suffix: '/$_unit', enabled: !_saving),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-                'Dipakai menghitung modal & untung penjualan berikutnya. Laporan yang sudah lewat tidak berubah. '
-                'Terima stok dengan harga beli juga memperbarui angka ini (rata-rata).',
-                style: BKText.micro.copyWith(color: BK.ink3, height: 1.35)),
+          bkFieldLabel('Satuan'),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final u in _units)
+                chip(u, !custom && _unit == u, () {
+                  _custom.text = '';
+                  setState(() {
+                    _customMode = false;
+                    _unit = u;
+                  });
+                }),
+              chip('Lainnya', custom, () => setState(() => _customMode = true)),
+            ]),
           ),
+          if (custom) ...[
+            const SizedBox(height: 8),
+            bkTextField(_custom, 'mis. bungkus', enabled: !_saving),
+          ],
           const SizedBox(height: 20),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
@@ -2180,6 +2172,11 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
       ),
     );
   }
+
+  Widget _hint(String t) => Padding(
+        padding: const EdgeInsets.only(top: 4, left: 2),
+        child: Text(t, style: BKText.micro.copyWith(color: BK.ink3)),
+      );
 }
 
 /// Kelompok baris aksi dalam kartu bergaris (menu produk Stok).
@@ -2198,7 +2195,7 @@ class _MenuGroup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const Divider(height: 1, thickness: 1, indent: 64, color: BK.line),
+          if (i > 0) const Divider(height: 1, thickness: 1, indent: 48, color: BK.line),
           children[i],
         ],
       ]),
@@ -2222,30 +2219,23 @@ class _MenuAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = danger ? BK.crit : BK.accent;
+    // Minimalis: ikon polos (tanpa kotak warna); merah hanya utk aksi bahaya.
+    final fg = danger ? BK.crit : BK.ink2;
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: danger ? BK.crit.withValues(alpha: 0.10) : BK.accentSoft,
-              borderRadius: BorderRadius.circular(BK.r10),
-            ),
-            child: Icon(icon, size: 20, color: fg),
-          ),
+          Icon(icon, size: 20, color: fg),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: BKText.bodyLg.copyWith(color: danger ? BK.crit : BK.ink)),
-              const SizedBox(height: 2),
+              Text(title, style: BKText.bodyStrong.copyWith(color: danger ? BK.crit : BK.ink)),
+              const SizedBox(height: 1),
               Text(subtitle, style: BKText.captionN),
             ]),
           ),
-          Icon(Icons.chevron_right_rounded, size: 20, color: danger ? BK.crit.withValues(alpha: 0.6) : BK.ink3),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
         ]),
       ),
     );
@@ -2292,7 +2282,15 @@ class _StockItemScreenState extends State<_StockItemScreen> {
   bool get _isIngredient => _it.kind == 'ingredient';
   bool get _fresh => !_it.hasMovements && _it.stockQty == 0;
 
-  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  /// Angka gaya Indonesia tanpa nol berlebih: 26 · 0,1 · 1,25.
+  static String _num(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    var t = v.toStringAsFixed(2);
+    while (t.endsWith('0')) {
+      t = t.substring(0, t.length - 1);
+    }
+    return t.replaceAll('.', ',');
+  }
 
   Future<void> _refresh() async {
     try {

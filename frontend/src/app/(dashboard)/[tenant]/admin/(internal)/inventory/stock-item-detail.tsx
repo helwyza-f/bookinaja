@@ -31,7 +31,9 @@ import { isFreshTracked, listMovements, type InventoryItem, type StockMovement }
 
 export type AdjustMode = "restock" | "waste" | "manual";
 
-const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+// Angka gaya Indonesia tanpa nol berlebih: 26 · 0,1 · 1,25 (= _num mobile).
+const fmt = (v: number) =>
+  Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, "").replace(".", ",");
 
 const REASON: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
   restock: { icon: ArrowDownLeft, tone: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300", label: "Terima stok" },
@@ -392,20 +394,14 @@ function MenuRow({
   onClick: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-white/5">
-      <span
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-          danger ? "bg-rose-50 text-rose-600 dark:bg-rose-500/15" : "bg-blue-50 text-blue-600 dark:bg-blue-500/15",
-        )}
-      >
-        <Icon className="h-4 w-4" />
-      </span>
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3.5 px-3.5 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-white/5">
+      {/* Minimalis: ikon polos, merah hanya utk aksi bahaya (= _MenuAction mobile). */}
+      <Icon className={cn("h-5 w-5 shrink-0", danger ? "text-rose-600" : "text-slate-500")} />
       <span className="min-w-0 flex-1">
         <span className={cn("block text-sm font-semibold", danger && "text-rose-600")}>{title}</span>
         <span className="block text-xs text-slate-500">{subtitle}</span>
       </span>
-      <ChevronRight className={cn("h-4 w-4", danger ? "text-rose-400" : "text-slate-400")} />
+      <ChevronRight className="h-4 w-4 text-slate-400" />
     </button>
   );
 }
