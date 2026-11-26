@@ -142,7 +142,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _IngredientPicker(
         repo: _repo,
-        excludeIds: _lines.map((e) => e.ingredientId).toSet(),
+        excludeIds: {widget.itemId, ..._lines.map((e) => e.ingredientId)},
       ),
     );
     if (picked == null || !mounted) return;
@@ -640,7 +640,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
 
   Future<void> _load() async {
     try {
-      final items = await widget.repo.ingredients();
+      final items = await widget.repo.ingredients(includeSellable: true);
       if (!mounted) return;
       setState(() {
         _items = items.where((e) => !widget.excludeIds.contains(e.id)).toList();
@@ -694,7 +694,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
       ]);
     }
     return Row(children: [
-      Expanded(child: Text('Pilih bahan baku', style: BKText.title)),
+      Expanded(child: Text('Pilih bahan', style: BKText.title)),
       TextButton.icon(
         onPressed: _openCreate,
         icon: const Icon(Icons.add, size: 18),
@@ -779,7 +779,17 @@ class _IngredientPickerState extends State<_IngredientPicker> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(it.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    Flexible(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+                    if (it.isSellable) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                        child: Text('Produk', style: BKText.micro.copyWith(color: BK.accent)),
+                      ),
+                    ],
+                  ]),
                   Text('Stok: ${it.qtyLabel}', style: BKText.micro.copyWith(color: BK.ink3)),
                 ]),
               ),

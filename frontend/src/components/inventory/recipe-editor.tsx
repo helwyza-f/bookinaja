@@ -345,7 +345,7 @@ export function RecipeEditorPanel({
         </p>
       )}
 
-      <IngredientSearch excludeIds={new Set(lines.map((l) => l.ingredientId))} onPick={addIngredient} />
+      <IngredientSearch excludeIds={new Set([itemId, ...lines.map((l) => l.ingredientId)])} onPick={addIngredient} />
     </div>
   );
 
@@ -409,7 +409,7 @@ function IngredientSearch({
     if (!open) return;
     let alive = true;
     const t = setTimeout(() => {
-      listIngredients(q)
+      listIngredients(q, true)
         .then((r) => alive && setItems(r))
         .catch(() => alive && setItems([]));
     }, 180);
@@ -512,7 +512,14 @@ function IngredientSearch({
                       }}
                       className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent"
                     >
-                      <span className="truncate font-medium">{it.name}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-medium">{it.name}</span>
+                        {it.is_sellable ? (
+                          <span className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                            Produk
+                          </span>
+                        ) : null}
+                      </span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         stok {fmtQty(it.stock_qty)} {it.unit}
                       </span>

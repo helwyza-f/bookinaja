@@ -163,10 +163,14 @@ class InventoryRepository {
   }
 
   /// Daftar bahan baku + item terlacak (kandidat bahan) untuk picker resep.
-  Future<List<InventoryItem>> ingredients({String search = ''}) async {
-    final path = search.trim().isEmpty
-        ? '/admin/inventory/ingredients'
-        : '/admin/inventory/ingredients?search=${Uri.encodeComponent(search.trim())}';
+  /// [includeSellable] = ikut produk jual yg stoknya dilacak (mis. Mie Goreng
+  /// jadi bahan M+Telor) — dipakai picker resep, paritas web.
+  Future<List<InventoryItem>> ingredients({String search = '', bool includeSellable = false}) async {
+    final q = <String>[
+      if (search.trim().isNotEmpty) 'search=${Uri.encodeComponent(search.trim())}',
+      if (includeSellable) 'include_sellable=1',
+    ];
+    final path = '/admin/inventory/ingredients${q.isEmpty ? '' : '?${q.join('&')}'}';
     final res = await _api.get(path);
     final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
     return list.whereType<Map>().map((e) => InventoryItem.fromJson(Map<String, dynamic>.from(e))).toList();

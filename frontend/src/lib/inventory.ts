@@ -363,9 +363,13 @@ export async function deleteRecipe(itemId: string): Promise<void> {
   await api.delete(`/admin/inventory/items/${itemId}/recipe`);
 }
 
-// Bahan baku + item terlacak (kandidat bahan) untuk picker resep.
-export async function listIngredients(search = ""): Promise<InventoryItem[]> {
-  const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+// Bahan baku untuk picker resep. includeSellable=true ikut menyertakan produk
+// jual yg stoknya dilacak (mis. Mie Goreng jadi bahan M+Telor) — paritas mobile.
+export async function listIngredients(search = "", includeSellable = false): Promise<InventoryItem[]> {
+  const p = new URLSearchParams();
+  if (search.trim()) p.set("search", search.trim());
+  if (includeSellable) p.set("include_sellable", "1");
+  const qs = p.toString() ? `?${p.toString()}` : "";
   const { data } = await api.get(`/admin/inventory/ingredients${qs}`);
   const list = Array.isArray(data?.items) ? data.items : [];
   return list.map(toItem);
