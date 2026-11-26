@@ -1011,16 +1011,16 @@ class _DetailView extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.radius)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.hourglass_top_rounded, size: 18, color: BK.pend),
+          Icon(d.statusRaw == 'confirmed' ? Icons.lock_outline_rounded : Icons.hourglass_top_rounded, size: 18, color: BK.pend),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(d.statusRaw == 'confirmed'
-                    ? 'Slot dikunci · ${d.depositTerm} Rp${rupiah(d.depositAmount)} menyusul'
+                    ? 'Slot sudah dikunci'
                     : 'Menunggu ${d.depositTerm} · Rp${rupiah(d.depositAmount)}',
                 style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text(d.statusRaw == 'confirmed'
-                    ? 'Slot aman, tidak akan auto-batal. ${d.depositTerm} tetap ditagih — sesi bisa dimulai setelah ${d.depositTerm} masuk (atau di-override).'
+                    ? '${d.depositTerm} Rp${rupiah(d.depositAmount)} belum dibayar. Sesi bisa dimulai setelah ${d.depositTerm} masuk.'
                     : 'Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
             // Batas auto-cancel (hold): lewat ini booking dilepas otomatis & slot
