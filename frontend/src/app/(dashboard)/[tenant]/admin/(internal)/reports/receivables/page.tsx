@@ -8,10 +8,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reportAsOfLabel, reportDateCell, type ReportDoc } from "@/lib/report-export";
@@ -28,14 +28,6 @@ type CustomerDebt = {
   dp_amount?: number;
   oldest?: string;
 };
-
-// 08xx / +62xx / 62xx → 62xx (format wa.me). "" bila tak valid.
-function waNumber(raw: string): string {
-  let d = raw.replace(/\D/g, "");
-  if (d.startsWith("0")) d = `62${d.slice(1)}`;
-  else if (d.startsWith("8")) d = `62${d}`;
-  return d.length >= 10 ? d : "";
-}
 
 function daysSince(iso?: string): number {
   const t = new Date(String(iso || "")).getTime();
@@ -56,6 +48,8 @@ export default function ReceivablesReportPage() {
   const [debts, setDebts] = useState<CustomerDebt[]>([]);
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<"size" | "age">("size");
 
   const load = useCallback(async () => {
     try {
@@ -90,6 +84,15 @@ export default function ReceivablesReportPage() {
     const amount = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
     return { count, amount };
   }, [rows]);
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = debts.filter(
+      (d) => !needle || String(d.customer || "").toLowerCase().includes(needle) || String(d.phone || "").includes(needle),
+    );
+    const t = (d: CustomerDebt) => new Date(String(d.oldest || "")).getTime() || Infinity;
+    return list.sort((a, b) => (sort === "age" ? t(a) - t(b) : Number(b.amount || 0) - Number(a.amount || 0)));
+  }, [debts, q, sort]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
@@ -145,47 +148,62 @@ export default function ReceivablesReportPage() {
         </Card>
       </ReportSection>
 
-      {/* Per pelanggan — urut sisa terbesar, dengan tombol tagih via WA. */}
+      {/* Per pelanggan — cari + urut Terbesar/Terlama (= mobile). Tagih WA di detail. */}
       {!loading && debts.length > 0 ? (
         <ReportSection label="Per pelanggan" count={debts.length}>
-          <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
-            {debts.map((d, i) => {
-              const amount = Number(d.amount || 0);
-              const age = daysSince(d.oldest);
-              const wa = waNumber(String(d.phone || ""));
-              const msg = `Halo ${d.customer || ""}, kami ingin mengingatkan sisa tagihan Anda sebesar ${formatIDR(amount)}${Number(d.count || 0) > 1 ? ` (${d.count} nota)` : ""}. Terima kasih.`;
-              return (
-                <div key={d.customer_id || i} className="flex items-center gap-2">
+          {debts.length > 5 ? (
+            <div className="relative mb-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / nomor…" className="h-10 rounded-xl pl-9" />
+            </div>
+          ) : null}
+          <div className="mb-2 flex gap-2">
+            {([["size", "Terbesar"], ["age", "Terlama"]] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setSort(k)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  sort === k
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-400">Tidak ada yang cocok</p>
+          ) : (
+            <Card className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
+              {shown.map((d, i) => {
+                const amount = Number(d.amount || 0);
+                const dp = Number(d.dp_amount || 0);
+                const age = daysSince(d.oldest);
+                return (
                   <Link
+                    key={d.customer_id || i}
                     href={`/admin/reports/receivables/customer?id=${encodeURIComponent(d.customer_id || "")}&name=${encodeURIComponent(d.customer || "")}`}
                     prefetch={false}
-                    className="-ml-4 flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-4 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                    className="-mx-4 flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{d.customer || "-"}</p>
                       <p className="text-xs text-slate-500">
-                        {d.count} nota · {age === 0 ? "hari ini" : `tertua ${age} hari`}
-                        {Number(d.dp_amount || 0) > 0 ? ` · sisa DP ${formatIDR(Number(d.dp_amount))}` : ""}
-                        {d.phone ? ` · ${d.phone}` : ""}
+                        {d.count} nota · {age === 0 ? "hari ini" : `${age} hari`}
                       </p>
                     </div>
-                    <span className={age > 30 ? "shrink-0 text-sm font-bold text-rose-600" : "shrink-0 text-sm font-bold text-slate-900 dark:text-white"}>
-                      {formatIDR(amount)}
-                    </span>
+                    <div className="shrink-0 text-right">
+                      <p className={`text-sm font-bold ${age > 30 ? "text-rose-600" : "text-slate-900 dark:text-white"}`}>{formatIDR(amount)}</p>
+                      {dp > 0 ? <p className="text-xs text-slate-500">DP {formatIDR(dp)}</p> : null}
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
                   </Link>
-                  {wa ? (
-                    <Button asChild size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-300">
-                      <a href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        Tagih
-                      </a>
-                    </Button>
-                  ) : null}
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
-                </div>
-              );
-            })}
-          </Card>
+                );
+              })}
+            </Card>
+          )}
         </ReportSection>
       ) : null}
 

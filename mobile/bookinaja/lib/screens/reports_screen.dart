@@ -2694,17 +2694,7 @@ class _PiutangSection extends StatelessWidget {
             ],
             if (controller.receivablesByCustomer.isNotEmpty) ...[
               const SizedBox(height: 16),
-              _sectionLabel('PER PELANGGAN', count: controller.receivablesByCustomer.length),
-              const SizedBox(height: 8),
-              BKCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: Column(children: [
-                  for (int i = 0; i < controller.receivablesByCustomer.length; i++) ...[
-                    _DebtorTile(controller.receivablesByCustomer[i]),
-                    if (i < controller.receivablesByCustomer.length - 1) const Divider(height: 1, color: BK.line),
-                  ],
-                ]),
-              ),
+              _DebtorList(rows: controller.receivablesByCustomer),
             ],
           ],
         );
@@ -4079,6 +4069,85 @@ class _InsightBars extends StatelessWidget {
 }
 
 /// Satu pelanggan berpiutang + tombol tagih via WhatsApp.
+/// Daftar piutang per pelanggan: cari (nama/no HP) + urutan Terbesar/Terlama.
+/// Tagih WA ada di layar detail pelanggan — baris cukup nama, info, nominal.
+class _DebtorList extends StatefulWidget {
+  final List<InsightRow> rows;
+  const _DebtorList({required this.rows});
+  @override
+  State<_DebtorList> createState() => _DebtorListState();
+}
+
+class _DebtorListState extends State<_DebtorList> {
+  final _q = TextEditingController();
+  bool _oldest = false;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.text.trim().toLowerCase();
+    final rows = widget.rows
+        .where((r) => q.isEmpty || r.label.toLowerCase().contains(q) || r.phone.contains(q))
+        .toList();
+    if (_oldest) {
+      rows.sort((a, b) => (a.date ?? DateTime(2100)).compareTo(b.date ?? DateTime(2100)));
+    } else {
+      rows.sort((a, b) => b.value.compareTo(a.value));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionLabel('PER PELANGGAN', count: widget.rows.length),
+      const SizedBox(height: 8),
+      if (widget.rows.length > 5) ...[
+        TextField(
+          controller: _q,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Cari nama / nomor…',
+            prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+            suffixIcon: _q.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 18, color: BK.ink3),
+                    onPressed: () => setState(_q.clear),
+                  ),
+            isDense: true,
+            filled: true,
+            fillColor: BK.card,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      Wrap(spacing: 8, children: [
+        bkChoiceChip('Terbesar', !_oldest, () => setState(() => _oldest = false)),
+        bkChoiceChip('Terlama', _oldest, () => setState(() => _oldest = true)),
+      ]),
+      const SizedBox(height: 8),
+      if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: Text('Tidak ada yang cocok', style: BKText.hintN)),
+        )
+      else
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Column(children: [
+            for (int i = 0; i < rows.length; i++) ...[
+              _DebtorTile(rows[i]),
+              if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
 class _DebtorTile extends StatelessWidget {
   final InsightRow r;
   const _DebtorTile(this.r);
@@ -4094,47 +4163,32 @@ class _DebtorTile extends StatelessWidget {
   Widget build(BuildContext context) {
     // Nota bertanggal ke depan (booking belum jalan) → 0, bukan minus.
     final age = r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
-    final wa = _wa(r.phone);
     return InkWell(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => _ReceivablesCustomerScreen(debtor: r),
       )),
       child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text(
-              '${r.count} nota · ${age == 0 ? 'hari ini' : 'tertua $age hari'}${r.extra > 0 ? ' · sisa DP Rp ${rupiah(r.extra)}' : ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: BKText.hintN,
-            ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Text('Rp ${rupiah(r.value)}',
-            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: age > 30 ? BK.crit : BK.ink)),
-        if (wa.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Tagih via WhatsApp',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chat_outlined, size: 20, color: BK.live),
-            onPressed: () async {
-              final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(r.value)}'
-                  '${r.count > 1 ? ' (${r.count} nota)' : ''}. Terima kasih.';
-              final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
-              if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && context.mounted) {
-                BkToast.error(context, 'Tak bisa membuka WhatsApp');
-              }
-            },
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('${r.count} nota · ${age == 0 ? 'hari ini' : '$age hari'}', style: BKText.hintN),
+            ]),
           ),
-        ],
-        const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
-      ]),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(r.value)}',
+                style: BKText.bodyStrong.copyWith(color: age > 30 ? BK.crit : BK.ink)),
+            if (r.extra > 0) ...[
+              const SizedBox(height: 2),
+              Text('DP Rp ${rupiah(r.extra)}', style: BKText.hintN),
+            ],
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
+        ]),
       ),
     );
   }
