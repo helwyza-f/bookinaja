@@ -131,33 +131,22 @@ class BookingItemsAdder extends StatelessWidget {
       if (d.extendPackages.isNotEmpty) (kind: 'package', label: 'Durasi', icon: Icons.timer_outlined),
       if (addonEnabled && d.resourceAddons.isNotEmpty) (kind: 'addon', label: 'Add-on', icon: Icons.add_circle_outline),
       if (fnbEnabled) (kind: 'fnb', label: 'Menu', icon: Icons.restaurant_outlined),
-      (kind: 'custom', label: compact ? 'Biaya' : 'Biaya lain', icon: Icons.edit_note_rounded),
+      (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
     if (compact) {
-      // Satu langkah, rata: 4 tombol sama lebar (outline tipis) → tak ada
-      // yang terdesak ke pinggir.
-      return Row(children: [
-        for (int i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(BK.rSm),
-              onTap: () => _open(context, actions[i].kind),
-              child: Container(
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Text('+ ${actions[i].label}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.small.copyWith(color: BK.ink2)),
-              ),
+      // Satu langkah, ringan: link teks aksen (tanpa kotak) di kaki daftar.
+      return Wrap(spacing: 4, children: [
+        for (final a in actions)
+          TextButton(
+            onPressed: () => _open(context, a.kind),
+            style: TextButton.styleFrom(
+              foregroundColor: BK.accent,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 34),
             ),
+            child: Text('+ ${a.label}', style: BKText.bodySm.copyWith(color: BK.accent)),
           ),
-        ],
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

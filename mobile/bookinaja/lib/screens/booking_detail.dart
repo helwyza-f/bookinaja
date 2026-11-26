@@ -570,48 +570,51 @@ class _DetailView extends StatelessWidget {
               BKCard(child: Column(children: [
               if (lines.isEmpty && !editable)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),
+              // Baris item seragam: nama (+keterangan kecil) kiri, harga kanan
+              // satu kolom. Aksi per item (ganti paket / kurangi) lewat tap baris
+              // → sheet, jadi tak ada ikon yang menggeser kolom harga.
               for (final o in lines)
-                Row(children: [
-                  Expanded(
-                    child: Builder(builder: (_) {
-                      final canSwap = editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty;
-                      final r = row(
-                        '${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}${o.postSession ? '  · setelah sesi' : ''}',
-                        'Rp${rupiah(o.subtotal)}',
-                      );
-                      if (!canSwap) return r;
-                      // Ganti paket: link kecil di bawah nama, bukan tombol nyempil.
-                      return InkWell(
-                        onTap: () => showSwapPackageSheet(context, d: d, line: o, onChanged: reload),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Padding(padding: const EdgeInsets.only(bottom: 0), child: r),
-                          Transform.translate(
-                            offset: const Offset(0, -4),
-                            child: Text('Ganti paket', style: BKText.small.copyWith(color: BK.accent)),
+                Builder(builder: (_) {
+                  final canSwap = editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty;
+                  final canReduce = editable && o.id.isNotEmpty &&
+                      (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity));
+                  final sub = [
+                    if (o.quantity > 1) '${o.quantity} × Rp${rupiah((o.subtotal / o.quantity).round())}',
+                    if (o.postSession) 'setelah sesi',
+                  ].join(' · ');
+                  final tappable = canSwap || canReduce;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(BK.r8),
+                    onTap: !tappable
+                        ? null
+                        : () => _itemActions(context, d, o,
+                            canSwap: canSwap, canReduce: canReduce, reload: reload),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+                            if (sub.isNotEmpty)
+                              Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: BKText.hintN.copyWith(color: BK.ink3))),
+                          ]),
+                        ),
+                        const SizedBox(width: 10),
+                        Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
+                        if (editable)
+                          SizedBox(
+                            width: 22,
+                            child: tappable
+                                ? const Align(alignment: Alignment.centerRight, child: Icon(Icons.more_vert_rounded, size: 16, color: BK.ink3))
+                                : null,
                           ),
-                        ]),
-                      );
-                    }),
-                  ),
-                  if (editable &&
-                      o.id.isNotEmpty &&
-                      (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity)))
-                    IconButton(
-                      tooltip: 'Kurangi 1',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.remove_circle_outline_rounded, size: 20, color: BK.ink3),
-                      onPressed: () => reduceBookingLine(
-                        context,
-                        bookingId: d.id,
-                        line: o,
-                        unitPrice: o.quantity > 0 ? (o.subtotal / o.quantity).round() : o.subtotal,
-                        onChanged: reload,
-                      ),
+                      ]),
                     ),
-                ]),
+                  );
+                }),
               // Tambah item: chip satu-langkah di bawah daftar item.
               if (editable) ...[
-                if (lines.isNotEmpty) const SizedBox(height: 6),
+                if (lines.isNotEmpty) const SizedBox(height: 2),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: BookingItemsAdder(
@@ -1013,6 +1016,51 @@ class _DetailView extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
+  }
+
+  Future<void> _itemActions(BuildContext context, BookingDetail d, OrderLine o,
+      {required bool canSwap, required bool canReduce, required Future<void> Function() reload}) async {
+    final pick = await showAdaptiveSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(color: BK.card, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(o.name, style: BKText.title),
+            const SizedBox(height: 8),
+            if (canSwap)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.swap_horiz_rounded, color: BK.accent),
+                title: Text('Ganti paket', style: BKText.bodyStrong),
+                onTap: () => Navigator.pop(ctx, 'swap'),
+              ),
+            if (canReduce)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.remove_circle_outline_rounded, color: BK.crit),
+                title: Text(o.quantity > 1 ? 'Kurangi 1' : 'Hapus item', style: BKText.bodyStrong.copyWith(color: BK.crit)),
+                onTap: () => Navigator.pop(ctx, 'reduce'),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (!context.mounted || pick == null) return;
+    if (pick == 'swap') {
+      await showSwapPackageSheet(context, d: d, line: o, onChanged: reload);
+    } else {
+      await reduceBookingLine(
+        context,
+        bookingId: d.id,
+        line: o,
+        unitPrice: o.quantity > 0 ? (o.subtotal / o.quantity).round() : o.subtotal,
+        onChanged: reload,
+      );
+    }
   }
 
   // Baris penutup kartu (Total / Sisa) — hierarki sama di semua kartu angka.
