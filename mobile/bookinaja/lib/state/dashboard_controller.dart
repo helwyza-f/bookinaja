@@ -72,13 +72,19 @@ class DashboardController extends ChangeNotifier {
   int get overtimeCount => live.where((s) => (s.remainingMin ?? 0) < 0).length;
 
   /// Sesi lewat > 24 jam = lupa ditutup. Dipisah dari [live] (paritas web).
-  int staleCount = 0;
+  List<LiveSession> staleSessions = const [];
+  int get staleCount => staleSessions.length;
+
+  /// Sesi berjalan yang lewat jam selesai (< 24 jam).
+  List<LiveSession> get overtimeSessions => live.where((s) => (s.remainingMin ?? 0) < 0).toList();
 
   /// Belum dimulai padahal jam selesai sudah lewat (tandai no-show/mulai/batal).
-  int overdueCount = 0;
+  List<Booking> overdueBookings = const [];
+  int get overdueCount => overdueBookings.length;
 
   /// Sudah bayar tapi booking gugur → refund manual.
-  int refundCount = 0;
+  List<Booking> refundBookings = const [];
+  int get refundCount => refundBookings.length;
 
   /// Total aksi menunggu untuk hero — RUMUS SAMA dgn web (jumlah item
   /// "Perlu ditindak"): order kasir + belum ditutup + lewat waktu + lewat
@@ -101,7 +107,10 @@ class DashboardController extends ChangeNotifier {
       load();
     } else {
       _refreshDebounce?.cancel();
-      omzet = bookingsToday = needsAction = activeCount = staleCount = overdueCount = refundCount = 0;
+      omzet = bookingsToday = needsAction = activeCount = 0;
+      staleSessions = const [];
+      overdueBookings = const [];
+      refundBookings = const [];
       posOmzet = 0;
       posActionOrders = const [];
       live = const [];
@@ -219,18 +228,22 @@ class DashboardController extends ChangeNotifier {
       bookingsToday = s?.bookingsToday ?? 0;
       final allLive = r[1] as List<LiveSession>;
       bool stale(LiveSession s) => (s.remainingMin ?? 0) < -kStaleSessionMin;
-      staleCount = allLive.where(stale).length;
+      staleSessions = allLive.where(stale).toList()
+        ..sort((a, b) => (a.remainingMin ?? 0).compareTo(b.remainingMin ?? 0));
       // Paling mendesak dulu (lewat → hampir habis → sisanya), paritas web.
       live = allLive.where((s) => !stale(s)).toList()
         ..sort((a, b) => (a.remainingMin ?? 1 << 30).compareTo(b.remainingMin ?? 1 << 30));
       activeCount = live.length;
       final bookings = r[2] as List<Booking>;
       final nowTs = DateTime.now();
-      overdueCount = bookings.where((b) =>
+      // Terlama dulu (paling lama terbengkalai di atas), paritas web.
+      overdueBookings = bookings.where((b) =>
           (b.status == BookingStatus.pending || b.status == BookingStatus.dp ||
               b.status == BookingStatus.review || b.status == BookingStatus.paid) &&
-          b.endAt != null && b.endAt!.isBefore(nowTs)).length;
-      refundCount = bookings.where((b) => b.needsRefund).length;
+          b.endAt != null && b.endAt!.isBefore(nowTs)).toList()
+        ..sort((a, b) => (a.startAt ?? nowTs).compareTo(b.startAt ?? nowTs));
+      refundBookings = bookings.where((b) => b.needsRefund).toList()
+        ..sort((a, b) => (a.startAt ?? nowTs).compareTo(b.startAt ?? nowTs));
       needsAction = overdueCount + refundCount;
       // "Akan datang": belum mulai (start > now), bukan sesi live / batal.
       // Ambil beberapa yang paling dekat saja — home cuma glance.

@@ -77,15 +77,18 @@ String whenLabel(DateTime d) {
   final diff = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
   if (diff == 0) return 'Hari ini ${_hm(d)}';
   if (diff == 1) return 'Besok ${_hm(d)}';
+  if (diff == -1) return 'Kemarin ${_hm(d)}';
   const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]} ${_hm(d)}';
 }
 
-/// "dalam 25 mnt" / "dalam 2j 10m" / "dalam 3 hari".
+/// "dalam 25 mnt" / "dalam 2j 10m" / "3 hari lalu" (masa lalu utk daftar
+/// lewat jadwal/refund).
 String relLabel(DateTime d) {
   final min = d.difference(DateTime.now()).inMinutes;
-  return min <= 0 ? 'sekarang' : 'dalam ${humanDuration(min)}';
+  if (min == 0) return 'sekarang';
+  return min > 0 ? 'dalam ${humanDuration(min)}' : '${humanDuration(min)} lalu';
 }
 
 String hhmm(DateTime? d) => d == null ? '' : _hm(d);

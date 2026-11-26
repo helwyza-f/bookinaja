@@ -944,21 +944,84 @@ class _TileCard extends StatelessWidget {
       );
 }
 
-typedef _Act = ({String label, int count, String detail, IconData icon, Color color});
+typedef _Act = ({String kind, String label, int count, String detail, IconData icon, Color color});
 
 /// Item "Perlu ditindak" — urutan & teks sama dgn actionQueue web.
 List<_Act> _actions(DashboardController d) => [
       if (d.posNeedsAction > 0)
-        (label: 'Order kasir terbuka', count: d.posNeedsAction, detail: 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.', icon: Icons.schedule_rounded, color: BK.accent),
+        (kind: 'pos', label: 'Order kasir terbuka', count: d.posNeedsAction, detail: 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.', icon: Icons.schedule_rounded, color: BK.accent),
       if (d.staleCount > 0)
-        (label: 'Belum ditutup', count: d.staleCount, detail: 'Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.', icon: Icons.error_outline, color: BK.crit),
+        (kind: 'stale', label: 'Belum ditutup', count: d.staleCount, detail: 'Sesi sudah lewat lebih dari sehari tapi belum diselesaikan.', icon: Icons.error_outline, color: BK.crit),
       if (d.overtimeCount > 0)
-        (label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
+        (kind: 'overtime', label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
       if (d.overdueCount > 0)
-        (label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
+        (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
       if (d.refundCount > 0)
-        (label: 'Perlu refund', count: d.refundCount, detail: 'Pelanggan sudah bayar tapi booking tidak berlaku.', icon: Icons.account_balance_wallet_outlined, color: BK.crit),
+        (kind: 'refund', label: 'Perlu refund', count: d.refundCount, detail: 'Pelanggan sudah bayar tapi booking tidak berlaku.', icon: Icons.account_balance_wallet_outlined, color: BK.crit),
     ];
+
+/// Daftar lengkap satu kategori "Perlu ditindak" (Belum ditutup / Lewat
+/// waktu / Lewat jadwal / Perlu refund / Order kasir). Data = DashboardController
+/// (ikut ter-refresh saat kembali dari detail). Paritas halaman web
+/// /admin/dashboard/perlu-ditindak?kind=…
+class _ActionListScreen extends StatelessWidget {
+  final String kind;
+  final String title;
+  const _ActionListScreen({required this.kind, required this.title});
+
+  static const _hints = {
+    'pos': 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.',
+    'stale': 'Sesi lewat lebih dari sehari tapi belum diselesaikan. Buka lalu akhiri / lunasi.',
+    'overtime': 'Sudah melewati jam selesai — akhiri atau perpanjang sesi.',
+    'overdue': 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.',
+    'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku — kembalikan dana.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final d = context.watch<DashboardController>();
+    final List<Widget> tiles = switch (kind) {
+      'pos' => [for (final o in d.posActionOrders) BKCard(padding: const EdgeInsets.symmetric(horizontal: 14), child: _AttentionOrderRow(o))],
+      'stale' => [for (final s in d.staleSessions) _LiveRow(s)],
+      'overtime' => [for (final s in d.overtimeSessions) _LiveRow(s)],
+      'overdue' => [for (final b in d.overdueBookings) _UpcomingRow(b, strip: BK.pend)],
+      'refund' => [for (final b in d.refundBookings) _UpcomingRow(b, strip: BK.crit)],
+      _ => const <Widget>[],
+    };
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text(title, style: BKText.title),
+        ),
+        body: RefreshIndicator(
+          onRefresh: () => context.read<DashboardController>().load(silent: true),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Text(_hints[kind] ?? '', style: BKText.captionN),
+              const SizedBox(height: 12),
+              _SectionLabel(title.toUpperCase(), count: tiles.length),
+              const SizedBox(height: 9),
+              if (tiles.isEmpty)
+                const _EmptyCard('Semua beres', 'Tidak ada yang perlu ditindak di sini.')
+              else
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  t,
+                ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ActionItem extends StatelessWidget {
   final _Act a;
@@ -967,7 +1030,9 @@ class _ActionItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final soft = a.color == BK.crit ? BK.critSoft : (a.color == BK.accent ? BK.accentSoft : BK.pendSoft);
     return InkWell(
-      onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
+      // Buka daftar khusus kategori ini (judul = label), paritas web
+      // /admin/dashboard/perlu-ditindak?kind=…
+      onTap: () => _go(context, _ActionListScreen(kind: a.kind, title: a.label)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(children: [
@@ -1003,11 +1068,12 @@ class _ActionItem extends StatelessWidget {
 
 class _UpcomingRow extends StatelessWidget {
   final Booking b;
-  const _UpcomingRow(this.b);
+  final Color strip;
+  const _UpcomingRow(this.b, {this.strip = BK.pend});
   @override
   Widget build(BuildContext context) {
     return _TileCard(
-      strip: BK.pend,
+      strip: strip,
       onTap: () async {
         await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
         if (context.mounted) context.read<DashboardController>().load(silent: true); // senyap: tanpa skeleton

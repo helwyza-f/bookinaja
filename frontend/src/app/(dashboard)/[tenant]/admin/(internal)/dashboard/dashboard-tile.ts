@@ -78,11 +78,14 @@ export function whenLabel(d: Date, now = new Date()): string {
   const diff = Math.round((day(d) - day(now)) / 86_400_000);
   if (diff === 0) return `Hari ini ${hhmm(d)}`;
   if (diff === 1) return `Besok ${hhmm(d)}`;
+  if (diff === -1) return `Kemarin ${hhmm(d)}`;
   return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${hhmm(d)}`;
 }
 
-/** "dalam 25 mnt" / "dalam 2j 10m" / "dalam 3 hari". */
+/** "dalam 25 mnt" / "dalam 2j 10m" / "3 hari lalu" (masa lalu utk daftar
+ *  lewat jadwal/refund). Sama dgn relLabel dashboard_tile.dart. */
 export function relLabel(d: Date, now = Date.now()): string {
   const min = Math.round((d.getTime() - now) / 60000);
-  return min <= 0 ? "sekarang" : `dalam ${humanDuration(min)}`;
+  if (min === 0) return "sekarang";
+  return min > 0 ? `dalam ${humanDuration(min)}` : `${humanDuration(min)} lalu`;
 }
