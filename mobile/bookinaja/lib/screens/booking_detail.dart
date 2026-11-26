@@ -544,50 +544,6 @@ class _DetailView extends StatelessWidget {
     ];
 
     final info = <Widget>[
-        // C1: "Sisa" = yang benar-benar belum dibayar (grandTotal − paid), bukan
-        // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
-        // "Lunas" hanya saat pembayaran benar-benar settled.
-        _sectionLabel('Ringkasan pembayaran'),
-        _paymentSummary(d),
-        if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Override DP', style: BKText.micro.copyWith(color: BK.pend, letterSpacing: 0.6)),
-              const SizedBox(height: 3),
-              Text([
-                if (d.depositOverrideReason.isNotEmpty) d.depositOverrideReason else 'Sesi dijalankan tanpa DP.',
-                if (d.depositOverrideBy.isNotEmpty) 'Disetujui ${d.depositOverrideBy}',
-              ].join(' · '), style: BKText.captionN.copyWith(color: BK.ink2)),
-            ]),
-          ),
-        ],
-
-        _sectionLabel('Catatan internal'),
-        // Tampil bila ada jawaban, atau admin bisa mengisi (tenant punya pertanyaan).
-        BookingAnswersCard(
-          answers: d.formAnswers,
-          bookingId: d.id,
-          resourceId: d.resourceId,
-          canEdit: auth.can(Perm.bookingsUpdate),
-          onChanged: context.read<BookingDetailController>().load,
-        ),
-        _notesCard(context, d, disabled),
-
-        // Riwayat pembayaran (attempt yang sudah diverifikasi / ditolak)
-        if (d.historyAttempts.isNotEmpty) ...[
-          _sectionLabel('Riwayat pembayaran'),
-          BKCard(child: Column(children: [
-            for (int i = 0; i < d.historyAttempts.length; i++) ...[
-              if (i > 0) const Divider(height: 18, color: BK.line),
-              _historyRow(context, d.historyAttempts[i]),
-            ],
-          ])),
-        ],
-
         // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
         if (d.orders.isNotEmpty || d.options.isNotEmpty || (d.canEditItems && auth.can(Perm.posOrderAdd))) ...[
           Builder(builder: (_) {
@@ -672,6 +628,50 @@ class _DetailView extends StatelessWidget {
             ])),
             ]);
           }),
+        ],
+
+        // C1: "Sisa" = yang benar-benar belum dibayar (grandTotal − paid), bukan
+        // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
+        // "Lunas" hanya saat pembayaran benar-benar settled.
+        _sectionLabel('Ringkasan pembayaran'),
+        _paymentSummary(d),
+        if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Override DP', style: BKText.micro.copyWith(color: BK.pend, letterSpacing: 0.6)),
+              const SizedBox(height: 3),
+              Text([
+                if (d.depositOverrideReason.isNotEmpty) d.depositOverrideReason else 'Sesi dijalankan tanpa DP.',
+                if (d.depositOverrideBy.isNotEmpty) 'Disetujui ${d.depositOverrideBy}',
+              ].join(' · '), style: BKText.captionN.copyWith(color: BK.ink2)),
+            ]),
+          ),
+        ],
+
+        _sectionLabel('Catatan internal'),
+        // Tampil bila ada jawaban, atau admin bisa mengisi (tenant punya pertanyaan).
+        BookingAnswersCard(
+          answers: d.formAnswers,
+          bookingId: d.id,
+          resourceId: d.resourceId,
+          canEdit: auth.can(Perm.bookingsUpdate),
+          onChanged: context.read<BookingDetailController>().load,
+        ),
+        _notesCard(context, d, disabled),
+
+        // Riwayat pembayaran (attempt yang sudah diverifikasi / ditolak)
+        if (d.historyAttempts.isNotEmpty) ...[
+          _sectionLabel('Riwayat pembayaran'),
+          BKCard(child: Column(children: [
+            for (int i = 0; i < d.historyAttempts.length; i++) ...[
+              if (i > 0) const Divider(height: 18, color: BK.line),
+              _historyRow(context, d.historyAttempts[i]),
+            ],
+          ])),
         ],
 
         // Aturan harga fleksibel (happy hour/peak) — snapshot saat booking dibuat.
