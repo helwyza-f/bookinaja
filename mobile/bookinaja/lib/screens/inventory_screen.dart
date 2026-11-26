@@ -118,9 +118,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
           scrolledUnderElevation: 0,
           elevation: 0,
           titleSpacing: 16,
+          // "Stok" (= judul web) — "Stok & Inventory" ukuran h2 terpotong oleh
+          // ikon pengaturan + tombol "Hitung stok" di HP.
           title: Text(
-            'Stok & Inventory',
-            style: BKText.h2.copyWith(fontWeight: FontWeight.w900),
+            'Stok',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: BKText.title,
           ),
           actions: [
             if (context.read<AuthController>().can(Perm.settingsContent))
