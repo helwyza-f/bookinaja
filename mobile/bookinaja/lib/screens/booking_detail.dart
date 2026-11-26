@@ -1014,13 +1014,21 @@ class _DetailView extends StatelessWidget {
           const Icon(Icons.hourglass_top_rounded, size: 18, color: BK.pend),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Menunggu ${d.depositTerm} · Rp${rupiah(d.depositAmount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+            Text(d.statusRaw == 'confirmed'
+                    ? 'Slot dikunci · ${d.depositTerm} Rp${rupiah(d.depositAmount)} menyusul'
+                    : 'Menunggu ${d.depositTerm} · Rp${rupiah(d.depositAmount)}',
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
-            Text('Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
+            Text(d.statusRaw == 'confirmed'
+                    ? 'Slot aman, tidak akan auto-batal. ${d.depositTerm} tetap ditagih — sesi bisa dimulai setelah ${d.depositTerm} masuk (atau di-override).'
+                    : 'Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
             // Batas auto-cancel (hold): lewat ini booking dilepas otomatis & slot
             // kembali kosong. Tak berlaku bila bukti sudah diajukan (nunggu verifikasi).
-            if (d.holdUntil != null &&
+            // Expiry backend hanya menyasar status pending → setelah slot
+            // dikunci (confirmed) peringatan ini tak berlaku lagi.
+            if (d.statusRaw == 'pending' &&
+                d.holdUntil != null &&
                 d.holdUntil!.isAfter(DateTime.now()) &&
                 d.paymentStatus != 'awaiting_verification') ...[
               const SizedBox(height: 6),
