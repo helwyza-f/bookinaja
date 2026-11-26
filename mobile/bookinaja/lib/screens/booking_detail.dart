@@ -545,7 +545,7 @@ class _DetailView extends StatelessWidget {
 
     final info = <Widget>[
         // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
-        if (d.orders.isNotEmpty || d.options.isNotEmpty || (d.canEditItems && auth.can(Perm.posOrderAdd))) ...[
+        ...[
           Builder(builder: (_) {
             final lines = _aggregate(d.orderedLines);
             final editable = d.canEditItems && auth.can(Perm.posOrderAdd);
@@ -566,7 +566,7 @@ class _DetailView extends StatelessWidget {
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _sectionLabel('Rincian pesanan'),
+              _sectionLabel('Tagihan'),
               BKCard(child: Column(children: [
               if (lines.isEmpty && !editable)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),
@@ -612,11 +612,21 @@ class _DetailView extends StatelessWidget {
                     ),
                   );
                 }),
+              // Satu kartu tagihan gaya struk: item → promo → Total → Dibayar → Sisa.
+              if (hasDiscount)
+                row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
+              row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
+              row('Dibayar', '− Rp${rupiah(d.paidAmount.clamp(0, d.grandTotal))}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
+              d.isPaymentSettled
+                  ? _totalRow('Sisa', 'Lunas', color: BK.live)
+                  : _totalRow('Sisa', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', color: BK.pend),
               // Tambah item: chip satu-langkah di bawah daftar item.
               if (editable) ...[
-                if (lines.isNotEmpty) const SizedBox(height: 2),
-                Align(
-                  alignment: Alignment.centerLeft,
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
                   child: BookingItemsAdder(
                     d: d,
                     onChanged: reload,
@@ -626,13 +636,6 @@ class _DetailView extends StatelessWidget {
                   ),
                 ),
               ],
-              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
-              if (hasDiscount) ...[
-                row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2)),
-                row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
-                const SizedBox(height: 4),
-              ],
-              _totalRow('Total', 'Rp${rupiah(d.grandTotal)}'),
             ])),
             ]);
           }),
@@ -641,8 +644,6 @@ class _DetailView extends StatelessWidget {
         // C1: "Sisa" = yang benar-benar belum dibayar (grandTotal − paid), bukan
         // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
         // "Lunas" hanya saat pembayaran benar-benar settled.
-        _sectionLabel('Ringkasan pembayaran'),
-        _paymentSummary(d),
         if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
           const SizedBox(height: 10),
           Container(
@@ -1068,30 +1069,6 @@ class _DetailView extends StatelessWidget {
         Expanded(child: Text(l, style: BKText.bodyStrong)),
         Text(v, style: BKText.title.copyWith(color: color)),
       ]);
-
-  // Ringkasan pembayaran: Total sudah ada di Rincian pesanan → di sini cukup
-  // Dibayar lalu Sisa (atau Lunas). Hierarki sama dgn kartu rincian.
-  Widget _paymentSummary(BookingDetail d) {
-    final total = d.grandTotal;
-    final paid = d.paidAmount.clamp(0, total);
-    final due = (total - paid).clamp(0, total);
-    final settled = d.isPaymentSettled;
-    return BKCard(
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            Expanded(child: Text('Dibayar', style: BKText.bodySmN.copyWith(color: BK.ink2))),
-            Text('Rp${rupiah(paid)}', style: BKText.bodyMd.copyWith(color: paid > 0 ? BK.live : BK.ink)),
-          ]),
-        ),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
-        settled
-            ? _totalRow('Sisa', 'Lunas', color: BK.live)
-            : _totalRow('Sisa', 'Rp${rupiah(due)}', color: BK.pend),
-      ]),
-    );
-  }
 
   Widget _waitingDpBanner(BookingDetail d) => Container(
         margin: const EdgeInsets.only(bottom: 6),

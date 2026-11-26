@@ -134,18 +134,27 @@ class BookingItemsAdder extends StatelessWidget {
       (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
     if (compact) {
-      // Satu langkah, ringan: link teks aksen (tanpa kotak) di kaki daftar.
-      return Wrap(spacing: 4, children: [
-        for (final a in actions)
-          TextButton(
+      // Satu langkah: grid 2 kolom tombol outline tipis, sama lebar.
+      Widget btn(({String kind, String label, IconData icon}) a) => OutlinedButton(
             onPressed: () => _open(context, a.kind),
-            style: TextButton.styleFrom(
+            style: OutlinedButton.styleFrom(
               foregroundColor: BK.accent,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              minimumSize: const Size(0, 34),
+              side: const BorderSide(color: BK.line),
+              minimumSize: const Size(0, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
-            child: Text('+ ${a.label}', style: BKText.bodySm.copyWith(color: BK.accent)),
+            child: Text('+ ${a.label}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(color: BK.accent)),
+          );
+      return Column(children: [
+        for (int i = 0; i < actions.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+            child: Row(children: [
+              Expanded(child: btn(actions[i])),
+              const SizedBox(width: 6),
+              Expanded(child: i + 1 < actions.length ? btn(actions[i + 1]) : const SizedBox()),
+            ]),
           ),
       ]);
     }
