@@ -4080,7 +4080,8 @@ class _DebtorList extends StatefulWidget {
 
 class _DebtorListState extends State<_DebtorList> {
   final _q = TextEditingController();
-  bool _oldest = false;
+  bool _oldest = false; // urut: false = sisa terbesar, true = nota terlama
+  bool _overdue = false; // hanya yang lewat 30 hari
 
   @override
   void dispose() {
@@ -4088,45 +4089,109 @@ class _DebtorListState extends State<_DebtorList> {
     super.dispose();
   }
 
+  static int _age(InsightRow r) => r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
+
+  Future<void> _openFilter() async {
+    var oldest = _oldest, overdue = _overdue;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          Widget opt(String label, bool on, VoidCallback tap) => ListTile(
+                dense: true,
+                title: Text(label, style: BKText.bodyMd),
+                trailing: on ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
+                onTap: () => set(tap),
+              );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
+                  ),
+                ),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('URUTKAN', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+                opt('Sisa terbesar', !oldest, () => oldest = false),
+                opt('Nota terlama', oldest, () => oldest = true),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 2), child: Text('TAMPILKAN', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+                opt('Semua pelanggan', !overdue, () => overdue = false),
+                opt('Lewat 30 hari', overdue, () => overdue = true),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Terapkan')),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      _oldest = oldest;
+      _overdue = overdue;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = _q.text.trim().toLowerCase();
     final rows = widget.rows
         .where((r) => q.isEmpty || r.label.toLowerCase().contains(q) || r.phone.contains(q))
+        .where((r) => !_overdue || _age(r) > 30)
         .toList();
     if (_oldest) {
       rows.sort((a, b) => (a.date ?? DateTime(2100)).compareTo(b.date ?? DateTime(2100)));
     } else {
       rows.sort((a, b) => b.value.compareTo(a.value));
     }
+    final filtered = _oldest || _overdue;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionLabel('PER PELANGGAN', count: widget.rows.length),
       const SizedBox(height: 8),
-      if (widget.rows.length > 5) ...[
-        TextField(
-          controller: _q,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Cari nama / nomor…',
-            prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
-            suffixIcon: _q.text.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close, size: 18, color: BK.ink3),
-                    onPressed: () => setState(_q.clear),
-                  ),
-            isDense: true,
-            filled: true,
-            fillColor: BK.card,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Cari nama / nomor…',
+              prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+              suffixIcon: _q.text.isEmpty
+                  ? null
+                  : IconButton(icon: const Icon(Icons.close, size: 18, color: BK.ink3), onPressed: () => setState(_q.clear)),
+              isDense: true,
+              filled: true,
+              fillColor: BK.card,
+              border: border,
+              enabledBorder: border,
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-      ],
-      Wrap(spacing: 8, children: [
-        bkChoiceChip('Terbesar', !_oldest, () => setState(() => _oldest = false)),
-        bkChoiceChip('Terlama', _oldest, () => setState(() => _oldest = true)),
+        const SizedBox(width: 8),
+        Material(
+          color: filtered ? BK.accent.withValues(alpha: 0.08) : BK.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            side: BorderSide(color: filtered ? BK.accent : BK.line),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            onTap: _openFilter,
+            child: SizedBox(
+              width: 44, height: 44,
+              child: Icon(Icons.tune_rounded, size: 20, color: filtered ? BK.accent : BK.ink2),
+            ),
+          ),
+        ),
       ]),
       const SizedBox(height: 8),
       if (rows.isEmpty)

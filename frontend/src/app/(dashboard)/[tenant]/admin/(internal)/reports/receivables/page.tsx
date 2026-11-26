@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search } from "lucide-react";
+import { Check, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export default function ReceivablesReportPage() {
   const [, setRefreshing] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"size" | "age">("size");
+  const [overdue, setOverdue] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -88,11 +90,13 @@ export default function ReceivablesReportPage() {
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const list = debts.filter(
-      (d) => !needle || String(d.customer || "").toLowerCase().includes(needle) || String(d.phone || "").includes(needle),
+      (d) =>
+        (!needle || String(d.customer || "").toLowerCase().includes(needle) || String(d.phone || "").includes(needle)) &&
+        (!overdue || daysSince(d.oldest) > 30),
     );
     const t = (d: CustomerDebt) => new Date(String(d.oldest || "")).getTime() || Infinity;
     return list.sort((a, b) => (sort === "age" ? t(a) - t(b) : Number(b.amount || 0) - Number(a.amount || 0)));
-  }, [debts, q, sort]);
+  }, [debts, q, sort, overdue]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
@@ -151,27 +155,47 @@ export default function ReceivablesReportPage() {
       {/* Per pelanggan — cari + urut Terbesar/Terlama (= mobile). Tagih WA di detail. */}
       {!loading && debts.length > 0 ? (
         <ReportSection label="Per pelanggan" count={debts.length}>
-          {debts.length > 5 ? (
-            <div className="relative mb-2">
+          <div className="mb-2 flex gap-2">
+            <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / nomor…" className="h-10 rounded-xl pl-9" />
             </div>
-          ) : null}
-          <div className="mb-2 flex gap-2">
-            {([["size", "Terbesar"], ["age", "Terlama"]] as const).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setSort(k)}
-                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                  sort === k
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Urutkan & filter"
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
+                    sort === "age" || overdue
+                      ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-500/10"
+                      : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-56 p-1.5">
+                {[
+                  { head: "Urutkan", opts: [["Sisa terbesar", sort === "size", () => setSort("size")], ["Nota terlama", sort === "age", () => setSort("age")]] },
+                  { head: "Tampilkan", opts: [["Semua pelanggan", !overdue, () => setOverdue(false)], ["Lewat 30 hari", overdue, () => setOverdue(true)]] },
+                ].map((g) => (
+                  <div key={g.head} className="py-1">
+                    <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{g.head}</p>
+                    {g.opts.map(([label, on, act]) => (
+                      <button
+                        key={label as string}
+                        type="button"
+                        onClick={act as () => void}
+                        className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"
+                      >
+                        {label as string}
+                        {on ? <Check className="h-4 w-4 text-blue-600" /> : null}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </PopoverContent>
+            </Popover>
           </div>
           {shown.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-400">Tidak ada yang cocok</p>
