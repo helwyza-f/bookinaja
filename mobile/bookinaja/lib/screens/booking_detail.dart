@@ -242,39 +242,54 @@ class _DetailView extends StatelessWidget {
     ];
     if (items.isEmpty) return const [];
     return [
-      // Menu ⋯: kartu putih bersudut (tanpa tint ungu Material), item aman di
-      // atas, aksi berisiko dipisah garis tipis di bawah.
-      PopupMenuButton<int>(
+      // Menu ⋯ → bottom sheet aksi (pola sheet yg sama dgn layar lain): grup
+      // aksi aman & grup berisiko dalam kartu terpisah, target sentuh lega.
+      IconButton(
         icon: const Icon(Icons.more_vert_rounded),
-        enabled: !c.acting,
-        color: BK.card,
-        surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: Colors.black26,
-        offset: const Offset(0, 48),
-        constraints: const BoxConstraints(minWidth: 220),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BK.r14),
-          side: const BorderSide(color: BK.line),
-        ),
-        onSelected: (i) => items[i].$4(),
-        itemBuilder: (_) {
-          final firstDanger = items.indexWhere((e) => e.$3);
-          return [
-            for (int i = 0; i < items.length; i++) ...[
-              if (i == firstDanger && i > 0) const PopupMenuDivider(height: 9),
-              PopupMenuItem(
-                value: i,
-                height: 44,
-                child: Row(children: [
-                  Icon(items[i].$2, size: 19, color: items[i].$3 ? BK.crit : BK.ink2),
-                  const SizedBox(width: 12),
-                  Text(items[i].$1, style: BKText.bodyLg.copyWith(color: items[i].$3 ? BK.crit : BK.ink)),
-                ]),
-              ),
-            ],
-          ];
-        },
+        onPressed: c.acting
+            ? null
+            : () async {
+                final safe = [for (int i = 0; i < items.length; i++) if (!items[i].$3) i];
+                final risky = [for (int i = 0; i < items.length; i++) if (items[i].$3) i];
+                Widget group(BuildContext ctx, List<int> idx) => Container(
+                      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14)),
+                      child: Column(children: [
+                        for (int k = 0; k < idx.length; k++) ...[
+                          if (k > 0) const Divider(height: 1, indent: 52, color: BK.line),
+                          InkWell(
+                            onTap: () => Navigator.pop(ctx, idx[k]),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(children: [
+                                Icon(items[idx[k]].$2, size: 20, color: items[idx[k]].$3 ? BK.crit : BK.ink2),
+                                const SizedBox(width: 16),
+                                Expanded(child: Text(items[idx[k]].$1, style: BKText.bodyLg.copyWith(color: items[idx[k]].$3 ? BK.crit : BK.ink))),
+                              ]),
+                            ),
+                          ),
+                        ],
+                      ]),
+                    );
+                final pick = await showAdaptiveSheet<int>(
+                  context: context,
+                  backgroundColor: Colors.transparent,
+                  builder: (ctx) => Container(
+                    decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)))),
+                        const SizedBox(height: 14),
+                        if (safe.isNotEmpty) group(ctx, safe),
+                        if (safe.isNotEmpty && risky.isNotEmpty) const SizedBox(height: 10),
+                        if (risky.isNotEmpty) group(ctx, risky),
+                      ]),
+                    ),
+                  ),
+                );
+                if (pick != null) items[pick].$4();
+              },
       ),
     ];
   }
