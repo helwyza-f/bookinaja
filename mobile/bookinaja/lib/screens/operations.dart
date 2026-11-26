@@ -103,7 +103,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                   child: (_showSales && _section == 1)
                       // Riwayat: transaksi kasir final (reuse daftar yg sama
                       // dengan tab Riwayat di hub Pesanan pos_only).
-                      ? const KasirHistoryList(horizontalPadding: 0)
+                      ? KasirHistoryList(horizontalPadding: 0, includeBookings: !_posOnly)
                       : Column(
                           children: [
                             // Baris atas: pencarian + scan pesanan dalam satu row
@@ -308,6 +308,21 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
   }
 
   if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
+  // Nada booking = agenda layar Booking (bookingTone): berlangsung biru ·
+  // akan datang kuning · lunas hijau · lewat tapi belum lunas merah.
+  {
+    final p0 = it.paymentStatus.toLowerCase();
+    final settled = p0 == 'settled' || p0 == 'paid';
+    if (it.isActiveBooking) {
+      return it.remainingMinutes(now) <= 0
+          ? const _StatusMeta('Overtime', BK.crit)
+          : const _StatusMeta('Berlangsung', BK.accent);
+    }
+    final ended = it.endTime != null && it.endTime!.isBefore(now);
+    if (settled) return const _StatusMeta('Lunas', BK.live);
+    if (ended || it.status.toLowerCase() == 'completed') return const _StatusMeta('Belum lunas', BK.crit);
+    if (it.scheduledAt != null && it.scheduledAt!.isAfter(now)) return const _StatusMeta('Akan datang', BK.pend);
+  }
   if (it.needsBookingSettlement) {
     // Belum bayar sama sekali ≠ menunggu pelunasan (yg berarti DP sudah masuk).
     final p0 = it.paymentStatus.toLowerCase();
@@ -613,7 +628,11 @@ class _PosActionCard extends StatelessWidget {
             : item.isTakeaway
                 ? 'App · Bawa pulang'
                 : 'Kasir')
-        : unit;
+        : [
+            unit,
+            if (start != null && !DateUtils.isSameDay(start, now))
+              '${start.day}/${start.month.toString().padLeft(2, '0')}',
+          ].join(' · ');
     final subtitle = [
       where,
       if (item.fulfillmentBadge.isNotEmpty) item.fulfillmentBadge,

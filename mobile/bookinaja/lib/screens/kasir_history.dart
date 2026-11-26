@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/pos_order.dart';
+import '../models/booking.dart';
+import '../repositories/booking_repository.dart';
+import 'bookings.dart';
+import 'booking_detail.dart';
+import '../widgets/master_detail.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_order_detail.dart';
@@ -53,7 +58,10 @@ class KasirHistoryList extends StatefulWidget {
   /// (KasirHistoryScreen). Saat di-embed dalam OperationsScreen yang sudah
   /// memberi padding 16, lewati 0 agar tak dobel (kartu jadi terlalu menjorok).
   final double horizontalPadding;
-  const KasirHistoryList({super.key, this.horizontalPadding = 16});
+  /// Mode booking_pos: gabungkan booking final (selesai/batal/no-show) ke
+  /// riwayat, agar Riwayat memuat jenis transaksi yang sama dgn tab Aktif.
+  final bool includeBookings;
+  const KasirHistoryList({super.key, this.horizontalPadding = 16, this.includeBookings = false});
 
   @override
   State<KasirHistoryList> createState() => _KasirHistoryListState();
@@ -62,6 +70,32 @@ class KasirHistoryList extends StatefulWidget {
 class _KasirHistoryListState extends State<KasirHistoryList> {
   final _searchCtl = TextEditingController();
   Timer? _debounce;
+  List<Booking> _bookings = const [];
+  String? _bkRange;
+
+  static String _ymd(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  // Muat booking final utk rentang chip (Hari ini / 7 / 30 hari / Semua=1 thn).
+  Future<void> _loadBookings(String range, {bool force = false}) async {
+    if (!widget.includeBookings || (!force && range == _bkRange)) return;
+    _bkRange = range;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = switch (range) { 'today' => 0, 'week' => 6, 'month' => 29, _ => 364 };
+    try {
+      final list = await context.read<BookingRepository>().listAll(
+            from: _ymd(today.subtract(Duration(days: days))),
+            to: _ymd(today),
+          );
+      if (!mounted || range != _bkRange) return;
+      setState(() => _bookings = [
+            for (final b in list)
+              if (const {BookingStatus.paid, BookingStatus.done, BookingStatus.cancelled, BookingStatus.noShow}
+                  .contains(b.status))
+                b,
+          ]);
+    } catch (_) {/* riwayat kasir tetap tampil walau booking gagal dimuat */}
+  }
 
   @override
   void dispose() {
@@ -186,6 +220,22 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
           );
         }
         final orders = all;
+        if (widget.includeBookings && _bkRange != c.historyRange) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _loadBookings(c.historyRange));
+        }
+        final q = c.historySearch.trim().toLowerCase();
+        final bks = [
+          for (final b in _bookings)
+            if (q.isEmpty || '${b.customer} ${b.resource}'.toLowerCase().contains(q)) b,
+        ];
+        // Gabung & urut waktu menurun (booking: jam mulai; order: dibuat).
+        final rows = <(DateTime, Object)>[
+          for (final o in orders) (o.createdAt ?? DateTime(0), o),
+          for (final b in bks) (b.startAt ?? DateTime(0), b),
+        ]..sort((a, b) => b.$1.compareTo(a.$1));
+        final bkAmount = bks
+            .where((b) => b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow)
+            .fold<int>(0, (a, b) => a + b.total);
         return Column(
           children: [
             Padding(
@@ -194,13 +244,13 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                 children: [
                   _filterChips(c),
                   const SizedBox(height: 10),
-                  _summary(c.historyTotal, c.historyAmount),
+                  _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: orders.isEmpty
+              child: rows.isEmpty
                   ? const StateView(
                       mascot: MascotPose.empty,
                       icon: Icons.filter_alt_off_rounded,
@@ -209,7 +259,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                       hint: 'Tak ada yang cocok dengan rentang waktu atau pencarian ini.',
                     )
                   : RefreshIndicator(
-                      onRefresh: () => c.loadHistory(silent: true),
+                      onRefresh: () async {
+                        await c.loadHistory(silent: true);
+                        await _loadBookings(c.historyRange, force: true);
+                      },
                       child: NotificationListener<ScrollNotification>(
                         // Muat halaman berikut saat mendekati bawah (infinite scroll).
                         onNotification: (n) {
@@ -218,9 +271,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                         },
                         child: ListView.separated(
                           padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
-                          itemCount: orders.length + (c.historyHasMore ? 1 : 0),
+                          itemCount: rows.length + (c.historyHasMore ? 1 : 0),
                           separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (_, i) => i >= orders.length
+                          itemBuilder: (_, i) => i >= rows.length
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8),
                                   child: Center(
@@ -228,7 +281,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                         width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                                   ),
                                 )
-                              : _row(context, orders[i]),
+                              : rows[i].$2 is PosOrder
+                                  ? _row(context, rows[i].$2 as PosOrder)
+                                  : _bookingRow(context, rows[i].$2 as Booking),
                         ),
                       ),
                     ),
@@ -345,6 +400,51 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
               !paid && o.balanceDue > 0 ? 'sisa Rp${rupiah(o.balanceDue)}' : 'Rp${rupiah(o.grandTotal)}',
               style: BKText.small.copyWith(color: paid ? BK.ink2 : BK.pend),
             ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+
+  // Booking final — gaya & warna sama dgn agenda layar Booking (bookingTone).
+  Widget _bookingRow(BuildContext context, Booking b) {
+    final (soft, color) = bookingToneColors(bookingTone(b));
+    String two(int n) => n.toString().padLeft(2, '0');
+    final s0 = b.startAt;
+    final remaining = (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) ? 0 : b.total - b.paid;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => DetailScope.open(context, BookingDetailScreen(booking: b)),
+      child: BKCard(
+        child: Row(children: [
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.rPill)),
+          ),
+          SizedBox(
+            width: 48,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s0 != null ? '${two(s0.hour)}:${two(s0.minute)}' : '--:--', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              if (s0 != null) Text('${two(s0.day)}/${two(s0.month)}', style: BKText.smallN),
+            ]),
+          ),
+          Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(['Booking', if (b.resource.trim().isNotEmpty) b.resource].join(' · '),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            statusPill(b.status),
+            const SizedBox(height: 4),
+            Text(remaining > 0 ? 'sisa Rp${rupiah(remaining)}' : 'Rp${rupiah(b.total)}',
+                style: BKText.small.copyWith(color: remaining > 0 ? color : BK.ink2)),
           ]),
         ]),
       ),
