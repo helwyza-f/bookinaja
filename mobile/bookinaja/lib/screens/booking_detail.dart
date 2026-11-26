@@ -1000,51 +1000,39 @@ class _DetailView extends StatelessWidget {
     await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
   }
 
-  // Ringkasan pembayaran: satu kartu — sisa (angka utama), progress dibayar,
-  // lalu baris Total / Dibayar. Angka tak pernah terpotong walau nominal besar.
+  // Ringkasan pembayaran: gaya struk — Total, Dibayar, garis, lalu Sisa
+  // (tebal) dgn pill status di kanan. Nominal rata kanan, tak terpotong.
   Widget _paymentSummary(BookingDetail d) {
     final total = d.grandTotal;
     final paid = d.paidAmount.clamp(0, total);
     final due = (total - paid).clamp(0, total);
     final settled = d.isPaymentSettled;
-    final pct = total <= 0 ? (settled ? 1.0 : 0.0) : paid / total;
-    Widget row(String l, String v, {Color color = BK.ink}) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(children: [
-            Expanded(child: Text(l, style: BKText.bodySmN.copyWith(color: BK.ink2))),
-            Text(v, style: BKText.bodyMd.copyWith(color: color)),
-          ]),
-        );
+    Widget row(String l, String v, {TextStyle? ls, TextStyle? vs}) => Row(children: [
+          Expanded(child: Text(l, style: ls ?? BKText.bodySmN.copyWith(color: BK.ink2))),
+          Text(v, style: vs ?? BKText.bodyMd),
+        ]);
+    final (pill, pillFg, pillBg) = settled
+        ? ('Lunas', BK.live, BK.liveSoft)
+        : paid > 0
+            ? ('Sebagian', BK.pend, BK.pendSoft)
+            : ('Belum bayar', BK.pend, BK.pendSoft);
     return BKCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(settled ? 'Status' : 'Belum dibayar', style: BKText.caption),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(settled ? 'Lunas' : 'Rp${rupiah(due)}',
-                    style: BKText.h2.copyWith(color: settled ? BK.live : BK.pend)),
-              ),
-            ]),
-          ),
-          Text('${(pct * 100).round()}% dibayar', style: BKText.small.copyWith(color: BK.ink3)),
-        ]),
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(BK.rPill),
-          child: LinearProgressIndicator(
-            value: pct.toDouble(),
-            minHeight: 6,
-            backgroundColor: BK.line,
-            valueColor: const AlwaysStoppedAnimation(BK.live),
-          ),
-        ),
-        const SizedBox(height: 4),
+      child: Column(children: [
         row('Total', 'Rp${rupiah(total)}'),
-        row('Dibayar', 'Rp${rupiah(paid)}', color: paid > 0 ? BK.live : BK.ink),
+        const SizedBox(height: 8),
+        row('Dibayar', 'Rp${rupiah(paid)}', vs: BKText.bodyMd.copyWith(color: paid > 0 ? BK.live : BK.ink)),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, color: BK.line)),
+        Row(children: [
+          Text('Sisa', style: BKText.bodyStrong),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(BK.rPill)),
+            child: Text(pill, style: BKText.micro.copyWith(color: pillFg)),
+          ),
+          const Spacer(),
+          Text('Rp${rupiah(due)}', style: BKText.title.copyWith(color: settled ? BK.live : BK.ink)),
+        ]),
       ]),
     );
   }
