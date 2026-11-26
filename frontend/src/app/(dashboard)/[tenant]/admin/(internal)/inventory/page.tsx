@@ -358,6 +358,8 @@ export default function InventoryPage() {
         }
       />
 
+      <StockHero items={[...tracked, ...ingredients]} />
+
       {!hideNext && canAdjust && ingredients.length > 0 && untracked.length > 0 && (
         <NextStepBanner
           noRecipe={recipeMenus.length === 0}
@@ -927,6 +929,40 @@ function AttentionCards({
           </div>
         </Card>
       )}
+    </div>
+  );
+}
+
+// Hero ringkasan stok — PARITAS _stockHero inventory_screen.dart mobile.
+// Nilai stok = Σ max(qty,0) × harga beli; Habis tak termasuk "Belum diisi".
+function StockHero({ items }: { items: InventoryItem[] }) {
+  const value = items.reduce((s, it) => s + Math.max(0, it.stock_qty) * (it.cost_price || 0), 0);
+  const fresh = items.filter(isFreshTracked).length;
+  const low = items.filter((it) => it.status === "low").length;
+  const out = items.filter((it) => it.status === "out" && !isFreshTracked(it)).length;
+  const noCost = items.filter((it) => !(it.cost_price > 0)).length;
+  const stats: [string, number, string][] = [
+    ["Menipis", low, low > 0 ? "text-amber-300" : ""],
+    ["Habis", out, out > 0 ? "text-rose-300" : ""],
+    ["Belum diisi", fresh, ""],
+  ];
+  return (
+    <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 text-white shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">Nilai stok</div>
+      <div className="mt-1 text-[30px] font-black leading-tight tracking-tight">
+        Rp{Math.round(value).toLocaleString("id-ID")}
+      </div>
+      <div className="mt-0.5 text-xs text-white/70">
+        {items.length} item dilacak{noCost > 0 ? ` · ${noCost} belum ada harga beli` : ""}
+      </div>
+      <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 rounded-xl border border-white/15 bg-white/10">
+        {stats.map(([label, n, tone]) => (
+          <div key={label} className="px-2 py-2.5 text-center">
+            <div className={cn("text-lg font-extrabold tabular-nums", tone)}>{n}</div>
+            <div className="text-[11px] text-white/70">{label}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

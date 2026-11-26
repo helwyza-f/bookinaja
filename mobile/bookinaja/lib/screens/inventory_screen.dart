@@ -217,6 +217,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final tabs = _tabs;
     final cur = _curTab;
     return [
+      _stockHero(),
+      const SizedBox(height: 14),
       ..._nextStep(),
       ..._attention(),
       if (tabs.length > 1) ...[_segSwitch(tabs, cur), const SizedBox(height: 14)],
@@ -226,6 +228,66 @@ class _InventoryScreenState extends State<InventoryScreen> {
         _ => _menuBody(produk: false),
       },
     ];
+  }
+
+  /// Hero ringkasan stok — PARITAS StockHero web (inventory/page.tsx).
+  /// Nilai stok = Σ max(qty,0) × harga beli; Habis tak termasuk "Belum diisi".
+  Widget _stockHero() {
+    final all = [..._items, ..._ingredients];
+    bool fresh(InventoryItem it) => !it.hasMovements && it.stockQty == 0;
+    final value = all.fold<double>(0, (s, it) => s + (it.stockQty > 0 ? it.stockQty : 0) * it.costPrice);
+    final freshN = all.where(fresh).length;
+    final low = all.where((it) => it.isLow).length;
+    final out = all.where((it) => it.isOut && !fresh(it)).length;
+    final noCost = all.where((it) => it.costPrice <= 0).length;
+    Widget stat(String label, int n, Color? tone) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(children: [
+              Text('$n', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: tone ?? Colors.white)),
+              const SizedBox(height: 2),
+              Text(label, style: BKText.micro.copyWith(color: Colors.white70, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        );
+    Widget sep() => Container(width: 1, height: 34, color: Colors.white24);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: BK.heroGradient),
+        borderRadius: BorderRadius.circular(BK.r20),
+        boxShadow: const [BoxShadow(color: BK.shadowHero, blurRadius: 24, offset: Offset(0, 10))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('NILAI STOK',
+            style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('Rp${rupiah(value.round())}',
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1)),
+        ),
+        const SizedBox(height: 2),
+        Text('${all.length} item dilacak${noCost > 0 ? ' · $noCost belum ada harga beli' : ''}',
+            style: BKText.captionN.copyWith(color: Colors.white70)),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(BK.r10),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(children: [
+            stat('Menipis', low, low > 0 ? const Color(0xFFFCD34D) : null), // design-ok: amber-300 = web
+            sep(),
+            stat('Habis', out, out > 0 ? const Color(0xFFFDA4AF) : null), // design-ok: rose-300 = web
+            sep(),
+            stat('Belum diisi', freshN, null),
+          ]),
+        ),
+      ]),
+    );
   }
 
   List<(String, String)> get _tabs => [
