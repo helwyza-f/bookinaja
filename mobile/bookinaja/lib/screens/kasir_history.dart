@@ -9,6 +9,7 @@ import '../repositories/booking_repository.dart';
 import 'bookings.dart';
 import 'booking_detail.dart';
 import '../widgets/master_detail.dart';
+import '../ui/filter_controls.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_order_detail.dart';
@@ -71,6 +72,8 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   final _searchCtl = TextEditingController();
   Timer? _debounce;
   List<Booking> _bookings = const [];
+  String _kind = 'all'; // all | booking | sales
+  String _pay = 'all'; // all | paid | unpaid
   String? _bkRange;
 
   static String _ymd(DateTime d) =>
@@ -181,7 +184,15 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
       Padding(
         padding: EdgeInsets.fromLTRB(
             widget.horizontalPadding, widget.horizontalPadding > 0 ? 12 : 0, widget.horizontalPadding, 0),
-        child: _searchBar(),
+        child: Row(children: [
+          Expanded(child: _searchBar()),
+          const SizedBox(width: 8),
+          filterIconButton(
+            active: c.historyRange != 'week' || _kind != 'all' || _pay != 'all',
+            size: 48,
+            onTap: () => _openFilter(c),
+          ),
+        ]),
       ),
       SizedBox(
         height: 2,
@@ -229,9 +240,14 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
             if (q.isEmpty || '${b.customer} ${b.resource}'.toLowerCase().contains(q)) b,
         ];
         // Gabung & urut waktu menurun (booking: jam mulai; order: dibuat).
+        bool bkPaid(Booking b) => b.total - b.paid <= 0 || b.status == BookingStatus.paid;
         final rows = <(DateTime, Object)>[
-          for (final o in orders) (o.createdAt ?? DateTime(0), o),
-          for (final b in bks) (b.startAt ?? DateTime(0), b),
+          if (_kind != 'booking')
+            for (final o in orders)
+              if (_pay == 'all' || (_pay == 'paid') == _isPaid(o)) (o.createdAt ?? DateTime(0), o),
+          if (_kind != 'sales')
+            for (final b in bks)
+              if (_pay == 'all' || (_pay == 'paid') == bkPaid(b)) (b.startAt ?? DateTime(0), b),
         ]..sort((a, b) => b.$1.compareTo(a.$1));
         final bkAmount = bks
             .where((b) => b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow)
@@ -242,9 +258,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
               padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 10, widget.horizontalPadding, 0),
               child: Column(
                 children: [
-                  _filterChips(c),
-                  const SizedBox(height: 10),
-                  _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount),
+                  (_kind == 'all' && _pay == 'all')
+                      ? _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount)
+                      : _summary(rows.length, rows.fold<int>(0, (a, r) => a + (r.$2 is PosOrder ? (r.$2 as PosOrder).grandTotal : (r.$2 as Booking).total))),
                 ],
               ),
             ),
@@ -294,43 +310,24 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
-  // Chip rentang waktu (Hari ini / 7 hari / 30 hari / Semua) — data dari server.
-  Widget _filterChips(PosController c) {
-    const items = <({String r, String label})>[
-      (r: 'today', label: 'Hari ini'),
-      (r: 'week', label: '7 hari'),
-      (r: 'month', label: '30 hari'),
-      (r: 'all', label: 'Semua'),
-    ];
-    return SizedBox(
-      height: 34,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final it = items[i];
-          final active = c.historyRange == it.r;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => c.setHistoryRange(it.r),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? BK.accentSoft : BK.card,
-                borderRadius: BorderRadius.circular(BK.rPill),
-                border: Border.all(color: active ? BK.accent : BK.line),
-              ),
-              child: Text(it.label,
-                  style: BKText.caption.copyWith(
-                      fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2)),
-            ),
-          );
-        },
-      ),
-    );
+  // Sheet filter: Rentang (server) + Jenis + Status bayar (lokal).
+  Future<void> _openFilter(PosController c) async {
+    final res = await showFilterSheet(context, [
+      ('Rentang', const [('today', 'Hari ini'), ('week', '7 hari'), ('month', '30 hari'), ('all', 'Semua')], c.historyRange),
+      if (widget.includeBookings)
+        ('Jenis', const [('all', 'Semua'), ('booking', 'Booking'), ('sales', 'Order kasir')], _kind),
+      ('Status bayar', const [('all', 'Semua'), ('paid', 'Lunas'), ('unpaid', 'Belum lunas')], _pay),
+    ]);
+    if (res == null || !mounted) return;
+    c.setHistoryRange(res[0]);
+    setState(() {
+      if (widget.includeBookings) {
+        _kind = res[1];
+        _pay = res[2];
+      } else {
+        _pay = res[1];
+      }
+    });
   }
 
   // Ringkasan: jumlah transaksi (terfilter) + total nominal — memberi bobot agar
@@ -343,7 +340,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         children: [
           const Icon(Icons.receipt_long_rounded, size: 18, color: BK.ink3),
           const SizedBox(width: 8),
-          Text('$count transaksi', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            '$count transaksi · ${const {'today': 'Hari ini', 'week': '7 hari', 'month': '30 hari', 'all': 'Semua'}[context.read<PosController>().historyRange] ?? ''}',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
+          ),
           const Spacer(),
           Text('Total', style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(width: 6),

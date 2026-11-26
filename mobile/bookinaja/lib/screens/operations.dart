@@ -6,6 +6,7 @@ import '../models/booking.dart';
 import '../models/pos_action_item.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_feed_controller.dart';
+import '../ui/filter_controls.dart';
 import '../theme.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
@@ -39,6 +40,9 @@ class _OperationsScreenState extends State<OperationsScreen> {
   // final, reuse KasirHistoryList yg kini baca cache PosController — tak loading
   // ulang tiap buka). Toggle hanya muncul saat berjualan (_showSales).
   int _section = 0;
+  // Filter tab Aktif (lewat sheet ikon filter): lane & jenis transaksi.
+  int _lane = 0;
+  String _kind = 'all'; // all | booking | sales
 
   @override
   void initState() {
@@ -113,6 +117,12 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                 // Search tampil di semua mode agar permukaan hub
                                 // Pesanan konsisten (pos_only vs booking_pos).
                                 Expanded(child: _searchBar()),
+                                const SizedBox(width: 8),
+                                filterIconButton(
+                                  active: _lane != 0 || _kind != 'all',
+                                  size: 48,
+                                  onTap: () => _openFilter(lanes),
+                                ),
                                 if (_posOnly || auth.hasPosActivity) ...[
                                   const SizedBox(width: 10),
                                   _scanButton(context),
@@ -124,6 +134,8 @@ class _OperationsScreenState extends State<OperationsScreen> {
                               child: _LaneTabs(
                                 lanes: lanes,
                                 posOnly: _posOnly,
+                                lane: _lane,
+                                kind: _kind,
                                 onOpen: (it) => _openItem(context, it),
                                 refresh: () => ctrl.load(posOnly: _posOnly),
                               ),
@@ -142,6 +154,29 @@ class _OperationsScreenState extends State<OperationsScreen> {
   // Toggle Aktif | Riwayat dengan pil meluncur (senada hub lain mis.
   // kasir_open_orders). Pindah ke Riwayat → naikkan reloadToken agar daftar
   // dimuat ulang (KasirHistoryList sering hidup tanpa rebuild saat pindah).
+  // Sheet filter tab Aktif: Tampilkan (lane) + Jenis (booking_pos saja).
+  Future<void> _openFilter(_Lanes lanes) async {
+    String n(int c) => c > 0 ? '  ·  $c' : '';
+    final laneOpts = _posOnly
+        ? [('0', 'Prioritas'), ('1', 'Transaksi')]
+        : [
+            ('0', 'Prioritas${n(lanes.prioritas.length)}'),
+            ('1', 'Sedang berjalan${n(lanes.live.length)}'),
+            ('2', 'Siap / akan datang${n(lanes.siap.length)}'),
+            ('3', 'Lainnya${n(lanes.lainnya.length)}'),
+          ];
+    final res = await showFilterSheet(context, [
+      ('Tampilkan', laneOpts, '$_lane'),
+      if (!_posOnly && _showSales)
+        ('Jenis', const [('all', 'Semua'), ('booking', 'Booking'), ('sales', 'Order kasir')], _kind),
+    ]);
+    if (res == null || !mounted) return;
+    setState(() {
+      _lane = int.tryParse(res[0]) ?? 0;
+      if (res.length > 1) _kind = res[1];
+    });
+  }
+
   Widget _sectionToggle() {
     const items = [
       (label: 'Aktif', icon: Icons.dashboard_customize_outlined),
@@ -397,12 +432,16 @@ bool _isPosOnlyFinal(PosActionItem it) {
 class _LaneTabs extends StatefulWidget {
   final _Lanes lanes;
   final bool posOnly;
+  final int lane;
+  final String kind;
   final void Function(PosActionItem) onOpen;
   final Future<void> Function() refresh;
 
   const _LaneTabs({
     required this.lanes,
     required this.posOnly,
+    required this.lane,
+    required this.kind,
     required this.onOpen,
     required this.refresh,
   });
@@ -412,9 +451,6 @@ class _LaneTabs extends StatefulWidget {
 }
 
 class _LaneTabsState extends State<_LaneTabs> {
-  // Lane terpilih (chip). Dulu TabBar gelap + TabBarView; diganti chip ringan
-  // agar panel Aktif tak dobel-bar tebal dengan toggle Aktif/Riwayat di atasnya.
-  int _lane = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -462,71 +498,42 @@ class _LaneTabsState extends State<_LaneTabs> {
       ),
     ];
 
-    final sel = _lane.clamp(0, tabs.length - 1);
+    final sel = widget.lane.clamp(0, tabs.length - 1);
     final current = tabs[sel];
+    final items = [
+      for (final it in current.items)
+        if (widget.kind == 'all' || (widget.kind == 'sales') == it.isSalesOrder) it,
+    ];
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Chip filter lane — ringan & bisa di-scroll (ganti bar gelap tebal).
-        SizedBox(
-          height: 34,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            itemCount: tabs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) => _laneChip(tabs[i].label, tabs[i].items.length, i == sel, i),
+        // Label filter aktif (pilihan diubah lewat ikon filter di samping cari).
+        Row(children: [
+          Text(current.label.toUpperCase(), style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+            child: Text('${items.length}', style: BKText.small.copyWith(color: BK.ink2)),
           ),
-        ),
-        const SizedBox(height: 12),
+          if (widget.kind != 'all') ...[
+            const SizedBox(width: 8),
+            Text(widget.kind == 'sales' ? '· Order kasir' : '· Booking', style: BKText.small.copyWith(color: BK.ink3)),
+          ],
+        ]),
+        const SizedBox(height: 10),
         Expanded(
           child: _LanePanel(
             accent: current.accent,
             emptyTitle: current.emptyTitle,
             emptyHint: current.emptyHint,
-            items: current.items,
+            items: items,
             onOpen: onOpen,
             refresh: refresh,
           ),
         ),
       ],
-    );
-  }
-
-  // Chip aktif pakai aksen brand (biru) secara konsisten — warna per-lane
-  // (amber/hijau/…) dulu bikin chip aktif tampak seperti peringatan.
-  Widget _laneChip(String label, int count, bool active, int i) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _lane = i),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: active ? BK.accent : BK.line),
-        ),
-        // Angka sebagai sufiks teks "· N" (senada chip Riwayat) — lebih bersih
-        // dari badge bulat tebal.
-        child: Text.rich(
-          TextSpan(
-            style: BKText.caption.copyWith(
-                fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2),
-            children: [
-              TextSpan(text: label),
-              if (count > 0)
-                TextSpan(
-                  text: '  ${count > 99 ? '99+' : count}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: active ? BK.accent : BK.ink3,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
