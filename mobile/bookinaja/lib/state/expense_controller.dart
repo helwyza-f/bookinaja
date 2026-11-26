@@ -17,6 +17,8 @@ class ExpenseController extends ChangeNotifier {
   AsyncValue<List<Expense>> state = const AsyncValue.loading();
   String query = '';
   String category = 'all';
+  /// Urutan daftar: newest | oldest | largest.
+  String sort = 'newest';
   late DateTime from;
   late DateTime to;
   String? error;
@@ -46,7 +48,14 @@ class ExpenseController extends ChangeNotifier {
       final hay = [e.title, e.category, e.vendor, e.notes].join(' ').toLowerCase();
       return hay.contains(q);
     }).toList();
-    list.sort((a, b) => (b.expenseDate ?? DateTime(0)).compareTo(a.expenseDate ?? DateTime(0)));
+    switch (sort) {
+      case 'largest':
+        list.sort((a, b) => b.amount.compareTo(a.amount));
+      case 'oldest':
+        list.sort((a, b) => (a.expenseDate ?? DateTime(0)).compareTo(b.expenseDate ?? DateTime(0)));
+      default:
+        list.sort((a, b) => (b.expenseDate ?? DateTime(0)).compareTo(a.expenseDate ?? DateTime(0)));
+    }
     return list;
   }
 
@@ -72,6 +81,26 @@ class ExpenseController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Total per kategori (hasil filter pencarian, abaikan filter kategori) —
+  /// untuk ringkasan "Per kategori". Urut nominal terbesar.
+  List<(String, int, int)> get byCategory {
+    final m = <String, (int, int)>{};
+    for (final e in filtered) {
+      final k = e.category.trim().isEmpty ? 'Lainnya' : e.category.trim();
+      final v = m[k] ?? (0, 0);
+      m[k] = (v.$1 + e.amount, v.$2 + 1);
+    }
+    final out = [for (final en in m.entries) (en.key, en.value.$1, en.value.$2)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+    return out;
+  }
+
+  void setSort(String s) {
+    if (s == sort) return;
+    sort = s;
+    notifyListeners();
+  }
+
   void setCategory(String c) {
     if (c == category) return;
     category = c;
@@ -88,6 +117,7 @@ class ExpenseController extends ChangeNotifier {
     final now = DateTime.now();
     query = '';
     category = 'all';
+    sort = 'newest';
     from = DateTime(now.year, now.month, 1);
     to = DateTime(now.year, now.month, now.day);
     load();

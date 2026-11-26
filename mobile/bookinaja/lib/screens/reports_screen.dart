@@ -18,6 +18,7 @@ import '../state/async_value.dart';
 import '../state/report_period.dart';
 import '../state/reports_controller.dart';
 import '../ui/stat_list_card.dart';
+import '../ui/filter_controls.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/range_calendar_sheet.dart';
@@ -4022,7 +4023,7 @@ class _DebtorListState extends State<_DebtorList> {
   static int _age(InsightRow r) => r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
 
   Future<void> _openFilter() async {
-    final res = await _showFilterSheet(context, [
+    final res = await showFilterSheet(context, [
       ('Urutkan', const [('size', 'Sisa terbesar'), ('age', 'Nota terlama')], _oldest ? 'age' : 'size'),
       ('Tampilkan', const [('all', 'Semua pelanggan'), ('overdue', 'Lewat 30 hari')], _overdue ? 'overdue' : 'all'),
     ]);
@@ -4070,7 +4071,7 @@ class _DebtorListState extends State<_DebtorList> {
           ),
         ),
         const SizedBox(width: 8),
-        _filterIconButton(active: filtered, onTap: _openFilter),
+        filterIconButton(active: filtered, onTap: _openFilter),
       ]),
       const SizedBox(height: 8),
       if (rows.isEmpty)
@@ -4140,99 +4141,6 @@ class _DebtorTile extends StatelessWidget {
 
 enum _RcvSort { oldest, newest, largest }
 
-/// Sheet urut/filter bersama (Piutang): tiap grup = judul + opsi pilih-satu.
-/// Mengembalikan pilihan baru per grup, atau null bila ditutup tanpa Terapkan.
-Future<List<String>?> _showFilterSheet(
-  BuildContext context,
-  List<(String title, List<(String key, String label)> opts, String selected)> groups,
-) {
-  final sel = [for (final g in groups) g.$3];
-  return showModalBottomSheet<List<String>>(
-    context: context,
-    backgroundColor: BK.card,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(
-              child: Container(
-                width: 40, height: 4,
-                margin: const EdgeInsets.only(bottom: 4),
-                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
-              ),
-            ),
-            for (int gi = 0; gi < groups.length; gi++) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-                child: Text(groups[gi].$1.toUpperCase(), style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
-              ),
-              for (final o in groups[gi].$2)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  child: Material(
-                    color: sel[gi] == o.$1 ? BK.accentSoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(BK.rSm),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(BK.rSm),
-                      onTap: () => set(() => sel[gi] = o.$1),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                        child: Row(children: [
-                          Expanded(
-                            child: Text(o.$2,
-                                style: sel[gi] == o.$1
-                                    ? BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w700)
-                                    : BKText.bodyMd),
-                          ),
-                          if (sel[gi] == o.$1) const Icon(Icons.check_rounded, color: BK.accent, size: 18),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: FilledButton(onPressed: () => Navigator.of(ctx).pop(sel), child: const Text('Terapkan')),
-            ),
-          ]),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Tombol ikon filter (biru saat ada filter non-default).
-Widget _filterIconButton({required bool active, required VoidCallback onTap, double size = 44}) => Material(
-      color: active ? BK.accent.withValues(alpha: 0.08) : BK.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BK.rSm),
-        side: BorderSide(color: active ? BK.accent : BK.line),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BK.rSm),
-        onTap: onTap,
-        child: SizedBox(
-          width: size, height: size,
-          child: Stack(alignment: Alignment.center, children: [
-            Icon(Icons.tune_rounded, size: 20, color: active ? BK.accent : BK.ink2),
-            if (active)
-              Positioned(
-                top: size * 0.18, right: size * 0.18,
-                child: Container(
-                  width: 7, height: 7,
-                  decoration: BoxDecoration(color: BK.accent, shape: BoxShape.circle, border: Border.all(color: BK.card, width: 1.5)),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-
 /// Drill Piutang per pelanggan — semua nota belum lunasnya (posisi saat ini,
 /// lintas periode). Hero + tombol Tagih WA + daftar nota ringkas; urut/filter
 /// lewat ikon (sheet). Baris → detail nota. Paritas web receivables/customer.
@@ -4283,7 +4191,7 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
   }
 
   Future<void> _openFilter(bool mixed) async {
-    final res = await _showFilterSheet(context, [
+    final res = await showFilterSheet(context, [
       ('Urutkan', const [('oldest', 'Terlama dulu'), ('newest', 'Terbaru dulu'), ('largest', 'Sisa terbesar')], _sort.name),
       ('Umur', const [('all', 'Semua'), ('0_7', '0–7 hari'), ('8_30', '8–30 hari'), ('30_plus', 'Lewat 30 hari')], _age),
       ('Status bayar', const [('all', 'Semua'), ('dp', 'Sudah DP'), ('unpaid', 'Belum bayar')], _pay),
@@ -4385,7 +4293,7 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
                         }),
                         child: const Text('Reset'),
                       ),
-                    _filterIconButton(active: _filtered, onTap: () => _openFilter(mixed), size: 36),
+                    filterIconButton(active: _filtered, onTap: () => _openFilter(mixed), size: 36),
                   ]),
                   const SizedBox(height: 8),
                   if (rows.isEmpty)
@@ -4467,40 +4375,6 @@ String _payLabel(String status) {
 String _todayLabel() {
   final n = DateTime.now();
   return '${n.day} ${_monShort(n.month)} ${n.year}';
-}
-
-/// Kartu hero laporan (gradasi brand, 1 angka utama) — dipakai _DetailHero &
-/// section yang memuat datanya sendiri (Stok).
-Widget reportHeroCard(String cap, String big, String sub, double? delta) {
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: BK.heroGradient,
-      ),
-      borderRadius: BorderRadius.circular(BK.radius),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text(cap, style: BKText.bodySm.copyWith(color: Colors.white70)),
-        const Spacer(),
-        if (delta != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(BK.r20)),
-            child: Text('${delta >= 0 ? '▲' : '▼'} ${delta.abs().toStringAsFixed(0)}%',
-                style: BKText.small.copyWith(color: Colors.white)),
-          ),
-      ]),
-      const SizedBox(height: 8),
-      Text(big, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 4),
-      Text(sub, style: BKText.hintN.copyWith(color: Colors.white70)),
-    ]),
-  );
 }
 
 
