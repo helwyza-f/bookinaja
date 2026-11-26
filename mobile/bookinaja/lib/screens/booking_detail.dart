@@ -475,15 +475,16 @@ class _DetailView extends StatelessWidget {
         // (salin link, jadwal ulang, konfirmasi manual, no-show, batal, hapus)
         // ada di menu ⋯ AppBar → _menuActions. ===
         Builder(builder: (_) {
-          Widget link(String label, VoidCallback onTap) => TextButton(
+          Widget link(String label, VoidCallback onTap) => OutlinedButton(
                 onPressed: disabled ? null : onTap,
-                style: TextButton.styleFrom(
-                  foregroundColor: BK.ink2,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 36),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.ink,
+                  side: const BorderSide(color: BK.line),
+                  backgroundColor: BK.card,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
-                child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
               );
           final alts = <Widget>[
             if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
@@ -503,20 +504,16 @@ class _DetailView extends StatelessWidget {
           ];
           if (alts.isEmpty && quick.isEmpty) return const SizedBox.shrink();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // Alternatif: satu baris ringkas di bawah tombol utama, dipisah "·".
+            // Alternatif: tombol sekunder (outline) di bawah tombol utama.
             if (alts.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (int i = 0; i < alts.length; i++) ...[
-                      if (i > 0) Text('·', style: BKText.bodySm.copyWith(color: BK.ink3)),
-                      alts[i],
-                    ],
+                padding: const EdgeInsets.only(top: 8, bottom: 6),
+                child: Row(children: [
+                  for (int i = 0; i < alts.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: alts[i]),
                   ],
-                ),
+                ]),
               ),
             if (quick.isNotEmpty)
               Padding(
