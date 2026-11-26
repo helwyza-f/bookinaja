@@ -131,28 +131,33 @@ class BookingItemsAdder extends StatelessWidget {
       if (d.extendPackages.isNotEmpty) (kind: 'package', label: 'Durasi', icon: Icons.timer_outlined),
       if (addonEnabled && d.resourceAddons.isNotEmpty) (kind: 'addon', label: 'Add-on', icon: Icons.add_circle_outline),
       if (fnbEnabled) (kind: 'fnb', label: 'Menu', icon: Icons.restaurant_outlined),
-      (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
+      (kind: 'custom', label: compact ? 'Biaya' : 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
     if (compact) {
-      // Satu langkah: chip kecil langsung membuka sheet pilihan item.
-      return Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final a in actions)
-          InkWell(
-            borderRadius: BorderRadius.circular(BK.rPill),
-            onTap: () => _open(context, a.kind),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(BK.rPill),
+      // Satu langkah, rata: 4 tombol sama lebar (outline tipis) → tak ada
+      // yang terdesak ke pinggir.
+      return Row(children: [
+        for (int i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              onTap: () => _open(context, actions[i].kind),
+              child: Container(
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Text('+ ${actions[i].label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.small.copyWith(color: BK.ink2)),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(a.icon, size: 15, color: BK.accent),
-                const SizedBox(width: 4),
-                Text(a.label, style: BKText.small.copyWith(color: BK.accent)),
-              ]),
             ),
           ),
+        ],
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

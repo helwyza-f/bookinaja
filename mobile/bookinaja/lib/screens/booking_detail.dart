@@ -573,22 +573,26 @@ class _DetailView extends StatelessWidget {
               for (final o in lines)
                 Row(children: [
                   Expanded(
-                    child: row(
-                      '${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}${o.postSession ? '  · setelah sesi' : ''}',
-                      'Rp${rupiah(o.subtotal)}',
-                    ),
+                    child: Builder(builder: (_) {
+                      final canSwap = editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty;
+                      final r = row(
+                        '${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}${o.postSession ? '  · setelah sesi' : ''}',
+                        'Rp${rupiah(o.subtotal)}',
+                      );
+                      if (!canSwap) return r;
+                      // Ganti paket: link kecil di bawah nama, bukan tombol nyempil.
+                      return InkWell(
+                        onTap: () => showSwapPackageSheet(context, d: d, line: o, onChanged: reload),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Padding(padding: const EdgeInsets.only(bottom: 0), child: r),
+                          Transform.translate(
+                            offset: const Offset(0, -4),
+                            child: Text('Ganti paket', style: BKText.small.copyWith(color: BK.accent)),
+                          ),
+                        ]),
+                      );
+                    }),
                   ),
-                  if (editable && o.isMainPackage && o.baseQuantity > 0 && !o.postSession && o.id.isNotEmpty)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        foregroundColor: BK.accent,
-                      ),
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                      label: const Text('Ganti'),
-                      onPressed: () => showSwapPackageSheet(context, d: d, line: o, onChanged: reload),
-                    ),
                   if (editable &&
                       o.id.isNotEmpty &&
                       (!o.isMainPackage || (mainUnits > 1 && o.quantity > o.baseQuantity)))
