@@ -264,7 +264,7 @@ export function RecipeEditorPanel({
               <div key={l.ingredientId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:flex-nowrap">
                 <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{l.name}</span>
+                    <span className="text-sm font-semibold">{l.name}</span>
                     {isBottleneck && (
                       <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                         Pembatas

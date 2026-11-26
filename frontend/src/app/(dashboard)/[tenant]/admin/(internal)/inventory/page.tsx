@@ -13,6 +13,7 @@ import {
   PlusCircle,
   Boxes,
   ClipboardCheck,
+  CheckCircle2,
   Minus,
   History,
   PackagePlus,
@@ -1050,22 +1051,35 @@ function EditIngredientDialog({
             )}
           </div>
           <div className="space-y-1">
-            <Label>Harga beli / {unit} (opsional)</Label>
-            <Input
-              inputMode="numeric"
-              value={cost}
-              onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="mis. 120"
-            />
+            {/* Label & bantuan = _EditIngredientSheet mobile. */}
+            <Label>Harga beli</Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+              <Input
+                inputMode="numeric"
+                value={cost}
+                onChange={(e) => setCost(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="mis. 120"
+                className="pl-10 pr-14"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">/{unit}</span>
+            </div>
           </div>
           <div className="space-y-1">
-            <Label>Ingatkan bila stok menipis (opsional)</Label>
-            <Input
-              inputMode="decimal"
-              value={threshold}
-              onChange={(e) => setThreshold(e.target.value.replace(/[^0-9.,]/g, ""))}
-              placeholder="mis. 200"
-            />
+            <Label>Ingatkan bila tinggal</Label>
+            <div className="relative">
+              <Input
+                inputMode="decimal"
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value.replace(/[^0-9.,]/g, ""))}
+                placeholder="mis. 200"
+                className="pr-14"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{unit}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Di bawah angka ini bahan ditandai &quot;Menipis&quot; &amp; masuk daftar belanja.
+            </p>
           </div>
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
@@ -1683,6 +1697,7 @@ function OpnamePanel({
   // Satuan hitung per baris (default: satuan beli tersimpan) — orang menimbang
   // "1,2 kg", bukan 1200 g. Disimpan ke item agar sesi berikutnya ingat.
   const [units, setUnits] = useState<Record<string, PurchaseUnit>>({});
+  const [confirm, setConfirm] = useState<null | "close" | "cancel">(null);
   const session = view.session;
   const isOpen = session?.status === "open";
 
@@ -1722,12 +1737,33 @@ function OpnamePanel({
     }
   }
 
+  // Selisih per baris dari draft/tersimpan (fisik − sistem) — utk ringkasan tutup.
+  const diffOf = (l: OpnameView["lines"][number]) => {
+    const u = units[l.item_id] ?? savedBuyUnit(l);
+    const raw = drafts[l.item_id] ?? (l.counted_qty != null ? String(l.counted_qty / u.factor) : "");
+    const n = parseNum(raw);
+    return raw.trim() === "" || n == null || Number.isNaN(n) ? null : n * u.factor - l.system_qty;
+  };
+  const changes = view.lines
+    .map((l) => ({ name: l.item_name, unit: l.unit, d: diffOf(l) }))
+    .filter((c) => c.d != null && c.d !== 0) as { name: string; unit: string; d: number }[];
+
+  // Paritas _confirmClose mobile: wajib ≥ 1 hitungan, lalu ringkasan selisih.
+  function askClose() {
+    if (!view.lines.some((l) => diffOf(l) != null)) {
+      toast.warning("Isi minimal satu hitungan fisik dulu");
+      return;
+    }
+    setConfirm("close");
+  }
+
   async function finish() {
-    if (!confirm("Tutup sesi opname? Selisih akan menyesuaikan stok sistem.")) return;
+    setConfirm(null);
     setBusy(true);
     try {
-      await closeOpname();
-      toast.success("Opname selesai, stok disesuaikan");
+      const v = await closeOpname();
+      const adjusted = (v?.lines ?? []).filter((l) => (l.variance ?? 0) !== 0).length;
+      toast.success("Opname selesai", { description: adjusted === 0 ? "Tidak ada selisih" : `${adjusted} item disesuaikan` });
       onClosed();
     } catch {
       toast.error("Gagal menutup sesi");
@@ -1737,7 +1773,7 @@ function OpnamePanel({
   }
 
   async function abort() {
-    if (!confirm("Batalkan sesi opname? Hitungan tidak disimpan.")) return;
+    setConfirm(null);
     setBusy(true);
     try {
       await cancelOpname();
@@ -1768,10 +1804,10 @@ function OpnamePanel({
             <ClipboardCheck className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-semibold">Hitung ulang stok (opname)</h3>
+            <h3 className="font-semibold">Mulai sesi opname</h3>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-              Hitung fisik semua item terlacak, lalu tutup sesi untuk menyesuaikan stok sistem
-              dengan hitungan nyata.
+              Sistem akan mencatat stok saat ini sebagai pembanding. Kamu tetap bisa berjualan selama
+              opname — selisih dihitung saat ditutup.
             </p>
           </div>
           <Button onClick={start} disabled={busy}>
@@ -1794,15 +1830,58 @@ function OpnamePanel({
             </div>
           </div>
           <div className="flex gap-1.5">
-            <Button variant="outline" size="sm" onClick={abort} disabled={busy}>
+            <Button variant="outline" size="sm" onClick={() => setConfirm("cancel")} disabled={busy}>
               Batalkan
             </Button>
-            <Button size="sm" onClick={finish} disabled={busy}>
-              Selesai
+            <Button size="sm" onClick={askClose} disabled={busy}>
+              Tutup opname & sesuaikan
             </Button>
           </div>
         </CardContent>
       </Card>
+      <p className="px-1 text-xs text-muted-foreground">
+        Hitung fisik tiap item, lalu Tutup. Selisih terhadap sistem akan disesuaikan otomatis.
+      </p>
+
+      <Dialog open={confirm != null} onOpenChange={(o) => !o && setConfirm(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{confirm === "cancel" ? "Batalkan opname?" : "Tutup opname?"}</DialogTitle>
+            <DialogDescription>
+              {confirm === "cancel"
+                ? "Hitungan yang sudah kamu masukkan akan dibuang. Stok tidak berubah."
+                : changes.length === 0
+                  ? "Semua cocok — tidak ada selisih. Stok tetap."
+                  : `${changes.length} item disesuaikan ke hasil hitung fisik:`}
+            </DialogDescription>
+          </DialogHeader>
+          {confirm === "close" && changes.length > 0 ? (
+            <div className="max-h-[45vh] space-y-1.5 overflow-y-auto">
+              {changes.map((c) => (
+                <div key={c.name} className="flex items-center gap-3 text-sm">
+                  <span className="min-w-0 flex-1">{c.name}</span>
+                  <span className={cn("font-bold tabular-nums", c.d > 0 ? "text-blue-600" : "text-rose-600")}>
+                    {c.d > 0 ? "+" : "−"}
+                    {fmtNum(Math.abs(c.d))} {c.unit}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>
+              {confirm === "cancel" ? "Kembali" : "Batal"}
+            </Button>
+            {confirm === "cancel" ? (
+              <Button variant="destructive" onClick={abort}>
+                Ya, batalkan
+              </Button>
+            ) : (
+              <Button onClick={finish}>Ya, sesuaikan</Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="space-y-2">
         {view.lines.map((l) => {
@@ -1819,22 +1898,42 @@ function OpnamePanel({
             <Card key={l.id}>
               <CardContent className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{l.item_name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    Sistem: {l.system_qty} {l.unit}
-                    {variance != null && variance !== 0 && (
+                  <div className="text-sm font-medium">{l.item_name}</div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                    Sistem: {fmtNum(l.system_qty)} {l.unit}
+                    {/* Badge selisih (paritas mobile): Cocok / +N / −N. */}
+                    {variance != null ? (
                       <span
                         className={cn(
-                          "ml-1 font-medium",
-                          variance > 0 ? "text-emerald-600" : "text-rose-600",
+                          "rounded px-1.5 py-px text-[11px] font-bold",
+                          variance === 0
+                            ? "bg-emerald-500/10 text-emerald-600"
+                            : variance > 0
+                              ? "bg-blue-500/10 text-blue-600"
+                              : "bg-rose-500/10 text-rose-600",
                         )}
                       >
-                        ({variance > 0 ? "+" : ""}
-                        {Number(variance.toFixed(3))})
+                        {variance === 0
+                          ? "Cocok"
+                          : `${variance > 0 ? "+" : "−"}${fmtNum(Math.abs(variance))} ${l.unit}`}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
+                {/* Samakan dgn sistem (fisik = sistem) — paritas mobile. */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0 text-muted-foreground"
+                  title="Samakan dgn sistem"
+                  onClick={() => {
+                    const v = fmtNum(l.system_qty / u.factor);
+                    setDrafts((dd) => ({ ...dd, [l.item_id]: v }));
+                    void saveLine(l.item_id, v, u);
+                  }}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                </Button>
                 <div className="flex shrink-0 flex-col items-end gap-0.5">
                   <div className="flex items-center gap-1.5">
                     <Input

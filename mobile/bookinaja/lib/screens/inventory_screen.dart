@@ -1673,8 +1673,6 @@ class _OpnameScreenState extends State<OpnameScreen> {
                               Expanded(
                                 child: Text(
                                   c.$1,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: BKText.bodyN.copyWith(color: BK.ink),
                                 ),
                               ),
@@ -1954,12 +1952,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  it.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong,
-                ),
+                Text(it.name, style: BKText.bodyStrong),
                 const SizedBox(height: 3),
                 Row(
                   children: [
