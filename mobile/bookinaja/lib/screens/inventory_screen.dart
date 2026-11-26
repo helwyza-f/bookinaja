@@ -2181,8 +2181,24 @@ class _StockItemScreen extends StatefulWidget {
 
 class _StockItemScreenState extends State<_StockItemScreen> {
   late InventoryItem _it = widget.item;
-  late Future<List<StockMovement>> _moves = widget.repo.movements(_it.id);
+  List<StockMovement>? _rows; // null = memuat
+  String _filter = 'all'; // all | in | out
   bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMoves();
+  }
+
+  Future<void> _loadMoves() async {
+    try {
+      final r = await _repo.movements(_it.id);
+      if (mounted) setState(() => _rows = r);
+    } catch (_) {
+      if (mounted) setState(() => _rows = const []);
+    }
+  }
 
   InventoryRepository get _repo => widget.repo;
   bool get _isIngredient => _it.kind == 'ingredient';
@@ -2197,9 +2213,9 @@ class _StockItemScreenState extends State<_StockItemScreen> {
       if (!mounted) return;
       setState(() {
         if (found.isNotEmpty) _it = found.first;
-        _moves = _repo.movements(_it.id);
       });
     } catch (_) {}
+    await _loadMoves();
   }
 
   void _markChanged() => _changed = true;
@@ -2342,12 +2358,20 @@ class _StockItemScreenState extends State<_StockItemScreen> {
                 _hero(),
                 if (widget.canAdjust) ...[
                   const SizedBox(height: 14),
-                  _quickActions(),
+                  // Belum pernah diisi → satu CTA jelas, bukan 3 tombol + riwayat kosong.
+                  _fresh ? _firstFill() : _quickActions(),
+                  ..._completeHint(),
                 ],
-                const SizedBox(height: 20),
-                _label('RIWAYAT STOK'),
-                const SizedBox(height: 9),
-                _history(),
+                if (!_fresh) ...[
+                  ..._insight(),
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Expanded(child: _label('RIWAYAT STOK')),
+                    _filterChips(),
+                  ]),
+                  const SizedBox(height: 9),
+                  _history(),
+                ],
                 if (widget.canAdjust) ...[
                   const SizedBox(height: 20),
                   _label('PENGATURAN'),
@@ -2385,6 +2409,120 @@ class _StockItemScreenState extends State<_StockItemScreen> {
   }
 
   Widget _label(String t) => Text(t, style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1));
+
+  /// CTA tunggal item baru dilacak.
+  Widget _firstFill() => BKCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Stok belum pernah diisi', style: BKText.bodyStrong),
+          const SizedBox(height: 2),
+          Text('Isi jumlah stok yang ada sekarang (sekalian harga belinya) supaya kasir & laporan menghitung dengan benar.',
+              style: BKText.captionN.copyWith(height: 1.4)),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 13)),
+              onPressed: () => _adjust('restock'),
+              icon: const Icon(Icons.add_box_outlined, size: 18),
+              label: const Text('Isi stok awal'),
+            ),
+          ),
+        ]),
+      );
+
+  /// Ajakan melengkapi data yg membuat angka hero/laporan kosong.
+  List<Widget> _completeHint() {
+    final missing = [
+      if (_it.costPrice <= 0) 'harga beli',
+      if (_it.lowStockThreshold == null) 'batas menipis',
+    ];
+    if (missing.isEmpty) return const [];
+    return [
+      const SizedBox(height: 10),
+      Material(
+        color: BK.pendSoft,
+        borderRadius: BorderRadius.circular(BK.r10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.r10),
+          onTap: _settings,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(children: [
+              const Icon(Icons.info_outline_rounded, size: 18, color: BK.pend),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Lengkapi ${missing.join(' & ')} — ${_it.costPrice <= 0 ? 'untung & nilai stok belum bisa dihitung' : 'supaya diingatkan sebelum habis'}.',
+                  style: BKText.captionN.copyWith(color: BK.ink, height: 1.35),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: BK.pend),
+            ]),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Ringkasan 7 hari: keluar (terjual+rusak), masuk, rata-rata/hari, perkiraan habis.
+  List<Widget> _insight() {
+    final rows = _rows;
+    if (rows == null || rows.isEmpty) return const [];
+    final since = DateTime.now().subtract(const Duration(days: 7));
+    double sold = 0, inn = 0;
+    for (final m in rows) {
+      final t = m.createdAt?.toLocal();
+      if (t == null || t.isBefore(since)) continue;
+      if (m.reason == 'sale' || m.reason == 'waste') sold += -m.delta;
+      if (m.delta > 0 && m.reason != 'void_return') inn += m.delta;
+    }
+    final perDay = sold / 7;
+    final daysLeft = perDay > 0 && _it.stockQty > 0 ? (_it.stockQty / perDay).floor() : null;
+    Widget cell(String v, String l, {Color? c}) => Expanded(
+          child: Column(children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: c ?? BK.ink))),
+            const SizedBox(height: 2),
+            Text(l, textAlign: TextAlign.center, style: BKText.micro.copyWith(color: BK.ink3)),
+          ]),
+        );
+    return [
+      const SizedBox(height: 20),
+      _label('7 HARI TERAKHIR'),
+      const SizedBox(height: 9),
+      BKCard(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: Column(children: [
+          Row(children: [
+            cell('${_num(sold)} ${_it.unit}', 'Keluar'),
+            cell('${_num(inn)} ${_it.unit}', 'Masuk'),
+            cell(perDay > 0 ? _num(double.parse(perDay.toStringAsFixed(1))) : '0', 'Rata-rata/hari'),
+          ]),
+          if (daysLeft != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: daysLeft <= 3 ? BK.critSoft : BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.r10),
+              ),
+              child: Text(
+                daysLeft == 0 ? 'Diperkirakan habis hari ini' : 'Diperkirakan habis ±$daysLeft hari lagi',
+                textAlign: TextAlign.center,
+                style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: daysLeft <= 3 ? BK.crit : BK.accent),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  Widget _filterChips() => Wrap(spacing: 6, children: [
+        for (final (k, l) in const [('all', 'Semua'), ('in', 'Masuk'), ('out', 'Keluar')])
+          bkChoiceChip(l, _filter == k, () => setState(() => _filter = k)),
+      ]);
 
   Widget _hero() {
     final (color, label) = _status;
@@ -2425,8 +2563,6 @@ class _StockItemScreenState extends State<_StockItemScreen> {
           const SizedBox(width: 6),
           Text(_it.unit, style: BKText.bodyMd.copyWith(color: Colors.white70, fontWeight: FontWeight.w700)),
         ]),
-        if (!_it.hasMargin && th == null && _it.costPrice <= 0)
-          Text('Isi harga beli & batas menipis di Pengaturan.', style: BKText.captionN.copyWith(color: Colors.white70)),
         const SizedBox(height: 14),
         Container(
           decoration: BoxDecoration(
@@ -2510,14 +2646,11 @@ class _StockItemScreenState extends State<_StockItemScreen> {
   }
 
   Widget _history() {
-    return FutureBuilder<List<StockMovement>>(
-      future: _moves,
-      builder: (_, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const BKInlineListSkeleton(rows: 3);
-        }
-        final rows = snap.data ?? const <StockMovement>[];
-        if (rows.isEmpty) {
+    return Builder(
+      builder: (_) {
+        final all = _rows;
+        if (all == null) return const BKInlineListSkeleton(rows: 3);
+        if (all.isEmpty) {
           return BKCard(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
             child: Column(children: [
@@ -2530,12 +2663,20 @@ class _StockItemScreenState extends State<_StockItemScreen> {
             ]),
           );
         }
-        // Saldo berjalan: baris terbaru (i=0) berakhir di stok saat ini.
-        final balances = <double>[];
+        // Saldo berjalan dihitung dari SEMUA baris (sebelum filter): baris
+        // terbaru berakhir di stok saat ini.
+        final bal = <String, double>{};
         double run = _it.stockQty;
-        for (final m in rows) {
-          balances.add(run);
+        for (final m in all) {
+          bal[m.id] = run;
           run -= m.delta;
+        }
+        final rows = all.where((m) => _filter == 'all' || (_filter == 'in' ? m.delta > 0 : m.delta < 0)).toList();
+        if (rows.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Center(child: Text(_filter == 'in' ? 'Belum ada stok masuk.' : 'Belum ada stok keluar.', style: BKText.captionN)),
+          );
         }
         final children = <Widget>[];
         String? lastDay;
@@ -2588,7 +2729,7 @@ class _StockItemScreenState extends State<_StockItemScreen> {
                 Text('${pos ? '+' : '−'}${_num(m.delta.abs())} ${_it.unit}',
                     style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: pos ? BK.live : BK.crit)),
                 const SizedBox(height: 2),
-                Text('sisa ${_num(balances[i])}', style: BKText.micro.copyWith(color: BK.ink3)),
+                Text('sisa ${_num(bal[m.id] ?? 0)}', style: BKText.micro.copyWith(color: BK.ink3)),
               ]),
             ]),
           ));

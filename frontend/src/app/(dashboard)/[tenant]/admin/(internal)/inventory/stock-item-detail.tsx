@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   History,
+  Info,
   MinusCircle,
   NotebookPen,
   PackagePlus,
@@ -85,11 +86,18 @@ export function StockItemDetail({
   const value = Math.max(0, it.stock_qty) * (it.cost_price || 0);
 
   const [rows, setRows] = useState<StockMovement[] | null>(null);
+  const [filter, setFilter] = useState<"all" | "in" | "out">("all");
+  // Waktu riwayat dimuat — patokan jendela 7 hari (Date.now() tak boleh di render).
+  const [loadedAt, setLoadedAt] = useState(0);
   // Muat ulang riwayat tiap item berubah (objek baru sesudah aksi tersimpan).
   useEffect(() => {
     let alive = true;
     listMovements(it.id)
-      .then((r) => alive && setRows(r))
+      .then((r) => {
+        if (!alive) return;
+        setRows(r);
+        setLoadedAt(Date.now());
+      })
       .catch(() => alive && setRows([]));
     return () => {
       alive = false;
@@ -109,15 +117,30 @@ export function StockItemDetail({
         ] as [string, string][])),
   ];
 
-  // Saldo berjalan: baris terbaru (index 0) berakhir di stok saat ini.
-  const balances: number[] = [];
+  // Saldo berjalan dari SEMUA baris (sebelum filter): terbaru = stok saat ini.
+  const bal = new Map<string, number>();
   if (rows) {
     let run = it.stock_qty;
     for (const m of rows) {
-      balances.push(run);
+      bal.set(m.id, run);
       run -= m.delta;
     }
   }
+  const shown = (rows ?? []).filter((m) => filter === "all" || (filter === "in" ? m.delta > 0 : m.delta < 0));
+
+  // Ringkasan 7 hari — rumus sama dgn _insight mobile.
+  const since = loadedAt - 7 * 86_400_000;
+  let sold = 0;
+  let inn = 0;
+  for (const m of rows ?? []) {
+    const t = m.created_at ? new Date(m.created_at).getTime() : 0;
+    if (!t || t < since) continue;
+    if (m.reason === "sale" || m.reason === "waste") sold += -m.delta;
+    if (m.delta > 0 && m.reason !== "void_return") inn += m.delta;
+  }
+  const perDay = sold / 7;
+  const daysLeft = perDay > 0 && it.stock_qty > 0 ? Math.floor(it.stock_qty / perDay) : null;
+  const missing = [it.cost_price > 0 ? "" : "harga beli", it.low_stock_threshold == null ? "batas menipis" : ""].filter(Boolean);
 
   const quick: [LucideIcon, string, AdjustMode, boolean][] = [
     [PackagePlus, fresh ? "Isi stok" : "Terima stok", "restock", true],
@@ -150,9 +173,6 @@ export function StockItemDetail({
           <span className="text-[38px] font-black leading-tight tabular-nums">{fmt(it.stock_qty)}</span>
           <span className="text-sm font-semibold text-white/70">{it.unit}</span>
         </div>
-        {!hasMargin && it.low_stock_threshold == null && !(it.cost_price > 0) ? (
-          <div className="text-xs text-white/70">Isi harga beli & batas menipis di Pengaturan.</div>
-        ) : null}
         <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 rounded-xl border border-white/15 bg-white/10">
           {stats.map(([label, v]) => (
             <div key={label} className="px-2 py-2.5 text-center">
@@ -163,8 +183,41 @@ export function StockItemDetail({
         </div>
       </div>
 
+      {/* Belum pernah diisi → satu CTA jelas (paritas _firstFill mobile). */}
+      {canAdjust && fresh ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="text-sm font-semibold">Stok belum pernah diisi</div>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+            Isi jumlah stok yang ada sekarang (sekalian harga belinya) supaya kasir & laporan menghitung dengan benar.
+          </p>
+          <button
+            type="button"
+            onClick={() => onAdjust("restock")}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700"
+          >
+            <PackagePlus className="h-4 w-4" /> Isi stok awal
+          </button>
+        </div>
+      ) : null}
+
+      {/* Lengkapi data (paritas _completeHint mobile). */}
+      {canAdjust && missing.length > 0 ? (
+        <button
+          type="button"
+          onClick={onSettings}
+          className="flex w-full items-center gap-2.5 rounded-xl bg-amber-50 px-3 py-2.5 text-left text-xs text-slate-800 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-100"
+        >
+          <Info className="h-4 w-4 shrink-0 text-amber-600" />
+          <span className="flex-1">
+            Lengkapi {missing.join(" & ")} —{" "}
+            {it.cost_price > 0 ? "supaya diingatkan sebelum habis" : "untung & nilai stok belum bisa dihitung"}.
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-amber-600" />
+        </button>
+      ) : null}
+
       {/* Aksi cepat */}
-      {canAdjust ? (
+      {canAdjust && !fresh ? (
         <div className="grid grid-cols-3 gap-2.5">
           {quick.map(([Icon, label, mode, primary]) => (
             <button
@@ -190,9 +243,60 @@ export function StockItemDetail({
         </div>
       ) : null}
 
+      {/* Ringkasan 7 hari */}
+      {!fresh && rows && rows.length > 0 ? (
+        <section className="space-y-2">
+          <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">7 hari terakhir</div>
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="grid grid-cols-3 text-center">
+              {([
+                [`${fmt(sold)} ${it.unit}`, "Keluar"],
+                [`${fmt(inn)} ${it.unit}`, "Masuk"],
+                [perDay > 0 ? fmt(Math.round(perDay * 10) / 10) : "0", "Rata-rata/hari"],
+              ] as [string, string][]).map(([v, l]) => (
+                <div key={l}>
+                  <div className="text-sm font-extrabold tabular-nums">{v}</div>
+                  <div className="text-[11px] text-slate-500">{l}</div>
+                </div>
+              ))}
+            </div>
+            {daysLeft != null ? (
+              <div
+                className={cn(
+                  "mt-3 rounded-lg px-3 py-2 text-center text-xs font-bold",
+                  daysLeft <= 3
+                    ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+                    : "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+                )}
+              >
+                {daysLeft === 0 ? "Diperkirakan habis hari ini" : `Diperkirakan habis ±${daysLeft} hari lagi`}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       {/* Riwayat */}
+      {!fresh ? (
       <section className="space-y-2">
-        <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat stok</div>
+        <div className="flex items-center gap-2 px-1">
+          <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat stok</span>
+          {(["all", "in", "out"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setFilter(k)}
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition",
+                filter === k
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300",
+              )}
+            >
+              {k === "all" ? "Semua" : k === "in" ? "Masuk" : "Keluar"}
+            </button>
+          ))}
+        </div>
         {rows == null ? (
           <Skeleton className="h-40 w-full rounded-xl" />
         ) : rows.length === 0 ? (
@@ -201,12 +305,16 @@ export function StockItemDetail({
             <div className="text-sm font-semibold">Belum ada riwayat</div>
             <div className="text-xs text-slate-500">Stok masuk, terjual & koreksi akan tercatat di sini.</div>
           </div>
+        ) : shown.length === 0 ? (
+          <p className="py-5 text-center text-xs text-slate-500">
+            {filter === "in" ? "Belum ada stok masuk." : "Belum ada stok keluar."}
+          </p>
         ) : (
           <div className="space-y-2">
-            {rows.map((m, i) => {
+            {shown.map((m, i) => {
               const d = m.created_at ? new Date(m.created_at) : null;
               const day = d ? dayLabel(d) : "—";
-              const prev = i > 0 && rows[i - 1].created_at ? dayLabel(new Date(rows[i - 1].created_at!)) : null;
+              const prev = i > 0 && shown[i - 1].created_at ? dayLabel(new Date(shown[i - 1].created_at!)) : null;
               const r = REASON[m.reason] ?? REASON_DEFAULT;
               const Icon = r.icon;
               const pos = m.delta >= 0;
@@ -235,7 +343,7 @@ export function StockItemDetail({
                         {pos ? "+" : "−"}
                         {fmt(Math.abs(m.delta))} {it.unit}
                       </div>
-                      <div className="text-[11px] text-slate-400">sisa {fmt(balances[i])}</div>
+                      <div className="text-[11px] text-slate-400">sisa {fmt(bal.get(m.id) ?? 0)}</div>
                     </div>
                   </div>
                 </div>
@@ -244,6 +352,7 @@ export function StockItemDetail({
           </div>
         )}
       </section>
+      ) : null}
 
       {/* Pengaturan */}
       {canAdjust ? (
