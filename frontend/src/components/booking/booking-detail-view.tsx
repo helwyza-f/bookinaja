@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { differenceInSeconds, format, parseISO } from "date-fns";
 import { id as localeID } from "date-fns/locale";
 import {
+  Lock,
   ArrowLeft,
   Ban,
   Calendar,
@@ -728,10 +729,6 @@ export function BookingDetailView({
   const enableFnb = booking?.controller_features?.enable_fnb !== false;
   const enableAddons = booking?.controller_features?.enable_addons !== false;
 
-  const addonOptions = useMemo(
-    () => groupedOptions.filter((item) => item.item_type !== "main_option"),
-    [groupedOptions],
-  );
   // Rincian satu daftar seperti struk (paritas mobile orderedLines):
   // paket utama → add-on → F&B → biaya lain → tambahan setelah sesi.
   const orderedLines = useMemo(() => {
@@ -750,8 +747,6 @@ export function BookingDetailView({
       ...groupedOptions.filter((o) => o.post_session).map(opt),
     ];
   }, [groupedOptions, groupedOrders]);
-  const hasAddonSnapshot = addonOptions.length > 0;
-  const hasFnbSnapshot = groupedOrders.length > 0;
   const controllerAddonItems = useMemo(
     () =>
       (booking?.resource_addons || []).map((item) => ({
@@ -761,10 +756,6 @@ export function BookingDetailView({
       })),
     [booking?.resource_addons],
   );
-  const visibleItemCount =
-    mainOptions.length +
-    ((enableAddons || hasAddonSnapshot) ? addonOptions.length : 0) +
-    ((enableFnb || hasFnbSnapshot) ? groupedOrders.length : 0);
 
   // Batal booking: konfirmasi + alasan; bila sudah ada uang masuk admin pilih
   // dana dikembalikan (Perlu refund) atau hangus (jadi pendapatan).
@@ -2049,11 +2040,24 @@ export function BookingDetailView({
               ) : null}
               {Number(booking?.deposit_amount || 0) > 0 && !hasPaidDp && (status === "pending" || status === "confirmed") && !hasDepositOverride ? (
                 <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-slate-700">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700">DP Booking</p>
-                  <p className="mt-1 font-semibold text-slate-950">Rp{formatIDR(Number(booking?.deposit_amount || 0))}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">
-                    DP dipakai sebagai syarat muka sebelum sesi mulai.
-                  </p>
+                  {status === "confirmed" ? (
+                    <>
+                      <p className="flex items-center gap-1.5 font-semibold text-slate-950">
+                        <Lock className="size-3.5 text-amber-600" /> Slot sudah dikunci
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">
+                        DP Rp{formatIDR(Number(booking?.deposit_amount || 0))} belum dibayar. Sesi bisa dimulai setelah DP masuk.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700">DP Booking</p>
+                      <p className="mt-1 font-semibold text-slate-950">Rp{formatIDR(Number(booking?.deposit_amount || 0))}</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">
+                        DP dipakai sebagai syarat muka sebelum sesi mulai.
+                      </p>
+                    </>
+                  )}
                   {status === "pending" &&
                   booking?.hold_until &&
                   parseISO(booking.hold_until) > now &&
@@ -2083,53 +2087,126 @@ export function BookingDetailView({
 
       {/* 2. KONTEN (satu-scroll ala mobile) */}
       <div className="space-y-3">
-        {/* Ringkasan pembayaran (Total / Dibayar / Belum dibayar|Lunas) */}
-        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-slate-950 dark:text-white">
-              Ringkasan pembayaran
-            </p>
-            <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] px-3 py-1 text-[10px] font-semibold uppercase text-white">
-              {booking.payment_status || "pending"}
-            </Badge>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
-              <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                Rp{formatIDR(booking.grand_total || 0)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
-              <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                Rp{formatIDR(booking.paid_amount || 0)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {realDue > 0 ? "Belum dibayar" : "Status"}
+        {/* Tambah item — grid satu tap, di atas kartu Tagihan (paritas mobile). */}
+        {canEditItems ? (
+              <BookingItemAdder
+                bookingId={booking.id}
+                sessionActive={status === "active"}
+                packages={extendRules.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  price: Number(p.price || 0),
+                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
+                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
+                }))}
+                addons={enableAddons ? controllerAddonItems : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                onChanged={() => fetchDetail("background")}
+              />
+        ) : null}
+
+        {/* Tagihan — satu kartu gaya struk: item → promo → Total → Dibayar → Sisa. */}
+        <div>
+          <p className="mb-2 mt-1 px-0.5 text-sm font-semibold text-slate-950 dark:text-white">Tagihan</p>
+          <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+            {orderedLines.length === 0 ? (
+              <p className="py-1 text-sm text-slate-400">Belum ada item.</p>
+            ) : (
+              <div className="divide-y divide-transparent">
+                {orderedLines.map((line) => {
+                  const isOpt = line.kind === "option";
+                  const name = isOpt ? line.opt.item_name : line.order.item_name;
+                  const qty = Number(isOpt ? line.opt.quantity : line.order.quantity) || 0;
+                  const unit = isOpt ? Number(line.opt.displayUnitPrice || 0) : Number(line.order.price_at_purchase || 0);
+                  const total = isOpt ? Number(line.opt.totalPrice || 0) : Number(line.order.subtotal || 0);
+                  const main = isOpt && isMainItemType(line.opt.item_type);
+                  const canSwap = isOpt && main && canEditItems && Number(line.opt.base_quantity || 0) > 0 && !line.opt.post_session;
+                  const canReduce =
+                    canEditItems &&
+                    (!isOpt || !main || (mainUnitCount > 1 && Number(line.opt.quantity || 0) > Number(line.opt.base_quantity || 0)));
+                  const sub = [
+                    qty > 1 || main ? `${qty} × Rp${formatIDR(unit)}` : "",
+                    isOpt && line.opt.post_session ? "setelah sesi" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <div
+                      key={isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`}
+                      className="flex items-start gap-3 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
+                        {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>
+                      {canEditItems ? (
+                        <div className="flex w-[92px] shrink-0 items-center justify-end">
+                          {canSwap ? (
+                            <SwapPackageButton
+                              bookingId={booking.id}
+                              optionId={lastId(line.opt.ids)}
+                              currentItemId={line.opt.resource_item_id}
+                              currentName={line.opt.item_name}
+                              units={Number(line.opt.quantity || 1)}
+                              startIso={booking.start_time}
+                              tz={bookingTz}
+                              sessionActive={status === "active"}
+                              packages={extendRules}
+                              onChanged={() => fetchDetail("background")}
+                            />
+                          ) : null}
+                          {canReduce ? (
+                            <ReduceItemButton
+                              bookingId={booking.id}
+                              kind={isOpt ? "option" : "order"}
+                              itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
+                              name={name}
+                              unitPrice={unit}
+                              onChanged={() => fetchDetail("background")}
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
-              <p
+            )}
+            {hasPromo ? (
+              <div className="flex items-center gap-3 py-1.5 text-sm">
+                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">Promo {booking.promo_code}</p>
+                <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
+                {canEditItems ? <div className="w-[92px] shrink-0" /> : null}
+              </div>
+            ) : null}
+            <div className="my-2 border-t border-slate-100 dark:border-white/10" />
+            <div className="flex items-center justify-between py-1 text-sm">
+              <span className="font-semibold text-slate-900 dark:text-white">Total</span>
+              <span className="font-semibold text-slate-900 dark:text-white">Rp{formatIDR(Number(booking.grand_total || 0))}</span>
+            </div>
+            <div className="flex items-center justify-between py-1 text-sm text-slate-500 dark:text-slate-400">
+              <span>Dibayar</span>
+              <span>− Rp{formatIDR(Math.min(Number(booking.paid_amount || 0), Number(booking.grand_total || 0)))}</span>
+            </div>
+            <div
+              className={cn(
+                "mt-2.5 flex items-center justify-between rounded-xl px-3 py-2.5",
+                isPaymentSettled ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-amber-50 dark:bg-amber-500/10",
+              )}
+            >
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">Sisa</span>
+              <span
                 className={cn(
-                  "mt-1 text-sm font-semibold",
-                  realDue > 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-600 dark:text-emerald-400",
+                  "text-lg font-bold",
+                  isPaymentSettled ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
                 )}
               >
-                {realDue > 0
-                  ? `Rp${formatIDR(realDue)}`
-                  : "Lunas"}
-              </p>
+                {isPaymentSettled ? "Lunas" : `Rp${formatIDR(realDue)}`}
+              </span>
             </div>
-          </div>
-          {!isPaymentSettled ? (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
-              Booking belum lunas. Gunakan aksi pembayaran di atas untuk mencatat pelunasan via Midtrans, transfer, atau tunai.
-            </div>
-          ) : null}
-        </Card>
+          </Card>
+        </div>
 
         {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
         <BookingAnswersCard
@@ -2194,190 +2271,41 @@ export function BookingDetailView({
                 ]
                   .filter(Boolean)
                   .join(" · ");
+                const detail = [
+                  attempt.reference_code ? `Ref ${attempt.reference_code}` : "",
+                  note,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
-                  <div key={attempt.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <div key={attempt.id} className="flex items-start justify-between gap-3 py-2.5" title={detail || undefined}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                         {attempt.method_label}
-                        {attempt.reference_code ? ` · Ref ${attempt.reference_code}` : ""}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {when
-                          ? format(new Date(when), "dd MMM, HH:mm", { locale: localeID })
-                          : ""}
-                        {note ? ` · ${note}` : ""}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        Rp{formatIDR(Number(attempt.amount || 0))}
-                      </p>
-                      <p
-                        className={cn(
-                          "text-[11px] font-semibold",
-                          rejected
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400",
-                        )}
-                      >
-                        {rejected ? "Ditolak" : "Terverifikasi"}
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {[
+                          when ? format(new Date(when), "dd MMM, HH:mm", { locale: localeID }) : "",
+                          rejected ? "Ditolak" : "Terverifikasi",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     </div>
+                    <p
+                      className={cn(
+                        "shrink-0 text-sm font-semibold",
+                        rejected ? "text-rose-600 line-through dark:text-rose-400" : "text-slate-900 dark:text-white",
+                      )}
+                    >
+                      Rp{formatIDR(Number(attempt.amount || 0))}
+                    </p>
                   </div>
                 );
               })}
             </div>
           </Card>
         ) : null}
-
-          <Card className="order-2 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:space-y-6 md:p-6 dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:order-1">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
-                  Rincian pesanan
-                </p>
-              </div>
-              <Badge variant="secondary" className="rounded-full px-3">
-                {visibleItemCount} item
-              </Badge>
-            </div>
-
-            {canEditItems ? (
-              <BookingItemAdder
-                bookingId={booking.id}
-                sessionActive={status === "active"}
-                packages={extendRules.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  price: Number(p.price || 0),
-                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
-                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
-                }))}
-                addons={enableAddons ? controllerAddonItems : []}
-                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
-                onChanged={() => fetchDetail("background")}
-              />
-            ) : null}
-
-            <div className="space-y-5">
-              {orderedLines.length > 0 ? (
-                <div className="space-y-3">
-                  {orderedLines.map((line) => {
-                    const isOpt = line.kind === "option";
-                    const name = isOpt ? line.opt.item_name : line.order.item_name;
-                    const qty = isOpt ? line.opt.quantity : line.order.quantity;
-                    const unit = isOpt ? Number(line.opt.displayUnitPrice || 0) : Number(line.order.price_at_purchase || 0);
-                    const total = isOpt ? Number(line.opt.totalPrice || 0) : Number(line.order.subtotal || 0);
-                    const main = isOpt && isMainItemType(line.opt.item_type);
-                    return (
-                      <div
-                        key={isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold leading-tight text-slate-950 dark:text-white">
-                              {name}
-                              {isOpt && line.opt.post_session ? (
-                                <span className="ml-1.5 text-xs font-medium text-slate-400">· setelah sesi</span>
-                              ) : null}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              {qty} unit | Rp {formatIDR(unit)}
-                            </p>
-                          </div>
-                          <div className="flex items-center">
-                            <p className="text-base font-semibold text-slate-950 dark:text-white">Rp {formatIDR(total)}</p>
-                            {isOpt && main && canEditItems && Number(line.opt.base_quantity || 0) > 0 && !line.opt.post_session ? (
-                              <SwapPackageButton
-                                bookingId={booking.id}
-                                optionId={lastId(line.opt.ids)}
-                                currentItemId={line.opt.resource_item_id}
-                                currentName={line.opt.item_name}
-                                units={Number(line.opt.quantity || 1)}
-                                startIso={booking.start_time}
-                                tz={bookingTz}
-                                sessionActive={status === "active"}
-                                packages={extendRules}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                            {canEditItems &&
-                            (!isOpt ||
-                              !main ||
-                              (mainUnitCount > 1 && Number(line.opt.quantity || 0) > Number(line.opt.base_quantity || 0))) ? (
-                              <ReduceItemButton
-                                bookingId={booking.id}
-                                kind={isOpt ? "option" : "order"}
-                                itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
-                                name={name}
-                                unitPrice={unit}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Belum ada item.
-                </div>
-              )}
-
-              {hasPromo ? (
-                <div className="border-t border-slate-100 pt-5 dark:border-white/10">
-                  <div className="flex items-center gap-2 text-slate-950 dark:text-white">
-                    <CreditCard className="h-4 w-4 text-emerald-500" />
-                    <p className="text-sm font-semibold">Promo</p>
-                  </div>
-                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-black uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200">
-                          {booking.promo_code}
-                        </div>
-                        <div className="mt-1 text-sm text-emerald-800 dark:text-emerald-100">
-                          Potongan ini sudah masuk ke total booking.
-                        </div>
-                      </div>
-                      <Badge className="bg-emerald-600 text-white">
-                        -Rp {formatIDR(Number(booking.discount_amount || 0))}
-                      </Badge>
-                    </div>
-                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Sebelum promo
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(Number(booking.original_grand_total || 0))}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Diskon
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-emerald-700 dark:text-emerald-200">
-                          -Rp {formatIDR(Number(booking.discount_amount || 0))}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Setelah promo
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(Number(booking.grand_total || 0))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </Card>
 
           {/* Aturan harga fleksibel (happy hour / peak) — snapshot booking. */}
           {pricingRuleDiscount !== 0 && pricingRuleNames ? (

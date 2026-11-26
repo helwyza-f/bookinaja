@@ -152,27 +152,19 @@ export function BookingItemAdder({
 
   return (
     <>
-      <div className="space-y-2">
-        <div
-          className="grid gap-2"
-          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-        >
-          {shown.map(({ k, label: l, icon: Icon }) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => open(k)}
-              className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white px-2 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-[var(--bookinaja-400)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
-            >
-              <Icon className="h-4 w-4 text-[var(--bookinaja-600)]" />+ {l}
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          {sessionActive
-            ? "Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai."
-            : "Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah. Terkunci setelah lunas."}
-        </p>
+      {/* Satu tap → dialog item. Grid 2 kolom (4 di layar lebar), paritas mobile. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {shown.map(({ k, label: l, icon: Icon }) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => open(k)}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-sm font-medium text-[var(--bookinaja-600)] transition hover:border-[var(--bookinaja-300)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)]"
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{l}</span>
+          </button>
+        ))}
       </div>
 
       <Dialog open={kind !== null} onOpenChange={(v) => !v && setKind(null)}>
