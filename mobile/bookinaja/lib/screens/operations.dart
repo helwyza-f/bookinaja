@@ -557,22 +557,14 @@ class _LanePanel extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: refresh,
-      // Satu kartu bergaris, baris ringkas (pola sama dgn Piutang/Biaya) →
-      // ±8 transaksi per layar, bukan 3 kartu tinggi.
-      child: ListView(
+      // Kartu per transaksi bergaya agenda (strip status · jam · nama ·
+      // status & nominal) — sama dgn agenda kalender di layar Booking.
+      child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: EdgeInsets.only(bottom: FloatingNavScope.reserveOf(context)),
-        children: [
-          BKCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-            child: Column(children: [
-              for (int i = 0; i < items.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: BK.line),
-                _PosActionCard(item: items[i], onTap: () => onOpen(items[i])),
-              ],
-            ]),
-          ),
-        ],
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (_, i) => _PosActionCard(item: items[i], onTap: () => onOpen(items[i])),
       ),
     );
   }
@@ -612,57 +604,66 @@ class _PosActionCard extends StatelessWidget {
         : (isSales
             ? (tail.isNotEmpty ? 'Bon #$tail' : 'Walk-in')
             : 'Customer');
-    // Jam bon (jangkar "barusan/tadi") untuk order kasir walk-in yang tak punya
-    // meja/jadwal sebagai pembeda.
-    final c = item.createdAt;
-    final clock = c == null ? '' : '${c.hour.toString().padLeft(2, '0')}:${c.minute.toString().padLeft(2, '0')}';
-
-    // Baris ringkas: judul + nominal; lalu "unit · jam · tipe" + status.
-    // Status hanya diwarnai bila penting (lewat waktu/live/verifikasi).
+    String hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final start = isSales ? item.createdAt : item.scheduledAt;
+    final end = isSales ? null : item.endTime;
     final where = isSales
         ? (item.isDineIn
             ? (item.tableLabel.isNotEmpty ? 'Meja ${item.tableLabel}' : 'Pesan di Meja')
             : item.isTakeaway
                 ? 'App · Bawa pulang'
-                : (clock.isEmpty ? 'Kasir' : 'Kasir · $clock'))
-        : '$unit · ${_windowLabel(item)}';
+                : 'Kasir')
+        : unit;
     final subtitle = [
       where,
       if (item.fulfillmentBadge.isNotEmpty) item.fulfillmentBadge,
       if (!isSales && item.isActiveBooking) _conditionLabel(item, now),
     ].join(' · ');
-    final amountColor = settled ? BK.live : (showOwed ? BK.pend : BK.ink);
+    final amountColor = settled ? BK.live : (showOwed ? BK.pend : BK.ink2);
+    final soft = meta.color == BK.live
+        ? BK.liveSoft
+        : meta.color == BK.pend
+            ? BK.pendSoft
+            : meta.color == BK.crit
+                ? BK.critSoft
+                : meta.color == BK.accent
+                    ? BK.accentSoft
+                    : BK.card2;
     return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+      child: BKCard(
         child: Row(children: [
-          Expanded(
+          // Strip warna status — pindai cepat (sama dgn agenda Booking).
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(color: meta.color, borderRadius: BorderRadius.circular(BK.rPill)),
+          ),
+          SizedBox(
+            width: 48,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
-                ),
-                const SizedBox(width: 10),
-                Text('Rp${rupiah(amount.round())}', style: BKText.bodyMd.copyWith(color: amountColor)),
-              ]),
-              const SizedBox(height: 3),
-              Row(children: [
-                Expanded(
-                  child: Text(subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.hintN.copyWith(color: item.isSelfOrder ? BK.accent : BK.ink3)),
-                ),
-                const SizedBox(width: 10),
-                Container(width: 6, height: 6, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
-                const SizedBox(width: 5),
-                Text(meta.label, style: BKText.hintN.copyWith(color: meta.color, fontWeight: FontWeight.w600)),
-              ]),
+              Text(start != null ? hhmm(start) : '--:--', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              if (end != null) Text(hhmm(end), style: BKText.smallN),
             ]),
           ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
+          Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.hintN.copyWith(color: item.isSelfOrder ? BK.accent : null)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            Pill(meta.label, fg: meta.color, bg: soft),
+            const SizedBox(height: 4),
+            Text('Rp${rupiah(amount.round())}', style: BKText.small.copyWith(color: amountColor)),
+          ]),
         ]),
       ),
     );

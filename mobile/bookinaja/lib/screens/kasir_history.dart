@@ -127,12 +127,6 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     return (s == 'settled' || s == 'paid') && o.balanceDue <= 0;
   }
 
-  String _time(DateTime? d) {
-    if (d == null) return '-';
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
-  }
-
   // Status bayar dalam bahasa Indonesia (tak lagi menampilkan kode mentah
   // seperti "unpaid").
   (String, Color) _payStatus(PosOrder o) {
@@ -222,9 +216,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                           if (n.metrics.extentAfter < 400) c.loadMoreHistory();
                           return false;
                         },
-                        child: ListView.builder(
+                        child: ListView.separated(
                           padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
                           itemCount: orders.length + (c.historyHasMore ? 1 : 0),
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
                           itemBuilder: (_, i) => i >= orders.length
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8),
@@ -233,7 +228,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                         width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                                   ),
                                 )
-                              : _row(context, orders[i], first: i == 0, last: i == orders.length - 1),
+                              : _row(context, orders[i]),
                         ),
                       ),
                     ),
@@ -303,65 +298,55 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
-  // Baris ringkas dalam satu kartu bergaris (pola sama dgn tab Aktif).
-  Widget _row(BuildContext context, PosOrder o, {required bool first, required bool last}) {
+  // Kartu bergaya agenda (strip status · jam · nomor & kanal · status &
+  // nominal) — sama dgn tab Aktif & agenda Booking.
+  Widget _row(BuildContext context, PosOrder o) {
     final st = _payStatus(o);
+    final paid = _isPaid(o);
     final channel = o.isDineIn
         ? (o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : 'Pesan di Meja')
         : o.isTakeaway
             ? 'Bawa pulang'
             : 'Kasir';
-    final meta = <String>[
-      channel,
-      if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
-      if (_time(o.createdAt) != '-') _time(o.createdAt),
-    ].join(' · ');
-    final paid = _isPaid(o);
-    final radius = BorderRadius.vertical(
-      top: first ? const Radius.circular(BK.radius) : Radius.zero,
-      bottom: last ? const Radius.circular(BK.radius) : Radius.zero,
-    );
-    return Container(
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: radius,
-        border: Border(
-          left: const BorderSide(color: BK.line),
-          right: const BorderSide(color: BK.line),
-          top: first ? const BorderSide(color: BK.line) : BorderSide.none,
-          bottom: const BorderSide(color: BK.line),
-        ),
-      ),
-      child: InkWell(
-        borderRadius: radius,
-        onTap: () => Navigator.of(context).push(adaptiveRoute(KasirOrderDetailScreen(orderId: o.id))),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(o.orderNumber, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd)),
-                  const SizedBox(width: 10),
-                  Text('Rp${rupiah(o.grandTotal)}', style: BKText.bodyMd.copyWith(color: paid ? BK.ink : BK.pend)),
-                ]),
-                const SizedBox(height: 3),
-                Row(children: [
-                  Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(color: BK.ink3))),
-                  const SizedBox(width: 10),
-                  Container(width: 6, height: 6, decoration: BoxDecoration(color: st.$2, shape: BoxShape.circle)),
-                  const SizedBox(width: 5),
-                  Text(
-                    o.balanceDue > 0 && !paid ? '${st.$1} · sisa Rp${rupiah(o.balanceDue)}' : st.$1,
-                    style: BKText.hintN.copyWith(color: st.$2, fontWeight: FontWeight.w600),
-                  ),
-                ]),
-              ]),
+    final sub = [channel, if (o.customerName.trim().isNotEmpty) o.customerName.trim()].join(' · ');
+    final d = o.createdAt;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final soft = st.$2 == BK.live ? BK.liveSoft : st.$2 == BK.crit ? BK.critSoft : st.$2 == BK.pend ? BK.pendSoft : BK.card2;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => Navigator.of(context).push(adaptiveRoute(KasirOrderDetailScreen(orderId: o.id))),
+      child: BKCard(
+        child: Row(children: [
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(color: st.$2, borderRadius: BorderRadius.circular(BK.rPill)),
+          ),
+          SizedBox(
+            width: 48,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(d != null ? '${two(d.hour)}:${two(d.minute)}' : '--:--', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              if (d != null) Text('${two(d.day)}/${two(d.month)}', style: BKText.smallN),
+            ]),
+          ),
+          Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.orderNumber, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            Pill(st.$1, fg: st.$2, bg: soft),
+            const SizedBox(height: 4),
+            Text(
+              !paid && o.balanceDue > 0 ? 'sisa Rp${rupiah(o.balanceDue)}' : 'Rp${rupiah(o.grandTotal)}',
+              style: BKText.small.copyWith(color: paid ? BK.ink2 : BK.pend),
             ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
           ]),
-        ),
+        ]),
       ),
     );
   }
