@@ -53,6 +53,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
@@ -1730,7 +1731,10 @@ export function BookingDetailView({
                       <Link2 className="mr-2 h-4 w-4" /> Salin link pelanggan
                     </DropdownMenuItem>
                   ) : null}
-                  {menuActions.map((a) => (
+                  {menuActions.map((a, i) => [
+                    a.tone === "danger" && menuActions.findIndex((m) => m.tone === "danger") === i ? (
+                      <DropdownMenuSeparator key={`sep-${a.key}`} />
+                    ) : null,
                     <DropdownMenuItem
                       key={a.key}
                       onClick={a.onClick}
@@ -1738,8 +1742,8 @@ export function BookingDetailView({
                       className={cn("rounded-xl", a.tone === "danger" && "text-rose-600 focus:text-rose-600")}
                     >
                       <a.icon className="mr-2 h-4 w-4" /> {a.title}
-                    </DropdownMenuItem>
-                  ))}
+                    </DropdownMenuItem>,
+                  ])}
                   {canDeleteBooking && (status === "completed" || status === "cancelled") ? (
                     <DropdownMenuItem
                       onClick={handleDeleteBooking}

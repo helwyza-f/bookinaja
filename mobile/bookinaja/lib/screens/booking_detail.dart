@@ -242,21 +242,39 @@ class _DetailView extends StatelessWidget {
     ];
     if (items.isEmpty) return const [];
     return [
+      // Menu ⋯: kartu putih bersudut (tanpa tint ungu Material), item aman di
+      // atas, aksi berisiko dipisah garis tipis di bawah.
       PopupMenuButton<int>(
         icon: const Icon(Icons.more_vert_rounded),
         enabled: !c.acting,
+        color: BK.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shadowColor: Colors.black26,
+        offset: const Offset(0, 48),
+        constraints: const BoxConstraints(minWidth: 220),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BK.r14),
+          side: const BorderSide(color: BK.line),
+        ),
         onSelected: (i) => items[i].$4(),
-        itemBuilder: (_) => [
-          for (int i = 0; i < items.length; i++)
-            PopupMenuItem(
-              value: i,
-              child: Row(children: [
-                Icon(items[i].$2, size: 18, color: items[i].$3 ? BK.crit : BK.ink2),
-                const SizedBox(width: 10),
-                Text(items[i].$1, style: TextStyle(color: items[i].$3 ? BK.crit : BK.ink)),
-              ]),
-            ),
-        ],
+        itemBuilder: (_) {
+          final firstDanger = items.indexWhere((e) => e.$3);
+          return [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i == firstDanger && i > 0) const PopupMenuDivider(height: 9),
+              PopupMenuItem(
+                value: i,
+                height: 44,
+                child: Row(children: [
+                  Icon(items[i].$2, size: 19, color: items[i].$3 ? BK.crit : BK.ink2),
+                  const SizedBox(width: 12),
+                  Text(items[i].$1, style: BKText.bodyLg.copyWith(color: items[i].$3 ? BK.crit : BK.ink)),
+                ]),
+              ),
+            ],
+          ];
+        },
       ),
     ];
   }
