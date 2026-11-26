@@ -254,6 +254,8 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   // only. Disimpan per-workspace (SharedPreferences) agar tak muncul lagi.
   bool _kasirNudgeDismissed = false;
   String? _wsSlug;
+  bool _loading = false;
+  int _seenEpoch = -1;
 
   static String _nudgeKey(String slug) => 'kasir_nudge_dismissed_$slug';
 
@@ -264,6 +266,16 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   }
 
   Future<void> _load() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      await _doLoad();
+    } finally {
+      _loading = false;
+    }
+  }
+
+  Future<void> _doLoad() async {
     // Ambil dependency dari context DULU (sebelum await) agar aman lintas async.
     final repo = context.read<SettingsRepository>();
     final kasir = context.read<AuthController>().kasirEnabled;
@@ -317,8 +329,21 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Buka app saat offline → progres gagal/kosong. Begitu Beranda berhasil
+    // dimuat ulang (koneksi kembali), muat ulang progres juga — dulu kartu
+    // "Bisnismu belum tayang · 0/0" tertinggal sampai app ditutup.
+    final dash = context.watch<DashboardController>();
     final p = _p;
-    if (p == null) return const SizedBox.shrink();
+    final invalid = p == null || p.tasks.where((t) => t.required).isEmpty;
+    if (invalid && dash.loadEpoch != _seenEpoch && dash.loadEpoch > 0 && !_loading) {
+      _seenEpoch = dash.loadEpoch; // sekali per load sukses → tanpa loop
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
+    // Data tak valid (belum termuat / respons kosong) → jangan tampilkan
+    // kartu setup palsu "0/0 langkah".
+    if (invalid) return const SizedBox.shrink();
 
     final required = p.tasks.where((t) => t.required).toList();
     final done = required.where((t) => t.completed).length;

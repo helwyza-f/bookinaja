@@ -14,7 +14,17 @@ import '../ui/dashboard_tile.dart';
 class DashboardController extends ChangeNotifier {
   DashboardController(this._repo, {this.posRepo, this.reportsRepo}) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+    // Koneksi pulih (reconnecting/connecting → connected) → muat ulang senyap,
+    // agar Beranda yg dibuka saat offline tak tertinggal data kosong/basi.
+    _statusSub = RealtimeBus.instance.status.listen((st) {
+      final recovered = st == RealtimeConnectionState.connected &&
+          _lastStatus != null && _lastStatus != RealtimeConnectionState.connected;
+      _lastStatus = st;
+      if (recovered) load(silent: true);
+    });
   }
+  StreamSubscription<RealtimeConnectionState>? _statusSub;
+  RealtimeConnectionState? _lastStatus;
   final BookingRepository _repo;
   // Sumber POS — hanya dipakai di mode gabungan (booking_pos) agar Home juga
   // memuat omzet + order kasir yang perlu ditindak. Null di mode booking murni.
@@ -23,6 +33,10 @@ class DashboardController extends ChangeNotifier {
 
   bool loading = true;
   String? error;
+
+  /// Naik tiap load SUKSES — widget lain (mis. kartu setup) bisa memuat ulang
+  /// datanya sendiri sekali saat Beranda pulih dari offline.
+  int loadEpoch = 0;
 
   int omzet = 0; // omzet booking (dari analytics-summary)
   int bookingsToday = 0;
@@ -260,6 +274,8 @@ class DashboardController extends ChangeNotifier {
         ..sort((a, b) => a.startAt!.compareTo(b.startAt!));
       upcomingCount = upcoming.length;
       if (upcoming.length > kDashRows) upcoming = upcoming.sublist(0, kDashRows);
+      error = null; // sukses (juga reload senyap) → pulih dari offline
+      loadEpoch++;
     } catch (e) {
       if (!silent) error = e.toString();
     }
@@ -306,6 +322,7 @@ class DashboardController extends ChangeNotifier {
   void dispose() {
     _refreshDebounce?.cancel();
     _realtimeSub?.cancel();
+    _statusSub?.cancel();
     super.dispose();
   }
 }
