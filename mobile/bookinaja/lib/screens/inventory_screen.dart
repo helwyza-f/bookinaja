@@ -1095,12 +1095,10 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   }
 
   static const _modes = [
-    ('restock', 'Terima', 'Stok bertambah', Icons.add_box_outlined, BK.live),
-    ('waste', 'Rusak/Buang', 'Stok berkurang', Icons.delete_outline_rounded, BK.crit),
-    ('manual', 'Koreksi', 'Samakan hitungan', Icons.fact_check_outlined, BK.accent),
+    ('restock', 'Terima'),
+    ('waste', 'Rusak/Buang'),
+    ('manual', 'Koreksi'),
   ];
-
-  Color get _modeColor => _modes.firstWhere((m) => m.$1 == _mode).$5;
 
   void _step(double by) {
     final cur = parseIdNum(_qty.text) ?? 0;
@@ -1122,7 +1120,6 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   @override
   Widget build(BuildContext context) {
     final it = widget.item;
-    final color = _modeColor;
     final after = it.stockQty + (_hasQty ? _delta : 0);
     return BkSheetFrame(
       title: it.name,
@@ -1132,7 +1129,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _modeCards(),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           // Satuan input (kg/lusin/kemasan isi N) — paritas web.
           Row(children: [
             Text('Diisi per', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
@@ -1148,18 +1145,18 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           const SizedBox(height: 14),
           // Input jumlah besar + stepper.
           Container(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
             decoration: BoxDecoration(
               color: BK.card,
-              borderRadius: BorderRadius.circular(BK.r16),
+              borderRadius: BorderRadius.circular(BK.r10),
               border: Border.all(color: BK.line),
             ),
             child: Column(children: [
               Text(
-                _mode == 'manual' ? 'HITUNGAN FISIK' : (_mode == 'waste' ? 'JUMLAH KELUAR' : 'JUMLAH MASUK'),
-                style: BKText.micro.copyWith(color: BK.ink3, letterSpacing: 1.2, fontWeight: FontWeight.w800),
+                _mode == 'manual' ? 'Hitungan fisik' : (_mode == 'waste' ? 'Jumlah keluar' : 'Jumlah masuk'),
+                style: BKText.captionN,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
               Row(children: [
                 _stepBtn(Icons.remove_rounded, () => _step(-1)),
                 Expanded(
@@ -1168,12 +1165,12 @@ class _AdjustSheetState extends State<_AdjustSheet> {
                     autofocus: true,
                     textAlign: TextAlign.center,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: BK.ink, height: 1.1),
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: BK.ink, height: 1.1),
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       isDense: true,
                       hintText: '0',
-                      hintStyle: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: BK.line),
+                      hintStyle: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: BK.line),
                       suffixText: _buy.label,
                       suffixStyle: BKText.bodyMd.copyWith(color: BK.ink3, fontWeight: FontWeight.w700),
                     ),
@@ -1187,33 +1184,13 @@ class _AdjustSheetState extends State<_AdjustSheet> {
             ]),
           ),
           const SizedBox(height: 10),
-          // Pratinjau: stok sekarang → sesudah.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(BK.r10),
+          // Pratinjau halus: stok sekarang → sesudah.
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 2),
+            child: Text(
+              'Stok ${fmtNum(it.stockQty)} → ${fmtNum(after < 0 ? 0 : after)} ${it.unit}',
+              style: BKText.captionN.copyWith(color: after < 0 ? BK.crit : BK.ink3),
             ),
-            child: Row(children: [
-              Text('Stok', style: BKText.captionN),
-              const Spacer(),
-              Text(fmtNum(it.stockQty), style: BKText.bodyStrong.copyWith(color: BK.ink3)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(Icons.arrow_forward_rounded, size: 16, color: BK.ink3),
-              ),
-              Text('${fmtNum(after < 0 ? 0 : after)} ${it.unit}',
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: after < 0 ? BK.crit : BK.ink)),
-              if (_hasQty && _delta != 0) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.rPill)),
-                  child: Text('${_delta > 0 ? '+' : '−'}${fmtNum(_delta.abs())}',
-                      style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w900)),
-                ),
-              ],
-            ]),
           ),
           if (_mode == 'restock') ...[
             const SizedBox(height: 14),
@@ -1234,12 +1211,11 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           const SizedBox(height: 20),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: color,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+              backgroundColor: BK.accent,
+              minimumSize: const Size.fromHeight(48),
             ),
             onPressed: _submit,
-            child: Text(_ctaLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(_ctaLabel),
           ),
         ],
       ),
@@ -1247,7 +1223,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   }
 
   Widget _stepBtn(IconData icon, VoidCallback onTap) => Material(
-        color: BK.card2,
+        color: Colors.transparent,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -1256,33 +1232,34 @@ class _AdjustSheetState extends State<_AdjustSheet> {
         ),
       );
 
-  Widget _modeCards() => Row(children: [
-        for (final (i, m) in _modes.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _mode = m.$1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                decoration: BoxDecoration(
-                  color: _mode == m.$1 ? m.$5.withValues(alpha: 0.10) : BK.card,
-                  borderRadius: BorderRadius.circular(BK.r16),
-                  border: Border.all(color: _mode == m.$1 ? m.$5 : BK.line, width: _mode == m.$1 ? 1.5 : 1),
+  // Segmented minimalis: satu warna aksen, tanpa ikon (paritas web).
+  Widget _modeCards() => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+        child: Row(children: [
+          for (final m in _modes)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _mode = m.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _mode == m.$1 ? BK.card : Colors.transparent,
+                    borderRadius: BorderRadius.circular(BK.r8),
+                    boxShadow: _mode == m.$1
+                        ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))] // design-ok: bayangan halus
+                        : null,
+                  ),
+                  child: Text(m.$2,
+                      style: BKText.small.copyWith(
+                          fontWeight: FontWeight.w700, color: _mode == m.$1 ? BK.ink : BK.ink3)),
                 ),
-                child: Column(children: [
-                  Icon(m.$4, size: 22, color: _mode == m.$1 ? m.$5 : BK.ink3),
-                  const SizedBox(height: 5),
-                  Text(m.$2,
-                      maxLines: 1,
-                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: _mode == m.$1 ? m.$5 : BK.ink)),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(m.$3, maxLines: 1, style: BKText.micro.copyWith(color: BK.ink3))),
-                ]),
               ),
             ),
-          ),
-        ],
-      ]);
+        ]),
+      );
 }
 
 /// Sheet edit konfigurasi bahan baku: nama, satuan, cost, ambang menipis.
