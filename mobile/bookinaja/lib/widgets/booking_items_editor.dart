@@ -84,12 +84,16 @@ class BookingItemsAdder extends StatelessWidget {
   final bool fnbEnabled;
   final bool addonEnabled;
   final Future<void> Function() onChanged;
+  /// true → satu tombol "+ Tambah" (untuk header seksi) yang membuka sheet
+  /// pilihan; false → baris 4 tombol (lama).
+  final bool compact;
   const BookingItemsAdder({
     super.key,
     required this.d,
     required this.onChanged,
     this.fnbEnabled = true,
     this.addonEnabled = true,
+    this.compact = false,
   });
 
   Future<void> _open(BuildContext context, String kind) async {
@@ -129,6 +133,57 @@ class BookingItemsAdder extends StatelessWidget {
       if (fnbEnabled) (kind: 'fnb', label: 'Menu', icon: Icons.restaurant_outlined),
       (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
+    if (compact) {
+      return TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: BK.accent,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Tambah'),
+        onPressed: () async {
+          final kind = await showAdaptiveSheet<String>(
+            context: context,
+            backgroundColor: Colors.transparent,
+            builder: (ctx) => Container(
+              decoration: const BoxDecoration(
+                color: BK.card,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              child: SafeArea(
+                top: false,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Tambah ke pesanan', style: BKText.title),
+                  const SizedBox(height: 2),
+                  Text(
+                    d.isActive
+                        ? 'Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai.'
+                        : 'Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah.',
+                    style: BKText.captionN,
+                  ),
+                  const SizedBox(height: 10),
+                  for (final a in actions)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        width: 38, height: 38,
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                        child: Icon(a.icon, size: 20, color: BK.accent),
+                      ),
+                      title: Text(a.label, style: BKText.bodyStrong),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+                      onTap: () => Navigator.pop(ctx, a.kind),
+                    ),
+                ]),
+              ),
+            ),
+          );
+          if (kind != null && context.mounted) await _open(context, kind);
+        },
+      );
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         for (int i = 0; i < actions.length; i++) ...[

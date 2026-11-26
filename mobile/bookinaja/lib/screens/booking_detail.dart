@@ -590,7 +590,6 @@ class _DetailView extends StatelessWidget {
 
         // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
         if (d.orders.isNotEmpty || d.options.isNotEmpty || (d.canEditItems && auth.can(Perm.posOrderAdd))) ...[
-          _sectionLabel('Rincian pesanan'),
           Builder(builder: (_) {
             final lines = _aggregate(d.orderedLines);
             final editable = d.canEditItems && auth.can(Perm.posOrderAdd);
@@ -599,7 +598,8 @@ class _DetailView extends StatelessWidget {
             Widget row(String label, String value, {TextStyle? style, Color? color}) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
-                    Expanded(child: Text(label, style: style ?? BKText.bodyMdN)),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style ?? BKText.bodyMdN)),
+                    const SizedBox(width: 10),
                     Text(value, style: (style ?? BKText.bodyMd).copyWith(color: color)),
                   ]),
                 );
@@ -609,16 +609,27 @@ class _DetailView extends StatelessWidget {
             final discLabel = d.promoCode.isNotEmpty
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
-            return BKCard(child: Column(children: [
-              if (editable) ...[
-                BookingItemsAdder(
-                  d: d,
-                  onChanged: reload,
-                  fnbEnabled: auth.sessionFnbEnabled,
-                  addonEnabled: auth.sessionAddonEnabled,
-                ),
-                if (lines.isNotEmpty) const Divider(height: 18, color: BK.line),
-              ],
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Header seksi + 1 tombol "Tambah" (sheet: Durasi/Add-on/Menu/
+              // Biaya lain) → isi pesanan yg pertama terlihat, bukan tombolnya.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 12, 0, 4),
+                child: Row(children: [
+                  const Expanded(child: DetailSectionHeader('Rincian pesanan')),
+                  if (editable)
+                    BookingItemsAdder(
+                      d: d,
+                      onChanged: reload,
+                      fnbEnabled: auth.sessionFnbEnabled,
+                      addonEnabled: auth.sessionAddonEnabled,
+                      compact: true,
+                    ),
+                ]),
+              ),
+              if (!editable) const SizedBox(height: 6),
+              BKCard(child: Column(children: [
+              if (lines.isEmpty)
+                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),
               for (final o in lines)
                 Row(children: [
                   Expanded(
@@ -660,7 +671,8 @@ class _DetailView extends StatelessWidget {
                 row(discLabel, '− Rp${rupiah(d.discountAmount)}', color: BK.live),
                 row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
               ],
-            ]));
+            ])),
+            ]);
           }),
         ],
 
@@ -1090,7 +1102,10 @@ class _DetailView extends StatelessWidget {
     final ok = a.isVerified;
     final color = ok ? BK.live : BK.crit;
     final soft = ok ? BK.liveSoft : BK.critSoft;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    // Ringkas 2 baris; ref, catatan & bukti dibuka lewat tap → _historyDetail.
+    return InkWell(
+      onTap: () => _historyDetail(context, a),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         width: 38, height: 38,
         decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.r10)),
@@ -1104,28 +1119,55 @@ class _DetailView extends StatelessWidget {
         ]),
         const SizedBox(height: 2),
         Text([
-          a.statusLabel,
           if (a.stampIso.isNotEmpty) _stamp(a.stampIso),
-          if (a.referenceCode.isNotEmpty) 'Ref ${a.referenceCode}',
-        ].where((s) => s.isNotEmpty).join(' · '), style: BKText.hint.copyWith(color: color)),
-        if (a.adminNote.isNotEmpty || a.payerNote.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (a.payerNote.isNotEmpty) a.payerNote, if (a.adminNote.isNotEmpty) 'Catatan: ${a.adminNote}'].join(' · '), style: BKText.hintN)),
-        if (a.proofUrl.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: GestureDetector(
-              onTap: () => _showProof(context, a.proofUrl),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(BK.r6), child: Image.network(a.proofUrl, width: 34, height: 34, fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(width: 34, height: 34, color: BK.card2, child: const Icon(Icons.broken_image_outlined, size: 16, color: BK.ink3)))),
-                const SizedBox(width: 6),
-                Text('Lihat bukti', style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.accent)),
+          a.statusLabel,
+        ].where((s) => s.isNotEmpty).join(' · '), style: BKText.hintN.copyWith(color: BK.ink3)),
+      ])),
+      const Padding(padding: EdgeInsets.only(left: 4, top: 8), child: Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3)),
+    ]),
+    );
+  }
+
+  Future<void> _historyDetail(BuildContext context, PaymentAttempt a) => showAdaptiveSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) {
+          Widget kv(String k, String v) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 92, child: Text(k, style: BKText.captionN)),
+                  Expanded(child: SelectableText(v, style: BKText.bodyMd)),
+                ]),
+              );
+          return Container(
+            decoration: const BoxDecoration(color: BK.card, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            child: SafeArea(
+              top: false,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${a.methodLabel}${a.scopeLabel.isNotEmpty ? ' · ${a.scopeLabel}' : ''}', style: BKText.title),
+                const SizedBox(height: 2),
+                Text('Rp${rupiah(a.amount)}', style: BKText.h2),
+                const SizedBox(height: 14),
+                kv('Status', a.statusLabel),
+                if (a.stampIso.isNotEmpty) kv('Waktu', _stamp(a.stampIso)),
+                if (a.referenceCode.isNotEmpty) kv('Ref', a.referenceCode),
+                if (a.payerNote.isNotEmpty) kv('Catatan', a.payerNote),
+                if (a.adminNote.isNotEmpty) kv('Catatan admin', a.adminNote),
+                if (a.proofUrl.isNotEmpty)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.image_outlined, size: 18),
+                      label: const Text('Lihat bukti'),
+                      onPressed: () => _showProof(context, a.proofUrl),
+                    ),
+                  ),
               ]),
             ),
-          ),
-      ])),
-    ]);
-  }
+          );
+        },
+      );
 
   // Override DP: tombol sekunder (outline) — kelihatan jelas tapi tidak
   // sekuat CTA utama, dengan hint konsekuensinya.
