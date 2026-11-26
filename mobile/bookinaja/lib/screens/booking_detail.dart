@@ -566,9 +566,9 @@ class _DetailView extends StatelessWidget {
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
                 : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _sectionLabel('Tagihan'),
-              // Tambah item: grid tombol di atas kartu Tagihan (1 tap).
+              // Tambah item: grid tombol tepat di bawah tombol aksi, di atas seksi Tagihan.
               if (editable) ...[
+                const SizedBox(height: 4),
                 SizedBox(
                   width: double.infinity,
                   child: BookingItemsAdder(
@@ -579,8 +579,8 @@ class _DetailView extends StatelessWidget {
                     compact: true,
                   ),
                 ),
-                const SizedBox(height: 10),
               ],
+              _sectionLabel('Tagihan'),
               BKCard(child: Column(children: [
               if (lines.isEmpty && !editable)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('Belum ada item', style: BKText.captionN)),

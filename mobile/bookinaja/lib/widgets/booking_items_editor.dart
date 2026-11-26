@@ -141,7 +141,8 @@ class BookingItemsAdder extends StatelessWidget {
               foregroundColor: BK.accent,
               side: const BorderSide(color: BK.line),
               backgroundColor: BK.card,
-              minimumSize: const Size(0, 38),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(0, 40),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
@@ -150,10 +151,10 @@ class BookingItemsAdder extends StatelessWidget {
       return Column(children: [
         for (int i = 0; i < actions.length; i += 2)
           Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
             child: Row(children: [
               Expanded(child: btn(actions[i])),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(child: i + 1 < actions.length ? btn(actions[i + 1]) : const SizedBox()),
             ]),
           ),
