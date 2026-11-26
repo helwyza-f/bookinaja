@@ -3125,7 +3125,13 @@ class _StokSectionState extends State<_StokSection> {
             snap.data ?? (<InventoryItem>[], <RecipeMenu>[], <OpnameView>[]);
         final low = items.where((e) => e.status == 'low').length;
         final out = items.where((e) => e.status == 'out').length;
-        final value = items.fold<int>(0, (s, e) => s + (e.stockQty * e.costPrice).round());
+        final value = items.fold<int>(0, (s, e) => s + ((e.stockQty > 0 ? e.stockQty : 0) * e.costPrice).round());
+        // HPP & untung: menu ber-resep + produk jual dilacak ber-harga beli
+        // (paritas /admin/reports/stock web).
+        final marginRows = <(String, int, int)>[
+          for (final m in recipeMenus) (m.name, m.itemPrice, m.hppPerPortion),
+          for (final it in items.where((e) => e.hasMargin)) (it.name, it.price.round(), it.costPrice.round()),
+        ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
 
         Widget stat(String label, String v, Color c) => Expanded(
               child: Container(
@@ -3173,16 +3179,16 @@ class _StokSectionState extends State<_StokSection> {
                   ],
                 ]),
               ),
-            if (recipeMenus.isNotEmpty) ...[
+            if (marginRows.isNotEmpty) ...[
               const SizedBox(height: 18),
-              _sectionLabel('HPP & MARGIN MENU', count: recipeMenus.length),
+              _sectionLabel('HPP & UNTUNG MENU', count: marginRows.length),
               const SizedBox(height: 8),
               BKCard(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                 child: Column(children: [
-                  for (int i = 0; i < recipeMenus.length; i++) ...[
-                    _marginRow(recipeMenus[i]),
-                    if (i < recipeMenus.length - 1) const Divider(height: 1, color: BK.line),
+                  for (int i = 0; i < marginRows.length; i++) ...[
+                    _marginRow(marginRows[i]),
+                    if (i < marginRows.length - 1) const Divider(height: 1, color: BK.line),
                   ],
                 ]),
               ),
@@ -3200,24 +3206,26 @@ class _StokSectionState extends State<_StokSection> {
   }
 
   // Baris HPP & margin per menu ber-resep.
-  Widget _marginRow(RecipeMenu m) {
-    final marginPos = m.margin >= 0;
+  Widget _marginRow((String, int, int) r) {
+    final (name, price, hpp) = r;
+    final margin = price - hpp;
+    final marginPos = margin >= 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            Text(name, style: BKText.bodyStrong),
             const SizedBox(height: 2),
-            Text('Jual Rp${rupiah(m.itemPrice)} · HPP Rp${rupiah(m.hppPerPortion)}', style: BKText.hintN),
+            Text('Jual Rp${rupiah(price)} · HPP Rp${rupiah(hpp)}', style: BKText.hintN),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('Rp${rupiah(m.margin)}',
+          Text('Rp${rupiah(margin)}',
               style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: marginPos ? BK.live : BK.crit)),
-          if (m.itemPrice > 0)
-            Text('${m.marginPct}%', style: BKText.hintN.copyWith(color: marginPos ? BK.live : BK.crit)),
+          if (price > 0)
+            Text('${(margin / price * 100).round()}%', style: BKText.hintN.copyWith(color: marginPos ? BK.live : BK.crit)),
         ]),
       ]),
     );
@@ -3289,7 +3297,7 @@ class _StokSectionState extends State<_StokSection> {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            Text(it.name, style: BKText.bodyStrong),
             const SizedBox(height: 2),
             Row(children: [
               Container(
@@ -3306,7 +3314,7 @@ class _StokSectionState extends State<_StokSection> {
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           if (it.costPrice > 0)
-            Text('Rp ${rupiah((it.stockQty * it.costPrice).round())}', style: BKText.hintN),
+            Text('Rp${rupiah(((it.stockQty > 0 ? it.stockQty : 0) * it.costPrice).round())}', style: BKText.hintN),
         ]),
       ]),
     );

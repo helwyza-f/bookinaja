@@ -42,6 +42,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
   bool get _canOpname =>
       context.read<AuthController>().can(Perm.inventoryOpname);
   List<InventoryItem> _items = const []; // menu dilacak (stok satuan)
+  String _q = ''; // pencarian daftar (paritas web, tampil bila > 3 item)
+
+  List<InventoryItem> _match(List<InventoryItem> l) {
+    final t = _q.trim().toLowerCase();
+    return t.isEmpty ? l : l.where((e) => e.name.toLowerCase().contains(t)).toList();
+  }
+
+  Widget _searchBox(String hint) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          onChanged: (v) => setState(() => _q = v),
+          decoration: bkInputDecoration(hint).copyWith(prefixIcon: const Icon(Icons.search_rounded, size: 20, color: BK.ink3)),
+        ),
+      );
   List<InventoryItem> _ingredients = const []; // bahan baku
   // Tab tampil mengikuti isi (PRD onboarding Stok): Produk | Bahan baku | Menu.
   // Tab yang kosong disembunyikan; toko barang jadi cukup melihat "Produk".
@@ -539,6 +553,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
+  Widget _noMatch() => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: Text('Tidak ada item yang cocok.', style: BKText.captionN)),
+      );
+
   List<Widget> _bahanBody() {
     return [
       if (_canAdjust)
@@ -565,23 +584,27 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ]),
         )
       else ...[
+        if (_ingredients.length > 3) _searchBox('Cari bahan…'),
         Row(children: [
           Expanded(
             child: Text('BAHAN BAKU',
                 style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1)),
           ),
-          Text('${_ingredients.length}', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800)),
+          Text('${_match(_ingredients).length}', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 8),
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Column(children: [
-            for (int i = 0; i < _ingredients.length; i++) ...[
-              _itemRow(_ingredients[i]),
-              if (i < _ingredients.length - 1) const Divider(height: 1, color: BK.line),
-            ],
-          ]),
-        ),
+        if (_match(_ingredients).isEmpty)
+          _noMatch()
+        else
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Column(children: [
+              for (final (i, it) in _match(_ingredients).indexed) ...[
+                if (i > 0) const Divider(height: 1, color: BK.line),
+                _itemRow(it),
+              ],
+            ]),
+          ),
       ],
     ];
   }
@@ -611,6 +634,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (!produk && _recipeMenus.isEmpty) return [_recipeEmpty()];
     return [
       if (produk && _items.isNotEmpty) ...[
+        if (_items.length > 3) _searchBox('Cari item dilacak…'),
         Row(
           children: [
             Expanded(
@@ -623,7 +647,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ),
             ),
             Text(
-              '${_items.length}',
+              '${_match(_items).length}',
               style: BKText.hintN.copyWith(fontWeight: FontWeight.w800),
             ),
           ],
@@ -633,10 +657,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           child: Column(
             children: [
-              for (int i = 0; i < _items.length; i++) ...[
-                _itemRow(_items[i]),
-                if (i < _items.length - 1)
-                  const Divider(height: 1, color: BK.line),
+              if (_match(_items).isEmpty) _noMatch(),
+              for (final (i, it) in _match(_items).indexed) ...[
+                if (i > 0) const Divider(height: 1, color: BK.line),
+                _itemRow(it),
               ],
             ],
           ),

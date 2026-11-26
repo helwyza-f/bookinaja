@@ -56,7 +56,7 @@ export default function ReportsIndexPage() {
     "orders.delete",
   ]);
   // "Stok" = akses modul Inventory yang sudah ada (gated plan + izin baca).
-  const canSeeStock = canAccessAdminRoute("/admin/inventory", user);
+  const canSeeStock = canAccessAdminRoute("/admin/reports/stock", user);
   // Staf dgn izin laporan penjualan per kanal saja: cuma Penjualan/Transaksi/
   // Uang Masuk, tanpa laba/biaya (endpoint lain ditolak backend).
   const fullReports = ch.full;
@@ -281,9 +281,8 @@ export default function ReportsIndexPage() {
       ? [
           {
             title: "Stok",
-            description:
-              "Posisi stok, nilai persediaan, dan pergerakan di modul Inventory.",
-            href: "/admin/inventory",
+            description: "Sisa, nilai stok & status",
+            href: "/admin/reports/stock",
             icon: Boxes,
           } satisfies ReportMenu,
         ]

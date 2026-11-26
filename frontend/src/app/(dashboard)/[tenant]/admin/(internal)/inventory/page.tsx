@@ -52,7 +52,6 @@ import {
   getInventorySettings,
   listInventoryItems,
   listRecipeMenus,
-  opnameHistory,
   openOpname,
   saveOpnameLine,
   setTracking,
@@ -205,7 +204,7 @@ export default function InventoryPage() {
     ...(ingredients.length > 0 ? [["bahan", "Bahan baku"] as const] : []),
     ...(ingredients.length > 0 || recipeMenus.length > 0 ? [["menu", "Menu"] as const] : []),
   ];
-  const validTabs: string[] = [...contentTabs.map(([k]) => k), "opname", "report"];
+  const validTabs: string[] = [...contentTabs.map(([k]) => k), "opname"];
   const curTab = validTabs.includes(tab) ? tab : (contentTabs[0]?.[0] ?? "opname");
 
   const ingredientDialog = (
@@ -420,7 +419,6 @@ export default function InventoryPage() {
               <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
             )}
           </TabsTrigger>
-          <TabsTrigger value="report">Laporan</TabsTrigger>
         </TabsList>
 
         {/* ---------- BAHAN BAKU ---------- */}
@@ -552,9 +550,6 @@ export default function InventoryPage() {
         </TabsContent>
 
         {/* ---------- LAPORAN STOK ---------- */}
-        <TabsContent value="report">
-          <ReportPanel items={items} recipeMenus={recipeMenus} />
-        </TabsContent>
       </Tabs>
       </>
       )}
@@ -1667,162 +1662,6 @@ function SettingsDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ---------------- Laporan stok ----------------
-
-function ReportPanel({
-  items,
-  recipeMenus,
-}: {
-  items: InventoryItem[];
-  recipeMenus: RecipeMenu[];
-}) {
-  const [history, setHistory] = useState<OpnameView[] | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    opnameHistory()
-      .then((r) => alive && setHistory(r))
-      .catch(() => alive && setHistory([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const summary = useMemo(() => {
-    const tracked = items.filter((it) => it.track_stock);
-    const value = tracked.reduce((sum, it) => sum + it.stock_qty * it.cost_price, 0);
-    return {
-      tracked: tracked.length,
-      low: items.filter((it) => it.status === "low").length,
-      out: items.filter((it) => it.status === "out").length,
-      value: Math.round(value),
-    };
-  }, [items]);
-
-  // Untung per menu: menu ber-resep (HPP dari takaran bahan) + item jual yang
-  // dilacak stoknya (HPP = harga beli rata-rata). Item tanpa harga beli dilewati.
-  const marginRows = useMemo(() => {
-    const fromStock = items
-      .filter((it) => it.track_stock && it.is_sellable && (it.price ?? 0) > 0 && it.cost_price > 0)
-      .map((it) => ({ item_id: it.id, name: it.name, item_price: it.price ?? 0, hpp_per_portion: it.cost_price }));
-    return [...recipeMenus, ...fromStock].sort((a, b) => a.name.localeCompare(b.name));
-  }, [items, recipeMenus]);
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatCard label="Item terlacak" value={String(summary.tracked)} />
-        <StatCard label="Menipis" value={String(summary.low)} tone="low" />
-        <StatCard label="Habis" value={String(summary.out)} tone="out" />
-        <StatCard label="Nilai stok" value={formatIDR(summary.value)} />
-      </div>
-
-      {marginRows.length > 0 && (
-        <Card>
-          <CardContent className="py-3">
-            <h3 className="mb-2 text-sm font-semibold">Modal (HPP) & untung per menu</h3>
-            <div className="space-y-1.5">
-              {marginRows.map((m) => {
-                const margin = m.item_price - m.hpp_per_portion;
-                const pct = m.item_price > 0 ? Math.round((margin / m.item_price) * 100) : 0;
-                return (
-                  <div
-                    key={m.item_id}
-                    className="flex items-center justify-between gap-3 border-b py-1.5 last:border-0"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{m.name}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Jual {formatIDR(m.item_price)} · HPP {formatIDR(m.hpp_per_portion)}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div
-                        className={cn(
-                          "text-sm font-semibold",
-                          margin < 0 ? "text-rose-600" : "text-emerald-600",
-                        )}
-                      >
-                        {formatIDR(margin)}
-                      </div>
-                      {m.item_price > 0 && (
-                        <div className="text-[11px] text-muted-foreground">{pct}%</div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardContent className="py-3">
-          <h3 className="mb-2 text-sm font-semibold">Riwayat opname</h3>
-          {history == null ? (
-            <Skeleton className="h-24 w-full" />
-          ) : history.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">Belum ada sesi opname.</p>
-          ) : (
-            <div className="space-y-2">
-              {history.map((h) => {
-                const adjusted = h.lines.filter((l) => (l.variance ?? 0) !== 0).length;
-                return (
-                  <div key={h.session?.id} className="rounded-lg border px-3 py-2">
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm font-medium">
-                        {h.session?.closed_at
-                          ? new Date(h.session.closed_at).toLocaleString("id-ID")
-                          : "—"}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {h.lines.length} item · {adjusted} selisih
-                      </div>
-                    </div>
-                    {h.session?.closed_by_name && (
-                      <div className="text-[11px] text-muted-foreground">
-                        oleh {h.session.closed_by_name}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: "low" | "out";
-}) {
-  return (
-    <Card>
-      <CardContent className="py-3">
-        <div
-          className={cn(
-            "text-lg font-semibold tabular-nums",
-            tone === "low" && "text-amber-600",
-            tone === "out" && "text-rose-600",
-          )}
-        >
-          {value}
-        </div>
-        <div className="text-[11px] text-muted-foreground">{label}</div>
-      </CardContent>
-    </Card>
   );
 }
 

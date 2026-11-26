@@ -80,6 +80,8 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/reports/sales", permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports/transactions", permissions: ["reports.cashier", "reports.booking"] },
   { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier", "reports.booking"] },
+  // Laporan Stok = izin stok (paritas mobile: inventoryRead), bukan reports.finance.
+  { prefix: "/admin/reports/stock", permissions: ["inventory.read"], feature: "inventory" },
   { prefix: "/admin/reports", permissions: ["reports.finance"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },
