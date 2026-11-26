@@ -4238,11 +4238,28 @@ Future<List<String>?> _showFilterSheet(
                 child: Text(groups[gi].$1.toUpperCase(), style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
               ),
               for (final o in groups[gi].$2)
-                ListTile(
-                  dense: true,
-                  title: Text(o.$2, style: BKText.bodyMd),
-                  trailing: sel[gi] == o.$1 ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
-                  onTap: () => set(() => sel[gi] = o.$1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  child: Material(
+                    color: sel[gi] == o.$1 ? BK.accentSoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(BK.rSm),
+                      onTap: () => set(() => sel[gi] = o.$1),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(o.$2,
+                                style: sel[gi] == o.$1
+                                    ? BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w700)
+                                    : BKText.bodyMd),
+                          ),
+                          if (sel[gi] == o.$1) const Icon(Icons.check_rounded, color: BK.accent, size: 18),
+                        ]),
+                      ),
+                    ),
+                  ),
                 ),
             ],
             const SizedBox(height: 8),
@@ -4269,7 +4286,17 @@ Widget _filterIconButton({required bool active, required VoidCallback onTap, dou
         onTap: onTap,
         child: SizedBox(
           width: size, height: size,
-          child: Icon(Icons.tune_rounded, size: 20, color: active ? BK.accent : BK.ink2),
+          child: Stack(alignment: Alignment.center, children: [
+            Icon(Icons.tune_rounded, size: 20, color: active ? BK.accent : BK.ink2),
+            if (active)
+              Positioned(
+                top: size * 0.18, right: size * 0.18,
+                child: Container(
+                  width: 7, height: 7,
+                  decoration: BoxDecoration(color: BK.accent, shape: BoxShape.circle, border: Border.all(color: BK.card, width: 1.5)),
+                ),
+              ),
+          ]),
         ),
       ),
     );

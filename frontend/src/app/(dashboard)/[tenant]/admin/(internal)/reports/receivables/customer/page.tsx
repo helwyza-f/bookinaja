@@ -178,13 +178,14 @@ function ReceivablesCustomer() {
                 type="button"
                 aria-label="Urutkan & filter"
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-xl border transition",
+                  "relative flex h-9 w-9 items-center justify-center rounded-xl border transition",
                   filtered
                     ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-500/10"
                     : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950",
                 )}
               >
                 <SlidersHorizontal className="h-4 w-4" />
+                  {filtered ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-950" /> : null}
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="max-h-[70vh] w-56 overflow-y-auto p-1.5">
@@ -196,7 +197,7 @@ function ReceivablesCustomer() {
                       key={key}
                       type="button"
                       onClick={() => g.set(key)}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"
+                      className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm transition ${g.value === key ? "bg-blue-50 font-semibold text-blue-600 dark:bg-blue-500/10 dark:text-blue-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"}`}
                     >
                       {label}
                       {g.value === key ? <Check className="h-4 w-4 text-blue-600" /> : null}

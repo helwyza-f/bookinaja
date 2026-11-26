@@ -165,13 +165,14 @@ export default function ReceivablesReportPage() {
                 <button
                   type="button"
                   aria-label="Urutkan & filter"
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
+                  className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
                     sort === "age" || overdue
                       ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-500/10"
                       : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950"
                   }`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
+                  {(sort === "age" || overdue) ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-950" /> : null}
                 </button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-56 p-1.5">
@@ -186,7 +187,7 @@ export default function ReceivablesReportPage() {
                         key={label as string}
                         type="button"
                         onClick={act as () => void}
-                        className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"
+                        className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm transition ${on ? "bg-blue-50 font-semibold text-blue-600 dark:bg-blue-500/10 dark:text-blue-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"}`}
                       >
                         {label as string}
                         {on ? <Check className="h-4 w-4 text-blue-600" /> : null}
