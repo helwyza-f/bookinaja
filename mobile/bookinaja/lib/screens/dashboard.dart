@@ -169,15 +169,13 @@ class DashboardScreen extends StatelessWidget {
       if (dash.live.isNotEmpty) ...[
         _SectionLabel('SESI AKTIF', count: dash.live.length, countColor: BK.live),
         const SizedBox(height: 9),
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Column(children: [
+        // Tiap sesi = kartu sendiri berjarak (paritas tile web, space-y-2).
+        Column(children: [
             for (int i = 0; i < dash.live.length && i < kDashRows; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
               _LiveRow(dash.live[i]),
-              if (i < dash.live.length - 1 && i < kDashRows - 1) const Divider(height: 1, color: BK.line),
             ],
             if (dash.live.length > kDashRows) ...[
-              const Divider(height: 1, color: BK.line),
               InkWell(
                 onTap: () => _go(context, const OperationsScreen(showBackButton: true)),
                 child: Padding(
@@ -191,7 +189,6 @@ class DashboardScreen extends StatelessWidget {
               ),
             ],
           ]),
-        ),
         const SizedBox(height: 18),
       ],
       _SectionLabel('BERIKUTNYA', count: dash.upcoming.length),
@@ -199,15 +196,12 @@ class DashboardScreen extends StatelessWidget {
       if (dash.upcoming.isEmpty)
         const _EmptyCard('Belum ada agenda berikutnya', 'Booking mendatang akan tampil di sini.')
       else
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Column(children: [
-            for (int i = 0; i < dash.upcoming.length; i++) ...[
-              _UpcomingRow(dash.upcoming[i]),
-              if (i < dash.upcoming.length - 1) const Divider(height: 1, color: BK.line),
-            ],
-          ]),
-        ),
+        Column(children: [
+          for (int i = 0; i < dash.upcoming.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _UpcomingRow(dash.upcoming[i]),
+          ],
+        ]),
     ]);
   }
 }
@@ -870,8 +864,10 @@ class _LiveRow extends StatelessWidget {
   const _LiveRow(this.s);
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.rSm),
+    final (label, tone) = liveTime(s.remainingMin);
+    final strip = switch (tone) { LiveTone.over => BK.crit, LiveTone.soon => BK.pend, LiveTone.ok => BK.accent };
+    return _TileCard(
+      strip: strip,
       onTap: s.id.isEmpty
           ? null
           : () async {
@@ -888,17 +884,11 @@ class _LiveRow extends StatelessWidget {
               await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
               if (context.mounted) context.read<DashboardController>().load(silent: true); // senyap: tanpa skeleton
             },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Builder(builder: (context) {
-          final (label, tone) = liveTime(s.remainingMin);
-          final strip = switch (tone) { LiveTone.over => BK.crit, LiveTone.soon => BK.pend, LiveTone.ok => BK.accent };
+      child: Builder(builder: (context) {
           final range = s.startAt != null && s.endAt != null
               ? '${hhmm(s.startAt)}–${hhmm(s.endAt)} · '
               : (s.endAt != null ? 's.d. ${hhmm(s.endAt)} · ' : '');
           return Row(children: [
-            _TileStrip(strip),
-            const SizedBox(width: 11),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${s.customer} · ${s.resource}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
@@ -921,20 +911,36 @@ class _LiveRow extends StatelessWidget {
             payPillBadge(payPill(total: s.total, paid: s.paid, payStatus: s.payStatus)),
           ]);
         }),
-      ),
     );
   }
 }
 
-/// Strip warna tegak di kiri tile (status waktu) — padanan border-l-4 web.
-class _TileStrip extends StatelessWidget {
-  final Color color;
-  const _TileStrip(this.color);
+/// Tile dashboard: kartu sendiri dgn strip warna penuh di kiri (status waktu)
+/// — padanan `border-l-4` + kartu berjarak di web.
+class _TileCard extends StatelessWidget {
+  final Color strip;
+  final VoidCallback? onTap;
+  final Widget child;
+  const _TileCard({required this.strip, required this.child, this.onTap});
   @override
-  Widget build(BuildContext context) => Container(
-        width: 4,
-        height: 38,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.rPill)),
+  Widget build(BuildContext context) => Material(
+        color: BK.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BK.r10),
+          side: const BorderSide(color: BK.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(width: 4, color: strip),
+              Expanded(
+                child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: child),
+              ),
+            ]),
+          ),
+        ),
       );
 }
 
@@ -1000,17 +1006,13 @@ class _UpcomingRow extends StatelessWidget {
   const _UpcomingRow(this.b);
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.rSm),
+    return _TileCard(
+      strip: BK.pend,
       onTap: () async {
         await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
         if (context.mounted) context.read<DashboardController>().load(silent: true); // senyap: tanpa skeleton
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(children: [
-          const _TileStrip(BK.pend),
-          const SizedBox(width: 11),
+      child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${b.customer} · ${b.resource}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
@@ -1028,7 +1030,6 @@ class _UpcomingRow extends StatelessWidget {
             needsRefund: b.needsRefund,
           )),
         ]),
-      ),
     );
   }
 }

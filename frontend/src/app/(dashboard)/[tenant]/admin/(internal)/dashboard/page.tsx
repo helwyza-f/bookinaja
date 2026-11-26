@@ -1432,7 +1432,8 @@ export default function DashboardPage() {
                   </div>
                 )
               ) : actionQueue.length ? (
-                <div className="space-y-2.5">
+                // Satu kartu bergaris pemisah (paritas BKCard + Divider mobile).
+                <div className="divide-y divide-[var(--admin-line-soft)] overflow-hidden rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)]">
                   {actionQueue.map((item) => (
                     <ActionQueueItem key={item.label} item={item} />
                   ))}
@@ -1720,7 +1721,7 @@ function ActionQueueItem({
     <Link
       href={item.href}
       prefetch={false}
-      className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-3 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
+      className="group flex items-center gap-3 px-3 py-3 transition hover:bg-slate-100 dark:hover:bg-slate-900/60"
     >
       <div
         className={cn(
