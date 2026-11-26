@@ -867,7 +867,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong)),
+                Flexible(child: Text(it.name, style: BKText.bodyStrong)),
                 if (it.kind == 'ingredient') ...[
                   const SizedBox(width: 6),
                   Container(
@@ -884,17 +884,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r20)),
                   child: Text(label, style: BKText.small.copyWith(color: color, fontWeight: FontWeight.w800)),
                 ),
-                const SizedBox(width: 8),
-                // Harga ringkas (paritas StockRow web): jual · beli; bahan = beli/satuan.
-                Flexible(
-                  child: Text(
-                    _priceLine(it),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.micro.copyWith(color: BK.ink3),
-                  ),
-                ),
               ]),
+              // Harga di baris sendiri & boleh membungkus — tanpa terpotong
+              // (paritas StockRow web): jual · beli; bahan = beli/satuan.
+              const SizedBox(height: 3),
+              Text(_priceLine(it), style: BKText.micro.copyWith(color: BK.ink3)),
             ]),
           ),
           const SizedBox(width: 10),
@@ -917,7 +911,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   /// "Jual Rp8.000 · Beli Rp2.875" (produk) / "Beli Rp24/g" (bahan). Harga
   /// yg belum diisi ditulis "belum diisi" agar jelas kenapa untung kosong.
   String _priceLine(InventoryItem it) {
-    final beli = it.costPrice > 0 ? 'Beli ${_rp(it.costPrice)}' : 'Harga beli belum diisi';
+    final beli = it.costPrice > 0 ? 'Beli ${_rp(it.costPrice)}' : 'Beli belum diisi';
     if (it.kind == 'ingredient') return it.costPrice > 0 ? '$beli/${it.unit}' : beli;
     final jual = it.price > 0 ? 'Jual ${_rp(it.price)}' : '';
     return [if (jual.isNotEmpty) jual, beli].join(' · ');

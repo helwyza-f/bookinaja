@@ -1300,7 +1300,7 @@ function StockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void }) {
   const margin = price - it.cost_price;
   const hasMargin = it.kind !== "ingredient" && !!it.is_sellable && price > 0 && it.cost_price > 0;
   const value = Math.max(0, it.stock_qty) * (it.cost_price || 0);
-  const beli = it.cost_price > 0 ? `Beli ${formatIDR(Math.round(it.cost_price))}` : "Harga beli belum diisi";
+  const beli = it.cost_price > 0 ? `Beli ${formatIDR(Math.round(it.cost_price))}` : "Beli belum diisi";
   const priceLine =
     it.kind === "ingredient"
       ? it.cost_price > 0
@@ -1317,18 +1317,16 @@ function StockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void }) {
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate font-semibold">{it.name}</span>
+          <span className="break-words font-semibold">{it.name}</span>
           {it.kind === "ingredient" && (
             <span className="rounded bg-slate-500/10 px-1.5 py-px text-[10px] font-semibold text-slate-600 dark:text-slate-300">
               Bahan
             </span>
           )}
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-          {itemBadge(it)}
-          {/* Harga ringkas (paritas _priceLine mobile): jual · beli; bahan = beli/satuan. */}
-          <span className="truncate">{priceLine}</span>
-        </div>
+        <div className="mt-1 text-xs">{itemBadge(it)}</div>
+        {/* Harga di baris sendiri, boleh membungkus — tanpa truncate (paritas mobile). */}
+        <div className="mt-1 text-xs text-muted-foreground">{priceLine}</div>
       </div>
       <div className="shrink-0 text-right">
         <div className={cn("text-sm font-bold tabular-nums", isFreshTracked(it) && "text-muted-foreground")}>
