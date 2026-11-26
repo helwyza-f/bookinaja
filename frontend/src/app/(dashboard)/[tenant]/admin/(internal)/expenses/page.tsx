@@ -1,566 +1,335 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { format, isValid, parseISO, startOfMonth } from "date-fns";
-import { useRouter } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
+import { id as localeID } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { hasPermission, type AdminSessionUser } from "@/lib/admin-access";
-import {
-  ExpenseDialog,
-  type ExpenseRecord,
-} from "@/components/expenses/expense-dialog";
+import { ExpenseDialog, type ExpenseRecord } from "@/components/expenses/expense-dialog";
+import { ReportHero } from "../reports/report-shell";
 import { toast } from "sonner";
 import {
-  Banknote,
   Calendar as CalendarIcon,
-  ChevronRight,
-  PencilLine,
+  Check,
+  ChevronDown,
   Plus,
   ReceiptText,
   Search,
-  Trash2,
+  SlidersHorizontal,
 } from "lucide-react";
 
-type ExpenseSummary = {
-  total: number;
-  entries: number;
-  /** Bagian total dari pembelian stok (restock modul Stok). */
-  stock_total?: number;
-};
+/**
+ * Biaya operasional — paritas layar mobile (expenses_screen.dart):
+ * pil rentang tanggal → hero total → per kategori (bar) → cari + ikon filter
+ * (urutkan & kategori) → daftar satu kartu. Klik baris → detail (edit/hapus).
+ */
 
-const categoryOptions = [
-  "all",
-  "Operasional",
-  "Gaji",
-  "Marketing",
-  "Maintenance",
-  "Inventory",
-  "Pembelian stok",
-  "Lainnya",
-];
+type SortKey = "newest" | "oldest" | "largest";
 
 const defaultFrom = () => format(startOfMonth(new Date()), "yyyy-MM-dd");
 const defaultTo = () => format(new Date(), "yyyy-MM-dd");
+const idr = (v: number) => new Intl.NumberFormat("id-ID").format(v || 0);
 
-function formatCompactRange(from: string, to: string) {
-  const fromDate = parseISO(from);
-  const toDate = parseISO(to);
-  if (!isValid(fromDate) || !isValid(toDate)) return "-";
+function rangeLabel(from: string, to: string) {
+  const f = parseISO(from);
+  const t = parseISO(to);
+  if (!isValid(f) || !isValid(t)) return "-";
+  if (format(f, "yyyy-MM") === format(t, "yyyy-MM")) return `${format(f, "d")}–${format(t, "d MMM yyyy", { locale: localeID })}`;
+  if (format(f, "yyyy") === format(t, "yyyy"))
+    return `${format(f, "d MMM", { locale: localeID })} – ${format(t, "d MMM yyyy", { locale: localeID })}`;
+  return `${format(f, "d MMM yyyy", { locale: localeID })} – ${format(t, "d MMM yyyy", { locale: localeID })}`;
+}
 
-  const sameYear = format(fromDate, "yyyy") === format(toDate, "yyyy");
-  const sameMonth = format(fromDate, "yyyy-MM") === format(toDate, "yyyy-MM");
+function shortDate(v: string) {
+  const d = parseISO(v);
+  return isValid(d) ? format(d, "d MMM yyyy", { locale: localeID }) : "-";
+}
 
-  if (sameMonth) {
-    return `${format(fromDate, "d")} - ${format(toDate, "d MMM yyyy")}`;
-  }
-
-  if (sameYear) {
-    return `${format(fromDate, "d MMM")} - ${format(toDate, "d MMM yyyy")}`;
-  }
-
-  return `${format(fromDate, "d MMM yyyy")} - ${format(toDate, "d MMM yyyy")}`;
+function SectionLabel({ label, count }: { label: string; count?: number }) {
+  return (
+    <div className="mb-2 flex items-center gap-2 px-0.5">
+      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">{label}</span>
+      {count != null ? (
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10">{count}</span>
+      ) : null}
+    </div>
+  );
 }
 
 export default function ExpensesPage() {
-  const router = useRouter();
   const [items, setItems] = useState<ExpenseRecord[]>([]);
-  const [summary, setSummary] = useState<ExpenseSummary>({
-    total: 0,
-    entries: 0,
-  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
+  const [sort, setSort] = useState<SortKey>("newest");
   const [from, setFrom] = useState(defaultFrom());
   const [to, setTo] = useState(defaultTo());
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [draftRange, setDraftRange] = useState<DateRange | undefined>();
   const [open, setOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(
-    null,
-  );
   const [adminUser, setAdminUser] = useState<AdminSessionUser | null>(null);
-  const canCreateExpenses = hasPermission(adminUser, "expenses.create");
-  const canUpdateExpenses = hasPermission(adminUser, "expenses.update");
-  const canDeleteExpenses = hasPermission(adminUser, "expenses.delete");
-
-  const formatIDR = (value: number) =>
-    new Intl.NumberFormat("id-ID").format(value || 0);
-
-  const formatExpenseDate = (value: string) => {
-    const parsed = parseISO(value);
-    if (!isValid(parsed)) return "-";
-    return format(parsed, "dd MMM yyyy");
-  };
+  const canCreate = hasPermission(adminUser, "expenses.create");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [meRes, expensesRes, summaryRes] = await Promise.all([
+      // Kategori & cari disaring lokal (sama dgn mobile) → filter instan dan
+      // daftar kategori tak menyusut saat satu dipilih.
+      const [meRes, res] = await Promise.all([
         api.get("/auth/me"),
-        api.get("/expenses", {
-          params: {
-            limit: 100,
-            category: category === "all" ? undefined : category,
-            from,
-            to,
-          },
-        }),
-        api.get("/expenses/summary", {
-          params: {
-            category: category === "all" ? undefined : category,
-            from,
-            to,
-          },
-        }),
+        api.get("/expenses", { params: { limit: 500, from, to } }),
       ]);
-
       setAdminUser(meRes.data?.user || null);
-      setItems(Array.isArray(expensesRes.data) ? expensesRes.data : []);
-      setSummary(summaryRes.data || { total: 0, entries: 0 });
+      setItems(Array.isArray(res.data) ? res.data : []);
     } catch {
       toast.error("Gagal memuat pengeluaran");
     } finally {
       setLoading(false);
     }
-  }, [category, from, to]);
+  }, [from, to]);
 
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
 
-  const filteredItems = useMemo(() => {
+  const usedCategories = useMemo(
+    () => [...new Set(items.map((e) => (e.category || "").trim()).filter(Boolean))].sort(),
+    [items],
+  );
+
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-
-    return items.filter((item) => {
-      const haystack = [
-        item.title,
-        item.category,
-        item.vendor,
-        item.payment_method,
-        item.notes,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
+    const list = items.filter((e) => {
+      if (category !== "all" && (e.category || "").trim() !== category) return false;
+      if (!q) return true;
+      return [e.title, e.category, e.vendor, e.notes].filter(Boolean).join(" ").toLowerCase().includes(q);
     });
-  }, [items, search]);
+    const ts = (e: ExpenseRecord) => parseISO(e.expense_date).getTime() || 0;
+    list.sort((a, b) =>
+      sort === "largest" ? Number(b.amount) - Number(a.amount) : sort === "oldest" ? ts(a) - ts(b) : ts(b) - ts(a),
+    );
+    return list;
+  }, [items, search, category, sort]);
 
-  const resetFilters = () => {
-    setSearch("");
-    setCategory("all");
-    setFrom(defaultFrom());
-    setTo(defaultTo());
-  };
+  const total = filtered.reduce((s, e) => s + Number(e.amount || 0), 0);
 
-  const isFilterActive =
-    Boolean(search) ||
-    category !== "all" ||
-    from !== defaultFrom() ||
-    to !== defaultTo();
-
-  const handleDelete = async (expense: ExpenseRecord) => {
-    if (!canDeleteExpenses) return;
-    if (!confirm(`Hapus pengeluaran "${expense.title}"?`)) return;
-
-    try {
-      await api.delete(`/expenses/${expense.id}`);
-      toast.success("Pengeluaran berhasil dihapus");
-      void fetchData();
-    } catch {
-      toast.error("Gagal menghapus pengeluaran");
+  const byCategory = useMemo(() => {
+    const m = new Map<string, { amount: number; n: number }>();
+    for (const e of filtered) {
+      const k = (e.category || "").trim() || "Lainnya";
+      const v = m.get(k) || { amount: 0, n: 0 };
+      m.set(k, { amount: v.amount + Number(e.amount || 0), n: v.n + 1 });
     }
-  };
+    return [...m.entries()].map(([k, v]) => ({ k, ...v })).sort((a, b) => b.amount - a.amount);
+  }, [filtered]);
 
-  const openCreate = () => {
-    if (!canCreateExpenses) return;
-    setEditingExpense(null);
-    setOpen(true);
-  };
-
-  const openEdit = (expense: ExpenseRecord) => {
-    if (!canUpdateExpenses) return;
-    setEditingExpense(expense);
-    setOpen(true);
-  };
-
-  const openDetail = (id: string) => {
-    router.push(`/admin/expenses/${id}`);
-  };
-
-  const stats = [
-    {
-      label: "Biaya operasional",
-      value: `Rp ${formatIDR(Number(summary.total || 0) - Number(summary.stock_total || 0))}`,
-      icon: Banknote,
-      tone: "indigo" as const,
-      hint: "Mengurangi laba",
-    },
-    {
-      label: "Belanja stok",
-      value: `Rp ${formatIDR(Number(summary.stock_total || 0))}`,
-      icon: ReceiptText,
-      tone: "amber" as const,
-      hint: "Sudah lewat HPP",
-    },
-    {
-      label: "Catatan",
-      value: String(summary.entries || filteredItems.length),
-      icon: ReceiptText,
-      tone: "emerald" as const,
-      hint: "Catatan",
-    },
-  ];
+  const filterActive = category !== "all" || sort !== "newest";
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-3 px-3 pb-20 pt-3 font-plus-jakarta animate-in fade-in duration-300 md:px-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-3xl space-y-1">
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-                <Banknote className="h-3.5 w-3.5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]" />
-                Expenses
-              </div>
-              <h1 className="text-[1.45rem] font-semibold leading-none tracking-tight text-slate-950 dark:text-white sm:text-[1.55rem]">
-                Expenses
-              </h1>
-            </div>
-            <Button
-              onClick={openCreate}
-              disabled={!canCreateExpenses}
-              className="h-8 rounded-lg bg-slate-950 px-3.5 text-sm font-medium text-white hover:bg-[var(--bookinaja-700)] dark:bg-white dark:text-slate-950"
-            >
-              <Plus size={15} className="mr-2" />
-              Tambah
-            </Button>
-          </div>
+    <div className="mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-4 font-plus-jakarta">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-950 dark:text-white">Biaya operasional</h1>
+        <Button
+          onClick={() => setOpen(true)}
+          disabled={!canCreate}
+          className="h-10 rounded-xl bg-[var(--bookinaja-600)] px-4 font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+        >
+          <Plus className="mr-1.5 h-4 w-4" /> Catat
+        </Button>
+      </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {[...stats, {
-              label: "Rentang",
-              value: formatCompactRange(from, to),
-              hint: "Periode",
-            }].map((item) => (
-              <div
-                key={item.label}
-                className="inline-flex min-w-[112px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900/50"
+      {/* Pil rentang tanggal */}
+      <Popover
+        open={rangeOpen}
+        onOpenChange={(v) => {
+          setRangeOpen(v);
+          if (v) setDraftRange({ from: parseISO(from), to: parseISO(to) });
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+          >
+            <CalendarIcon className="h-4 w-4 text-slate-500" />
+            {rangeLabel(from, to)}
+            <ChevronDown className="h-4 w-4 text-slate-400" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-auto p-2">
+          <Calendar mode="range" selected={draftRange} onSelect={setDraftRange} numberOfMonths={1} />
+          <Button
+            className="mt-2 w-full"
+            disabled={!draftRange?.from}
+            onClick={() => {
+              if (!draftRange?.from) return;
+              setFrom(format(draftRange.from, "yyyy-MM-dd"));
+              setTo(format(draftRange.to ?? draftRange.from, "yyyy-MM-dd"));
+              setRangeOpen(false);
+            }}
+          >
+            Terapkan
+          </Button>
+        </PopoverContent>
+      </Popover>
+
+      <ReportHero
+        caption={category === "all" ? "Total pengeluaran" : `Total · ${category}`}
+        value={`Rp ${idr(total)}`}
+        sub={`${filtered.length} catatan · ${rangeLabel(from, to)}`}
+        loading={loading}
+      />
+
+      {/* Per kategori — hanya bila >1 kategori & belum difilter kategori. */}
+      {!loading && category === "all" && byCategory.length > 1 ? (
+        <section>
+          <SectionLabel label="Per kategori" />
+          <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-white/5 dark:border-white/10 dark:bg-slate-950">
+            {byCategory.slice(0, 5).map((r) => (
+              <button
+                key={r.k}
+                type="button"
+                onClick={() => setCategory(r.k)}
+                className="block w-full py-2.5 text-left"
               >
-                <div className="min-w-0">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                    {item.label}
-                  </div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    {loading ? "..." : item.value}
-                  </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-slate-900 dark:text-white">{r.k}</span>
+                  <span className="text-xs text-slate-400">{r.n} ·</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">Rp {idr(r.amount)}</span>
                 </div>
-              </div>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                  <div className="h-full rounded-full bg-rose-500" style={{ width: `${total > 0 ? (r.amount / total) * 100 : 0}%` }} />
+                </div>
+              </button>
             ))}
           </div>
+        </section>
+      ) : null}
 
-          <div className="grid gap-2 lg:grid-cols-[minmax(0,1.4fr)_0.95fr_0.95fr_0.95fr_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Cari + ikon filter (urutkan & kategori) */}
+      {items.length > 0 || search || filterActive ? (
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari judul, vendor, notes"
-              className="h-9 rounded-lg border-slate-200 bg-slate-50 pl-10 text-sm font-medium dark:border-slate-800 dark:bg-slate-900/30"
+              placeholder="Cari judul, vendor, catatan…"
+              className="h-10 rounded-xl pl-9"
             />
           </div>
-
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-slate-50 text-sm font-medium dark:border-slate-800 dark:bg-slate-900/30">
-              <SelectValue placeholder="Kategori" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl font-medium">
-              {categoryOptions.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item === "all" ? "Semua kategori" : item}
-                </SelectItem>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="Urutkan & filter"
+                className={cn(
+                  "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition",
+                  filterActive
+                    ? "border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-500/10"
+                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950",
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                {filterActive ? (
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-950" />
+                ) : null}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="max-h-96 w-60 overflow-y-auto p-1.5">
+              {[
+                {
+                  head: "Urutkan",
+                  opts: [
+                    ["newest", "Terbaru"],
+                    ["oldest", "Terlama"],
+                    ["largest", "Nominal terbesar"],
+                  ].map(([k, l]) => ({ label: l, on: sort === k, act: () => setSort(k as SortKey) })),
+                },
+                {
+                  head: "Kategori",
+                  opts: [
+                    { label: "Semua kategori", on: category === "all", act: () => setCategory("all") },
+                    ...usedCategories.map((c) => ({ label: c, on: category === c, act: () => setCategory(c) })),
+                  ],
+                },
+              ].map((g) => (
+                <div key={g.head} className="py-1">
+                  <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{g.head}</p>
+                  {g.opts.map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      onClick={o.act}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm transition",
+                        o.on
+                          ? "bg-blue-50 font-semibold text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"
+                          : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5",
+                      )}
+                    >
+                      {o.label}
+                      {o.on ? <Check className="h-4 w-4 text-blue-600" /> : null}
+                    </button>
+                  ))}
+                </div>
               ))}
-            </SelectContent>
-          </Select>
-
-          <DatePopover label="Dari" value={from} onChange={setFrom} />
-          <DatePopover label="Sampai" value={to} onChange={setTo} />
-
-          <Button
-            onClick={resetFilters}
-            variant="ghost"
-            className={cn(
-              "h-10 rounded-lg px-4 text-sm font-medium lg:w-auto",
-              isFilterActive
-                ? "text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20"
-              : "text-slate-300",
-            )}
-          >
-            Reset
-          </Button>
-          </div>
+            </PopoverContent>
+          </Popover>
         </div>
-      </div>
+      ) : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full rounded-lg bg-slate-100 dark:bg-white/5" />
-          <Skeleton className="h-20 w-full rounded-lg bg-slate-100 dark:bg-white/5" />
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-950">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-slate-50 text-slate-300 dark:bg-slate-900">
-            <ReceiptText className="h-7 w-7" />
-          </div>
-          <h3 className="text-lg font-semibold text-slate-950 dark:text-white">
-            Belum ada pengeluaran
-          </h3>
-          <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
-            Catat biaya bisnis supaya arus pengeluaran tetap rapi dan mudah ditelusuri.
+        <Skeleton className="h-48 w-full rounded-2xl" />
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center dark:border-white/10 dark:bg-slate-950">
+          <ReceiptText className="h-9 w-9 text-slate-300" />
+          <p className="mt-3 font-semibold text-slate-950 dark:text-white">
+            {search || filterActive ? "Tidak ada hasil" : "Belum ada pengeluaran"}
           </p>
-          <Button
-            onClick={openCreate}
-            className="mt-5 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-medium text-white hover:bg-[var(--bookinaja-700)]"
-          >
-            Tambah Pengeluaran
-          </Button>
+          <p className="mt-1 text-sm text-slate-500">
+            {search || filterActive ? "Coba ubah filter atau kata kunci." : "Catat biaya bisnis agar arus pengeluaran rapi."}
+          </p>
+          {!search && !filterActive && canCreate ? (
+            <Button onClick={() => setOpen(true)} className="mt-4 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]">
+              <Plus className="mr-1.5 h-4 w-4" /> Catat pengeluaran
+            </Button>
+          ) : null}
         </div>
       ) : (
-        <DashboardPanel
-          eyebrow="Expense Records"
-          title="Daftar pengeluaran"
-          description="Record pengeluaran aktif."
-          compact
-        >
-          <div className="grid gap-3 md:hidden">
-            {filteredItems.map((expense) => (
-              <Card
-                key={expense.id}
-                onClick={() => openDetail(expense.id)}
-                className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-[color:rgba(59,130,246,0.22)] dark:border-slate-800 dark:bg-slate-950"
+        <section>
+          <SectionLabel label="Daftar" count={filtered.length} />
+          <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 dark:divide-white/5 dark:border-white/10 dark:bg-slate-950">
+            {filtered.map((e) => (
+              <Link
+                key={e.id}
+                href={`/admin/expenses/${e.id}`}
+                prefetch={false}
+                className="-mx-4 flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Badge className="rounded-full border-none bg-[var(--bookinaja-50)] px-2 py-0.5 text-[10px] font-semibold text-[var(--bookinaja-700)] dark:bg-[color:rgba(59,130,246,0.14)] dark:text-[var(--bookinaja-200)]">
-                        {expense.category}
-                      </Badge>
-                      <span className="text-[11px] font-medium text-slate-400">
-                        {expense.receipt_url ? "struk tersedia" : "tanpa struk"}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-950 dark:text-white">
-                        {expense.title}
-                      </h3>
-                      <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--bookinaja-600)]" />
-                    </div>
-                    <div className="text-xs font-medium text-slate-500">
-                      {formatExpenseDate(expense.expense_date)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
-                      Nilai
-                    </div>
-                    <div className="mt-1 text-sm font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Rp {formatIDR(expense.amount)}
-                    </div>
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">{e.title || "(Tanpa judul)"}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-400">
+                    {[e.category, shortDate(e.expense_date), (e.vendor || "").trim()].filter(Boolean).join(" · ")}
+                    {e.receipt_url ? <ReceiptText className="h-3 w-3 shrink-0" /> : null}
+                  </p>
                 </div>
-
-                <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-                  <Button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEdit(expense);
-                    }}
-                    variant="outline"
-                    disabled={!canUpdateExpenses}
-                    className="h-8 flex-1 rounded-xl border-slate-200 px-3 text-xs font-semibold dark:border-white/10"
-                  >
-                    <PencilLine className="mr-1.5 h-3.5 w-3.5" />
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDelete(expense);
-                    }}
-                    variant="ghost"
-                    disabled={!canDeleteExpenses}
-                    className="h-8 rounded-lg px-3 text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </Card>
+                <p className="shrink-0 text-sm font-semibold text-slate-950 dark:text-white">Rp {idr(Number(e.amount || 0))}</p>
+              </Link>
             ))}
           </div>
-
-          <Card className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 md:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-slate-100 dark:border-white/5">
-                  <TableHead className="pl-5 text-xs font-semibold text-slate-500">
-                    Judul
-                  </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-500">
-                    Kategori
-                  </TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-500">
-                    Tanggal
-                  </TableHead>
-                  <TableHead className="text-right text-xs font-semibold text-slate-500">
-                    Nilai
-                  </TableHead>
-                  <TableHead className="pr-5 text-right text-xs font-semibold text-slate-500">
-                    Aksi
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredItems.map((expense) => (
-                  <TableRow
-                    key={expense.id}
-                    onClick={() => openDetail(expense.id)}
-                    className="cursor-pointer border-slate-100 hover:bg-[var(--bookinaja-50)]/70 dark:border-white/10 dark:hover:bg-[color:rgba(59,130,246,0.08)]"
-                  >
-                    <TableCell className="pl-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate font-semibold text-slate-950 dark:text-white">
-                            {expense.title}
-                          </div>
-                          <div className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-400">
-                            <span>{expense.receipt_url ? "struk siap" : "tanpa struk"}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className="rounded-full border-none bg-[var(--bookinaja-50)] px-2 py-0.5 text-[10px] font-semibold text-[var(--bookinaja-700)] dark:bg-[color:rgba(59,130,246,0.14)] dark:text-[var(--bookinaja-200)]">
-                        {expense.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium text-slate-500">
-                      {formatExpenseDate(expense.expense_date)}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Rp {formatIDR(expense.amount)}
-                    </TableCell>
-                    <TableCell className="pr-5">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEdit(expense);
-                          }}
-                          variant="outline"
-                          disabled={!canUpdateExpenses}
-                          size="icon"
-                          className="h-9 w-9 rounded-xl border-slate-200 dark:border-white/10"
-                        >
-                          <PencilLine className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDelete(expense);
-                          }}
-                          variant="ghost"
-                          disabled={!canDeleteExpenses}
-                          size="icon"
-                          className="h-9 w-9 rounded-xl text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-        </DashboardPanel>
+        </section>
       )}
 
-      <ExpenseDialog
-        open={open}
-        onOpenChange={setOpen}
-        editingExpense={editingExpense}
-        onSuccess={fetchData}
-      />
+      <ExpenseDialog open={open} onOpenChange={setOpen} editingExpense={null} onSuccess={fetchData} />
     </div>
-  );
-}
-
-function DatePopover({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const selected = value ? parseISO(value) : undefined;
-  const labelValue =
-    selected && isValid(selected) ? format(selected, "dd MMM yyyy") : "Pilih tanggal";
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-10 justify-between rounded-lg border-slate-200 bg-slate-50 px-4 text-sm font-medium dark:border-slate-800 dark:bg-slate-900/30"
-        >
-          <span className="text-xs text-slate-500">
-            {label}
-          </span>
-          <span className="ml-3 truncate">{labelValue}</span>
-          <CalendarIcon className="ml-3 h-4 w-4 text-[var(--bookinaja-600)]" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-auto max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
-        align="start"
-      >
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={(date) => onChange(date ? format(date, "yyyy-MM-dd") : "")}
-          initialFocus
-          className="[--cell-size:2.55rem]"
-        />
-      </PopoverContent>
-    </Popover>
   );
 }
