@@ -50,7 +50,43 @@ type CatalogItem = {
   price: number;
   category?: string;
   imageUrl?: string;
+  // Stok (paritas MenuItem mobile): item dilacak atau ber-resep.
+  trackStock?: boolean;
+  stockQty?: number;
+  unit?: string;
+  lowStockThreshold?: number | null;
+  hasRecipe?: boolean;
+  recipePortions?: number;
 };
+
+// Status stok turunan — SAMA dgn MenuItem.stockStatus mobile.
+function stockStatus(m: CatalogItem): "untracked" | "ok" | "low" | "out" {
+  const low = m.lowStockThreshold;
+  if (m.hasRecipe) {
+    const p = m.recipePortions ?? -1;
+    if (p < 0) return "untracked";
+    if (p <= 0) return "out";
+    if (low != null && p <= low) return "low";
+    return "ok";
+  }
+  if (!m.trackStock) return "untracked";
+  const q = m.stockQty ?? 0;
+  if (q <= 0) return "out";
+  if (low != null && q <= low) return "low";
+  return "ok";
+}
+
+// Sisa yang bisa dijual (null = tak dibatasi) — dipakai mencegah tambah > stok.
+function stockLimit(m: CatalogItem): number | null {
+  if (stockStatus(m) === "untracked") return null;
+  return Math.max(0, Math.floor(m.hasRecipe ? (m.recipePortions ?? 0) : (m.stockQty ?? 0)));
+}
+
+function qtyLabel(m: CatalogItem): string {
+  if (m.hasRecipe) return `${Math.max(0, Math.round(m.recipePortions ?? 0))} porsi`;
+  const q = m.stockQty ?? 0;
+  return `${Number.isInteger(q) ? q : q.toFixed(2)} ${m.unit || "pcs"}`;
+}
 
 // Pelanggan terlampir pada order kasir (mirror PosController.setCustomer mobile).
 // id kosong = pelanggan ad-hoc (nama+HP) yang di-find-or-create server saat order dibuat.
@@ -188,6 +224,12 @@ export default function KasirPage() {
               price: Number(m.price || 0),
               category: m.category ? String(m.category) : undefined,
               imageUrl: m.image_url ? String(m.image_url) : undefined,
+              trackStock: m.track_stock === true,
+              stockQty: Number(m.stock_qty || 0),
+              unit: m.unit ? String(m.unit) : "pcs",
+              lowStockThreshold: m.low_stock_threshold == null ? null : Number(m.low_stock_threshold),
+              hasRecipe: m.has_recipe === true,
+              recipePortions: m.recipe_portions == null ? -1 : Number(m.recipe_portions),
             })),
         );
       })
@@ -395,7 +437,17 @@ export default function KasirPage() {
     }
   }, [cart, customer]);
 
+  // Cegah tambah melebihi stok (paritas PosController.add mobile) — dulu baru
+  // ketahuan saat bayar: 'stok "X" tidak mencukupi'.
+  const canAddMore = (id: string) => {
+    const item = menuItems.find((m) => m.id === id);
+    const limit = item ? stockLimit(item) : null;
+    if (limit == null || (cart[id] || 0) < limit) return true;
+    toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
+    return false;
+  };
   const add = (id: string) => {
+    if (!canAddMore(id)) return;
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   };
@@ -409,11 +461,18 @@ export default function KasirPage() {
     });
   };
   const addKey = (id: string) => {
+    if (!canAddMore(id)) return;
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   };
   // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
   const setKey = (id: string, qty: number) => {
+    const item = menuItems.find((m) => m.id === id);
+    const limit = item ? stockLimit(item) : null;
+    if (limit != null && qty > limit) {
+      toast.error(`Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
+      qty = limit;
+    }
     discardPending();
     setCart((c) => {
       const next = { ...c };
@@ -930,6 +989,17 @@ export default function KasirPage() {
                           {initialsOf(m.name)}
                         </div>
                       )}
+                      {/* Badge stok (item dilacak / ber-resep): sisa / menipis / habis — paritas _stockBadge mobile. */}
+                      {stockStatus(m) !== "untracked" ? (
+                        <span
+                          className={cn(
+                            "absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white",
+                            stockStatus(m) === "out" ? "bg-rose-500" : stockStatus(m) === "low" ? "bg-amber-500" : "bg-emerald-500",
+                          )}
+                        >
+                          {stockStatus(m) === "out" ? "Habis" : `Sisa ${qtyLabel(m)}`}
+                        </span>
+                      ) : null}
                       {/* Kontrol qty mengambang di sudut gambar — "+" bulat saat 0, stepper saat dipilih. */}
                       <div className="absolute bottom-1.5 right-1.5" onClick={(e) => e.stopPropagation()}>
                         {qty === 0 ? (
@@ -973,9 +1043,6 @@ export default function KasirPage() {
                       <span className="text-[13px] font-bold tabular-nums text-blue-600 dark:text-blue-300">
                         {formatIDR(m.price)}
                       </span>
-                      {m.category ? (
-                        <span className="truncate text-[11px] text-slate-400">{m.category}</span>
-                      ) : null}
                     </div>
                   </button>
                 );
