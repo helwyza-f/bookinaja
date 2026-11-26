@@ -619,12 +619,13 @@ class _DetailView extends StatelessWidget {
                   ),
                 ),
               ],
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
               if (hasDiscount) ...[
-                const Divider(height: 14, color: BK.line),
-                row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}'),
-                row(discLabel, '− Rp${rupiah(d.discountAmount)}', color: BK.live),
-                row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
+                row('Subtotal', 'Rp${rupiah(d.grandTotal + d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2)),
+                row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
+                const SizedBox(height: 4),
               ],
+              _totalRow('Total', 'Rp${rupiah(d.grandTotal)}'),
             ])),
             ]);
           }),
@@ -1010,39 +1011,32 @@ class _DetailView extends StatelessWidget {
     await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
   }
 
-  // Ringkasan pembayaran: gaya struk — Total, Dibayar, garis, lalu Sisa
-  // (tebal) dgn pill status di kanan. Nominal rata kanan, tak terpotong.
+  // Baris penutup kartu (Total / Sisa) — hierarki sama di semua kartu angka.
+  Widget _totalRow(String l, String v, {Color color = BK.ink}) => Row(children: [
+        Expanded(child: Text(l, style: BKText.bodyStrong)),
+        Text(v, style: BKText.title.copyWith(color: color)),
+      ]);
+
+  // Ringkasan pembayaran: Total sudah ada di Rincian pesanan → di sini cukup
+  // Dibayar lalu Sisa (atau Lunas). Hierarki sama dgn kartu rincian.
   Widget _paymentSummary(BookingDetail d) {
     final total = d.grandTotal;
     final paid = d.paidAmount.clamp(0, total);
     final due = (total - paid).clamp(0, total);
     final settled = d.isPaymentSettled;
-    Widget row(String l, String v, {TextStyle? ls, TextStyle? vs}) => Row(children: [
-          Expanded(child: Text(l, style: ls ?? BKText.bodySmN.copyWith(color: BK.ink2))),
-          Text(v, style: vs ?? BKText.bodyMd),
-        ]);
-    final (pill, pillFg, pillBg) = settled
-        ? ('Lunas', BK.live, BK.liveSoft)
-        : paid > 0
-            ? ('Sebagian', BK.pend, BK.pendSoft)
-            : ('Belum bayar', BK.pend, BK.pendSoft);
     return BKCard(
       child: Column(children: [
-        row('Total', 'Rp${rupiah(total)}'),
-        const SizedBox(height: 8),
-        row('Dibayar', 'Rp${rupiah(paid)}', vs: BKText.bodyMd.copyWith(color: paid > 0 ? BK.live : BK.ink)),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, color: BK.line)),
-        Row(children: [
-          Text('Sisa', style: BKText.bodyStrong),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(BK.rPill)),
-            child: Text(pill, style: BKText.micro.copyWith(color: pillFg)),
-          ),
-          const Spacer(),
-          Text('Rp${rupiah(due)}', style: BKText.title.copyWith(color: settled ? BK.live : BK.ink)),
-        ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Expanded(child: Text('Dibayar', style: BKText.bodySmN.copyWith(color: BK.ink2))),
+            Text('Rp${rupiah(paid)}', style: BKText.bodyMd.copyWith(color: paid > 0 ? BK.live : BK.ink)),
+          ]),
+        ),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
+        settled
+            ? _totalRow('Sisa', 'Lunas', color: BK.live)
+            : _totalRow('Sisa', 'Rp${rupiah(due)}', color: BK.pend),
       ]),
     );
   }
