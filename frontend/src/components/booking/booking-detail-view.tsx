@@ -30,6 +30,7 @@ import {
   type LucideIcon,
   Link2,
   Repeat,
+  Minus,
   MinusCircle,
   PlusCircle,
   TimerReset,
@@ -54,7 +55,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
@@ -373,6 +373,66 @@ function adminPaymentStatusMeta(status?: string, balanceDue?: number, hasDeposit
     label: "Menunggu Pembayaran",
     className: "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-200",
   };
+}
+
+type ActionSheetItem = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void | Promise<void>;
+};
+
+/** Sheet aksi bergrup: aksi aman di kartu atas, berisiko (merah) di kartu
+ *  terpisah. Di layar sempit menempel di bawah (paritas bottom sheet mobile). */
+function ActionSheet({
+  open,
+  onClose,
+  title,
+  items,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  items: ActionSheetItem[];
+}) {
+  const groups = [items.filter((i) => !i.danger), items.filter((i) => i.danger)].filter((g) => g.length > 0);
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="gap-2.5 rounded-2xl border-none bg-slate-100 p-3 sm:max-w-sm max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none dark:bg-[#0b0b12]"
+      >
+        <DialogHeader className={title ? "px-1 pt-1 text-left" : "sr-only"}>
+          <DialogTitle className="text-base">{title || "Aksi"}</DialogTitle>
+          <DialogDescription className="sr-only">Pilih aksi</DialogDescription>
+        </DialogHeader>
+        {groups.map((g, gi) => (
+          <div key={gi} className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white dark:divide-white/5 dark:bg-[#0f0f17]">
+            {g.map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                disabled={it.disabled}
+                onClick={() => {
+                  onClose();
+                  void it.onClick();
+                }}
+                className={cn(
+                  "flex w-full items-center gap-4 px-4 py-3.5 text-left text-[15px] transition hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-white/5",
+                  it.danger ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white",
+                )}
+              >
+                <it.icon className={cn("h-5 w-5 shrink-0", it.danger ? "" : "text-slate-500")} />
+                {it.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 /**
@@ -728,6 +788,10 @@ export function BookingDetailView({
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile — tak buka tab baru.
   const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
+  // Sheet aksi per baris item (ganti paket / kurangi) + dialog terkontrolnya.
+  const [itemSheet, setItemSheet] = useState<{ key: string; canSwap: boolean; canReduce: boolean; name: string; qty: number } | null>(null);
+  const [itemDialog, setItemDialog] = useState<{ key: string; kind: "swap" | "reduce" } | null>(null);
   // Detail satu riwayat bayar (paritas _historyDetail sheet mobile).
   const [historyDetail, setHistoryDetail] = useState<BookingPaymentAttempt | null>(null);
   const [proofZoom, setProofZoom] = useState(false);
@@ -1574,21 +1638,26 @@ export function BookingDetailView({
               className="h-8 rounded-full px-3 text-xs"
             />
             {booking.customer_link || menuActions.length > 0 || canDeleteBooking ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    aria-label="Aksi lain"
-                    className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                  {booking.customer_link && status !== "completed" && status !== "cancelled" && status !== "no_show" ? (
-                    <DropdownMenuItem
-                      className="rounded-xl"
-                      onClick={async () => {
+              <Button
+                variant="ghost"
+                aria-label="Aksi lain"
+                onClick={() => setMenuSheetOpen(true)}
+                className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            ) : null}
+            {/* Menu ⋯ → sheet aksi bergrup (paritas bottom sheet mobile). */}
+            <ActionSheet
+              open={menuSheetOpen}
+              onClose={() => setMenuSheetOpen(false)}
+              items={[
+                ...(booking.customer_link && status !== "completed" && status !== "cancelled" && status !== "no_show"
+                  ? [{
+                      key: "link",
+                      label: "Salin link pelanggan",
+                      icon: Link2,
+                      onClick: async () => {
                         const link = booking.customer_link || "";
                         try {
                           await navigator.clipboard.writeText(link);
@@ -1596,36 +1665,22 @@ export function BookingDetailView({
                         } catch {
                           window.prompt("Salin link ini:", link);
                         }
-                      }}
-                    >
-                      <Link2 className="mr-2 h-4 w-4" /> Salin link pelanggan
-                    </DropdownMenuItem>
-                  ) : null}
-                  {menuActions.map((a, i) => [
-                    a.tone === "danger" && menuActions.findIndex((m) => m.tone === "danger") === i ? (
-                      <DropdownMenuSeparator key={`sep-${a.key}`} />
-                    ) : null,
-                    <DropdownMenuItem
-                      key={a.key}
-                      onClick={a.onClick}
-                      disabled={a.disabled}
-                      className={cn("rounded-xl", a.tone === "danger" && "text-rose-600 focus:text-rose-600")}
-                    >
-                      <a.icon className="mr-2 h-4 w-4" /> {a.title}
-                    </DropdownMenuItem>,
-                  ])}
-                  {canDeleteBooking && (status === "completed" || status === "cancelled") ? (
-                    <DropdownMenuItem
-                      onClick={handleDeleteBooking}
-                      disabled={updating}
-                      className="rounded-xl text-rose-600 focus:text-rose-600"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" /> Hapus dari laporan
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+                      },
+                    }]
+                  : []),
+                ...menuActions.map((a) => ({
+                  key: a.key,
+                  label: a.title,
+                  icon: a.icon,
+                  danger: a.tone === "danger",
+                  disabled: a.disabled,
+                  onClick: () => a.onClick?.(),
+                })),
+                ...(canDeleteBooking && (status === "completed" || status === "cancelled")
+                  ? [{ key: "delete", label: "Hapus dari laporan", icon: Trash2, danger: true, disabled: updating, onClick: () => handleDeleteBooking() }]
+                  : []),
+              ]}
+            />
           </div>
         </div>
 
@@ -2006,43 +2061,54 @@ export function BookingDetailView({
                   ]
                     .filter(Boolean)
                     .join(" · ");
+                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`;
+                  const tappable = canSwap || canReduce;
                   return (
-                    <div
-                      key={isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`}
-                      className="flex items-start gap-3 py-1.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
-                        {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
-                      </div>
-                      <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>
-                      {canEditItems ? (
-                        <div className="flex w-[92px] shrink-0 items-center justify-end">
-                          {canSwap ? (
-                            <SwapPackageButton
-                              bookingId={booking.id}
-                              optionId={lastId(line.opt.ids)}
-                              currentItemId={line.opt.resource_item_id}
-                              currentName={line.opt.item_name}
-                              units={Number(line.opt.quantity || 1)}
-                              startIso={booking.start_time}
-                              tz={bookingTz}
-                              sessionActive={status === "active"}
-                              packages={extendRules}
-                              onChanged={() => fetchDetail("background")}
-                            />
-                          ) : null}
-                          {canReduce ? (
-                            <ReduceItemButton
-                              bookingId={booking.id}
-                              kind={isOpt ? "option" : "order"}
-                              itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
-                              name={name}
-                              unitPrice={unit}
-                              onChanged={() => fetchDetail("background")}
-                            />
-                          ) : null}
+                    <div key={rowKey}>
+                      <div
+                        role={tappable ? "button" : undefined}
+                        tabIndex={tappable ? 0 : undefined}
+                        onClick={tappable ? () => setItemSheet({ key: rowKey, canSwap, canReduce, name: name || "", qty }) : undefined}
+                        onKeyDown={tappable ? (e) => e.key === "Enter" && setItemSheet({ key: rowKey, canSwap, canReduce, name: name || "", qty }) : undefined}
+                        className={cn(
+                          "-mx-2 flex items-start gap-3 rounded-lg px-2 py-1.5",
+                          tappable && "cursor-pointer transition hover:bg-slate-50 dark:hover:bg-white/5",
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
+                          {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
                         </div>
+                        <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>
+                      </div>
+                      {/* Dialog terkontrol utk baris yg dipilih (dibuka dari sheet aksi). */}
+                      {itemDialog?.key === rowKey && itemDialog.kind === "swap" && isOpt ? (
+                        <SwapPackageButton
+                          open
+                          onOpenChange={(v) => !v && setItemDialog(null)}
+                          bookingId={booking.id}
+                          optionId={lastId(line.opt.ids)}
+                          currentItemId={line.opt.resource_item_id}
+                          currentName={line.opt.item_name}
+                          units={Number(line.opt.quantity || 1)}
+                          startIso={booking.start_time}
+                          tz={bookingTz}
+                          sessionActive={status === "active"}
+                          packages={extendRules}
+                          onChanged={() => fetchDetail("background")}
+                        />
+                      ) : null}
+                      {itemDialog?.key === rowKey && itemDialog.kind === "reduce" ? (
+                        <ReduceItemButton
+                          open
+                          onOpenChange={(v) => !v && setItemDialog(null)}
+                          bookingId={booking.id}
+                          kind={isOpt ? "option" : "order"}
+                          itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
+                          name={name}
+                          unitPrice={unit}
+                          onChanged={() => fetchDetail("background")}
+                        />
                       ) : null}
                     </div>
                   );
@@ -2053,7 +2119,6 @@ export function BookingDetailView({
               <div className="flex items-center gap-3 py-1.5 text-sm">
                 <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">Promo {booking.promo_code}</p>
                 <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
-                {canEditItems ? <div className="w-[92px] shrink-0" /> : null}
               </div>
             ) : null}
             <div className="my-2 border-t border-slate-100 dark:border-white/10" />
@@ -2082,6 +2147,19 @@ export function BookingDetailView({
               </span>
             </div>
           </Card>
+          <ActionSheet
+            open={itemSheet !== null}
+            onClose={() => setItemSheet(null)}
+            title={itemSheet?.name}
+            items={[
+              ...(itemSheet?.canSwap
+                ? [{ key: "swap", label: "Ganti paket", icon: Repeat, onClick: () => setItemDialog({ key: itemSheet.key, kind: "swap" }) }]
+                : []),
+              ...(itemSheet?.canReduce
+                ? [{ key: "reduce", label: itemSheet.qty > 1 ? "Kurangi 1" : "Hapus item", icon: Minus, danger: true, onClick: () => setItemDialog({ key: itemSheet.key, kind: "reduce" }) }]
+                : []),
+            ]}
+          />
         </div>
 
         {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
