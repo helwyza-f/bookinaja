@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -421,6 +422,12 @@ func (h *Handler) TenantDashboardSummary(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	// Staf terkunci ke satu kanal (q.Source dipaksa parseReportQuery) hanya
+	// melihat omzet kanalnya; biaya = angka seluruh bisnis → tak dikirim.
+	if lockedReportSource(c) != "" {
+		c.JSON(http.StatusOK, gin.H{"revenue": revenue.Summary, "expenses": map[string]any{}})
+		return
+	}
 	expenses, err := h.svc.ListTenantExpenseReport(c.Request.Context(), tenantID, q)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -525,7 +532,55 @@ func parseTenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	return tenantID, true
 }
 
+// reportChannelPerms membaca izin kanal laporan (sudah di-expand middleware:
+// reports.finance / reports.read ⇒ keduanya). Owner = keduanya.
+func reportChannelPerms(c *gin.Context) (booking, cashier, finance bool) {
+	if c.GetString("userRole") == "owner" {
+		return true, true, true
+	}
+	raw, _ := c.Get("permissions")
+	perms, _ := raw.([]string)
+	for _, p := range perms {
+		switch p {
+		case "reports.cashier":
+			cashier = true
+		case "reports.booking":
+			booking = true
+		case "reports.finance":
+			finance = true
+		}
+	}
+	return
+}
+
+// lockedReportSource: kanal yang DIPAKSA berdasarkan izin, untuk /reports/* dan
+// ringkasan beranda. "" = bebas (owner, keduanya, atau tanpa izin kanal sama
+// sekali — mis. hanya dashboard.read). "pos" = hanya reports.cashier;
+// "booking" = hanya reports.booking.
+func lockedReportSource(c *gin.Context) string {
+	path := c.FullPath()
+	if !strings.Contains(path, "/reports/") && !strings.Contains(path, "/dashboard/summary") {
+		return ""
+	}
+	booking, cashier, _ := reportChannelPerms(c)
+	switch {
+	case cashier && !booking:
+		return "pos"
+	case booking && !cashier:
+		return "booking"
+	}
+	return ""
+}
+
 func parseReportQuery(c *gin.Context) ReportQuery {
+	q := parseReportQueryRaw(c)
+	if locked := lockedReportSource(c); locked != "" {
+		q.Source = locked
+	}
+	return q
+}
+
+func parseReportQueryRaw(c *gin.Context) ReportQuery {
 	page, pageSize := parsePagination(c, 1, 50)
 	return ReportQuery{
 		Page:     page,
@@ -608,6 +663,14 @@ func (h *Handler) GetTenantTransactionFilters(c *gin.Context) {
 func (h *Handler) GetTenantReceivablesByCustomer(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
 		return h.svc.ReceivablesByCustomer(c.Request.Context(), id)
+	})
+}
+
+// GetTenantReceivablesForCustomer — nota belum lunas satu pelanggan
+// (?customer_id=; kosong = tanpa pelanggan).
+func (h *Handler) GetTenantReceivablesForCustomer(c *gin.Context) {
+	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
+		return h.svc.ReceivablesForCustomer(c.Request.Context(), id, strings.TrimSpace(c.Query("customer_id")))
 	})
 }
 

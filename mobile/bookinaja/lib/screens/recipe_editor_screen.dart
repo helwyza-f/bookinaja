@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
+import '../ui/stat_list_card.dart';
 import '../theme.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/bk_sheet_frame.dart';
@@ -142,7 +143,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _IngredientPicker(
         repo: _repo,
-        excludeIds: _lines.map((e) => e.ingredientId).toSet(),
+        excludeIds: {widget.itemId, ..._lines.map((e) => e.ingredientId)},
       ),
     );
     if (picked == null || !mounted) return;
@@ -567,37 +568,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Widget _summaryCard(double portions, int hpp, int margin) {
     final has = _lines.isNotEmpty && hpp > 0;
-    Widget stat(String label, String value, {Color? color}) => Expanded(
-          child: Column(children: [
-            Text(value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: color ?? BK.ink)),
-            const SizedBox(height: 2),
-            Text(label, style: BKText.micro.copyWith(color: BK.ink3)),
-          ]),
-        );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      decoration: BoxDecoration(
-        color: BK.card2,
-        borderRadius: BorderRadius.circular(BK.r14),
-        border: Border.all(color: BK.line),
-      ),
-      child: Column(children: [
-        Row(children: [
-          stat('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
-          stat('Modal / porsi', has ? 'Rp${_rupiah(hpp)}' : '—'),
-          stat('Margin', has && _itemPrice > 0 ? 'Rp${_rupiah(margin)}' : '—',
-              color: has && _itemPrice > 0 ? (margin >= 0 ? BK.live : BK.crit) : null),
-        ]),
-        if (has && _itemPrice > 0) ...[
-          const SizedBox(height: 10),
-          Text('Harga jual Rp${_rupiah(_itemPrice)} · modal ${(hpp * 100 / _itemPrice).round()}% dari harga',
-              style: BKText.micro.copyWith(color: BK.ink3)),
-        ],
-      ]),
-    );
+    final hasPrice = has && _itemPrice > 0;
+    return StatListCard([
+      StatRow('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
+      StatRow('Modal / porsi', has ? 'Rp${_rupiah(hpp)}' : '—',
+          sub: hasPrice ? '${(hpp * 100 / _itemPrice).round()}% dari harga jual Rp${_rupiah(_itemPrice)}' : null),
+      StatRow('Untung / porsi', hasPrice ? 'Rp${_rupiah(margin)}' : '—',
+          valueColor: hasPrice ? (margin >= 0 ? BK.live : BK.crit) : null),
+    ]);
   }
 
   static String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
@@ -640,7 +618,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
 
   Future<void> _load() async {
     try {
-      final items = await widget.repo.ingredients();
+      final items = await widget.repo.ingredients(includeSellable: true);
       if (!mounted) return;
       setState(() {
         _items = items.where((e) => !widget.excludeIds.contains(e.id)).toList();
@@ -694,7 +672,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
       ]);
     }
     return Row(children: [
-      Expanded(child: Text('Pilih bahan baku', style: BKText.title)),
+      Expanded(child: Text('Pilih bahan', style: BKText.title)),
       TextButton.icon(
         onPressed: _openCreate,
         icon: const Icon(Icons.add, size: 18),
@@ -779,7 +757,17 @@ class _IngredientPickerState extends State<_IngredientPicker> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(it.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    Flexible(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+                    if (it.isSellable) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                        child: Text('Produk', style: BKText.micro.copyWith(color: BK.accent)),
+                      ),
+                    ],
+                  ]),
                   Text('Stok: ${it.qtyLabel}', style: BKText.micro.copyWith(color: BK.ink3)),
                 ]),
               ),

@@ -1,3 +1,4 @@
+import '../models/permissions.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +114,10 @@ class AuthController extends ChangeNotifier {
   /// Booking aktif — tab Booking, dashboard booking & operations booking tampil.
   /// Mati hanya di mode `pos_only` (kasir saja).
   bool get bookingEnabled => _appMode.appMode != 'pos_only';
+
+  /// Mode punya transaksi kasir (semua selain `booking_only`) — sumbu kanal
+  /// "Kasir" di laporan & izin per kanal. Paritas web `appMode !== "booking_only"`.
+  bool get posModeActive => _appMode.appMode != 'booking_only';
 
   /// Kasir A (walk-in / customer, berdiri sendiri): quick action dashboard &
   /// tile More hub. Selalu aktif di `pos_only`; di `booking_pos` ikut toggle.
@@ -232,7 +237,7 @@ class AuthController extends ChangeNotifier {
     _plan = res.plan;
     _planFeatures = res.planFeatures;
     if (res.role.isNotEmpty) _bootstrapRole = res.role;
-    _permissions = res.permissionKeys.toSet();
+    _permissions = Perm.expand(res.permissionKeys);
     if (res.businessCategory.isNotEmpty) _businessCategory = res.businessCategory;
     _offersSelfOrder = res.offersSelfOrder;
     _selfOrderEnabled = res.selfOrderEnabled;

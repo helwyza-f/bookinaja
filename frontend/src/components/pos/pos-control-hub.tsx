@@ -1,6 +1,8 @@
 "use client";
 
+import { StatList } from "@/components/bk/stat-list";
 import { useState, useMemo, useEffect } from "react";
+import { NoteDialog } from "@/components/booking/note-dialog";
 import {
   ChevronUp,
   ChevronDown,
@@ -51,6 +53,7 @@ import {
 } from "./addons-catalog-dialog";
 import { BookingLiveController } from "@/components/customer/booking-live-controller";
 import api from "@/lib/api";
+import { ProofAttach } from "@/components/booking/proof-attach";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
@@ -698,7 +701,6 @@ function TimedBookingControlHubInner({
     "Booking dijalankan tanpa DP.",
   );
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
   const { midtransReady, waitForSnap } = useMidtransSnap();
 
@@ -858,17 +860,14 @@ function TimedBookingControlHubInner({
   };
 
   const openNoteDialog = () => {
-    setNoteDraft(internalNote);
     setNoteDialogOpen(true);
   };
 
-  const handleSaveNote = async () => {
+  const handleSaveNote = async (note: string) => {
     try {
       setNoteSaving(true);
-      await api.put(`/bookings/${session.id}/note`, {
-        note: String(noteDraft || "").trim(),
-      });
-      toast.success("Catatan disimpan");
+      await api.put(`/bookings/${session.id}/note`, { note });
+      toast.success(note ? "Catatan disimpan" : "Catatan dihapus");
       setNoteDialogOpen(false);
       await onRefresh(session.id);
     } catch (error) {
@@ -880,7 +879,17 @@ function TimedBookingControlHubInner({
   };
 
   const [dpInput, setDpInput] = useState("");
+  // Metode DP: Tunai → record-deposit; metode manual lain → manual-payment
+  // scope deposit (langsung tercatat karena dicatat admin). Gateway tak ditawarkan.
+  const [dpMethod, setDpMethod] = useState("cash");
+  const [dpProof, setDpProof] = useState("");
+  const dpMethods: POSPaymentMethod[] = [
+    { code: "cash", display_name: "Tunai (cash)", verification_type: "manual" },
+    ...paymentMethods.filter((m) => m.code !== "cash" && m.verification_type !== "auto"),
+  ];
   useEffect(() => {
+    if (recordDepositDialogOpen) setDpMethod("cash");
+    if (recordDepositDialogOpen) setDpProof("");
     if (recordDepositDialogOpen) setDpInput(formatIDR(depositAmount));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
@@ -889,10 +898,21 @@ function TimedBookingControlHubInner({
     try {
       setPaymentProcessing(true);
       const dpAmount = Number(String(dpInput).replace(/\D/g, "")) || depositAmount;
-      await api.post(`/bookings/${session.id}/record-deposit`, {
-        notes: String(recordDepositNotes || "").trim(),
-        ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
-      });
+      if (dpMethod === "cash") {
+        await api.post(`/bookings/${session.id}/record-deposit`, {
+          notes: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
+        });
+      } else {
+        await api.post(`/bookings/${session.id}/manual-payment`, {
+          booking_id: session.id,
+          scope: "deposit",
+          method: dpMethod,
+          note: String(recordDepositNotes || "").trim(),
+          ...(dpProof ? { proof_url: dpProof } : {}),
+          ...(dpAmount !== depositAmount ? { amount: dpAmount } : {}),
+        });
+      }
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
       await onRefresh(session.id);
@@ -1461,35 +1481,19 @@ function TimedBookingControlHubInner({
                   <div className="text-sm font-semibold text-slate-950 dark:text-white">
                     Ringkasan pembayaran
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
-                    <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(Number(session.grand_total || 0))}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
-                    <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                      Rp{formatIDR(Number(session.paid_amount || 0))}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {balanceDue > 0 ? "Belum dibayar" : "Status"}
-                    </div>
-                    <div
-                      className={cn(
-                        "mt-1 text-sm font-semibold",
-                        balanceDue > 0
-                          ? "text-rose-600 dark:text-rose-400"
-                          : "text-emerald-600 dark:text-emerald-400",
-                      )}
-                    >
-                      {balanceDue > 0 ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
-                    </div>
-                  </div>
-                  </div>
+                  <StatList
+                    rows={[
+                      { label: "Total", value: `Rp${formatIDR(Number(session.grand_total || 0))}` },
+                      {
+                        label: "Dibayar",
+                        value: `Rp${formatIDR(Number(session.paid_amount || 0))}`,
+                        valueClass: Number(session.paid_amount || 0) > 0 ? "text-emerald-600 dark:text-emerald-400" : undefined,
+                      },
+                      balanceDue > 0
+                        ? { label: "Sisa", value: `Rp${formatIDR(balanceDue)}`, valueClass: "text-amber-600 dark:text-amber-400" }
+                        : { label: "Status", value: "Lunas", valueClass: "text-emerald-600 dark:text-emerald-400" },
+                    ]}
+                  />
                 </div>
               ) : null}
             </>
@@ -1857,7 +1861,13 @@ function TimedBookingControlHubInner({
           ) : null}
 
           {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
-          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+          <section
+            onClick={canWriteBookings ? openNoteDialog : undefined}
+            className={cn(
+              "mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]",
+              canWriteBookings && "cursor-pointer transition hover:border-slate-300 dark:hover:border-white/20",
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-semibold text-slate-950 dark:text-white">
                 Catatan internal
@@ -1993,43 +2003,13 @@ function TimedBookingControlHubInner({
       </div>
 
       {/* DIALOGS */}
-      <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-3xl p-0">
-          <DialogHeader className="px-6 pt-6">
-            <DialogTitle>Catatan internal</DialogTitle>
-            <DialogDescription>
-              Catatan ini hanya terlihat oleh tim, bukan customer.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="px-6 py-5">
-            <textarea
-              value={noteDraft}
-              onChange={(event) => setNoteDraft(event.target.value)}
-              className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              placeholder="Contoh: Customer minta meja dekat jendela."
-            />
-          </div>
-          <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-2xl"
-              onClick={() => setNoteDialogOpen(false)}
-              disabled={noteSaving}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700"
-              onClick={() => void handleSaveNote()}
-              disabled={noteSaving}
-            >
-              {noteSaving ? "Menyimpan..." : "Simpan catatan"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <NoteDialog
+        open={noteDialogOpen}
+        onOpenChange={setNoteDialogOpen}
+        initial={internalNote}
+        saving={noteSaving}
+        onSave={handleSaveNote}
+      />
 
       <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
         <DialogContent
@@ -2063,6 +2043,11 @@ function TimedBookingControlHubInner({
               </div>
               <p className="text-xs text-slate-500">Ubah bila uang yang diterima berbeda dari DP booking.</p>
             </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-900">Metode pembayaran</label>
+              <PaymentMethodSelector methods={dpMethods} selectedCode={dpMethod} onSelect={setDpMethod} />
+            </div>
+            {dpMethod !== "cash" ? <ProofAttach bookingId={session.id} value={dpProof} onChange={setDpProof} /> : null}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               Setelah dicatat, booking tidak lagi menunggu DP.
             </div>

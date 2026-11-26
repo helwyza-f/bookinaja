@@ -49,6 +49,9 @@ class InventoryItem {
   final double stockQty;
   final double? lowStockThreshold;
   final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
+  /// Harga jual & dijual-tidaknya — untuk modal & untung per menu.
+  final double price;
+  final bool isSellable;
   /// Satuan beli terakhir (mis. "kg" ×1000); '' = belum pernah dipilih.
   final String purchaseUnit;
   final double purchaseFactor;
@@ -68,12 +71,18 @@ class InventoryItem {
     this.stockQty = 0,
     this.lowStockThreshold,
     this.costPrice = 0,
+    this.price = 0,
+    this.isSellable = false,
     this.purchaseUnit = '',
     this.purchaseFactor = 1,
     this.isAvailable = true,
     this.hasMovements = true,
     this.status = 'untracked',
   });
+
+  /// Menu jual dgn harga jual & harga beli terisi → untung per porsi bisa dihitung.
+  bool get hasMargin => isSellable && trackStock && price > 0 && costPrice > 0;
+  double get margin => price - costPrice;
 
   bool get isLow => status == 'low';
   bool get isOut => status == 'out';
@@ -96,6 +105,8 @@ class InventoryItem {
         stockQty: _num(j['stock_qty']),
         lowStockThreshold: j['low_stock_threshold'] == null ? null : _num(j['low_stock_threshold']),
         costPrice: _num(j['cost_price']),
+        price: _num(j['price']),
+        isSellable: j['is_sellable'] == true,
         purchaseUnit: _str(j['purchase_unit']),
         purchaseFactor: _num(j['purchase_factor']) > 0 ? _num(j['purchase_factor']) : 1,
         isAvailable: j['is_available'] != false,
@@ -114,6 +125,8 @@ class StockMovement {
   final String note;
   final String actorName;
   final DateTime? createdAt;
+  /// Stok sesudah mutasi ini (dihitung server, benar walau dipaginasi).
+  final double? balanceAfter;
 
   const StockMovement({
     required this.id,
@@ -124,6 +137,7 @@ class StockMovement {
     this.note = '',
     this.actorName = '',
     this.createdAt,
+    this.balanceAfter,
   });
 
   factory StockMovement.fromJson(Map<String, dynamic> j) => StockMovement(
@@ -135,6 +149,7 @@ class StockMovement {
         note: _str(j['note']),
         actorName: _str(j['actor_name']),
         createdAt: _date(j['created_at']),
+        balanceAfter: j['balance_after'] == null ? null : _num(j['balance_after']),
       );
 }
 

@@ -183,7 +183,8 @@ class PosRepository {
   /// Daftar pesanan yang masih terbuka (open/pending_payment) — untuk bon
   /// berjalan (dine-in / self-order). GET /sales-orders/open.
   Future<List<PosOrder>> listOpenOrders() async {
-    final res = await _api.get('/sales-orders/open');
+    // limit 100 (= maks server; default 20 memotong hitungan/daftar).
+    final res = await _api.get('/sales-orders/open?limit=100');
     final items = (res is Map && res['items'] is List)
         ? res['items'] as List
         : (res is List ? res : const []);

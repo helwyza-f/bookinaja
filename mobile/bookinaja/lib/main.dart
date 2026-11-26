@@ -477,8 +477,13 @@ class _HomeShellState extends State<HomeShell> {
       // (bukan "Gagal memuat") — fetch yang tak berizin dilewati.
       dash.setPermissions(
         bookings: auth.can(Perm.bookingsRead),
-        analytics: auth.can(Perm.analyticsRead),
-        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        // Ringkasan booking beranda (paritas backend RequireBookingInsight):
+        // analitik, atau beranda selama tak terkunci ke laporan kasir saja.
+        analytics: auth.can(Perm.analyticsRead) ||
+            (auth.can(Perm.dashboardRead) &&
+                !(auth.can(Perm.reportsCashier) && !auth.can(Perm.reportsBooking))),
+        // Data /reports/* = izin laporan penjualan kanal mana pun (backend kunci kanal).
+        reports: auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]),
         pos: auth.can(Perm.posRead),
       );
       dash.setKasirActive(auth.kasirEnabled); // POS-aware sebelum load pertama
@@ -504,8 +509,13 @@ class _HomeShellState extends State<HomeShell> {
       final dash = context.read<DashboardController>();
       dash.setPermissions(
         bookings: auth.can(Perm.bookingsRead),
-        analytics: auth.can(Perm.analyticsRead),
-        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        // Ringkasan booking beranda (paritas backend RequireBookingInsight):
+        // analitik, atau beranda selama tak terkunci ke laporan kasir saja.
+        analytics: auth.can(Perm.analyticsRead) ||
+            (auth.can(Perm.dashboardRead) &&
+                !(auth.can(Perm.reportsCashier) && !auth.can(Perm.reportsBooking))),
+        // Data /reports/* = izin laporan penjualan kanal mana pun (backend kunci kanal).
+        reports: auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]),
         pos: auth.can(Perm.posRead),
       );
       dash.setKasirActive(auth.kasirEnabled);

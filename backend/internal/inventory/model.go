@@ -32,6 +32,9 @@ type Item struct {
 	StockQty          float64   `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64  `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64   `db:"cost_price" json:"cost_price"`
+	// Harga jual & dijual-tidaknya (hanya diisi ListItems) — utk untung per menu.
+	Price      float64 `db:"price" json:"price"`
+	IsSellable bool    `db:"is_sellable" json:"is_sellable"`
 	// Satuan beli yg diingat (mis. "kg" ×1000). Kosong = belum pernah dipilih.
 	PurchaseUnit   string  `db:"purchase_unit" json:"purchase_unit"`
 	PurchaseFactor float64 `db:"purchase_factor" json:"purchase_factor"`
@@ -57,6 +60,10 @@ type Movement struct {
 	ActorUserID *uuid.UUID `db:"-" json:"-"`
 	ActorName   string     `db:"actor_name" json:"actor_name"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	// BalanceAfter = stok sesudah mutasi ini (dihitung server dari stok kini −
+	// mutasi yg lebih baru) — benar walau dipaginasi/difilter. Hanya diisi
+	// oleh ItemMovements.
+	BalanceAfter float64 `db:"balance_after" json:"balance_after"`
 }
 
 // SetActor menandai pelaku mutasi (nil aman untuk aksi sistem).
@@ -138,6 +145,9 @@ type SetTrackingReq struct {
 	TrackStock        bool     `json:"track_stock"`
 	Unit              string   `json:"unit"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
+	// CostPrice opsional: koreksi harga beli (HPP) per satuan. nil = tak diubah.
+	// HPP penjualan lampau aman — ledger menyimpan unit_cost per mutasi.
+	CostPrice *float64 `json:"cost_price"`
 }
 
 // OpnameLineReq = upsert satu baris hitungan fisik.

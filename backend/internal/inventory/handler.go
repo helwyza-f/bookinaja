@@ -141,16 +141,21 @@ func (h *Handler) ItemMovements(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
 		return
 	}
-	limit := 0
+	limit, offset := 0, 0
 	if v := c.Query("limit"); v != "" {
 		limit, _ = strconv.Atoi(v)
 	}
-	rows, err := h.service.ItemMovements(c.Request.Context(), tenantID, itemID, limit)
+	if v := c.Query("offset"); v != "" {
+		offset, _ = strconv.Atoi(v)
+	}
+	// dir: in (masuk) | out (keluar) | kosong = semua.
+	dir := strings.ToLower(strings.TrimSpace(c.Query("dir")))
+	rows, total, err := h.service.ItemMovements(c.Request.Context(), tenantID, itemID, limit, offset, dir)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"movements": rows})
+	c.JSON(http.StatusOK, gin.H{"movements": rows, "total": total})
 }
 
 // PUT /admin/inventory/items/:id/track
@@ -168,6 +173,10 @@ func (h *Handler) SetTracking(c *gin.Context) {
 	var req SetTrackingReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if req.CostPrice != nil && *req.CostPrice < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "harga beli tidak boleh negatif"})
 		return
 	}
 	item, err := h.service.SetTracking(c.Request.Context(), tenantID, itemID, req)

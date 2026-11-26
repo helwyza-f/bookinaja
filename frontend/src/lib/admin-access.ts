@@ -20,6 +20,8 @@ export type AdminSessionUser = {
 
 type RouteRule = {
   prefix: string;
+  /** Cocok hanya path persis prefix (tanpa sub-path). */
+  exact?: boolean;
   ownerOnly?: boolean;
   permissions?: string[];
   feature?: TenantFeatureKey;
@@ -42,7 +44,7 @@ const DASHBOARD_PERMISSIONS = [
   "pos.read",
   "fnb.read",
   "analytics.read",
-  "reports.read",
+  "reports.finance",
 ];
 
 const ROUTE_RULES: RouteRule[] = [
@@ -71,7 +73,16 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"], feature: "advanced_analytics" },
-  { prefix: "/admin/reports", permissions: ["reports.read"] },
+  // Laporan penjualan per kanal (reports.cashier / reports.booking): hub + Penjualan/Transaksi/Uang Masuk saja.
+  // reports.finance (alias lama reports.read) mencakup keduanya. Sub-laporan
+  // keuangan & operasional lain = reports.finance.
+  { prefix: "/admin/reports", exact: true, permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/sales", permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/transactions", permissions: ["reports.cashier", "reports.booking"] },
+  { prefix: "/admin/reports/cash-in", permissions: ["reports.cashier", "reports.booking"] },
+  // Laporan Stok = izin stok (paritas mobile: inventoryRead), bukan reports.finance.
+  { prefix: "/admin/reports/stock", permissions: ["inventory.read"], feature: "inventory" },
+  { prefix: "/admin/reports", permissions: ["reports.finance"] },
   { prefix: "/admin/resources", permissions: ["resources.read"] },
   { prefix: "/admin/devices", permissions: ["devices.read"], feature: "smart_device" },
   { prefix: "/admin/expenses", permissions: ["expenses.read"] },
@@ -124,7 +135,7 @@ export function getAdminRouteGate(
   }
 
   const matchingRule = ROUTE_RULES.find((rule) =>
-    normalizedPath === rule.prefix || normalizedPath.startsWith(`${rule.prefix}/`),
+    normalizedPath === rule.prefix || (!rule.exact && normalizedPath.startsWith(`${rule.prefix}/`)),
   );
 
   if (!matchingRule) {

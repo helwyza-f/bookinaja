@@ -13,6 +13,7 @@ import '../ui/mascot.dart';
 import '../ui/gallery_viewer.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/center_dialog.dart';
+import '../ui/filter_controls.dart';
 
 const _monthShort = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
@@ -59,59 +60,86 @@ class _View extends StatelessWidget {
         icon: const Icon(Icons.add, color: Colors.white),
         label: const Text('Catat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
-      body: Column(children: [
-        _Header(c: c),
-        Expanded(
-          child: c.state.when(
-            loading: () => const LoadingList(),
-            error: (e) => StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat pengeluaran',
-              hint: '$e',
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: c.load,
-                child: const Text('Coba lagi'),
-              ),
-            ),
-            data: (_) {
-              final items = c.filtered;
-              if (items.isEmpty) {
-                return StateView(
-                  mascot: MascotPose.empty,
-                  icon: Icons.receipt_long_outlined,
-                  color: BK.ink3,
-                  title: c.isFilterActive ? 'Tidak ada hasil' : 'Belum ada pengeluaran',
-                  hint: c.isFilterActive
-                      ? 'Coba ubah filter atau kata kunci.'
-                      : 'Catat biaya bisnis agar arus pengeluaran rapi.',
-                  action: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                    onPressed: () => _openForm(context, c),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Catat pengeluaran'),
-                  ),
-                );
-              }
-              return RefreshIndicator(
-                color: BK.accent,
-                onRefresh: c.load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _ExpenseCard(
-                    expense: items[i],
-                    onTap: () => _openDetail(context, c, items[i]),
-                  ),
-                ),
-              );
-            },
+      body: c.state.when(
+        loading: () => const LoadingList(),
+        error: (e) => StateView(
+          mascot: MascotPose.error,
+          icon: Icons.wifi_off_rounded,
+          color: BK.crit,
+          title: 'Gagal memuat pengeluaran',
+          hint: '$e',
+          action: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: c.load,
+            child: const Text('Coba lagi'),
           ),
         ),
-      ]),
+        data: (_) {
+          final items = c.filtered;
+          final cats = c.byCategory;
+          return RefreshIndicator(
+            color: BK.accent,
+            onRefresh: c.load,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+              children: [
+                _RangeButton(c: c),
+                const SizedBox(height: 12),
+                reportHeroCard(
+                  c.category == 'all' ? 'Total pengeluaran' : 'Total · ${c.category}',
+                  'Rp ${rupiah(c.totalAmount)}',
+                  '${items.length} catatan · ${_rangeLabel(c.from, c.to)}',
+                  null,
+                ),
+                // Per kategori — hanya bila >1 kategori & belum difilter kategori.
+                if (c.category == 'all' && cats.length > 1) ...[
+                  const SizedBox(height: 18),
+                  _label('PER KATEGORI'),
+                  const SizedBox(height: 8),
+                  _CategoryBreakdown(c: c, rows: cats),
+                ],
+                if (c.items.isNotEmpty || c.isFilterActive) ...[
+                  const SizedBox(height: 18),
+                  _SearchFilter(c: c),
+                ],
+                const SizedBox(height: 14),
+                if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: StateView(
+                      mascot: MascotPose.empty,
+                      icon: Icons.receipt_long_outlined,
+                      color: BK.ink3,
+                      title: c.isFilterActive ? 'Tidak ada hasil' : 'Belum ada pengeluaran',
+                      hint: c.isFilterActive
+                          ? 'Coba ubah filter atau kata kunci.'
+                          : 'Catat biaya bisnis agar arus pengeluaran rapi.',
+                      action: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                        onPressed: () => _openForm(context, c),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Catat pengeluaran'),
+                      ),
+                    ),
+                  )
+                else ...[
+                  _label('DAFTAR', count: items.length),
+                  const SizedBox(height: 8),
+                  BKCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    child: Column(children: [
+                      for (int i = 0; i < items.length; i++) ...[
+                        if (i > 0) const Divider(height: 1, color: BK.line),
+                        _ExpenseRow(expense: items[i], onTap: () => _openDetail(context, c, items[i])),
+                      ],
+                    ]),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -199,197 +227,192 @@ class _View extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  final ExpenseController c;
-  const _Header({required this.c});
+Widget _label(String text, {int? count}) => Row(children: [
+      Text(text, style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+      if (count != null) ...[
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+          child: Text('$count', style: BKText.small.copyWith(color: BK.ink2)),
+        ),
+      ],
+    ]);
 
-  Future<void> _pickRange(BuildContext context) async {
-    final now = DateTime.now();
-    final res = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(now.year - 3),
-      lastDate: DateTime(now.year + 1),
-      initialDateRange: DateTimeRange(start: c.from, end: c.to),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(colorScheme: ColorScheme.light(primary: BK.accent, onPrimary: Colors.white)),
-        child: child!,
-      ),
-    );
-    if (res != null) c.setRange(res.start, res.end);
-  }
+/// Pil rentang tanggal (pola sama dgn layar Laporan).
+class _RangeButton extends StatelessWidget {
+  final ExpenseController c;
+  const _RangeButton({required this.c});
 
   @override
   Widget build(BuildContext context) {
-    // Chip filter dinamis: hanya kategori yang benar-benar dipakai. Sembunyikan
-    // seluruh baris filter (cari + chip) saat memang belum ada entri & tak ada
-    // filter aktif — tak berguna di kondisi kosong.
-    final cats = ['all', ...c.usedCategories];
-    final showFilters = c.items.isNotEmpty || c.isFilterActive;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Ringkasan
-        _SummaryTile(
-          label: 'Total pengeluaran',
-          value: 'Rp ${rupiah(c.totalAmount)}',
-          icon: Icons.payments_rounded,
-          tone: BK.crit,
-        ),
-        const SizedBox(height: 12),
-        // Rentang tanggal
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => _pickRange(context),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: BK.line),
-            ),
-            child: Row(children: [
-              const Icon(Icons.calendar_today_rounded, size: 16, color: BK.accent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(_rangeLabel(c.from, c.to),
-                    style: BKText.bodyMd),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Material(
+        color: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rPill), side: const BorderSide(color: BK.line)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          onTap: () async {
+            final now = DateTime.now();
+            final res = await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(now.year - 3),
+              lastDate: DateTime(now.year + 1),
+              initialDateRange: DateTimeRange(start: c.from, end: c.to),
+              builder: (ctx, child) => Theme(
+                data: Theme.of(ctx).copyWith(colorScheme: const ColorScheme.light(primary: BK.accent, onPrimary: Colors.white)),
+                child: child!,
               ),
-              if (c.isFilterActive)
-                GestureDetector(
-                  onTap: c.resetFilters,
-                  child: Text('Reset', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
-                )
-              else
-                const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
+            );
+            if (res != null) c.setRange(res.start, res.end);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.calendar_today_rounded, size: 16, color: BK.ink2),
+              const SizedBox(width: 8),
+              Text(_rangeLabel(c.from, c.to), style: BKText.bodyMd),
+              const SizedBox(width: 4),
+              const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
             ]),
           ),
         ),
-        if (showFilters) ...[
-          const SizedBox(height: 10),
-          // Pencarian
-          TextField(
-            onChanged: c.search,
-            style: BKText.bodyLgN.copyWith(color: BK.ink),
-            decoration: InputDecoration(
-              hintText: 'Cari judul, vendor, catatan…',
-              hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
-              prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
-              isDense: true,
-              filled: true,
-              fillColor: BK.card,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+      ),
+    );
+  }
+}
+
+/// Ringkasan per kategori: satu kartu, bar proporsional + nominal. Tap baris
+/// → saring daftar ke kategori itu.
+class _CategoryBreakdown extends StatelessWidget {
+  final ExpenseController c;
+  final List<(String, int, int)> rows;
+  const _CategoryBreakdown({required this.c, required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = rows.fold<int>(0, (a, r) => a + r.$2);
+    final shown = rows.take(5).toList();
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(children: [
+        for (int i = 0; i < shown.length; i++) ...[
+          if (i > 0) const Divider(height: 1, color: BK.line),
+          InkWell(
+            onTap: () => c.setCategory(shown[i].$1),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(shown[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMdN.copyWith(color: BK.ink)),
+                  ),
+                  Text('${shown[i].$3} · ', style: BKText.hintN.copyWith(color: BK.ink3)),
+                  Text('Rp ${rupiah(shown[i].$2)}', style: BKText.bodyMd),
+                ]),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  child: LinearProgressIndicator(
+                    value: total <= 0 ? 0 : shown[i].$2 / total,
+                    minHeight: 4,
+                    backgroundColor: BK.line,
+                    valueColor: const AlwaysStoppedAnimation(BK.crit),
+                  ),
+                ),
+              ]),
             ),
           ),
-          // Kategori chips — hanya bila ada >1 kategori terpakai (kalau cuma satu,
-          // chip filter tak menambah nilai).
-          if (cats.length > 2) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: cats.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final cat = cats[i];
-                  final on = c.category == cat;
-                  return GestureDetector(
-                    onTap: () => c.setCategory(cat),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: on ? BK.ink : BK.card,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: on ? BK.ink : BK.line),
-                      ),
-                      child: Text(cat == 'all' ? 'Semua' : cat,
-                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2)),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
         ],
       ]),
     );
   }
 }
 
-class _SummaryTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color tone;
-  const _SummaryTile({required this.label, required this.value, required this.icon, required this.tone});
+/// Kolom cari + ikon filter (urutkan & kategori) — pola sama dgn Piutang.
+class _SearchFilter extends StatelessWidget {
+  final ExpenseController c;
+  const _SearchFilter({required this.c});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(icon, size: 15, color: tone),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(label,
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: BK.ink3)),
+    final active = c.category != 'all' || c.sort != 'newest';
+    return Row(children: [
+      Expanded(
+        child: TextField(
+          onChanged: c.search,
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
+          decoration: InputDecoration(
+            hintText: 'Cari judul, vendor, catatan…',
+            hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
+            prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
+            isDense: true,
+            filled: true,
+            fillColor: BK.card,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
-        ]),
-        const SizedBox(height: 5),
-        Text(value,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-      ]),
-    );
+        ),
+      ),
+      const SizedBox(width: 8),
+      filterIconButton(
+        active: active,
+        onTap: () async {
+          final res = await showFilterSheet(context, [
+            ('Urutkan', const [('newest', 'Terbaru'), ('oldest', 'Terlama'), ('largest', 'Nominal terbesar')], c.sort),
+            ('Kategori', [('all', 'Semua kategori'), for (final k in c.usedCategories) (k, k)], c.category),
+          ]);
+          if (res == null) return;
+          c.setSort(res[0]);
+          c.setCategory(res[1]);
+        },
+      ),
+    ]);
   }
 }
 
-class _ExpenseCard extends StatelessWidget {
+/// Satu baris pengeluaran: judul + "kategori · tanggal" kiri, nominal kanan.
+class _ExpenseRow extends StatelessWidget {
   final Expense expense;
   final VoidCallback onTap;
-  const _ExpenseCard({required this.expense, required this.onTap});
+  const _ExpenseRow({required this.expense, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final e = expense;
     return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
       onTap: onTap,
-      child: BKCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(12)),
-            child: Icon(expense.hasReceipt ? Icons.receipt_long_rounded : Icons.payments_rounded, color: BK.crit, size: 22),
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(expense.title.isEmpty ? '(Tanpa judul)' : expense.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: BKText.t145),
-              const SizedBox(height: 4),
+              Text(e.title.isEmpty ? '(Tanpa judul)' : e.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
+              const SizedBox(height: 2),
               Row(children: [
-                Pill.acc(expense.category),
-                const SizedBox(width: 8),
                 Flexible(
-                  child: Text(_tgl(expense.expenseDate),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: BKText.hintN),
+                  child: Text(
+                    [e.category, _tgl(e.expenseDate), if (e.vendor.trim().isNotEmpty) e.vendor.trim()]
+                        .where((x) => x.isNotEmpty)
+                        .join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.hintN.copyWith(color: BK.ink3),
+                  ),
                 ),
+                if (e.hasReceipt) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.receipt_long_rounded, size: 13, color: BK.ink3),
+                ],
               ]),
             ]),
           ),
-          const SizedBox(width: 8),
-          Text('Rp ${rupiah(expense.amount)}',
-              style: BKText.t145.copyWith(fontWeight: FontWeight.w900, color: BK.crit)),
+          const SizedBox(width: 10),
+          Text('Rp ${rupiah(e.amount)}', style: BKText.bodyMd),
         ]),
       ),
     );

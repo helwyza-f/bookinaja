@@ -5,13 +5,20 @@ import '../models/report.dart';
 /// timeseries,payment-breakdown,product-mix}.
 /// Periode via query ?from=YYYY-MM-DD&to=YYYY-MM-DD (to inklusif per hari).
 class ReportsRepository {
-  ReportsRepository(this._api);
+  ReportsRepository(this._api, {this.source});
   final ApiClient _api;
+
+  /// Kanal laporan penjualan ('booking' | 'pos'); null = semua. Diteruskan ke
+  /// semua endpoint /reports/* lewat query `source` (backend memfilter kolom
+  /// tipe). Salinan per-layar via [withSource] agar dashboard tak ikut terfilter.
+  final String? source;
+  ReportsRepository withSource(String? s) => ReportsRepository(_api, source: s);
 
   String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String _range(DateTime from, DateTime to) => 'from=${_fmt(from)}&to=${_fmt(to)}';
+  String _range(DateTime from, DateTime to) =>
+      'from=${_fmt(from)}&to=${_fmt(to)}${source != null ? '&source=$source' : ''}';
 
   /// Analitik lanjutan (fitur Pro): jam sibuk, hari sibuk, retensi.
   /// Melempar ApiException(403) bila plan tenant belum mendukung → caller
@@ -30,6 +37,7 @@ class ReportsRepository {
     DateTime? prevFrom,
     DateTime? prevTo,
     int pageSize = 50,
+    bool withExpenses = true,
   }) async {
     final prevQ = (prevFrom != null && prevTo != null)
         ? '&prev_from=${_fmt(prevFrom)}&prev_to=${_fmt(prevTo)}'
@@ -38,7 +46,8 @@ class ReportsRepository {
     // Paralel — dulu berurutan (revenue lalu expenses) → 2× latensi tiap ganti periode.
     final results = await Future.wait([
       _api.get('/reports/revenue?$q$prevQ'),
-      _api.get('/reports/expenses?$q'),
+      // Staf laporan kasir tak boleh baca biaya (403) → lewati.
+      if (withExpenses) _api.get('/reports/expenses?$q') else Future.value(null),
     ]);
     final revenue = results[0];
     final expenses = results[1];
@@ -160,6 +169,12 @@ class ReportsRepository {
   Future<List<InsightRow>> receivablesByCustomer() async {
     final res = await _api.get('/reports/receivables-customers');
     return InsightRow.parse(res is Map ? res['items'] : null, label: 'customer', value: 'amount', extra: 'dp_amount', date: 'oldest');
+  }
+
+  /// Nota belum lunas satu pelanggan (drill Piutang). customerId '' = tanpa pelanggan.
+  Future<List<TxnRow>> receivablesForCustomer(String customerId) async {
+    final res = await _api.get('/reports/receivables-customer?customer_id=${Uri.encodeComponent(customerId)}');
+    return ReportBundle.parseTxns(res);
   }
 
   /// Ringkasan alasan batal + pelanggan no-show pada periode.

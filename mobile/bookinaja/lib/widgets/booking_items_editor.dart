@@ -84,12 +84,16 @@ class BookingItemsAdder extends StatelessWidget {
   final bool fnbEnabled;
   final bool addonEnabled;
   final Future<void> Function() onChanged;
+  /// true → satu tombol "+ Tambah" (untuk header seksi) yang membuka sheet
+  /// pilihan; false → baris 4 tombol (lama).
+  final bool compact;
   const BookingItemsAdder({
     super.key,
     required this.d,
     required this.onChanged,
     this.fnbEnabled = true,
     this.addonEnabled = true,
+    this.compact = false,
   });
 
   Future<void> _open(BuildContext context, String kind) async {
@@ -129,6 +133,33 @@ class BookingItemsAdder extends StatelessWidget {
       if (fnbEnabled) (kind: 'fnb', label: 'Menu', icon: Icons.restaurant_outlined),
       (kind: 'custom', label: 'Biaya lain', icon: Icons.edit_note_rounded),
     ];
+    if (compact) {
+      // Satu langkah: grid 2 kolom tombol outline tipis, sama lebar.
+      Widget btn(({String kind, String label, IconData icon}) a) => OutlinedButton.icon(
+            onPressed: () => _open(context, a.kind),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BK.accent,
+              side: const BorderSide(color: BK.line),
+              backgroundColor: BK.card,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            icon: Icon(a.icon, size: 16, color: BK.accent),
+            label: Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySm.copyWith(color: BK.accent)),
+          );
+      return Column(children: [
+        for (int i = 0; i < actions.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: Row(children: [
+              Expanded(child: btn(actions[i])),
+              const SizedBox(width: 8),
+              Expanded(child: i + 1 < actions.length ? btn(actions[i + 1]) : const SizedBox()),
+            ]),
+          ),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         for (int i = 0; i < actions.length; i++) ...[

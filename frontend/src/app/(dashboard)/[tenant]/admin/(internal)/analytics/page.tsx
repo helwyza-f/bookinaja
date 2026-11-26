@@ -154,15 +154,15 @@ export default function AdvancedAnalyticsPage() {
                   <span className="inline-flex rounded-full bg-[var(--bookinaja-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--bookinaja-700)] dark:bg-white/5 dark:text-[var(--bookinaja-200)]">
                     {Math.round((ret.repeat_rate || 0) * 100)}% kembali
                   </span>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="divide-y divide-slate-100 dark:divide-white/5">
                     {[
-                      ["Total", ret.total_customers, "text-slate-950 dark:text-white"],
-                      ["Kembali", ret.returning_customers, "text-[var(--bookinaja-600)]"],
-                      ["Baru", ret.new_customers, "text-emerald-600"],
+                      ["Total pelanggan", ret.total_customers, "text-slate-950 dark:text-white"],
+                      ["Kembali lagi", ret.returning_customers, "text-[var(--bookinaja-600)]"],
+                      ["Pelanggan baru", ret.new_customers, "text-emerald-600"],
                     ].map(([l, v, c]) => (
-                      <div key={String(l)}>
-                        <p className={cn("text-xl font-black", String(c))}>{String(v)}</p>
-                        <p className="text-xs text-slate-500">{String(l)} pelanggan</p>
+                      <div key={String(l)} className="flex items-center justify-between py-2.5 text-sm">
+                        <span className="text-slate-900 dark:text-white">{String(l)}</span>
+                        <span className={cn("font-semibold", String(c))}>{String(v)}</span>
                       </div>
                     ))}
                   </div>

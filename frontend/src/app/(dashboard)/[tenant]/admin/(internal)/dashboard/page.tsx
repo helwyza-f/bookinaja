@@ -21,10 +21,8 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
-  Timer,
   Wallet,
   X,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -54,6 +52,8 @@ import {
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
+import { DASH_ROWS } from "./dashboard-tile";
+import { BookingTile, LiveSessionTile, classifyActions } from "./dashboard-tiles";
 
 type ResourceRow = {
   id: string;
@@ -73,6 +73,9 @@ type SessionRow = {
   total_fnb?: number;
   created_at?: string;
   status?: string;
+  payment_status?: string;
+  paid_amount?: number;
+  balance_due?: number;
 };
 
 type BookingRow = {
@@ -87,6 +90,9 @@ type BookingRow = {
   total_resource?: number;
   total_fnb?: number;
   needs_refund?: boolean;
+  payment_status?: string;
+  paid_amount?: number;
+  balance_due?: number;
 };
 
 type SubscriptionRow = {
@@ -155,14 +161,9 @@ const PRODUCT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-type ActionFeedRow = {
-  id: string;
-  kind?: string;
-  status?: string;
-  payment_status?: string;
-  action_label?: string;
-  priority?: number;
-};
+// Order kasir terbuka (bon berjalan / belum bayar / verifikasi bukti) —
+// sumber sama dgn mobile (GET /sales-orders/open → posActionOrders).
+type OpenOrderRow = { id: string };
 
 type RecentTxnRow = {
   id: string;
@@ -269,6 +270,7 @@ export default function DashboardPage() {
   const {
     user: sessionUser,
     appMode,
+    kasirEnabled,
     tenantName,
     currentWorkspace,
     trialInfo,
@@ -276,7 +278,7 @@ export default function DashboardPage() {
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
-  const [actionFeed, setActionFeed] = useState<ActionFeedRow[]>([]);
+  const [openOrders, setOpenOrders] = useState<OpenOrderRow[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(
     null,
   );
@@ -362,7 +364,9 @@ export default function DashboardPage() {
         const allowBookings = hasPermission(scope, "bookings.read");
         const allowResources = hasPermission(scope, "resources.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
-        const allowReports = ownerOnly || hasPermission(scope, "reports.read");
+        // Baris transaksi /reports/* = izin laporan penjualan kanal mana pun
+        // (backend mengunci kanalnya).
+        const allowReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
         // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
         // laporan — selaras home kasir mobile.
         const allowRecentTxns = appMode === "pos_only" && allowReports;
@@ -398,8 +402,10 @@ export default function DashboardPage() {
                 params: { from: ymd(new Date(Date.now() - 60 * 86400000)), to: ymd(new Date(Date.now() + 30 * 86400000)) },
               })
             : Promise.resolve(null),
-          allowPos
-            ? api.get("/pos/action-feed?window_minutes=360&limit=80")
+          // Mode booking + kasir aktif (kasirEnabled = rumus sama dgn
+          // auth.kasirEnabled mobile), paritas DashboardController._loadPos.
+          allowPos && appMode !== "pos_only" && kasirEnabled
+            ? api.get("/sales-orders/open", { params: { limit: 100 } })
             : Promise.resolve(null),
           allowDashboardSummary
             ? api.get("/admin/dashboard/summary", {
@@ -444,11 +450,12 @@ export default function DashboardPage() {
             ? normalizeBookings(bookingsRes.value?.data)
             : [],
         );
-        setActionFeed(
-          actionFeedRes.status === "fulfilled"
-            ? actionFeedRes.value?.data?.items || []
-            : [],
-        );
+        {
+          const raw = actionFeedRes.status === "fulfilled" ? actionFeedRes.value?.data : null;
+          setOpenOrders(
+            Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [],
+          );
+        }
         {
           const rawTxns: Record<string, unknown>[] =
             recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
@@ -557,7 +564,7 @@ export default function DashboardPage() {
         }
       }
     },
-    [appMode, ownerOnly, permissions, role],
+    [appMode, kasirEnabled, ownerOnly, permissions, role],
   );
 
   useEffect(() => {
@@ -632,12 +639,6 @@ export default function DashboardPage() {
           isSameDay(booking.start_time || booking.created_at, today),
         )
         .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
-    const actionRequiredCount = actionFeed.length;
-    const verificationCount = actionFeed.filter(
-      (item) =>
-        String(item.payment_status || "").toLowerCase() ===
-        "awaiting_verification",
-    ).length;
 
     return {
       totalResources,
@@ -647,19 +648,21 @@ export default function DashboardPage() {
       maintenanceResources,
       todayBookings,
       todayRevenue,
-      actionRequiredCount,
-      verificationCount,
       plan: subscription?.plan || "-",
       status: subscription?.status || "-",
     };
-  }, [actionFeed, bookings, resources, sessions, subscription, revenueToday]);
+  }, [bookings, resources, sessions, subscription, revenueToday]);
 
   // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
   // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
   const upcomingBookings = useMemo(() => {
     const nowMs = Date.now();
+    // Sesi yang dimulai lebih awal dari jadwal sudah ada di Sesi aktif —
+    // jangan tampil dua kali (paritas mobile).
+    const liveIds = new Set(sessions.map((s) => s.id));
     return bookings
       .filter((booking) => {
+        if (liveIds.has(booking.id)) return false;
         const start = parseSafeDate(booking.start_time);
         if (!start) return false;
         const status = String(booking.status || "").toLowerCase();
@@ -672,7 +675,7 @@ export default function DashboardPage() {
           (parseSafeDate(a.start_time)?.getTime() || 0) -
           (parseSafeDate(b.start_time)?.getTime() || 0),
       );
-  }, [bookings]);
+  }, [bookings, sessions]);
 
   const greetingName = useMemo(() => {
     const raw = String(sessionUser?.name || "").trim();
@@ -738,36 +741,10 @@ export default function DashboardPage() {
     return { yesterdayRevenue, delta, percent };
   }, [bookings, metrics.todayRevenue, revenueToday]);
 
-  const liveSessions = useMemo(() => {
-    const now = Date.now();
-    return sessions
-      .map((session) => {
-        const end = parseSafeDate(session.end_time);
-        const remainingMin = end
-          ? Math.round((end.getTime() - now) / 60000)
-          : null;
-        return {
-          id: session.id,
-          resourceName: session.resource_name || "Tanpa unit",
-          customerName: session.customer_name || "Guest",
-          endLabel: end ? format(end, "HH:mm") : null,
-          remainingMin,
-        };
-      })
-      .sort(
-        (a, b) =>
-          (a.remainingMin ?? Number.POSITIVE_INFINITY) -
-          (b.remainingMin ?? Number.POSITIVE_INFINITY),
-      );
-  }, [sessions]);
-
-  const overtimeSessions = useMemo(
-    () =>
-      liveSessions.filter(
-        (session) => session.remainingMin != null && session.remainingMin < 0,
-      ).length,
-    [liveSessions],
-  );
+  // Pembagian kategori bersama (dashboard-tiles.ts) — sama dgn mobile.
+  const classified = useMemo(() => classifyActions(sessions, bookings), [sessions, bookings]);
+  const activeLive = classified.active;
+  const overtimeSessions = classified.overtime.length;
 
   type ActionTone = "amber" | "rose" | "sky";
   const actionQueue = useMemo(() => {
@@ -780,27 +757,13 @@ export default function DashboardPage() {
       tone: ActionTone;
     }> = [];
 
-    if (canManagePos && metrics.verificationCount > 0) {
+    // Urutan & teks item = _actions() dashboard.dart mobile.
+    if (canManagePos && openOrders.length > 0) {
       items.push({
-        label: "Verifikasi pembayaran",
-        value: String(metrics.verificationCount),
-        detail: "Bukti bayar manual menunggu persetujuan.",
-        href: "/admin/pos",
-        icon: CheckCircle2,
-        tone: "amber",
-      });
-    }
-
-    const otherActions = Math.max(
-      0,
-      metrics.actionRequiredCount - metrics.verificationCount,
-    );
-    if (canManagePos && otherActions > 0) {
-      items.push({
-        label: "Antrian POS",
-        value: String(otherActions),
-        detail: "Sesi atau pembayaran yang perlu dituntaskan.",
-        href: "/admin/pos",
+        label: "Order kasir terbuka",
+        value: String(openOrders.length),
+        detail: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.",
+        href: "/admin/dashboard/perlu-ditindak?kind=pos",
         icon: Clock3,
         tone: "sky",
       });
@@ -811,7 +774,7 @@ export default function DashboardPage() {
         label: "Sesi lewat waktu",
         value: String(overtimeSessions),
         detail: "Sudah melewati jam selesai, cek untuk closing.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/dashboard/perlu-ditindak?kind=overtime",
         icon: AlertCircle,
         tone: "rose",
       });
@@ -819,32 +782,38 @@ export default function DashboardPage() {
 
     // Lewat jadwal: belum dimulai padahal jam selesai sudah lewat → admin putuskan
     // (tandai tidak hadir / mulai / batalkan). Tidak otomatis no-show.
-    const nowMs = Date.now();
-    const overdueCount = bookings.filter((b) => {
-      const st = String(b.status || "").toLowerCase();
-      if (st !== "pending" && st !== "confirmed") return false;
-      const end = parseSafeDate(b.end_time);
-      return !!end && end.getTime() < nowMs;
-    }).length;
+    const overdueCount = classified.overdue.length;
     if (canReadBookings && overdueCount > 0) {
       items.push({
         label: "Lewat jadwal",
         value: String(overdueCount),
         detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/dashboard/perlu-ditindak?kind=overdue",
         icon: CalendarClock,
         tone: "amber",
       });
     }
 
+    // Selesai tapi masih ada tagihan (piutang) — dulu salah masuk "Belum ditutup".
+    if (canReadBookings && classified.unpaid.length > 0) {
+      items.push({
+        label: "Belum lunas",
+        value: String(classified.unpaid.length),
+        detail: "Booking sudah selesai tapi masih ada tagihan.",
+        href: "/admin/dashboard/perlu-ditindak?kind=unpaid",
+        icon: Wallet,
+        tone: "amber",
+      });
+    }
+
     // Sudah bayar tapi booking gugur → admin wajib refund manual (paritas mobile).
-    const refundCount = bookings.filter((b) => b.needs_refund).length;
+    const refundCount = classified.refund.length;
     if (canReadBookings && refundCount > 0) {
       items.push({
         label: "Perlu refund",
         value: String(refundCount),
         detail: "Pelanggan sudah bayar tapi booking tidak berlaku.",
-        href: "/admin/bookings?view=list",
+        href: "/admin/dashboard/perlu-ditindak?kind=refund",
         icon: Wallet,
         tone: "rose",
       });
@@ -852,11 +821,10 @@ export default function DashboardPage() {
 
     return items;
   }, [
-    bookings,
+    classified,
     canManagePos,
     canReadBookings,
-    metrics.actionRequiredCount,
-    metrics.verificationCount,
+    openOrders.length,
     overtimeSessions,
   ]);
 
@@ -873,7 +841,7 @@ export default function DashboardPage() {
     if (bookingEnabled && canReadBookings) {
       return [
         { label: "Booking", value: String(metrics.todayBookings) },
-        { label: "Berlangsung", value: String(metrics.activeSessions) },
+        { label: "Berlangsung", value: String(activeLive.length) },
         { label: "Akan datang", value: String(upcomingBookings.length) },
       ];
     }
@@ -889,7 +857,7 @@ export default function DashboardPage() {
     bookingEnabled,
     canManagePos,
     canReadBookings,
-    metrics.activeSessions,
+    activeLive.length,
     metrics.todayBookings,
     revenueToday,
     upcomingBookings.length,
@@ -969,7 +937,7 @@ export default function DashboardPage() {
   // owner) & digerbang per izin/fitur — menggantikan tombol "Baru" di toolbar.
   const scope = { role, permission_keys: permissions };
   const canCreateBookings = ownerOnly || hasPermission(scope, "bookings.create");
-  const canReadReports = ownerOnly || hasPermission(scope, "reports.read");
+  const canReadReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
   // "Kas" buka dialog sesi kas in-place (paritas CashScreen mobile), bukan
   // pindah halaman — hanya saat fitur sesi kas menyala untuk tenant ini.
   const cash = useCashSession();
@@ -1415,7 +1383,8 @@ export default function DashboardPage() {
                   </div>
                 )
               ) : actionQueue.length ? (
-                <div className="space-y-2.5">
+                // Satu kartu bergaris pemisah (paritas BKCard + Divider mobile).
+                <div className="divide-y divide-[var(--admin-line-soft)] overflow-hidden rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)]">
                   {actionQueue.map((item) => (
                     <ActionQueueItem key={item.label} item={item} />
                   ))}
@@ -1436,10 +1405,10 @@ export default function DashboardPage() {
               title="Sesi aktif"
               description="Sesi yang berjalan di lantai sekarang."
             >
-              {liveSessions.length ? (
+              {activeLive.length ? (
                 <div className="space-y-2">
-                  {liveSessions.slice(0, 6).map((session) => (
-                    <LiveSessionRow key={session.id} session={session} />
+                  {activeLive.slice(0, DASH_ROWS).map((session) => (
+                    <LiveSessionTile key={session.id} session={session} />
                   ))}
                 </div>
               ) : (
@@ -1447,11 +1416,11 @@ export default function DashboardPage() {
                   Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
                 </div>
               )}
-              {canManagePos && liveSessions.length ? (
+              {canManagePos && activeLive.length ? (
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/pos" prefetch={false}>
-                      Buka POS
+                      {activeLive.length > DASH_ROWS ? `Lihat semua (${activeLive.length})` : "Buka POS"}
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
@@ -1555,37 +1524,9 @@ export default function DashboardPage() {
             >
               {upcomingBookings.length ? (
                 <div className="space-y-2">
-                  {upcomingBookings.slice(0, 6).map((booking) => {
-                    const start = parseSafeDate(booking.start_time);
-                    return (
-                      <Link
-                        key={booking.id}
-                        href={`/admin/bookings/${booking.id}`}
-                        prefetch={false}
-                        className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/12 dark:text-sky-300">
-                          <CalendarClock className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                            {booking.customer_name || "Guest"}
-                          </div>
-                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                            {booking.resource_name || "-"}
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                            {start ? format(start, "HH:mm") : "-"}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                            {start ? format(start, "dd MMM") : ""}
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
+                  {upcomingBookings.slice(0, DASH_ROWS).map((booking) => (
+                    <BookingTile key={booking.id} booking={booking} />
+                  ))}
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
@@ -1596,7 +1537,7 @@ export default function DashboardPage() {
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/bookings" prefetch={false}>
-                      Lihat semua booking
+                      {upcomingBookings.length > DASH_ROWS ? `Lihat semua (${upcomingBookings.length})` : "Lihat semua booking"}
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
@@ -1624,76 +1565,6 @@ export default function DashboardPage() {
 }
 
 
-function LiveSessionRow({
-  session,
-}: {
-  session: {
-    id: string;
-    resourceName: string;
-    customerName: string;
-    endLabel: string | null;
-    remainingMin: number | null;
-  };
-}) {
-  const overtime = session.remainingMin != null && session.remainingMin < 0;
-  const endingSoon =
-    session.remainingMin != null &&
-    session.remainingMin >= 0 &&
-    session.remainingMin <= 15;
-
-  const remainingLabel =
-    session.remainingMin == null
-      ? "Tanpa batas waktu"
-      : overtime
-        ? `Lewat ${Math.abs(session.remainingMin)} mnt`
-        : `Sisa ${session.remainingMin} mnt`;
-
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5">
-      <div
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-          overtime
-            ? "bg-rose-50 text-rose-600 dark:bg-rose-500/12 dark:text-rose-300"
-            : endingSoon
-              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/12 dark:text-amber-300"
-              : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300",
-        )}
-      >
-        <Zap className="h-4 w-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-          {session.resourceName}
-        </div>
-        <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-          {session.customerName}
-        </div>
-      </div>
-      <div className="shrink-0 text-right">
-        <div
-          className={cn(
-            "text-sm font-semibold",
-            overtime
-              ? "text-rose-600 dark:text-rose-300"
-              : endingSoon
-                ? "text-amber-600 dark:text-amber-300"
-                : "text-slate-950 dark:text-white",
-          )}
-        >
-          {remainingLabel}
-        </div>
-        {session.endLabel ? (
-          <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-slate-400 dark:text-slate-500">
-            <Timer className="h-3 w-3" />
-            selesai {session.endLabel}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function ActionQueueItem({
   item,
 }: {
@@ -1717,7 +1588,7 @@ function ActionQueueItem({
     <Link
       href={item.href}
       prefetch={false}
-      className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-3 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
+      className="group flex items-center gap-3 px-3 py-3 transition hover:bg-slate-100 dark:hover:bg-slate-900/60"
     >
       <div
         className={cn(

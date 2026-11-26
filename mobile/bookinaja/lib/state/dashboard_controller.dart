@@ -8,12 +8,23 @@ import '../repositories/booking_repository.dart';
 import '../repositories/pos_repository.dart';
 import '../repositories/reports_repository.dart';
 import '../models/pos_order.dart';
+import '../ui/dashboard_tile.dart';
 
 /// Ringkasan dashboard: omzet hari ini, sesi aktif, booking perlu perhatian.
 class DashboardController extends ChangeNotifier {
   DashboardController(this._repo, {this.posRepo, this.reportsRepo}) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+    // Koneksi pulih (reconnecting/connecting → connected) → muat ulang senyap,
+    // agar Beranda yg dibuka saat offline tak tertinggal data kosong/basi.
+    _statusSub = RealtimeBus.instance.status.listen((st) {
+      final recovered = st == RealtimeConnectionState.connected &&
+          _lastStatus != null && _lastStatus != RealtimeConnectionState.connected;
+      _lastStatus = st;
+      if (recovered) load(silent: true);
+    });
   }
+  StreamSubscription<RealtimeConnectionState>? _statusSub;
+  RealtimeConnectionState? _lastStatus;
   final BookingRepository _repo;
   // Sumber POS — hanya dipakai di mode gabungan (booking_pos) agar Home juga
   // memuat omzet + order kasir yang perlu ditindak. Null di mode booking murni.
@@ -22,6 +33,10 @@ class DashboardController extends ChangeNotifier {
 
   bool loading = true;
   String? error;
+
+  /// Naik tiap load SUKSES — widget lain (mis. kartu setup) bisa memuat ulang
+  /// datanya sendiri sekali saat Beranda pulih dari offline.
+  int loadEpoch = 0;
 
   int omzet = 0; // omzet booking (dari analytics-summary)
   int bookingsToday = 0;
@@ -67,14 +82,30 @@ class DashboardController extends ChangeNotifier {
   /// Omzet gabungan yang ditampilkan di hero: booking + POS standalone.
   int get omzetDisplay => omzet + posOmzet;
 
-  /// Sesi live yang sudah lewat waktu selesai (repo menandai remaining='lewat').
-  /// Ini bukan "beres" — perlu di-checkout/perpanjang, jadi ikut dihitung
-  /// sebagai aksi yang menunggu (lihat needsActionTotal).
-  int get overtimeCount => live.where((s) => s.remaining == 'lewat').length;
+  /// Sesi live yang lewat jam selesai (< 24 jam) — perlu checkout/perpanjang.
+  int get overtimeCount => live.where((s) => (s.remainingMin ?? 0) < 0).length;
 
-  /// Total aksi menunggu untuk hero: booking pending/review/dp + sesi overtime +
-  /// order kasir perlu ditindak (mode booking_pos). Home jadi satu hub aksi.
-  int get needsActionTotal => needsAction + overtimeCount + posNeedsAction;
+
+  /// Booking SELESAI tapi belum lunas (ikut terkirim di /bookings/pos/active) —
+  /// piutang, bukan sesi. Item "Belum lunas" (paritas classified.unpaid web).
+  List<Booking> unpaidDone = const [];
+  int get unpaidCount => unpaidDone.length;
+
+  /// Sesi berjalan yang lewat jam selesai (< 24 jam).
+  List<LiveSession> get overtimeSessions => live.where((s) => (s.remainingMin ?? 0) < 0).toList();
+
+  /// Belum dimulai padahal jam selesai sudah lewat (tandai no-show/mulai/batal).
+  List<Booking> overdueBookings = const [];
+  int get overdueCount => overdueBookings.length;
+
+  /// Sudah bayar tapi booking gugur → refund manual.
+  List<Booking> refundBookings = const [];
+  int get refundCount => refundBookings.length;
+
+  /// Total aksi menunggu untuk hero — RUMUS SAMA dgn web (jumlah item
+  /// "Perlu ditindak"): order kasir + belum ditutup + lewat waktu + lewat
+  /// jadwal + perlu refund.
+  int get needsActionTotal => posNeedsAction + overtimeCount + overdueCount + unpaidCount + refundCount;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -93,6 +124,9 @@ class DashboardController extends ChangeNotifier {
     } else {
       _refreshDebounce?.cancel();
       omzet = bookingsToday = needsAction = activeCount = 0;
+      unpaidDone = const [];
+      overdueBookings = const [];
+      refundBookings = const [];
       posOmzet = 0;
       posActionOrders = const [];
       live = const [];
@@ -208,22 +242,46 @@ class DashboardController extends ChangeNotifier {
       final s = r[0] as ({int omzet, int bookingsToday})?;
       omzet = s?.omzet ?? 0;
       bookingsToday = s?.bookingsToday ?? 0;
-      live = r[1] as List<LiveSession>;
+      final fromPos = r[1] as List<LiveSession>;
+      unpaidDone = fromPos.where((s) => !s.isRunning).map((s) => Booking(
+            id: s.id,
+            code: s.code,
+            customer: s.customer,
+            resource: s.resource,
+            time: '',
+            status: BookingStatus.done,
+            total: s.total,
+            paid: s.paid,
+            startAt: s.startAt,
+            endAt: s.endAt,
+            payStatus: s.payStatus,
+          )).toList()
+        ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
+      final allLive = fromPos.where((s) => s.isRunning).toList();
+      // Paling mendesak dulu (lewat → hampir habis → sisanya), paritas web.
+      // Lewat waktu berapa pun lamanya tetap sesi berjalan (dulu >24 jam
+      // dipisah jadi "Belum ditutup" — digabung ke Sesi lewat waktu).
+      live = [...allLive]
+        ..sort((a, b) => (a.remainingMin ?? 1 << 30).compareTo(b.remainingMin ?? 1 << 30));
       activeCount = live.length;
       final bookings = r[2] as List<Booking>;
-      needsAction = bookings.where((b) =>
-          b.status == BookingStatus.pending ||
-          b.status == BookingStatus.review ||
-          b.status == BookingStatus.dp ||
-          // Sudah bayar tapi booking gugur → admin wajib refund manual.
-          b.needsRefund).length;
+      final nowTs = DateTime.now();
+      // Terlama dulu (paling lama terbengkalai di atas), paritas web.
+      overdueBookings = bookings.where((b) =>
+          (b.status == BookingStatus.pending || b.status == BookingStatus.dp ||
+              b.status == BookingStatus.review || b.status == BookingStatus.paid) &&
+          b.endAt != null && b.endAt!.isBefore(nowTs)).toList()
+        ..sort((a, b) => (a.startAt ?? nowTs).compareTo(b.startAt ?? nowTs));
+      refundBookings = bookings.where((b) => b.needsRefund).toList()
+        ..sort((a, b) => (a.startAt ?? nowTs).compareTo(b.startAt ?? nowTs));
+      needsAction = overdueCount + refundCount;
       // "Akan datang": belum mulai (start > now), bukan sesi live / batal.
       // Ambil beberapa yang paling dekat saja — home cuma glance.
       // Kecualikan id yang sudah ada di SESI AKTIF (sesi dimulai lebih awal dari
       // jam terjadwal → startAt masih di depan tapi sudah live), supaya satu
       // booking tak muncul di dua section sekaligus.
       final now = DateTime.now();
-      final liveIds = live.map((s) => s.id).where((id) => id.isNotEmpty).toSet();
+      final liveIds = allLive.map((s) => s.id).where((id) => id.isNotEmpty).toSet();
       upcoming = bookings
           .where((b) => b.startAt != null && b.startAt!.isAfter(now) &&
               b.status != BookingStatus.live && b.status != BookingStatus.cancelled &&
@@ -231,7 +289,9 @@ class DashboardController extends ChangeNotifier {
           .toList()
         ..sort((a, b) => a.startAt!.compareTo(b.startAt!));
       upcomingCount = upcoming.length;
-      if (upcoming.length > 3) upcoming = upcoming.sublist(0, 3);
+      if (upcoming.length > kDashRows) upcoming = upcoming.sublist(0, kDashRows);
+      error = null; // sukses (juga reload senyap) → pulih dari offline
+      loadEpoch++;
     } catch (e) {
       if (!silent) error = e.toString();
     }
@@ -278,6 +338,7 @@ class DashboardController extends ChangeNotifier {
   void dispose() {
     _refreshDebounce?.cancel();
     _realtimeSub?.cancel();
+    _statusSub?.cancel();
     super.dispose();
   }
 }

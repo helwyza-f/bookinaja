@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import api from "@/lib/api";
+import { ReportChannelFilter, useReportChannel } from "@/components/reports/report-channel";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
@@ -56,6 +57,10 @@ export default function CashInReportPage() {
   const period = useReportPeriod();
   const range = period.range;
   const [loading, setLoading] = useState(true);
+  // Kanal (Semua/Booking/Kasir). Terfilter ke satu kanal → kartu pemecah
+  // booking/kasir disembunyikan (backend sudah memfilter datanya).
+  const ch = useReportChannel();
+  const cashierOnly = ch.channel !== "all";
   const [summary, setSummary] = useState<Summary>({ total: 0, entries: 0, booking: 0, pos: 0, future: 0 });
   const [methods, setMethods] = useState<Method[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -64,7 +69,7 @@ export default function CashInReportPage() {
     setLoading(true);
     try {
       const res = await api.get("/reports/cash-in", {
-        params: { from: range.from, to: range.to, page: 1, page_size: 200 },
+        params: { from: range.from, to: range.to, page: 1, page_size: 200, ...ch.params },
       });
       const s = res.data?.summary || {};
       setSummary({
@@ -102,7 +107,8 @@ export default function CashInReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [range.from, range.to]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to, ch.channel]);
 
   useEffect(() => {
     void load();
@@ -114,7 +120,7 @@ export default function CashInReportPage() {
   const buildDoc = async (): Promise<ReportDoc> => {
     const all: Record<string, unknown>[] = [];
     for (let page = 1; page <= 20; page++) {
-      const res = await api.get("/reports/cash-in", { params: { from: range.from, to: range.to, page, page_size: 500 } });
+      const res = await api.get("/reports/cash-in", { params: { from: range.from, to: range.to, page, page_size: 500, ...ch.params } });
       const items = (Array.isArray(res.data?.items) ? res.data.items : []) as Record<string, unknown>[];
       all.push(...items);
       if (items.length < 500) break;
@@ -166,10 +172,11 @@ export default function CashInReportPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       <ReportHeader
-        title="Uang Masuk"
+        title={ch.label ? `Uang Masuk ${ch.label}` : "Uang Masuk"}
         actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading || rows.length === 0} />}
       />
       <ReportPeriodBar period={period} />
+      {ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       <ReportHero
         caption="Uang masuk"
         value={formatIDR(summary.total)}
@@ -177,6 +184,7 @@ export default function CashInReportPage() {
         loading={loading}
       />
 
+      {!cashierOnly && (
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: "Dari booking", value: summary.booking },
@@ -193,9 +201,11 @@ export default function CashInReportPage() {
           </Card>
         ))}
       </div>
+      )}
       <p className="px-1 text-xs text-slate-400">
-        Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan
-        Penjualan yang mengikuti tanggal jadwal.
+        {ch.channel === "pos"
+          ? "Pembayaran order kasir, dihitung saat uang diterima."
+          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
       </p>
 
       {loading ? (

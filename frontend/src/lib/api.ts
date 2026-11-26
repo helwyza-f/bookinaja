@@ -8,11 +8,15 @@ import {
   getTenantSlugFromBrowser,
 } from "@/lib/tenant";
 import {
+  ACCOUNT_REFRESH_COOKIE,
   clearAdminSession,
   clearAccountSession,
   clearCustomerSession,
   clearTenantSession,
   isCrossTenantSessionError,
+  setAccountAuthCookie,
+  setAccountRefreshCookie,
+  setAdminAuthCookie,
 } from "@/lib/tenant-session";
 
 const baseURL =
@@ -100,6 +104,51 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// ── Refresh token akun (paritas api_client.dart mobile) ─────────────────────
+// Access token 7 hari; refresh token 60 hari (sliding). Saat 401, tukar refresh
+// → access baru lalu ulang request. Single-flight: banyak 401 berbarengan hanya
+// memicu SATU refresh (refresh dirotasi; dipakai ulang = family dicabut).
+let refreshInFlight: Promise<string | null> | null = null;
+
+function isAdminOrAccountSurface() {
+  if (typeof window === "undefined") return false;
+  const path = window.location.pathname;
+  return (
+    path === "/login" ||
+    path === "/admin" ||
+    path.startsWith("/admin/") ||
+    path === "/app" ||
+    path.startsWith("/app/") ||
+    path === "/dashboard" ||
+    path.startsWith("/dashboard/")
+  );
+}
+
+async function refreshAccountToken(): Promise<string | null> {
+  const raw = getCookie(ACCOUNT_REFRESH_COOKIE);
+  if (!raw) return null;
+  if (!refreshInFlight) {
+    refreshInFlight = axios
+      .post(`${baseURL}/auth/refresh`, { refresh_token: String(raw) }, { headers: { "Content-Type": "application/json" } })
+      .then((res) => {
+        const token = String(res.data?.token || "");
+        if (!token) return null;
+        setAccountAuthCookie(token);
+        setAdminAuthCookie(token);
+        setAccountRefreshCookie(res.data?.refresh_token);
+        return token;
+      })
+      .catch(() => null)
+      .finally(() => {
+        // Lepas setelah tick ini agar request paralel memakai hasil yang sama.
+        setTimeout(() => {
+          refreshInFlight = null;
+        }, 0);
+      });
+  }
+  return refreshInFlight;
+}
+
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
@@ -107,6 +156,23 @@ api.interceptors.response.use(
     if (typeof window !== "undefined") {
       const retry = await resolveManagerPinRetry(err);
       if (retry) return api.request(retry);
+    }
+    // Access token kedaluwarsa → coba refresh sekali, lalu ulang request.
+    const original = err.config as (typeof err.config & { _bkRefreshed?: boolean }) | undefined;
+    if (
+      err.response?.status === 401 &&
+      original &&
+      !original._bkRefreshed &&
+      !isPublicAccountAuthRequest(original.url) &&
+      isAdminOrAccountSurface()
+    ) {
+      const token = await refreshAccountToken();
+      if (token) {
+        original._bkRefreshed = true;
+        original.headers = original.headers || {};
+        original.headers.Authorization = `Bearer ${token}`;
+        return api.request(original);
+      }
     }
     if (isCrossTenantSessionError(err) && typeof window !== "undefined") {
       const hasAdminToken = Boolean(getCookie("auth_token") || getCookie("account_token"));

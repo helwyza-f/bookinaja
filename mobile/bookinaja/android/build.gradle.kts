@@ -41,6 +41,19 @@ subprojects {
     }
 }
 
+// Plugin yang memasang compileSdk = 37 (mis. permission_handler_android 14.x)
+// dicari AGP sebagai "android-37", padahal SDK terpasang "android-37.0" →
+// "Failed to find target with hash string 'android-37'". Samakan dgn modul app:
+// set compileSdkMinor = 0 untuk library ber-compileSdk 37.
+subprojects {
+    val fixCompileSdk = {
+        extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { ext ->
+            if (ext.compileSdk == 37) ext.compileSdkMinor = 0
+        }
+    }
+    if (state.executed) fixCompileSdk() else afterEvaluate { fixCompileSdk() }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

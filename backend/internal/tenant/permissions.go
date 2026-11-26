@@ -68,14 +68,21 @@ const (
 
 	PermissionAnalyticsRead = "analytics.read"
 	PermissionReportsRead   = "reports.read"
+	// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk (tanpa laba/biaya/piutang/pelanggan).
+	PermissionReportsCashier = "reports.cashier"
+	// Laporan booking saja: Penjualan, Transaksi, Uang Masuk kanal booking.
+	PermissionReportsBooking = "reports.booking"
+	// Laporan keuangan & operasional: laba rugi, biaya, piutang, pelanggan,
+	// okupansi, pembatalan, rekap. Mencakup laporan penjualan kedua kanal.
+	PermissionReportsFinance = "reports.finance"
 
 	// Inventory (stok). Read boleh diberikan luas; adjust (restock/waste/manual)
 	// & opname sensitif → owner-only default, bisa didelegasikan.
 	PermissionInventoryRead   = "inventory.read"
 	PermissionInventoryAdjust = "inventory.adjust"
 	PermissionInventoryOpname = "inventory.opname"
-	PermissionReceiptsSend  = "receipts.send"
-	PermissionReceiptsPrint = "receipts.print"
+	PermissionReceiptsSend    = "receipts.send"
+	PermissionReceiptsPrint   = "receipts.print"
 
 	PermissionLegacyBookingsWrite   = "bookings.write"
 	PermissionLegacyPosManage       = "pos.manage"
@@ -145,10 +152,13 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionExpensesUpdate: {},
 	PermissionExpensesDelete: {},
 
-	PermissionAnalyticsRead: {},
-	PermissionReportsRead:   {},
-	PermissionReceiptsSend:  {},
-	PermissionReceiptsPrint: {},
+	PermissionAnalyticsRead:  {},
+	PermissionReportsRead:    {},
+	PermissionReportsCashier: {},
+	PermissionReportsBooking: {},
+	PermissionReportsFinance: {},
+	PermissionReceiptsSend:   {},
+	PermissionReceiptsPrint:  {},
 
 	PermissionInventoryRead:   {},
 	PermissionInventoryAdjust: {},
@@ -254,9 +264,15 @@ var permissionImplications = map[string][]string{
 	PermissionPromosStatus: {PermissionPromosRead},
 	PermissionPromosDelete: {PermissionPromosRead},
 
-	// Yang boleh Laporan/analitik pasti boleh Home (ringkasan lebih ringan).
-	PermissionReportsRead:   {PermissionDashboardRead},
-	PermissionAnalyticsRead: {PermissionDashboardRead},
+	// reports.read = alias lama "laporan lengkap" = ketiga izin laporan + Home.
+	// Laporan keuangan (laba, biaya seluruh bisnis) pasti boleh Home.
+	// analytics.read TIDAK lagi menurunkan dashboard.read: analitik ≠ omzet
+	// (migrasi 000182 memberi dashboard.read eksplisit ke peran lama).
+	// Laporan keuangan mencakup omzet seluruh bisnis (laba, piutang) → otomatis
+	// boleh laporan penjualan kedua kanal; kombinasi "kasir saja + keuangan"
+	// tak koheren, jadi tak didukung.
+	PermissionReportsRead:    {PermissionReportsFinance},
+	PermissionReportsFinance: {PermissionDashboardRead, PermissionReportsCashier, PermissionReportsBooking},
 
 	// Adjust/opname mengandaikan bisa melihat stok.
 	PermissionInventoryAdjust: {PermissionInventoryRead},
@@ -374,7 +390,9 @@ func defaultStaffRoles() []StaffRole {
 				PermissionReceiptsSend,
 				PermissionReceiptsPrint,
 				PermissionAnalyticsRead,
-				PermissionReportsRead,
+				PermissionReportsBooking,
+				PermissionReportsCashier,
+				PermissionReportsFinance,
 				PermissionInventoryRead,
 				PermissionInventoryAdjust,
 				PermissionInventoryOpname,

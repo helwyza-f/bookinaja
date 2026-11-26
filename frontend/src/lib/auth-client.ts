@@ -1,5 +1,5 @@
 import api from "@/lib/api";
-import { setAccountAuthCookie, setAdminAuthCookie } from "@/lib/tenant-session";
+import { setAccountAuthCookie, setAccountRefreshCookie, setAdminAuthCookie } from "@/lib/tenant-session";
 import type { Attribution } from "@/lib/tracking";
 
 type Account = {
@@ -27,6 +27,7 @@ type Workspace = {
 
 type AuthResponse = {
   token: string;
+  refresh_token?: string;
   account: Account;
   is_new_account?: boolean;
 };
@@ -67,6 +68,7 @@ export async function loginAccount(input: {
   const res = await api.post<AuthResponse>("/auth/login", input);
   setAccountAuthCookie(res.data.token);
   setAdminAuthCookie(res.data.token);
+  setAccountRefreshCookie(res.data.refresh_token);
   return res.data;
 }
 
@@ -80,6 +82,7 @@ export async function googleAuthAccount(
   });
   setAccountAuthCookie(res.data.token);
   setAdminAuthCookie(res.data.token);
+  setAccountRefreshCookie(res.data.refresh_token);
   return res.data;
 }
 

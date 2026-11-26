@@ -165,6 +165,10 @@ class PosController extends ChangeNotifier {
   }
   Timer? _ordersRefreshDebounce;
 
+  /// Ada item yg stoknya dihitung (terlacak/resep) → katalog perlu ikut segar.
+  bool get _menuHasStock =>
+      (_menu.data ?? const []).any((m) => m.trackStock || m.hasRecipe);
+
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     final entity = (event.entityType ?? '').toLowerCase();
@@ -189,6 +193,9 @@ class PosController extends ChangeNotifier {
       _ordersRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
         if (_openOrders.hasData) loadOpenOrders(silent: true);
         if (_history.hasData) loadHistory(silent: true);
+        // Penjualan/hapus order memotong/mengembalikan stok item terlacak →
+        // sisa stok di katalog kasir ikut diperbarui.
+        if (_menu.hasData && _menuHasStock) load(silent: true);
       });
     }
   }
@@ -479,7 +486,25 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void add(MenuItem item) {
+  /// Sisa yang bisa dijual (null = tak dibatasi). Paritas stockLimit web.
+  static int? stockLimit(MenuItem m) {
+    if (m.stockStatus == 'untracked') return null;
+    final q = m.hasRecipe ? m.recipePortions : m.stockQty;
+    return q <= 0 ? 0 : q.floor();
+  }
+
+  /// Pesan bila [qty] melebihi stok (null = boleh). Teks sama dgn web.
+  static String? stockError(MenuItem m, int qty) {
+    final limit = stockLimit(m);
+    if (limit == null || qty <= limit) return null;
+    return limit == 0 ? 'Stok "${m.name}" habis' : 'Stok "${m.name}" tinggal ${m.qtyLabel}';
+  }
+
+  /// Tambah 1. Return pesan error stok (null = berhasil) — dulu baru ketahuan
+  /// saat bayar ('stok tidak mencukupi').
+  String? add(MenuItem item) {
+    final err = stockError(item, qtyOf(item.id) + 1);
+    if (err != null) return err;
     BkHaptic.selection();
     _discardPendingOrder();
     _cart.update(item.id, (l) {
@@ -488,6 +513,7 @@ class PosController extends ChangeNotifier {
     }, ifAbsent: () => CartLine(item));
     _schedulePricePreview();
     notifyListeners();
+    return null;
   }
 
   void remove(MenuItem item) {

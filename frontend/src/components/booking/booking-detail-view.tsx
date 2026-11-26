@@ -1,5 +1,6 @@
 "use client";
 
+import { ProofAttach } from "@/components/booking/proof-attach";
 import { type BookingFormAnswer } from "@/components/booking/booking-questions";
 import { BookingAnswersCard } from "@/components/booking/booking-answers-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { differenceInSeconds, format, parseISO } from "date-fns";
 import { id as localeID } from "date-fns/locale";
 import {
+  Lock,
+  Hourglass,
   ArrowLeft,
   Ban,
   Calendar,
@@ -27,6 +30,7 @@ import {
   type LucideIcon,
   Link2,
   Repeat,
+  Minus,
   MinusCircle,
   PlusCircle,
   TimerReset,
@@ -34,6 +38,7 @@ import {
   BadgeCheck,
   Banknote,
   History,
+  XCircle,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -54,6 +59,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { GoogleReviewRequest } from "@/components/admin/google-review-request";
+import { NoteDialog } from "@/components/booking/note-dialog";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
@@ -181,6 +187,7 @@ type BookingDetail = {
   customer_phone?: string;
   tenant_name?: string;
   tenant_google_place_id?: string;
+  cancellation_reason?: string | null;
   resource_name?: string;
   start_time: string;
   end_time: string;
@@ -368,17 +375,65 @@ function adminPaymentStatusMeta(status?: string, balanceDue?: number, hasDeposit
   };
 }
 
-type AdminControlCardProps = {
-  title: string;
-  description: string;
+type ActionSheetItem = {
+  key: string;
+  label: string;
   icon: LucideIcon;
-  onClick?: () => void;
+  danger?: boolean;
   disabled?: boolean;
-  className?: string;
-  tone?: "neutral" | "primary" | "success" | "dark" | "danger";
-  variant?: "tile" | "row";
-  eyebrow?: string;
+  onClick: () => void | Promise<void>;
 };
+
+/** Sheet aksi bergrup: aksi aman di kartu atas, berisiko (merah) di kartu
+ *  terpisah. Di layar sempit menempel di bawah (paritas bottom sheet mobile). */
+function ActionSheet({
+  open,
+  onClose,
+  title,
+  items,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  items: ActionSheetItem[];
+}) {
+  const groups = [items.filter((i) => !i.danger), items.filter((i) => i.danger)].filter((g) => g.length > 0);
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="gap-2.5 rounded-2xl border-none bg-slate-100 p-3 sm:max-w-sm max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none dark:bg-[#0b0b12]"
+      >
+        <DialogHeader className={title ? "px-1 pt-1 text-left" : "sr-only"}>
+          <DialogTitle className="text-base">{title || "Aksi"}</DialogTitle>
+          <DialogDescription className="sr-only">Pilih aksi</DialogDescription>
+        </DialogHeader>
+        {groups.map((g, gi) => (
+          <div key={gi} className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white dark:divide-white/5 dark:bg-[#0f0f17]">
+            {g.map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                disabled={it.disabled}
+                onClick={() => {
+                  onClose();
+                  void it.onClick();
+                }}
+                className={cn(
+                  "flex w-full items-center gap-4 px-4 py-3.5 text-left text-[15px] transition hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-white/5",
+                  it.danger ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white",
+                )}
+              >
+                <it.icon className={cn("h-5 w-5 shrink-0", it.danger ? "" : "text-slate-500")} />
+                {it.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /**
  * Ikon + warna event timeline, di-infer dari judul. Urutan & kata kunci SAMA
@@ -400,127 +455,6 @@ function timelineMeta(title: string): { icon: LucideIcon; className: string } {
   return { icon: History, className: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300" };
 }
 
-function AdminControlCard({
-  title,
-  description,
-  icon: Icon,
-  onClick,
-  disabled,
-  className,
-  tone = "neutral",
-  variant = "tile",
-  eyebrow,
-}: AdminControlCardProps) {
-  const toneClass =
-    tone === "primary"
-      ? "border-blue-200 bg-blue-50 text-slate-950 hover:border-blue-300 hover:bg-blue-100 hover:shadow-md dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-white dark:hover:bg-blue-500/15"
-      : tone === "success"
-        ? "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:shadow-md dark:border-emerald-400/20"
-        : tone === "dark"
-          ? // Aksi utama = warna brand Bookinaja (bukan hitam).
-            "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white hover:border-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-700)] hover:shadow-md dark:border-[var(--bookinaja-500)]/30"
-          : tone === "danger"
-            ? "border-rose-200 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:shadow-md dark:border-rose-500/25 dark:bg-[#111827] dark:text-rose-300 dark:hover:bg-rose-500/10"
-            : "border-slate-200 bg-white text-slate-950 hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-md dark:border-white/10 dark:bg-[#111827] dark:text-white dark:hover:bg-[#172033]";
-
-  const iconToneClass =
-    tone === "success"
-      ? "bg-white/16 text-white ring-1 ring-white/15"
-      : tone === "dark"
-        ? "bg-white/10 text-white ring-1 ring-white/10"
-        : tone === "primary"
-          ? "bg-blue-600 text-white ring-1 ring-blue-500/20"
-          : tone === "danger"
-            ? "bg-rose-100 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/20"
-            : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white dark:ring-white/10";
-
-  const descriptionClass =
-    tone === "success" || tone === "dark"
-      ? "text-white/78"
-      : tone === "danger"
-        ? "text-rose-500/80 dark:text-rose-300/70"
-        : "text-slate-500 dark:text-slate-400";
-
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "group h-auto w-full rounded-xl border px-0 py-0 text-left shadow-sm transition-colors duration-150",
-        variant === "tile"
-          ? "min-h-[76px] w-full flex-col items-stretch justify-start"
-          : "min-h-0 items-stretch justify-start",
-        "disabled:cursor-not-allowed disabled:opacity-55",
-        toneClass,
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          "flex h-full p-4",
-          variant === "tile"
-            ? "min-w-0 items-center gap-3"
-            : "items-center gap-3",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-start gap-3",
-            "shrink-0",
-          )}
-        >
-          <span
-            className={cn(
-              "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-              iconToneClass,
-            )}
-          >
-            <Icon className="h-4.5 w-4.5" />
-          </span>
-        </div>
-        <div className="min-w-0 flex-1 overflow-hidden">
-          {eyebrow ? (
-            <div
-              className={cn(
-                "text-[10px] font-semibold uppercase tracking-[0.16em]",
-                tone === "success" || tone === "dark"
-                  ? "text-white/65"
-                  : "text-slate-400 dark:text-slate-500",
-              )}
-            >
-              {eyebrow}
-            </div>
-          ) : null}
-          <div
-            className={cn(
-              "break-words font-semibold leading-tight",
-              variant === "tile" ? "text-sm" : "text-base",
-            )}
-          >
-            {title}
-          </div>
-          <p
-            className={cn(
-              "mt-1 break-words text-xs leading-5",
-              variant === "tile" ? "line-clamp-1" : "line-clamp-2",
-              descriptionClass,
-            )}
-          >
-            {description}
-          </p>
-        </div>
-      </div>
-    </Button>
-  );
-}
-
-/**
- * Tampilan detail booking admin — SATU sumber untuk halaman
- * /admin/bookings/[id] dan sheet booking di POS (embedded), agar di HP
- * tampilannya sama.
- */
 function isMainItemType(t?: string) {
   return ["main_option", "console_option", "main"].includes(String(t || "").toLowerCase());
 }
@@ -724,10 +658,6 @@ export function BookingDetailView({
   const enableFnb = booking?.controller_features?.enable_fnb !== false;
   const enableAddons = booking?.controller_features?.enable_addons !== false;
 
-  const addonOptions = useMemo(
-    () => groupedOptions.filter((item) => item.item_type !== "main_option"),
-    [groupedOptions],
-  );
   // Rincian satu daftar seperti struk (paritas mobile orderedLines):
   // paket utama → add-on → F&B → biaya lain → tambahan setelah sesi.
   const orderedLines = useMemo(() => {
@@ -746,8 +676,6 @@ export function BookingDetailView({
       ...groupedOptions.filter((o) => o.post_session).map(opt),
     ];
   }, [groupedOptions, groupedOrders]);
-  const hasAddonSnapshot = addonOptions.length > 0;
-  const hasFnbSnapshot = groupedOrders.length > 0;
   const controllerAddonItems = useMemo(
     () =>
       (booking?.resource_addons || []).map((item) => ({
@@ -757,10 +685,6 @@ export function BookingDetailView({
       })),
     [booking?.resource_addons],
   );
-  const visibleItemCount =
-    mainOptions.length +
-    ((enableAddons || hasAddonSnapshot) ? addonOptions.length : 0) +
-    ((enableFnb || hasFnbSnapshot) ? groupedOrders.length : 0);
 
   // Batal booking: konfirmasi + alasan; bila sudah ada uang masuk admin pilih
   // dana dikembalikan (Perlu refund) atau hangus (jadi pendapatan).
@@ -849,6 +773,11 @@ export function BookingDetailView({
   const [recordDepositDialogOpen, setRecordDepositDialogOpen] = useState(false);
   const [overrideDepositDialogOpen, setOverrideDepositDialogOpen] = useState(false);
   const [recordDepositNotes, setRecordDepositNotes] = useState("DP diterima langsung oleh admin.");
+  // Metode DP (paritas _ManualPaySheet mobile): Tunai → record-deposit; metode
+  // manual lain (transfer/QRIS/EDC/e-wallet) → manual-payment scope deposit,
+  // langsung tercatat karena dicatat admin. Gateway (auto) tak ditawarkan.
+  const [depositMethod, setDepositMethod] = useState("cash");
+  const [depositProof, setDepositProof] = useState("");
   const [overrideDepositReason, setOverrideDepositReason] = useState(
     "Booking dijalankan tanpa DP.",
   );
@@ -857,9 +786,14 @@ export function BookingDetailView({
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
-  const [noteText, setNoteText] = useState("");
   // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile — tak buka tab baru.
   const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
+  // Sheet aksi per baris item (ganti paket / kurangi) + dialog terkontrolnya.
+  const [itemSheet, setItemSheet] = useState<{ key: string; canSwap: boolean; canReduce: boolean; name: string; qty: number } | null>(null);
+  const [itemDialog, setItemDialog] = useState<{ key: string; kind: "swap" | "reduce" } | null>(null);
+  // Detail satu riwayat bayar (paritas _historyDetail sheet mobile).
+  const [historyDetail, setHistoryDetail] = useState<BookingPaymentAttempt | null>(null);
   const [proofZoom, setProofZoom] = useState(false);
   const [depositCash, setDepositCash] = useState("");
   // Nominal DP yg benar-benar diterima (boleh beda dari DP booking).
@@ -1216,10 +1150,10 @@ export function BookingDetailView({
         ? "complete"
         : canRecordDeposit
           ? "deposit"
-          : canConfirm
-            ? "confirm"
-            : canStart
-              ? "start"
+          : canStart
+            ? "start"
+            : canConfirm
+              ? "confirm"
               : canOverrideDeposit
                 ? "override"
                 : null;
@@ -1227,8 +1161,18 @@ export function BookingDetailView({
   const primaryAction = primaryActionKey
     ? adminActions.find((action) => action.key === primaryActionKey) || null
     : null;
-  const secondaryActions = adminActions.filter(
-    (action) => action.key !== primaryAction?.key,
+  // Peta aksi (= mobile): 1 tombol utama → maks 1-2 link alternatif di
+  // bawahnya → sisanya (admin/berisiko) di menu ⋯ header. "Mulai sesi" yang
+  // belum bisa (perlu DP) tak ditampilkan sebagai kartu mati.
+  const ALT_KEYS = new Set(["override", ...(needDeposit ? ["confirm"] : [])]);
+  const altActions = adminActions.filter(
+    (a) => a.key !== primaryAction?.key && ALT_KEYS.has(a.key) && !a.disabled,
+  );
+  const menuActions = adminActions.filter(
+    (a) =>
+      a.key !== primaryAction?.key &&
+      !ALT_KEYS.has(a.key) &&
+      ["confirm", "reschedule", "no-show", "cancel"].includes(a.key),
   );
 
   const allEvents = booking?.events || [];
@@ -1452,6 +1396,8 @@ export function BookingDetailView({
     if (!recordDepositDialogOpen) return;
     setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
     setDepositAmountEditing(false);
+    setDepositMethod("cash");
+    setDepositProof("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordDepositDialogOpen]);
 
@@ -1468,10 +1414,21 @@ export function BookingDetailView({
         toast.error("Nominal DP melebihi total booking");
         return;
       }
-      await api.post(`/bookings/${params.id}/record-deposit`, {
-        notes: String(recordDepositNotes || "").trim(),
-        ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
-      });
+      if (depositMethod === "cash") {
+        await api.post(`/bookings/${params.id}/record-deposit`, {
+          notes: String(recordDepositNotes || "").trim(),
+          ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
+        });
+      } else {
+        await api.post(`/bookings/${params.id}/manual-payment`, {
+          booking_id: params.id,
+          scope: "deposit",
+          method: depositMethod,
+          note: String(recordDepositNotes || "").trim(),
+          ...(depositProof ? { proof_url: depositProof } : {}),
+          ...(dpAmount !== dpDefault ? { amount: dpAmount } : {}),
+        });
+      }
       toast.success("DP berhasil dicatat");
       setRecordDepositDialogOpen(false);
       fetchDetail();
@@ -1576,11 +1533,11 @@ export function BookingDetailView({
     }
   };
 
-  const handleUpdateNote = async () => {
+  const handleUpdateNote = async (note: string) => {
     setUpdating(true);
     try {
-      await api.put(`/bookings/${params.id}/note`, { note: String(noteText || "").trim() });
-      toast.success("Catatan tersimpan");
+      await api.put(`/bookings/${params.id}/note`, { note });
+      toast.success(note ? "Catatan disimpan" : "Catatan dihapus");
       setNoteDialogOpen(false);
       fetchDetail();
     } catch {
@@ -1609,7 +1566,6 @@ export function BookingDetailView({
   };
 
   const openNoteDialog = () => {
-    setNoteText(String(booking?.internal_note || ""));
     setNoteDialogOpen(true);
   };
 
@@ -1674,26 +1630,6 @@ export function BookingDetailView({
           </Button>
           <div className="flex items-center gap-2">
             <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            {booking.customer_link ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-full px-3 text-xs"
-                title="Link login otomatis ke detail booking ini — kirim manual ke pelanggan"
-                onClick={async () => {
-                  const link = booking.customer_link || "";
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
-                  } catch {
-                    window.prompt("Salin link ini:", link);
-                  }
-                }}
-              >
-                <Link2 className="mr-1.5 h-3.5 w-3.5" />
-                Salin link
-              </Button>
-            ) : null}
             <ReceiptShareButton
               booking={receiptData}
               subject="Nota booking"
@@ -1701,27 +1637,50 @@ export function BookingDetailView({
               label="Kirim via WA"
               className="h-8 rounded-full px-3 text-xs"
             />
-            {canDeleteBooking ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                  <DropdownMenuItem
-                    onClick={handleDeleteBooking}
-                    disabled={updating}
-                    className="rounded-xl text-rose-600 focus:text-rose-600"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Hapus permanen
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {booking.customer_link || menuActions.length > 0 || canDeleteBooking ? (
+              <Button
+                variant="ghost"
+                aria-label="Aksi lain"
+                onClick={() => setMenuSheetOpen(true)}
+                className="h-8 w-8 rounded-full p-0 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </Button>
             ) : null}
+            {/* Menu ⋯ → sheet aksi bergrup (paritas bottom sheet mobile). */}
+            <ActionSheet
+              open={menuSheetOpen}
+              onClose={() => setMenuSheetOpen(false)}
+              items={[
+                ...(booking.customer_link && status !== "completed" && status !== "cancelled" && status !== "no_show"
+                  ? [{
+                      key: "link",
+                      label: "Salin link pelanggan",
+                      icon: Link2,
+                      onClick: async () => {
+                        const link = booking.customer_link || "";
+                        try {
+                          await navigator.clipboard.writeText(link);
+                          toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
+                        } catch {
+                          window.prompt("Salin link ini:", link);
+                        }
+                      },
+                    }]
+                  : []),
+                ...menuActions.map((a) => ({
+                  key: a.key,
+                  label: a.title,
+                  icon: a.icon,
+                  danger: a.tone === "danger",
+                  disabled: a.disabled,
+                  onClick: () => a.onClick?.(),
+                })),
+                ...(canDeleteBooking && (status === "completed" || status === "cancelled")
+                  ? [{ key: "delete", label: "Hapus dari laporan", icon: Trash2, danger: true, disabled: updating, onClick: () => handleDeleteBooking() }]
+                  : []),
+              ]}
+            />
           </div>
         </div>
 
@@ -1792,13 +1751,21 @@ export function BookingDetailView({
             )}
           >
             <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4" />
+              {status === "completed" ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              )}
               {status === "completed" ? "Booking selesai" : "Booking dibatalkan"}
             </div>
+            {/* Paritas booking_detail.dart: alasan batal tampil di kartu final. */}
+            {status !== "completed" && booking.cancellation_reason?.trim() ? (
+              <p className="mt-1 text-xs">Alasan: {booking.cancellation_reason.trim()}</p>
+            ) : null}
             {/* Sisa = total - dibayar (balance_due DB = total - DP, bukan utang riil). */}
             {status === "completed" &&
             Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0) > 0 ? (
-              <p className="mt-1 text-xs">
+              <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                 Masih ada sisa tagihan Rp
                 {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))} — lunasi
                 di bawah.
@@ -1941,113 +1908,98 @@ export function BookingDetailView({
                 </div>
               ) : null}
 
-              {primaryAction ? (
-                <div className="mb-4">
-                  {primaryAction.menuItems ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <AdminControlCard
-                          title={primaryAction.title}
-                          description={primaryAction.description}
-                          icon={primaryAction.icon}
-                          disabled={primaryAction.disabled}
-                          tone={primaryAction.tone}
-                          variant="row"
-                          eyebrow="Langkah utama"
-                        />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                        {primaryAction.menuItems.map((item) => (
-                          <DropdownMenuItem
-                            key={item.key}
-                            onClick={item.onClick}
-                            className={cn("rounded-xl", item.className)}
-                            disabled={item.disabled}
-                          >
-                            <item.icon size={14} className="mr-2" /> {item.label}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+              {/* Banner DP (paritas _waitingDpBanner mobile) — di atas tombol utama. */}
+              {Number(booking?.deposit_amount || 0) > 0 && !hasPaidDp && (status === "pending" || status === "confirmed") && !hasDepositOverride ? (
+                <div className="mb-3 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm dark:bg-amber-500/10">
+                  {status === "confirmed" ? (
+                    <Lock className="mt-0.5 size-4 shrink-0 text-amber-600" />
                   ) : (
-                    <AdminControlCard
-                      title={primaryAction.title}
-                      description={primaryAction.description}
-                      icon={primaryAction.icon}
-                      onClick={primaryAction.onClick}
-                      disabled={primaryAction.disabled}
-                      tone={primaryAction.tone}
-                      variant="row"
-                      eyebrow="Langkah utama"
-                    />
+                    <Hourglass className="mt-0.5 size-4 shrink-0 text-amber-600" />
                   )}
-                </div>
-              ) : null}
-
-              {secondaryActions.length > 0 ? (
-                <div className="space-y-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Aksi lain
-                  </p>
-                  <div className="grid grid-cols-1 gap-3">
-                    {secondaryActions.map((action) =>
-                      action.menuItems ? (
-                        <DropdownMenu key={action.key}>
-                          <DropdownMenuTrigger asChild>
-                            <AdminControlCard
-                              title={action.title}
-                              description={action.description}
-                              icon={action.icon}
-                              disabled={action.disabled}
-                              tone={action.tone}
-                            />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
-                            {action.menuItems.map((item) => (
-                              <DropdownMenuItem
-                                key={item.key}
-                                onClick={item.onClick}
-                                className={cn("rounded-xl", item.className)}
-                                disabled={item.disabled}
-                              >
-                                <item.icon size={14} className="mr-2" /> {item.label}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : (
-                        <AdminControlCard
-                          key={action.key}
-                          title={action.title}
-                          description={action.description}
-                          icon={action.icon}
-                          onClick={action.onClick}
-                          disabled={action.disabled}
-                          tone={action.tone}
-                        />
-                      ),
-                    )}
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-950 dark:text-white">
+                      {status === "confirmed"
+                        ? "Slot sudah dikunci"
+                        : `Menunggu DP · Rp${formatIDR(Number(booking?.deposit_amount || 0))}`}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      {status === "confirmed"
+                        ? `DP Rp${formatIDR(Number(booking?.deposit_amount || 0))} belum dibayar. Sesi bisa dimulai setelah DP masuk.`
+                        : "Customer bisa bayar & unggah bukti DP sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai DP masuk (atau di-override)."}
+                    </p>
+                    {status === "pending" &&
+                    booking?.hold_until &&
+                    parseISO(booking.hold_until) > now &&
+                    paymentStatus !== "awaiting_verification" ? (
+                      <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                        <Clock className="mt-0.5 size-3.5 shrink-0" />
+                        Auto-batal bila belum dibayar sampai {format(parseISO(booking.hold_until), "HH:mm")} — lewat itu slot kembali kosong.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
-              {Number(booking?.deposit_amount || 0) > 0 && !hasPaidDp && (status === "pending" || status === "confirmed") && !hasDepositOverride ? (
-                <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-slate-700">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-700">DP Booking</p>
-                  <p className="mt-1 font-semibold text-slate-950">Rp{formatIDR(Number(booking?.deposit_amount || 0))}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">
-                    DP dipakai sebagai syarat muka sebelum sesi mulai.
-                  </p>
-                  {status === "pending" &&
-                  booking?.hold_until &&
-                  parseISO(booking.hold_until) > now &&
-                  paymentStatus !== "awaiting_verification" ? (
-                    <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-amber-700">
-                      <Clock className="mt-0.5 size-3.5 shrink-0" />
-                      Auto-batal bila belum dibayar sampai{" "}
-                      {format(parseISO(booking.hold_until), "HH:mm")} — lewat itu
-                      slot kembali kosong.
-                    </p>
-                  ) : null}
+              {/* Tombol utama: satu tombol penuh berlabel aksi + nominal (paritas mobile). */}
+              {primaryAction ? (() => {
+                const label =
+                  primaryAction.key === "deposit"
+                    ? `Bayar DP · Rp${formatIDR(Number(booking?.deposit_amount || 0))}`
+                    : primaryAction.key === "settle"
+                      ? `Lunasi · Rp${formatIDR(realDue)}`
+                      : primaryAction.title;
+                const color =
+                  primaryAction.key === "start"
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-[var(--bookinaja-600)] hover:bg-[var(--bookinaja-700)]";
+                const btn = (
+                  <Button
+                    type="button"
+                    onClick={primaryAction.menuItems ? undefined : primaryAction.onClick}
+                    disabled={primaryAction.disabled}
+                    className={cn("h-12 w-full rounded-xl text-base font-semibold text-white", color)}
+                  >
+                    {label}
+                  </Button>
+                );
+                return (
+                  <div className="mb-2">
+                    {primaryAction.menuItems ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>{btn}</DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 dark:bg-[#0f0f17]">
+                          {primaryAction.menuItems.map((item) => (
+                            <DropdownMenuItem
+                              key={item.key}
+                              onClick={item.onClick}
+                              className={cn("rounded-xl", item.className)}
+                              disabled={item.disabled}
+                            >
+                              <item.icon size={14} className="mr-2" /> {item.label}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      btn
+                    )}
+                  </div>
+                );
+              })() : null}
+
+              {altActions.length > 0 ? (
+                <div className="mb-4 grid auto-cols-fr grid-flow-col gap-2">
+                  {altActions.map((a) => (
+                    <Button
+                      key={a.key}
+                      type="button"
+                      variant="outline"
+                      onClick={a.onClick}
+                      disabled={updating}
+                      className="h-11 rounded-xl font-semibold"
+                    >
+                      {a.key === "confirm" ? "Kunci slot, DP menyusul" : "Mulai tanpa DP"}
+                    </Button>
+                  ))}
                 </div>
               ) : null}
               {hasDepositOverride ? (
@@ -2066,53 +2018,149 @@ export function BookingDetailView({
 
       {/* 2. KONTEN (satu-scroll ala mobile) */}
       <div className="space-y-3">
-        {/* Ringkasan pembayaran (Total / Dibayar / Belum dibayar|Lunas) */}
-        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-slate-950 dark:text-white">
-              Ringkasan pembayaran
-            </p>
-            <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] px-3 py-1 text-[10px] font-semibold uppercase text-white">
-              {booking.payment_status || "pending"}
-            </Badge>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
-              <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                Rp{formatIDR(booking.grand_total || 0)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
-              <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                Rp{formatIDR(booking.paid_amount || 0)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {realDue > 0 ? "Belum dibayar" : "Status"}
+        {/* Tambah item — grid satu tap, di atas kartu Tagihan (paritas mobile). */}
+        {canEditItems ? (
+              <BookingItemAdder
+                bookingId={booking.id}
+                sessionActive={status === "active"}
+                packages={extendRules.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  price: Number(p.price || 0),
+                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
+                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
+                }))}
+                addons={enableAddons ? controllerAddonItems : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                onChanged={() => fetchDetail("background")}
+              />
+        ) : null}
+
+        {/* Tagihan — satu kartu gaya struk: item → promo → Total → Dibayar → Sisa. */}
+        <div>
+          <p className="mb-2 mt-1 px-0.5 text-sm font-semibold text-slate-950 dark:text-white">Tagihan</p>
+          <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+            {orderedLines.length === 0 ? (
+              <p className="py-1 text-sm text-slate-400">Belum ada item.</p>
+            ) : (
+              <div className="divide-y divide-transparent">
+                {orderedLines.map((line) => {
+                  const isOpt = line.kind === "option";
+                  const name = isOpt ? line.opt.item_name : line.order.item_name;
+                  const qty = Number(isOpt ? line.opt.quantity : line.order.quantity) || 0;
+                  const unit = isOpt ? Number(line.opt.displayUnitPrice || 0) : Number(line.order.price_at_purchase || 0);
+                  const total = isOpt ? Number(line.opt.totalPrice || 0) : Number(line.order.subtotal || 0);
+                  const main = isOpt && isMainItemType(line.opt.item_type);
+                  const canSwap = isOpt && main && canEditItems && Number(line.opt.base_quantity || 0) > 0 && !line.opt.post_session;
+                  const canReduce =
+                    canEditItems &&
+                    (!isOpt || !main || (mainUnitCount > 1 && Number(line.opt.quantity || 0) > Number(line.opt.base_quantity || 0)));
+                  const sub = [
+                    qty > 1 || main ? `${qty} × Rp${formatIDR(unit)}` : "",
+                    isOpt && line.opt.post_session ? "setelah sesi" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`;
+                  const tappable = canSwap || canReduce;
+                  return (
+                    <div key={rowKey}>
+                      <div
+                        role={tappable ? "button" : undefined}
+                        tabIndex={tappable ? 0 : undefined}
+                        onClick={tappable ? () => setItemSheet({ key: rowKey, canSwap, canReduce, name: name || "", qty }) : undefined}
+                        onKeyDown={tappable ? (e) => e.key === "Enter" && setItemSheet({ key: rowKey, canSwap, canReduce, name: name || "", qty }) : undefined}
+                        className={cn(
+                          "-mx-2 flex items-start gap-3 rounded-lg px-2 py-1.5",
+                          tappable && "cursor-pointer transition hover:bg-slate-50 dark:hover:bg-white/5",
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
+                          {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
+                        </div>
+                        <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>
+                      </div>
+                      {/* Dialog terkontrol utk baris yg dipilih (dibuka dari sheet aksi). */}
+                      {itemDialog?.key === rowKey && itemDialog.kind === "swap" && isOpt ? (
+                        <SwapPackageButton
+                          open
+                          onOpenChange={(v) => !v && setItemDialog(null)}
+                          bookingId={booking.id}
+                          optionId={lastId(line.opt.ids)}
+                          currentItemId={line.opt.resource_item_id}
+                          currentName={line.opt.item_name}
+                          units={Number(line.opt.quantity || 1)}
+                          startIso={booking.start_time}
+                          tz={bookingTz}
+                          sessionActive={status === "active"}
+                          packages={extendRules}
+                          onChanged={() => fetchDetail("background")}
+                        />
+                      ) : null}
+                      {itemDialog?.key === rowKey && itemDialog.kind === "reduce" ? (
+                        <ReduceItemButton
+                          open
+                          onOpenChange={(v) => !v && setItemDialog(null)}
+                          bookingId={booking.id}
+                          kind={isOpt ? "option" : "order"}
+                          itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
+                          name={name}
+                          unitPrice={unit}
+                          onChanged={() => fetchDetail("background")}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
-              <p
+            )}
+            {hasPromo ? (
+              <div className="flex items-center gap-3 py-1.5 text-sm">
+                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">Promo {booking.promo_code}</p>
+                <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
+              </div>
+            ) : null}
+            <div className="my-2 border-t border-slate-100 dark:border-white/10" />
+            <div className="flex items-center justify-between py-1 text-sm">
+              <span className="font-semibold text-slate-900 dark:text-white">Total</span>
+              <span className="font-semibold text-slate-900 dark:text-white">Rp{formatIDR(Number(booking.grand_total || 0))}</span>
+            </div>
+            <div className="flex items-center justify-between py-1 text-sm text-slate-500 dark:text-slate-400">
+              <span>Dibayar</span>
+              <span>− Rp{formatIDR(Math.min(Number(booking.paid_amount || 0), Number(booking.grand_total || 0)))}</span>
+            </div>
+            <div
+              className={cn(
+                "mt-2.5 flex items-center justify-between rounded-xl px-3 py-2.5",
+                isPaymentSettled ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-amber-50 dark:bg-amber-500/10",
+              )}
+            >
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">Sisa</span>
+              <span
                 className={cn(
-                  "mt-1 text-sm font-semibold",
-                  realDue > 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-600 dark:text-emerald-400",
+                  "text-lg font-bold",
+                  isPaymentSettled ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
                 )}
               >
-                {realDue > 0
-                  ? `Rp${formatIDR(realDue)}`
-                  : "Lunas"}
-              </p>
+                {isPaymentSettled ? "Lunas" : `Rp${formatIDR(realDue)}`}
+              </span>
             </div>
-          </div>
-          {!isPaymentSettled ? (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
-              Booking belum lunas. Gunakan aksi pembayaran di atas untuk mencatat pelunasan via Midtrans, transfer, atau tunai.
-            </div>
-          ) : null}
-        </Card>
+          </Card>
+          <ActionSheet
+            open={itemSheet !== null}
+            onClose={() => setItemSheet(null)}
+            title={itemSheet?.name}
+            items={[
+              ...(itemSheet?.canSwap
+                ? [{ key: "swap", label: "Ganti paket", icon: Repeat, onClick: () => setItemDialog({ key: itemSheet.key, kind: "swap" }) }]
+                : []),
+              ...(itemSheet?.canReduce
+                ? [{ key: "reduce", label: itemSheet.qty > 1 ? "Kurangi 1" : "Hapus item", icon: Minus, danger: true, onClick: () => setItemDialog({ key: itemSheet.key, kind: "reduce" }) }]
+                : []),
+            ]}
+          />
+        </div>
 
         {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
         <BookingAnswersCard
@@ -2124,7 +2172,13 @@ export function BookingDetailView({
         />
 
         {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
-        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+        <Card
+          onClick={canEditNote ? openNoteDialog : undefined}
+          className={cn(
+            "rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]",
+            canEditNote && "cursor-pointer transition hover:border-slate-300 dark:hover:border-white/20",
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-950 dark:text-white">
               Catatan internal
@@ -2171,190 +2225,47 @@ export function BookingDetailView({
                 ]
                   .filter(Boolean)
                   .join(" · ");
+                const detail = [
+                  attempt.reference_code ? `Ref ${attempt.reference_code}` : "",
+                  note,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
-                  <div key={attempt.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <button
+                    type="button"
+                    key={attempt.id}
+                    onClick={() => setHistoryDetail(attempt)}
+                    className="flex w-full items-start justify-between gap-3 py-2.5 text-left transition hover:opacity-80"
+                    title={detail || undefined}
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                         {attempt.method_label}
-                        {attempt.reference_code ? ` · Ref ${attempt.reference_code}` : ""}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {when
-                          ? format(new Date(when), "dd MMM, HH:mm", { locale: localeID })
-                          : ""}
-                        {note ? ` · ${note}` : ""}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        Rp{formatIDR(Number(attempt.amount || 0))}
-                      </p>
-                      <p
-                        className={cn(
-                          "text-[11px] font-semibold",
-                          rejected
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400",
-                        )}
-                      >
-                        {rejected ? "Ditolak" : "Terverifikasi"}
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {[
+                          when ? format(new Date(when), "dd MMM, HH:mm", { locale: localeID }) : "",
+                          rejected ? "Ditolak" : "Terverifikasi",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     </div>
-                  </div>
+                    <p
+                      className={cn(
+                        "shrink-0 text-sm font-semibold",
+                        rejected ? "text-rose-600 line-through dark:text-rose-400" : "text-slate-900 dark:text-white",
+                      )}
+                    >
+                      Rp{formatIDR(Number(attempt.amount || 0))}
+                    </p>
+                  </button>
                 );
               })}
             </div>
           </Card>
         ) : null}
-
-          <Card className="order-2 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:space-y-6 md:p-6 dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:order-1">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
-                  Rincian pesanan
-                </p>
-              </div>
-              <Badge variant="secondary" className="rounded-full px-3">
-                {visibleItemCount} item
-              </Badge>
-            </div>
-
-            {canEditItems ? (
-              <BookingItemAdder
-                bookingId={booking.id}
-                sessionActive={status === "active"}
-                packages={extendRules.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  price: Number(p.price || 0),
-                  // Sambungan [jam selesai, +durasi] wajib lolos aturan jam/hari paket.
-                  disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
-                }))}
-                addons={enableAddons ? controllerAddonItems : []}
-                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
-                onChanged={() => fetchDetail("background")}
-              />
-            ) : null}
-
-            <div className="space-y-5">
-              {orderedLines.length > 0 ? (
-                <div className="space-y-3">
-                  {orderedLines.map((line) => {
-                    const isOpt = line.kind === "option";
-                    const name = isOpt ? line.opt.item_name : line.order.item_name;
-                    const qty = isOpt ? line.opt.quantity : line.order.quantity;
-                    const unit = isOpt ? Number(line.opt.displayUnitPrice || 0) : Number(line.order.price_at_purchase || 0);
-                    const total = isOpt ? Number(line.opt.totalPrice || 0) : Number(line.order.subtotal || 0);
-                    const main = isOpt && isMainItemType(line.opt.item_type);
-                    return (
-                      <div
-                        key={isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold leading-tight text-slate-950 dark:text-white">
-                              {name}
-                              {isOpt && line.opt.post_session ? (
-                                <span className="ml-1.5 text-xs font-medium text-slate-400">· setelah sesi</span>
-                              ) : null}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              {qty} unit | Rp {formatIDR(unit)}
-                            </p>
-                          </div>
-                          <div className="flex items-center">
-                            <p className="text-base font-semibold text-slate-950 dark:text-white">Rp {formatIDR(total)}</p>
-                            {isOpt && main && canEditItems && Number(line.opt.base_quantity || 0) > 0 && !line.opt.post_session ? (
-                              <SwapPackageButton
-                                bookingId={booking.id}
-                                optionId={lastId(line.opt.ids)}
-                                currentItemId={line.opt.resource_item_id}
-                                currentName={line.opt.item_name}
-                                units={Number(line.opt.quantity || 1)}
-                                startIso={booking.start_time}
-                                tz={bookingTz}
-                                sessionActive={status === "active"}
-                                packages={extendRules}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                            {canEditItems &&
-                            (!isOpt ||
-                              !main ||
-                              (mainUnitCount > 1 && Number(line.opt.quantity || 0) > Number(line.opt.base_quantity || 0))) ? (
-                              <ReduceItemButton
-                                bookingId={booking.id}
-                                kind={isOpt ? "option" : "order"}
-                                itemId={lastId(isOpt ? line.opt.ids : line.order.ids)}
-                                name={name}
-                                unitPrice={unit}
-                                onChanged={() => fetchDetail("background")}
-                              />
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Belum ada item.
-                </div>
-              )}
-
-              {hasPromo ? (
-                <div className="border-t border-slate-100 pt-5 dark:border-white/10">
-                  <div className="flex items-center gap-2 text-slate-950 dark:text-white">
-                    <CreditCard className="h-4 w-4 text-emerald-500" />
-                    <p className="text-sm font-semibold">Promo</p>
-                  </div>
-                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-black uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200">
-                          {booking.promo_code}
-                        </div>
-                        <div className="mt-1 text-sm text-emerald-800 dark:text-emerald-100">
-                          Potongan ini sudah masuk ke total booking.
-                        </div>
-                      </div>
-                      <Badge className="bg-emerald-600 text-white">
-                        -Rp {formatIDR(Number(booking.discount_amount || 0))}
-                      </Badge>
-                    </div>
-                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Sebelum promo
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(Number(booking.original_grand_total || 0))}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Diskon
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-emerald-700 dark:text-emerald-200">
-                          -Rp {formatIDR(Number(booking.discount_amount || 0))}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-500/20 dark:bg-black/10">
-                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-200/80">
-                          Setelah promo
-                        </div>
-                        <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                          Rp {formatIDR(Number(booking.grand_total || 0))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </Card>
 
           {/* Aturan harga fleksibel (happy hour / peak) — snapshot booking. */}
           {pricingRuleDiscount !== 0 && pricingRuleNames ? (
@@ -2406,7 +2317,13 @@ export function BookingDetailView({
               {(() => {
                 const defaultDp = Number(booking?.deposit_amount || 0);
                 const amount = parseThousands(depositAmountInput) || defaultDp;
-                const received = parseThousands(depositCash);
+                const isCashDp = depositMethod === "cash";
+                const received = isCashDp ? parseThousands(depositCash) : 0;
+                // Tunai selalu ada; metode non-tunai = metode aktif berverifikasi manual.
+                const dpMethods = [
+                  { code: "cash", display_name: "Tunai (cash)" },
+                  ...settleMethods.filter((m) => m.code !== "cash" && m.verification_type !== "auto"),
+                ];
                 const change = received - amount;
                 const cashShort = received > 0 && change < 0;
                 return (
@@ -2460,21 +2377,52 @@ export function BookingDetailView({
                         </p>
                       </div>
 
-                      {/* Metode pembayaran (tunai — sesuai handler record-deposit) */}
+                      {/* Metode pembayaran — paritas sheet catat DP mobile */}
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                           Metode pembayaran
                         </p>
-                        <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] px-4 py-3 dark:bg-white/5">
-                          <Receipt className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
-                          <p className="flex-1 text-sm font-semibold text-[var(--bookinaja-700)] dark:text-white">
-                            Tunai (cash)
-                          </p>
-                          <CheckCircle2 className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                        <div className="mt-2 space-y-2">
+                          {dpMethods.map((method) => {
+                            const on = depositMethod === method.code;
+                            const Icon = paymentMethodIcon(method.code);
+                            return (
+                              <button
+                                key={method.code}
+                                type="button"
+                                onClick={() => setDepositMethod(method.code)}
+                                className={cn(
+                                  "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition",
+                                  on
+                                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                                    : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
+                                )}
+                              >
+                                <Icon
+                                  className={cn(
+                                    "h-5 w-5 shrink-0",
+                                    on ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" : "text-slate-400",
+                                  )}
+                                />
+                                <p
+                                  className={cn(
+                                    "min-w-0 flex-1 truncate text-sm font-semibold",
+                                    on ? "text-[var(--bookinaja-700)] dark:text-white" : "text-slate-900 dark:text-white",
+                                  )}
+                                >
+                                  {method.display_name}
+                                </p>
+                                {on ? (
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                                ) : null}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      {/* Uang diterima + kembalian (opsional, display-only) */}
+                      {/* Uang diterima + kembalian (opsional, display-only) — tunai saja */}
+                      {isCashDp ? (
                       <div className="space-y-2">
                         <label className="text-sm font-semibold text-slate-900 dark:text-white">
                           Uang diterima (opsional)
@@ -2544,6 +2492,10 @@ export function BookingDetailView({
                           </div>
                         ) : null}
                       </div>
+
+                      ) : (
+                        <ProofAttach bookingId={String(params.id)} value={depositProof} onChange={setDepositProof} />
+                      )}
 
                       {/* Catatan admin */}
                       <div className="space-y-2">
@@ -2730,38 +2682,63 @@ export function BookingDetailView({
               </div>
             </DialogContent>
           </Dialog>
-          <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
-            <DialogContent
-              className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
-              onOpenAutoFocus={(event) => event.preventDefault()}
-            >
-              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left">
-                <DialogTitle>Catatan internal</DialogTitle>
-                <DialogDescription>
-                  Catatan bebas untuk komunikasi antar-shift. Tidak terlihat oleh customer.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 px-6 py-5">
-                <textarea
-                  value={noteText}
-                  onChange={(event) => setNoteText(event.target.value)}
-                  className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                  placeholder="Contoh: Customer bawa anak kecil, titip kursi tambahan."
-                />
-              </div>
-              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setNoteDialogOpen(false)} disabled={updating}>
-                  Batal
-                </Button>
-                <Button type="button" className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => void handleUpdateNote()} disabled={updating}>
-                  {updating ? "Memproses..." : "Simpan"}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <NoteDialog
+            open={noteDialogOpen}
+            onOpenChange={setNoteDialogOpen}
+            initial={String(booking?.internal_note || "")}
+            saving={updating}
+            onSave={handleUpdateNote}
+          />
 
           {/* Lightbox bukti bayar — tampil in-place + zoom (paritas InteractiveViewer
               mobile), tanpa pindah halaman/tab. */}
+          <Dialog open={!!historyDetail} onOpenChange={(open) => !open && setHistoryDetail(null)}>
+            <DialogContent className="rounded-2xl sm:max-w-sm">
+              {historyDetail ? (
+                <>
+                  <DialogHeader className="text-left">
+                    <DialogTitle>
+                      {historyDetail.method_label}
+                      {historyDetail.payment_scope === "settlement" ? " · Pelunasan" : " · DP"}
+                    </DialogTitle>
+                    <DialogDescription className="text-xl font-bold text-slate-950 dark:text-white">
+                      Rp{formatIDR(Number(historyDetail.amount || 0))}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <dl className="space-y-2.5 text-sm">
+                    {[
+                      ["Status", ["rejected", "failed"].includes(String(historyDetail.status || "").toLowerCase()) ? "Ditolak" : "Terverifikasi"],
+                      ["Waktu", historyDetail.verified_at || historyDetail.submitted_at
+                        ? format(new Date((historyDetail.verified_at || historyDetail.submitted_at)!), "dd MMM yyyy, HH:mm", { locale: localeID })
+                        : ""],
+                      ["Ref", historyDetail.reference_code],
+                      ["Catatan", historyDetail.payer_note || ""],
+                      ["Catatan admin", historyDetail.admin_note || ""],
+                    ]
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => (
+                        <div key={k} className="flex gap-3">
+                          <dt className="w-24 shrink-0 text-slate-500">{k}</dt>
+                          <dd className="min-w-0 break-all font-medium text-slate-900 dark:text-white">{v}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {historyDetail.proof_url ? (
+                    <Button
+                      variant="outline"
+                      className="mt-1 h-10 w-full rounded-xl"
+                      onClick={() => {
+                        setProofPreview(historyDetail.proof_url!);
+                        setHistoryDetail(null);
+                      }}
+                    >
+                      Lihat bukti
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </DialogContent>
+          </Dialog>
           <Dialog
             open={Boolean(proofPreview)}
             onOpenChange={(open) => {

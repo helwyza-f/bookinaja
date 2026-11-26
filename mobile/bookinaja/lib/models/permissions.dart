@@ -85,6 +85,31 @@ class Perm {
   // Laporan & nota
   static const analyticsRead = 'analytics.read';
   static const reportsRead = 'reports.read';
+  /// Laporan kasir saja: Penjualan, Transaksi, Uang Masuk.
+  static const reportsCashier = 'reports.cashier';
+  /// Laporan booking saja: Penjualan, Transaksi, Uang Masuk kanal booking.
+  static const reportsBooking = 'reports.booking';
+  /// Laporan keuangan & operasional (laba rugi, biaya, piutang, dst.) —
+  /// mencakup laporan penjualan booking & kasir. reports.read = alias lama.
+  static const reportsFinance = 'reports.finance';
+
+  /// Implikasi izin (paritas backend permissions.go). Diterapkan saat izin
+  /// bootstrap disimpan agar can() konsisten dgn backend.
+  static const implied = <String, List<String>>{
+    reportsRead: [reportsFinance],
+    reportsFinance: [dashboardRead, reportsCashier, reportsBooking],
+  };
+
+  static Set<String> expand(Iterable<String> keys) {
+    final out = <String>{...keys};
+    final queue = [...out];
+    while (queue.isNotEmpty) {
+      for (final k in implied[queue.removeLast()] ?? const <String>[]) {
+        if (out.add(k)) queue.add(k);
+      }
+    }
+    return out;
+  }
   static const receiptsPrint = 'receipts.print';
   static const receiptsSend = 'receipts.send';
 }

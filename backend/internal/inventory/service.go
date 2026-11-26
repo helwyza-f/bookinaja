@@ -31,8 +31,8 @@ func (s *Service) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uuid.
 	return s.repo.Adjust(ctx, tenantID, actorID, req)
 }
 
-func (s *Service) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit int) ([]Movement, error) {
-	return s.repo.ItemMovements(ctx, tenantID, itemID, limit)
+func (s *Service) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit, offset int, dir string) ([]Movement, int, error) {
+	return s.repo.ItemMovements(ctx, tenantID, itemID, limit, offset, dir)
 }
 
 func (s *Service) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID, req SetTrackingReq) (Item, error) {

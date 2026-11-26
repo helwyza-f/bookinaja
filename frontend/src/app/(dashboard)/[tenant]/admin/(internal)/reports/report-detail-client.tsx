@@ -1,5 +1,6 @@
 "use client";
 
+import { StatList } from "@/components/bk/stat-list";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   CalendarCheck,
@@ -29,6 +30,7 @@ import { ReportExportButtons } from "./report-export-buttons";
 import { prevRange, useReportPeriod } from "@/lib/report-period";
 import { deltaPct, ReportCard, ReportHeader, ReportHero, ReportPage, ReportSection } from "./report-shell";
 import { ReportPeriodBar } from "@/components/reports/report-period-bar";
+import { ReportChannelFilter, useReportChannel } from "@/components/reports/report-channel";
 
 export type ReportKind =
   | "revenue"
@@ -190,6 +192,14 @@ export function ReportDetailClient({
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Kanal penjualan (Semua/Booking/Kasir) untuk laporan transaksi/omzet —
+  // dari izin + mode; terkunci bila staf hanya punya satu izin kanal.
+  const ch = useReportChannel();
+  const salesKind = kind === "revenue" || kind === "transactions";
+  useEffect(() => {
+    if (!salesKind) return;
+    setFilters((f) => (f.source === ch.channel ? f : { ...f, source: ch.channel, page: 1 }));
+  }, [salesKind, ch.channel]);
   useEffect(() => {
     setFilters((f) =>
       f.from === period.range.from && f.to === period.range.to
@@ -212,6 +222,7 @@ export function ReportDetailClient({
     const params: Record<string, string> = {};
     if (filters.from) params.from = filters.from;
     if (filters.to) params.to = filters.to;
+    if (filters.source !== "all") params.source = filters.source;
     api
       .get("/reports/transaction-filters", { params })
       .then((res) => {
@@ -225,7 +236,7 @@ export function ReportDetailClient({
         });
       })
       .catch(() => {});
-  }, [hasFilterOpts, filters.from, filters.to]);
+  }, [hasFilterOpts, filters.from, filters.to, filters.source]);
 
   const load = useCallback(async () => {
     try {
@@ -266,8 +277,6 @@ export function ReportDetailClient({
   const metricCards = useMemo(() => buildMetrics(kind, rows, summary), [kind, rows, summary]);
   const hasStatusFilter = kind === "revenue" || kind === "transactions";
   const hasMethodFilter = kind !== "customers";
-  // "Buku" — pemisahan pendapatan Booking vs Menu/POS untuk laporan transaksi.
-  const hasBookFilter = kind === "transactions";
   const hasDiscountFilter = kind === "revenue" || kind === "transactions";
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));
 
@@ -294,8 +303,12 @@ export function ReportDetailClient({
 
   return (
     <ReportPage>
-      <ReportHeader title={config.title} actions={<ReportExportButtons buildDoc={buildDoc} />} />
+      <ReportHeader
+        title={salesKind && ch.label ? `${config.title} ${ch.label}` : config.title}
+        actions={<ReportExportButtons buildDoc={buildDoc} />}
+      />
       <ReportPeriodBar period={period} />
+      {salesKind && ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       <ReportHero caption={hero.caption} value={hero.value} sub={hero.sub} delta={hero.delta} loading={loading} />
 
       {extraMetrics.length ? (
@@ -333,7 +346,7 @@ export function ReportDetailClient({
             placeholder="Cari nomor, pelanggan, status"
             className="h-10 rounded-xl bg-white dark:bg-slate-950"
           />
-          {hasStatusFilter || hasBookFilter || hasMethodFilter ? (
+          {hasStatusFilter || hasMethodFilter ? (
             <div className="grid grid-cols-2 gap-2">
               {hasStatusFilter ? (
                 <select value={filters.status} onChange={(e) => updateFilter({ status: e.target.value })} className={sel}>
@@ -345,13 +358,6 @@ export function ReportDetailClient({
                   <option value="failed">Gagal</option>
                   <option value="expired">Kedaluwarsa</option>
                   <option value="cancelled">Dibatalkan</option>
-                </select>
-              ) : null}
-              {hasBookFilter ? (
-                <select value={filters.source} onChange={(e) => updateFilter({ source: e.target.value })} className={sel}>
-                  <option value="all">Semua kanal</option>
-                  <option value="booking_payment">Booking</option>
-                  <option value="sales_order_payment">Menu / kasir</option>
                 </select>
               ) : null}
               {hasStatusFilter ? (
@@ -657,24 +663,6 @@ function ColumnChart({ bars, color }: { bars: { value: number; label: string; hi
   );
 }
 
-// Strip ringkasan 2–3 kotak (paritas aging buckets / kartu ringkas mobile).
-function StatStrip({ cells }: { cells: { label: string; value: string; count?: string; color: string }[] }) {
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {cells.map((c) => (
-        <Card key={c.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-950">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">{c.label}</p>
-          </div>
-          <p className="mt-1.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">{c.value}</p>
-          {c.count ? <p className="text-[11px] text-slate-400">{c.count}</p> : null}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 function ReportRichSection({
   kind,
   rows,
@@ -735,17 +723,28 @@ function ReportRichSection({
 
   // Pembatalan per jenis (batal / no-show / refund) — dari baris termuat.
   if (kind === "cancellations") {
-    const order: { key: string; label: string; color: string }[] = [
-      { key: "Dibatalkan", label: "Dibatalkan", color: "#F04438" },
-      { key: "No-show", label: "No-show", color: "#F79009" },
-      { key: "Refund", label: "Refund", color: "#6938EF" },
+    const order: { key: string; label: string; dot: string; valueClass?: string }[] = [
+      { key: "Dibatalkan", label: "Dibatalkan", dot: "bg-rose-500" },
+      { key: "No-show", label: "No-show", dot: "bg-amber-500" },
+      { key: "Refund", label: "Perlu refund", dot: "bg-[var(--bookinaja-600)]", valueClass: "text-[var(--bookinaja-600)]" },
     ];
     const counts = new Map<string, number>();
-    for (const r of rows) counts.set(String(r.jenis_batal || "-"), (counts.get(String(r.jenis_batal || "-")) || 0) + 1);
+    const values = new Map<string, number>();
+    for (const r of rows) {
+      const k = String(r.jenis_batal || "-");
+      counts.set(k, (counts.get(k) || 0) + 1);
+      values.set(k, (values.get(k) || 0) + Number(r.total || 0));
+    }
+    // Paritas mobile: satu kartu bergaris (jumlah · nilai), bukan 3 kotak.
     return (
       <Section label="Ringkasan periode">
-        <StatStrip
-          cells={order.map((o) => ({ label: o.label, value: `${counts.get(o.key) || 0}`, count: "nota", color: o.color }))}
+        <StatList
+          rows={order.map((o) => ({
+            label: o.label,
+            dot: o.dot,
+            value: `${counts.get(o.key) || 0} · ${formatIDR(values.get(o.key) || 0)}`,
+            valueClass: (counts.get(o.key) || 0) > 0 ? o.valueClass : undefined,
+          }))}
         />
       </Section>
     );
@@ -753,16 +752,24 @@ function ReportRichSection({
 
   // Transaksi dihapus — jumlah & nilai (dari ringkasan server).
   if (kind === "deleted") {
-    const entries = Number(summary.entries || rows.length);
-    const nilai = Number(summary.total || rows.reduce((s, r) => s + Number(r.total || 0), 0));
     const dibayar = Number(summary.paid || rows.reduce((s, r) => s + Number(r.dibayar || 0), 0));
+    const bookingCount = Number(summary.booking_count ?? 0);
+    const posCount = Number(summary.pos_count ?? 0);
+    // Paritas mobile: satu kartu bergaris, bukan 3 kotak sejajar yg terpotong.
+    // Jumlah & nilai total sudah di hero.
     return (
-      <Section label="Ringkasan audit">
-        <StatStrip
-          cells={[
-            { label: "Nota dihapus", value: `${entries}`, count: "nota", color: "#667085" },
-            { label: "Nilai", value: formatIDR(nilai), color: "#F04438" },
-            { label: "Sudah dibayar", value: formatIDR(dibayar), color: "#F79009" },
+      <Section label="Rincian">
+        <StatList
+          rows={[
+            { label: "Booking", value: `${bookingCount} nota`, dot: "bg-[var(--bookinaja-600)]" },
+            { label: "Kasir", value: `${posCount} nota`, dot: "bg-slate-400" },
+            {
+              label: "Sudah dibayar",
+              sub: "Uang masuk yang perlu ditinjau refund",
+              value: formatIDR(dibayar),
+              dot: "bg-amber-500",
+              valueClass: dibayar > 0 ? "text-amber-600" : undefined,
+            },
           ]}
         />
       </Section>
@@ -908,6 +915,9 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   if (filters.kasir !== "all" && (kind === "revenue" || kind === "transactions")) params.kasir = filters.kasir;
   if (filters.discount !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.discount = filters.discount;
+  }
+  if (filters.source !== "all" && (kind === "revenue" || kind === "transactions")) {
+    params.source = filters.source;
   }
   // Kunci stabil promo_id (tahan rename); fallback ke kode promo bila id kosong.
   if (kind === "revenue" || kind === "transactions") {

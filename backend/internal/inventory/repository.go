@@ -116,6 +116,7 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
 			low_stock_threshold, cost_price, purchase_unit, purchase_factor::float8 AS purchase_factor, is_available,
+			price::float8 AS price, is_sellable,
 			EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fnb_items.id) AS has_movements,
 			CASE
 				WHEN NOT track_stock THEN 'untracked'
@@ -318,11 +319,12 @@ func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID
 		SET track_stock = $3,
 			unit = COALESCE(NULLIF($4, ''), unit),
 			low_stock_threshold = $5,
+			cost_price = COALESCE($6, cost_price),
 			-- Berhenti lacak: item yg disembunyikan "otomatis habis" (stok <= 0)
 			-- dimunculkan lagi di kasir; stok tak lagi jadi alasan menyembunyikan.
 			is_available = CASE WHEN NOT $3 AND stock_qty <= 0 THEN true ELSE is_available END
 		WHERE id = $1 AND tenant_id = $2`,
-		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold)
+		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold, req.CostPrice)
 	if err != nil {
 		return Item{}, err
 	}
@@ -334,19 +336,48 @@ func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID
 }
 
 // ItemMovements = riwayat mutasi (kartu stok) satu item.
-func (r *Repository) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit int) ([]Movement, error) {
+// ItemMovements = kartu stok satu item, terbaru dulu, dgn paginasi (limit/
+// offset) & filter arah (dir: "in" | "out" | ""). balance_after dihitung dari
+// SEMUA mutasi (sebelum filter): stok kini − Σ delta mutasi yg lebih baru.
+// total = jumlah baris sesuai filter (utk "muat lagi").
+func (r *Repository) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit, offset int, dir string) ([]Movement, int, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
+	if offset < 0 {
+		offset = 0
+	}
+	dirSQL := ""
+	switch dir {
+	case "in":
+		dirSQL = " AND delta > 0"
+	case "out":
+		dirSQL = " AND delta < 0"
+	}
+	base := `
+		WITH m AS (
+			SELECT sm.id, sm.tenant_id, sm.item_id, sm.delta, sm.reason, sm.ref_type, sm.ref_id,
+				sm.unit_cost, sm.note, sm.actor_name, sm.created_at,
+				COALESCE(fi.stock_qty, 0) - COALESCE(SUM(sm.delta) OVER (
+					ORDER BY sm.created_at DESC, sm.id DESC
+					ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS balance_after
+			FROM stock_movements sm
+			JOIN fnb_items fi ON fi.id = sm.item_id
+			WHERE sm.tenant_id = $1 AND sm.item_id = $2
+		)`
 	rows := []Movement{}
-	err := r.db.SelectContext(ctx, &rows, `
-		SELECT id, tenant_id, item_id, delta, reason, ref_type, ref_id, unit_cost,
-			note, actor_name, created_at
-		FROM stock_movements
-		WHERE tenant_id = $1 AND item_id = $2
-		ORDER BY created_at DESC
-		LIMIT $3`, tenantID, itemID, limit)
-	return rows, err
+	if err := r.db.SelectContext(ctx, &rows, base+`
+		SELECT * FROM m WHERE true`+dirSQL+`
+		ORDER BY created_at DESC, id DESC
+		LIMIT $3 OFFSET $4`, tenantID, itemID, limit, offset); err != nil {
+		return nil, 0, err
+	}
+	var total int
+	if err := r.db.GetContext(ctx, &total, base+`
+		SELECT COUNT(*) FROM m WHERE true`+dirSQL, tenantID, itemID); err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
 }
 
 // ---------- Opname ----------

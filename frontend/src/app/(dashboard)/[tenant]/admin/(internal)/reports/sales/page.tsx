@@ -18,7 +18,7 @@ import api from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { ReportChannelFilter, useReportChannel } from "@/components/reports/report-channel";
 import { reportDateCell, reportPeriodLabel, type ReportDoc } from "@/lib/report-export";
 import { ReportExportButtons } from "../report-export-buttons";
 import { useReportPeriod } from "@/lib/report-period";
@@ -124,9 +124,11 @@ function items(res: unknown): Record<string, unknown>[] {
 }
 
 export default function SalesInsightPage() {
-  const { appMode } = useAdminSession();
-  const bookingEnabled = appMode !== "pos_only";
-  const posActive = appMode !== "booking_only";
+  // Kanal (Semua/Booking/Kasir) dari izin + mode. Saat terfilter/terkunci ke
+  // satu kanal, bagian kanal lain disembunyikan (backend juga memfilter).
+  const ch = useReportChannel();
+  const bookingEnabled = ch.showBooking;
+  const posActive = ch.showPos;
 
   // Periode bersama semua laporan (mirror ReportsController mobile).
   const period = useReportPeriod();
@@ -135,7 +137,6 @@ export default function SalesInsightPage() {
 
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [prev, setPrev] = useState<Summary | null>(null);
-  const [, setExpenseTotal] = useState(0);
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const [methods, setMethods] = useState<MethodLine[]>([]);
   const [products, setProducts] = useState<ProductLine[]>([]);
@@ -148,6 +149,7 @@ export default function SalesInsightPage() {
     try {
       const p = previousPeriod(range.from, range.to);
       const revParams = {
+        ...ch.params,
         from: range.from,
         to: range.to,
         page: 1,
@@ -155,10 +157,9 @@ export default function SalesInsightPage() {
         prev_from: p.from,
         prev_to: p.to,
       };
-      const rangeParams = { from: range.from, to: range.to };
-      const [rev, exp, insight, brk, resMix] = await Promise.all([
+      const rangeParams = { from: range.from, to: range.to, ...ch.params };
+      const [rev, insight, brk, resMix] = await Promise.all([
         api.get("/reports/revenue", { params: revParams }),
-        api.get("/reports/expenses", { params: { from: range.from, to: range.to, page: 1, page_size: 1 } }),
         api.get("/reports/sales-insight", { params: { ...rangeParams, bucket: "day" } }),
         api.get("/reports/sales-breakdown", { params: rangeParams }),
         api.get("/reports/resource-mix", { params: rangeParams }),
@@ -204,7 +205,6 @@ export default function SalesInsightPage() {
             }
           : null,
       );
-      setExpenseTotal(num(exp.data?.summary?.total));
       // Pemakaian promo per kode — hanya bila ada transaksi berpromo (best-effort).
       if (num(rs.promo_orders) > 0) {
         try {
@@ -265,7 +265,8 @@ export default function SalesInsightPage() {
     } finally {
       setLoading(false);
     }
-  }, [range.from, range.to]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to, ch.channel]);
 
   useEffect(() => {
     void load();
@@ -363,8 +364,12 @@ export default function SalesInsightPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <ReportHeader title="Laporan Penjualan" actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading} />} />
+      <ReportHeader
+        title={ch.label ? `Laporan Penjualan ${ch.label}` : "Laporan Penjualan"}
+        actions={<ReportExportButtons buildDoc={buildDoc} disabled={loading} />}
+      />
       <ReportPeriodBar period={period} />
+      {ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       {/* Hero: omzet (mirror _DetailHero sales mobile). Laba ada di Laba & Rugi. */}
       <ReportHero
         caption="Omzet"
@@ -484,6 +489,7 @@ export default function SalesInsightPage() {
           <TerlarisSection
             products={products}
             resources={resources}
+            key={ch.channel}
             showProduk={posActive}
             showLayanan={bookingEnabled}
           />

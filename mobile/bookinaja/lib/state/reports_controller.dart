@@ -76,17 +76,53 @@ class ReportsController extends ChangeNotifier {
   /// [summaryOnly] true → ambil ringkasan lewat endpoint `dashboard.read`
   /// (tanpa baris transaksi), untuk staff yang boleh Home tapi tidak boleh
   /// membuka modul Laporan. Dipakai dashboard beranda, bukan hub Laporan penuh.
-  ReportsController(this._repo, {bool autoLoad = true, this._summaryOnly = false})
-      : _autoLoad = autoLoad {
+  /// [fullReports] false → staf hanya punya izin laporan penjualan per kanal
+  /// (reports.booking / reports.cashier): tanpa biaya/laba & laporan lain.
+  /// [canBooking]/[canPos] → kanal yang boleh dilihat (izin + mode). Hanya satu
+  /// → kanal terkunci; keduanya → bebas pilih Semua/Booking/Kasir.
+  ReportsController(ReportsRepository repo,
+      {bool autoLoad = true, this._summaryOnly = false, this.fullReports = true, this.canBooking = true, this.canPos = true})
+      : _base = repo,
+        _repo = repo,
+        _autoLoad = autoLoad {
+    final locked = lockedChannel;
+    if (locked != null) {
+      channel = locked;
+      _repo = _base.withSource(locked);
+    }
     if (autoLoad) {
       _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
       ensureOverview();
     }
   }
-  final ReportsRepository _repo;
+  final ReportsRepository _base;
+  ReportsRepository _repo;
   final bool _autoLoad;
   final bool _summaryOnly;
+  final bool fullReports;
+  final bool canBooking;
+  final bool canPos;
   bool get canLoad => _autoLoad;
+
+  /// 'all' | 'booking' | 'pos'.
+  String channel = 'all';
+  bool get selectable => canBooking && canPos;
+  String? get lockedChannel => selectable ? null : (canPos ? 'pos' : (canBooking ? 'booking' : null));
+  /// Bagian khusus booking disembunyikan (kanal Kasir).
+  bool get cashierOnly => channel == 'pos';
+  /// Bagian khusus kasir disembunyikan (kanal Booking).
+  bool get bookingOnly => channel == 'booking';
+  /// Kunci muat ulang layar detail (rentang + kanal).
+  String get loadKey => '${range.key}|$channel';
+
+  void setChannel(String c) {
+    if (!selectable || c == channel) return;
+    channel = c;
+    _repo = _base.withSource(c == 'all' ? null : c);
+    _cache.clear();
+    notifyListeners();
+    _fetchOverview(range);
+  }
 
   ReportRange range = ReportRange.of(ReportPeriod.today);
   final Map<String, _RangeState> _cache = {};
@@ -192,6 +228,7 @@ class ReportsController extends ChangeNotifier {
           prevFrom: prev.from,
           prevTo: prev.to,
           pageSize: _pageSize,
+          withExpenses: fullReports && channel == 'all',
         );
         st.overview = AsyncValue.data(bundle);
         st.prevSummary = prevSummary;

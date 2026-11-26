@@ -856,6 +856,10 @@ func (s *Service) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UUID)
 	return s.repo.ReceivablesByCustomer(ctx, tenantID)
 }
 
+func (s *Service) ReceivablesForCustomer(ctx context.Context, tenantID uuid.UUID, customerID string) (TenantSeriesRes, error) {
+	return s.repo.ReceivablesForCustomer(ctx, tenantID, customerID)
+}
+
 func (s *Service) CancellationInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (CancellationInsightRes, error) {
 	return s.repo.CancellationInsight(ctx, tenantID, q)
 }

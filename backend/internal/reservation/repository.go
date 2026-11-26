@@ -814,8 +814,15 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
 		JOIN resources res ON b.resource_id = res.id
-		LEFT JOIN booking_options bo ON bo.booking_id = b.id
-		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id AND (ri.item_type = 'main_option' OR ri.item_type = 'console_option' OR ri.item_type = 'main')
+		LEFT JOIN LATERAL (
+			-- Paket utama saja, deterministik (LIMIT 1 tanpa urutan dulu bisa ambil add-on → unit_price 0)
+			SELECT ri2.price, ri2.unit_duration
+			FROM booking_options bo
+			JOIN resource_items ri2 ON ri2.id = bo.resource_item_id
+			WHERE bo.booking_id = b.id AND ri2.item_type IN ('main_option', 'console_option', 'main')
+			ORDER BY bo.created_at ASC, bo.id ASC
+			LIMIT 1
+		) ri ON true
 		WHERE b.id = $1 AND b.tenant_id = $2
 		LIMIT 1`
 
@@ -1067,8 +1074,15 @@ func (r *Repository) FindByIDForCustomer(ctx context.Context, id, tenantID, cust
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
 		JOIN resources res ON b.resource_id = res.id
-		LEFT JOIN booking_options bo ON bo.booking_id = b.id
-		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id AND (ri.item_type = 'main_option' OR ri.item_type = 'console_option' OR ri.item_type = 'main')
+		LEFT JOIN LATERAL (
+			-- Paket utama saja, deterministik (LIMIT 1 tanpa urutan dulu bisa ambil add-on → unit_price 0)
+			SELECT ri2.price, ri2.unit_duration
+			FROM booking_options bo
+			JOIN resource_items ri2 ON ri2.id = bo.resource_item_id
+			WHERE bo.booking_id = b.id AND ri2.item_type IN ('main_option', 'console_option', 'main')
+			ORDER BY bo.created_at ASC, bo.id ASC
+			LIMIT 1
+		) ri ON true
 		WHERE b.id = $1 AND b.tenant_id = $2 AND b.customer_id = $3
 		LIMIT 1`
 
@@ -1107,8 +1121,15 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
 		JOIN resources res ON b.resource_id = res.id
-		LEFT JOIN booking_options bo ON bo.booking_id = b.id
-		LEFT JOIN resource_items ri ON bo.resource_item_id = ri.id AND (ri.item_type = 'main_option' OR ri.item_type = 'console_option' OR ri.item_type = 'main')
+		LEFT JOIN LATERAL (
+			-- Paket utama saja, deterministik (LIMIT 1 tanpa urutan dulu bisa ambil add-on → unit_price 0)
+			SELECT ri2.price, ri2.unit_duration
+			FROM booking_options bo
+			JOIN resource_items ri2 ON ri2.id = bo.resource_item_id
+			WHERE bo.booking_id = b.id AND ri2.item_type IN ('main_option', 'console_option', 'main')
+			ORDER BY bo.created_at ASC, bo.id ASC
+			LIMIT 1
+		) ri ON true
 		WHERE b.id = $1 AND b.customer_id = $2
 		LIMIT 1`
 

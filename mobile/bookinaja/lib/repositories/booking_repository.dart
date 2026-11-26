@@ -84,7 +84,16 @@ class BookingRepository {
       final end = '${a['end_time'] ?? ''}';
       final id = '${a['id'] ?? a['booking_id'] ?? ''}';
       final code = '${a['booking_code'] ?? a['code'] ?? (id.length > 8 ? id.substring(0, 8).toUpperCase() : id)}';
-      return LiveSession('${a['resource_name'] ?? '-'}', '${a['customer_name'] ?? ''}', _remaining(end), _hhmm(end), id: id, code: code);
+      int money(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+      return LiveSession('${a['resource_name'] ?? '-'}', '${a['customer_name'] ?? ''}', _remaining(end), _hhmm(end),
+          id: id,
+          code: code,
+          startAt: DateTime.tryParse('${a['start_time'] ?? ''}')?.toLocal(),
+          endAt: DateTime.tryParse(end)?.toLocal(),
+          total: money(a['grand_total']),
+          paid: money(a['paid_amount']),
+          payStatus: '${a['payment_status'] ?? ''}',
+          status: '${a['status'] ?? 'active'}'.toLowerCase());
     }).toList();
   }
 

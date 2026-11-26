@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/pos_order.dart';
+import '../models/booking.dart';
+import '../repositories/booking_repository.dart';
+import 'bookings.dart';
+import 'booking_detail.dart';
+import '../widgets/master_detail.dart';
+import '../ui/filter_controls.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_order_detail.dart';
@@ -53,7 +59,10 @@ class KasirHistoryList extends StatefulWidget {
   /// (KasirHistoryScreen). Saat di-embed dalam OperationsScreen yang sudah
   /// memberi padding 16, lewati 0 agar tak dobel (kartu jadi terlalu menjorok).
   final double horizontalPadding;
-  const KasirHistoryList({super.key, this.horizontalPadding = 16});
+  /// Mode booking_pos: gabungkan booking final (selesai/batal/no-show) ke
+  /// riwayat, agar Riwayat memuat jenis transaksi yang sama dgn tab Aktif.
+  final bool includeBookings;
+  const KasirHistoryList({super.key, this.horizontalPadding = 16, this.includeBookings = false});
 
   @override
   State<KasirHistoryList> createState() => _KasirHistoryListState();
@@ -62,6 +71,34 @@ class KasirHistoryList extends StatefulWidget {
 class _KasirHistoryListState extends State<KasirHistoryList> {
   final _searchCtl = TextEditingController();
   Timer? _debounce;
+  List<Booking> _bookings = const [];
+  String _kind = 'all'; // all | booking | sales
+  String _pay = 'all'; // all | paid | unpaid
+  String? _bkRange;
+
+  static String _ymd(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  // Muat booking final utk rentang chip (Hari ini / 7 / 30 hari / Semua=1 thn).
+  Future<void> _loadBookings(String range, {bool force = false}) async {
+    if (!widget.includeBookings || (!force && range == _bkRange)) return;
+    _bkRange = range;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = switch (range) { 'today' => 0, 'week' => 6, 'month' => 29, _ => 364 };
+    try {
+      final list = await context.read<BookingRepository>().listAll(
+            from: _ymd(today.subtract(Duration(days: days))),
+            to: _ymd(today),
+          );
+      if (!mounted || range != _bkRange) return;
+      setState(() => _bookings = [
+            for (final b in list)
+              if (const {BookingStatus.paid, BookingStatus.done, BookingStatus.cancelled, BookingStatus.noShow}
+                  .contains(b.status))
+                b,
+          ]);
+    } catch (_) {/* riwayat kasir tetap tampil walau booking gagal dimuat */}
+  }
 
   @override
   void dispose() {
@@ -127,27 +164,18 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     return (s == 'settled' || s == 'paid') && o.balanceDue <= 0;
   }
 
-  String _time(DateTime? d) {
-    if (d == null) return '-';
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
-  }
-
-  Pill _payBadge(PosOrder o) {
+  // Status bayar dalam bahasa Indonesia (tak lagi menampilkan kode mentah
+  // seperti "unpaid").
+  (String, Color) _payStatus(PosOrder o) {
     final s = o.paymentStatus.toLowerCase();
-    if (s == 'settled' || s == 'paid') return Pill.live('Lunas');
-    if (s.contains('await') || s.contains('verif')) return Pill.pend('Verifikasi');
-    if (s == 'rejected') return Pill.crit('Ditolak');
-    if (s == 'partial_paid') return Pill.acc('DP');
-    return Pill.mut(o.paymentStatus.isEmpty ? 'Belum bayar' : o.paymentStatus);
+    if ((s == 'settled' || s == 'paid') && o.balanceDue <= 0) return ('Lunas', BK.live);
+    if (s.contains('await') || s.contains('verif')) return ('Verifikasi', BK.pend);
+    if (s == 'rejected') return ('Ditolak', BK.crit);
+    if (s == 'partial_paid') return ('Sebagian', BK.pend);
+    if (s == 'refunded') return ('Refund', BK.ink3);
+    return ('Belum bayar', BK.pend);
   }
 
-  // Ikon kanal (dine-in / takeaway / kasir) untuk konteks cepat.
-  IconData _channelIcon(PosOrder o) {
-    if (o.isDineIn) return Icons.restaurant_rounded;
-    if (o.isTakeaway) return Icons.takeout_dining_rounded;
-    return Icons.storefront_rounded;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +184,15 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
       Padding(
         padding: EdgeInsets.fromLTRB(
             widget.horizontalPadding, widget.horizontalPadding > 0 ? 12 : 0, widget.horizontalPadding, 0),
-        child: _searchBar(),
+        child: Row(children: [
+          Expanded(child: _searchBar()),
+          const SizedBox(width: 8),
+          filterIconButton(
+            active: c.historyRange != 'week' || _kind != 'all' || _pay != 'all',
+            size: 48,
+            onTap: () => _openFilter(c),
+          ),
+        ]),
       ),
       SizedBox(
         height: 2,
@@ -195,21 +231,42 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
           );
         }
         final orders = all;
+        if (widget.includeBookings && _bkRange != c.historyRange) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _loadBookings(c.historyRange));
+        }
+        final q = c.historySearch.trim().toLowerCase();
+        final bks = [
+          for (final b in _bookings)
+            if (q.isEmpty || '${b.customer} ${b.resource}'.toLowerCase().contains(q)) b,
+        ];
+        // Gabung & urut waktu menurun (booking: jam mulai; order: dibuat).
+        bool bkPaid(Booking b) => b.total - b.paid <= 0 || b.status == BookingStatus.paid;
+        final rows = <(DateTime, Object)>[
+          if (_kind != 'booking')
+            for (final o in orders)
+              if (_pay == 'all' || (_pay == 'paid') == _isPaid(o)) (o.createdAt ?? DateTime(0), o),
+          if (_kind != 'sales')
+            for (final b in bks)
+              if (_pay == 'all' || (_pay == 'paid') == bkPaid(b)) (b.startAt ?? DateTime(0), b),
+        ]..sort((a, b) => b.$1.compareTo(a.$1));
+        final bkAmount = bks
+            .where((b) => b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow)
+            .fold<int>(0, (a, b) => a + b.total);
         return Column(
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 10, widget.horizontalPadding, 0),
               child: Column(
                 children: [
-                  _filterChips(c),
-                  const SizedBox(height: 10),
-                  _summary(c.historyTotal, c.historyAmount),
+                  (_kind == 'all' && _pay == 'all')
+                      ? _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount)
+                      : _summary(rows.length, rows.fold<int>(0, (a, r) => a + (r.$2 is PosOrder ? (r.$2 as PosOrder).grandTotal : (r.$2 as Booking).total))),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: orders.isEmpty
+              child: rows.isEmpty
                   ? const StateView(
                       mascot: MascotPose.empty,
                       icon: Icons.filter_alt_off_rounded,
@@ -218,7 +275,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                       hint: 'Tak ada yang cocok dengan rentang waktu atau pencarian ini.',
                     )
                   : RefreshIndicator(
-                      onRefresh: () => c.loadHistory(silent: true),
+                      onRefresh: () async {
+                        await c.loadHistory(silent: true);
+                        await _loadBookings(c.historyRange, force: true);
+                      },
                       child: NotificationListener<ScrollNotification>(
                         // Muat halaman berikut saat mendekati bawah (infinite scroll).
                         onNotification: (n) {
@@ -227,9 +287,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                         },
                         child: ListView.separated(
                           padding: EdgeInsets.fromLTRB(widget.horizontalPadding, 0, widget.horizontalPadding, 28),
-                          itemCount: orders.length + (c.historyHasMore ? 1 : 0),
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
-                          itemBuilder: (_, i) => i >= orders.length
+                          itemCount: rows.length + (c.historyHasMore ? 1 : 0),
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) => i >= rows.length
                               ? const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8),
                                   child: Center(
@@ -237,7 +297,9 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                         width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                                   ),
                                 )
-                              : _row(context, orders[i]),
+                              : rows[i].$2 is PosOrder
+                                  ? _row(context, rows[i].$2 as PosOrder)
+                                  : _bookingRow(context, rows[i].$2 as Booking),
                         ),
                       ),
                     ),
@@ -248,43 +310,24 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
-  // Chip rentang waktu (Hari ini / 7 hari / 30 hari / Semua) — data dari server.
-  Widget _filterChips(PosController c) {
-    const items = <({String r, String label})>[
-      (r: 'today', label: 'Hari ini'),
-      (r: 'week', label: '7 hari'),
-      (r: 'month', label: '30 hari'),
-      (r: 'all', label: 'Semua'),
-    ];
-    return SizedBox(
-      height: 34,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final it = items[i];
-          final active = c.historyRange == it.r;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => c.setHistoryRange(it.r),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? BK.accentSoft : BK.card,
-                borderRadius: BorderRadius.circular(BK.rPill),
-                border: Border.all(color: active ? BK.accent : BK.line),
-              ),
-              child: Text(it.label,
-                  style: BKText.caption.copyWith(
-                      fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink2)),
-            ),
-          );
-        },
-      ),
-    );
+  // Sheet filter: Rentang (server) + Jenis + Status bayar (lokal).
+  Future<void> _openFilter(PosController c) async {
+    final res = await showFilterSheet(context, [
+      ('Rentang', const [('today', 'Hari ini'), ('week', '7 hari'), ('month', '30 hari'), ('all', 'Semua')], c.historyRange),
+      if (widget.includeBookings)
+        ('Jenis', const [('all', 'Semua'), ('booking', 'Booking'), ('sales', 'Order kasir')], _kind),
+      ('Status bayar', const [('all', 'Semua'), ('paid', 'Lunas'), ('unpaid', 'Belum lunas')], _pay),
+    ]);
+    if (res == null || !mounted) return;
+    c.setHistoryRange(res[0]);
+    setState(() {
+      if (widget.includeBookings) {
+        _kind = res[1];
+        _pay = res[2];
+      } else {
+        _pay = res[1];
+      }
+    });
   }
 
   // Ringkasan: jumlah transaksi (terfilter) + total nominal — memberi bobot agar
@@ -297,7 +340,10 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
         children: [
           const Icon(Icons.receipt_long_rounded, size: 18, color: BK.ink3),
           const SizedBox(width: 8),
-          Text('$count transaksi', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            '$count transaksi · ${const {'today': 'Hari ini', 'week': '7 hari', 'month': '30 hari', 'all': 'Semua'}[context.read<PosController>().historyRange] ?? ''}',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
+          ),
           const Spacer(),
           Text('Total', style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(width: 6),
@@ -307,86 +353,102 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     );
   }
 
+  // Kartu bergaya agenda (strip status · jam · nomor & kanal · status &
+  // nominal) — sama dgn tab Aktif & agenda Booking.
   Widget _row(BuildContext context, PosOrder o) {
-    final badge = _payBadge(o);
-    final iconColor = _isPaid(o) ? BK.live : BK.ink3;
-    // Kanal selalu tampil → baris tak pernah "polos" walau walk-in tanpa nama.
+    final st = _payStatus(o);
+    final paid = _isPaid(o);
     final channel = o.isDineIn
         ? (o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : 'Pesan di Meja')
         : o.isTakeaway
             ? 'Bawa pulang'
             : 'Kasir';
-    final meta = <String>[
-      channel,
-      if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
-      if (_time(o.createdAt) != '-') _time(o.createdAt),
-    ].join(' · ');
+    final sub = [channel, if (o.customerName.trim().isNotEmpty) o.customerName.trim()].join(' · ');
+    final d = o.createdAt;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final soft = st.$2 == BK.live ? BK.liveSoft : st.$2 == BK.crit ? BK.critSoft : st.$2 == BK.pend ? BK.pendSoft : BK.card2;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () {
-        Navigator.of(context).push(
-          adaptiveRoute(KasirOrderDetailScreen(orderId: o.id)),
-        );
-      },
+      onTap: () => Navigator.of(context).push(adaptiveRoute(KasirOrderDetailScreen(orderId: o.id))),
       child: BKCard(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(BK.r14),
-              ),
-              child: Icon(_channelIcon(o), color: iconColor, size: 22),
+        child: Row(children: [
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(color: st.$2, borderRadius: BorderRadius.circular(BK.rPill)),
+          ),
+          SizedBox(
+            width: 48,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(d != null ? '${two(d.hour)}:${two(d.minute)}' : '--:--', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              if (d != null) Text('${two(d.day)}/${two(d.month)}', style: BKText.smallN),
+            ]),
+          ),
+          Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.orderNumber, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            Pill(st.$1, fg: st.$2, bg: soft),
+            const SizedBox(height: 4),
+            Text(
+              !paid && o.balanceDue > 0 ? 'sisa Rp${rupiah(o.balanceDue)}' : 'Rp${rupiah(o.grandTotal)}',
+              style: BKText.small.copyWith(color: paid ? BK.ink2 : BK.pend),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          o.orderNumber,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.t145,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      badge,
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        'Rp${rupiah(o.grandTotal)}',
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
-                      ),
-                      if (o.balanceDue > 0) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          'Sisa Rp${rupiah(o.balanceDue)}',
-                          style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-          ],
-        ),
+          ]),
+        ]),
       ),
     );
   }
+
+
+  // Booking final — gaya & warna sama dgn agenda layar Booking (bookingTone).
+  Widget _bookingRow(BuildContext context, Booking b) {
+    final (soft, color) = bookingToneColors(bookingTone(b));
+    String two(int n) => n.toString().padLeft(2, '0');
+    final s0 = b.startAt;
+    final remaining = (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) ? 0 : b.total - b.paid;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => DetailScope.open(context, BookingDetailScreen(booking: b)),
+      child: BKCard(
+        child: Row(children: [
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.rPill)),
+          ),
+          SizedBox(
+            width: 48,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s0 != null ? '${two(s0.hour)}:${two(s0.minute)}' : '--:--', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              if (s0 != null) Text('${two(s0.day)}/${two(s0.month)}', style: BKText.smallN),
+            ]),
+          ),
+          Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(['Booking', if (b.resource.trim().isNotEmpty) b.resource].join(' · '),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            statusPill(b.status),
+            const SizedBox(height: 4),
+            Text(remaining > 0 ? 'sisa Rp${rupiah(remaining)}' : 'Rp${rupiah(b.total)}',
+                style: BKText.small.copyWith(color: remaining > 0 ? color : BK.ink2)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
 }

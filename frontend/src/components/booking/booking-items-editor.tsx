@@ -152,27 +152,19 @@ export function BookingItemAdder({
 
   return (
     <>
-      <div className="space-y-2">
-        <div
-          className="grid gap-2"
-          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-        >
-          {shown.map(({ k, label: l, icon: Icon }) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => open(k)}
-              className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white px-2 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-[var(--bookinaja-400)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
-            >
-              <Icon className="h-4 w-4 text-[var(--bookinaja-600)]" />+ {l}
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          {sessionActive
-            ? "Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai."
-            : "Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah. Terkunci setelah lunas."}
-        </p>
+      {/* Satu tap → dialog item. Grid 2 kolom (4 di layar lebar), paritas mobile. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {shown.map(({ k, label: l, icon: Icon }) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => open(k)}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-sm font-medium text-[var(--bookinaja-600)] transition hover:border-[var(--bookinaja-300)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)]"
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{l}</span>
+          </button>
+        ))}
       </div>
 
       <Dialog open={kind !== null} onOpenChange={(v) => !v && setKind(null)}>
@@ -257,6 +249,8 @@ export function ReduceItemButton({
   name,
   unitPrice,
   onChanged,
+  open: openProp,
+  onOpenChange,
 }: {
   bookingId: string;
   kind: "option" | "order";
@@ -264,8 +258,14 @@ export function ReduceItemButton({
   name?: string;
   unitPrice: number;
   onChanged: () => void | Promise<void>;
+  /** Mode terkontrol (dibuka dari sheet aksi baris) — tanpa tombol pemicu. */
+  open?: boolean;
+  onOpenChange?: (v: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [busy, setBusy] = useState(false);
   if (!itemId) return null;
   const run = async () => {
@@ -283,7 +283,7 @@ export function ReduceItemButton({
   };
   return (
     <>
-      <button
+      {controlled ? null : <button
         type="button"
         aria-label={`Kurangi ${name}`}
         title="Kurangi 1"
@@ -292,7 +292,7 @@ export function ReduceItemButton({
         className="ml-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-white/15 dark:hover:bg-red-500/10"
       >
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}
-      </button>
+      </button>}
       <AlertDialog open={open} onOpenChange={(v) => !busy && setOpen(v)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -333,6 +333,8 @@ export function SwapPackageButton({
   sessionActive,
   packages,
   onChanged,
+  open: openProp,
+  onOpenChange,
 }: {
   bookingId: string;
   optionId?: string;
@@ -344,8 +346,13 @@ export function SwapPackageButton({
   sessionActive: boolean;
   packages: PackageRule[];
   onChanged: () => void | Promise<void>;
+  open?: boolean;
+  onOpenChange?: (v: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [picked, setPicked] = useState("");
   const [saving, setSaving] = useState(false);
   if (!optionId) return null;
@@ -369,7 +376,7 @@ export function SwapPackageButton({
 
   return (
     <>
-      <button
+      {controlled ? null : <button
         type="button"
         onClick={() => {
           setPicked("");
@@ -378,7 +385,7 @@ export function SwapPackageButton({
         className="ml-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:border-[var(--bookinaja-400)] hover:text-[var(--bookinaja-700)] dark:border-white/15 dark:text-slate-300"
       >
         <Repeat className="h-3.5 w-3.5" /> Ganti
-      </button>
+      </button>}
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
         <DialogContent className="rounded-2xl sm:max-w-md">
           <DialogHeader>

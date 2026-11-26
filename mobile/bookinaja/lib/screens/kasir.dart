@@ -45,6 +45,13 @@ Future<void> _editCartQty(
 ) async {
   final qty = await showQtyInput(context, name: item.name, current: current);
   if (qty == null || !context.mounted) return;
+  // Batasi ke stok (paritas setKey web): toast + set ke sisa maksimal.
+  final err = PosController.stockError(item, qty);
+  if (err != null) {
+    BkToast.error(context, err);
+    ctrl.setQty(item, PosController.stockLimit(item) ?? qty);
+    return;
+  }
   ctrl.setQty(item, qty);
 }
 
@@ -819,6 +826,12 @@ class _DashedBorderPainter extends CustomPainter {
       old.color != color || old.radius != radius;
 }
 
+/// Tambah 1 ke keranjang; tolak + toast bila melebihi stok (paritas web).
+void _tryAdd(BuildContext context, PosController ctrl, MenuItem m) {
+  final err = ctrl.add(m);
+  if (err != null) BkToast.error(context, err);
+}
+
 class _MenuCard extends StatelessWidget {
   final MenuItem m;
   const _MenuCard(this.m);
@@ -835,7 +848,7 @@ class _MenuCard extends StatelessWidget {
         // Kontrol qty ringkas mengambang di sudut gambar (bukan CTA "Tambah"
         // besar yang membuat katalog ramai & tinggi kartu tak seragam).
         return InkWell(
-          onTap: () => ctrl.add(m),
+          onTap: () => _tryAdd(context, ctrl, m),
           borderRadius: BorderRadius.circular(BK.radius),
           child: BKCard(
             padding: EdgeInsets.zero,
@@ -877,11 +890,11 @@ class _MenuCard extends StatelessWidget {
                         right: 8,
                         bottom: 8,
                         child: qty == 0
-                            ? _addFab(() => ctrl.add(m))
+                            ? _addFab(() => _tryAdd(context, ctrl, m))
                             : _qtyPill(
                                 qty,
                                 () => ctrl.remove(m),
-                                () => ctrl.add(m),
+                                () => _tryAdd(context, ctrl, m),
                                 () => _editCartQty(context, ctrl, m, qty),
                               ),
                       ),
@@ -1211,7 +1224,7 @@ class _CartBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _miniStep(Icons.add, () => ctrl.add(l.item)),
+                    _miniStep(Icons.add, () => _tryAdd(context, ctrl, l.item)),
                   ],
                 ),
               );

@@ -68,20 +68,35 @@ class InventoryRepository {
     required bool track,
     String unit = '',
     double? lowStockThreshold,
+    double? costPrice, // null = tak diubah
   }) async {
     final res = await _api.put('/admin/inventory/items/$itemId/track', body: {
       'track_stock': track,
       'unit': unit,
       'low_stock_threshold': lowStockThreshold,
+      'cost_price': ?costPrice,
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
 
   /// Kartu stok (riwayat mutasi) satu item.
-  Future<List<StockMovement>> movements(String itemId, {int limit = 100}) async {
-    final res = await _api.get('/admin/inventory/items/$itemId/movements?limit=$limit');
+  Future<List<StockMovement>> movements(String itemId, {int limit = 100}) async =>
+      (await movementsPage(itemId, limit: limit)).rows;
+
+  /// Kartu stok berhalaman. [dir]: 'in' | 'out' | '' (semua). total = jumlah
+  /// baris sesuai filter (utk "muat lagi").
+  Future<({List<StockMovement> rows, int total})> movementsPage(
+    String itemId, {
+    int limit = 30,
+    int offset = 0,
+    String dir = '',
+  }) async {
+    final q = 'limit=$limit&offset=$offset${dir.isEmpty ? '' : '&dir=$dir'}';
+    final res = await _api.get('/admin/inventory/items/$itemId/movements?$q');
     final list = (res is Map && res['movements'] is List) ? res['movements'] as List : const [];
-    return list.whereType<Map>().map((e) => StockMovement.fromJson(Map<String, dynamic>.from(e))).toList();
+    final rows = list.whereType<Map>().map((e) => StockMovement.fromJson(Map<String, dynamic>.from(e))).toList();
+    final total = res is Map && res['total'] is num ? (res['total'] as num).toInt() : rows.length;
+    return (rows: rows, total: total);
   }
 
   /// Sesi opname terbuka + baris (session null bila tak ada).
@@ -161,10 +176,14 @@ class InventoryRepository {
   }
 
   /// Daftar bahan baku + item terlacak (kandidat bahan) untuk picker resep.
-  Future<List<InventoryItem>> ingredients({String search = ''}) async {
-    final path = search.trim().isEmpty
-        ? '/admin/inventory/ingredients'
-        : '/admin/inventory/ingredients?search=${Uri.encodeComponent(search.trim())}';
+  /// [includeSellable] = ikut produk jual yg stoknya dilacak (mis. Mie Goreng
+  /// jadi bahan M+Telor) — dipakai picker resep, paritas web.
+  Future<List<InventoryItem>> ingredients({String search = '', bool includeSellable = false}) async {
+    final q = <String>[
+      if (search.trim().isNotEmpty) 'search=${Uri.encodeComponent(search.trim())}',
+      if (includeSellable) 'include_sellable=1',
+    ];
+    final path = '/admin/inventory/ingredients${q.isEmpty ? '' : '?${q.join('&')}'}';
     final res = await _api.get(path);
     final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
     return list.whereType<Map>().map((e) => InventoryItem.fromJson(Map<String, dynamic>.from(e))).toList();

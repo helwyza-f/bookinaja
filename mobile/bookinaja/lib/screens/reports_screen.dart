@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +17,8 @@ import '../state/inventory_controller.dart';
 import '../state/async_value.dart';
 import '../state/report_period.dart';
 import '../state/reports_controller.dart';
+import '../ui/stat_list_card.dart';
+import '../ui/filter_controls.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/range_calendar_sheet.dart';
@@ -43,11 +46,17 @@ class ReportsScreen extends StatelessWidget {
     // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
     // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
     final auth = context.watch<AuthController>();
-    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead])) {
+    if (!auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking])) {
       return const _ReportsLocked();
     }
+    // Izin laporan penjualan per kanal saja → hanya Penjualan/Transaksi/Uang
+    // Masuk, tanpa laba/biaya. Kanal booking/kasir dari izin + mode workspace.
+    final full = auth.can(Perm.reportsFinance);
+    final canBooking = auth.bookingEnabled && (full || auth.can(Perm.reportsBooking));
+    final canPos = auth.posModeActive && (full || auth.can(Perm.reportsCashier));
     return ChangeNotifierProvider(
-      create: (ctx) => ReportsController(ctx.read<ReportsRepository>()),
+      create: (ctx) => ReportsController(ctx.read<ReportsRepository>(),
+          fullReports: full, canBooking: canBooking, canPos: canPos),
       child: const _Home(),
     );
   }
@@ -186,7 +195,10 @@ class _Home extends StatelessWidget {
     // bukan hanya hasPosActivity (dulu menyembunyikan Kas di tenant booking_only
     // yang mengaktifkan kas).
     final cash = context.watch<CashController>();
-    final kinds = <ReportKind>[
+    final limited = !c.fullReports;
+    final kinds = limited
+        ? const [ReportKind.sales, ReportKind.cashIn, ReportKind.transaksi]
+        : <ReportKind>[
       // Terlaris disatukan ke dalam Laporan Penjualan (section Produk/Layanan).
       ReportKind.sales,
       ReportKind.cashIn,
@@ -223,7 +235,7 @@ class _Home extends StatelessWidget {
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
         actions: [
-          Padding(
+          if (!limited) Padding(
             padding: const EdgeInsets.only(right: 12),
             child: _RecapButton(
               onTap: () => Navigator.of(context)
@@ -243,7 +255,8 @@ class _Home extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
-                _RingkasanHeader(bundle: b, prev: c.prevSummary),
+                if (c.selectable) ...[_ChannelBar(controller: c), const SizedBox(height: 12)],
+                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: !limited && c.channel == 'all'),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -342,6 +355,9 @@ class _DetailState extends State<_Detail> {
   bool _printing = false;
   bool _exporting = false;
   String? _lastRangeKey;
+  /// Laporan penjualan yang punya filter kanal (Semua/Booking/Kasir).
+  bool get _channelKind =>
+      kind == ReportKind.sales || kind == ReportKind.cashIn || kind == ReportKind.transaksi;
 
   ReportKind get kind => widget.kind;
 
@@ -362,12 +378,12 @@ class _DetailState extends State<_Detail> {
         c.ensureBreakdown(); // drill-down kanal/kasir/jam
         // Ringkasan kini juga tampilkan Layanan terlaris (resource booking) →
         // muat resource-mix bila mode punya booking.
-        if (context.read<AuthController>().bookingEnabled) c.ensureResourceMix();
+        if (context.read<AuthController>().bookingEnabled && !c.cashierOnly) c.ensureResourceMix();
         break;
       case ReportKind.terlaris:
         final auth = context.read<AuthController>();
         if (auth.hasPosActivity) c.ensureSales();
-        if (auth.bookingEnabled) c.ensureResourceMix();
+        if (auth.bookingEnabled && !c.cashierOnly) c.ensureResourceMix();
         break;
       case ReportKind.pelanggan:
         c.ensureCustomers();
@@ -399,8 +415,8 @@ class _DetailState extends State<_Detail> {
   Widget build(BuildContext context) {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
-    if (kind.periodMode == _PeriodMode.range && _lastRangeKey != c.range.key) {
-      _lastRangeKey = c.range.key;
+    if (kind.periodMode == _PeriodMode.range && _lastRangeKey != c.loadKey) {
+      _lastRangeKey = c.loadKey;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
@@ -417,7 +433,9 @@ class _DetailState extends State<_Detail> {
         elevation: 0,
         centerTitle: false,
         titleSpacing: 8,
-        title: Text(kind.label, style: BKText.title),
+        title: Text(
+            _channelKind && c.channel != 'all' ? '${kind.label} ${c.channel == 'pos' ? 'Kasir' : 'Booking'}' : kind.label,
+            style: BKText.title),
         actions: [
           if (kind == ReportKind.sales)
             IconButton(
@@ -447,6 +465,7 @@ class _DetailState extends State<_Detail> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
+                if (_channelKind && c.selectable) ...[_ChannelBar(controller: c), const SizedBox(height: 12)],
                 _DetailHero(kind: kind, bundle: b, prev: c.prevSummary, sales: c.sales),
                 if (kind != ReportKind.stok) const SizedBox(height: 16),
                 ..._sectionFor(context, c, auth, b),
@@ -625,7 +644,7 @@ class _DetailState extends State<_Detail> {
       case ReportKind.sales:
       case ReportKind.terlaris:
         await c.ensureSales();
-        if (auth.bookingEnabled) await c.ensureResourceMix();
+        if (auth.bookingEnabled && !c.cashierOnly) await c.ensureResourceMix();
         final sd = c.sales.data;
         final hybrid = b.bookingRevenue > 0 || b.posRevenue > 0;
         // Produk terlaris (POS) & layanan terbooking, urut jumlah terbanyak.
@@ -1070,7 +1089,9 @@ class _DetailHero extends StatelessWidget {
             ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
         final aging = context.watch<ReportsController>().aging.data;
-        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}',
+        // Posisi saat ini (semua nota belum lunas), bukan per periode — sama
+        // dgn bucket umur & daftar pelanggan di bawahnya (= web).
+        return _hero('Total piutang', aging == null ? '…' : 'Rp ${rupiah(aging.totalAmount)}',
             aging == null ? 'Nota belum lunas' : '${aging.totalCount} nota belum lunas', null);
       case ReportKind.biaya:
         return _hero(
@@ -1320,13 +1341,14 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
   void initState() {
     super.initState();
     // Tanpa POS tapi ada booking → mulai di tab Layanan.
-    if (!widget.auth.hasPosActivity && widget.auth.bookingEnabled) _tab = 1;
+    if (!widget.auth.hasPosActivity && widget.auth.bookingEnabled && !context.read<ReportsController>().cashierOnly) _tab = 1;
   }
 
   @override
   Widget build(BuildContext context) {
-    final showProduk = widget.auth.hasPosActivity;
-    final showLayanan = widget.auth.bookingEnabled;
+    final showProduk = widget.auth.hasPosActivity && !context.watch<ReportsController>().bookingOnly;
+    // Laporan kasir: data booking disembunyikan (backend sudah membatasi ke POS).
+    final showLayanan = widget.auth.bookingEnabled && !context.watch<ReportsController>().cashierOnly;
     final both = showProduk && showLayanan;
     final tab = both ? _tab : (showProduk ? 0 : 1);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1446,15 +1468,18 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
 class _RingkasanHeader extends StatelessWidget {
   final ReportBundle bundle;
   final ReportBundle? prev;
-  const _RingkasanHeader({required this.bundle, this.prev});
+  final bool showLaba;
+  const _RingkasanHeader({required this.bundle, this.prev, this.showLaba = true});
 
   @override
   Widget build(BuildContext context) {
     final b = bundle;
     return Column(
       children: [
-        _labaHero(b, prev),
-        const SizedBox(height: 12),
+        if (showLaba) ...[
+          _labaHero(b, prev),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
           Expanded(child: _kpi('Omzet', 'Rp ${rupiah(b.omzet)}', BK.accent, Icons.trending_up_rounded,
               _delta(b.omzet, prev?.omzet, true))),
@@ -1694,7 +1719,8 @@ class _SalesSectionState extends State<_SalesSection> {
         // (hero) → kenapa segitu (Rincian omzet) → dari mana (kanal/metode) →
         // kapan (tren) → siapa yang jual (per kasir/jam) → apa yang laku
         // (terlaris). Section seragam: label + kartu, jeda 20.
-        final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity;
+        final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity &&
+            context.watch<ReportsController>().channel == 'all';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2523,15 +2549,7 @@ class _TxnSection extends StatelessWidget {
           onSelected: (v) => c.setTxnFilter(f.copyWith(status: v)),
         ),
       ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: _filterMenu<String?>(
-          label: f.typeLabel,
-          value: f.type,
-          items: const {null: 'Semua kanal', 'booking': 'Booking', 'pos': 'Kasir'},
-          onSelected: (v) => c.setTxnFilter(f.copyWith(type: v)),
-        ),
-      ),
+      // Kanal booking/kasir kini lewat _ChannelBar di atas laporan.
     ]);
   }
 
@@ -2605,37 +2623,46 @@ class _AgingBuckets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget cell(String label, int count, int amount, Color color) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.r10),
-              border: Border.all(color: BK.line),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Text(label, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
-              ]),
-              const SizedBox(height: 6),
-              Text('Rp ${rupiah(amount)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text('$count nota', style: BKText.hintN),
+    final total = aging.amt0 + aging.amt1 + aging.amt2;
+    final buckets = [
+      ('0–7 hari', aging.count0, aging.amt0, BK.live),
+      ('8–30 hari', aging.count1, aging.amt1, BK.pend),
+      ('>30 hari', aging.count2, aging.amt2, BK.crit),
+    ];
+    // Satu kartu: bar proporsi + 3 baris (label · nota · nominal rata kanan) —
+    // nominal tak pernah terpotong seperti grid 3 kolom sebelumnya.
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: SizedBox(
+            height: 6,
+            child: total <= 0
+                ? Container(color: BK.line)
+                : Row(children: [
+                    for (final b in buckets)
+                      if (b.$3 > 0) Expanded(flex: b.$3, child: Container(color: b.$4)),
+                  ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final b in buckets)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: b.$4, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Text(b.$1, style: BKText.body),
+              const SizedBox(width: 6),
+              Text('· ${b.$2} nota', style: BKText.hintN),
+              const Spacer(),
+              Text('Rp ${rupiah(b.$3)}',
+                  style: BKText.bodyStrong.copyWith(color: b.$3 == 0 ? BK.ink3 : BK.ink)),
             ]),
           ),
-        );
-    return Row(children: [
-      cell('0–7 hr', aging.count0, aging.amt0, BK.live),
-      const SizedBox(width: 8),
-      cell('8–30 hr', aging.count1, aging.amt1, BK.pend),
-      const SizedBox(width: 8),
-      cell('>30 hr', aging.count2, aging.amt2, BK.crit),
-    ]);
+      ]),
+    );
   }
 }
 
@@ -2661,66 +2688,14 @@ class _PiutangSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: BK.pendSoft,
-                borderRadius: BorderRadius.circular(BK.radius),
-                border: Border.all(color: BK.pend.withValues(alpha: 0.25)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Total piutang',
-                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
-                const SizedBox(height: 6),
-                Text('Rp ${rupiah(bundle.piutang)}',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
-              ]),
-            ),
             if (agingHasData) ...[
-              const SizedBox(height: 12),
+              _sectionLabel('UMUR PIUTANG'),
+              const SizedBox(height: 8),
               _AgingBuckets(aging: aging),
             ],
             if (controller.receivablesByCustomer.isNotEmpty) ...[
               const SizedBox(height: 16),
-              _sectionLabel('PER PELANGGAN', count: controller.receivablesByCustomer.length),
-              const SizedBox(height: 8),
-              BKCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: Column(children: [
-                  for (int i = 0; i < controller.receivablesByCustomer.length; i++) ...[
-                    _DebtorTile(controller.receivablesByCustomer[i]),
-                    if (i < controller.receivablesByCustomer.length - 1) const Divider(height: 1, color: BK.line),
-                  ],
-                ]),
-              ),
-            ],
-            const SizedBox(height: 16),
-            _sectionLabel('BELUM LUNAS', count: unpaid.length),
-            const SizedBox(height: 8),
-            if (unpaid.isEmpty)
-              _empty('Tidak ada tagihan tertunggak di halaman ini.')
-            else
-              BKCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: Column(children: [
-                  for (int i = 0; i < unpaid.length; i++) ...[
-                    _TxnRowTile(unpaid[i], showOutstanding: true),
-                    if (i < unpaid.length - 1) const Divider(height: 1, color: BK.line),
-                  ],
-                ]),
-              ),
-            if (page.hasMore) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: OutlinedButton(
-                  onPressed: controller.loadingMore ? null : controller.loadMoreTxns,
-                  style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
-                  child: controller.loadingMore
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Muat lebih banyak'),
-                ),
-              ),
+              _DebtorList(rows: controller.receivablesByCustomer),
             ],
           ],
         );
@@ -2753,35 +2728,14 @@ class _PembatalanSection extends StatelessWidget {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        Widget stat(String label, int count, int value, Color color) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text('$count', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                  Text('Rp ${rupiah(value)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                ]),
-              ),
-            );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              stat('Dibatalkan', d.cancelledCount, d.cancelledValue, BK.crit),
-              const SizedBox(width: 8),
-              stat('No-show', d.noshowCount, d.noshowValue, BK.pend),
-              const SizedBox(width: 8),
-              stat('Perlu refund', d.refundCount, d.refundValue, BK.accent),
+            StatListCard([
+              StatRow('Dibatalkan', '${d.cancelledCount} · Rp${rupiah(d.cancelledValue)}', dot: BK.crit),
+              StatRow('No-show', '${d.noshowCount} · Rp${rupiah(d.noshowValue)}', dot: BK.pend),
+              StatRow('Perlu refund', '${d.refundCount} · Rp${rupiah(d.refundValue)}', dot: BK.accent,
+                  valueColor: d.refundCount > 0 ? BK.accent : null),
             ]),
             if (controller.cancelReasons.isNotEmpty) ...[
               const SizedBox(height: 18),
@@ -2929,37 +2883,14 @@ class _DihapusSection extends StatelessWidget {
       loading: () => const _CardLoading(lines: 4),
       error: (e) => _sectionError('$e'),
       data: (d) {
-        Widget stat(String label, String value, Color color, {String? sub}) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                  if (sub != null) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
-                ]),
-              ),
-            );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              stat('Dihapus', '${d.entries}', BK.crit,
-                  sub: 'Rp ${rupiah(d.totalValue)}'),
-              const SizedBox(width: 8),
-              stat('Booking / Kasir', '${d.bookingCount} / ${d.posCount}', BK.ink3),
-              const SizedBox(width: 8),
-              stat('Sudah dibayar', 'Rp ${rupiah(d.paidValue)}', BK.accent,
-                  sub: 'tinjau refund'),
+            StatListCard([
+              StatRow('Booking', '${d.bookingCount} nota', dot: BK.accent),
+              StatRow('Kasir', '${d.posCount} nota', dot: BK.ink3),
+              StatRow('Sudah dibayar', 'Rp${rupiah(d.paidValue)}', dot: BK.pend,
+                  sub: 'Uang masuk yang perlu ditinjau refund', valueColor: d.paidValue > 0 ? BK.pend : null),
             ]),
             if (d.paidValue > 0) ...[
               const SizedBox(height: 10),
@@ -3138,27 +3069,13 @@ class _StokSectionState extends State<_StokSection> {
             snap.data ?? (<InventoryItem>[], <RecipeMenu>[], <OpnameView>[]);
         final low = items.where((e) => e.status == 'low').length;
         final out = items.where((e) => e.status == 'out').length;
-        final value = items.fold<int>(0, (s, e) => s + (e.stockQty * e.costPrice).round());
-
-        Widget stat(String label, String v, Color c) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                ]),
-              ),
-            );
+        final value = items.fold<int>(0, (s, e) => s + ((e.stockQty > 0 ? e.stockQty : 0) * e.costPrice).round());
+        // HPP & untung: menu ber-resep + produk jual dilacak ber-harga beli
+        // (paritas /admin/reports/stock web).
+        final marginRows = <(String, int, int)>[
+          for (final m in recipeMenus) (m.name, m.itemPrice, m.hppPerPortion),
+          for (final it in items.where((e) => e.hasMargin)) (it.name, it.price.round(), it.costPrice.round()),
+        ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3166,11 +3083,6 @@ class _StokSectionState extends State<_StokSection> {
             reportHeroCard('Nilai stok', 'Rp ${rupiah(value)}',
                 '${items.length} item dilacak · $low menipis · $out habis', null),
             const SizedBox(height: 16),
-            Row(children: [
-              stat('Item dilacak', '${items.length}', BK.accent),
-              const SizedBox(width: 8),
-              stat('Menipis / Habis', '$low / $out', out > 0 ? BK.crit : BK.pend),
-            ]),
             const SizedBox(height: 18),
             _sectionLabel('DAFTAR', count: items.length),
             const SizedBox(height: 8),
@@ -3186,16 +3098,16 @@ class _StokSectionState extends State<_StokSection> {
                   ],
                 ]),
               ),
-            if (recipeMenus.isNotEmpty) ...[
+            if (marginRows.isNotEmpty) ...[
               const SizedBox(height: 18),
-              _sectionLabel('HPP & MARGIN MENU', count: recipeMenus.length),
+              _sectionLabel('HPP & UNTUNG MENU', count: marginRows.length),
               const SizedBox(height: 8),
               BKCard(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                 child: Column(children: [
-                  for (int i = 0; i < recipeMenus.length; i++) ...[
-                    _marginRow(recipeMenus[i]),
-                    if (i < recipeMenus.length - 1) const Divider(height: 1, color: BK.line),
+                  for (int i = 0; i < marginRows.length; i++) ...[
+                    _marginRow(marginRows[i]),
+                    if (i < marginRows.length - 1) const Divider(height: 1, color: BK.line),
                   ],
                 ]),
               ),
@@ -3213,24 +3125,26 @@ class _StokSectionState extends State<_StokSection> {
   }
 
   // Baris HPP & margin per menu ber-resep.
-  Widget _marginRow(RecipeMenu m) {
-    final marginPos = m.margin >= 0;
+  Widget _marginRow((String, int, int) r) {
+    final (name, price, hpp) = r;
+    final margin = price - hpp;
+    final marginPos = margin >= 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            Text(name, style: BKText.bodyStrong),
             const SizedBox(height: 2),
-            Text('Jual Rp${rupiah(m.itemPrice)} · HPP Rp${rupiah(m.hppPerPortion)}', style: BKText.hintN),
+            Text('Jual Rp${rupiah(price)} · HPP Rp${rupiah(hpp)}', style: BKText.hintN),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('Rp${rupiah(m.margin)}',
+          Text('Rp${rupiah(margin)}',
               style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: marginPos ? BK.live : BK.crit)),
-          if (m.itemPrice > 0)
-            Text('${m.marginPct}%', style: BKText.hintN.copyWith(color: marginPos ? BK.live : BK.crit)),
+          if (price > 0)
+            Text('${(margin / price * 100).round()}%', style: BKText.hintN.copyWith(color: marginPos ? BK.live : BK.crit)),
         ]),
       ]),
     );
@@ -3302,7 +3216,7 @@ class _StokSectionState extends State<_StokSection> {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            Text(it.name, style: BKText.bodyStrong),
             const SizedBox(height: 2),
             Row(children: [
               Container(
@@ -3319,7 +3233,7 @@ class _StokSectionState extends State<_StokSection> {
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           if (it.costPrice > 0)
-            Text('Rp ${rupiah((it.stockQty * it.costPrice).round())}', style: BKText.hintN),
+            Text('Rp${rupiah(((it.stockQty > 0 ? it.stockQty : 0) * it.costPrice).round())}', style: BKText.hintN),
         ]),
       ]),
     );
@@ -3803,8 +3717,7 @@ void _openTxn(BuildContext context, TxnRow t) {
 
 class _TxnRowTile extends StatelessWidget {
   final TxnRow t;
-  final bool showOutstanding;
-  const _TxnRowTile(this.t, {this.showOutstanding = false});
+  const _TxnRowTile(this.t);
 
   @override
   Widget build(BuildContext context) {
@@ -3860,8 +3773,8 @@ class _TxnRowTile extends StatelessWidget {
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(
-              showOutstanding ? 'Sisa Rp ${rupiah(t.outstanding)}' : 'Rp ${rupiah(t.total)}',
-              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: showOutstanding ? BK.pend : BK.ink),
+              'Rp ${rupiah(t.total)}',
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.ink),
             ),
             const SizedBox(height: 3),
             _payPill(t.paymentStatus),
@@ -4087,6 +4000,99 @@ class _InsightBars extends StatelessWidget {
 }
 
 /// Satu pelanggan berpiutang + tombol tagih via WhatsApp.
+/// Daftar piutang per pelanggan: cari (nama/no HP) + urutan Terbesar/Terlama.
+/// Tagih WA ada di layar detail pelanggan — baris cukup nama, info, nominal.
+class _DebtorList extends StatefulWidget {
+  final List<InsightRow> rows;
+  const _DebtorList({required this.rows});
+  @override
+  State<_DebtorList> createState() => _DebtorListState();
+}
+
+class _DebtorListState extends State<_DebtorList> {
+  final _q = TextEditingController();
+  bool _oldest = false; // urut: false = sisa terbesar, true = nota terlama
+  bool _overdue = false; // hanya yang lewat 30 hari
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  static int _age(InsightRow r) => r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
+
+  Future<void> _openFilter() async {
+    final res = await showFilterSheet(context, [
+      ('Urutkan', const [('size', 'Sisa terbesar'), ('age', 'Nota terlama')], _oldest ? 'age' : 'size'),
+      ('Tampilkan', const [('all', 'Semua pelanggan'), ('overdue', 'Lewat 30 hari')], _overdue ? 'overdue' : 'all'),
+    ]);
+    if (res == null) return;
+    setState(() {
+      _oldest = res[0] == 'age';
+      _overdue = res[1] == 'overdue';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.text.trim().toLowerCase();
+    final rows = widget.rows
+        .where((r) => q.isEmpty || r.label.toLowerCase().contains(q) || r.phone.contains(q))
+        .where((r) => !_overdue || _age(r) > 30)
+        .toList();
+    if (_oldest) {
+      rows.sort((a, b) => (a.date ?? DateTime(2100)).compareTo(b.date ?? DateTime(2100)));
+    } else {
+      rows.sort((a, b) => b.value.compareTo(a.value));
+    }
+    final filtered = _oldest || _overdue;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionLabel('PER PELANGGAN', count: widget.rows.length),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Cari nama / nomor…',
+              prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+              suffixIcon: _q.text.isEmpty
+                  ? null
+                  : IconButton(icon: const Icon(Icons.close, size: 18, color: BK.ink3), onPressed: () => setState(_q.clear)),
+              isDense: true,
+              filled: true,
+              fillColor: BK.card,
+              border: border,
+              enabledBorder: border,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        filterIconButton(active: filtered, onTap: _openFilter),
+      ]),
+      const SizedBox(height: 8),
+      if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: Text('Tidak ada yang cocok', style: BKText.hintN)),
+        )
+      else
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Column(children: [
+            for (int i = 0; i < rows.length; i++) ...[
+              _DebtorTile(rows[i]),
+              if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
 class _DebtorTile extends StatelessWidget {
   final InsightRow r;
   const _DebtorTile(this.r);
@@ -4100,43 +4106,257 @@ class _DebtorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final age = r.date == null ? 0 : DateTime.now().difference(r.date!).inDays;
-    final wa = _wa(r.phone);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text(
-              '${r.count} nota · tertua $age hari${r.extra > 0 ? ' · sisa DP Rp ${rupiah(r.extra)}' : ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: BKText.hintN,
-            ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Text('Rp ${rupiah(r.value)}',
-            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: age > 30 ? BK.crit : BK.ink)),
-        if (wa.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Tagih via WhatsApp',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chat_outlined, size: 20, color: BK.live),
-            onPressed: () async {
-              final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(r.value)}'
-                  '${r.count > 1 ? ' (${r.count} nota)' : ''}. Terima kasih.';
-              final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
-              if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && context.mounted) {
-                BkToast.error(context, 'Tak bisa membuka WhatsApp');
-              }
-            },
+    // Nota bertanggal ke depan (booking belum jalan) → 0, bukan minus.
+    final age = r.date == null ? 0 : math.max(0, DateTime.now().difference(r.date!).inDays);
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => _ReceivablesCustomerScreen(debtor: r),
+      )),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('${r.count} nota · ${age == 0 ? 'hari ini' : '$age hari'}', style: BKText.hintN),
+            ]),
           ),
-        ],
-      ]),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(r.value)}',
+                style: BKText.bodyStrong.copyWith(color: age > 30 ? BK.crit : BK.ink)),
+            if (r.extra > 0) ...[
+              const SizedBox(height: 2),
+              Text('DP Rp ${rupiah(r.extra)}', style: BKText.hintN),
+            ],
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+enum _RcvSort { oldest, newest, largest }
+
+/// Drill Piutang per pelanggan — semua nota belum lunasnya (posisi saat ini,
+/// lintas periode). Hero + tombol Tagih WA + daftar nota ringkas; urut/filter
+/// lewat ikon (sheet). Baris → detail nota. Paritas web receivables/customer.
+class _ReceivablesCustomerScreen extends StatefulWidget {
+  final InsightRow debtor;
+  const _ReceivablesCustomerScreen({required this.debtor});
+  @override
+  State<_ReceivablesCustomerScreen> createState() => _ReceivablesCustomerScreenState();
+}
+
+class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> {
+  late Future<List<TxnRow>> _future;
+  String _channel = 'all'; // all | booking | pos
+  String _age = 'all'; // all | 0_7 | 8_30 | 30_plus
+  String _pay = 'all'; // all | dp | unpaid
+  _RcvSort _sort = _RcvSort.oldest;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() => _future = context.read<ReportsRepository>().receivablesForCustomer(widget.debtor.id);
+
+  static int _days(TxnRow t) => t.date == null ? 0 : DateTime.now().difference(t.date!).inDays.clamp(0, 1 << 30);
+
+  static String _bucket(int d) => d <= 7 ? '0_7' : (d <= 30 ? '8_30' : '30_plus');
+
+  bool get _filtered => _channel != 'all' || _age != 'all' || _pay != 'all' || _sort != _RcvSort.oldest;
+
+  List<TxnRow> _apply(List<TxnRow> rows) {
+    final out = rows.where((t) {
+      if (_channel == 'booking' && t.isPos) return false;
+      if (_channel == 'pos' && !t.isPos) return false;
+      if (_age != 'all' && _bucket(_days(t)) != _age) return false;
+      if (_pay == 'dp' && t.paid <= 0) return false;
+      if (_pay == 'unpaid' && t.paid > 0) return false;
+      return true;
+    }).toList();
+    int ts(TxnRow t) => t.date?.millisecondsSinceEpoch ?? 0;
+    out.sort((a, b) => switch (_sort) {
+          _RcvSort.largest => b.outstanding.compareTo(a.outstanding),
+          _RcvSort.newest => ts(b).compareTo(ts(a)),
+          _RcvSort.oldest => ts(a).compareTo(ts(b)),
+        });
+    return out;
+  }
+
+  Future<void> _openFilter(bool mixed) async {
+    final res = await showFilterSheet(context, [
+      ('Urutkan', const [('oldest', 'Terlama dulu'), ('newest', 'Terbaru dulu'), ('largest', 'Sisa terbesar')], _sort.name),
+      ('Umur', const [('all', 'Semua'), ('0_7', '0–7 hari'), ('8_30', '8–30 hari'), ('30_plus', 'Lewat 30 hari')], _age),
+      ('Status bayar', const [('all', 'Semua'), ('dp', 'Sudah DP'), ('unpaid', 'Belum bayar')], _pay),
+      if (mixed) ('Kanal', const [('all', 'Semua'), ('booking', 'Booking'), ('pos', 'Kasir')], _channel),
+    ]);
+    if (res == null) return;
+    setState(() {
+      _sort = _RcvSort.values.byName(res[0]);
+      _age = res[1];
+      _pay = res[2];
+      if (mixed) _channel = res[3];
+    });
+  }
+
+  Future<void> _tagih(String wa, int total, int count) async {
+    final r = widget.debtor;
+    final msg = 'Halo ${r.label}, kami ingin mengingatkan sisa tagihan Anda sebesar Rp ${rupiah(total)}'
+        '${count > 1 ? ' ($count nota)' : ''}. Terima kasih.';
+    final uri = Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      BkToast.error(context, 'Tak bisa membuka WhatsApp');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.debtor;
+    final wa = _DebtorTile._wa(r.phone);
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text(r.label, style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        body: FutureBuilder<List<TxnRow>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.all(16), child: _CardLoading(lines: 4));
+            }
+            if (snap.hasError) return _errorView(context, '${snap.error}', () async => setState(_load));
+            final all = snap.data ?? const <TxnRow>[];
+            final rows = _apply(all);
+            final total = all.fold<int>(0, (s, t) => s + t.outstanding);
+            final oldest = all.fold<int>(0, (m, t) => _days(t) > m ? _days(t) : m);
+            final mixed = all.any((t) => t.isPos) && all.any((t) => !t.isPos);
+            return RefreshIndicator(
+              onRefresh: () async {
+                setState(_load);
+                await _future;
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  reportHeroCard(
+                    'Sisa piutang',
+                    'Rp ${rupiah(total)}',
+                    [
+                      '${all.length} nota',
+                      if (oldest > 0) 'tertua $oldest hari',
+                      if (r.phone.isNotEmpty) r.phone,
+                    ].join(' · '),
+                    null,
+                  ),
+                  if (wa.isNotEmpty && total > 0) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _tagih(wa, total, all.length),
+                        icon: const Icon(Icons.send_rounded, size: 18),
+                        label: const Text('Tagih via WhatsApp'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BK.live,
+                          side: BorderSide(color: BK.live.withValues(alpha: 0.4)),
+                          backgroundColor: BK.card,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(children: [
+                    Expanded(
+                      child: _sectionLabel('NOTA BELUM LUNAS', count: rows.length),
+                    ),
+                    if (_filtered)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _channel = 'all';
+                          _age = 'all';
+                          _pay = 'all';
+                          _sort = _RcvSort.oldest;
+                        }),
+                        child: const Text('Reset'),
+                      ),
+                    filterIconButton(active: _filtered, onTap: () => _openFilter(mixed), size: 36),
+                  ]),
+                  const SizedBox(height: 8),
+                  if (rows.isEmpty)
+                    _empty(all.isEmpty ? 'Tidak ada piutang — semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
+                  else
+                    BKCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      child: Column(children: [
+                        for (int i = 0; i < rows.length; i++) ...[
+                          _RcvNoteTile(rows[i]),
+                          if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+                        ],
+                      ]),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris nota piutang ringkas — nama pelanggan tak diulang (sudah di judul).
+/// Kiri: resource/order + tanggal & umur. Kanan: sisa + status bayar.
+class _RcvNoteTile extends StatelessWidget {
+  final TxnRow t;
+  const _RcvNoteTile(this.t);
+
+  @override
+  Widget build(BuildContext context) {
+    final days = t.date == null ? 0 : math.max(0, DateTime.now().difference(t.date!).inDays);
+    final title = t.isPos
+        ? (t.itemCount > 0 ? 'Order kasir · ${t.itemCount} item' : 'Order kasir')
+        : (t.resource.isNotEmpty && t.resource != '-' ? t.resource : 'Booking');
+    final when = t.date == null ? '' : '${t.date!.day} ${_monShort(t.date!.month)} ${t.date!.year}';
+    return InkWell(
+      onTap: () => _openTxn(context, t),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(
+                [if (when.isNotEmpty) when, days == 0 ? 'hari ini' : '$days hari'].join(' · '),
+                style: BKText.hintN,
+              ),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(t.outstanding)}',
+                style: BKText.bodyStrong.copyWith(color: days > 30 ? BK.crit : BK.ink)),
+            const SizedBox(height: 2),
+            Text(t.paid > 0 ? 'DP Rp ${rupiah(t.paid)}' : 'Belum bayar', style: BKText.hintN),
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 18, color: BK.ink3),
+        ]),
+      ),
     );
   }
 }
@@ -4155,40 +4375,6 @@ String _payLabel(String status) {
 String _todayLabel() {
   final n = DateTime.now();
   return '${n.day} ${_monShort(n.month)} ${n.year}';
-}
-
-/// Kartu hero laporan (gradasi brand, 1 angka utama) — dipakai _DetailHero &
-/// section yang memuat datanya sendiri (Stok).
-Widget reportHeroCard(String cap, String big, String sub, double? delta) {
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: BK.heroGradient,
-      ),
-      borderRadius: BorderRadius.circular(BK.radius),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text(cap, style: BKText.bodySm.copyWith(color: Colors.white70)),
-        const Spacer(),
-        if (delta != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(BK.r20)),
-            child: Text('${delta >= 0 ? '▲' : '▼'} ${delta.abs().toStringAsFixed(0)}%',
-                style: BKText.small.copyWith(color: Colors.white)),
-          ),
-      ]),
-      const SizedBox(height: 8),
-      Text(big, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 4),
-      Text(sub, style: BKText.hintN.copyWith(color: Colors.white70)),
-    ]),
-  );
 }
 
 
@@ -4260,7 +4446,7 @@ class _CashInSectionState extends State<_CashInSection> {
           reportHeroCard('Uang masuk', 'Rp ${rupiah(ci.total)}',
               '${ci.entries} pembayaran diterima · per tanggal bayar', null),
           const SizedBox(height: 12),
-          Row(children: [
+          if (context.watch<ReportsController>().channel == 'all') Row(children: [
             tile('Dari booking', ci.bookingTotal),
             const SizedBox(width: 8),
             tile('Dari kasir', ci.posTotal),
@@ -4269,7 +4455,9 @@ class _CashInSectionState extends State<_CashInSection> {
           ]),
           const SizedBox(height: 8),
           Text(
-            'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
+            context.watch<ReportsController>().channel == 'pos'
+                ? 'Pembayaran order kasir, dihitung saat uang diterima.'
+                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
             style: BKText.hintN,
           ),
           const SizedBox(height: 16),
@@ -4383,6 +4571,45 @@ class _RecapButton extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// Filter kanal laporan penjualan: Semua / Booking / Kasir (paritas web
+/// ReportChannelFilter). Hanya tampil bila pengguna boleh kedua kanal.
+class _ChannelBar extends StatelessWidget {
+  final ReportsController controller;
+  const _ChannelBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [('all', 'Semua'), ('booking', 'Booking'), ('pos', 'Kasir')];
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+      child: Row(children: [
+        for (final it in items)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => controller.setChannel(it.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: controller.channel == it.$1 ? BK.card : Colors.transparent,
+                  borderRadius: BorderRadius.circular(BK.r8),
+                ),
+                child: Text(it.$2,
+                    style: BKText.bodyMd.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: controller.channel == it.$1 ? BK.ink : BK.ink3)),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }
