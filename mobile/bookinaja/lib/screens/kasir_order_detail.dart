@@ -1226,7 +1226,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     if (!order.isSelfOrder && !hasCustomer && !hasNotes && !hasTable) return const [];
 
     // Baris "dari mana / di mana".
-    final (String srcLabel, IconData srcIcon, Color srcColor) = order.isDineIn
+    final (String srcLabel, IconData srcIcon, Color srcColor) = order.byStaff
+        ? (hasTable ? 'Input kasir · Meja ${order.tableLabel}' : 'Input kasir', Icons.point_of_sale_rounded, BK.ink3)
+        : order.isDineIn
         ? (hasTable ? 'Pesan di Meja · Meja ${order.tableLabel}' : 'Pesan di Meja', Icons.qr_code_2_rounded, BK.accent)
         : order.isTakeaway
             ? ('Pesan dari app · Bawa pulang', Icons.takeout_dining_rounded, BK.accent)

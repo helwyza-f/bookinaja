@@ -633,7 +633,7 @@ class _PosActionCard extends StatelessWidget {
         ? (item.isDineIn
             ? (item.tableLabel.isNotEmpty ? 'Meja ${item.tableLabel}' : 'Pesan di Meja')
             : item.isTakeaway
-                ? 'App · Bawa pulang'
+                ? 'Bawa pulang'
                 : 'Kasir')
         : [
             unit,

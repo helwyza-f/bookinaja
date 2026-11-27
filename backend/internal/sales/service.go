@@ -318,8 +318,12 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	// kasir bisa membuatkan pesanan atas nama pelanggan. Dengan meja → dinein,
 	// tanpa meja → takeaway. Tanpa customer = walk-in biasa (channel 'kasir',
 	// tanpa alur penyiapan).
+	//
+	// Alur penyiapan (dapur) hanya untuk tenant yang menerima pesanan customer
+	// (fnb_published). Studio/toko non-F&B: order kasir atas nama customer tetap
+	// channel 'kasir' — tak ada "Mulai siapkan", langsung selesai saat lunas.
 	channel := "kasir"
-	if customerID != nil {
+	if customerID != nil && s.repo.TenantUsesKitchenFlow(ctx, tenantID) {
 		if tableID != nil {
 			channel = "dinein"
 		} else {

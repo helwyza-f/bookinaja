@@ -2235,11 +2235,29 @@ export function BookingDetailView({
                   <button
                     type="button"
                     key={attempt.id}
-                    onClick={() => setHistoryDetail(attempt)}
-                    className="flex w-full items-start justify-between gap-3 py-2.5 text-left transition hover:opacity-80"
+                    onClick={() => (attempt.proof_url ? setProofPreview(attempt.proof_url) : setHistoryDetail(attempt))}
+                    className="flex w-full items-center gap-3 py-2.5 text-left transition hover:opacity-80"
                     title={detail || undefined}
                   >
-                    <div className="min-w-0">
+                    {/* Ada bukti → thumbnail langsung di baris, klik buka gambar. */}
+                    {attempt.proof_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={attempt.proof_url}
+                        alt="Bukti pembayaran"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-white/10"
+                      />
+                    ) : (
+                      <span
+                        className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+                          rejected ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10" : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10",
+                        )}
+                      >
+                        {rejected ? <XCircle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                         {attempt.method_label}
                       </p>
