@@ -267,9 +267,11 @@ class DashboardController extends ChangeNotifier {
       final bookings = r[2] as List<Booking>;
       final nowTs = DateTime.now();
       // Terlama dulu (paling lama terbengkalai di atas), paritas web.
+      // Pakai status MENTAH (paritas web): hanya pending/confirmed yang belum
+      // dimulai. BookingStatus.paid/dp ikut mencakup booking SELESAI yang
+      // lunas/DP → dulu terhitung "Lewat jadwal" (38 vs 1 di web).
       overdueBookings = bookings.where((b) =>
-          (b.status == BookingStatus.pending || b.status == BookingStatus.dp ||
-              b.status == BookingStatus.review || b.status == BookingStatus.paid) &&
+          (b.rawStatus == 'pending' || b.rawStatus == 'confirmed') &&
           b.endAt != null && b.endAt!.isBefore(nowTs)).toList()
         ..sort((a, b) => (a.startAt ?? nowTs).compareTo(b.startAt ?? nowTs));
       refundBookings = bookings.where((b) => b.needsRefund).toList()

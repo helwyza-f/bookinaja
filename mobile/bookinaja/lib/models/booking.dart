@@ -37,6 +37,8 @@ class Booking {
   final int paid;
   final DateTime? startAt; // waktu mulai (untuk urutan "akan datang" & kalender)
   final DateTime? endAt; // waktu selesai (untuk agenda kalender)
+  /// status mentah dari server (pending/confirmed/active/completed/…).
+  final String rawStatus;
   final String payStatus; // payment_status mentah (biar label bayar presisi)
   final bool needsRefund; // customer sudah bayar tapi booking gugur → refund manual
   final DateTime? createdAt; // kapan booking dibuat (urut "Terbaru dibuat")
@@ -54,6 +56,7 @@ class Booking {
     this.startAt,
     this.endAt,
     this.payStatus = '',
+    this.rawStatus = '',
     this.needsRefund = false,
     this.createdAt,
     this.createdBy = '',
@@ -133,6 +136,7 @@ class Booking {
       startAt: DateTime.tryParse('${j['start_time'] ?? ''}')?.toLocal(),
       endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.toLocal(),
       payStatus: '${j['payment_status'] ?? ''}',
+      rawStatus: '${j['status'] ?? ''}'.toLowerCase(),
       needsRefund: j['needs_refund'] == true,
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
       createdBy: '${j['created_by_name'] ?? ''}',
