@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../utils/cdn_image.dart';
 import '../models/booking.dart';
 import '../models/booking_detail.dart';
 import '../models/menu_item.dart';
@@ -1158,29 +1159,42 @@ class _DetailView extends StatelessWidget {
     final ok = a.isVerified;
     final color = ok ? BK.live : BK.crit;
     final soft = ok ? BK.liveSoft : BK.critSoft;
-    // Ringkas 2 baris; ref, catatan & bukti dibuka lewat tap → _historyDetail.
+    // Ada bukti → thumbnail langsung di baris & tap membuka gambar (seperti
+    // semula). Tanpa bukti → ikon status & tap membuka detail (ref/catatan).
+    final hasProof = a.proofUrl.isNotEmpty;
     return InkWell(
-      onTap: () => _historyDetail(context, a),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        width: 38, height: 38,
-        decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.r10)),
-        child: Icon(ok ? Icons.check_circle_outline : Icons.cancel_outlined, size: 20, color: color),
-      ),
-      const SizedBox(width: 11),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('${a.methodLabel}${a.scopeLabel.isNotEmpty ? ' · ${a.scopeLabel}' : ''}', style: BKText.bodyMd)),
-          Text('Rp${rupiah(a.amount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-        ]),
-        const SizedBox(height: 2),
-        Text([
-          if (a.stampIso.isNotEmpty) _stamp(a.stampIso),
-          a.statusLabel,
-        ].where((s) => s.isNotEmpty).join(' · '), style: BKText.hintN.copyWith(color: BK.ink3)),
-      ])),
-      const Padding(padding: EdgeInsets.only(left: 4, top: 8), child: Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3)),
-    ]),
+      onTap: () => hasProof ? _showProof(context, a.proofUrl) : _historyDetail(context, a),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        hasProof
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(BK.r10),
+                child: Image.network(
+                  cdnImage(a.proofUrl, width: 120),
+                  width: 42, height: 42, fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 42, height: 42, color: BK.card2,
+                    child: const Icon(Icons.broken_image_outlined, size: 18, color: BK.ink3),
+                  ),
+                ),
+              )
+            : Container(
+                width: 42, height: 42,
+                decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Icon(ok ? Icons.check_circle_outline : Icons.cancel_outlined, size: 20, color: color),
+              ),
+        const SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${a.methodLabel}${a.scopeLabel.isNotEmpty ? ' · ${a.scopeLabel}' : ''}', style: BKText.bodyMd)),
+            Text('Rp${rupiah(a.amount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 2),
+          Text([
+            if (a.stampIso.isNotEmpty) _stamp(a.stampIso),
+            a.statusLabel,
+          ].where((s) => s.isNotEmpty).join(' · '), style: BKText.hintN.copyWith(color: ok ? BK.ink3 : BK.crit)),
+        ])),
+      ]),
     );
   }
 
