@@ -1871,3 +1871,13 @@ func hasAwaitingManualReview(items []OrderPaymentAttempt) bool {
 	}
 	return false
 }
+
+// TenantUsesKitchenFlow: tenant opt-in terima pesanan customer (fnb_published)
+// → order kasir atas nama customer ikut alur penyiapan. Error dianggap false.
+func (r *Repository) TenantUsesKitchenFlow(ctx context.Context, tenantID uuid.UUID) bool {
+	var ok bool
+	if err := r.db.GetContext(ctx, &ok, `SELECT COALESCE(fnb_published, false) FROM tenants WHERE id = $1`, tenantID); err != nil {
+		return false
+	}
+	return ok
+}

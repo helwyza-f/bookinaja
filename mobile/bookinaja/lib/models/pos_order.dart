@@ -162,6 +162,7 @@ class PosOrder {
   final String customerPhone;
   final String notes; // catatan pemesan (mis. untuk dapur)
   final String fulfillmentStatus; // placed | preparing | ready (self-order)
+  final bool byStaff; // dibuat staff (kasir) — bukan dipesan customer sendiri
 
   const PosOrder({
     required this.id,
@@ -191,6 +192,7 @@ class PosOrder {
     this.customerPhone = '',
     this.notes = '',
     this.fulfillmentStatus = 'placed',
+    this.byStaff = false,
   });
 
   bool get isDineIn => channel == 'dinein';
@@ -279,6 +281,7 @@ class PosOrder {
       customerPhone: '${j['customer_phone'] ?? ''}',
       notes: '${j['notes'] ?? ''}',
       fulfillmentStatus: '${j['fulfillment_status'] ?? 'placed'}',
+      byStaff: '${j['created_by_user_id'] ?? ''}'.isNotEmpty,
     );
   }
 
@@ -310,6 +313,7 @@ class PosOrder {
       customerName: customerName,
       customerPhone: customerPhone,
       notes: notes,
+      byStaff: byStaff,
       fulfillmentStatus: fulfillmentStatus,
     );
   }
