@@ -863,8 +863,9 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal,
 				-- Rekonsiliasi omzet: kotor + penyesuaian aturan harga - diskon = total.
-				COALESCE(NULLIF(b.base_subtotal, 0),
-					COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0))::numeric AS gross,
+				-- Diturunkan dari total akhir (bukan base_subtotal snapshot) agar item
+				-- yang ditambah/diganti setelah dibuat ikut terhitung & rekonsiliasi pas.
+				(COALESCE(b.grand_total, 0) + COALESCE(b.discount_amount, 0) - COALESCE(b.pricing_rule_discount, 0))::numeric AS gross,
 				COALESCE(b.pricing_rule_discount, 0)::numeric AS rule_adjust,
 				(CASE WHEN b.promo_id IS NOT NULL THEN COALESCE(b.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
 				-- Promo / poin / hadiah stempel saling XOR di booking (lihat reservation.service).
@@ -909,8 +910,9 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
 				COALESCE(so.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(so.completed_at, so.updated_at, so.created_at) AS tanggal,
-				COALESCE(NULLIF(so.base_subtotal, 0),
-					COALESCE(so.grand_total, 0) + COALESCE(so.discount_amount, 0) - COALESCE(so.pricing_rule_discount, 0))::numeric AS gross,
+				-- Diturunkan dari total akhir (bukan base_subtotal snapshot) agar item
+				-- yang ditambah/diganti setelah dibuat ikut terhitung & rekonsiliasi pas.
+				(COALESCE(so.grand_total, 0) + COALESCE(so.discount_amount, 0) - COALESCE(so.pricing_rule_discount, 0))::numeric AS gross,
 				COALESCE(so.pricing_rule_discount, 0)::numeric AS rule_adjust,
 				(CASE WHEN so.promo_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS promo_discount,
 				(CASE WHEN so.promo_id IS NULL AND so.membership_id IS NOT NULL THEN COALESCE(so.discount_amount, 0) ELSE 0 END)::numeric AS reward_discount,
