@@ -877,8 +877,12 @@ export default function POSPage() {
       for (const b of historyBookings) {
         if (q && !`${b.customer_name} ${b.resource_name}`.toLowerCase().includes(q)) continue;
         const tone = bookingTone(b);
-        const total = Number(b.total_resource || 0) + Number(b.total_fnb || 0);
-        const due = tone === "batal" ? 0 : Number(b.balance_due || 0);
+        // Total & sisa nyata (paritas mobile): grand_total setelah diskon − yg
+        // benar-benar dibayar. balance_due = "sisa setelah DP" → salah bila DP
+        // di-override/belum dibayar (tampil separuh).
+        const total = Number(b.grand_total ?? 0) || Number(b.total_resource || 0) + Number(b.total_fnb || 0);
+        const pay = String(b.payment_status || "").toLowerCase();
+        const due = tone === "batal" || pay === "settled" || pay === "paid" ? 0 : Math.max(total - Number(b.paid_amount || 0), 0);
         const st = String(b.status || "").toLowerCase();
         out.push({
           key: `b:${b.id}`,
