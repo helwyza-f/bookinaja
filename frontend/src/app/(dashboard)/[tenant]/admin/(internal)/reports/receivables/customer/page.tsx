@@ -98,7 +98,7 @@ function ReceivablesCustomer() {
       if (pay === "unpaid" && paid) return false;
       return true;
     });
-    const t = (r: Row) => new Date(String(r.tanggal || "")).getTime() || 0;
+    const t = (r: Row) => new Date(String(r.tanggal || "").replace(" ", "T")).getTime() || 0;
     out.sort((a, b) =>
       sort === "largest"
         ? Number(b.sisa || 0) - Number(a.sisa || 0)
@@ -289,10 +289,19 @@ function customerDoc(name: string, rows: Row[]): ReportDoc {
           { label: "Tanggal" }, { label: "Kanal" }, { label: "Ref" }, { label: "Layanan" }, { label: "Status" },
           { label: "Umur (hari)", numeric: true }, { label: "Total", ...money }, { label: "Dibayar", ...money }, { label: "Sisa", ...money },
         ],
-        rows: rows.map((r) => [
+        rows: [...rows.map((r) => [
           reportDateCell(r.tanggal), String(r.tipe) === "pos" ? "Kasir" : "Booking", String(r.tipe) === "pos" ? String(r.ref ?? "") : "", String(r.resource ?? "") === "-" ? "" : String(r.resource ?? ""),
           reportPayLabel(r.status_bayar), daysSince(r.tanggal), Number(r.total || 0), Number(r.paid || 0), Number(r.sisa || 0),
         ]),
+        // Baris jumlah total di akhir tabel (diminta tenant utk PDF tagihan).
+        ...(rows.length > 0
+          ? [[
+              `Total (${rows.length} nota)`, "", "", "", "", "",
+              rows.reduce((a, r) => a + Number(r.total || 0), 0),
+              rows.reduce((a, r) => a + Number(r.paid || 0), 0),
+              rows.reduce((a, r) => a + Number(r.sisa || 0), 0),
+            ]]
+          : [])],
       },
     ],
   };
