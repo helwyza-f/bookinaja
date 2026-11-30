@@ -17,6 +17,8 @@ export type BookingRow = {
   deposit_override_active?: boolean;
   deposit_amount?: number;
   balance_due?: number;
+  grand_total?: number;
+  paid_amount?: number;
   total_resource: number;
   total_fnb: number;
 };
