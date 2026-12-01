@@ -10,17 +10,22 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Bookinaja — Jelajah tempat, booking & pesan online",
+  title: "Jelajah tempat, booking & pesan online | Bookinaja",
   description:
     "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja — tanpa perlu login dulu.",
   alternates: { canonical: "/jelajah" },
   openGraph: {
-    title: "Bookinaja — Jelajah tempat, booking & pesan online",
+    title: "Jelajah tempat, booking & pesan online | Bookinaja",
     description:
       "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja.",
     url: "https://bookinaja.com/jelajah",
     siteName: "Bookinaja",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Jelajah tempat, booking & pesan online | Bookinaja",
+    description: "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja.",
   },
 };
 
@@ -37,64 +42,25 @@ async function getInitialDiscoveryFeed(): Promise<DiscoveryFeedResponse | null> 
   }
 }
 
+// Halaman jelajah = koleksi tempat (marketplace). Data organisasi & aplikasi
+// untuk bisnis ada di landing root `/` — tak diduplikasi di sini.
 const structuredData = [
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "Bookinaja",
-    url: "https://bookinaja.com/",
+    "@type": "CollectionPage",
+    name: "Jelajah tempat di Bookinaja",
+    url: "https://bookinaja.com/jelajah",
     inLanguage: "id-ID",
     description:
       "Jelajah cafe, tempat, dan jasa di sekitarmu — booking & pesan online lewat Bookinaja.",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: "https://bookinaja.com/jelajah?q={search_term_string}",
-      "query-input": "required name=search_term_string",
+    isPartOf: { "@type": "WebSite", name: "Bookinaja", url: "https://bookinaja.com/" },
+    breadcrumb: {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Bookinaja", item: "https://bookinaja.com/" },
+        { "@type": "ListItem", position: 2, name: "Jelajah", item: "https://bookinaja.com/jelajah" },
+      ],
     },
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Bookinaja",
-    legalName: "HELWIZA TEKNOLOGI NUSANTARA",
-    url: "https://bookinaja.com/",
-    logo: "https://bookinaja.com/logo/logo_bookinaja_frameless.webp",
-    email: "support@bookinaja.com",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "Mangsang Permai Block J No 95",
-      addressLocality: "Batam",
-      addressRegion: "Kepulauan Riau",
-      postalCode: "29437",
-      addressCountry: "ID",
-    },
-    sameAs: ["https://instagram.com/bookinajacom"],
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Bookinaja",
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Web, Android, iOS",
-    url: "https://bookinaja.com/",
-    inLanguage: "id-ID",
-    description:
-      "Aplikasi booking + kasir (POS) untuk semua bisnis. Jalankan reservasi saja, kasir saja, atau keduanya sekaligus — cocok untuk cafe, restoran, studio, gaming, sport, dan sewa ruang.",
-    featureList: [
-      "Reservasi & booking online",
-      "Kasir / POS dan manajemen menu",
-      "Mode fleksibel: booking saja, kasir saja, atau booking + kasir",
-      "Manajemen unit, jadwal, dan sesi",
-      "Pembayaran online & DP",
-      "Laporan penjualan dan operasional",
-    ],
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "IDR",
-      lowPrice: "0",
-      url: "https://bookinaja.com/pricing",
-    },
-    publisher: { "@type": "Organization", name: "Bookinaja" },
   },
 ];
 

@@ -40,15 +40,31 @@ export default async function BisnisLandingPage() {
   const structuredData = [
     {
       "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Bookinaja",
+      url: "https://bookinaja.com/",
+      inLanguage: "id-ID",
+      // Kotak cari sitelinks → pencarian tempat di marketplace.
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://bookinaja.com/jelajah?q={search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@context": "https://schema.org",
       "@type": "Organization",
       name: "Bookinaja",
+      legalName: "HELWIZA TEKNOLOGI NUSANTARA",
       url: "https://bookinaja.com/",
       logo: "https://bookinaja.com/logo/logo_bookinaja_frameless.webp",
       email: "support@bookinaja.com",
       address: {
         "@type": "PostalAddress",
+        streetAddress: "Mangsang Permai Block J No 95",
         addressLocality: "Batam",
         addressRegion: "Kepulauan Riau",
+        postalCode: "29437",
         addressCountry: "ID",
       },
       sameAs: ["https://instagram.com/bookinajacom"],
@@ -68,6 +84,21 @@ export default async function BisnisLandingPage() {
         audienceType: "Pemilik cafe, resto, toko, studio, venue, dan bisnis berbasis jadwal",
       },
       areaServed: { "@type": "Country", name: "Indonesia" },
+      featureList: [
+        "Reservasi & booking online",
+        "Kasir / POS dan manajemen menu",
+        "Pembayaran QRIS & DP",
+        "Stok & resep bahan",
+        "Program loyalti",
+        "Laporan penjualan dan operasional",
+      ],
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "IDR",
+        lowPrice: "0",
+        url: "https://bookinaja.com/pricing",
+      },
+      publisher: { "@type": "Organization", name: "Bookinaja" },
     },
   ];
 
