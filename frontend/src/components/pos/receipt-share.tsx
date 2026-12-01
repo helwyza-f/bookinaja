@@ -31,10 +31,12 @@ async function loadReceiptSettings(): Promise<ReceiptSettings> {
   try {
     const { data } = await api.get("/admin/receipt-settings");
     _settingsCache = (data || {}) as ReceiptSettings;
+    return _settingsCache;
   } catch {
-    _settingsCache = {};
+    // Jangan cache kegagalan — kalau di-cache, nota tanpa header/footer terus
+    // sampai halaman di-reload.
+    return {};
   }
-  return _settingsCache;
 }
 
 const loadImage = (src: string) =>
