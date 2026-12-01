@@ -138,7 +138,7 @@ export default function DiscoveryPageClient({
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 md:px-6">
         {/* Top bar homepage */}
         <header className="flex items-center justify-between gap-3">
-          <Link href="/" className="group flex items-center gap-2.5 shrink-0" aria-label="Bookinaja">
+          <Link href="/jelajah" className="group flex items-center gap-2.5 shrink-0" aria-label="Bookinaja">
             <Image
               src="/branding/logo_b.png"
               alt="Bookinaja"
@@ -153,7 +153,7 @@ export default function DiscoveryPageClient({
           </Link>
           <nav className="flex items-center gap-1.5 sm:gap-2">
             <Link
-              href="/bisnis"
+              href="/"
               className="inline-flex whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 sm:px-3.5"
             >
               Untuk bisnis
@@ -267,14 +267,14 @@ export default function DiscoveryPageClient({
         {/* Footer ringkas */}
         <footer className="mt-8 border-t border-slate-200 pt-8">
           <div className="flex flex-col items-center gap-4 text-center md:flex-row md:justify-between md:text-left">
-            <Link href="/" className="flex items-center gap-2" aria-label="Bookinaja">
+            <Link href="/jelajah" className="flex items-center gap-2" aria-label="Bookinaja">
               <Image src="/branding/logo_b.png" alt="Bookinaja" width={28} height={36} className="h-6 w-auto" />
               <span className="text-base font-[850] italic uppercase tracking-tighter text-slate-900">
                 <span className="text-blue-600">book</span>inaja
               </span>
             </Link>
             <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-slate-500">
-              <Link href="/bisnis" className="hover:text-slate-900">Untuk bisnis</Link>
+              <Link href="/" className="hover:text-slate-900">Untuk bisnis</Link>
               <Link href="/faq" className="hover:text-slate-900">Bantuan</Link>
               <Link href="/documentation" className="hover:text-slate-900">Dokumentasi</Link>
               <a href="https://instagram.com/bookinajacom" target="_blank" rel="noreferrer" className="hover:text-slate-900">Instagram</a>

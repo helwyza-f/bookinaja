@@ -181,7 +181,7 @@ export default function MarketingLayout({
 
   const navLinks = [
     // Home = landing bisnis (konteks marketing); root `/` kini feed customer.
-    { name: "Home", href: "/bisnis" },
+    { name: "Home", href: "/" },
     { name: "Solusi", href: "/booking-kasir", children: solusiNavLinks },
     { name: "Demo", href: "/demos", children: demoNavLinks },
     { name: "Pricing", href: "/pricing" },
@@ -216,7 +216,7 @@ export default function MarketingLayout({
           >
             {/* Logo → landing bisnis (root kini feed customer). */}
             <Link
-              href="/bisnis"
+              href="/"
               className="group flex items-center gap-3 md:gap-4 shrink-0"
             >
               {/* Logo bare (sama seperti header root/discovery) — tanpa box gelap. */}

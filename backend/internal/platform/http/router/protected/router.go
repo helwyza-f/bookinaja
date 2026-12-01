@@ -398,7 +398,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					// Setelan nota
 					// Setelan nota gratis untuk semua paket; hanya "sembunyikan wordmark" yang
 					// Pro (diberlakukan saat render via receipt_show_wordmark).
-					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.GetReceiptSettings)
+					// Baca setelan nota terbuka utk semua staf (dipakai saat kirim/cetak nota);
+					// ubah tetap butuh izin pengaturan nota.
+					delegAdmin.GET("/receipt-settings", cfg.TenantHandler.GetReceiptSettings)
 					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), cfg.TenantHandler.UpdateReceiptSettings)
 
 					// Setelan konten & profil
