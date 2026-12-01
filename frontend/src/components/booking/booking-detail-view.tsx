@@ -1587,6 +1587,10 @@ export function BookingDetailView({
     );
 
   // Data nota untuk dibagikan via WhatsApp (teks/gambar, pilih kontak sendiri).
+  // Nama promo dari snapshot (paritas mobile: kosong → kode promo).
+  const snap = (booking as { promo_snapshot?: { name?: string } | null }).promo_snapshot;
+  const promoName = String(snap?.name || "").trim();
+  const loyaltyUsed = Number((booking as { loyalty_points_used?: number }).loyalty_points_used || 0);
   const receiptData: ReceiptBooking = {
     id: booking.id,
     receipt_kind: "booking",
@@ -1611,7 +1615,7 @@ export function BookingDetailView({
           rule_adjust: pricingRuleDiscount,
           rule_label: pricingRuleNames || "Aturan harga",
           discount_amount: Number(booking.discount_amount || 0),
-          discount_label: booking.promo_code ? `Promo ${booking.promo_code}` : "Diskon",
+          discount_label: promoName || booking.promo_code ? `Promo ${promoName || booking.promo_code}` : loyaltyUsed > 0 ? `Tukar ${loyaltyUsed} poin` : "Diskon",
         }
       : {}),
   };

@@ -220,7 +220,7 @@ export const isReceiptProEnabled = (settings?: ReceiptSettings | null) => {
 };
 
 export const formatReceiptIDR = (value?: number) =>
-  `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
+  `Rp${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
 // Teks nota (untuk WA teks). Dirakit dari ReceiptDoc → menghormati toggle
 // tampil/sembunyi judul/subjudul/alamat/footer + alamat + lebar kertas, sama
@@ -353,8 +353,8 @@ const formatReceiptItem = (
 ) => {
   const safeName = String(name || "Item").trim();
   const header = formatReceiptRow(safeName, formatReceiptIDR(total), chars);
-  const detail = `${qty} x ${formatReceiptIDR(unitPrice)}`;
-  return [header, `  ${detail}`];
+  if (qty <= 1) return [header];
+  return [header, `  ${qty} x ${formatReceiptIDR(unitPrice)}`];
 };
 
 // Tubuh struk terstruktur (tanpa header/footer) untuk cetak ESC/POS: detail
@@ -369,41 +369,57 @@ const buildReceiptBody = (
   const tmpl = settings?.receipt_template || "";
   const has = (token: string) => tmpl.length === 0 || tmpl.includes(token);
   const showCashier = has("{cashier_name}");
-  const showDeposit = has("{deposit_amount}");
   const showPayment = has("{payment_method}");
   const showAddons = settings?.receipt_show_addons ?? true;
   const isPos = booking.receipt_kind === "pos";
 
   const start = booking.start_time ? new Date(booking.start_time) : null;
   const end = booking.end_time ? new Date(booking.end_time) : null;
-  const bookingTime =
-    start && end
-      ? `${start.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })} ${start.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}-${end.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
-      : "-";
 
   if (isPos) return buildPosReceiptBody(settings, booking, chars, showCashier, showPayment);
 
+  // PARITAS mobile bookingReceiptBody (booking_receipt.dart): nomor #6 akhir,
+  // Tanggal = waktu cetak, Layanan + Jadwal, Dibayar/Sisa, Status Lunas/Belum lunas.
+  const two = (n: number) => String(n).padStart(2, "0");
+  const now = new Date();
+  const total = Number(booking.grand_total || 0);
+  const paid = Number(booking.paid_amount || 0);
+  const outstanding = Math.min(Math.max(total - paid, 0), Math.max(total, 0));
+  const ps = String(booking.payment_status || "").toLowerCase();
+  const settled = ps === "settled" || ps === "paid" || (total > 0 && outstanding <= 0);
+  const clip = (v: string, max: number) => (v.length <= max ? v : `${v.slice(0, Math.max(max - 1, 1))}.`);
+  const shortCode = (() => {
+    const c = booking.id.replace(/-/g, "");
+    return (c.length <= 6 ? c : c.slice(-6)).toUpperCase();
+  })();
+  const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const hm = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const validStart = start && !Number.isNaN(start.getTime()) ? start : null;
+  const validEnd = end && !Number.isNaN(end.getTime()) ? end : null;
+  const customer = String(booking.customer_name || "").trim();
+  const resource = String(booking.resource_name || "").trim();
+  const cashier = String(booking.cashier_name || "").trim();
+
   const lines: string[] = [];
-  lines.push(`${isPos ? "No. Order  " : "No. Booking"} : ${booking.id.slice(0, 8).toUpperCase()}`);
-  if (!isPos) lines.push(`Tanggal     : ${bookingTime}`);
-  lines.push(`Pelanggan   : ${booking.customer_name || "Customer"}`);
-  if (!isPos) lines.push(`Unit        : ${booking.resource_name || "Unit"}`);
-  if (showCashier) lines.push(`Kasir       : ${booking.cashier_name || "Admin"}`);
+  lines.push(`No. Booking : #${shortCode}`);
+  lines.push(`Tanggal     : ${two(now.getDate())}/${two(now.getMonth() + 1)}/${now.getFullYear()} ${hm(now)}`);
+  if (customer) lines.push(`Pelanggan   : ${clip(customer, chars - 14)}`);
+  if (resource) lines.push(`Layanan     : ${clip(resource, chars - 14)}`);
+  if (validStart) {
+    lines.push(`Jadwal      : ${DOW[validStart.getDay()]}, ${validStart.getDate()} ${MON[validStart.getMonth()]} ${validStart.getFullYear()}`);
+    lines.push(`              ${hm(validStart)}${validEnd ? ` – ${hm(validEnd)}` : ""}`);
+  }
+  if (showCashier && cashier) lines.push(`Kasir       : ${cashier}`);
   lines.push("");
-  lines.push(buildReceiptLineItems(booking, chars, showAddons));
-  lines.push("-".repeat(chars));
-  lines.push(formatReceiptRow("Total", formatReceiptIDR(booking.grand_total), chars));
-  if (showDeposit && !isPos) {
-    lines.push(formatReceiptRow("DP", formatReceiptIDR(booking.deposit_amount), chars));
-    lines.push(formatReceiptRow("Dibayar", formatReceiptIDR(booking.paid_amount), chars));
-    lines.push(formatReceiptRow("Sisa", formatReceiptIDR(booking.balance_due), chars));
-  } else if (showDeposit) {
-    lines.push(formatReceiptRow("Dibayar", formatReceiptIDR(booking.paid_amount), chars));
-  }
-  if (showPayment) {
-    lines.push(formatReceiptRow("Metode", booking.payment_method || "Tunai", chars));
-    lines.push(formatReceiptRow("Status", booking.payment_status || "-", chars));
-  }
+  const items = buildReceiptLineItems(booking, chars, showAddons);
+  lines.push(items);
+  // Garis pemisah sekali saja (blok Subtotal sudah membawa garisnya sendiri).
+  if (!/\nSubtotal/.test(items)) lines.push("-".repeat(chars));
+  lines.push(formatReceiptRow("Total", formatReceiptIDR(total), chars));
+  lines.push(formatReceiptRow("Dibayar", formatReceiptIDR(paid), chars));
+  if (!settled) lines.push(formatReceiptRow("Sisa", formatReceiptIDR(outstanding), chars));
+  if (showPayment) lines.push(`Status     : ${settled ? "Lunas" : "Belum lunas"}`);
   return lines.join("\n");
 };
 
