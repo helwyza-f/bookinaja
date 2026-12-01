@@ -329,7 +329,7 @@ export default function UserLoginClient() {
               variant="ghost"
               className="w-fit gap-2 rounded-xl px-0 text-slate-500 hover:bg-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <Link href="/">
+              <Link href="/jelajah">
                 <ChevronLeft className="h-4 w-4" />
                 <span>Kembali</span>
               </Link>

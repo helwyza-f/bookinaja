@@ -83,6 +83,7 @@ export default async function proxy(req: NextRequest) {
       path.startsWith("/user") ||
       path.startsWith("/tenants") ||
       path.startsWith("/discovery") ||
+      path.startsWith("/jelajah") ||
       path.startsWith("/pricing")
     ) {
       return NextResponse.redirect(

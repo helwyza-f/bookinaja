@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 
-// Feed pindah ke root `/` (customer-first). URL lama dikonsolidasi ke root.
+// Feed jelajah kini di /jelajah. URL lama dikonsolidasi ke sana.
 export default function DiscoveryRedirect() {
-  redirect("/");
+  permanentRedirect("/jelajah");
 }

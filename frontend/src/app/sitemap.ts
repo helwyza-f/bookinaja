@@ -76,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
     },
     {
-      url: "https://bookinaja.com/bisnis",
+      url: "https://bookinaja.com/jelajah",
       lastModified,
       changeFrequency: "weekly",
       priority: 0.9,
