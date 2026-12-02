@@ -26,6 +26,18 @@ type Choice struct {
 	IsDefault  bool      `db:"is_default" json:"is_default"`
 	SortOrder  int       `db:"sort_order" json:"sort_order"`
 	IsActive   bool      `db:"is_active" json:"is_active"`
+	// Efek stok pilihan (mis. Cup → 1 pcs cup 14oz). Hanya diisi di katalog admin.
+	Stock []ChoiceStock `db:"-" json:"stock,omitempty"`
+}
+
+// ChoiceStock = bahan yang dipotong per 1 porsi bila pilihan ini dipilih.
+type ChoiceStock struct {
+	ChoiceID       uuid.UUID `db:"choice_id" json:"-"`
+	IngredientID   uuid.UUID `db:"ingredient_id" json:"ingredient_id"`
+	Qty            float64   `db:"qty" json:"qty"`
+	Unit           string    `db:"unit" json:"unit"`
+	IngredientName string    `db:"ingredient_name" json:"ingredient_name"`
+	IngredientUnit string    `db:"ingredient_unit" json:"ingredient_unit"`
 }
 
 type Group struct {

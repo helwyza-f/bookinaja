@@ -697,6 +697,28 @@ func (r *Repository) ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.
 		}
 		demand[ln.ItemID] += ln.Qty
 	}
+	// Efek stok pilihan opsi menu (mis. Cup → 1 pcs cup 14oz) dari snapshot
+	// metadata.options baris order × qty baris.
+	type optLine struct {
+		IngredientID uuid.UUID `db:"ingredient_id"`
+		Qty          float64   `db:"qty"`
+		Unit         string    `db:"unit"`
+		LineQty      float64   `db:"line_qty"`
+	}
+	var opts []optLine
+	if err := tx.SelectContext(ctx, &opts, `
+		SELECT ocs.ingredient_id, ocs.qty, ocs.unit, soi.quantity::numeric AS line_qty
+		FROM sales_order_items soi
+		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(soi.metadata->'options') = 'array'
+			THEN soi.metadata->'options' ELSE '[]'::jsonb END) o
+		JOIN option_choice_stock ocs ON ocs.choice_id::text = o->>'choice_id'
+		JOIN fnb_items fi ON fi.id = ocs.ingredient_id AND fi.tenant_id = $2
+		WHERE soi.sales_order_id = $1 AND soi.quantity > 0`, orderID, tenantID); err != nil {
+		return err
+	}
+	for _, o := range opts {
+		demand[o.IngredientID] += convertToBase(o.Qty, o.Unit) * o.LineQty
+	}
 	refType := "sales_order"
 	for itemID, qty := range demand {
 		if qty <= 0 {

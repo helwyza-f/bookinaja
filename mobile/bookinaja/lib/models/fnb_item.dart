@@ -1,4 +1,5 @@
 import '../utils/fnb_category.dart';
+import 'menu_option.dart';
 
 /// Item menu F&B milik tenant. Cermin tabel `fnb_items` di backend.
 /// Endpoint: /admin/fnb (GET/POST/PUT/DELETE).
@@ -25,6 +26,8 @@ class FnbItem {
   final double recipePortions;
   // Nama grup opsi yg berlaku (overlay server) — ringkasan di daftar menu.
   final List<String> optionGroupNames;
+  // Grup opsi lengkap (utk pemilih di pesan-di-meja pelanggan).
+  final List<MenuOptionGroup> optionGroups;
 
   const FnbItem({
     required this.id,
@@ -44,6 +47,7 @@ class FnbItem {
     this.hasRecipe = false,
     this.recipePortions = -1,
     this.optionGroupNames = const [],
+    this.optionGroups = const [],
   });
 
   /// Kategori tampilan ternormalisasi (Bahasa Indonesia, Title Case).
@@ -77,6 +81,7 @@ class FnbItem {
           .map((g) => '${g['name'] ?? ''}')
           .where((n) => n.isNotEmpty)
           .toList(),
+      optionGroups: MenuOptionGroup.listFrom(j['option_groups']),
     );
   }
 
@@ -131,6 +136,7 @@ class FnbItem {
       hasRecipe: hasRecipe,
       recipePortions: recipePortions,
       optionGroupNames: optionGroupNames,
+      optionGroups: optionGroups,
     );
   }
 }

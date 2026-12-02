@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/fnb_item.dart';
+import '../models/inventory.dart';
+import '../repositories/inventory_repository.dart';
 import '../models/menu_option.dart';
 import '../repositories/fnb_repository.dart';
 import '../theme.dart';
@@ -161,14 +163,26 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
   }
 }
 
+class _DraftStock {
+  final String ingredientId;
+  final String name;
+  final String unit;
+  final TextEditingController qty;
+  _DraftStock(this.ingredientId, this.name, this.unit, double q)
+      : qty = TextEditingController(text: _fmtQty(q));
+  static String _fmtQty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v'.replaceAll('.', ',');
+}
+
 class _DraftChoice {
   String? id;
   final TextEditingController name;
   final TextEditingController price;
   bool isDefault;
-  _DraftChoice({this.id, String name = '', int price = 0, this.isDefault = false})
+  final List<_DraftStock> stock;
+  _DraftChoice({this.id, String name = '', int price = 0, this.isDefault = false, List<_DraftStock>? stock})
       : name = TextEditingController(text: name),
-        price = TextEditingController(text: price > 0 ? rupiah(price) : '');
+        price = TextEditingController(text: price > 0 ? rupiah(price) : ''),
+        stock = stock ?? [];
 }
 
 class _GroupForm extends StatefulWidget {
@@ -194,11 +208,58 @@ class _GroupFormState extends State<_GroupForm> {
       ? [_DraftChoice(isDefault: true), _DraftChoice()]
       : [
           for (final c in widget.group!.choices)
-            _DraftChoice(id: c.id, name: c.name, price: c.priceDelta, isDefault: c.isDefault),
+            _DraftChoice(
+              id: c.id,
+              name: c.name,
+              price: c.priceDelta,
+              isDefault: c.isDefault,
+              stock: [for (final st in c.stock) _DraftStock(st.ingredientId, st.ingredientName, st.unit, st.qty)],
+            ),
         ];
   late final List<String> _cats = widget.links.where((l) => l.category != null).map((l) => l.category!).toList();
   late final List<MenuOptionLink> _itemLinks = widget.links.where((l) => l.fnbItemId != null).toList();
   bool _saving = false;
+  // Bahan utk efek stok (modul Stok aktif). null = tak tersedia → editor disembunyikan.
+  List<InventoryItem>? _ingredients;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIngredients();
+  }
+
+  Future<void> _loadIngredients() async {
+    try {
+      final list = await context.read<InventoryRepository>().ingredients(includeSellable: true);
+      if (mounted) setState(() => _ingredients = list);
+    } catch (_) {/* modul Stok nonaktif → tanpa editor */}
+  }
+
+  Future<void> _addStock(_DraftChoice c) async {
+    final used = c.stock.map((s) => s.ingredientId).toSet();
+    final options = (_ingredients ?? const <InventoryItem>[]).where((i) => !used.contains(i.id)).toList();
+    final picked = await showAdaptiveSheet<InventoryItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BkSheetFrame(
+        title: 'Potong stok',
+        subtitle: 'Bahan yang dipotong tiap porsi ${c.name.text.trim().isEmpty ? 'pilihan ini' : c.name.text.trim()}',
+        child: Column(children: [
+          if (options.isEmpty) Text('Belum ada bahan / item stok.', style: BKText.bodySmN),
+          for (final i in options)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(i.name, style: BKText.bodyN.copyWith(color: BK.ink)),
+              trailing: Text(i.unit, style: BKText.captionN),
+              onTap: () => Navigator.of(ctx).pop(i),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => c.stock.add(_DraftStock(picked.id, picked.name, picked.unit.isEmpty ? 'pcs' : picked.unit, 1)));
+  }
 
   @override
   void dispose() {
@@ -207,6 +268,9 @@ class _GroupFormState extends State<_GroupForm> {
     for (final c in _choices) {
       c.name.dispose();
       c.price.dispose();
+      for (final st in c.stock) {
+        st.qty.dispose();
+      }
     }
     super.dispose();
   }
@@ -235,6 +299,15 @@ class _GroupFormState extends State<_GroupForm> {
               'name': c.name.text.trim(),
               'price_delta': int.tryParse(c.price.text.replaceAll('.', '').trim()) ?? 0,
               'is_default': c.isDefault,
+              'stock': [
+                for (final st in c.stock)
+                  if ((double.tryParse(st.qty.text.trim().replaceAll(',', '.')) ?? 0) > 0)
+                    {
+                      'ingredient_id': st.ingredientId,
+                      'qty': double.parse(st.qty.text.trim().replaceAll(',', '.')),
+                      'unit': st.unit,
+                    },
+              ],
             },
         ],
         'links': [
@@ -361,7 +434,60 @@ class _GroupFormState extends State<_GroupForm> {
     final c = _choices[i];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _choiceMain(i, c),
+        if (_ingredients != null) _stockEditor(c),
+      ]),
+    );
+  }
+
+  Widget _stockEditor(_DraftChoice c) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, top: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final st in c.stock)
+          Row(children: [
+            Expanded(child: Text('Potong stok · ${st.name}', style: BKText.captionN)),
+            SizedBox(
+              width: 64,
+              child: TextField(
+                controller: st.qty,
+                textAlign: TextAlign.right,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,]'))],
+                style: BKText.bodySmN.copyWith(color: BK.ink),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card2,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(width: 30, child: Text(st.unit, style: BKText.captionN)),
+            IconButton(
+              tooltip: 'Hapus efek stok',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                st.qty.dispose();
+                c.stock.remove(st);
+              }),
+              icon: const Icon(Icons.close_rounded, size: 16, color: BK.ink3),
+            ),
+          ]),
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+          onPressed: () => _addStock(c),
+          child: Text('+ Potong stok', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _choiceMain(int i, _DraftChoice c) {
+    return Row(children: [
         Expanded(child: _field(c.name, i == 0 ? 'mis. Gelas' : 'mis. Cup')),
         const SizedBox(width: 8),
         SizedBox(width: 104, child: _field(c.price, '+Rp 0', number: true, rupiahFormat: true)),
@@ -395,8 +521,7 @@ class _GroupFormState extends State<_GroupForm> {
           onPressed: () => setState(() => _choices.removeAt(i)),
           icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BK.ink3),
         ),
-      ]),
-    );
+      ]);
   }
 
   Widget _catChip(String cat) {

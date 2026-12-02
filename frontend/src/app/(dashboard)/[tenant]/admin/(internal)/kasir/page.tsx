@@ -342,6 +342,8 @@ export default function KasirPage() {
     [cart, catalogById],
   );
   const total = cartLines.reduce((s, l) => s + l.lineTotal, 0);
+  // Tambahan opsi (Cup dst.) — dikecualikan dari aturan harga (server sama).
+  const optionExtra = cartLines.reduce((s, l) => s + (l.unitPrice - l.item.price) * l.qty, 0);
   const count = cartLines.reduce((s, l) => s + l.qty, 0);
 
   // Pricing preview (happy hour/peak) — harga efektif dihitung server; di sini
@@ -360,7 +362,7 @@ export default function KasirPage() {
     let alive = true;
     const timer = setTimeout(() => {
       api
-        .post("/sales-orders/pricing-preview", { subtotal: total })
+        .post("/sales-orders/pricing-preview", { subtotal: total, option_extra: optionExtra })
         .then((res) => {
           if (!alive) return;
           const d = res.data || {};
@@ -383,7 +385,7 @@ export default function KasirPage() {
       alive = false;
       clearTimeout(timer);
     };
-  }, [total]);
+  }, [total, optionExtra]);
   const hasRuleEffect = Boolean(preview && preview.ruleDiscount !== 0 && preview.rules.length);
   // Promo/reward aktif → total server-authoritative (sudah termasuk aturan harga).
   // Selain itu pakai preview aturan harga, lalu subtotal mentah.

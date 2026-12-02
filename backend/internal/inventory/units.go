@@ -63,6 +63,9 @@ func baseUnitOf(u string) string { return unitInfo(u).base }
 // ConvertToBase (ekspor) — dipakai modul lain (mis. fnb catalog overlay).
 func ConvertToBase(qty float64, fromUnit string) float64 { return convertToBase(qty, fromUnit) }
 
+// SameUnitFamily = ekspor sameFamily (validasi satuan efek stok opsi menu).
+func SameUnitFamily(a, b string) bool { return sameFamily(a, b) }
+
 // sameFamily = benar bila kedua satuan berada di keluarga yang sama.
 func sameFamily(a, b string) bool { return unitInfo(a).base == unitInfo(b).base }
 

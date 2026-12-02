@@ -9,6 +9,8 @@ class MenuOptionChoice {
   final int priceDelta;
   final bool isDefault;
   final bool isActive;
+  // Efek stok (katalog admin): bahan dipotong per porsi bila dipilih.
+  final List<ChoiceStock> stock;
 
   const MenuOptionChoice({
     required this.id,
@@ -16,6 +18,7 @@ class MenuOptionChoice {
     this.priceDelta = 0,
     this.isDefault = false,
     this.isActive = true,
+    this.stock = const [],
   });
 
   factory MenuOptionChoice.fromJson(Map<String, dynamic> j) => MenuOptionChoice(
@@ -24,6 +27,26 @@ class MenuOptionChoice {
         priceDelta: j['price_delta'] is num ? (j['price_delta'] as num).round() : int.tryParse('${j['price_delta']}') ?? 0,
         isDefault: j['is_default'] == true,
         isActive: j['is_active'] != false,
+        stock: (j['stock'] is List ? j['stock'] as List : const [])
+            .whereType<Map>()
+            .map((e) => ChoiceStock.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+}
+
+/// Bahan yg dipotong per porsi pilihan (mis. Cup → 1 pcs cup 14oz).
+class ChoiceStock {
+  final String ingredientId;
+  final String ingredientName;
+  final double qty;
+  final String unit;
+  const ChoiceStock({required this.ingredientId, this.ingredientName = '', this.qty = 0, this.unit = ''});
+
+  factory ChoiceStock.fromJson(Map<String, dynamic> j) => ChoiceStock(
+        ingredientId: '${j['ingredient_id'] ?? ''}',
+        ingredientName: '${j['ingredient_name'] ?? ''}',
+        qty: j['qty'] is num ? (j['qty'] as num).toDouble() : double.tryParse('${j['qty']}') ?? 0,
+        unit: '${j['unit'] ?? ''}',
       );
 }
 
@@ -156,6 +179,13 @@ String cartKey(String itemId, [List<String> choiceIds = const []]) {
   if (choiceIds.isEmpty) return itemId;
   final sorted = [...choiceIds]..sort();
   return '$itemId|${sorted.join(',')}';
+}
+
+/// Kebalikan [cartKey].
+({String id, List<String> choiceIds}) parseCartKey(String key) {
+  final i = key.indexOf('|');
+  if (i < 0) return (id: key, choiceIds: const <String>[]);
+  return (id: key.substring(0, i), choiceIds: key.substring(i + 1).split(',').where((s) => s.isNotEmpty).toList());
 }
 
 /// Opsi tersimpan di metadata baris order → label ("Cup").

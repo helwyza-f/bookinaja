@@ -8,7 +8,11 @@ export type MenuOptionChoice = {
   price_delta: number;
   is_default: boolean;
   is_active?: boolean;
+  // Efek stok (katalog admin): bahan dipotong per porsi bila pilihan ini dipilih.
+  stock?: ChoiceStock[];
 };
+
+export type ChoiceStock = { ingredient_id: string; ingredient_name?: string; qty: number; unit: string };
 
 export type MenuOptionGroup = {
   id: string;
@@ -135,6 +139,12 @@ export function parseOptionCatalog(raw: unknown): OptionCatalog {
           price_delta: Number(c.price_delta || 0),
           is_default: c.is_default === true,
           is_active: c.is_active !== false,
+          stock: (Array.isArray(c.stock) ? (c.stock as Record<string, unknown>[]) : []).map((st) => ({
+            ingredient_id: String(st.ingredient_id || ""),
+            ingredient_name: String(st.ingredient_name || ""),
+            qty: Number(st.qty || 0),
+            unit: String(st.unit || ""),
+          })),
         })),
       }))
     : [];

@@ -168,6 +168,7 @@ class SalesData {
   final List<TimePoint> series;
   final List<MethodLine> methods; // /reports/payment-breakdown
   final List<ProductLine> products; // /reports/product-mix
+  final List<OptionMixLine> options; // option_mix (Wadah: Cup vs Gelas)
   final int bookingRevenue;
   final int posRevenue;
 
@@ -175,6 +176,7 @@ class SalesData {
     this.series = const [],
     this.methods = const [],
     this.products = const [],
+    this.options = const [],
     this.bookingRevenue = 0,
     this.posRevenue = 0,
   });
@@ -547,6 +549,26 @@ class MethodLine {
   final int amount;
   final int count;
   const MethodLine({this.code = '', this.label = '', this.amount = 0, this.count = 0});
+}
+
+/// Pilihan opsi menu terlaris (option_mix) — paritas OptLine web.
+class OptionMixLine {
+  final String group;
+  final String name;
+  final int qty;
+  final int extra;
+  const OptionMixLine({this.group = '', this.name = '', this.qty = 0, this.extra = 0});
+
+  static List<OptionMixLine> parse(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    int n(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+    return items.whereType<Map>().map((e) => OptionMixLine(
+          group: '${e['group'] ?? ''}',
+          name: '${e['name'] ?? ''}',
+          qty: n(e['qty']),
+          extra: n(e['extra']),
+        )).toList();
+  }
 }
 
 class ProductLine {

@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { listIngredients, type InventoryItem } from "@/lib/inventory";
 import { formatDelta, parseOptionCatalog, type MenuOptionGroup, type OptionCatalog } from "@/lib/menu-options";
 
-type DraftChoice = { id?: string; name: string; price: string; is_default: boolean };
+type DraftStock = { ingredient_id: string; name: string; unit: string; qty: string };
+type DraftChoice = { id?: string; name: string; price: string; is_default: boolean; stock: DraftStock[] };
 type Draft = {
   id?: string;
   name: string;
@@ -36,8 +38,8 @@ const emptyDraft = (): Draft => ({
   max: "",
   active: true,
   choices: [
-    { name: "", price: "", is_default: true },
-    { name: "", price: "", is_default: false },
+    { name: "", price: "", is_default: true, stock: [] },
+    { name: "", price: "", is_default: false, stock: [] },
   ],
   categories: [],
   itemLinks: [],
@@ -57,6 +59,12 @@ function toDraft(g: MenuOptionGroup, cat: OptionCatalog): Draft {
       name: c.name,
       price: c.price_delta ? String(Math.round(c.price_delta)) : "",
       is_default: c.is_default,
+      stock: (c.stock || []).map((st) => ({
+        ingredient_id: st.ingredient_id,
+        name: st.ingredient_name || "",
+        unit: st.unit,
+        qty: String(st.qty).replace(".", ","),
+      })),
     })),
     categories: links.filter((l) => l.category).map((l) => String(l.category)),
     itemLinks: links
@@ -210,6 +218,17 @@ function GroupDialog({
 function GroupForm({ initial, categories, onSaved }: { initial: Draft; categories: string[]; onSaved: () => void }) {
   const [d, setD] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
+  // Bahan utk efek stok (modul Stok aktif). null = tak tersedia → editor disembunyikan.
+  const [ingredients, setIngredients] = useState<InventoryItem[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    listIngredients("", true)
+      .then((r) => alive && setIngredients(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const allCats = useMemo(() => Array.from(new Set([...categories, ...initial.categories])), [categories, initial.categories]);
   const set = (patch: Partial<Draft>) => setD((cur) => ({ ...cur, ...patch }));
   const setChoice = (i: number, patch: Partial<DraftChoice>) =>
@@ -237,6 +256,9 @@ function GroupForm({ initial, categories, onSaved }: { initial: Draft; categorie
         name: c.name.trim(),
         price_delta: parseInt(c.price.replace(/\D/g, "") || "0", 10),
         is_default: c.is_default,
+        stock: c.stock
+          .filter((st) => st.ingredient_id && Number(st.qty.replace(",", ".")) > 0)
+          .map((st) => ({ ingredient_id: st.ingredient_id, qty: Number(st.qty.replace(",", ".")), unit: st.unit })),
       })),
       links: [
         ...d.categories.map((category) => ({ category })),
@@ -303,7 +325,8 @@ function GroupForm({ initial, categories, onSaved }: { initial: Draft; categorie
           <div className="mb-1.5 text-sm font-semibold">Pilihan</div>
           <div className="space-y-2">
             {d.choices.map((c, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={i} className="space-y-1.5">
+              <div className="flex items-center gap-2">
                 <GripVertical className="h-4 w-4 shrink-0 text-slate-300" />
                 <Input
                   value={c.name}
@@ -342,11 +365,19 @@ function GroupForm({ initial, categories, onSaved }: { initial: Draft; categorie
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
+              {ingredients ? (
+                <ChoiceStockEditor
+                  stock={c.stock}
+                  ingredients={ingredients}
+                  onChange={(stock) => setChoice(i, { stock })}
+                />
+              ) : null}
+              </div>
             ))}
           </div>
           <button
             type="button"
-            onClick={() => set({ choices: [...d.choices, { name: "", price: "", is_default: false }] })}
+            onClick={() => set({ choices: [...d.choices, { name: "", price: "", is_default: false, stock: [] }] })}
             className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-300"
           >
             <Plus className="h-4 w-4" />
@@ -418,6 +449,78 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
         {hint ? <div className="text-xs text-slate-500">{hint}</div> : null}
       </div>
       {children}
+    </div>
+  );
+}
+
+// Efek stok satu pilihan: mis. Cup → potong 1 pcs "cup 14oz" per porsi.
+function ChoiceStockEditor({
+  stock,
+  ingredients,
+  onChange,
+}: {
+  stock: DraftStock[];
+  ingredients: InventoryItem[];
+  onChange: (s: DraftStock[]) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const used = new Set(stock.map((s) => s.ingredient_id));
+  return (
+    <div className="ml-6 space-y-1">
+      {stock.map((st, j) => (
+        <div key={st.ingredient_id} className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="min-w-0 flex-1">Potong stok · {st.name}</span>
+          <Input
+            value={st.qty}
+            onChange={(e) =>
+              onChange(stock.map((x, k) => (k === j ? { ...x, qty: e.target.value.replace(/[^\d,]/g, "") } : x)))
+            }
+            inputMode="decimal"
+            className="h-7 w-16 rounded-md px-2 text-right text-xs tabular-nums"
+          />
+          <span className="w-8">{st.unit}</span>
+          <button
+            type="button"
+            aria-label="Hapus efek stok"
+            onClick={() => onChange(stock.filter((_, k) => k !== j))}
+            className="text-slate-400 hover:text-rose-600"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ))}
+      {adding ? (
+        <select
+          autoFocus
+          defaultValue=""
+          onBlur={() => setAdding(false)}
+          onChange={(e) => {
+            const ing = ingredients.find((x) => x.id === e.target.value);
+            if (ing) onChange([...stock, { ingredient_id: ing.id, name: ing.name, unit: ing.unit || "pcs", qty: "1" }]);
+            setAdding(false);
+          }}
+          className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-white/10 dark:bg-white/5"
+        >
+          <option value="" disabled>
+            Pilih bahan / item stok…
+          </option>
+          {ingredients
+            .filter((x) => !used.has(x.id))
+            .map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name} ({x.unit || "pcs"})
+              </option>
+            ))}
+        </select>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="text-xs font-semibold text-slate-400 hover:text-blue-600"
+        >
+          + Potong stok
+        </button>
+      )}
     </div>
   );
 }

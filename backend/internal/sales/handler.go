@@ -179,6 +179,8 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 	var req struct {
 		TenantID string  `json:"tenant_id" binding:"required"`
 		Subtotal float64 `json:"subtotal"`
+		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
+		OptionExtra float64 `json:"option_extra"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
@@ -189,7 +191,7 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal, req.OptionExtra))
 }
 
 // PreviewPricingForStaff — POST /sales-orders/pricing-preview {subtotal}. Tenant
@@ -202,12 +204,14 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 	}
 	var req struct {
 		Subtotal float64 `json:"subtotal"`
+		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
+		OptionExtra float64 `json:"option_extra"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal, req.OptionExtra))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {

@@ -1399,7 +1399,16 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         final items = List<ProductLine>.from(d.products)..sort(_byQtyThenRevenue);
         final top = items.take(50).toList();
         if (top.isEmpty) return _empty('Belum ada produk terjual pada periode ini.');
-        return _rankCard(top, 'pcs');
+        if (d.options.isEmpty) return _rankCard(top, 'pcs');
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _rankCard(top, 'pcs'),
+          const SizedBox(height: 18),
+          _sectionLabel('PILIHAN OPSI'),
+          const SizedBox(height: 4),
+          Text('Porsi per pilihan & total tambahan harga', style: BKText.hintN),
+          const SizedBox(height: 8),
+          _optionCard(d.options),
+        ]);
       },
     );
   }
@@ -1414,6 +1423,39 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         if (top.isEmpty) return _empty('Belum ada booking layanan pada periode ini.');
         return _rankCard(top, 'booking');
       },
+    );
+  }
+
+  Widget _optionCard(List<OptionMixLine> items) {
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(children: [
+        for (int i = 0; i < items.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(items[i].name, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600)),
+                  Text(items[i].group, style: BKText.smallN),
+                ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                RichText(
+                  text: TextSpan(children: [
+                    TextSpan(text: '${items[i].qty}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    TextSpan(text: ' porsi', style: BKText.smallN),
+                  ]),
+                ),
+                if (items[i].extra > 0)
+                  Text('+Rp ${rupiah(items[i].extra)}',
+                      style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600)),
+              ]),
+            ]),
+          ),
+          if (i < items.length - 1) const Divider(height: 1, color: BK.line),
+        ],
+      ]),
     );
   }
 

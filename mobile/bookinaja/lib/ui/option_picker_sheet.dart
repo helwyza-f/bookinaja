@@ -12,25 +12,38 @@ typedef OptionPick = ({List<String> choiceIds, int qty});
 
 /// Pemilih opsi menu di kasir (Wadah, gula, extra…) — PARITAS
 /// OptionPickerDialog web. Default grup wajib sudah terpilih.
-Future<OptionPick?> showOptionPicker(BuildContext context, MenuItem item) {
+Future<OptionPick?> showOptionPicker(BuildContext context, MenuItem item, {Color accent = BK.accent}) =>
+    showOptionPickerFor(context, name: item.name, price: item.price, groups: item.optionGroups, accent: accent);
+
+/// Versi umum (mis. pesan-di-meja pelanggan yg memakai FnbItem).
+Future<OptionPick?> showOptionPickerFor(
+  BuildContext context, {
+  required String name,
+  required int price,
+  required List<MenuOptionGroup> groups,
+  Color accent = BK.accent,
+}) {
   return showAdaptiveSheet<OptionPick>(
     context: context,
     maxWidth: kCompactDialogWidth,
     isScrollControlled: true,
-    builder: (_) => _OptionPickerSheet(item: item),
+    builder: (_) => _OptionPickerSheet(name: name, price: price, groups: groups, accent: accent),
   );
 }
 
 class _OptionPickerSheet extends StatefulWidget {
-  const _OptionPickerSheet({required this.item});
-  final MenuItem item;
+  const _OptionPickerSheet({required this.name, required this.price, required this.groups, required this.accent});
+  final String name;
+  final int price;
+  final List<MenuOptionGroup> groups;
+  final Color accent;
 
   @override
   State<_OptionPickerSheet> createState() => _OptionPickerSheetState();
 }
 
 class _OptionPickerSheetState extends State<_OptionPickerSheet> {
-  late List<String> _picked = defaultChoiceIds(widget.item.optionGroups);
+  late List<String> _picked = defaultChoiceIds(widget.groups);
   int _qty = 1;
 
   void _toggle(MenuOptionGroup g, String id) {
@@ -54,16 +67,15 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final item = widget.item;
-    final d = describeChoices(item.optionGroups, _picked);
-    final error = validateChoices(item.optionGroups, _picked);
+    final d = describeChoices(widget.groups, _picked);
+    final error = validateChoices(widget.groups, _picked);
     return BkSheetFrame(
-      title: item.name,
-      subtitle: 'Rp${rupiah(item.price)}',
+      title: widget.name,
+      subtitle: 'Rp${rupiah(widget.price)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final g in item.optionGroups) ...[
+          for (final g in widget.groups) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
@@ -108,14 +120,14 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                   height: 48,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: BK.accent,
+                      backgroundColor: widget.accent,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                     ),
                     onPressed: error != null
                         ? null
                         : () => Navigator.of(context).pop((choiceIds: _picked, qty: _qty)),
                     child: Text(
-                      error ?? 'Tambah · Rp${rupiah((item.price + d.delta) * _qty)}',
+                      error ?? 'Tambah · Rp${rupiah((widget.price + d.delta) * _qty)}',
                       style: BKText.bodyLg.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -141,7 +153,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                   ? (on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded)
                   : (on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded),
               size: 20,
-              color: on ? BK.accent : BK.ink3,
+              color: on ? widget.accent : BK.ink3,
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(c.name, style: BKText.bodyN.copyWith(color: BK.ink))),

@@ -2459,6 +2459,9 @@ function DirectSaleControlHub({
         item_type: "fnb",
         quantity: item.quantity,
         unit_price: item.price,
+        // Tautan katalog → stok terpotong + opsi menu dihitung server.
+        fnb_item_id: item.id,
+        ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
       });
     }
     await onRefresh("sales_order", order.id);
@@ -2848,6 +2851,7 @@ function DirectSaleControlHub({
         onOpenChange={setAddItemsOpen}
         menuItems={menuItems}
         onConfirmOrder={handleAddItems}
+        withOptions
       />
     </div>
   );

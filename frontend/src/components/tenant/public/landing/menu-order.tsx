@@ -11,6 +11,8 @@ import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenan
 import { setCustomerAuthCookie } from "@/lib/tenant-session";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { cartKey, describeChoices } from "@/lib/menu-options";
 
 // Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
 // pratinjau editor). tableToken dari ?table=<qr_token> URL → order terikat meja.
@@ -38,7 +40,10 @@ export function useMenuCart() {
   return useContext(MenuCartContext);
 }
 
-type CartLine = { item: BuilderMenuItem; qty: number };
+// Kunci baris = menu + kombinasi pilihan opsi (cartKey). unitPrice = harga +
+// tambahan opsi (tampilan; server menghitung ulang).
+type CartLine = { item: BuilderMenuItem; qty: number; choiceIds?: string[]; options?: string[]; unitPrice?: number };
+const lineUnit = (l: CartLine) => l.unitPrice ?? Number(l.item.price || 0);
 
 // Harga efektif keranjang (aturan harga fleksibel — happy hour/peak). Server
 // authoritative: klien tak menghitung rule sendiri, hanya menampilkan hasil.
@@ -56,6 +61,22 @@ export function MenuQtyStepper({ item, block = false }: { item: BuilderMenuItem;
   const cart = useMenuCart();
   if (!cart?.active || !item.is_available) return null;
   const qty = cart.qtyOf(item.id);
+  if (qty > 0 && item.option_groups?.length) {
+    // Ber-opsi: tiap kombinasi diatur di ringkasan; di kartu cukup jumlah + tambah.
+    return (
+      <button
+        type="button"
+        onClick={() => cart.inc(item)}
+        className={cn(
+          "items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold text-white",
+          block ? "flex w-full py-2.5" : "inline-flex py-1.5",
+        )}
+        style={{ backgroundColor: cart.primaryColor }}
+      >
+        {qty} <Plus className="h-3.5 w-3.5" />
+      </button>
+    );
+  }
   if (qty <= 0) {
     return (
       <button
@@ -114,6 +135,7 @@ export function MenuOrderProvider({
   children: React.ReactNode;
 }) {
   const [lines, setLines] = useState<Record<string, CartLine>>({});
+  const [optionTarget, setOptionTarget] = useState<(OptionPickerTarget & { item: BuilderMenuItem }) | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -223,12 +245,17 @@ export function MenuOrderProvider({
     () => ({
       active: true,
       primaryColor,
-      qtyOf: (id) => lines[id]?.qty ?? 0,
-      inc: (item) =>
+      qtyOf: (id) => Object.values(lines).reduce((n, l) => n + (l.item.id === id ? l.qty : 0), 0),
+      inc: (item) => {
+        if (item.option_groups?.length) {
+          setOptionTarget({ id: item.id, name: item.name, price: Number(item.price || 0), groups: item.option_groups, item });
+          return;
+        }
         setLines((cur) => {
           const prev = cur[item.id]?.qty ?? 0;
           return { ...cur, [item.id]: { item, qty: prev + 1 } };
-        }),
+        });
+      },
       dec: (id) =>
         setLines((cur) => {
           const prev = cur[id]?.qty ?? 0;
@@ -245,7 +272,24 @@ export function MenuOrderProvider({
 
   const cartLines = Object.values(lines);
   const count = cartLines.reduce((sum, l) => sum + l.qty, 0);
-  const total = cartLines.reduce((sum, l) => sum + l.qty * Number(l.item.price || 0), 0);
+  const total = cartLines.reduce((sum, l) => sum + l.qty * lineUnit(l), 0);
+  // Tambahan opsi dikecualikan dari aturan harga (sama dgn server).
+  const optionExtra = cartLines.reduce((sum, l) => sum + l.qty * (lineUnit(l) - Number(l.item.price || 0)), 0);
+  const addWithOptions = (item: BuilderMenuItem, choiceIds: string[], qty: number) => {
+    const key = cartKey(item.id, choiceIds);
+    const { labels, delta } = describeChoices(item.option_groups, choiceIds);
+    setLines((cur) => ({
+      ...cur,
+      [key]: { item, qty: (cur[key]?.qty ?? 0) + qty, choiceIds, options: labels, unitPrice: Number(item.price || 0) + delta },
+    }));
+    setOptionTarget(null);
+  };
+  const removeLine = (key: string) =>
+    setLines((cur) => {
+      const next = { ...cur };
+      delete next[key];
+      return next;
+    });
 
   // Preview harga efektif ke server (debounce) tiap subtotal berubah. Display-only:
   // total final tetap dihitung server saat order dibuat.
@@ -264,6 +308,7 @@ export function MenuOrderProvider({
         const res = await api.post("/public/pricing/preview", {
           tenant_id: config.tenantId,
           subtotal: total,
+          option_extra: optionExtra,
         });
         if (!alive) return;
         const data = (res.data || {}) as Partial<PricePreview>;
@@ -289,7 +334,7 @@ export function MenuOrderProvider({
       alive = false;
       clearTimeout(t);
     };
-  }, [total, config.tenantId]);
+  }, [total, optionExtra, config.tenantId]);
 
   const ruleDiscount = pricePreview?.pricing_rule_discount ?? 0;
   const appliedRules = pricePreview?.applied_pricing_rules ?? [];
@@ -336,7 +381,11 @@ export function MenuOrderProvider({
           /* takeaway fallback */
         }
       }
-      const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
+      const items = cartLines.map((l) => ({
+        fnb_item_id: l.item.id,
+        quantity: l.qty,
+        ...(l.choiceIds?.length ? { choice_ids: l.choiceIds } : {}),
+      }));
       let orderId: string | undefined;
       if (token) {
         const orderRes = await api.post("/customer/orders", {
@@ -396,6 +445,11 @@ export function MenuOrderProvider({
 
   return (
     <MenuCartContext.Provider value={cart}>
+      <OptionPickerDialog
+        target={optionTarget}
+        onClose={() => setOptionTarget(null)}
+        onConfirm={(choiceIds, qty) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty)}
+      />
       {dineIn ? (
         <div
           className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
@@ -468,14 +522,27 @@ export function MenuOrderProvider({
               </button>
             </div>
             <div className="max-h-[40vh] space-y-2 overflow-y-auto">
-              {cartLines.map((l) => (
-                <div key={l.item.id} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
+              {Object.entries(lines).map(([key, l]) => (
+                <div key={key} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0 flex-1 text-slate-700 dark:text-slate-200">
                     <span className="font-bold">{l.qty}×</span> {l.item.name}
+                    {l.options?.length ? (
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">{l.options.join(", ")}</span>
+                    ) : null}
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-white">
-                    Rp{(l.qty * Number(l.item.price || 0)).toLocaleString("id-ID")}
+                    Rp{(l.qty * lineUnit(l)).toLocaleString("id-ID")}
                   </span>
+                  {l.choiceIds?.length ? (
+                    <button
+                      type="button"
+                      aria-label="Hapus"
+                      onClick={() => removeLine(key)}
+                      className="shrink-0 text-xs font-semibold text-slate-400 hover:text-rose-600"
+                    >
+                      Hapus
+                    </button>
+                  ) : null}
                 </div>
               ))}
             </div>

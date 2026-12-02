@@ -255,12 +255,19 @@ type PricingPreview struct {
 
 // PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
 // (jam sekarang, tz tenant). Server-authoritative untuk keranjang kasir/self-order.
-func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal float64) PricingPreview {
-	eff, applied := s.repo.PreviewPricing(ctx, tenantID, subtotal)
+// optionExtra = total tambahan opsi menu (Cup dst.) di subtotal — dikecualikan
+// dari aturan harga (happy hour) agar tambahan tetap utuh; sama dgn
+// computeOrderPricingTx.
+func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64) PricingPreview {
+	if optionExtra < 0 || optionExtra > subtotal {
+		optionExtra = 0
+	}
+	ruleBase := subtotal - optionExtra
+	eff, applied := s.repo.PreviewPricing(ctx, tenantID, ruleBase)
 	return PricingPreview{
 		BaseSubtotal:        subtotal,
-		GrandTotal:          eff,
-		PricingRuleDiscount: eff - subtotal,
+		GrandTotal:          eff + optionExtra,
+		PricingRuleDiscount: eff - ruleBase,
 		AppliedPricingRules: applied,
 	}
 }

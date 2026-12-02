@@ -1,6 +1,6 @@
 # Rancangan: Varian & Opsi Produk (model hibrida)
 
-Status: Fase 1 DIBANGUN (2026-12-02) · Fase 2–3 rancangan
+Status: Fase 1 & 2 DIBANGUN (2026-12-02) · Fase 3 rancangan
 Pemicu: BW Coffee — mulai Desember, minuman pakai **Cup +Rp2.750** dan **Gelas** tetap harga lama, pelanggan yang memilih.
 Data uji: tenant staging `bw-coffee` (clone prod, akun helwyza).
 
@@ -75,15 +75,25 @@ Aturan tambahan:
 2. Pasang ke kategori Coffee, Barista Signature, Milk-based.
 3. Nonaktifkan item lama `add on cup 14oz`.
 
-## 3. Fase 2 (berikutnya)
+## 3. Fase 2 (SUDAH DIBANGUN)
 
-- **Pesan di meja (pelanggan)**: sheet pilihan yang sama. Saat ini server sudah memakai default.
-- **Efek stok per pilihan**: tabel `option_choice_stock`, misalnya Cup → potong 1 `cup 14oz`. Ditambahkan ke `inventory.ApplySaleTx` dari `metadata.options`.
-- **Laporan per pilihan**: berapa Cup vs Gelas.
-- **Harga khusus per menu** untuk pilihan tertentu (override Δ).
-- **Δ dikecualikan dari diskon persen/happy hour.** Saat ini aturan harga dan promo masih berlaku atas subtotal yang sudah termasuk Δ.
+- **Pesan di meja (pelanggan)**: web landing (`menu-order.tsx`) dan app (`dinein_menu_screen`) memakai pemilih yang sama.
+  - Keranjang dibagi per kombinasi.
+  - Detail pesanan pelanggan menampilkan pilihan.
+- **Efek stok per pilihan** (migrasi 000184 `option_choice_stock`):
+  - di Kelola opsi tiap pilihan punya tombol "+ Potong stok" (bahan + qty), misalnya Cup → 1 pcs cup 14oz;
+  - `inventory.ApplySaleTx` menambahkan kebutuhan dari `metadata.options` × qty baris, dalam agregasi demand yang sama dengan resep.
+- **Laporan per pilihan**: `option_mix` di `/reports/sales-insight` → bagian "Pilihan opsi" di Laporan Terlaris (web dan mobile), juga ikut di ekspor.
+- **Tambahan opsi tidak kena diskon**:
+  - aturan harga (happy hour) diterapkan pada subtotal **tanpa** tambahan opsi;
+  - konteks promo juga mengecualikan tambahan opsi;
+  - preview harga menerima `option_extra`.
+- **Hub POS web**: tambah item ke pesanan terbuka memakai pemilih opsi, dan baris kini membawa `fnb_item_id` (stok terpotong).
+
+Belum: harga khusus per menu untuk satu pilihan (override Δ). Ditunda ke Fase 3.
 
 ## 4. Fase 3 — Varian per menu
 
 - Varian (Ukuran/Jenis) di form menu, dengan harga absolut + resep/stok sendiri per varian.
+- Harga khusus per menu untuk pilihan opsi tertentu (override Δ).
 - Melebur item seri 1L dan 250ml BW jadi varian Ukuran.

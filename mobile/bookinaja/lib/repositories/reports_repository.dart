@@ -143,6 +143,7 @@ class ReportsRepository {
       series: SalesData.parseSeries(map['series']),
       methods: SalesData.parseMethods(map['payment_breakdown']),
       products: SalesData.parseProducts(map['product_mix']),
+      options: OptionMixLine.parse(map['option_mix']),
     );
   }
 

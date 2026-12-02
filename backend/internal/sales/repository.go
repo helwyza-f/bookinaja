@@ -1534,7 +1534,7 @@ type PromoOrderContext struct {
 func (r *Repository) LoadPromoOrderContext(ctx context.Context, tenantID, orderID uuid.UUID) (*PromoOrderContext, error) {
 	var out PromoOrderContext
 	err := r.db.GetContext(ctx, &out, `
-		SELECT COALESCE(base_subtotal, subtotal) + COALESCE(pricing_rule_discount, 0) AS effective_subtotal,
+		SELECT GREATEST(COALESCE(base_subtotal, subtotal) + COALESCE(pricing_rule_discount, 0) - `+optionExtraSQL("sales_orders.id")+`, 0) AS effective_subtotal,
 		       customer_id, status, payment_status, promo_id, membership_id,
 		       COALESCE(loyalty_points_used, 0) AS loyalty_points_used
 		FROM sales_orders
@@ -1757,12 +1757,14 @@ func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, ord
 		RuleApplied  pricing.JSONB `db:"pricing_rule_snapshot"`
 		RuleDiscount float64       `db:"pricing_rule_discount"`
 		RuleTimezone *string       `db:"pricing_rule_timezone"`
+		OptionExtra  float64       `db:"option_extra"`
 	}
 	err := tx.GetContext(ctx, &head, `
 		SELECT so.tenant_id AS tenant_id, so.created_at AS created_at,
 		       so.pricing_rule_config_snapshot, so.pricing_rule_snapshot,
 		       so.pricing_rule_discount, so.pricing_rule_timezone,
-		       COALESCE((SELECT SUM(subtotal) FROM sales_order_items WHERE sales_order_id = so.id), 0) AS subtotal
+		       COALESCE((SELECT SUM(subtotal) FROM sales_order_items WHERE sales_order_id = so.id), 0) AS subtotal,
+		       `+optionExtraSQL("so.id")+` AS option_extra
 		FROM sales_orders so WHERE so.id = $1`, orderID)
 	if err != nil {
 		return 0, nil, nil, 0, err
@@ -1800,8 +1802,14 @@ func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, ord
 	// resourceID nil → hanya aturan scope 'all' yang berlaku untuk item menu POS.
 	// POS v1: harga member belum dipakai di kasir → isMember=false (aturan
 	// ber-audience 'member' dilewati). Harga member fokus di booking.
-	eff, applied := pricing.Apply(rules, uuid.Nil, localStart, base, false)
-	delta := eff - base
+	// Tambahan opsi menu (Cup dst.) tak ikut kena aturan harga: aturan diterapkan
+	// pada subtotal tanpa tambahan opsi, tambahan dibiarkan utuh.
+	ruleBase := base - head.OptionExtra
+	if head.OptionExtra < 0 || ruleBase < 0 {
+		ruleBase = base
+	}
+	eff, applied := pricing.Apply(rules, uuid.Nil, localStart, ruleBase, false)
+	delta := eff - ruleBase
 	if len(applied) == 0 || delta == 0 {
 		return 0, nil, configSnapshot, base, nil
 	}
@@ -1880,4 +1888,15 @@ func (r *Repository) TenantUsesKitchenFlow(ctx context.Context, tenantID uuid.UU
 		return false
 	}
 	return ok
+}
+
+// optionExtraSQL → ekspresi SQL total tambahan opsi menu (metadata.options
+// price_delta × qty) untuk order [orderRef]. Tambahan opsi (mis. Cup +2.750)
+// dikecualikan dari aturan harga & promo — tetap dibayar utuh.
+func optionExtraSQL(orderRef string) string {
+	return `COALESCE((SELECT SUM(soi.quantity * COALESCE((
+			SELECT SUM((o->>'price_delta')::numeric)
+			FROM jsonb_array_elements(CASE WHEN jsonb_typeof(soi.metadata->'options') = 'array'
+				THEN soi.metadata->'options' ELSE '[]'::jsonb END) o), 0))
+		FROM sales_order_items soi WHERE soi.sales_order_id = ` + orderRef + `), 0)`
 }

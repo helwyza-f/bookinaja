@@ -62,8 +62,13 @@ class PosRepository {
   /// Metode bayar tenant (tanpa perlu membuat order lebih dulu).
   /// Harga efektif keranjang setelah aturan harga fleksibel (kasir). Tenant dari
   /// konteks (login). POST /sales-orders/pricing-preview.
-  Future<CartPricingPreview> pricingPreview(int subtotal) async {
-    final res = await _api.post('/sales-orders/pricing-preview', body: {'subtotal': subtotal});
+  /// [optionExtra] = total tambahan opsi menu (Cup dst.) — dikecualikan dari
+  /// aturan harga (server sama).
+  Future<CartPricingPreview> pricingPreview(int subtotal, {int optionExtra = 0}) async {
+    final res = await _api.post('/sales-orders/pricing-preview', body: {
+      'subtotal': subtotal,
+      if (optionExtra > 0) 'option_extra': optionExtra,
+    });
     return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 

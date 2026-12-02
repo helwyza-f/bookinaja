@@ -1,4 +1,5 @@
 import 'booking_question.dart';
+import 'menu_option.dart';
 /// Bukti/percobaan pembayaran (manual verification).
 class PaymentAttempt {
   final String id;
@@ -216,6 +217,8 @@ class OrderLine {
   // Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
   final int baseQuantity;
   final String resourceItemId;
+  // Pilihan opsi menu (mis. "Cup") dari metadata.options baris order F&B.
+  final List<String> options;
   const OrderLine({
     required this.name,
     required this.quantity,
@@ -226,6 +229,7 @@ class OrderLine {
     this.itemType = '',
     this.baseQuantity = 0,
     this.resourceItemId = '',
+    this.options = const [],
   });
   bool get isMainPackage => itemType == 'main_option' || itemType == 'console_option' || itemType == 'main';
 
@@ -238,6 +242,7 @@ class OrderLine {
       subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)),
       id: '${j['id'] ?? ''}',
       kind: 'order',
+      options: optionLabelsFromMetadata(j['metadata']),
     );
   }
   factory OrderLine.option(Map<String, dynamic> j) {

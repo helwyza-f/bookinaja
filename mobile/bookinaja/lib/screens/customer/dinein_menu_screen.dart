@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../models/fnb_item.dart';
+import '../../models/menu_option.dart';
+import '../../ui/option_picker_sheet.dart';
 import '../../models/pricing_preview.dart';
 import '../../repositories/dinein_repository.dart';
 import '../../state/auth_controller.dart';
@@ -77,7 +79,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   List<FnbItem> _menu = const [];
   String _category = ''; // '' = semua kategori
   String _query = ''; // pencarian nama/deskripsi menu
-  final Map<String, int> _cart = {}; // fnbItemId → qty
+  final Map<String, int> _cart = {}; // cartKey(menu + pilihan opsi) → qty
   bool _submitting = false;
 
   /// Kategori menu unik (urutan kemunculan) untuk chip filter.
@@ -165,12 +167,20 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   int get _itemCount => _cart.values.fold(0, (a, b) => a + b);
-  int get _total {
-    var sum = 0;
-    for (final m in _menu) {
-      sum += (m.price) * (_cart[m.id] ?? 0);
-    }
-    return sum;
+  int get _total => _cartTotal(_menu, _cart);
+
+  /// Menu ber-opsi (Wadah: Gelas/Cup …) → pemilih dulu; tiap kombinasi = baris.
+  Future<void> _addWithOptions(FnbItem item) async {
+    final pick = await showOptionPickerFor(
+      context,
+      name: item.name,
+      price: item.price,
+      groups: item.optionGroups,
+      accent: BK.makan,
+    );
+    if (pick == null || !mounted) return;
+    final key = cartKey(item.id, pick.choiceIds);
+    setState(() => _cart[key] = (_cart[key] ?? 0) + pick.qty);
   }
 
   void _setQty(FnbItem item, int qty) {
@@ -608,10 +618,12 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   /// Kartu katalog (paritas dgn kasir admin): seluruh kartu = tombol tambah,
   /// qty ringkas mengambang di sudut gambar. Aksen F&B (oranye).
   Widget _menuCard(FnbItem item) {
-    final qty = _cart[item.id] ?? 0;
+    final qty = _qtyOfItem(_cart, item.id);
     return InkWell(
       onTap: widget.readOnly
           ? () => _showItemDetail(item)
+          : item.optionGroups.isNotEmpty
+          ? () => _addWithOptions(item)
           : () => _setQty(item, qty + 1),
       borderRadius: BorderRadius.circular(BK.radius),
       child: Container(
@@ -650,7 +662,12 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                   Positioned(
                     right: 8,
                     bottom: 8,
-                    child: qty == 0 ? _addFab(item) : _qtyPill(item, qty),
+                    child: qty == 0
+                        ? _addFab(item)
+                        : item.optionGroups.isNotEmpty
+                        // Ber-opsi: atur per kombinasi di Ringkasan; di sini jumlah + tambah.
+                        ? _optionCountPill(item, qty)
+                        : _qtyPill(item, qty),
                   ),
               ],
             ),
@@ -689,9 +706,31 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   /// "+" bulat mengambang saat qty 0 (ukuran setara kasir admin).
+  Widget _optionCountPill(FnbItem item, int qty) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => _addWithOptions(item),
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 14, right: 10),
+      decoration: BoxDecoration(
+        color: BK.makan,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$qty', style: BKText.bodyStrong.copyWith(color: Colors.white)),
+          const SizedBox(width: 4),
+          const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+        ],
+      ),
+    ),
+  );
+
   Widget _addFab(FnbItem item) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () => _setQty(item, 1),
+    onTap: () => item.optionGroups.isNotEmpty ? _addWithOptions(item) : _setQty(item, 1),
     child: Container(
       width: 44,
       height: 44,
@@ -928,6 +967,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         final res = await context.read<DineInRepository>().pricingPreview(
           tenantId: widget.tenantId,
           subtotal: subtotal,
+          optionExtra: _lines.fold<int>(0, (a, l) => a + (l.unitPrice - l.item.price) * l.qty),
         );
         if (mounted && version == _priceVersion) {
           setState(() {
@@ -947,26 +987,20 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     });
   }
 
-  List<FnbItem> get _lines =>
-      widget.menu.where((m) => (_cart[m.id] ?? 0) > 0).toList();
+  /// Baris ringkasan = kunci keranjang (menu + kombinasi opsi) yg menunya ada.
+  List<_ReviewLine> get _lines => _reviewLines(widget.menu, _cart);
 
-  int get _total {
-    var sum = 0;
-    for (final m in widget.menu) {
-      sum += m.price * (_cart[m.id] ?? 0);
-    }
-    return sum;
-  }
+  int get _total => _cartTotal(widget.menu, _cart);
 
   /// Boleh kirim? Cukup keranjang tak kosong — scan sudah terikat meja, non-scan
   /// selalu ambil di kasir (tak butuh pilih meja).
   bool get _canSubmit => _lines.isNotEmpty;
 
-  void _setQty(FnbItem m, int qty) {
+  void _setQty(String key, int qty) {
     if (qty <= 0) {
-      _cart.remove(m.id);
+      _cart.remove(key);
     } else {
-      _cart[m.id] = qty;
+      _cart[key] = qty;
     }
     _refreshPrice();
     setState(() {});
@@ -1020,7 +1054,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               const Text('Ringkasan pesanan', style: BKText.t17),
               const Spacer(),
               Text(
-                '${lines.fold<int>(0, (a, m) => a + (_cart[m.id] ?? 0))} item',
+                '${lines.fold<int>(0, (a, l) => a + l.qty)} item',
                 style: BKText.bodySm.copyWith(
                   fontWeight: FontWeight.w700,
                   color: BK.ink3,
@@ -1033,7 +1067,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  for (final m in lines)
+                  for (final l in lines)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       child: Row(
@@ -1041,7 +1075,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(BK.r10),
                             child: BkImage(
-                              m.imageUrl,
+                              l.item.imageUrl,
                               width: 44,
                               height: 44,
                               cdnWidth: 88,
@@ -1063,16 +1097,19 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  m.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  l.item.name,
                                   style: BKText.bodyLg.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                                if (l.options.isNotEmpty)
+                                  Text(
+                                    l.options.join(', '),
+                                    style: BKText.captionN.copyWith(color: BK.makan),
+                                  ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${_rupiah(m.price)} × ${_cart[m.id] ?? 0}',
+                                  '${_rupiah(l.unitPrice)} × ${l.qty}',
                                   style: BKText.captionN,
                                 ),
                               ],
@@ -1083,10 +1120,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _miniStepper(m),
+                              _miniStepper(l),
                               const SizedBox(height: 5),
                               Text(
-                                _rupiah(m.price * (_cart[m.id] ?? 0)),
+                                _rupiah(l.unitPrice * l.qty),
                                 style: BKText.bodySm.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: BK.makan,
@@ -1341,8 +1378,8 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     );
   }
 
-  Widget _miniStepper(FnbItem m) {
-    final qty = _cart[m.id] ?? 0;
+  Widget _miniStepper(_ReviewLine l) {
+    final qty = l.qty;
     Widget btn(IconData icon, VoidCallback onTap) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(BK.r8),
@@ -1358,13 +1395,49 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     );
     return Row(
       children: [
-        btn(Icons.remove, () => _setQty(m, qty - 1)),
+        btn(Icons.remove, () => _setQty(l.key, qty - 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text('$qty', style: BKText.t145),
         ),
-        btn(Icons.add, () => _setQty(m, qty + 1)),
+        btn(Icons.add, () => _setQty(l.key, qty + 1)),
       ],
     );
   }
+}
+
+/// Baris keranjang pesan-di-meja (menu + kombinasi opsi).
+class _ReviewLine {
+  final String key;
+  final FnbItem item;
+  final int qty;
+  final List<String> options;
+  final int unitPrice;
+  const _ReviewLine(this.key, this.item, this.qty, this.options, this.unitPrice);
+}
+
+List<_ReviewLine> _reviewLines(List<FnbItem> menu, Map<String, int> cart) {
+  final byId = {for (final m in menu) m.id: m};
+  final out = <_ReviewLine>[];
+  cart.forEach((key, qty) {
+    if (qty <= 0) return;
+    final k = parseCartKey(key);
+    final item = byId[k.id];
+    if (item == null) return;
+    // Harga tampilan = harga menu + tambahan opsi (server menghitung ulang).
+    final d = describeChoices(item.optionGroups, k.choiceIds);
+    out.add(_ReviewLine(key, item, qty, d.labels, item.price + d.delta));
+  });
+  return out;
+}
+
+int _cartTotal(List<FnbItem> menu, Map<String, int> cart) =>
+    _reviewLines(menu, cart).fold(0, (a, l) => a + l.unitPrice * l.qty);
+
+int _qtyOfItem(Map<String, int> cart, String id) {
+  var n = 0;
+  cart.forEach((key, qty) {
+    if (parseCartKey(key).id == id) n += qty;
+  });
+  return n;
 }

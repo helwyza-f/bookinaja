@@ -460,7 +460,8 @@ class PosController extends ChangeNotifier {
     priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final res = await _repo.pricingPreview(subtotal);
+        final optionExtra = _cart.values.fold<int>(0, (a, l) => a + (l.unitPrice - l.item.price) * l.qty);
+        final res = await _repo.pricingPreview(subtotal, optionExtra: optionExtra);
         // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
         if (version == _priceVersion) {
           pricePreview = res;

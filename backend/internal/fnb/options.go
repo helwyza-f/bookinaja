@@ -11,6 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/helwiza/backend/internal/fnboption"
+	"github.com/helwiza/backend/internal/inventory"
 )
 
 // ── Opsi bersama menu (varian hibrida Fase 1) ────────────────────────────────
@@ -21,6 +22,14 @@ type OptionChoiceReq struct {
 	PriceDelta float64 `json:"price_delta"`
 	IsDefault  bool    `json:"is_default"`
 	IsActive   *bool   `json:"is_active"`
+	// Efek stok (Fase 2). nil = tak diubah; [] = hapus semua.
+	Stock []OptionStockReq `json:"stock"`
+}
+
+type OptionStockReq struct {
+	IngredientID string  `json:"ingredient_id"`
+	Qty          float64 `json:"qty"`
+	Unit         string  `json:"unit"`
 }
 
 type OptionLinkReq struct {
@@ -81,7 +90,22 @@ func (r *Repository) ListOptionCatalog(ctx context.Context, tenantID uuid.UUID) 
 		out.Groups[i].Choices = []fnboption.Choice{}
 		idx[out.Groups[i].ID] = i
 	}
+	stock := []fnboption.ChoiceStock{}
+	if err := r.db.SelectContext(ctx, &stock, `
+		SELECT s.choice_id, s.ingredient_id, s.qty, s.unit, fi.name AS ingredient_name, fi.unit AS ingredient_unit
+		FROM option_choice_stock s
+		JOIN option_choices c ON c.id = s.choice_id
+		JOIN option_groups g ON g.id = c.group_id
+		JOIN fnb_items fi ON fi.id = s.ingredient_id
+		WHERE g.tenant_id = $1 ORDER BY fi.name`, tenantID); err != nil {
+		return nil, err
+	}
+	byChoice := map[uuid.UUID][]fnboption.ChoiceStock{}
+	for _, st := range stock {
+		byChoice[st.ChoiceID] = append(byChoice[st.ChoiceID], st)
+	}
 	for _, c := range choices {
+		c.Stock = byChoice[c.ID]
 		if i, ok := idx[c.GroupID]; ok {
 			out.Groups[i].Choices = append(out.Groups[i].Choices, c)
 		}
@@ -181,6 +205,9 @@ func (r *Repository) SaveOptionGroup(ctx context.Context, tenantID uuid.UUID, gi
 			}
 			if n, _ := res.RowsAffected(); n > 0 {
 				keep = append(keep, cid)
+				if err := replaceChoiceStock(ctx, tx, tenantID, cid, c.Stock); err != nil {
+					return uuid.Nil, err
+				}
 				continue
 			}
 		}
@@ -191,6 +218,9 @@ func (r *Repository) SaveOptionGroup(ctx context.Context, tenantID uuid.UUID, gi
 			return uuid.Nil, err
 		}
 		keep = append(keep, cid)
+		if err := replaceChoiceStock(ctx, tx, tenantID, cid, c.Stock); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM option_choices WHERE group_id=$1 AND NOT (id = ANY($2))`,
 		id, uuidArray(keep)); err != nil {
@@ -206,6 +236,41 @@ func (r *Repository) SaveOptionGroup(ctx context.Context, tenantID uuid.UUID, gi
 		return uuid.Nil, err
 	}
 	return id, nil
+}
+
+// replaceChoiceStock mengganti efek stok satu pilihan (nil = biarkan apa adanya).
+// Bahan harus milik tenant; satuan harus sekeluarga dgn satuan bahan.
+func replaceChoiceStock(ctx context.Context, tx *sqlx.Tx, tenantID, choiceID uuid.UUID, stock []OptionStockReq) error {
+	if stock == nil {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM option_choice_stock WHERE choice_id = $1`, choiceID); err != nil {
+		return err
+	}
+	for _, st := range stock {
+		ingID, err := uuid.Parse(strings.TrimSpace(st.IngredientID))
+		if err != nil || st.Qty <= 0 {
+			return errors.New("efek stok tidak valid")
+		}
+		var ingUnit string
+		if err := tx.GetContext(ctx, &ingUnit, `SELECT unit FROM fnb_items WHERE id = $1 AND tenant_id = $2`, ingID, tenantID); err != nil {
+			return errors.New("bahan efek stok tidak ditemukan")
+		}
+		unit := strings.TrimSpace(st.Unit)
+		if unit == "" {
+			unit = ingUnit
+		}
+		if !inventory.SameUnitFamily(unit, ingUnit) {
+			return errors.New("satuan efek stok tidak cocok dengan satuan bahan")
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO option_choice_stock (choice_id, ingredient_id, qty, unit) VALUES ($1,$2,$3,$4)
+			ON CONFLICT (choice_id, ingredient_id) DO UPDATE SET qty = EXCLUDED.qty, unit = EXCLUDED.unit`,
+			choiceID, ingID, st.Qty, unit); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func uuidArray(ids []uuid.UUID) interface{} {
