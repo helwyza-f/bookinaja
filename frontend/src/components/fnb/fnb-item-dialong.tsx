@@ -865,47 +865,92 @@ function ItemOptionsSection({
                 />
               </div>
               {on && g.choices.some((c) => c.price_delta > 0 || Object.keys(overrides).some((k) => k.split("@")[0] === c.id)) ? (
-                <div className="-mt-1 mb-2 space-y-1 pl-1">
-                  <div className="text-[11px] text-slate-400">
-                    Harga khusus di menu ini{variants.length ? " (semua varian; bisa diatur per varian)" : ""} — kosong = ikut default
-                  </div>
-                  {g.choices
-                    .filter((c) => c.is_active !== false)
-                    .map((c) => (
-                      <div key={c.id} className="space-y-1">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <span className="min-w-0 flex-1">{c.name}</span>
-                          <span className="text-slate-400">+Rp</span>
-                          <Input
-                            value={overrides[c.id] ?? ""}
-                            placeholder={String(Math.round(c.price_delta))}
-                            inputMode="numeric"
-                            onChange={(e) => setOv(c.id, e.target.value)}
-                            className="h-7 w-24 rounded-md px-2 text-right text-xs tabular-nums"
-                          />
-                        </div>
-                        {variants.map((v) => (
-                          <div key={v.id} className="flex items-center gap-2 pl-3 text-[11px] text-slate-400">
-                            <span className="min-w-0 flex-1">↳ varian {v.name}</span>
-                            <span>+Rp</span>
-                            <Input
-                              value={overrides[`${c.id}@${v.id}`] ?? ""}
-                              placeholder={overrides[c.id] ?? String(Math.round(c.price_delta))}
-                              inputMode="numeric"
-                              onChange={(e) => setOv(`${c.id}@${v.id}`, e.target.value)}
-                              className="h-6 w-24 rounded-md px-2 text-right text-[11px] tabular-nums"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                </div>
+                <OverrideBlock group={g} variants={variants} overrides={overrides} setOv={setOv} />
               ) : null}
               </div>
             );
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+// Harga khusus per menu — tertutup default (link ringkas), paritas _overrideBlock mobile.
+function OverrideBlock({
+  group: g,
+  variants,
+  overrides,
+  setOv,
+}: {
+  group: OptionCatalog["groups"][number];
+  variants: MenuVariant[];
+  overrides: Record<string, string>;
+  setOv: (key: string, raw: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ids = new Set(g.choices.map((c) => c.id));
+  const set = Object.entries(overrides).filter(([k, v]) => ids.has(k.split("@")[0]) && v !== "");
+  const nameOf = (key: string) => {
+    const [cid, vid] = key.split("@");
+    const c = g.choices.find((x) => x.id === cid)?.name ?? "";
+    const v = vid ? variants.find((x) => x.id === vid)?.name : null;
+    return v ? `${c} (${v})` : c;
+  };
+  const rp = (n: number) => new Intl.NumberFormat("id-ID").format(n);
+  const box = "h-8 w-32 rounded-md border-0 bg-slate-100 px-2 text-right text-xs tabular-nums dark:bg-white/[0.06]";
+  return (
+    <div className="-mt-1 mb-2 pl-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex items-center gap-1 py-1 text-left text-xs font-semibold",
+          set.length ? "text-slate-600 dark:text-slate-300" : "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]",
+        )}
+      >
+        {set.length
+          ? `Harga khusus: ${set.map(([k, v]) => `${nameOf(k)} +${rp(parseInt(v, 10) || 0)}`).join(", ")}`
+          : `Atur harga khusus ${g.name} di menu ini`}
+        <span className="text-slate-400">{open ? "▴" : "›"}</span>
+      </button>
+      {open ? (
+        <div className="mt-1 space-y-1.5">
+          <div className="text-[11px] text-slate-400">
+            Kosong = ikut harga default{variants.length ? "; baris varian menimpa harga menu" : ""}.
+          </div>
+          {g.choices
+            .filter((c) => c.is_active !== false)
+            .map((c) => (
+              <div key={c.id} className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="min-w-0 flex-1">{c.name}</span>
+                  <span className="text-slate-400">+Rp</span>
+                  <Input
+                    value={overrides[c.id] ?? ""}
+                    placeholder={`ikut ${rp(Math.round(c.price_delta))}`}
+                    inputMode="numeric"
+                    onChange={(e) => setOv(c.id, e.target.value)}
+                    className={box}
+                  />
+                </div>
+                {variants.map((v) => (
+                  <div key={v.id} className="flex items-center gap-2 pl-3 text-[11px] text-slate-500">
+                    <span className="min-w-0 flex-1">↳ varian {v.name}</span>
+                    <span className="text-slate-400">+Rp</span>
+                    <Input
+                      value={overrides[`${c.id}@${v.id}`] ?? ""}
+                      placeholder={`ikut ${rp(parseInt(overrides[c.id] ?? "", 10) || Math.round(c.price_delta))}`}
+                      inputMode="numeric"
+                      onChange={(e) => setOv(`${c.id}@${v.id}`, e.target.value)}
+                      className={box}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -440,6 +440,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   List<String>? _optSel;
   // Harga khusus opsi (choiceId → "2750"; kosong = default). null = tak diubah.
   Map<String, String>? _optOverrides;
+  // Grup yg bagian "harga khusus"-nya dibuka (default tertutup).
+  final Set<String> _ovOpen = {};
   // Varian (Fase 3).
   late final TextEditingController _variantDefault;
   final List<_VariantDraft> _variantRows = [];
@@ -981,23 +983,79 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   }
 
   /// Bagian Opsi — paritas ItemOptionsSection web.
+  /// Harga khusus per menu: tertutup default — link ringkas; terisi → ringkasan.
+  Widget _overrideBlock(MenuOptionCatalog cat, MenuOptionGroup g, List<MenuVariant> variants) {
+    final ov = _optOverrides ?? _initialOverrides(cat);
+    final ids = g.choices.map((c) => c.id).toSet();
+    final set = ov.entries.where((e) => ids.contains(e.key.split('@').first) && e.value.isNotEmpty).toList();
+    final open = _ovOpen.contains(g.id);
+    String nameOf(String key) {
+      final parts = key.split('@');
+      final c = g.choices.where((x) => x.id == parts.first).firstOrNull?.name ?? '';
+      final v = parts.length > 1 ? variants.where((x) => x.id == parts[1]).firstOrNull?.name : null;
+      return v == null ? c : '$c ($v)';
+    }
+    final summary = set.isEmpty
+        ? 'Atur harga khusus ${g.name} di menu ini'
+        : 'Harga khusus: ${set.map((e) => '${nameOf(e.key)} +${rupiah(int.tryParse(e.value) ?? 0)}').join(', ')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, right: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(
+          onTap: () => setState(() => open ? _ovOpen.remove(g.id) : _ovOpen.add(g.id)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Flexible(
+                child: Text(summary,
+                    style: BKText.captionN.copyWith(color: set.isEmpty ? BK.accent : BK.ink2, fontWeight: FontWeight.w600)),
+              ),
+              Icon(open ? Icons.expand_less_rounded : Icons.chevron_right_rounded, size: 16, color: BK.ink3),
+            ]),
+          ),
+        ),
+        if (open) ...[
+          Text('Kosong = ikut harga default${variants.isNotEmpty ? '; baris varian menimpa harga menu' : ''}.',
+              style: BKText.captionN),
+          const SizedBox(height: 4),
+          for (final c in g.choices.where((c) => c.isActive)) ...[
+            _overrideRow(cat, c.id, c.name, 'ikut ${rupiah(c.priceDelta)}'),
+            for (final v in variants)
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: _overrideRow(cat, '${c.id}@${v.id}', '↳ varian ${v.name}',
+                    'ikut ${rupiah(int.tryParse(ov[c.id] ?? '') ?? c.priceDelta)}'),
+              ),
+          ],
+        ],
+      ]),
+    );
+  }
+
   Widget _overrideRow(MenuOptionCatalog cat, String key, String label, String hint) {
     return Row(children: [
       Expanded(child: Text(label, style: BKText.bodySmN)),
-      Text('+Rp ', style: BKText.captionN),
-      SizedBox(
-        width: 90,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: SizedBox(
+        width: 120,
         child: TextFormField(
           key: ValueKey('ov-$key'),
           initialValue: (_optOverrides ?? _initialOverrides(cat))[key] ?? '',
           keyboardType: TextInputType.number,
           textAlign: TextAlign.right,
           style: BKText.bodySmN.copyWith(color: BK.ink),
+          // Gaya kotak seperti field lain di form; placeholder "ikut 2.750".
           decoration: InputDecoration(
             isDense: true,
+            prefixText: '+Rp ',
+            prefixStyle: BKText.captionN,
             hintText: hint,
-            hintStyle: BKText.bodySmN,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            hintStyle: BKText.captionN,
+            filled: true,
+            fillColor: BK.card2,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8), borderSide: BorderSide.none),
           ),
           onChanged: (v) {
             final m = Map<String, String>.from(_optOverrides ?? _initialOverrides(cat));
@@ -1007,9 +1065,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             } else {
               m[key] = digits;
             }
-            _optOverrides = m;
+            setState(() => _optOverrides = m);
           },
         ),
+      ),
       ),
     ]);
   }
@@ -1073,22 +1132,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                 ),
               ]),
           for (final g in groups)
-            if (selected.contains(g.id) && g.choices.any((c) => c.priceDelta > 0))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8, right: 6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Harga khusus ${g.name} di menu ini${variants.isNotEmpty ? ' (semua varian; bisa per varian)' : ''} — kosong = ikut default', style: BKText.captionN),
-                  for (final c in g.choices.where((c) => c.isActive)) ...[
-                    _overrideRow(cat, c.id, c.name, '${c.priceDelta}'),
-                    for (final v in variants)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 12),
-                        child: _overrideRow(cat, '${c.id}@${v.id}', '↳ varian ${v.name}',
-                            (_optOverrides ?? _initialOverrides(cat))[c.id] ?? '${c.priceDelta}'),
-                      ),
-                  ],
-                ]),
-              ),
+            if (selected.contains(g.id) && g.choices.any((c) => c.priceDelta > 0)) _overrideBlock(cat, g, variants),
         ],
       ),
     );
