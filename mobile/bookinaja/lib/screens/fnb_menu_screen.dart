@@ -15,6 +15,7 @@ import '../models/permissions.dart';
 import 'recipe_editor_screen.dart';
 import '../theme.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/bk_sheet_frame.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
@@ -52,7 +53,12 @@ Future<FnbItem?> showAddFnbItemSheet(BuildContext context) async {
       builder: (_) => _ItemFormSheet(controller: c),
     );
     if (result?.item == null) return null;
-    final ok = await c.save(result!.item!, optionGroupIds: result.optionGroupIds);
+    final ok = await c.save(
+      result!.item!,
+      optionGroupIds: result.optionGroupIds,
+      optionOverrides: result.optionOverrides,
+      variants: result.variants,
+    );
     if (context.mounted) {
       ok
           ? BkToast.success(context, 'Item ditambahkan')
@@ -271,7 +277,12 @@ class _View extends StatelessWidget {
           : BkToast.error(context, c.error ?? 'Gagal menghapus');
       return;
     }
-    final ok = await c.save(result.item!, optionGroupIds: result.optionGroupIds);
+    final ok = await c.save(
+      result.item!,
+      optionGroupIds: result.optionGroupIds,
+      optionOverrides: result.optionOverrides,
+      variants: result.variants,
+    );
     if (!context.mounted) return;
     ok
         ? BkToast.success(context, item == null ? 'Item ditambahkan' : 'Item disimpan')
@@ -303,9 +314,11 @@ class _ItemRow extends StatelessWidget {
                   style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: ready ? BK.ink : BK.ink3, decoration: ready ? null : TextDecoration.lineThrough, decorationColor: BK.ink3)),
               const SizedBox(height: 2),
               Text(
-                item.optionGroupNames.isEmpty
-                    ? 'Rp ${rupiah(item.price)}'
-                    : 'Rp ${rupiah(item.price)} · ${item.optionGroupNames.join(', ')}',
+                [
+                  'Rp ${rupiah(item.price)}',
+                  if (item.variants.isNotEmpty) '${item.variants.length} varian',
+                  if (item.optionGroupNames.isNotEmpty) item.optionGroupNames.join(', '),
+                ].join(' · '),
                 style: BKText.bodySm,
               ),
             ]),
@@ -351,9 +364,11 @@ class _ItemRow extends StatelessWidget {
 class _FormResult {
   final FnbItem? item;
   final bool deleted;
-  // Grup opsi yg dipilih di form (null = tak diubah).
+  // Grup opsi yg dipilih di form (null = tidak diubah).
   final List<String>? optionGroupIds;
-  const _FormResult({this.item, this.deleted = false, this.optionGroupIds});
+  final List<Map<String, dynamic>>? optionOverrides;
+  final Map<String, dynamic>? variants; // null = tidak diubah
+  const _FormResult({this.item, this.deleted = false, this.optionGroupIds, this.optionOverrides, this.variants});
 }
 
 class _ItemFormSheet extends StatefulWidget {
@@ -388,6 +403,24 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   // Opsi bersama (Wadah/Cup …): null = belum diubah → ikut tautan yg ada.
   MenuOptionCatalog? _optCatalog;
   List<String>? _optSel;
+  // Harga khusus opsi (choiceId → "2750"; kosong = default). null = tak diubah.
+  Map<String, String>? _optOverrides;
+  // Varian (Fase 3).
+  late final TextEditingController _variantDefault;
+  final List<_VariantDraft> _variantRows = [];
+  bool _variantsDirty = false;
+
+  Map<String, String> _initialOverrides(MenuOptionCatalog cat) {
+    final out = <String, String>{};
+    for (final g in widget.existing?.optionGroups ?? const <MenuOptionGroup>[]) {
+      final def = cat.groups.where((x) => x.id == g.id).firstOrNull;
+      for (final c in g.choices) {
+        final d = def?.choices.where((x) => x.id == c.id).firstOrNull;
+        if (d != null && d.priceDelta != c.priceDelta) out[c.id] = '${c.priceDelta}';
+      }
+    }
+    return out;
+  }
 
   Future<void> _loadOptions() async {
     final cat = await widget.controller.optionCatalog();
@@ -419,6 +452,20 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       text: (e?.lowStockThreshold != null) ? _fmtNum(e!.lowStockThreshold!) : '',
     );
     _loadOptions();
+    final vs = e?.variants ?? const <MenuVariant>[];
+    _variantDefault = TextEditingController(
+      text: vs.where((v) => v.isDefault).firstOrNull?.name ?? 'Reguler',
+    );
+    for (final v in vs.where((v) => !v.isDefault)) {
+      _variantRows.add(_VariantDraft(
+        id: v.id,
+        name: v.name,
+        price: v.price,
+        available: v.isAvailable,
+        track: v.trackStock,
+        hasRecipe: v.hasRecipe,
+      ));
+    }
   }
 
   static String _fmtNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
@@ -430,6 +477,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _desc.dispose();
     _unit.dispose();
     _threshold.dispose();
+    _variantDefault.dispose();
+    for (final v in _variantRows) {
+      v.dispose();
+    }
     super.dispose();
   }
 
@@ -493,7 +544,35 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       clearThreshold: !simpleTrack || threshold == null,
     );
     if (!mounted) return;
-    Navigator.of(context).pop(_FormResult(item: item, optionGroupIds: _optSel));
+    final cat = _optCatalog;
+    final overridesDirty = _optOverrides != null && cat != null;
+    Navigator.of(context).pop(_FormResult(
+      item: item,
+      // Harga khusus butuh daftar grup juga (server menyimpan keduanya sekaligus).
+      optionGroupIds: _optSel ?? (overridesDirty ? cat.groupIdsForItem(widget.existing?.id, _category) : null),
+      optionOverrides: overridesDirty
+          ? [
+              for (final e in _optOverrides!.entries)
+                if (e.value.isNotEmpty) {'choice_id': e.key, 'price_delta': int.tryParse(e.value.replaceAll('.', '')) ?? 0},
+            ]
+          : null,
+      variants: _variantsDirty
+          ? {
+              'default_name': _variantDefault.text.trim().isEmpty ? 'Reguler' : _variantDefault.text.trim(),
+              'variants': [
+                for (final v in _variantRows)
+                  if (v.name.text.trim().isNotEmpty)
+                    {
+                      if (v.id != null) 'id': v.id,
+                      'name': v.name.text.trim(),
+                      'price': int.tryParse(v.price.text.replaceAll('.', '').trim()) ?? 0,
+                      'is_available': v.available,
+                      'track_stock': v.track,
+                    },
+              ],
+            }
+          : null,
+    ));
   }
 
   Future<void> _confirmDelete() async {
@@ -601,6 +680,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     const SizedBox(height: 14),
                     _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat ${_labels.noun}', maxLines: 2),
                     const SizedBox(height: 14),
+                    _variantsSection(),
+                    const SizedBox(height: 12),
                     if (_optCatalog != null) ...[
                       _optionsSection(_optCatalog!),
                       const SizedBox(height: 12),
@@ -910,9 +991,224 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                   }),
                 ),
               ]),
+          for (final g in groups)
+            if (selected.contains(g.id) && g.choices.any((c) => c.priceDelta > 0))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, right: 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Harga khusus ${g.name} di menu ini (kosong = ikut default)', style: BKText.captionN),
+                  for (final c in g.choices.where((c) => c.isActive))
+                    Row(children: [
+                      Expanded(child: Text(c.name, style: BKText.bodySmN)),
+                      Text('+Rp ', style: BKText.captionN),
+                      SizedBox(
+                        width: 90,
+                        child: TextFormField(
+                          key: ValueKey('ov-${c.id}'),
+                          initialValue: (_optOverrides ?? _initialOverrides(cat))[c.id] ?? '',
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.right,
+                          style: BKText.bodySmN.copyWith(color: BK.ink),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: '${c.priceDelta}',
+                            hintStyle: BKText.bodySmN,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          ),
+                          onChanged: (v) {
+                            final m = Map<String, String>.from(_optOverrides ?? _initialOverrides(cat));
+                            final digits = v.replaceAll(RegExp(r'\D'), '');
+                            if (digits.isEmpty) {
+                              m.remove(c.id);
+                            } else {
+                              m[c.id] = digits;
+                            }
+                            _optOverrides = m;
+                          },
+                        ),
+                      ),
+                    ]),
+                ]),
+              ),
         ],
       ),
     );
+  }
+
+  /// Bagian Varian — paritas VariantsSection web. Menu ini = varian default;
+  /// tiap varian lain = item sendiri (harga, stok & resep sendiri).
+  Widget _variantsSection() {
+    final canStock = context.read<AuthController>().hasFeature('inventory');
+    InputDecoration deco(String hint) => InputDecoration(
+          isDense: true,
+          hintText: hint,
+          hintStyle: BKText.bodySmN,
+          filled: true,
+          fillColor: BK.card2,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8), borderSide: BorderSide.none),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Varian', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+        Text('Ukuran/jenis dgn harga sendiri, mis. Reguler & 1L. Stok & resep diatur per varian.',
+            style: BKText.captionN),
+        if (_variantRows.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _variantDefault,
+                onChanged: (_) => _variantsDirty = true,
+                style: BKText.bodySmN.copyWith(color: BK.ink),
+                decoration: deco('Reguler'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text('harga menu di atas', style: BKText.captionN),
+          ]),
+          for (final v in _variantRows)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: v.name,
+                      onChanged: (_) => _variantsDirty = true,
+                      style: BKText.bodySmN.copyWith(color: BK.ink),
+                      decoration: deco('mis. 1L'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: v.price,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.right,
+                      onChanged: (_) => _variantsDirty = true,
+                      style: BKText.bodySmN.copyWith(color: BK.ink),
+                      decoration: deco('Rp 0'),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus varian',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _variantRows.remove(v);
+                      v.dispose();
+                      _variantsDirty = true;
+                    }),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BK.ink3),
+                  ),
+                ]),
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
+                  Switch(
+                    value: v.available,
+                    activeThumbColor: BK.live,
+                    onChanged: (x) => setState(() {
+                      v.available = x;
+                      _variantsDirty = true;
+                    }),
+                  ),
+                  Text(v.available ? 'Ready' : 'Habis', style: BKText.captionN),
+                  if (canStock) ...[
+                    const SizedBox(width: 8),
+                    Switch(
+                      value: v.track,
+                      activeThumbColor: BK.accent,
+                      onChanged: (x) => setState(() {
+                        v.track = x;
+                        _variantsDirty = true;
+                      }),
+                    ),
+                    Text('Lacak stok', style: BKText.captionN),
+                    const SizedBox(width: 8),
+                    if (v.id != null)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => RecipeEditorScreen(
+                            itemId: v.id!,
+                            itemName: '${_name.text.trim()} ${v.name.text.trim()}'.toUpperCase(),
+                            itemPrice: int.tryParse(v.price.text.replaceAll('.', '').trim()) ?? 0,
+                          ),
+                        )),
+                        child: Text(v.hasRecipe ? 'Ubah resep' : 'Atur resep'),
+                      )
+                    else
+                      Text('Simpan dulu utk atur resep', style: BKText.captionN),
+                  ],
+                ]),
+              ]),
+            ),
+        ],
+        Wrap(spacing: 4, children: [
+          TextButton.icon(
+            onPressed: () => setState(() {
+              _variantRows.add(_VariantDraft());
+              _variantsDirty = true;
+            }),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Tambah varian'),
+          ),
+          TextButton.icon(
+            onPressed: _mergeExisting,
+            icon: const Icon(Icons.call_merge_rounded, size: 18),
+            label: const Text('Gabungkan menu'),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  /// Gabungkan menu lama jadi varian (mis. "BW CLASSIC 1L" → varian 1L):
+  /// riwayat penjualan, stok & resepnya ikut pindah.
+  Future<void> _mergeExisting() async {
+    final taken = {widget.existing?.id, ..._variantRows.map((v) => v.id)};
+    final candidates = widget.controller.items
+        .where((i) => !taken.contains(i.id) && i.variants.isEmpty)
+        .toList();
+    final picked = await showAdaptiveSheet<FnbItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BkSheetFrame(
+        title: 'Gabungkan menu',
+        subtitle: 'Menu yang dipilih jadi varian menu ini, beserta riwayat, stok & resepnya.',
+        child: Column(children: [
+          if (candidates.isEmpty) Text('Tidak ada menu lain.', style: BKText.bodySmN),
+          for (final i in candidates)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(i.name, style: BKText.bodyN.copyWith(color: BK.ink)),
+              trailing: Text('Rp ${rupiah(i.price)}', style: BKText.captionN),
+              onTap: () => Navigator.of(ctx).pop(i),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final p = _name.text.trim().toLowerCase();
+    final n = picked.name;
+    final label = p.isNotEmpty && n.toLowerCase().startsWith(p) ? n.substring(p.length).trim() : n;
+    setState(() {
+      _variantRows.add(_VariantDraft(
+        id: picked.id,
+        name: label.isEmpty ? n : label,
+        price: picked.price,
+        available: picked.isAvailable,
+        track: picked.trackStock,
+        hasRecipe: picked.hasRecipe,
+      ));
+      _variantsDirty = true;
+    });
   }
 
   Widget _availabilityToggle() {
@@ -1141,5 +1437,21 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         ),
       ],
     );
+  }
+}
+
+class _VariantDraft {
+  final String? id;
+  final TextEditingController name;
+  final TextEditingController price;
+  bool available;
+  bool track;
+  final bool hasRecipe;
+  _VariantDraft({this.id, String name = '', int price = 0, this.available = true, this.track = false, this.hasRecipe = false})
+      : name = TextEditingController(text: name),
+        price = TextEditingController(text: price > 0 ? '$price' : '');
+  void dispose() {
+    name.dispose();
+    price.dispose();
   }
 }

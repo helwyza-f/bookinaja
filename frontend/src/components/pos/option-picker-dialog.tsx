@@ -17,7 +17,16 @@ import {
 
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
-export type OptionPickerTarget = { id: string; name: string; price: number; groups: MenuOptionGroup[] };
+// variants (Fase 3): pilih ukuran/jenis dulu — harga ikut varian; id hasil =
+// id varian (baris item sendiri). Kosong = menu tanpa varian.
+export type PickerVariant = { id: string; name: string; price: number };
+export type OptionPickerTarget = {
+  id: string;
+  name: string;
+  price: number;
+  groups: MenuOptionGroup[];
+  variants?: PickerVariant[];
+};
 
 export function OptionPickerDialog({
   target,
@@ -26,7 +35,7 @@ export function OptionPickerDialog({
 }: {
   target: OptionPickerTarget | null;
   onClose: () => void;
-  onConfirm: (choiceIds: string[], qty: number) => void;
+  onConfirm: (choiceIds: string[], qty: number, variantId?: string) => void;
 }) {
   return (
     <Dialog open={target != null} onOpenChange={(o) => !o && onClose()}>
@@ -42,8 +51,12 @@ function PickerBody({
   onConfirm,
 }: {
   target: OptionPickerTarget;
-  onConfirm: (choiceIds: string[], qty: number) => void;
+  onConfirm: (choiceIds: string[], qty: number, variantId?: string) => void;
 }) {
+  const variants = target.variants || [];
+  const [variantId, setVariantId] = useState<string>(() => (variants.find((v) => v.id === target.id) ?? variants[0])?.id ?? "");
+  const variant = variants.find((v) => v.id === variantId);
+  const basePrice = variant ? variant.price : target.price;
   const [picked, setPicked] = useState<string[]>(() => defaultChoiceIds(target.groups));
   const [qty, setQty] = useState(1);
   const { delta } = describeChoices(target.groups, picked);
@@ -71,9 +84,41 @@ function PickerBody({
         <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
           {target.name}
         </DialogTitle>
-        <p className="text-sm text-slate-400">{rp(target.price)}</p>
+        <p className="text-sm text-slate-400">{rp(basePrice)}</p>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-3">
+        {variants.length ? (
+          <div>
+            <div className="mb-1.5 flex items-baseline gap-2">
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">Varian</span>
+              <span className="text-xs text-slate-400">Wajib · pilih 1</span>
+            </div>
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
+              {variants.map((v) => {
+                const on = v.id === variantId;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setVariantId(v.id)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/5"
+                  >
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                        on ? "border-blue-500 bg-blue-500 text-white" : "border-slate-300 dark:border-white/20",
+                      )}
+                    >
+                      {on ? <Check className="h-3 w-3" /> : null}
+                    </span>
+                    <span className="flex-1 text-sm text-slate-800 dark:text-slate-100">{v.name}</span>
+                    <span className="text-sm tabular-nums text-slate-500">{rp(v.price)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         {target.groups.map((g) => (
           <div key={g.id}>
             <div className="mb-1.5 flex items-baseline gap-2">
@@ -134,9 +179,9 @@ function PickerBody({
         <Button
           className="h-10 flex-1 rounded-xl"
           disabled={error != null}
-          onClick={() => onConfirm(picked, qty)}
+          onClick={() => onConfirm(picked, qty, variant?.id)}
         >
-          {error ?? `Tambah · ${rp((target.price + delta) * qty)}`}
+          {error ?? `Tambah · ${rp((basePrice + delta) * qty)}`}
         </Button>
       </div>
     </div>

@@ -388,6 +388,10 @@ class PosController extends ChangeNotifier {
   List<CartLine> get cart => _cart.values.toList();
   /// Jumlah satu menu di keranjang (semua kombinasi opsi).
   int qtyOf(String id) => _cart.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
+
+  /// Jumlah satu kartu menu = induk + semua variannya.
+  int qtyOfCard(String id) =>
+      _cart.values.fold(0, (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a);
   int get cartCount => _cart.values.fold(0, (a, l) => a + l.qty);
   int get cartTotal => _cart.values.fold(0, (a, l) => a + l.subtotal);
 

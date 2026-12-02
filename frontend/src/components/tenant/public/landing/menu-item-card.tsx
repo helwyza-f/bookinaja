@@ -7,6 +7,7 @@ import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { cn } from "@/lib/utils";
 import { getLandingPresetTone } from "./theme-preset";
 import { MenuQtyStepper } from "./menu-order";
+import { priceRangeLabel } from "@/lib/menu-options";
 
 type MenuItemCardProps = {
   item: BuilderMenuItem;
@@ -39,7 +40,7 @@ export function MenuItemCard({
       className={cn("text-base font-semibold tracking-normal", soldOut && "opacity-60")}
       style={{ color: primaryColor }}
     >
-      Rp{Number(item.price || 0).toLocaleString("id-ID")}
+      {priceRangeLabel(Number(item.price || 0), item.variants)}
     </span>
   ) : null;
 

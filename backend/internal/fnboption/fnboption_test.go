@@ -45,7 +45,7 @@ func TestApplicableCategoryAndExclude(t *testing.T) {
 		{GroupID: g.ID, FnbItemID: &fries},
 	}
 	items := []itemRef{{ID: latte, Category: " coffee "}, {ID: espresso, Category: "Coffee"}, {ID: fries, Category: "Makanan"}}
-	m := applicable(items, groups, links)
+	m := applicable(items, groups, links, nil)
 	if len(m[latte]) != 1 || len(m[espresso]) != 0 || len(m[fries]) != 1 {
 		t.Fatalf("applicable salah: %v", m)
 	}

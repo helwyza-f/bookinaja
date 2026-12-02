@@ -48,8 +48,17 @@ class FnbRepository {
   }
 
   /// Setel himpunan grup opsi yg berlaku utk satu menu (dari form menu).
-  Future<void> setItemOptions(String itemId, List<String> groupIds) async {
-    await _api.put('/fnb/$itemId/options', body: {'group_ids': groupIds});
+  /// [overrides] = harga khusus pilihan utk menu ini (null = tak diubah).
+  Future<void> setItemOptions(String itemId, List<String> groupIds, {List<Map<String, dynamic>>? overrides}) async {
+    await _api.put('/fnb/$itemId/options', body: {
+      'group_ids': groupIds,
+      if (overrides != null) 'overrides': overrides,
+    });
+  }
+
+  /// Setel varian menu (Fase 3): {default_name, variants:[{id?, name, price, is_available, track_stock}]}.
+  Future<void> saveVariants(String itemId, Map<String, dynamic> body) async {
+    await _api.put('/fnb/$itemId/variants', body: body);
   }
 
   Future<void> delete(String id) async {

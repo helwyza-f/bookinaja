@@ -336,7 +336,13 @@ func (r *Repository) DeleteOptionGroup(ctx context.Context, tenantID, gid uuid.U
 // SetItemOptionGroups menyetel himpunan grup yang berlaku utk SATU menu (dari
 // form menu). Grup lewat kategori yang tak diinginkan → baris exclude; grup
 // yang diinginkan tapi tak lewat kategori → tautan langsung.
-func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID uuid.UUID, groupIDs []string) error {
+// OptionOverrideReq = harga khusus pilihan opsi utk satu menu.
+type OptionOverrideReq struct {
+	ChoiceID   string  `json:"choice_id"`
+	PriceDelta float64 `json:"price_delta"`
+}
+
+func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID uuid.UUID, groupIDs []string, overrides []OptionOverrideReq) error {
 	var category string
 	if err := r.db.GetContext(ctx, &category, `
 		SELECT COALESCE(category,'') FROM fnb_items WHERE id=$1 AND tenant_id=$2`, itemID, tenantID); err != nil {
@@ -387,6 +393,28 @@ func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID u
 	for id := range want {
 		if !known[id] {
 			return errors.New("grup opsi tidak ditemukan")
+		}
+	}
+	// Harga khusus per menu (nil = tak diubah; [] = hapus semua).
+	if overrides != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM option_choice_overrides WHERE fnb_item_id=$1 AND tenant_id=$2`, itemID, tenantID); err != nil {
+			return err
+		}
+		for _, o := range overrides {
+			cid, err := uuid.Parse(strings.TrimSpace(o.ChoiceID))
+			if err != nil || o.PriceDelta < 0 {
+				return errors.New("harga khusus opsi tidak valid")
+			}
+			res, err := tx.ExecContext(ctx, `
+				INSERT INTO option_choice_overrides (tenant_id, fnb_item_id, choice_id, price_delta)
+				SELECT $1, $2, c.id, $4 FROM option_choices c JOIN option_groups g ON g.id = c.group_id
+				WHERE c.id = $3 AND g.tenant_id = $1`, tenantID, itemID, cid, o.PriceDelta)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return errors.New("pilihan opsi tidak ditemukan")
+			}
 		}
 	}
 	return tx.Commit()
@@ -480,13 +508,14 @@ func (h *Handler) SetItemOptionGroups(c *gin.Context) {
 		return
 	}
 	var req struct {
-		GroupIDs []string `json:"group_ids"`
+		GroupIDs  []string            `json:"group_ids"`
+		Overrides []OptionOverrideReq `json:"overrides"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
 		return
 	}
-	if err := h.service.repo.SetItemOptionGroups(c.Request.Context(), tID, itemID, req.GroupIDs); err != nil {
+	if err := h.service.repo.SetItemOptionGroups(c.Request.Context(), tID, itemID, req.GroupIDs, req.Overrides); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

@@ -98,13 +98,16 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 				// Overlay resep dihitung fresh (stok bahan dinamis).
 				r.overlayRecipes(ctx, tenantID, items)
 				r.overlayOptions(ctx, tenantID, items)
+				r.overlayVariants(ctx, tenantID, items)
 				return items, nil
 			}
 		}
 	}
 
 	// Bahan baku (is_sellable=false) dikecualikan dari katalog menu/kasir/etalase.
-	query := `SELECT * FROM fnb_items WHERE tenant_id = $1 AND is_sellable = true`
+	// Varian non-induk (Fase 3) tampil di dalam menu induknya, bukan sbg item sendiri.
+	query := `SELECT * FROM fnb_items WHERE tenant_id = $1 AND is_sellable = true
+		AND kind <> 'archived' AND id NOT IN (` + hiddenVariantSQL + `)`
 	params := []interface{}{tenantID}
 
 	// Logic Search: Cari di Nama, Kategori, atau Deskripsi (Insenstive Like)
@@ -127,6 +130,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 	}
 	r.overlayRecipes(ctx, tenantID, items)
 	r.overlayOptions(ctx, tenantID, items)
+	r.overlayVariants(ctx, tenantID, items)
 	return items, nil
 }
 

@@ -868,6 +868,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				fnbGroup.PUT("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateOptionGroup)
 				fnbGroup.DELETE("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.DeleteOptionGroup)
 				fnbGroup.PUT("/:id/options", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.SetItemOptionGroups)
+				fnbGroup.PUT("/:id/variants", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.SaveVariants)
 				fnbGroup.PUT("/:id", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateItem)
 				fnbGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.FnbHandler.DeleteItem)
 				fnbGroup.POST("/upload", middleware.RequirePermission(tenant.PermissionFnbUpdate), func(c *gin.Context) {

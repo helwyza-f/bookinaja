@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
-import { cartKey, describeChoices, type MenuOptionGroup } from "@/lib/menu-options";
+import { cartKey, describeChoices, sellableVariants, type MenuOptionGroup, type MenuVariant } from "@/lib/menu-options";
 
 interface FnBCatalogDialogProps {
   open: boolean;
@@ -50,6 +50,8 @@ export type FnBMenuItem = {
   category?: string;
   is_available?: boolean;
   option_groups?: MenuOptionGroup[];
+  variants?: MenuVariant[];
+  parent_id?: string;
 };
 
 // key = menu + kombinasi opsi (cartKey); price = harga + tambahan opsi.
@@ -77,11 +79,20 @@ export function FnBCatalogDialog({
 
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
 
-  const hasOpts = (item: FnBMenuItem) => withOptions && Boolean(item.option_groups?.length);
-  const cartQty = (id: string) => Object.values(cart).reduce((n, l) => n + (l.id === id ? l.quantity : 0), 0);
+  const hasOpts = (item: FnBMenuItem) =>
+    withOptions && Boolean(item.option_groups?.length || sellableVariants(item.variants).length);
+  const cartQty = (id: string) =>
+    Object.values(cart).reduce((n, l) => n + (l.id === id || l.parent_id === id ? l.quantity : 0), 0);
   const addToCart = (item: FnBMenuItem) => {
     if (hasOpts(item)) {
-      setOptionTarget({ id: item.id, name: item.name, price: item.price, groups: item.option_groups!, item });
+      setOptionTarget({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        groups: item.option_groups || [],
+        variants: sellableVariants(item.variants).map((v) => ({ id: v.id, name: v.name, price: v.price })),
+        item,
+      });
       return;
     }
     setCart((prev) => ({
@@ -93,7 +104,11 @@ export function FnBCatalogDialog({
       },
     }));
   };
-  const addWithOptions = (item: FnBMenuItem, choiceIds: string[], qty: number) => {
+  const addWithOptions = (parent: FnBMenuItem, choiceIds: string[], qty: number, variantId?: string) => {
+    const v = parent.variants?.find((x) => x.id === variantId && x.id !== parent.id);
+    const item: FnBMenuItem = v
+      ? { ...parent, id: v.id, name: v.item_name, price: v.price, parent_id: parent.id, variants: undefined }
+      : parent;
     const key = cartKey(item.id, choiceIds);
     const { labels, delta } = describeChoices(item.option_groups, choiceIds);
     setCart((prev) => ({
@@ -564,7 +579,7 @@ export function FnBCatalogDialog({
         <OptionPickerDialog
           target={optionTarget}
           onClose={() => setOptionTarget(null)}
-          onConfirm={(choiceIds, qty) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty)}
+          onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty, variantId)}
         />
         <QtyInputDialog
           open={qtyEdit !== null}

@@ -37,7 +37,17 @@ import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
-import { cartKey, describeChoices, parseCartKey, parseOptionGroups, type MenuOptionGroup } from "@/lib/menu-options";
+import {
+  cartKey,
+  describeChoices,
+  parseCartKey,
+  parseOptionGroups,
+  parseVariants,
+  priceRangeLabel,
+  sellableVariants,
+  type MenuOptionGroup,
+  type MenuVariant,
+} from "@/lib/menu-options";
 import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -61,6 +71,10 @@ type CatalogItem = {
   recipePortions?: number;
   // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas MenuItem.optionGroups mobile.
   optionGroups?: MenuOptionGroup[];
+  // Varian (Fase 3): ≥2 termasuk menu ini (default). parentId diisi pada entri
+  // varian non-induk (katalog internal, bukan kartu).
+  variants?: MenuVariant[];
+  parentId?: string;
 };
 
 type CartLine = {
@@ -245,6 +259,7 @@ export default function KasirPage() {
               hasRecipe: m.has_recipe === true,
               recipePortions: m.recipe_portions == null ? -1 : Number(m.recipe_portions),
               optionGroups: parseOptionGroups(m.option_groups),
+              variants: parseVariants(m.variants),
             })),
         );
       })
@@ -307,6 +322,25 @@ export default function KasirPage() {
     const map: Record<string, CatalogItem> = {};
     menuItems.forEach((it) => {
       map[it.id] = it;
+      // Varian non-induk = entri sendiri (harga & stok sendiri, opsi ikut induk).
+      (it.variants || []).forEach((v) => {
+        if (v.id === it.id) return;
+        map[v.id] = {
+          id: v.id,
+          name: v.item_name,
+          price: v.price,
+          category: it.category,
+          imageUrl: it.imageUrl,
+          trackStock: v.track_stock,
+          stockQty: v.stock_qty,
+          unit: v.unit,
+          lowStockThreshold: v.low_stock_threshold ?? null,
+          hasRecipe: v.has_recipe,
+          recipePortions: v.recipe_portions,
+          optionGroups: it.optionGroups,
+          parentId: it.id,
+        };
+      });
     });
     return map;
   }, [menuItems]);
@@ -466,9 +500,15 @@ export default function KasirPage() {
   // Jumlah satu menu di keranjang (semua kombinasi opsi).
   const qtyOfItem = (id: string, c: Record<string, number> = cart) =>
     Object.keys(c).reduce((sum, key) => sum + (parseCartKey(key).id === id ? c[key] : 0), 0);
+  // Jumlah satu kartu menu = induk + semua variannya.
+  const qtyOfCard = (id: string) =>
+    Object.keys(cart).reduce((sum, key) => {
+      const vid = parseCartKey(key).id;
+      return sum + (vid === id || catalogById[vid]?.parentId === id ? cart[key] : 0);
+    }, 0);
   const canAddMore = (key: string, by = 1) => {
     const id = parseCartKey(key).id;
-    const item = menuItems.find((m) => m.id === id);
+    const item = catalogById[id];
     const limit = item ? stockLimit(item) : null;
     if (limit == null || qtyOfItem(id) + by <= limit) return true;
     toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
@@ -478,9 +518,16 @@ export default function KasirPage() {
   const [optionTarget, setOptionTarget] = useState<OptionPickerTarget | null>(null);
   const add = (id: string) => {
     const item = catalogById[id];
-    if (item?.optionGroups?.length) {
-      if (!canAddMore(id)) return;
-      setOptionTarget({ id, name: item.name, price: item.price, groups: item.optionGroups });
+    const variants = sellableVariants(item?.variants);
+    if (item && (item.optionGroups?.length || variants.length)) {
+      if (!variants.length && !canAddMore(id)) return;
+      setOptionTarget({
+        id,
+        name: item.name,
+        price: item.price,
+        groups: item.optionGroups || [],
+        variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+      });
       return;
     }
     if (!canAddMore(id)) return;
@@ -488,7 +535,7 @@ export default function KasirPage() {
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   };
   const addWithOptions = (id: string, choiceIds: string[], qty: number) => {
-    const key = cartKey(id, choiceIds);
+    const key = cartKey(id, choiceIds); // id = varian terpilih (bila ada)
     if (!canAddMore(key, qty)) return;
     discardPending();
     setCart((c) => ({ ...c, [key]: (c[key] || 0) + qty }));
@@ -510,7 +557,7 @@ export default function KasirPage() {
   };
   // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
   const setKey = (id: string, qty: number) => {
-    const item = menuItems.find((m) => m.id === parseCartKey(id).id);
+    const item = catalogById[parseCartKey(id).id];
     const limit = item ? stockLimit(item) : null;
     // Batas stok dihitung lintas kombinasi opsi menu yg sama.
     const others = item ? qtyOfItem(item.id) - (cart[id] || 0) : 0;
@@ -1014,8 +1061,8 @@ export default function KasirPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {filtered.map((m) => {
-                const qty = qtyOfItem(m.id);
-                const hasOptions = Boolean(m.optionGroups?.length);
+                const qty = qtyOfCard(m.id);
+                const hasOptions = Boolean(m.optionGroups?.length || sellableVariants(m.variants).length);
                 return (
                   <button
                     key={m.id}
@@ -1101,7 +1148,7 @@ export default function KasirPage() {
                         {m.name}
                       </span>
                       <span className="text-[13px] font-bold tabular-nums text-blue-600 dark:text-blue-300">
-                        {formatIDR(m.price)}
+                        {m.variants?.length ? priceRangeLabel(m.price, m.variants) : formatIDR(m.price)}
                       </span>
                     </div>
                   </button>
@@ -1288,7 +1335,7 @@ export default function KasirPage() {
       <OptionPickerDialog
         target={optionTarget}
         onClose={() => setOptionTarget(null)}
-        onConfirm={(choiceIds, qty) => optionTarget && addWithOptions(optionTarget.id, choiceIds, qty)}
+        onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(variantId || optionTarget.id, choiceIds, qty)}
       />
       <QtyInputDialog
         open={qtyEdit !== null}

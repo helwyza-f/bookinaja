@@ -166,3 +166,57 @@ export function groupIdsForItem(cat: OptionCatalog, itemId: string | null, categ
   }
   return out;
 }
+
+// ── Varian per menu (Fase 3) ────────────────────────────────────────────────
+// Varian = item menu sendiri (harga/stok/resep sendiri) di bawah menu induk;
+// induk = varian default. GET /fnb → item.variants (≥2, termasuk induk).
+
+export type MenuVariant = {
+  id: string;
+  name: string; // label, mis. "1L"
+  item_name: string; // nama baris, mis. "BW CLASSIC 1L"
+  price: number;
+  is_available: boolean;
+  is_default: boolean;
+  track_stock?: boolean;
+  stock_qty?: number;
+  low_stock_threshold?: number | null;
+  unit?: string;
+  has_recipe?: boolean;
+  recipe_portions?: number;
+};
+
+export function parseVariants(raw: unknown): MenuVariant[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as Record<string, unknown>[])
+    .map((v) => ({
+      id: String(v.id || ""),
+      name: String(v.name || ""),
+      item_name: String(v.item_name || v.name || ""),
+      price: Number(v.price || 0),
+      is_available: v.is_available !== false,
+      is_default: v.is_default === true,
+      track_stock: v.track_stock === true,
+      stock_qty: Number(v.stock_qty || 0),
+      low_stock_threshold: v.low_stock_threshold == null ? null : Number(v.low_stock_threshold),
+      unit: v.unit ? String(v.unit) : "pcs",
+      has_recipe: v.has_recipe === true,
+      recipe_portions: v.recipe_portions == null ? -1 : Number(v.recipe_portions),
+    }))
+    .filter((v) => v.id);
+}
+
+/** Varian yang bisa dipilih (tersedia). Kosong = menu tanpa varian. */
+export const sellableVariants = (vs: MenuVariant[] | undefined) =>
+  (vs || []).length >= 2 ? (vs || []).filter((v) => v.is_available) : [];
+
+/** "Rp20.000" atau "Rp20.000–125.000" utk kartu menu ber-varian. */
+export function priceRangeLabel(base: number, vs: MenuVariant[] | undefined) {
+  const list = sellableVariants(vs);
+  const fmt = (n: number) => Math.round(n).toLocaleString("id-ID");
+  if (list.length < 2) return `Rp${fmt(base)}`;
+  const prices = list.map((v) => v.price);
+  const lo = Math.min(...prices);
+  const hi = Math.max(...prices);
+  return lo === hi ? `Rp${fmt(lo)}` : `Rp${fmt(lo)}–${fmt(hi)}`;
+}

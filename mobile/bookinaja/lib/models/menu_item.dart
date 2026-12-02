@@ -19,6 +19,9 @@ class MenuItem {
   final double recipePortions;
   // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas CatalogItem.optionGroups web.
   final List<MenuOptionGroup> optionGroups;
+  // Varian (Fase 3): ≥2 termasuk menu ini. parentId = induk bila item ini varian.
+  final List<MenuVariant> variants;
+  final String? parentId;
 
   const MenuItem({
     required this.id,
@@ -34,9 +37,35 @@ class MenuItem {
     this.hasRecipe = false,
     this.recipePortions = -1,
     this.optionGroups = const [],
+    this.variants = const [],
+    this.parentId,
   });
 
   bool get hasOptions => optionGroups.isNotEmpty;
+  bool get hasVariants => sellableVariants(variants).isNotEmpty;
+
+  /// Item tiruan utk varian terpilih (harga & stok varian, opsi ikut induk).
+  MenuItem asVariant(String variantId) {
+    if (variantId == id) return this;
+    final v = variants.firstWhere((x) => x.id == variantId, orElse: () => variants.first);
+    if (v.id == id) return this;
+    return MenuItem(
+      id: v.id,
+      name: v.itemName,
+      category: category,
+      price: v.price,
+      available: v.isAvailable,
+      imageUrl: imageUrl,
+      trackStock: v.trackStock,
+      stockQty: v.stockQty,
+      unit: v.unit,
+      lowStockThreshold: v.lowStockThreshold,
+      hasRecipe: v.hasRecipe,
+      recipePortions: v.recipePortions,
+      optionGroups: optionGroups,
+      parentId: id,
+    );
+  }
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
 
@@ -86,6 +115,7 @@ class MenuItem {
       hasRecipe: j['has_recipe'] == true,
       recipePortions: j['recipe_portions'] == null ? -1 : numv(j['recipe_portions']),
       optionGroups: MenuOptionGroup.listFrom(j['option_groups']),
+      variants: MenuVariant.listFrom(j['variants']),
     );
   }
 }

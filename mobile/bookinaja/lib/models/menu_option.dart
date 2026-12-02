@@ -208,3 +208,71 @@ String formatDelta(int v) {
   final s = v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
   return '+Rp$s';
 }
+
+/// Varian per menu (Fase 3) — paritas MenuVariant web. Varian = item sendiri
+/// (harga/stok/resep sendiri); menu induk = varian default.
+class MenuVariant {
+  final String id;
+  final String name; // label, mis. "1L"
+  final String itemName; // nama baris, mis. "BW CLASSIC 1L"
+  final int price;
+  final bool isAvailable;
+  final bool isDefault;
+  final bool trackStock;
+  final double stockQty;
+  final double? lowStockThreshold;
+  final String unit;
+  final bool hasRecipe;
+  final double recipePortions;
+
+  const MenuVariant({
+    required this.id,
+    required this.name,
+    required this.itemName,
+    required this.price,
+    this.isAvailable = true,
+    this.isDefault = false,
+    this.trackStock = false,
+    this.stockQty = 0,
+    this.lowStockThreshold,
+    this.unit = 'pcs',
+    this.hasRecipe = false,
+    this.recipePortions = -1,
+  });
+
+  factory MenuVariant.fromJson(Map<String, dynamic> j) {
+    double d(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+    return MenuVariant(
+      id: '${j['id'] ?? ''}',
+      name: '${j['name'] ?? ''}',
+      itemName: '${j['item_name'] ?? j['name'] ?? ''}',
+      price: d(j['price']).round(),
+      isAvailable: j['is_available'] != false,
+      isDefault: j['is_default'] == true,
+      trackStock: j['track_stock'] == true,
+      stockQty: d(j['stock_qty']),
+      lowStockThreshold: j['low_stock_threshold'] == null ? null : d(j['low_stock_threshold']),
+      unit: '${j['unit'] ?? 'pcs'}'.isEmpty ? 'pcs' : '${j['unit'] ?? 'pcs'}',
+      hasRecipe: j['has_recipe'] == true,
+      recipePortions: j['recipe_portions'] == null ? -1 : d(j['recipe_portions']),
+    );
+  }
+
+  static List<MenuVariant> listFrom(dynamic raw) => (raw is List ? raw : const [])
+      .whereType<Map>()
+      .map((e) => MenuVariant.fromJson(Map<String, dynamic>.from(e)))
+      .where((v) => v.id.isNotEmpty)
+      .toList();
+}
+
+/// Varian yg bisa dipilih (tersedia); kosong = menu tanpa varian.
+List<MenuVariant> sellableVariants(List<MenuVariant> vs) =>
+    vs.length >= 2 ? vs.where((v) => v.isAvailable).toList() : const [];
+
+/// "Rp20.000" / "Rp20.000–125.000" utk kartu menu ber-varian.
+String priceRangeLabel(int base, List<MenuVariant> vs, String Function(int) fmt) {
+  final list = sellableVariants(vs);
+  if (list.length < 2) return 'Rp${fmt(base)}';
+  final prices = list.map((v) => v.price).toList()..sort();
+  return prices.first == prices.last ? 'Rp${fmt(prices.first)}' : 'Rp${fmt(prices.first)}–${fmt(prices.last)}';
+}

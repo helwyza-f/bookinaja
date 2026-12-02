@@ -1,6 +1,6 @@
 # Rancangan: Varian & Opsi Produk (model hibrida)
 
-Status: Fase 1 & 2 DIBANGUN (2026-12-02) · Fase 3 rancangan
+Status: Fase 1–3 DIBANGUN (2026-12-02)
 Pemicu: BW Coffee — mulai Desember, minuman pakai **Cup +Rp2.750** dan **Gelas** tetap harga lama, pelanggan yang memilih.
 Data uji: tenant staging `bw-coffee` (clone prod, akun helwyza).
 
@@ -92,8 +92,33 @@ Aturan tambahan:
 
 Belum: harga khusus per menu untuk satu pilihan (override Δ). Ditunda ke Fase 3.
 
-## 4. Fase 3 — Varian per menu
+## 4. Fase 3 — Varian per menu (SUDAH DIBANGUN)
 
-- Varian (Ukuran/Jenis) di form menu, dengan harga absolut + resep/stok sendiri per varian.
-- Harga khusus per menu untuk pilihan opsi tertentu (override Δ).
-- Melebur item seri 1L dan 250ml BW jadi varian Ukuran.
+Model (migrasi 000185):
+- **Tiap varian = baris `fnb_items` sendiri**, ditautkan lewat `fnb_item_variants(variant_item_id, parent_item_id, name, sort_order)`.
+  - Harga, **stok per varian**, **resep per varian**, potong stok, opname, dan laporan memakai mesin yang sudah ada.
+  - Kolom `fnb_items` tidak diubah, jadi aman untuk swap blue-green.
+- **Menu induk = varian default** (baris tautan ke dirinya sendiri, misalnya "Reguler").
+  - Riwayat, stok, dan resep lama tetap utuh.
+  - Klien lama yang memesan induk tetap dapat varian default.
+- Varian non-induk disembunyikan dari katalog dan tampil sebagai `item.variants` (≥2) pada induknya.
+- Opsi (Wadah dan sejenisnya) mengikuti induk: tautan, kategori, dan harga khusus.
+- **Lebur menu lama**: `PUT /fnb/:id/variants` menerima id menu lepas yang sudah ada.
+  - Menu itu ditautkan jadi varian tanpa disalin, jadi riwayat, stok, dan resepnya ikut.
+  - Tombol "Gabungkan menu" ada di form menu.
+- Varian yang dibuang: dihapus bila bersih, **diarsip** bila punya riwayat penjualan/stok.
+- Hapus menu induk ikut menghapus atau mengarsip variannya.
+
+Harga khusus opsi per menu: tabel `option_choice_overrides`, lewat `PUT /fnb/:id/options {group_ids, overrides}`. Dipakai di resolver server (`fnboption`) dan overlay katalog.
+
+UI (web = mobile):
+- **Form menu**:
+  - bagian **Varian**: label default, baris varian berisi harga, Ready, Lacak stok, dan Atur resep (untuk varian yang sudah tersimpan);
+  - tombol tambah varian dan "Gabungkan menu";
+  - bagian **Opsi** dapat input "harga khusus di menu ini" per pilihan.
+- **Kasir, pesan di meja, dan tambah-ke-pesanan (web & mobile)**:
+  - pemilih menampilkan **Varian** dulu (wajib pilih 1, harga varian), lalu opsi;
+  - kartu menu menampilkan rentang harga;
+  - baris keranjang memakai item varian (nama "BW CLASSIC 1L", stok varian).
+
+Laporan "Terlaris" tetap per baris item, jadi varian tampil terpisah ("BW CLASSIC" vs "BW CLASSIC 1L").

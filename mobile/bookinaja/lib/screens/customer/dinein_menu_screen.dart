@@ -176,10 +176,13 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       name: item.name,
       price: item.price,
       groups: item.optionGroups,
+      variants: sellableVariants(item.variants),
+      selectedVariantId: item.id,
       accent: BK.makan,
     );
     if (pick == null || !mounted) return;
-    final key = cartKey(item.id, pick.choiceIds);
+    // Varian terpilih = baris item sendiri (harga varian; opsi ikut induk).
+    final key = cartKey(pick.variantId ?? item.id, pick.choiceIds);
     setState(() => _cart[key] = (_cart[key] ?? 0) + pick.qty);
   }
 
@@ -589,7 +592,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                     Text(item.name, style: BKText.t20),
                     const SizedBox(height: 6),
                     Text(
-                      _rupiah(item.price),
+                      priceRangeLabel(item.price, item.variants, rupiah),
                       style: BKText.bodyLg.copyWith(
                         fontWeight: FontWeight.w900,
                         color: BK.makan,
@@ -618,11 +621,11 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   /// Kartu katalog (paritas dgn kasir admin): seluruh kartu = tombol tambah,
   /// qty ringkas mengambang di sudut gambar. Aksen F&B (oranye).
   Widget _menuCard(FnbItem item) {
-    final qty = _qtyOfItem(_cart, item.id);
+    final qty = _qtyOfCard(_cart, item);
     return InkWell(
       onTap: widget.readOnly
           ? () => _showItemDetail(item)
-          : item.optionGroups.isNotEmpty
+          : (item.optionGroups.isNotEmpty || item.hasVariants)
           ? () => _addWithOptions(item)
           : () => _setQty(item, qty + 1),
       borderRadius: BorderRadius.circular(BK.radius),
@@ -664,7 +667,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                     bottom: 8,
                     child: qty == 0
                         ? _addFab(item)
-                        : item.optionGroups.isNotEmpty
+                        : (item.optionGroups.isNotEmpty || item.hasVariants)
                         // Ber-opsi: atur per kombinasi di Ringkasan; di sini jumlah + tambah.
                         ? _optionCountPill(item, qty)
                         : _qtyPill(item, qty),
@@ -689,7 +692,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      _rupiah(item.price),
+                      priceRangeLabel(item.price, item.variants, rupiah),
                       style: BKText.bodySm.copyWith(
                         fontWeight: FontWeight.w800,
                         color: BK.makan,
@@ -730,7 +733,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
 
   Widget _addFab(FnbItem item) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () => item.optionGroups.isNotEmpty ? _addWithOptions(item) : _setQty(item, 1),
+    onTap: () => (item.optionGroups.isNotEmpty || item.hasVariants) ? _addWithOptions(item) : _setQty(item, 1),
     child: Container(
       width: 44,
       height: 44,
@@ -1417,7 +1420,14 @@ class _ReviewLine {
 }
 
 List<_ReviewLine> _reviewLines(List<FnbItem> menu, Map<String, int> cart) {
-  final byId = {for (final m in menu) m.id: m};
+  // Varian non-induk = item tiruan sendiri (harga varian).
+  final byId = <String, FnbItem>{};
+  for (final m in menu) {
+    byId[m.id] = m;
+    for (final v in m.variants) {
+      if (v.id != m.id) byId[v.id] = m.asVariant(v.id);
+    }
+  }
   final out = <_ReviewLine>[];
   cart.forEach((key, qty) {
     if (qty <= 0) return;
@@ -1434,10 +1444,12 @@ List<_ReviewLine> _reviewLines(List<FnbItem> menu, Map<String, int> cart) {
 int _cartTotal(List<FnbItem> menu, Map<String, int> cart) =>
     _reviewLines(menu, cart).fold(0, (a, l) => a + l.unitPrice * l.qty);
 
-int _qtyOfItem(Map<String, int> cart, String id) {
+/// Jumlah satu kartu menu = induk + semua variannya.
+int _qtyOfCard(Map<String, int> cart, FnbItem item) {
+  final ids = {item.id, ...item.variants.map((v) => v.id)};
   var n = 0;
   cart.forEach((key, qty) {
-    if (parseCartKey(key).id == id) n += qty;
+    if (ids.contains(parseCartKey(key).id)) n += qty;
   });
   return n;
 }

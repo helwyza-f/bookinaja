@@ -12,7 +12,7 @@ import { setCustomerAuthCookie } from "@/lib/tenant-session";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
-import { cartKey, describeChoices } from "@/lib/menu-options";
+import { cartKey, describeChoices, sellableVariants } from "@/lib/menu-options";
 
 // Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
 // pratinjau editor). tableToken dari ?table=<qr_token> URL → order terikat meja.
@@ -61,7 +61,7 @@ export function MenuQtyStepper({ item, block = false }: { item: BuilderMenuItem;
   const cart = useMenuCart();
   if (!cart?.active || !item.is_available) return null;
   const qty = cart.qtyOf(item.id);
-  if (qty > 0 && item.option_groups?.length) {
+  if (qty > 0 && (item.option_groups?.length || sellableVariants(item.variants).length)) {
     // Ber-opsi: tiap kombinasi diatur di ringkasan; di kartu cukup jumlah + tambah.
     return (
       <button
@@ -245,10 +245,19 @@ export function MenuOrderProvider({
     () => ({
       active: true,
       primaryColor,
-      qtyOf: (id) => Object.values(lines).reduce((n, l) => n + (l.item.id === id ? l.qty : 0), 0),
+      qtyOf: (id) =>
+        Object.values(lines).reduce((n, l) => n + (l.item.id === id || l.item.parent_id === id ? l.qty : 0), 0),
       inc: (item) => {
-        if (item.option_groups?.length) {
-          setOptionTarget({ id: item.id, name: item.name, price: Number(item.price || 0), groups: item.option_groups, item });
+        const variants = sellableVariants(item.variants);
+        if (item.option_groups?.length || variants.length) {
+          setOptionTarget({
+            id: item.id,
+            name: item.name,
+            price: Number(item.price || 0),
+            groups: item.option_groups || [],
+            variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+            item,
+          });
           return;
         }
         setLines((cur) => {
@@ -275,7 +284,12 @@ export function MenuOrderProvider({
   const total = cartLines.reduce((sum, l) => sum + l.qty * lineUnit(l), 0);
   // Tambahan opsi dikecualikan dari aturan harga (sama dgn server).
   const optionExtra = cartLines.reduce((sum, l) => sum + l.qty * (lineUnit(l) - Number(l.item.price || 0)), 0);
-  const addWithOptions = (item: BuilderMenuItem, choiceIds: string[], qty: number) => {
+  const addWithOptions = (parent: BuilderMenuItem, choiceIds: string[], qty: number, variantId?: string) => {
+    // Varian terpilih = baris item sendiri (harga varian; opsi ikut induk).
+    const v = parent.variants?.find((x) => x.id === variantId && x.id !== parent.id);
+    const item: BuilderMenuItem = v
+      ? { ...parent, id: v.id, name: v.item_name, price: v.price, parent_id: parent.id, variants: undefined }
+      : parent;
     const key = cartKey(item.id, choiceIds);
     const { labels, delta } = describeChoices(item.option_groups, choiceIds);
     setLines((cur) => ({
@@ -448,7 +462,7 @@ export function MenuOrderProvider({
       <OptionPickerDialog
         target={optionTarget}
         onClose={() => setOptionTarget(null)}
-        onConfirm={(choiceIds, qty) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty)}
+        onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty, variantId)}
       />
       {dineIn ? (
         <div

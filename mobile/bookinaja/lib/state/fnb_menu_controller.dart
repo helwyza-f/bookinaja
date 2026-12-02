@@ -114,7 +114,12 @@ class FnbMenuController extends ChangeNotifier {
   }
 
   /// [optionGroupIds] non-null → setel grup opsi menu ini setelah disimpan.
-  Future<bool> save(FnbItem item, {List<String>? optionGroupIds}) async {
+  Future<bool> save(
+    FnbItem item, {
+    List<String>? optionGroupIds,
+    List<Map<String, dynamic>>? optionOverrides,
+    Map<String, dynamic>? variants,
+  }) async {
     error = null;
     try {
       FnbItem saved;
@@ -126,8 +131,13 @@ class FnbMenuController extends ChangeNotifier {
         _replaceLocal(saved);
       }
       if (optionGroupIds != null && saved.id.isNotEmpty) {
-        await _repo.setItemOptions(saved.id, optionGroupIds);
-        // Segarkan ringkasan opsi di daftar.
+        await _repo.setItemOptions(saved.id, optionGroupIds, overrides: optionOverrides);
+      }
+      if (variants != null && saved.id.isNotEmpty) {
+        await _repo.saveVariants(saved.id, variants);
+      }
+      // Segarkan ringkasan opsi/varian di daftar.
+      if ((optionGroupIds != null || variants != null) && saved.id.isNotEmpty) {
         await load(silent: true);
       }
       notifyListeners();

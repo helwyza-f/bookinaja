@@ -111,11 +111,42 @@ func loadActive(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) 
 type itemRef struct {
 	ID       uuid.UUID `db:"id"`
 	Category string    `db:"category"`
+	// ApplyID = menu induk bila item ini varian (opsi & tautan ikut induk).
+	ApplyID uuid.UUID `db:"apply_id"`
+}
+
+func (it itemRef) applyID() uuid.UUID {
+	if it.ApplyID == uuid.Nil {
+		return it.ID
+	}
+	return it.ApplyID
+}
+
+// overrideKey = harga khusus pilihan utk satu menu (induk).
+type overrideKey struct{ item, choice uuid.UUID }
+
+type override struct {
+	FnbItemID  uuid.UUID `db:"fnb_item_id"`
+	ChoiceID   uuid.UUID `db:"choice_id"`
+	PriceDelta float64   `db:"price_delta"`
+}
+
+func loadOverrides(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (map[overrideKey]float64, error) {
+	rows := []override{}
+	if err := sqlx.SelectContext(ctx, q, &rows, `
+		SELECT fnb_item_id, choice_id, price_delta FROM option_choice_overrides WHERE tenant_id = $1`, tenantID); err != nil {
+		return nil, err
+	}
+	out := make(map[overrideKey]float64, len(rows))
+	for _, r := range rows {
+		out[overrideKey{r.FnbItemID, r.ChoiceID}] = r.PriceDelta
+	}
+	return out, nil
 }
 
 // applicable menghitung grup yang berlaku per item: tautan langsung (non-exclude)
 // ATAU tautan kategori item, dikurangi tautan exclude utk item itu.
-func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link) map[uuid.UUID][]Group {
+func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link, overrides map[overrideKey]float64) map[uuid.UUID][]Group {
 	byItem := map[uuid.UUID]map[uuid.UUID]bool{} // item → group → attach
 	excluded := map[uuid.UUID]map[uuid.UUID]bool{}
 	byCat := map[string][]uuid.UUID{}
@@ -142,11 +173,12 @@ func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link) map[
 	out := map[uuid.UUID][]Group{}
 	for _, it := range items {
 		set := map[uuid.UUID]bool{}
-		for gid := range byItem[it.ID] {
+		aid := it.applyID()
+		for gid := range byItem[aid] {
 			set[gid] = true
 		}
 		for _, gid := range byCat[normCat(it.Category)] {
-			if !excluded[it.ID][gid] {
+			if !excluded[aid][gid] {
 				set[gid] = true
 			}
 		}
@@ -155,7 +187,19 @@ func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link) map[
 		}
 		list := make([]Group, 0, len(set))
 		for gid := range set {
-			list = append(list, *groups[gid])
+			g := *groups[gid]
+			// Harga khusus per menu (induk): salin pilihan agar grup bersama tak berubah.
+			if len(overrides) > 0 {
+				cs := make([]Choice, len(g.Choices))
+				copy(cs, g.Choices)
+				for i := range cs {
+					if v, ok := overrides[overrideKey{aid, cs[i].ID}]; ok {
+						cs[i].PriceDelta = v
+					}
+				}
+				g.Choices = cs
+			}
+			list = append(list, g)
 		}
 		sort.SliceStable(list, func(a, b int) bool {
 			if list[a].SortOrder != list[b].SortOrder {
@@ -167,6 +211,14 @@ func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link) map[
 	}
 	return out
 }
+
+// itemRefSQL: varian memakai kategori & tautan opsi menu induknya.
+const itemRefSQL = `
+	SELECT fi.id, COALESCE(p.category, fi.category, '') AS category,
+		COALESCE(v.parent_item_id, fi.id) AS apply_id
+	FROM fnb_items fi
+	LEFT JOIN fnb_item_variants v ON v.variant_item_id = fi.id
+	LEFT JOIN fnb_items p ON p.id = v.parent_item_id`
 
 func loadLinks(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) ([]Link, error) {
 	links := []Link{}
@@ -187,12 +239,15 @@ func ForTenant(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (
 		return nil, err
 	}
 	items := []itemRef{}
-	if err := sqlx.SelectContext(ctx, q, &items, `
-		SELECT id, COALESCE(category, '') AS category FROM fnb_items
-		WHERE tenant_id = $1 AND is_sellable`, tenantID); err != nil {
+	if err := sqlx.SelectContext(ctx, q, &items, itemRefSQL+`
+		WHERE fi.tenant_id = $1 AND fi.is_sellable`, tenantID); err != nil {
 		return nil, err
 	}
-	return applicable(items, groups, links), nil
+	ov, err := loadOverrides(ctx, q, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return applicable(items, groups, links, ov), nil
 }
 
 // ForItem → grup opsi yang berlaku utk satu item (validasi order).
@@ -206,12 +261,15 @@ func ForItem(ctx context.Context, q sqlx.QueryerContext, tenantID, itemID uuid.U
 		return nil, err
 	}
 	var it itemRef
-	if err := sqlx.GetContext(ctx, q, &it, `
-		SELECT id, COALESCE(category, '') AS category FROM fnb_items
-		WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+	if err := sqlx.GetContext(ctx, q, &it, itemRefSQL+`
+		WHERE fi.id = $1 AND fi.tenant_id = $2`, itemID, tenantID); err != nil {
 		return nil, err
 	}
-	return applicable([]itemRef{it}, groups, links)[itemID], nil
+	ov, err := loadOverrides(ctx, q, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return applicable([]itemRef{it}, groups, links, ov)[itemID], nil
 }
 
 // Resolve memvalidasi pilihan terhadap grup yang berlaku dan mengembalikan

@@ -153,12 +153,18 @@ func (s *Service) UpdateItem(ctx context.Context, id, tenantID uuid.UUID, req Up
 		fmt.Printf("❌ SERVICE_ERROR (UpdateItem): %v\n", err)
 		return nil, err
 	}
+	// Nama & kategori varian ikut menu induk (mis. "BW CLASSIC 1L").
+	s.repo.syncVariantNames(ctx, tenantID, id)
 	s.emitMenuChanged(tenantID)
 	return curr, nil
 }
 
 // RemoveItem menghapus menu dari katalog
 func (s *Service) RemoveItem(ctx context.Context, id, tenantID uuid.UUID) error {
+	// Varian non-induk ikut dihapus/diarsip agar tak muncul sbg item lepas.
+	if err := s.repo.deleteVariantsOf(ctx, tenantID, id); err != nil {
+		return err
+	}
 	if err := s.repo.Delete(ctx, id, tenantID); err != nil {
 		return err
 	}

@@ -8,12 +8,20 @@ import 'bk_sheet_frame.dart';
 import 'responsive.dart';
 
 /// Hasil pemilih opsi: pilihan (id) + jumlah.
-typedef OptionPick = ({List<String> choiceIds, int qty});
+typedef OptionPick = ({List<String> choiceIds, int qty, String? variantId});
 
 /// Pemilih opsi menu di kasir (Wadah, gula, extra…) — PARITAS
 /// OptionPickerDialog web. Default grup wajib sudah terpilih.
 Future<OptionPick?> showOptionPicker(BuildContext context, MenuItem item, {Color accent = BK.accent}) =>
-    showOptionPickerFor(context, name: item.name, price: item.price, groups: item.optionGroups, accent: accent);
+    showOptionPickerFor(
+      context,
+      name: item.name,
+      price: item.price,
+      groups: item.optionGroups,
+      variants: sellableVariants(item.variants),
+      selectedVariantId: item.id,
+      accent: accent,
+    );
 
 /// Versi umum (mis. pesan-di-meja pelanggan yg memakai FnbItem).
 Future<OptionPick?> showOptionPickerFor(
@@ -21,22 +29,40 @@ Future<OptionPick?> showOptionPickerFor(
   required String name,
   required int price,
   required List<MenuOptionGroup> groups,
+  List<MenuVariant> variants = const [],
+  String? selectedVariantId,
   Color accent = BK.accent,
 }) {
   return showAdaptiveSheet<OptionPick>(
     context: context,
     maxWidth: kCompactDialogWidth,
     isScrollControlled: true,
-    builder: (_) => _OptionPickerSheet(name: name, price: price, groups: groups, accent: accent),
+    builder: (_) => _OptionPickerSheet(
+      name: name,
+      price: price,
+      groups: groups,
+      variants: variants,
+      selectedVariantId: selectedVariantId,
+      accent: accent,
+    ),
   );
 }
 
 class _OptionPickerSheet extends StatefulWidget {
-  const _OptionPickerSheet({required this.name, required this.price, required this.groups, required this.accent});
+  const _OptionPickerSheet({
+    required this.name,
+    required this.price,
+    required this.groups,
+    required this.accent,
+    this.variants = const [],
+    this.selectedVariantId,
+  });
   final String name;
   final int price;
   final List<MenuOptionGroup> groups;
   final Color accent;
+  final List<MenuVariant> variants;
+  final String? selectedVariantId;
 
   @override
   State<_OptionPickerSheet> createState() => _OptionPickerSheetState();
@@ -45,6 +71,14 @@ class _OptionPickerSheet extends StatefulWidget {
 class _OptionPickerSheetState extends State<_OptionPickerSheet> {
   late List<String> _picked = defaultChoiceIds(widget.groups);
   int _qty = 1;
+  late String? _variantId = widget.variants.isEmpty
+      ? null
+      : (widget.variants.any((v) => v.id == widget.selectedVariantId)
+          ? widget.selectedVariantId
+          : widget.variants.first.id);
+
+  int get _basePrice =>
+      widget.variants.where((v) => v.id == _variantId).firstOrNull?.price ?? widget.price;
 
   void _toggle(MenuOptionGroup g, String id) {
     final inGroup = g.choices.map((c) => c.id).toSet();
@@ -71,10 +105,52 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
     final error = validateChoices(widget.groups, _picked);
     return BkSheetFrame(
       title: widget.name,
-      subtitle: 'Rp${rupiah(widget.price)}',
+      subtitle: 'Rp${rupiah(_basePrice)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.variants.isNotEmpty) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('Varian', style: BKText.bodyStrong),
+                const SizedBox(width: 8),
+                Text('Wajib · pilih 1', style: BKText.captionN),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: BK.line),
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Column(children: [
+                for (var i = 0; i < widget.variants.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: BK.line),
+                  InkWell(
+                    onTap: () => setState(() => _variantId = widget.variants[i].id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      child: Row(children: [
+                        Icon(
+                          widget.variants[i].id == _variantId
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
+                          size: 20,
+                          color: widget.variants[i].id == _variantId ? widget.accent : BK.ink3,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(widget.variants[i].name, style: BKText.bodyN.copyWith(color: BK.ink))),
+                        Text('Rp${rupiah(widget.variants[i].price)}', style: BKText.bodySmN),
+                      ]),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 16),
+          ],
           for (final g in widget.groups) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -125,9 +201,9 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                     ),
                     onPressed: error != null
                         ? null
-                        : () => Navigator.of(context).pop((choiceIds: _picked, qty: _qty)),
+                        : () => Navigator.of(context).pop((choiceIds: _picked, qty: _qty, variantId: _variantId)),
                     child: Text(
-                      error ?? 'Tambah · Rp${rupiah((widget.price + d.delta) * _qty)}',
+                      error ?? 'Tambah · Rp${rupiah((_basePrice + d.delta) * _qty)}',
                       style: BKText.bodyLg.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
                   ),

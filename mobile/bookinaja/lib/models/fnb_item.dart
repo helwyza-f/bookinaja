@@ -28,6 +28,9 @@ class FnbItem {
   final List<String> optionGroupNames;
   // Grup opsi lengkap (utk pemilih di pesan-di-meja pelanggan).
   final List<MenuOptionGroup> optionGroups;
+  // Varian (Fase 3) + parentId bila item ini baris varian di keranjang.
+  final List<MenuVariant> variants;
+  final String? parentId;
 
   const FnbItem({
     required this.id,
@@ -48,7 +51,28 @@ class FnbItem {
     this.recipePortions = -1,
     this.optionGroupNames = const [],
     this.optionGroups = const [],
+    this.variants = const [],
+    this.parentId,
   });
+
+  bool get hasVariants => sellableVariants(variants).isNotEmpty;
+
+  /// Item tiruan utk varian terpilih (pesan di meja).
+  FnbItem asVariant(String variantId) {
+    if (variantId == id) return this;
+    final v = variants.where((x) => x.id == variantId).firstOrNull;
+    if (v == null || v.id == id) return this;
+    return FnbItem(
+      id: v.id,
+      name: v.itemName,
+      price: v.price,
+      category: category,
+      imageUrl: imageUrl,
+      isAvailable: v.isAvailable,
+      optionGroups: optionGroups,
+      parentId: id,
+    );
+  }
 
   /// Kategori tampilan ternormalisasi (Bahasa Indonesia, Title Case).
   String get categoryLabel => normalizeFnbCategory(category);
@@ -82,6 +106,7 @@ class FnbItem {
           .where((n) => n.isNotEmpty)
           .toList(),
       optionGroups: MenuOptionGroup.listFrom(j['option_groups']),
+      variants: MenuVariant.listFrom(j['variants']),
     );
   }
 
@@ -137,6 +162,8 @@ class FnbItem {
       recipePortions: recipePortions,
       optionGroupNames: optionGroupNames,
       optionGroups: optionGroups,
+      variants: variants,
+      parentId: parentId,
     );
   }
 }

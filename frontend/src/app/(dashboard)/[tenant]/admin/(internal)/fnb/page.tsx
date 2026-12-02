@@ -274,6 +274,9 @@ export default function FnbManagementPage() {
                       </div>
                       <div className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                         Rp{formatIDR(item.price)}
+                        {item.variants?.length ? (
+                          <span className="text-slate-400"> · {item.variants.length} varian</span>
+                        ) : null}
                         {item.option_groups?.length ? (
                           <span className="text-slate-400"> · {item.option_groups.map((g) => g.name).join(", ")}</span>
                         ) : null}
@@ -344,6 +347,7 @@ export default function FnbManagementPage() {
         addLabel={labels.addLabel}
         existingCategories={categories.filter((c) => c !== "all")}
         inventoryEnabled={inventoryEnabled}
+        mergeCandidates={items}
       />
     </div>
   );

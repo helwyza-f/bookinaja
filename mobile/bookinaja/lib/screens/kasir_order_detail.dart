@@ -6,6 +6,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 
 import '../models/menu_item.dart';
+import '../models/menu_option.dart';
 import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../ui/stat_list_card.dart';
@@ -1612,7 +1613,7 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
   Future<void> _addWithOptions(MenuItem m) async {
     final pick = await showOptionPicker(context, m);
     if (pick == null || !mounted) return;
-    final line = CartLine.withOptions(m, pick.choiceIds, pick.qty);
+    final line = CartLine.withOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty);
     setState(() {
       _picked.update(line.key, (l) {
         l.qty += line.qty;
@@ -1621,9 +1622,11 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
     });
   }
 
-  int _qtyOfItem(String id) => _picked.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
+  int _qtyOfItem(String id) =>
+      _picked.values.fold(0, (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a);
 
-  void _clearItem(String id) => setState(() => _picked.removeWhere((_, l) => l.item.id == id));
+  void _clearItem(String id) =>
+      setState(() => _picked.removeWhere((_, l) => l.item.id == id || l.item.parentId == id));
 
   void _dec(MenuItem m) => setState(() {
         final l = _picked[m.id];
@@ -1750,7 +1753,8 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
   }
 
   Widget _row(MenuItem m) {
-    final qty = m.hasOptions ? _qtyOfItem(m.id) : (_picked[m.id]?.qty ?? 0);
+    final ber = m.hasOptions || m.hasVariants;
+    final qty = ber ? _qtyOfItem(m.id) : (_picked[m.id]?.qty ?? 0);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1764,11 +1768,11 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
             Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
-            Text('Rp${rupiah(m.price)}', style: BKText.captionN),
+            Text(priceRangeLabel(m.price, m.variants, rupiah), style: BKText.captionN),
           ]),
         ),
         const SizedBox(width: 8),
-        if (m.hasOptions) ...[
+        if (ber) ...[
           if (qty > 0) ...[
             Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
             IconButton(

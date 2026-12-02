@@ -46,6 +46,9 @@ type Item struct {
 	// Overlay opsi bersama (varian hibrida Fase 1, transient): grup opsi yang
 	// berlaku utk menu ini (langsung / via kategori), hanya grup & pilihan aktif.
 	OptionGroups []fnboption.Group `db:"-" json:"option_groups,omitempty"`
+	// Overlay varian (Fase 3, transient): ≥2 varian termasuk menu ini sendiri
+	// (default). Kosong = menu tanpa varian.
+	Variants []VariantView `db:"-" json:"variants,omitempty"`
 }
 
 // UpsertItemReq digunakan sebagai skema input untuk Create (POST) dan Update (PUT)

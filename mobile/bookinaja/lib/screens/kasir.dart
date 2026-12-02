@@ -14,6 +14,7 @@ import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
+import '../models/menu_option.dart';
 import '../models/cash.dart';
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
@@ -830,15 +831,18 @@ class _DashedBorderPainter extends CustomPainter {
 /// Tambah 1 ke keranjang; tolak + toast bila melebihi stok (paritas web).
 /// Menu ber-opsi (Wadah: Gelas/Cup …) → buka pemilih dulu.
 Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async {
-  if (m.hasOptions) {
-    final stockErr = PosController.stockError(m, ctrl.qtyOf(m.id) + 1);
-    if (stockErr != null) {
-      BkToast.error(context, stockErr);
-      return;
+  if (m.hasOptions || m.hasVariants) {
+    if (!m.hasVariants) {
+      final stockErr = PosController.stockError(m, ctrl.qtyOf(m.id) + 1);
+      if (stockErr != null) {
+        BkToast.error(context, stockErr);
+        return;
+      }
     }
     final pick = await showOptionPicker(context, m);
     if (pick == null || !context.mounted) return;
-    final err = ctrl.addWithOptions(m, pick.choiceIds, pick.qty);
+    // Varian terpilih = item sendiri (harga & stok varian, opsi ikut induk).
+    final err = ctrl.addWithOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty);
     if (err != null) BkToast.error(context, err);
     return;
   }
@@ -863,7 +867,7 @@ class _MenuCard extends StatelessWidget {
     // Selector: hanya kartu yang qty-nya berubah yang rebuild — bukan seluruh
     // grid setiap kali cart berubah (add 1 item tak lagi me-rebuild semua kartu).
     return Selector<PosController, int>(
-      selector: (_, c) => c.qtyOf(m.id),
+      selector: (_, c) => c.qtyOfCard(m.id),
       builder: (context, qty, _) {
         final ctrl = context.read<PosController>();
         // Seluruh kartu adalah tombol tambah — ketuk di mana pun menambah 1.
@@ -913,7 +917,7 @@ class _MenuCard extends StatelessWidget {
                         bottom: 8,
                         child: qty == 0
                             ? _addFab(() => _tryAdd(context, ctrl, m))
-                            : m.hasOptions
+                            : (m.hasOptions || m.hasVariants)
                             // Ber-opsi: tiap kombinasi = baris sendiri di keranjang;
                             // di kartu cukup jumlah total + tambah (buka pemilih).
                             ? _optionCountPill(qty, () => _tryAdd(context, ctrl, m))
@@ -947,7 +951,7 @@ class _MenuCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Rp${rupiah(m.price)}',
+                        priceRangeLabel(m.price, m.variants, rupiah),
                         style: BKText.bodySm.copyWith(
                           fontWeight: FontWeight.w800,
                           color: BK.accent,
