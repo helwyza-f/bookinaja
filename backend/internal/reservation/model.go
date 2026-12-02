@@ -151,6 +151,8 @@ type OrderItem struct {
 	Quantity        int       `db:"quantity" json:"quantity"`
 	PriceAtPurchase float64   `db:"price_at_purchase" json:"price_at_purchase"`
 	Subtotal        float64   `db:"subtotal" json:"subtotal"`
+	// Snapshot opsi menu ({"options":[...]}) — paritas sales_order_items.metadata.
+	Metadata *json.RawMessage `db:"metadata" json:"metadata,omitempty"`
 }
 
 type ControllerFeatureFlags struct {
@@ -441,6 +443,8 @@ type ResourceExtendOption struct {
 type AddOrderReq struct {
 	FnbItemID uuid.UUID `json:"fnb_item_id" binding:"required"`
 	Quantity  int       `json:"quantity" binding:"required,min=1"`
+	// Pilihan opsi menu; harga & snapshot dihitung server (grup wajib → default).
+	ChoiceIDs []string `json:"choice_ids"`
 }
 
 type BookingAnalyticsSummary struct {

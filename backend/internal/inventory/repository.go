@@ -801,6 +801,9 @@ func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, te
 		return nil
 	}
 	refType := "order_item"
+	// Agregasi kebutuhan per item (resep/item jual + efek opsi) → satu movement
+	// per item per baris (idempotensi ref order_item).
+	demand := map[uuid.UUID]float64{}
 	// Menu ber-resep → potong bahan baku; selain itu → item jual sendiri.
 	rlines, err := r.activeRecipeLinesTx(ctx, tx, tenantID, fnbItemID)
 	if err != nil {
@@ -808,18 +811,42 @@ func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, te
 	}
 	if rlines != nil {
 		for _, rl := range rlines {
-			m := Movement{ItemID: rl.IngredientID, Delta: -(rl.Qty * qty), Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
-			m.SetActor(actorID)
-			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
-				return err
-			}
+			demand[rl.IngredientID] += rl.Qty * qty
 		}
-		return nil
+	} else {
+		demand[fnbItemID] += qty
 	}
-	m := Movement{ItemID: fnbItemID, Delta: -qty, Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
-	m.SetActor(actorID)
-	_, err = r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock)
-	return err
+	// Efek stok pilihan opsi (mis. Cup → 1 cup 14oz) dari metadata.options baris.
+	type optLine struct {
+		IngredientID uuid.UUID `db:"ingredient_id"`
+		Qty          float64   `db:"qty"`
+		Unit         string    `db:"unit"`
+	}
+	var opts []optLine
+	if err := tx.SelectContext(ctx, &opts, `
+		SELECT ocs.ingredient_id, ocs.qty, ocs.unit
+		FROM order_items oi
+		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(oi.metadata->'options') = 'array'
+			THEN oi.metadata->'options' ELSE '[]'::jsonb END) o
+		JOIN option_choice_stock ocs ON ocs.choice_id::text = o->>'choice_id'
+		JOIN fnb_items fi ON fi.id = ocs.ingredient_id AND fi.tenant_id = $2
+		WHERE oi.id = $1`, orderItemID, tenantID); err != nil {
+		return err
+	}
+	for _, o := range opts {
+		demand[o.IngredientID] += convertToBase(o.Qty, o.Unit) * qty
+	}
+	for itemID, need := range demand {
+		if need <= 0 {
+			continue
+		}
+		m := Movement{ItemID: itemID, Delta: -need, Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
+		m.SetActor(actorID)
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ReturnBookingSaleTx mengembalikan seluruh stok F&B yang terpotong untuk sebuah

@@ -1,3 +1,5 @@
+import '../../models/menu_item.dart';
+import '../../ui/option_picker_sheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -378,25 +380,29 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _addFnb() async {
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
+    var menu = <MenuItem>[];
+    final cart = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (_) => CartPickerSheet<({String id, String name, int price, String category})>(
+      builder: (_) => CartPickerSheet<MenuItem>(
         title: 'Tambah Menu',
-        load: () => repo.fnbMenu(widget.bookingId),
+        load: () async => menu = await repo.fnbMenu(widget.bookingId),
         idOf: (m) => m.id,
         labelOf: (m) => m.name,
         priceOf: (m) => m.price,
         categoryOf: (m) => m.category,
       ),
     );
+    if (cart == null || cart.isEmpty || !mounted) return;
+    // Pilih opsi/varian (Gelas/Cup, ukuran) utk menu yang punya.
+    final picked = await resolveMenuOptions(context, cart, menu);
     if (picked == null || picked.isEmpty || !mounted) return;
     final n = picked.fold(0, (s, e) => s + e.qty);
     await _runAction(() async {
       for (final e in picked) {
-        await repo.addFnb(widget.bookingId, fnbItemId: e.id, quantity: e.qty);
+        await repo.addFnb(widget.bookingId, fnbItemId: e.id, quantity: e.qty, choiceIds: e.choiceIds);
       }
     }, success: '$n item menu ditambahkan');
   }

@@ -100,6 +100,7 @@ type LiveCatalogItem = {
   price?: number;
   unit_price?: number;
   quantity?: number;
+  choice_ids?: string[];
 };
 
 export type POSCatalogItem = {
@@ -956,6 +957,7 @@ function TimedBookingControlHubInner({
       await api.post(`/bookings/pos/order/${session.id}`, {
         fnb_item_id: item.id,
         quantity: item.quantity,
+        ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
       });
     }
     toast.success("Pesanan Menu ditambahkan");
@@ -2140,6 +2142,7 @@ function TimedBookingControlHubInner({
             await api.post(`/bookings/pos/order/${session.id}`, {
               fnb_item_id: item.id,
               quantity: item.quantity,
+              ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
             });
           }
           await onRefresh(session.id);

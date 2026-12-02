@@ -1831,7 +1831,7 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 		return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
 	}
 
-	err = s.repo.AddFnbOrder(ctx, bID, req.FnbItemID, req.Quantity, actor)
+	err = s.repo.AddFnbOrder(ctx, bID, req.FnbItemID, req.Quantity, req.ChoiceIDs, actor)
 	if err == nil {
 		s.customerService.InvalidateTenantCache(ctx, tID)
 		if detail, detailErr := s.repo.FindByID(ctx, bID, tID); detailErr == nil {
@@ -2742,6 +2742,8 @@ type AddBookingItemReq struct {
 	Qty    int     `json:"qty"`
 	Label  string  `json:"label"`
 	Amount float64 `json:"amount"`
+	// Pilihan opsi menu (kind=fnb).
+	ChoiceIDs []string `json:"choice_ids"`
 }
 
 // AddBookingItem menambah item ke rincian.
@@ -2778,12 +2780,12 @@ func (s *Service) AddBookingItem(ctx context.Context, bookingID, tenantID string
 			return errors.New("MENU WAJIB DIPILIH")
 		}
 		if active {
-			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty}, actor)
+			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty, ChoiceIDs: req.ChoiceIDs}, actor)
 		}
 		if !detail.ControllerFeatures.EnableFnb {
 			return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
 		}
-		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, actor); err != nil {
+		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, req.ChoiceIDs, actor); err != nil {
 			return err
 		}
 		s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)

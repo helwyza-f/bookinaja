@@ -1,5 +1,6 @@
 "use client";
 
+import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { ProofAttach } from "@/components/booking/proof-attach";
 import { type BookingFormAnswer } from "@/components/booking/booking-questions";
 import { BookingAnswersCard } from "@/components/booking/booking-answers-editor";
@@ -127,6 +128,7 @@ type FnbCatalogItem = {
   unit_price?: number;
   quantity?: number;
   is_available?: boolean;
+  choice_ids?: string[];
 };
 
 type BookingEvent = {
@@ -628,7 +630,9 @@ export function BookingDetailView({
   const groupedOrders = useMemo(() => {
     if (!booking?.orders) return [];
     const groups = booking.orders.reduce<Record<string, BookingOrder>>((acc, item) => {
-      const key = String(item.item_name || "").trim().toLowerCase();
+      // Opsi beda (Gelas vs Cup) = baris terpisah.
+      const opts = optionLabelsFromMetadata((item as { metadata?: unknown }).metadata);
+      const key = `${String(item.item_name || "").trim().toLowerCase()}|${opts.join(",")}`;
       if (!acc[key]) {
         acc[key] = {
           ...item,
@@ -990,6 +994,7 @@ export function BookingDetailView({
         await api.post(`/bookings/pos/order/${params.id}`, {
           fnb_item_id: item.id,
           quantity: item.quantity,
+          ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
         });
       }
       toast.success("Pesanan Menu ditambahkan");
@@ -1603,7 +1608,11 @@ export function BookingDetailView({
     balance_due: realDue,
     payment_status: booking.payment_status,
     options: booking.options,
-    orders: booking.orders,
+    // Opsi menu (Gelas/Cup …) dari snapshot metadata → "+ Cup (+2.750)" di nota.
+    orders: (booking.orders || []).map((o) => ({
+      ...o,
+      options: optionLabelsFromMetadata((o as { metadata?: unknown }).metadata),
+    })),
     // Aturan harga (happy hour/BOGO) & potongan promo → baris penyesuaian di nota,
     // subtotal = total − aturan + potongan (sama dengan Rincian di detail).
     ...(Number(booking.discount_amount || 0) > 0 || pricingRuleDiscount !== 0
@@ -2065,7 +2074,8 @@ export function BookingDetailView({
                   ]
                     .filter(Boolean)
                     .join(" · ");
-                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`;
+                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.ids?.[0] || line.order.id || line.order.fnb_item_id}`;
+                  const optLabels = isOpt ? [] : optionLabelsFromMetadata((line.order as { metadata?: unknown }).metadata);
                   const tappable = canSwap || canReduce;
                   return (
                     <div key={rowKey}>
@@ -2081,6 +2091,7 @@ export function BookingDetailView({
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
+                          {optLabels.length ? <p className="mt-0.5 text-xs text-slate-500">{optLabels.join(", ")}</p> : null}
                           {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
                         </div>
                         <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>

@@ -1,3 +1,4 @@
+import '../ui/option_picker_sheet.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../widgets/booking_items_editor.dart';
 import 'dart:async';
@@ -1317,16 +1318,20 @@ class _DetailView extends StatelessWidget {
   Future<void> _fnbSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
     final repo = context.read<PosRepository>();
-    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
+    var menu = <MenuItem>[];
+    final cart = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<MenuItem>(
         title: 'Tambah Menu',
-        load: repo.listMenu,
+        load: () async => menu = await repo.listMenu(),
         idOf: (m) => m.id, labelOf: (m) => m.name, priceOf: (m) => m.price,
         categoryOf: (m) => m.category,
       ),
     );
+    if (cart == null || cart.isEmpty || !context.mounted) return;
+    // Menu ber-opsi/varian (Gelas/Cup, ukuran) → pilih dulu, paritas kasir.
+    final picked = await resolveMenuOptions(context, cart, menu);
     if (picked != null && picked.isNotEmpty && context.mounted) {
       final n = picked.fold(0, (s, e) => s + e.qty);
       await _run(context, () => c.addFnbItems(picked), '$n item menu ditambahkan');

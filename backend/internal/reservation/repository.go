@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/fnboption"
 
+	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/paymethods"
-	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/lib/pq"
 	"math"
 	"strings"
@@ -893,7 +894,7 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	b.Orders = make([]OrderItem, 0)
 	err = r.db.SelectContext(ctx, &b.Orders, `
 		SELECT oi.id, oi.booking_id, oi.fnb_item_id, f.name as item_name, oi.quantity, oi.price_at_purchase,
-		(oi.quantity * oi.price_at_purchase) as subtotal
+		(oi.quantity * oi.price_at_purchase) as subtotal, oi.metadata
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
@@ -1146,7 +1147,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 	return &b, err
 }
 
-func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbItemID uuid.UUID, qty int, actor ActorContext) error {
+func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbItemID uuid.UUID, qty int, choiceIDs []string, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -1164,14 +1165,41 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 		}
 	}
 
+	// Opsi menu (Gelas/Cup …): validasi + tambahan harga + snapshot, sama dgn kasir.
+	var optTenant uuid.UUID
+	if err := tx.GetContext(ctx, &optTenant, `SELECT tenant_id FROM bookings WHERE id = $1`, bookingID); err != nil {
+		return err
+	}
+	var optDelta float64
+	var optMeta *string
+	groups, err := fnboption.ForItem(ctx, tx, optTenant, fnbItemID)
+	if err != nil {
+		return err
+	}
+	if len(groups) > 0 || len(choiceIDs) > 0 {
+		selected, delta, err := fnboption.Resolve(groups, choiceIDs)
+		if err != nil {
+			return err
+		}
+		if len(selected) > 0 {
+			raw, err := json.Marshal(map[string]any{"options": selected})
+			if err != nil {
+				return err
+			}
+			m := string(raw)
+			optMeta = &m
+			optDelta = delta
+		}
+	}
+
 	var newItemID uuid.UUID
 	if err := tx.GetContext(ctx, &newItemID, `
-		INSERT INTO order_items (id, booking_id, fnb_item_id, quantity, price_at_purchase, status)
-		SELECT gen_random_uuid(), b.id, f.id, $3, f.price, 'delivered'
+		INSERT INTO order_items (id, booking_id, fnb_item_id, quantity, price_at_purchase, status, metadata)
+		SELECT gen_random_uuid(), b.id, f.id, $3, f.price + $4, 'delivered', $5::jsonb
 		FROM bookings b
 		JOIN fnb_items f ON f.id = $2 AND f.tenant_id = b.tenant_id
 		WHERE b.id = $1
-		RETURNING id`, bookingID, fnbItemID, qty); err != nil {
+		RETURNING id`, bookingID, fnbItemID, qty, optDelta, optMeta); err != nil {
 		if err == sql.ErrNoRows {
 			return fmt.Errorf("ITEM FNB TIDAK VALID UNTUK TENANT INI")
 		}
@@ -2685,7 +2713,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 	receipt.Orders = make([]OrderItem, 0)
 	if err := r.db.SelectContext(ctx, &receipt.Orders, `
 		SELECT oi.id, oi.booking_id, oi.fnb_item_id, f.name as item_name, oi.quantity, oi.price_at_purchase,
-		(oi.quantity * oi.price_at_purchase) as subtotal
+		(oi.quantity * oi.price_at_purchase) as subtotal, oi.metadata
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
@@ -2997,7 +3025,6 @@ func (r *Repository) ReduceBookingOrderItem(ctx context.Context, bookingID, orde
 		map[string]any{"order_item_id": orderItemID, "name": row.Name, "amount": row.Price})
 }
 
-
 // --- Ganti paket utama ---
 
 // SwapOptionInfo: baris paket yang akan diganti + menit paket utama lain
@@ -3074,7 +3101,6 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 		fmt.Sprintf("Paket diganti: %s → %s (%d unit, %s).", oldName, newItem.Name, qty, formatReceiptIDR(newPrice)),
 		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
 }
-
 
 // UpdateFormAnswers menyimpan snapshot jawaban pertanyaan booking + timeline.
 func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID uuid.UUID, answers []bookingform.Answer, actor ActorContext) error {

@@ -250,3 +250,26 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
         ),
       );
 }
+
+/// Setelah keranjang dipilih (CartPickerSheet), minta pilihan opsi/varian utk
+/// menu yang punya (Gelas/Cup, ukuran) — satu kali per menu, berlaku utk qty-nya.
+/// Batal di salah satu pemilih → null (tidak ada yg dikirim).
+Future<List<({String id, int qty, List<String> choiceIds})>?> resolveMenuOptions(
+  BuildContext context,
+  List<({String id, int qty})> picked,
+  List<MenuItem> menu,
+) async {
+  final out = <({String id, int qty, List<String> choiceIds})>[];
+  for (final p in picked) {
+    final item = menu.where((m) => m.id == p.id).firstOrNull;
+    if (item == null || (!item.hasOptions && !item.hasVariants)) {
+      out.add((id: p.id, qty: p.qty, choiceIds: const <String>[]));
+      continue;
+    }
+    if (!context.mounted) return null;
+    final pick = await showOptionPicker(context, item);
+    if (pick == null) return null;
+    out.add((id: pick.variantId ?? p.id, qty: p.qty, choiceIds: pick.choiceIds));
+  }
+  return out;
+}

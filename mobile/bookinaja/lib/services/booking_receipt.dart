@@ -26,13 +26,16 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
   final qty = <String, int>{};
   final sub = <String, int>{};
   final names = <String, String>{};
+  final opts = <String, List<String>>{};
   for (final OrderLine it in d.orderedLines) {
-    final k = '${it.kind}::${it.name}';
+    // Opsi beda (Gelas vs Cup) = baris terpisah di nota.
+    final k = '${it.kind}::${it.name}::${it.options.join(',')}';
     if (!qty.containsKey(k)) {
       keys.add(k);
       qty[k] = 0;
       sub[k] = 0;
       names[k] = it.name;
+      opts[k] = it.options;
     }
     qty[k] = qty[k]! + it.quantity;
     sub[k] = sub[k]! + it.subtotal;
@@ -67,6 +70,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
       amountRow(_clip(d.resourceName.trim().isEmpty ? 'Layanan & sesi' : d.resourceName.trim(), width - 12), subtotal),
     for (final k in keys) ...[
       amountRow(_clip(names[k]!, width - 12), sub[k]!),
+      for (final o in opts[k] ?? const <String>[]) _clip('  + $o', width),
       if (qty[k]! > 1) '  ${qty[k]} x Rp${rupiah((sub[k]! / qty[k]!).round())}',
     ],
     '-' * width,

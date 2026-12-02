@@ -1,3 +1,4 @@
+import '../models/menu_item.dart';
 import '../models/customer_payment.dart';
 import '../api/api_client.dart';
 import '../models/booking_detail.dart';
@@ -186,26 +187,24 @@ class CustomerBookingRepository {
 
   /// GET /customer/fnb?booking_id=:id → menu F&B tenant untuk booking ini.
   /// Return record ringan (id, nama, harga, kategori) — hanya item tersedia.
-  Future<List<({String id, String name, int price, String category})>> fnbMenu(String bookingId) async {
+  /// Menu utk sesi booking (lengkap dgn opsi & varian → pemilih Gelas/Cup).
+  Future<List<MenuItem>> fnbMenu(String bookingId) async {
     final res = await _api.get('/customer/fnb?booking_id=$bookingId');
     if (res is! List) return const [];
-    int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     return res
         .whereType<Map>()
         .where((e) => e['is_available'] != false)
-        .map((e) => (
-              id: '${e['id'] ?? ''}',
-              name: '${e['name'] ?? '-'}',
-              price: money(e['price']),
-              category: '${e['category'] ?? ''}',
-            ))
+        .map((e) => MenuItem.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
 
   /// POST /user/me/bookings/:id/orders → tambah F&B saat sesi berjalan.
-  Future<void> addFnb(String id, {required String fnbItemId, int quantity = 1}) async {
-    await _api.post('/user/me/bookings/$id/orders',
-        body: {'fnb_item_id': fnbItemId, 'quantity': quantity});
+  Future<void> addFnb(String id, {required String fnbItemId, int quantity = 1, List<String> choiceIds = const []}) async {
+    await _api.post('/user/me/bookings/$id/orders', body: {
+      'fnb_item_id': fnbItemId,
+      'quantity': quantity,
+      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
+    });
   }
 
   /// POST /user/me/bookings/:id/addons → tambah add-on/layanan resource saat sesi.

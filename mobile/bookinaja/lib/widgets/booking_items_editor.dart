@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/booking_detail.dart';
+import '../models/menu_item.dart';
+import '../ui/option_picker_sheet.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/pos_repository.dart';
 import '../theme.dart';
@@ -98,6 +100,7 @@ class BookingItemsAdder extends StatelessWidget {
 
   Future<void> _open(BuildContext context, String kind) async {
     List<_Pick> picks = const [];
+    List<MenuItem> menuAll = const [];
     if (kind == 'package') {
       picks = [
         for (final p in d.extendPackages)
@@ -109,6 +112,7 @@ class BookingItemsAdder extends StatelessWidget {
     } else if (kind == 'fnb') {
       try {
         final menu = await context.read<PosRepository>().listMenu();
+        menuAll = menu;
         picks = [for (final m in menu.where((m) => m.available)) (id: m.id, name: m.name, price: m.price, reason: '')];
       } catch (e) {
         if (context.mounted) BkToast.error(context, _err(e));
@@ -120,7 +124,7 @@ class BookingItemsAdder extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddSheet(bookingId: d.id, kind: kind, picks: picks, sessionActive: d.isActive),
+      builder: (_) => _AddSheet(bookingId: d.id, kind: kind, picks: picks, sessionActive: d.isActive, menu: menuAll),
     );
     if (added == true) await onChanged();
   }
@@ -206,7 +210,10 @@ class _AddSheet extends StatefulWidget {
   final String kind;
   final List<_Pick> picks;
   final bool sessionActive;
-  const _AddSheet({required this.bookingId, required this.kind, required this.picks, required this.sessionActive});
+  // Menu lengkap (opsi/varian) utk kind=fnb → pemilih Gelas/Cup sebelum kirim.
+  final List<MenuItem> menu;
+  const _AddSheet(
+      {required this.bookingId, required this.kind, required this.picks, required this.sessionActive, this.menu = const []});
 
   @override
   State<_AddSheet> createState() => _AddSheetState();
@@ -230,13 +237,25 @@ class _AddSheetState extends State<_AddSheet> {
 
   Future<void> _submit() async {
     if (!_valid) return;
+    var itemId = _picked;
+    var choiceIds = const <String>[];
+    if (widget.kind == 'fnb') {
+      final item = widget.menu.where((m) => m.id == _picked).firstOrNull;
+      if (item != null && (item.hasOptions || item.hasVariants)) {
+        final pick = await showOptionPicker(context, item);
+        if (pick == null || !mounted) return;
+        itemId = pick.variantId ?? item.id;
+        choiceIds = pick.choiceIds;
+      }
+    }
     setState(() => _saving = true);
     try {
       final custom = widget.kind == 'custom';
       await context.read<BookingRepository>().addBookingItem(
             widget.bookingId,
             kind: widget.kind,
-            itemId: custom ? null : _picked,
+            choiceIds: choiceIds,
+            itemId: custom ? null : itemId,
             label: custom ? _label.text.trim() : null,
             amount: custom ? _amountNum : null,
           );

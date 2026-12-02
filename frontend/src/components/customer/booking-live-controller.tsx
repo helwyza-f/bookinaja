@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ExtendPackagePanel, type ExtendPackageRule } from "@/components/pos/extend-package-panel";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { cartKey, describeChoices, parseOptionGroups, parseVariants, sellableVariants } from "@/lib/menu-options";
 
 type CatalogItem = {
   id: string;
@@ -25,6 +27,13 @@ type CatalogItem = {
   price?: number;
   unit_price?: number;
   quantity?: number;
+  // Opsi menu & varian (mentah dari API katalog) → pemilih saat ditambah.
+  option_groups?: unknown;
+  variants?: unknown;
+  // Baris keranjang ber-opsi: pilihan + label + menu asal (utk hitungan badge).
+  choice_ids?: string[];
+  option_labels?: string[];
+  parent_id?: string;
 };
 
 type BookingLite = {
@@ -628,19 +637,68 @@ function CatalogSheet({
     new Intl.NumberFormat("id-ID").format(Number(value || 0));
   const isSearchVisible = searchOpen || Boolean(search);
 
-  const add = (item: CatalogItem) => {
+  const [picker, setPicker] = useState<{ item: CatalogItem; target: OptionPickerTarget } | null>(null);
+  const putLine = (key: string, line: CatalogItem, qty: number) =>
     setCart((prev) => ({
       ...prev,
-      [item.id]: { ...item, quantity: (prev[item.id]?.quantity || 0) + 1 },
+      [key]: { ...line, quantity: (prev[key]?.quantity || 0) + qty },
     }));
+
+  const add = (item: CatalogItem) => {
+    // Menu ber-opsi/ber-varian → pilih dulu (Gelas/Cup, ukuran), paritas kasir.
+    const groups = parseOptionGroups(item.option_groups);
+    const variants = sellableVariants(parseVariants(item.variants));
+    if (groups.length || variants.length) {
+      setPicker({
+        item,
+        target: {
+          id: item.id,
+          name: item.name,
+          price: Number(item.price || item.unit_price || 0),
+          groups,
+          variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+        },
+      });
+      return;
+    }
+    putLine(item.id, { ...item, parent_id: item.id }, 1);
   };
+
+  const confirmPick = (choiceIds: string[], qty: number, variantId?: string) => {
+    if (!picker) return;
+    const { item, target } = picker;
+    const v = target.variants?.find((x) => x.id === variantId);
+    const { labels, delta } = describeChoices(target.groups, choiceIds);
+    const id = v?.id || item.id;
+    putLine(
+      cartKey(id, choiceIds),
+      {
+        ...item,
+        id,
+        name: v && v.id !== item.id ? `${item.name} ${v.name}` : item.name,
+        price: (v ? v.price : target.price) + delta,
+        unit_price: undefined,
+        choice_ids: choiceIds,
+        option_labels: labels,
+        parent_id: item.id,
+      },
+      qty,
+    );
+    setPicker(null);
+  };
+
+  // Hitung & kurangi per menu asal (baris ber-opsi bisa >1 per menu).
+  const countOf = (id: string) =>
+    cartItems.filter((l) => (l.parent_id || l.id) === id).reduce((n, l) => n + l.quantity, 0);
 
   const remove = (id: string) => {
     setCart((prev) => {
+      const keys = Object.keys(prev).filter((k) => (prev[k].parent_id || prev[k].id) === id);
+      const key = keys[keys.length - 1];
+      if (!key) return prev;
       const next = { ...prev };
-      if (!next[id]) return prev;
-      if (next[id].quantity > 1) next[id].quantity -= 1;
-      else delete next[id];
+      if (next[key].quantity > 1) next[key] = { ...next[key], quantity: next[key].quantity - 1 };
+      else delete next[key];
       return next;
     });
   };
@@ -713,7 +771,7 @@ function CatalogSheet({
                         : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200",
                     )}
                   >
-                    {cart[item.id]?.quantity || 0} dipilih
+                    {countOf(item.id)} dipilih
                   </Badge>
                   <div className="flex items-center gap-2">
                     <button
@@ -744,6 +802,20 @@ function CatalogSheet({
           )}
         </div>
 
+        {cartItems.some((l) => l.option_labels?.length) ? (
+          <div className="space-y-1 rounded-[1.25rem] border border-slate-200 px-4 py-3 text-xs dark:border-white/10">
+            {cartItems.map((l) => (
+              <div key={`${l.id}-${(l.choice_ids || []).join(",")}`} className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                <span className="min-w-0">
+                  {l.quantity}× {l.name}
+                  {l.option_labels?.length ? <span className="text-slate-400"> · {l.option_labels.join(", ")}</span> : null}
+                </span>
+                <span className="shrink-0 tabular-nums">Rp {formatIDR(Number(l.price || 0) * l.quantity)}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {cartItems.length ? (
           <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
             <div className="flex items-center justify-between text-sm">
@@ -766,6 +838,7 @@ function CatalogSheet({
           {actionLabel}
         </Button>
       </div>
+      <OptionPickerDialog target={picker?.target ?? null} onClose={() => setPicker(null)} onConfirm={confirmPick} />
     </MobileSheet>
   );
 }
