@@ -30,15 +30,24 @@ class FnbMenuController extends ChangeNotifier {
 
   AsyncValue<List<FnbItem>> state = const AsyncValue.loading();
   String query = '';
+  /// Filter chip: null = semua, '__out__' = habis, selainnya label kategori.
+  String? filter;
+  static const outFilter = '__out__';
   String? error;
 
   List<FnbItem> get items => state.data ?? const [];
 
   /// Item terfilter berdasarkan pencarian lokal (nama/kategori).
   List<FnbItem> get filtered {
-    if (query.trim().isEmpty) return items;
+    final f = filter;
+    final base = f == null
+        ? items
+        : f == outFilter
+            ? items.where((e) => !e.isAvailable).toList()
+            : items.where((e) => e.categoryLabel == f).toList();
+    if (query.trim().isEmpty) return base;
     final q = query.toLowerCase();
-    return items
+    return base
         .where((e) => e.name.toLowerCase().contains(q) || e.categoryLabel.toLowerCase().contains(q))
         .toList();
   }
@@ -65,6 +74,21 @@ class FnbMenuController extends ChangeNotifier {
     }
     final l = set.toList()..sort();
     return l;
+  }
+
+  /// Jumlah item per label kategori (chip filter), urut A-Z.
+  Map<String, int> get categoryCounts {
+    final m = <String, int>{};
+    for (final it in items) {
+      m[it.categoryLabel] = (m[it.categoryLabel] ?? 0) + 1;
+    }
+    final keys = m.keys.toList()..sort();
+    return {for (final k in keys) k: m[k]!};
+  }
+
+  void setFilter(String? f) {
+    filter = filter == f ? null : f;
+    notifyListeners();
   }
 
   int get total => items.length;

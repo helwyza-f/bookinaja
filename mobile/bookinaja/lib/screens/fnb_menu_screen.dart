@@ -198,12 +198,6 @@ class _View extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            _stat('${c.total}', 'item'),
-            const SizedBox(width: 10),
-            _stat('${c.outOfStock}', 'habis', warn: c.outOfStock > 0),
-          ]),
-          const SizedBox(height: 12),
           TextField(
             onChanged: c.search,
             style: BKText.bodyLgN.copyWith(color: BK.ink),
@@ -229,25 +223,47 @@ class _View extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          // Chip filter kategori (+ Habis) — menggantikan statistik item/habis.
+          SizedBox(
+            height: 34,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              _chip('Semua', c.total, c.filter == null, () => c.setFilter(null)),
+              for (final e in c.categoryCounts.entries)
+                _chip(e.key, e.value, c.filter == e.key, () => c.setFilter(e.key)),
+              if (c.outOfStock > 0)
+                _chip('Habis', c.outOfStock, c.filter == FnbMenuController.outFilter,
+                    () => c.setFilter(FnbMenuController.outFilter), warn: true),
+            ]),
+          ),
         ],
       ),
     );
   }
 
-  Widget _stat(String value, String label, {bool warn = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: warn ? BK.pendSoft : BK.card,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        border: Border.all(color: warn ? BK.pend.withValues(alpha: .35) : BK.line),
+  Widget _chip(String label, int count, bool on, VoidCallback onTap, {bool warn = false}) {
+    final fg = on ? Colors.white : (warn ? BK.pend : BK.ink2);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: on ? (warn ? BK.pend : BK.accent) : (warn ? BK.pendSoft : BK.card),
+        shape: StadiumBorder(side: BorderSide(color: on ? Colors.transparent : (warn ? BK.pend.withValues(alpha: .35) : BK.line))),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () {
+            BkHaptic.selection();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: BKText.bodySmN.copyWith(color: fg, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 6),
+              Text('$count', style: BKText.captionN.copyWith(color: on ? Colors.white70 : BK.ink3)),
+            ]),
+          ),
+        ),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(value,
-            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: warn ? BK.pend : BK.ink)),
-        const SizedBox(width: 5),
-        Text(label, style: BKText.captionN.copyWith(color: warn ? BK.pend : BK.ink3)),
-      ]),
     );
   }
 
@@ -290,6 +306,9 @@ class _View extends StatelessWidget {
   }
 }
 
+int _optCount(FnbItem item) =>
+    item.optionGroups.isNotEmpty ? item.optionGroups.length : item.optionGroupNames.length;
+
 class _ItemRow extends StatelessWidget {
   final FnbItem item;
   final VoidCallback onToggle;
@@ -313,20 +332,30 @@ class _ItemRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: ready ? BK.ink : BK.ink3, decoration: ready ? null : TextDecoration.lineThrough, decorationColor: BK.ink3)),
               const SizedBox(height: 2),
-              Text(
-                [
-                  'Rp ${rupiah(item.price)}',
-                  if (item.variants.isNotEmpty) '${item.variants.length} varian',
-                  // Tampilkan pilihannya langsung (mis. "Gelas / Cup +2.750"), bukan nama grup.
-                  for (final g in item.optionGroups)
-                    g.choices
-                        .where((c) => c.isActive)
-                        .map((c) => c.priceDelta > 0 ? '${c.name} +${rupiah(c.priceDelta)}' : c.name)
-                        .join(' / '),
-                  if (item.optionGroups.isEmpty && item.optionGroupNames.isNotEmpty) item.optionGroupNames.join(', '),
-                ].join(' · '),
-                style: BKText.bodySm,
-              ),
+              Row(children: [
+                Flexible(
+                  child: Text(
+                    [
+                      'Rp ${rupiah(item.price)}',
+                      if (item.variants.isNotEmpty) '${item.variants.length} varian',
+                    ].join(' · '),
+                    style: BKText.bodySm,
+                  ),
+                ),
+                // Opsi cukup penanda ringkas; detail di form/Opsi menu.
+                if (_optCount(item) > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.tune_rounded, size: 11, color: BK.ink3),
+                      const SizedBox(width: 3),
+                      Text('${_optCount(item)} opsi', style: BKText.captionN),
+                    ]),
+                  ),
+                ],
+              ]),
             ]),
           ),
           const SizedBox(width: 8),
