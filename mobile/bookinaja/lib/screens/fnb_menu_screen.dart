@@ -317,7 +317,13 @@ class _ItemRow extends StatelessWidget {
                 [
                   'Rp ${rupiah(item.price)}',
                   if (item.variants.isNotEmpty) '${item.variants.length} varian',
-                  if (item.optionGroupNames.isNotEmpty) item.optionGroupNames.join(', '),
+                  // Tampilkan pilihannya langsung (mis. "Gelas / Cup +2.750"), bukan nama grup.
+                  for (final g in item.optionGroups)
+                    g.choices
+                        .where((c) => c.isActive)
+                        .map((c) => c.priceDelta > 0 ? '${c.name} +${rupiah(c.priceDelta)}' : c.name)
+                        .join(' / '),
+                  if (item.optionGroups.isEmpty && item.optionGroupNames.isNotEmpty) item.optionGroupNames.join(', '),
                 ].join(' · '),
                 style: BKText.bodySm,
               ),
@@ -683,19 +689,20 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(flex: 3, child: _field('Nama item', _name, hint: _isFnb ? 'mis. Nasi Goreng' : 'mis. Paket cuci')),
                       const SizedBox(width: 12),
-                      Expanded(flex: 2, child: _field('Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged)),
+                      Expanded(flex: 2, child: _field(_variantRows.isNotEmpty ? 'Harga ${_variantDefault.text.trim().isEmpty ? 'Reguler' : _variantDefault.text.trim()} (Rp)' : 'Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged)),
                     ]),
                     const SizedBox(height: 14),
                     _categorySelector(),
                     const SizedBox(height: 14),
                     _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat ${_labels.noun}', maxLines: 2),
                     const SizedBox(height: 14),
-                    _variantsSection(),
-                    const SizedBox(height: 12),
+                    // Opsi (paling sering dipakai, mis. Gelas/Cup) di atas Varian.
                     if (_optCatalog != null) ...[
                       _optionsSection(_optCatalog!),
                       const SizedBox(height: 12),
                     ],
+                    _variantsSection(),
+                    const SizedBox(height: 12),
                     _availabilityToggle(),
                     // Bagian stok hanya muncul bila modul Stok & Inventory aktif.
                     if (context.watch<InventoryController>().enabled) ...[
@@ -983,6 +990,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     final groups = cat.groups.where((g) => g.isActive).toList();
     final selected = _optSel ?? cat.groupIdsForItem(widget.existing?.id, _category);
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
       decoration: BoxDecoration(
         color: BK.card,
@@ -1071,6 +1079,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8), borderSide: BorderSide.none),
         );
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
       decoration: BoxDecoration(
         color: BK.card,
@@ -1087,13 +1096,13 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             Expanded(
               child: TextField(
                 controller: _variantDefault,
-                onChanged: (_) => _variantsDirty = true,
+                onChanged: (_) => setState(() => _variantsDirty = true),
                 style: BKText.bodySmN.copyWith(color: BK.ink),
                 decoration: deco('Reguler'),
               ),
             ),
             const SizedBox(width: 8),
-            Text('harga menu di atas', style: BKText.captionN),
+            Text('= harga di atas', style: BKText.captionN),
           ]),
           for (final v in _variantRows)
             Padding(
@@ -1183,7 +1192,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           TextButton.icon(
             onPressed: _mergeExisting,
             icon: const Icon(Icons.call_merge_rounded, size: 18),
-            label: const Text('Gabungkan menu'),
+            label: const Text('Jadikan menu lain varian'),
           ),
         ]),
       ]),
@@ -1202,8 +1211,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => BkSheetFrame(
-        title: 'Gabungkan menu',
-        subtitle: 'Menu yang dipilih jadi varian menu ini, beserta riwayat, stok & resepnya.',
+        title: 'Jadikan menu lain varian',
+        subtitle: 'Mis. BW CLASSIC 1L → varian 1L dari BW CLASSIC. Riwayat penjualan, stok & resepnya ikut.',
         child: Column(children: [
           if (candidates.isEmpty) Text('Tidak ada menu lain.', style: BKText.bodySmN),
           for (final i in candidates)

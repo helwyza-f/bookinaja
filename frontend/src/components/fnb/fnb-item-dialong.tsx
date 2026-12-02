@@ -398,7 +398,7 @@ export function FnbItemDialog({
                   </div>
                   <div className="col-span-2 space-y-2">
                     <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Harga (Rp)
+                      {variantDraft?.rows.length || (editingItem?.variants?.length ?? 0) >= 2 ? `Harga ${variantDraft?.defaultName || "Reguler"} (Rp)` : "Harga (Rp)"}
                     </Label>
                     <div className="relative">
                       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
@@ -1036,7 +1036,7 @@ function VariantsSection({
           onChange={(e) => merge(e.target.value)}
           className="mt-2 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
         >
-          <option value="">Gabungkan menu yang sudah ada jadi varian…</option>
+          <option value="">Jadikan menu lain varian (mis. BW CLASSIC 1L → 1L)…</option>
           {candidates.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} · Rp{Math.round(c.price).toLocaleString("id-ID")}

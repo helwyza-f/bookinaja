@@ -91,7 +91,11 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
             )
           : RefreshIndicator(
               onRefresh: _load,
-              child: ListView(
+              // Lebar konten sama dgn daftar Menu di tablet (tak melebar penuh).
+              child: Center(
+                child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                 children: [
                   Text(
@@ -116,7 +120,7 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
                         border: Border.all(color: BK.line),
                         borderRadius: BorderRadius.circular(BK.r14),
                       ),
-                      child: Column(children: [
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         for (var i = 0; i < cat.groups.length; i++) ...[
                           if (i > 0) const Divider(height: 1, color: BK.line),
                           _groupRow(cat, cat.groups[i]),
@@ -124,6 +128,8 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
                       ]),
                     ),
                 ],
+              ),
+              ),
               ),
             ),
     );
@@ -142,11 +148,18 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
     final rule = '${g.required ? 'Wajib' : 'Opsional'} · '
         '${g.single ? 'pilih 1' : g.maxSelect > 1 ? 'maks ${g.maxSelect}' : 'bebas'}'
         '${g.isActive ? '' : ' · nonaktif'}';
+    // Efek stok per pilihan, mis. "Cup → 1 cup 14oz".
+    final stockLines = [
+      for (final c in g.choices)
+        if (c.stock.isNotEmpty)
+          '${c.name} → ${c.stock.map((s) => '${_fmtQty(s.qty)} ${s.ingredientName}').join(', ')}',
+    ];
     return InkWell(
       onTap: () => _edit(g),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(g.name, style: BKText.bodyStrong.copyWith(color: g.isActive ? BK.ink : BK.ink3)),
             Text(rule, style: BKText.captionN),
@@ -156,11 +169,17 @@ class _MenuOptionsScreenState extends State<MenuOptionsScreen> {
             g.choices.map((c) => c.priceDelta > 0 ? '${c.name} ${formatDelta(c.priceDelta)}' : c.name).join(' · '),
             style: BKText.bodySmN,
           ),
-          Text(where.isEmpty ? 'Belum dipasang ke menu' : where, style: BKText.captionN),
+          Text(where.isEmpty ? 'Belum dipasang ke menu' : 'Dipasang: $where', style: BKText.captionN),
+          if (stockLines.isNotEmpty)
+            Text('Potong stok: ${stockLines.join(' · ')}', style: BKText.captionN),
+        ])),
+          const Icon(Icons.chevron_right_rounded, color: BK.ink3),
         ]),
       ),
     );
   }
+
+  String _fmtQty(double q) => q == q.roundToDouble() ? q.toInt().toString() : q.toString();
 }
 
 class _DraftStock {
