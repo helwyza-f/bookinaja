@@ -1,0 +1,180 @@
+// Opsi bersama menu (varian hibrida Fase 1) — PARITAS frontend/src/lib/menu-options.ts.
+// Grup opsi (mis. Wadah: Gelas +0 / Cup +2.750) berlaku per menu; harga final
+// dihitung server, di app hanya utk tampilan keranjang.
+import 'dart:convert';
+
+class MenuOptionChoice {
+  final String id;
+  final String name;
+  final int priceDelta;
+  final bool isDefault;
+  final bool isActive;
+
+  const MenuOptionChoice({
+    required this.id,
+    required this.name,
+    this.priceDelta = 0,
+    this.isDefault = false,
+    this.isActive = true,
+  });
+
+  factory MenuOptionChoice.fromJson(Map<String, dynamic> j) => MenuOptionChoice(
+        id: '${j['id'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        priceDelta: j['price_delta'] is num ? (j['price_delta'] as num).round() : int.tryParse('${j['price_delta']}') ?? 0,
+        isDefault: j['is_default'] == true,
+        isActive: j['is_active'] != false,
+      );
+}
+
+class MenuOptionGroup {
+  final String id;
+  final String name;
+  final bool required;
+  final int maxSelect; // 0 = tanpa batas
+  final bool isActive;
+  final List<MenuOptionChoice> choices;
+
+  const MenuOptionGroup({
+    required this.id,
+    required this.name,
+    this.required = false,
+    this.maxSelect = 1,
+    this.isActive = true,
+    this.choices = const [],
+  });
+
+  bool get single => maxSelect == 1;
+
+  factory MenuOptionGroup.fromJson(Map<String, dynamic> j) => MenuOptionGroup(
+        id: '${j['id'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        required: j['required'] == true,
+        maxSelect: j['max_select'] is num ? (j['max_select'] as num).toInt() : 1,
+        isActive: j['is_active'] != false,
+        choices: (j['choices'] is List ? j['choices'] as List : const [])
+            .whereType<Map>()
+            .map((e) => MenuOptionChoice.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+
+  static List<MenuOptionGroup> listFrom(dynamic raw) => (raw is List ? raw : const [])
+      .whereType<Map>()
+      .map((e) => MenuOptionGroup.fromJson(Map<String, dynamic>.from(e)))
+      .where((g) => g.id.isNotEmpty && g.choices.isNotEmpty)
+      .toList();
+}
+
+/// Tautan grup ke menu / kategori (katalog admin).
+class MenuOptionLink {
+  final String groupId;
+  final String? fnbItemId;
+  final String? category;
+  final bool exclude;
+  const MenuOptionLink({required this.groupId, this.fnbItemId, this.category, this.exclude = false});
+
+  factory MenuOptionLink.fromJson(Map<String, dynamic> j) {
+    String? s(dynamic v) => v == null || '$v'.trim().isEmpty ? null : '$v';
+    return MenuOptionLink(
+      groupId: '${j['group_id'] ?? ''}',
+      fnbItemId: s(j['fnb_item_id']),
+      category: s(j['category']),
+      exclude: j['exclude'] == true,
+    );
+  }
+}
+
+/// Katalog admin (GET /fnb/option-groups): semua grup + tautan.
+class MenuOptionCatalog {
+  final List<MenuOptionGroup> groups;
+  final List<MenuOptionLink> links;
+  const MenuOptionCatalog({this.groups = const [], this.links = const []});
+
+  factory MenuOptionCatalog.fromJson(Map<String, dynamic> j) => MenuOptionCatalog(
+        groups: (j['groups'] is List ? j['groups'] as List : const [])
+            .whereType<Map>()
+            .map((e) => MenuOptionGroup.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        links: (j['links'] is List ? j['links'] as List : const [])
+            .whereType<Map>()
+            .map((e) => MenuOptionLink.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+
+  /// Grup yg berlaku utk menu (sama dgn fnboption.applicable server).
+  List<String> groupIdsForItem(String? itemId, String category) {
+    String n(String? s) => (s ?? '').trim().toLowerCase();
+    final out = <String>[];
+    for (final g in groups) {
+      final ls = links.where((l) => l.groupId == g.id);
+      final direct = itemId != null && ls.any((l) => l.fnbItemId == itemId && !l.exclude);
+      final excluded = itemId != null && ls.any((l) => l.fnbItemId == itemId && l.exclude);
+      final byCat = ls.any((l) => l.category != null && n(l.category) == n(category));
+      if (direct || (byCat && !excluded)) out.add(g.id);
+    }
+    return out;
+  }
+}
+
+/// Pilihan awal: default di grup wajib (sama dgn fallback server).
+List<String> defaultChoiceIds(List<MenuOptionGroup> groups) {
+  final out = <String>[];
+  for (final g in groups) {
+    if (!g.required) continue;
+    final defs = g.choices.where((c) => c.isDefault).map((c) => c.id).toList();
+    out.addAll(g.single ? defs.take(1) : defs);
+  }
+  return out;
+}
+
+/// Validasi sisi klien (server memvalidasi ulang). null = valid.
+String? validateChoices(List<MenuOptionGroup> groups, List<String> ids) {
+  for (final g in groups) {
+    final n = g.choices.where((c) => ids.contains(c.id)).length;
+    if (g.required && n == 0) return 'Pilih ${g.name} dulu';
+    if (g.maxSelect > 0 && n > g.maxSelect) return '${g.name} maksimal ${g.maxSelect} pilihan';
+  }
+  return null;
+}
+
+/// Label pilihan + total tambahan harga, urut sesuai grup.
+({List<String> labels, int delta}) describeChoices(List<MenuOptionGroup> groups, List<String> ids) {
+  final labels = <String>[];
+  var delta = 0;
+  for (final g in groups) {
+    for (final c in g.choices) {
+      if (!ids.contains(c.id)) continue;
+      labels.add(c.name);
+      delta += c.priceDelta;
+    }
+  }
+  return (labels: labels, delta: delta);
+}
+
+/// Kunci keranjang: menu + kombinasi pilihan → baris terpisah per kombinasi.
+String cartKey(String itemId, [List<String> choiceIds = const []]) {
+  if (choiceIds.isEmpty) return itemId;
+  final sorted = [...choiceIds]..sort();
+  return '$itemId|${sorted.join(',')}';
+}
+
+/// Opsi tersimpan di metadata baris order → label ("Cup").
+List<String> optionLabelsFromMetadata(dynamic metadata) {
+  var m = metadata;
+  if (m is String) {
+    try {
+      m = jsonDecode(m);
+    } catch (_) {
+      return const [];
+    }
+  }
+  final opts = m is Map ? m['options'] : null;
+  if (opts is! List) return const [];
+  return opts.whereType<Map>().map((o) => '${o['choice'] ?? ''}').where((s) => s.isNotEmpty).toList();
+}
+
+String formatDelta(int v) {
+  if (v <= 0) return '';
+  final s = v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
+  return '+Rp$s';
+}

@@ -36,6 +36,8 @@ import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboar
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { cartKey, describeChoices, parseCartKey, parseOptionGroups, type MenuOptionGroup } from "@/lib/menu-options";
 import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -57,6 +59,18 @@ type CatalogItem = {
   lowStockThreshold?: number | null;
   hasRecipe?: boolean;
   recipePortions?: number;
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas MenuItem.optionGroups mobile.
+  optionGroups?: MenuOptionGroup[];
+};
+
+type CartLine = {
+  key: string;
+  item: CatalogItem;
+  qty: number;
+  choiceIds: string[];
+  options: string[];
+  unitPrice: number;
+  lineTotal: number;
 };
 
 // Status stok turunan — SAMA dgn MenuItem.stockStatus mobile.
@@ -230,6 +244,7 @@ export default function KasirPage() {
               lowStockThreshold: m.low_stock_threshold == null ? null : Number(m.low_stock_threshold),
               hasRecipe: m.has_recipe === true,
               recipePortions: m.recipe_portions == null ? -1 : Number(m.recipe_portions),
+              optionGroups: parseOptionGroups(m.option_groups),
             })),
         );
       })
@@ -314,12 +329,16 @@ export default function KasirPage() {
   const cartLines = useMemo(
     () =>
       Object.keys(cart)
-        .map((id) => {
+        .map((key): CartLine | null => {
+          const { id, choiceIds } = parseCartKey(key);
           const item = catalogById[id];
           if (!item) return null;
-          return { key: id, item, qty: cart[id], lineTotal: item.price * cart[id] };
+          // Harga tampilan = harga menu + tambahan opsi (server menghitung ulang).
+          const { labels, delta } = describeChoices(item.optionGroups, choiceIds);
+          const unitPrice = item.price + delta;
+          return { key, item, qty: cart[key], choiceIds, options: labels, unitPrice, lineTotal: unitPrice * cart[key] };
         })
-        .filter((x): x is { key: string; item: CatalogItem; qty: number; lineTotal: number } => Boolean(x)),
+        .filter((x): x is CartLine => Boolean(x)),
     [cart, catalogById],
   );
   const total = cartLines.reduce((s, l) => s + l.lineTotal, 0);
@@ -409,8 +428,11 @@ export default function KasirPage() {
     if (orderInflight.current) return orderInflight.current;
     const gen = cartGen.current;
     const items = Object.keys(cart)
-      .filter((id) => cart[id] > 0)
-      .map((id) => ({ fnb_item_id: id, quantity: cart[id] }));
+      .filter((key) => cart[key] > 0)
+      .map((key) => {
+        const { id, choiceIds } = parseCartKey(key);
+        return { fnb_item_id: id, quantity: cart[key], ...(choiceIds.length ? { choice_ids: choiceIds } : {}) };
+      });
     const p = (async () => {
       const res = await api.post("/sales-orders/menu", {
         items,
@@ -439,17 +461,36 @@ export default function KasirPage() {
 
   // Cegah tambah melebihi stok (paritas PosController.add mobile) — dulu baru
   // ketahuan saat bayar: 'stok "X" tidak mencukupi'.
-  const canAddMore = (id: string) => {
+  // Jumlah satu menu di keranjang (semua kombinasi opsi).
+  const qtyOfItem = (id: string, c: Record<string, number> = cart) =>
+    Object.keys(c).reduce((sum, key) => sum + (parseCartKey(key).id === id ? c[key] : 0), 0);
+  const canAddMore = (key: string, by = 1) => {
+    const id = parseCartKey(key).id;
     const item = menuItems.find((m) => m.id === id);
     const limit = item ? stockLimit(item) : null;
-    if (limit == null || (cart[id] || 0) < limit) return true;
+    if (limit == null || qtyOfItem(id) + by <= limit) return true;
     toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
     return false;
   };
+  // Menu ber-opsi → buka pemilih dulu; selainnya langsung masuk keranjang.
+  const [optionTarget, setOptionTarget] = useState<OptionPickerTarget | null>(null);
   const add = (id: string) => {
+    const item = catalogById[id];
+    if (item?.optionGroups?.length) {
+      if (!canAddMore(id)) return;
+      setOptionTarget({ id, name: item.name, price: item.price, groups: item.optionGroups });
+      return;
+    }
     if (!canAddMore(id)) return;
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
+  };
+  const addWithOptions = (id: string, choiceIds: string[], qty: number) => {
+    const key = cartKey(id, choiceIds);
+    if (!canAddMore(key, qty)) return;
+    discardPending();
+    setCart((c) => ({ ...c, [key]: (c[key] || 0) + qty }));
+    setOptionTarget(null);
   };
   const decKey = (id: string) => {
     discardPending();
@@ -467,11 +508,13 @@ export default function KasirPage() {
   };
   // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
   const setKey = (id: string, qty: number) => {
-    const item = menuItems.find((m) => m.id === id);
+    const item = menuItems.find((m) => m.id === parseCartKey(id).id);
     const limit = item ? stockLimit(item) : null;
-    if (limit != null && qty > limit) {
+    // Batas stok dihitung lintas kombinasi opsi menu yg sama.
+    const others = item ? qtyOfItem(item.id) - (cart[id] || 0) : 0;
+    if (limit != null && qty + others > limit) {
       toast.error(`Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
-      qty = limit;
+      qty = Math.max(0, limit - others);
     }
     discardPending();
     setCart((c) => {
@@ -774,9 +817,10 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
+            options: l.options,
             quantity: l.qty,
             subtotal: l.lineTotal,
-            price_at_purchase: l.item.price,
+            price_at_purchase: l.unitPrice,
           })),
         };
         setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
@@ -840,9 +884,10 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
+            options: l.options,
             quantity: l.qty,
             subtotal: l.lineTotal,
-            price_at_purchase: l.item.price,
+            price_at_purchase: l.unitPrice,
           })),
         };
         void printReceiptBluetooth(receiptSettingsRef.current, bill).catch(() => {});
@@ -967,7 +1012,8 @@ export default function KasirPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {filtered.map((m) => {
-                const qty = cart[m.id] || 0;
+                const qty = qtyOfItem(m.id);
+                const hasOptions = Boolean(m.optionGroups?.length);
                 return (
                   <button
                     key={m.id}
@@ -1006,6 +1052,18 @@ export default function KasirPage() {
                           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-md">
                             <Plus className="h-5 w-5" />
                           </span>
+                        ) : hasOptions ? (
+                          // Menu ber-opsi: tiap kombinasi = baris sendiri di keranjang;
+                          // di sini cukup jumlah total + tambah (buka pemilih).
+                          <button
+                            type="button"
+                            onClick={() => add(m.id)}
+                            className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-500 pl-3 pr-2 text-sm font-bold tabular-nums text-white shadow-md"
+                            aria-label="Tambah dengan opsi"
+                          >
+                            {qty}
+                            <Plus className="h-4 w-4" />
+                          </button>
                         ) : (
                           <div className="flex h-9 items-center gap-0.5 rounded-xl bg-white px-0.5 shadow-md">
                             <button
@@ -1225,6 +1283,11 @@ export default function KasirPage() {
           onConfirm={pay}
         />
       ) : null}
+      <OptionPickerDialog
+        target={optionTarget}
+        onClose={() => setOptionTarget(null)}
+        onConfirm={(choiceIds, qty) => optionTarget && addWithOptions(optionTarget.id, choiceIds, qty)}
+      />
       <QtyInputDialog
         open={qtyEdit !== null}
         name={qtyEdit?.name ?? ""}
@@ -1514,7 +1577,7 @@ function CartBody({
   book,
   hideHeader,
 }: {
-  cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
+  cartLines: CartLine[];
   total: number;
   baseTotal: number;
   ruleActive: boolean;
@@ -1584,11 +1647,14 @@ function CartBody({
             {cartLines.map((l) => (
               <div key={l.key} className="flex items-center gap-2 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
+                  <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                     {l.item.name}
                   </div>
+                  {l.options.length ? (
+                    <div className="text-[11px] text-blue-600 dark:text-blue-300">{l.options.join(", ")}</div>
+                  ) : null}
                   <div className="text-[11px] tabular-nums text-slate-400">
-                    {l.qty} × {formatIDR(l.item.price)}
+                    {l.qty} × {formatIDR(l.unitPrice)}
                   </div>
                 </div>
                 <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">

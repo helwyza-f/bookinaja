@@ -386,7 +386,8 @@ class PosController extends ChangeNotifier {
   }
 
   List<CartLine> get cart => _cart.values.toList();
-  int qtyOf(String id) => _cart[id]?.qty ?? 0;
+  /// Jumlah satu menu di keranjang (semua kombinasi opsi).
+  int qtyOf(String id) => _cart.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
   int get cartCount => _cart.values.fold(0, (a, l) => a + l.qty);
   int get cartTotal => _cart.values.fold(0, (a, l) => a + l.subtotal);
 
@@ -502,18 +503,72 @@ class PosController extends ChangeNotifier {
 
   /// Tambah 1. Return pesan error stok (null = berhasil) — dulu baru ketahuan
   /// saat bayar ('stok tidak mencukupi').
-  String? add(MenuItem item) {
-    final err = stockError(item, qtyOf(item.id) + 1);
+  String? add(MenuItem item) => addLine(CartLine(item));
+
+  /// Tambah menu dgn pilihan opsi (Wadah: Cup …) — tiap kombinasi = baris sendiri.
+  String? addWithOptions(MenuItem item, List<String> choiceIds, int qty) =>
+      addLine(CartLine.withOptions(item, choiceIds, qty));
+
+  /// Tambah [line.qty] ke baris berkunci sama (atau baris baru). Return pesan
+  /// error stok (null = berhasil); batas stok dihitung lintas kombinasi opsi.
+  String? addLine(CartLine line) {
+    final err = stockError(line.item, qtyOf(line.item.id) + line.qty);
     if (err != null) return err;
     BkHaptic.selection();
     _discardPendingOrder();
-    _cart.update(item.id, (l) {
-      l.qty++;
+    _cart.update(line.key, (l) {
+      l.qty += line.qty;
       return l;
-    }, ifAbsent: () => CartLine(item));
+    }, ifAbsent: () => line);
     _schedulePricePreview();
     notifyListeners();
     return null;
+  }
+
+  /// Tambah 1 ke baris keranjang yg sudah ada (stepper di keranjang).
+  String? incLine(String key) {
+    final l = _cart[key];
+    if (l == null) return null;
+    return addLine(CartLine(l.item, 1, l.choiceIds, l.options, l.unitPrice));
+  }
+
+  /// Kurangi 1 dari baris keranjang (hapus bila tinggal 1).
+  void decLine(String key) {
+    final line = _cart[key];
+    if (line == null) return;
+    BkHaptic.selection();
+    _discardPendingOrder();
+    if (line.qty <= 1) {
+      _cart.remove(key);
+    } else {
+      line.qty--;
+    }
+    _schedulePricePreview();
+    notifyListeners();
+  }
+
+  /// Set qty absolut baris keranjang; batas stok lintas kombinasi opsi.
+  /// Return pesan error stok (qty dipangkas ke sisa).
+  String? setLineQty(String key, int qty) {
+    final line = _cart[key];
+    if (line == null) return null;
+    String? err;
+    final limit = stockLimit(line.item);
+    final others = qtyOf(line.item.id) - line.qty;
+    if (limit != null && qty + others > limit) {
+      err = stockError(line.item, qty + others);
+      qty = (limit - others).clamp(0, limit);
+    }
+    BkHaptic.selection();
+    _discardPendingOrder();
+    if (qty <= 0) {
+      _cart.remove(key);
+    } else {
+      line.qty = qty;
+    }
+    _schedulePricePreview();
+    notifyListeners();
+    return err;
   }
 
   void remove(MenuItem item) {
@@ -1139,7 +1194,9 @@ class PosController extends ChangeNotifier {
         orderId,
         name: l.item.name,
         qty: l.qty,
-        unitPrice: l.item.price,
+        unitPrice: l.unitPrice,
+        fnbItemId: l.item.id,
+        choiceIds: l.choiceIds,
       );
     }
     PosFeedController.muteIncomingSound();

@@ -126,14 +126,19 @@ type AddItemInput struct {
 	ItemType       string  `json:"item_type"`
 	Quantity       int     `json:"quantity"`
 	UnitPrice      float64 `json:"unit_price"`
+	// Pilihan opsi menu (grup opsi bersama). Harga & snapshot dihitung server.
+	ChoiceIDs []string `json:"choice_ids"`
+	// Internal: metadata baris yg sudah di-resolve (mis. snapshot opsi) — bukan input klien.
+	Metadata *json.RawMessage `json:"-"`
 }
 
 type UpdateItemInput = AddItemInput
 
 // MenuOrderItemInput adalah baris keranjang kasir Menu (F&B standalone).
 type MenuOrderItemInput struct {
-	FnbItemID string `json:"fnb_item_id"`
-	Quantity  int    `json:"quantity"`
+	FnbItemID string   `json:"fnb_item_id"`
+	Quantity  int      `json:"quantity"`
+	ChoiceIDs []string `json:"choice_ids"`
 }
 
 // CreateMenuOrderInput membuat sales order jenis "menu" tanpa resource.

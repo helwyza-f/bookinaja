@@ -14,6 +14,7 @@ import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 import { getKasirMethodLabel } from "@/components/pos/pos-format";
+import { optionLabelsFromMetadata } from "@/lib/menu-options";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -368,6 +369,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
       orders: order.items.map((it) => ({
         item_name: it.item_name,
+        options: optionLabelsFromMetadata((it as { metadata?: unknown }).metadata),
         quantity: it.quantity,
         subtotal: it.subtotal,
         price_at_purchase: it.unit_price,
@@ -476,8 +478,13 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
               <span className="w-8 shrink-0 text-sm font-bold text-blue-600 dark:text-blue-300">
                 {it.quantity}×
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-slate-900 dark:text-white">
+              <span className="min-w-0 flex-1 text-sm text-slate-900 dark:text-white">
                 {it.item_name}
+                {optionLabelsFromMetadata((it as { metadata?: unknown }).metadata).length ? (
+                  <span className="block text-xs text-blue-600 dark:text-blue-300">
+                    {optionLabelsFromMetadata((it as { metadata?: unknown }).metadata).join(", ")}
+                  </span>
+                ) : null}
               </span>
               <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
                 {formatIDR(it.subtotal)}

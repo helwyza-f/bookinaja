@@ -43,6 +43,7 @@ List<String> posReceiptBody(ReceiptSettings s, PosResult r, {String cashierName 
     'RINCIAN',
     for (final PosOrderLine it in r.items) ...[
       amountRow(_clip(it.name, width - 12), it.subtotal),
+      for (final o in it.options) _clip('  + $o', width),
       '  ${it.quantity} x Rp${rupiah(it.unitPrice)}',
     ],
     '-' * width,

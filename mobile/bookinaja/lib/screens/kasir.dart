@@ -9,6 +9,7 @@ import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/qty_input_sheet.dart';
+import '../ui/option_picker_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
@@ -827,8 +828,29 @@ class _DashedBorderPainter extends CustomPainter {
 }
 
 /// Tambah 1 ke keranjang; tolak + toast bila melebihi stok (paritas web).
-void _tryAdd(BuildContext context, PosController ctrl, MenuItem m) {
+/// Menu ber-opsi (Wadah: Gelas/Cup …) → buka pemilih dulu.
+Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async {
+  if (m.hasOptions) {
+    final stockErr = PosController.stockError(m, ctrl.qtyOf(m.id) + 1);
+    if (stockErr != null) {
+      BkToast.error(context, stockErr);
+      return;
+    }
+    final pick = await showOptionPicker(context, m);
+    if (pick == null || !context.mounted) return;
+    final err = ctrl.addWithOptions(m, pick.choiceIds, pick.qty);
+    if (err != null) BkToast.error(context, err);
+    return;
+  }
   final err = ctrl.add(m);
+  if (err != null) BkToast.error(context, err);
+}
+
+/// Atur qty satu baris keranjang (menu + kombinasi opsi).
+Future<void> _editLineQty(BuildContext context, PosController ctrl, CartLine l) async {
+  final qty = await showQtyInput(context, name: l.item.name, current: l.qty);
+  if (qty == null || !context.mounted) return;
+  final err = ctrl.setLineQty(l.key, qty);
   if (err != null) BkToast.error(context, err);
 }
 
@@ -891,6 +913,10 @@ class _MenuCard extends StatelessWidget {
                         bottom: 8,
                         child: qty == 0
                             ? _addFab(() => _tryAdd(context, ctrl, m))
+                            : m.hasOptions
+                            // Ber-opsi: tiap kombinasi = baris sendiri di keranjang;
+                            // di kartu cukup jumlah total + tambah (buka pemilih).
+                            ? _optionCountPill(qty, () => _tryAdd(context, ctrl, m))
                             : _qtyPill(
                                 qty,
                                 () => ctrl.remove(m),
@@ -962,6 +988,28 @@ class _MenuCard extends StatelessWidget {
   }
 
   /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
+  Widget _optionCountPill(int qty, VoidCallback onAdd) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onAdd,
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 14, right: 10),
+      decoration: BoxDecoration(
+        color: BK.accent,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$qty', style: BKText.bodyStrong.copyWith(color: Colors.white)),
+          const SizedBox(width: 4),
+          const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+        ],
+      ),
+    ),
+  );
+
   Widget _addFab(VoidCallback onTap) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
@@ -1183,15 +1231,15 @@ class _CartBody extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            l.item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.bodyStrong,
-                          ),
+                          Text(l.item.name, style: BKText.bodyStrong),
+                          if (l.options.isNotEmpty)
+                            Text(
+                              l.options.join(', '),
+                              style: BKText.captionN.copyWith(color: BK.accent),
+                            ),
                           const SizedBox(height: 2),
                           Text(
-                            '${l.qty} × Rp${rupiah(l.item.price)}',
+                            '${l.qty} × Rp${rupiah(l.unitPrice)}',
                             style: BKText.captionN,
                           ),
                         ],
@@ -1205,10 +1253,10 @@ class _CartBody extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    _miniStep(Icons.remove, () => ctrl.remove(l.item)),
+                    _miniStep(Icons.remove, () => ctrl.decLine(l.key)),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => _editCartQty(context, ctrl, l.item, l.qty),
+                      onTap: () => _editLineQty(context, ctrl, l),
                       child: SizedBox(
                         width: 36,
                         height: 36,
@@ -1224,7 +1272,10 @@ class _CartBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _miniStep(Icons.add, () => _tryAdd(context, ctrl, l.item)),
+                    _miniStep(Icons.add, () {
+                      final err = ctrl.incLine(l.key);
+                      if (err != null) BkToast.error(context, err);
+                    }),
                   ],
                 ),
               );

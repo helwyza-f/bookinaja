@@ -185,6 +185,8 @@ export type ReceiptBooking = {
   }>;
   orders?: Array<{
     item_name?: string;
+    // Pilihan opsi menu (mis. "Cup") — dicetak "  + Cup" di bawah item.
+    options?: string[];
     quantity?: number;
     subtotal?: number;
     price_at_purchase?: number;
@@ -271,7 +273,7 @@ const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons =
   );
   const orders = mergeBy(
     Array.isArray(booking.orders) ? booking.orders : [],
-    (r) => `${r.item_name || ""}::${Number(r.price_at_purchase || 0)}`,
+    (r) => `${r.item_name || ""}::${(r.options || []).join(",")}::${Number(r.price_at_purchase || 0)}`,
     (a, b) => ({
       ...a,
       quantity: Math.max(Number(a.quantity || 1), 1) + Math.max(Number(b.quantity || 1), 1),
@@ -306,7 +308,8 @@ const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons =
     const qty = Math.max(Number(item.quantity || 1), 1);
     const total = Number(item.subtotal || 0);
     const unit = Number(item.price_at_purchase || (qty > 0 ? Math.round(total / qty) : total));
-    lines.push(...formatReceiptItem(item.item_name || "Menu", qty, unit, total, chars));
+    const rows = formatReceiptItem(item.item_name || "Menu", qty, unit, total, chars);
+    lines.push(rows[0], ...(item.options || []).map((o) => `  + ${o}`), ...rows.slice(1));
   };
   const pre = [...primaryItems, ...addonItems].filter((o) => !post(o));
   if (primaryItems.length + addonItems.length + orders.length > 0) {
@@ -475,6 +478,7 @@ const buildPosReceiptBody = (
     const sub = Number(it.subtotal || 0);
     const unit = Number(it.price_at_purchase || (qty > 0 ? Math.round(sub / qty) : sub));
     lines.push(amountRow(posClip(String(it.item_name || "Item").trim(), width - 12), sub));
+    for (const o of it.options || []) lines.push(posClip(`  + ${o}`, width));
     lines.push(`  ${qty} x ${posIDR(unit)}`);
   }
   lines.push("-".repeat(width));

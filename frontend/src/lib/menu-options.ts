@@ -1,0 +1,158 @@
+// Opsi bersama menu (varian hibrida Fase 1) — PARITAS lib/models/menu_option.dart.
+// Grup opsi (mis. Wadah: Gelas +0 / Cup +2.750) berlaku per menu; harga final
+// dihitung server, di sini hanya utk tampilan keranjang.
+
+export type MenuOptionChoice = {
+  id: string;
+  name: string;
+  price_delta: number;
+  is_default: boolean;
+  is_active?: boolean;
+};
+
+export type MenuOptionGroup = {
+  id: string;
+  name: string;
+  required: boolean;
+  max_select: number; // 0 = tanpa batas
+  is_active?: boolean;
+  choices: MenuOptionChoice[];
+};
+
+/** Snapshot pilihan di baris order (sales_order_items.metadata.options). */
+export type SelectedOption = {
+  group_id: string;
+  group: string;
+  choice_id: string;
+  choice: string;
+  price_delta: number;
+};
+
+export function parseOptionGroups(raw: unknown): MenuOptionGroup[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((g) => {
+      const o = g as Record<string, unknown>;
+      const choices = Array.isArray(o.choices) ? (o.choices as Record<string, unknown>[]) : [];
+      return {
+        id: String(o.id || ""),
+        name: String(o.name || ""),
+        required: o.required === true,
+        max_select: Number(o.max_select ?? 1),
+        is_active: o.is_active !== false,
+        choices: choices.map((c) => ({
+          id: String(c.id || ""),
+          name: String(c.name || ""),
+          price_delta: Number(c.price_delta || 0),
+          is_default: c.is_default === true,
+          is_active: c.is_active !== false,
+        })),
+      };
+    })
+    .filter((g) => g.id && g.choices.length > 0);
+}
+
+/** Pilihan awal: default di grup wajib (sama dgn fallback server). */
+export function defaultChoiceIds(groups: MenuOptionGroup[]): string[] {
+  const out: string[] = [];
+  for (const g of groups) {
+    if (!g.required) continue;
+    const defs = g.choices.filter((c) => c.is_default);
+    out.push(...(g.max_select === 1 ? defs.slice(0, 1) : defs).map((c) => c.id));
+  }
+  return out;
+}
+
+/** Validasi sisi klien (server tetap memvalidasi ulang). null = valid. */
+export function validateChoices(groups: MenuOptionGroup[], ids: string[]): string | null {
+  const set = new Set(ids);
+  for (const g of groups) {
+    const n = g.choices.filter((c) => set.has(c.id)).length;
+    if (g.required && n === 0) return `Pilih ${g.name} dulu`;
+    if (g.max_select > 0 && n > g.max_select) return `${g.name} maksimal ${g.max_select} pilihan`;
+  }
+  return null;
+}
+
+/** Label pilihan + total tambahan harga, urut sesuai grup. */
+export function describeChoices(groups: MenuOptionGroup[] | undefined, ids: string[]) {
+  const set = new Set(ids);
+  const labels: string[] = [];
+  let delta = 0;
+  for (const g of groups || []) {
+    for (const c of g.choices) {
+      if (!set.has(c.id)) continue;
+      labels.push(c.name);
+      delta += c.price_delta;
+    }
+  }
+  return { labels, delta };
+}
+
+/** Kunci keranjang: menu + kombinasi pilihan → baris terpisah per kombinasi. */
+export const cartKey = (itemId: string, choiceIds: string[] = []) =>
+  choiceIds.length ? `${itemId}|${[...choiceIds].sort().join(",")}` : itemId;
+
+export function parseCartKey(key: string): { id: string; choiceIds: string[] } {
+  const [id, rest] = key.split("|");
+  return { id, choiceIds: rest ? rest.split(",").filter(Boolean) : [] };
+}
+
+/** Opsi tersimpan di metadata baris order → daftar label ("Cup"). */
+export function optionLabelsFromMetadata(metadata: unknown): string[] {
+  let m = metadata;
+  if (typeof m === "string") {
+    try {
+      m = JSON.parse(m);
+    } catch {
+      return [];
+    }
+  }
+  const opts = (m as { options?: SelectedOption[] } | null)?.options;
+  return Array.isArray(opts) ? opts.map((o) => String(o.choice || "")).filter(Boolean) : [];
+}
+
+export const formatDelta = (v: number) => (v > 0 ? `+Rp${Math.round(v).toLocaleString("id-ID")}` : "");
+
+// ── Admin: katalog grup opsi (GET /fnb/option-groups) ────────────────────────
+
+export type OptionLink = { id: string; group_id: string; fnb_item_id?: string | null; category?: string | null; exclude: boolean };
+export type OptionCatalog = { groups: MenuOptionGroup[]; links: OptionLink[] };
+
+export function parseOptionCatalog(raw: unknown): OptionCatalog {
+  const o = (raw || {}) as { groups?: unknown; links?: unknown };
+  // Admin melihat SEMUA grup (termasuk nonaktif / belum ada pilihan).
+  const groups = Array.isArray(o.groups)
+    ? (o.groups as Record<string, unknown>[]).map((g) => ({
+        id: String(g.id || ""),
+        name: String(g.name || ""),
+        required: g.required === true,
+        max_select: Number(g.max_select ?? 1),
+        is_active: g.is_active !== false,
+        choices: (Array.isArray(g.choices) ? (g.choices as Record<string, unknown>[]) : []).map((c) => ({
+          id: String(c.id || ""),
+          name: String(c.name || ""),
+          price_delta: Number(c.price_delta || 0),
+          is_default: c.is_default === true,
+          is_active: c.is_active !== false,
+        })),
+      }))
+    : [];
+  const links = Array.isArray(o.links) ? (o.links as OptionLink[]) : [];
+  return { groups, links };
+}
+
+const normCat = (s?: string | null) => String(s || "").trim().toLowerCase();
+
+/** Grup yg berlaku utk menu (sama dgn fnboption.applicable server). */
+export function groupIdsForItem(cat: OptionCatalog, itemId: string | null, category: string): string[] {
+  const out: string[] = [];
+  for (const g of cat.groups) {
+    const ls = cat.links.filter((l) => l.group_id === g.id);
+    const direct = itemId != null && ls.some((l) => l.fnb_item_id === itemId && !l.exclude);
+    const excluded = itemId != null && ls.some((l) => l.fnb_item_id === itemId && l.exclude);
+    const byCat = ls.some((l) => l.category != null && normCat(l.category) === normCat(category));
+    if (direct || (byCat && !excluded)) out.push(g.id);
+  }
+  return out;
+}

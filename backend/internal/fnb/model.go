@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/helwiza/backend/internal/fnboption"
 	"github.com/helwiza/backend/internal/pricing"
 )
 
@@ -41,6 +42,10 @@ type Item struct {
 	// dipotong dari bahan baku; RecipePortions = "cukup untuk N porsi" (-1 = n/a).
 	HasRecipe      bool    `db:"-" json:"has_recipe"`
 	RecipePortions float64 `db:"-" json:"recipe_portions"`
+
+	// Overlay opsi bersama (varian hibrida Fase 1, transient): grup opsi yang
+	// berlaku utk menu ini (langsung / via kategori), hanya grup & pilihan aktif.
+	OptionGroups []fnboption.Group `db:"-" json:"option_groups,omitempty"`
 }
 
 // UpsertItemReq digunakan sebagai skema input untuk Create (POST) dan Update (PUT)

@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/qty_input_sheet.dart';
+import '../ui/option_picker_sheet.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
@@ -511,6 +512,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           subtotal: ex.subtotal + it.subtotal,
           category: ex.category,
           createdAt: ex.createdAt,
+          options: ex.options,
         );
       }
     }
@@ -1452,6 +1454,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       item.name,
                       style: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800, color: BK.ink),
                     ),
+                    if (item.options.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(item.options.join(', '), style: BKText.captionN.copyWith(color: BK.accent)),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       '${item.quantity} × Rp${rupiah(item.unitPrice)}',
@@ -1602,6 +1608,23 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         _picked.update(m.id, (l) { l.qty++; return l; }, ifAbsent: () => CartLine(m));
       });
 
+  // Menu ber-opsi: pilih opsi dulu; tiap kombinasi jadi baris sendiri.
+  Future<void> _addWithOptions(MenuItem m) async {
+    final pick = await showOptionPicker(context, m);
+    if (pick == null || !mounted) return;
+    final line = CartLine.withOptions(m, pick.choiceIds, pick.qty);
+    setState(() {
+      _picked.update(line.key, (l) {
+        l.qty += line.qty;
+        return l;
+      }, ifAbsent: () => line);
+    });
+  }
+
+  int _qtyOfItem(String id) => _picked.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
+
+  void _clearItem(String id) => setState(() => _picked.removeWhere((_, l) => l.item.id == id));
+
   void _dec(MenuItem m) => setState(() {
         final l = _picked[m.id];
         if (l == null) return;
@@ -1727,7 +1750,7 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
   }
 
   Widget _row(MenuItem m) {
-    final qty = _picked[m.id]?.qty ?? 0;
+    final qty = m.hasOptions ? _qtyOfItem(m.id) : (_picked[m.id]?.qty ?? 0);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1745,7 +1768,27 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
           ]),
         ),
         const SizedBox(width: 8),
-        if (qty == 0)
+        if (m.hasOptions) ...[
+          if (qty > 0) ...[
+            Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+            IconButton(
+              tooltip: 'Hapus pilihan',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _clearItem(m.id),
+              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+            ),
+          ],
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accentSoft,
+              foregroundColor: BK.accent,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            ),
+            onPressed: () => _addWithOptions(m),
+            child: Text('Tambah', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
+          ),
+        ] else if (qty == 0)
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: BK.accentSoft,

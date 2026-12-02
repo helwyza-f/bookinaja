@@ -862,6 +862,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				fnbGroup.GET("/orders", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOrders)
 				fnbGroup.POST("/orders", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.FnbHandler.CreateOrder)
 				fnbGroup.GET("/orders/summary", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.OrderSummary)
+				// Opsi bersama menu (Wadah, gula, extra…) — varian hibrida Fase 1.
+				fnbGroup.GET("/option-groups", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOptionGroups)
+				fnbGroup.POST("/option-groups", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.CreateOptionGroup)
+				fnbGroup.PUT("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateOptionGroup)
+				fnbGroup.DELETE("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.DeleteOptionGroup)
+				fnbGroup.PUT("/:id/options", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.SetItemOptionGroups)
 				fnbGroup.PUT("/:id", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateItem)
 				fnbGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.FnbHandler.DeleteItem)
 				fnbGroup.POST("/upload", middleware.RequirePermission(tenant.PermissionFnbUpdate), func(c *gin.Context) {

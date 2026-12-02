@@ -1,3 +1,5 @@
+import 'menu_option.dart';
+
 /// Metode pembayaran yang tersedia untuk sebuah sales order kasir.
 class PosPaymentMethod {
   final String code;
@@ -347,6 +349,8 @@ class PosOrderLine {
   final int subtotal;
   final String? category;
   final DateTime? createdAt;
+  // Pilihan opsi menu (mis. "Cup") dari metadata.options.
+  final List<String> options;
 
   const PosOrderLine({
     required this.name,
@@ -355,10 +359,11 @@ class PosOrderLine {
     required this.subtotal,
     this.category,
     this.createdAt,
+    this.options = const [],
   });
 
-  /// Kunci identitas item untuk penggabungan (nama + harga satuan).
-  String get mergeKey => '${name.toLowerCase()}@$unitPrice';
+  /// Kunci identitas item untuk penggabungan (nama + opsi + harga satuan).
+  String get mergeKey => '${name.toLowerCase()}|${options.join(',')}@$unitPrice';
 
   factory PosOrderLine.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -369,6 +374,7 @@ class PosOrderLine {
       subtotal: money(j['subtotal'] ?? money(j['price_at_purchase'] ?? j['unit_price'] ?? j['price'] ?? 0) * money(j['quantity'] ?? 0)),
       category: '${j['category'] ?? ''}'.trim().isEmpty ? null : '${j['category']}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      options: optionLabelsFromMetadata(j['metadata']),
     );
   }
 }

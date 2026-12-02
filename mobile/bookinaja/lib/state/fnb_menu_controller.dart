@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/fnb_item.dart';
+import '../models/menu_option.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/fnb_repository.dart';
@@ -112,15 +113,22 @@ class FnbMenuController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(FnbItem item) async {
+  /// [optionGroupIds] non-null → setel grup opsi menu ini setelah disimpan.
+  Future<bool> save(FnbItem item, {List<String>? optionGroupIds}) async {
     error = null;
     try {
+      FnbItem saved;
       if (item.id.isEmpty) {
-        final created = await _repo.create(item);
-        state = AsyncValue.data([...items, created]);
+        saved = await _repo.create(item);
+        state = AsyncValue.data([...items, saved]);
       } else {
-        final updated = await _repo.update(item.id, item);
-        _replaceLocal(updated);
+        saved = await _repo.update(item.id, item);
+        _replaceLocal(saved);
+      }
+      if (optionGroupIds != null && saved.id.isNotEmpty) {
+        await _repo.setItemOptions(saved.id, optionGroupIds);
+        // Segarkan ringkasan opsi di daftar.
+        await load(silent: true);
       }
       notifyListeners();
       return true;
@@ -128,6 +136,15 @@ class FnbMenuController extends ChangeNotifier {
       error = e.toString();
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Katalog opsi (utk bagian Opsi di form menu). null bila gagal.
+  Future<MenuOptionCatalog?> optionCatalog() async {
+    try {
+      return await _repo.optionCatalog();
+    } catch (_) {
+      return null;
     }
   }
 

@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models/fnb_item.dart';
+import '../models/menu_option.dart';
+import 'menu_options_screen.dart';
 import '../repositories/fnb_repository.dart';
 import '../state/fnb_menu_controller.dart';
 import '../state/auth_controller.dart';
@@ -50,7 +52,7 @@ Future<FnbItem?> showAddFnbItemSheet(BuildContext context) async {
       builder: (_) => _ItemFormSheet(controller: c),
     );
     if (result?.item == null) return null;
-    final ok = await c.save(result!.item!);
+    final ok = await c.save(result!.item!, optionGroupIds: result.optionGroupIds);
     if (context.mounted) {
       ok
           ? BkToast.success(context, 'Item ditambahkan')
@@ -78,6 +80,20 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: Text(labels.title, style: BKText.title),
+        actions: [
+          if (auth.can(Perm.fnbUpdate))
+            TextButton.icon(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MenuOptionsScreen()),
+                );
+                c.load(silent: true);
+              },
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('Opsi'),
+            ),
+          const SizedBox(width: 4),
+        ],
       ),
       floatingActionButton: (c.state.hasData && canCreate)
           ? FloatingActionButton.extended(
@@ -255,7 +271,7 @@ class _View extends StatelessWidget {
           : BkToast.error(context, c.error ?? 'Gagal menghapus');
       return;
     }
-    final ok = await c.save(result.item!);
+    final ok = await c.save(result.item!, optionGroupIds: result.optionGroupIds);
     if (!context.mounted) return;
     ok
         ? BkToast.success(context, item == null ? 'Item ditambahkan' : 'Item disimpan')
@@ -286,8 +302,12 @@ class _ItemRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: ready ? BK.ink : BK.ink3, decoration: ready ? null : TextDecoration.lineThrough, decorationColor: BK.ink3)),
               const SizedBox(height: 2),
-              Text('Rp ${rupiah(item.price)}',
-                  style: BKText.bodySm),
+              Text(
+                item.optionGroupNames.isEmpty
+                    ? 'Rp ${rupiah(item.price)}'
+                    : 'Rp ${rupiah(item.price)} · ${item.optionGroupNames.join(', ')}',
+                style: BKText.bodySm,
+              ),
             ]),
           ),
           const SizedBox(width: 8),
@@ -331,7 +351,9 @@ class _ItemRow extends StatelessWidget {
 class _FormResult {
   final FnbItem? item;
   final bool deleted;
-  const _FormResult({this.item, this.deleted = false});
+  // Grup opsi yg dipilih di form (null = tak diubah).
+  final List<String>? optionGroupIds;
+  const _FormResult({this.item, this.deleted = false, this.optionGroupIds});
 }
 
 class _ItemFormSheet extends StatefulWidget {
@@ -363,6 +385,15 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
 
   bool get _isEdit => widget.existing != null;
 
+  // Opsi bersama (Wadah/Cup …): null = belum diubah → ikut tautan yg ada.
+  MenuOptionCatalog? _optCatalog;
+  List<String>? _optSel;
+
+  Future<void> _loadOptions() async {
+    final cat = await widget.controller.optionCatalog();
+    if (mounted && cat != null) setState(() => _optCatalog = cat);
+  }
+
   // F&B → chip kategori kanonik (Makanan/Minuman/Snack) + default "Makanan";
   // non-F&B → tanpa kanonik, kategori bebas lewat "+ Baru".
   late final bool _isFnb;
@@ -387,6 +418,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _threshold = TextEditingController(
       text: (e?.lowStockThreshold != null) ? _fmtNum(e!.lowStockThreshold!) : '',
     );
+    _loadOptions();
   }
 
   static String _fmtNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
@@ -461,7 +493,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       clearThreshold: !simpleTrack || threshold == null,
     );
     if (!mounted) return;
-    Navigator.of(context).pop(_FormResult(item: item));
+    Navigator.of(context).pop(_FormResult(item: item, optionGroupIds: _optSel));
   }
 
   Future<void> _confirmDelete() async {
@@ -569,6 +601,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     const SizedBox(height: 14),
                     _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat ${_labels.noun}', maxLines: 2),
                     const SizedBox(height: 14),
+                    if (_optCatalog != null) ...[
+                      _optionsSection(_optCatalog!),
+                      const SizedBox(height: 12),
+                    ],
                     _availabilityToggle(),
                     // Bagian stok hanya muncul bila modul Stok & Inventory aktif.
                     if (context.watch<InventoryController>().enabled) ...[
@@ -813,6 +849,68 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           Text(cat,
               style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2, letterSpacing: .3)),
         ]),
+      ),
+    );
+  }
+
+  /// Bagian Opsi — paritas ItemOptionsSection web.
+  Widget _optionsSection(MenuOptionCatalog cat) {
+    final groups = cat.groups.where((g) => g.isActive).toList();
+    final selected = _optSel ?? cat.groupIdsForItem(widget.existing?.id, _category);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(child: Text('Opsi', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+            TextButton(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MenuOptionsScreen()),
+                );
+                _loadOptions();
+              },
+              child: const Text('Kelola opsi'),
+            ),
+          ]),
+          if (groups.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8, right: 6),
+              child: Text(
+                'Belum ada grup opsi. Buat di Kelola opsi, mis. Wadah: Gelas / Cup +Rp2.750.',
+                style: BKText.captionN,
+              ),
+            )
+          else
+            for (final g in groups)
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(g.name, style: BKText.bodyN.copyWith(color: BK.ink)),
+                    Text(
+                      g.choices
+                          .where((c) => c.isActive)
+                          .map((c) => c.priceDelta > 0 ? '${c.name} ${formatDelta(c.priceDelta)}' : c.name)
+                          .join(' · '),
+                      style: BKText.captionN,
+                    ),
+                  ]),
+                ),
+                Switch(
+                  value: selected.contains(g.id),
+                  activeThumbColor: BK.accent,
+                  onChanged: (v) => setState(() {
+                    _optSel = v ? [...selected, g.id] : selected.where((id) => id != g.id).toList();
+                  }),
+                ),
+              ]),
+        ],
       ),
     );
   }

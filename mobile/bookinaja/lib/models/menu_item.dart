@@ -1,4 +1,5 @@
 import '../utils/fnb_category.dart';
+import 'menu_option.dart';
 
 class MenuItem {
   final String id;
@@ -16,6 +17,8 @@ class MenuItem {
   // bahan baku (recipePortions = "cukup untuk N porsi", -1 = n/a).
   final bool hasRecipe;
   final double recipePortions;
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas CatalogItem.optionGroups web.
+  final List<MenuOptionGroup> optionGroups;
 
   const MenuItem({
     required this.id,
@@ -30,7 +33,10 @@ class MenuItem {
     this.lowStockThreshold,
     this.hasRecipe = false,
     this.recipePortions = -1,
+    this.optionGroups = const [],
   });
+
+  bool get hasOptions => optionGroups.isNotEmpty;
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
 
@@ -79,6 +85,7 @@ class MenuItem {
       lowStockThreshold: j['low_stock_threshold'] == null ? null : numv(j['low_stock_threshold']),
       hasRecipe: j['has_recipe'] == true,
       recipePortions: j['recipe_portions'] == null ? -1 : numv(j['recipe_portions']),
+      optionGroups: MenuOptionGroup.listFrom(j['option_groups']),
     );
   }
 }
@@ -87,6 +94,19 @@ class MenuItem {
 class CartLine {
   final MenuItem item;
   int qty;
-  CartLine(this.item, [this.qty = 1]);
-  int get subtotal => item.price * qty;
+  // Pilihan opsi (id) & labelnya; unitPrice = harga menu + tambahan opsi.
+  final List<String> choiceIds;
+  final List<String> options;
+  final int unitPrice;
+  CartLine(this.item, [this.qty = 1, this.choiceIds = const [], this.options = const [], int? unitPrice])
+      : unitPrice = unitPrice ?? item.price;
+
+  /// Baris dgn pilihan opsi tertentu.
+  factory CartLine.withOptions(MenuItem item, List<String> choiceIds, [int qty = 1]) {
+    final d = describeChoices(item.optionGroups, choiceIds);
+    return CartLine(item, qty, List.unmodifiable(choiceIds), d.labels, item.price + d.delta);
+  }
+
+  String get key => cartKey(item.id, choiceIds);
+  int get subtotal => unitPrice * qty;
 }

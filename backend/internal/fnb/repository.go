@@ -97,6 +97,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 				r.overlayStock(ctx, tenantID, items)
 				// Overlay resep dihitung fresh (stok bahan dinamis).
 				r.overlayRecipes(ctx, tenantID, items)
+				r.overlayOptions(ctx, tenantID, items)
 				return items, nil
 			}
 		}
@@ -125,6 +126,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 		}
 	}
 	r.overlayRecipes(ctx, tenantID, items)
+	r.overlayOptions(ctx, tenantID, items)
 	return items, nil
 }
 

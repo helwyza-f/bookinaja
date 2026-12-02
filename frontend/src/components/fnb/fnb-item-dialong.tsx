@@ -26,6 +26,8 @@ import api from "@/lib/api";
 import { deleteRecipe } from "@/lib/inventory";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { formatDelta, groupIdsForItem, parseOptionCatalog, type OptionCatalog } from "@/lib/menu-options";
 
 interface FnbItemDialogProps {
   open: boolean;
@@ -64,6 +66,8 @@ export type FnbItem = {
   // stok sendiri.
   has_recipe?: boolean;
   recipe_portions?: number;
+  // Grup opsi yg berlaku (overlay server) — utk ringkasan di daftar.
+  option_groups?: { id: string; name: string }[];
 };
 
 // Kategori F&B kanonik (label Indonesia) — SAMA dgn mobile (fnb_category.dart)
@@ -130,6 +134,21 @@ export function FnbItemDialog({
   const [recipeMode, setRecipeMode] = useState(false);
   const [hadRecipe, setHadRecipe] = useState(false);
   const [recipeOpen, setRecipeOpen] = useState(false);
+  // Opsi bersama (Wadah/Cup …): null = belum diubah → ikut tautan yg ada.
+  const [optCatalog, setOptCatalog] = useState<OptionCatalog | null>(null);
+  const [optSel, setOptSel] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    api
+      .get("/fnb/option-groups")
+      .then((res) => alive && setOptCatalog(parseOptionCatalog(res.data)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   // Sync data saat mode EDIT / reset saat buka baru.
   useEffect(() => {
@@ -168,6 +187,7 @@ export function FnbItemDialog({
       setHadRecipe(false);
     }
     setRecipeOpen(false);
+    setOptSel(null);
     setAdhocCategories([]);
     setNewCatOpen(false);
     setNewCat("");
@@ -249,13 +269,22 @@ export function FnbItemDialog({
           /* abaikan bila resep sudah tak ada */
         }
       }
+      let savedId = editingItem?.id || "";
       if (editingItem) {
         await api.put(`/fnb/${editingItem.id}`, payload);
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} berhasil diperbarui`);
       } else {
-        await api.post("/fnb", payload);
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} baru tersimpan`);
+        const res = await api.post("/fnb", payload);
+        savedId = String(res.data?.id || "");
       }
+      // Opsi diubah di form → simpan himpunan grup utk menu ini.
+      if (optSel != null && savedId) {
+        await api.put(`/fnb/${savedId}/options`, { group_ids: optSel });
+      }
+      toast.success(
+        editingItem
+          ? `${noun[0].toUpperCase()}${noun.slice(1)} berhasil diperbarui`
+          : `${noun[0].toUpperCase()}${noun.slice(1)} baru tersimpan`,
+      );
       onSuccess();
       onOpenChange(false);
     } catch {
@@ -408,6 +437,15 @@ export function FnbItemDialog({
                     placeholder="Opsional: ukuran, varian, bahan, atau catatan kasir."
                   />
                 </div>
+
+                {/* Opsi (Wadah, gula, extra…) — grup bersama; paritas mobile. */}
+                {optCatalog ? (
+                  <ItemOptionsSection
+                    catalog={optCatalog}
+                    selected={optSel ?? groupIdsForItem(optCatalog, editingItem?.id ?? null, category)}
+                    onChange={setOptSel}
+                  />
+                ) : null}
 
                 {/* Status Ready/Habis (mirror mobile). */}
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
@@ -658,3 +696,52 @@ const Loader2 = ({ className }: { className?: string }) => (
     ></path>
   </svg>
 );
+
+function ItemOptionsSection({
+  catalog,
+  selected,
+  onChange,
+}: {
+  catalog: OptionCatalog;
+  selected: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const groups = catalog.groups.filter((g) => g.is_active !== false);
+  return (
+    <div className="rounded-xl border border-slate-200 p-3.5 dark:border-white/10">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-medium text-slate-700 dark:text-slate-200">Opsi</div>
+        <Link href="/admin/fnb/opsi" className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300">
+          Kelola opsi
+        </Link>
+      </div>
+      {groups.length === 0 ? (
+        <p className="mt-1 text-xs text-slate-500">
+          Belum ada grup opsi. Buat di Kelola opsi, mis. Wadah: Gelas / Cup +Rp2.750.
+        </p>
+      ) : (
+        <div className="mt-2 divide-y divide-slate-100 dark:divide-white/5">
+          {groups.map((g) => {
+            const on = selected.includes(g.id);
+            const summary = g.choices
+              .filter((c) => c.is_active !== false)
+              .map((c) => `${c.name}${c.price_delta > 0 ? ` ${formatDelta(c.price_delta)}` : ""}`)
+              .join(" · ");
+            return (
+              <div key={g.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm text-slate-800 dark:text-slate-100">{g.name}</div>
+                  <div className="text-xs text-slate-500">{summary}</div>
+                </div>
+                <Switch
+                  checked={on}
+                  onCheckedChange={(v) => onChange(v ? [...selected, g.id] : selected.filter((id) => id !== g.id))}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

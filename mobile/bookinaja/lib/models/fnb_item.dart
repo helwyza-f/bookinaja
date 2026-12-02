@@ -23,6 +23,8 @@ class FnbItem {
   // baku (recipePortions = "cukup N porsi"), item tak melacak stok sendiri.
   final bool hasRecipe;
   final double recipePortions;
+  // Nama grup opsi yg berlaku (overlay server) — ringkasan di daftar menu.
+  final List<String> optionGroupNames;
 
   const FnbItem({
     required this.id,
@@ -41,6 +43,7 @@ class FnbItem {
     this.costPrice = 0,
     this.hasRecipe = false,
     this.recipePortions = -1,
+    this.optionGroupNames = const [],
   });
 
   /// Kategori tampilan ternormalisasi (Bahasa Indonesia, Title Case).
@@ -69,6 +72,11 @@ class FnbItem {
       costPrice: money(j['cost_price']),
       hasRecipe: j['has_recipe'] == true,
       recipePortions: j['recipe_portions'] == null ? -1 : numv(j['recipe_portions']),
+      optionGroupNames: (j['option_groups'] is List ? j['option_groups'] as List : const [])
+          .whereType<Map>()
+          .map((g) => '${g['name'] ?? ''}')
+          .where((n) => n.isNotEmpty)
+          .toList(),
     );
   }
 
@@ -122,6 +130,7 @@ class FnbItem {
       costPrice: costPrice ?? this.costPrice,
       hasRecipe: hasRecipe,
       recipePortions: recipePortions,
+      optionGroupNames: optionGroupNames,
     );
   }
 }

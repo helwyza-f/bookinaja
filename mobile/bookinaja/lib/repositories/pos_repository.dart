@@ -41,7 +41,13 @@ class PosRepository {
     String? tableId,
   }) async {
     final res = await _api.post('/sales-orders/menu', body: {
-      'items': lines.map((l) => {'fnb_item_id': l.item.id, 'quantity': l.qty}).toList(),
+      'items': lines
+          .map((l) => {
+                'fnb_item_id': l.item.id,
+                'quantity': l.qty,
+                if (l.choiceIds.isNotEmpty) 'choice_ids': l.choiceIds,
+              })
+          .toList(),
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       if (customerId != null && customerId.trim().isNotEmpty) 'customer_id': customerId.trim(),
       if (customerName != null && customerName.trim().isNotEmpty) 'customer_name': customerName.trim(),
@@ -196,12 +202,23 @@ class PosRepository {
 
   /// Tambah item (menu F&B) ke order yang sudah ada. Harga di-snapshot dari
   /// client (kasir tepercaya). POST /sales-orders/:id/items.
-  Future<void> addItem(String orderId, {required String name, required int qty, required int unitPrice}) async {
+  /// [fnbItemId] menautkan ke katalog (potong stok + opsi menu: harga baris
+  /// ber-opsi dihitung ulang server dari [choiceIds]).
+  Future<void> addItem(
+    String orderId, {
+    required String name,
+    required int qty,
+    required int unitPrice,
+    String? fnbItemId,
+    List<String> choiceIds = const [],
+  }) async {
     await _api.post('/sales-orders/$orderId/items', body: {
       'item_name': name,
       'item_type': 'fnb',
       'quantity': qty,
       'unit_price': unitPrice,
+      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
     });
   }
 

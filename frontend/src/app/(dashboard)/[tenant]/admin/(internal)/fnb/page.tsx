@@ -16,7 +16,9 @@ import {
   Utensils,
   Coffee,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
+import Link from "next/link";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -169,6 +171,11 @@ export default function FnbManagementPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 self-start xl:self-center">
+              <Button asChild variant="outline" className="h-9 rounded-lg px-3.5 text-sm font-semibold">
+                <Link href="/admin/fnb/opsi">
+                  <SlidersHorizontal className="mr-2 h-4 w-4" /> Opsi
+                </Link>
+              </Button>
               <Button
                 onClick={() => {
                   setEditingItem(null);
@@ -267,6 +274,9 @@ export default function FnbManagementPage() {
                       </div>
                       <div className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                         Rp{formatIDR(item.price)}
+                        {item.option_groups?.length ? (
+                          <span className="text-slate-400"> · {item.option_groups.map((g) => g.name).join(", ")}</span>
+                        ) : null}
                       </div>
                     </div>
 
