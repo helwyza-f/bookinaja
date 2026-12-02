@@ -200,7 +200,23 @@ List<String> optionLabelsFromMetadata(dynamic metadata) {
   }
   final opts = m is Map ? m['options'] : null;
   if (opts is! List) return const [];
-  return opts.whereType<Map>().map((o) => '${o['choice'] ?? ''}').where((s) => s.isNotEmpty).toList();
+  return opts
+      .whereType<Map>()
+      .map((o) {
+        final name = '${o['choice'] ?? ''}';
+        final d = o['price_delta'];
+        final delta = d is num ? d.round() : (num.tryParse('$d') ?? 0).round();
+        return name.isEmpty ? '' : choiceLabel(name, delta);
+      })
+      .where((s) => s.isNotEmpty)
+      .toList();
+}
+
+/// Label pilihan berharga utk nota: "Cup (+2.750)"; gratis → nama saja.
+String choiceLabel(String name, int delta) {
+  if (delta <= 0) return name;
+  final s = delta.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+  return '$name (+$s)';
 }
 
 String formatDelta(int v) {

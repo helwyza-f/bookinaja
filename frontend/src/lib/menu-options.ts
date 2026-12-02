@@ -82,15 +82,17 @@ export function validateChoices(groups: MenuOptionGroup[], ids: string[]): strin
 export function describeChoices(groups: MenuOptionGroup[] | undefined, ids: string[]) {
   const set = new Set(ids);
   const labels: string[] = [];
+  const receiptLabels: string[] = []; // utk nota: "Cup (+2.750)"
   let delta = 0;
   for (const g of groups || []) {
     for (const c of g.choices) {
       if (!set.has(c.id)) continue;
       labels.push(c.name);
+      receiptLabels.push(choiceLabel(c.name, c.price_delta));
       delta += c.price_delta;
     }
   }
-  return { labels, delta };
+  return { labels, receiptLabels, delta };
 }
 
 /** Kunci keranjang: menu + kombinasi pilihan → baris terpisah per kombinasi. */
@@ -113,8 +115,14 @@ export function optionLabelsFromMetadata(metadata: unknown): string[] {
     }
   }
   const opts = (m as { options?: SelectedOption[] } | null)?.options;
-  return Array.isArray(opts) ? opts.map((o) => String(o.choice || "")).filter(Boolean) : [];
+  return Array.isArray(opts)
+    ? opts.map((o) => (o.choice ? choiceLabel(String(o.choice), Number(o.price_delta || 0)) : "")).filter(Boolean)
+    : [];
 }
+
+/** Label pilihan berharga: "Cup (+2.750)"; gratis → nama saja. */
+export const choiceLabel = (name: string, delta: number) =>
+  delta > 0 ? `${name} (+${Math.round(delta).toLocaleString("id-ID")})` : name;
 
 export const formatDelta = (v: number) => (v > 0 ? `+Rp${Math.round(v).toLocaleString("id-ID")}` : "");
 

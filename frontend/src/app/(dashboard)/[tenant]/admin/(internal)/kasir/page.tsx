@@ -83,6 +83,7 @@ type CartLine = {
   qty: number;
   choiceIds: string[];
   options: string[];
+  receiptOptions: string[]; // nota: "Cup (+2.750)"
   unitPrice: number;
   lineTotal: number;
 };
@@ -368,9 +369,9 @@ export default function KasirPage() {
           const item = catalogById[id];
           if (!item) return null;
           // Harga tampilan = harga menu + tambahan opsi (server menghitung ulang).
-          const { labels, delta } = describeChoices(item.optionGroups, choiceIds);
+          const { labels, receiptLabels, delta } = describeChoices(item.optionGroups, choiceIds);
           const unitPrice = item.price + delta;
-          return { key, item, qty: cart[key], choiceIds, options: labels, unitPrice, lineTotal: unitPrice * cart[key] };
+          return { key, item, qty: cart[key], choiceIds, options: labels, receiptOptions: receiptLabels, unitPrice, lineTotal: unitPrice * cart[key] };
         })
         .filter((x): x is CartLine => Boolean(x)),
     [cart, catalogById],
@@ -866,7 +867,7 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
-            options: l.options,
+            options: l.receiptOptions,
             quantity: l.qty,
             subtotal: l.lineTotal,
             price_at_purchase: l.unitPrice,
@@ -933,7 +934,7 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
-            options: l.options,
+            options: l.receiptOptions,
             quantity: l.qty,
             subtotal: l.lineTotal,
             price_at_purchase: l.unitPrice,
