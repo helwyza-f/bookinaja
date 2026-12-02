@@ -184,6 +184,8 @@ export type MenuVariant = {
   unit?: string;
   has_recipe?: boolean;
   recipe_portions?: number;
+  /** Harga khusus opsi khusus varian ini (choice_id → delta). */
+  option_overrides?: Record<string, number>;
 };
 
 export function parseVariants(raw: unknown): MenuVariant[] {
@@ -202,6 +204,10 @@ export function parseVariants(raw: unknown): MenuVariant[] {
       unit: v.unit ? String(v.unit) : "pcs",
       has_recipe: v.has_recipe === true,
       recipe_portions: v.recipe_portions == null ? -1 : Number(v.recipe_portions),
+      option_overrides:
+        v.option_overrides && typeof v.option_overrides === "object"
+          ? (v.option_overrides as Record<string, number>)
+          : undefined,
     }))
     .filter((v) => v.id);
 }

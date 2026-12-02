@@ -35,6 +35,8 @@ type VariantView struct {
 	IsDefault         bool      `db:"is_default" json:"is_default"`
 	HasRecipe         bool      `db:"-" json:"has_recipe"`
 	RecipePortions    float64   `db:"-" json:"recipe_portions"`
+	// Harga khusus opsi khusus varian ini (choice_id → delta).
+	OptionOverrides map[string]float64 `db:"-" json:"option_overrides,omitempty"`
 }
 
 // hiddenVariantSQL = item yg merupakan varian non-induk (disembunyikan dari katalog).
@@ -63,10 +65,28 @@ func (r *Repository) overlayVariants(ctx context.Context, tenantID uuid.UUID, it
 		tmp[i] = Item{ID: v.ID}
 	}
 	r.overlayRecipes(ctx, tenantID, tmp)
+	type ovRow struct {
+		ItemID   uuid.UUID `db:"fnb_item_id"`
+		ChoiceID string    `db:"choice_id"`
+		Delta    float64   `db:"price_delta"`
+	}
+	ovs := []ovRow{}
+	_ = r.db.SelectContext(ctx, &ovs, `
+		SELECT o.fnb_item_id, o.choice_id::text AS choice_id, o.price_delta FROM option_choice_overrides o
+		JOIN fnb_item_variants v ON v.variant_item_id = o.fnb_item_id AND v.variant_item_id <> v.parent_item_id
+		WHERE o.tenant_id = $1`, tenantID)
+	ovBy := map[uuid.UUID]map[string]float64{}
+	for _, o := range ovs {
+		if ovBy[o.ItemID] == nil {
+			ovBy[o.ItemID] = map[string]float64{}
+		}
+		ovBy[o.ItemID][o.ChoiceID] = o.Delta
+	}
 	byParent := map[uuid.UUID][]VariantView{}
 	for i, v := range rows {
 		v.HasRecipe = tmp[i].HasRecipe
 		v.RecipePortions = tmp[i].RecipePortions
+		v.OptionOverrides = ovBy[v.ID]
 		byParent[v.ParentID] = append(byParent[v.ParentID], v)
 	}
 	for i := range items {

@@ -224,6 +224,8 @@ class MenuVariant {
   final String unit;
   final bool hasRecipe;
   final double recipePortions;
+  /// Harga khusus opsi khusus varian ini (choice_id → delta).
+  final Map<String, int> optionOverrides;
 
   const MenuVariant({
     required this.id,
@@ -238,6 +240,7 @@ class MenuVariant {
     this.unit = 'pcs',
     this.hasRecipe = false,
     this.recipePortions = -1,
+    this.optionOverrides = const {},
   });
 
   factory MenuVariant.fromJson(Map<String, dynamic> j) {
@@ -255,6 +258,9 @@ class MenuVariant {
       unit: '${j['unit'] ?? 'pcs'}'.isEmpty ? 'pcs' : '${j['unit'] ?? 'pcs'}',
       hasRecipe: j['has_recipe'] == true,
       recipePortions: j['recipe_portions'] == null ? -1 : d(j['recipe_portions']),
+      optionOverrides: j['option_overrides'] is Map
+          ? {for (final e in (j['option_overrides'] as Map).entries) '${e.key}': d(e.value).round()}
+          : const {},
     );
   }
 

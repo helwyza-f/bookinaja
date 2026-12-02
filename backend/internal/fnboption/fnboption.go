@@ -193,7 +193,10 @@ func applicable(items []itemRef, groups map[uuid.UUID]*Group, links []Link, over
 				cs := make([]Choice, len(g.Choices))
 				copy(cs, g.Choices)
 				for i := range cs {
-					if v, ok := overrides[overrideKey{aid, cs[i].ID}]; ok {
+					// Varian sendiri dulu, lalu menu induk.
+					if v, ok := overrides[overrideKey{it.ID, cs[i].ID}]; ok {
+						cs[i].PriceDelta = v
+					} else if v, ok := overrides[overrideKey{aid, cs[i].ID}]; ok {
 						cs[i].PriceDelta = v
 					}
 				}

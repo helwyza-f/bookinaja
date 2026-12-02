@@ -306,7 +306,11 @@ export function FnbItemDialog({
             ? {
                 overrides: Object.entries(optOverrides)
                   .filter(([, v]) => v !== "")
-                  .map(([choice_id, v]) => ({ choice_id, price_delta: parseInt(v, 10) || 0 })),
+                  .map(([key, v]) => {
+                    // key = "choiceId" (menu & semua varian) atau "choiceId@variantId".
+                    const [choice_id, item_id] = key.split("@");
+                    return { choice_id, price_delta: parseInt(v, 10) || 0, ...(item_id ? { item_id } : {}) };
+                  }),
               }
             : {}),
         });
@@ -520,6 +524,7 @@ export function FnbItemDialog({
                     onChange={setOptSel}
                     overrides={optOverrides ?? initialOverrides(optCatalog, editingItem)}
                     onOverridesChange={setOptOverrides}
+                    variants={parseVariants(editingItem?.variants).filter((v) => !v.is_default)}
                   />
                 ) : null}
 
@@ -796,6 +801,10 @@ function initialOverrides(cat: OptionCatalog, item: FnbItem | null): Record<stri
       if (d && Math.round(d.price_delta) !== Math.round(c.price_delta)) out[c.id] = String(Math.round(c.price_delta));
     }
   }
+  for (const v of parseVariants(item?.variants)) {
+    if (v.is_default) continue;
+    for (const [cid, d] of Object.entries(v.option_overrides || {})) out[`${cid}@${v.id}`] = String(Math.round(d));
+  }
   return out;
 }
 
@@ -805,13 +814,23 @@ function ItemOptionsSection({
   onChange,
   overrides,
   onOverridesChange,
+  variants = [],
 }: {
   catalog: OptionCatalog;
   selected: string[];
   onChange: (ids: string[]) => void;
   overrides: Record<string, string>;
   onOverridesChange: (o: Record<string, string>) => void;
+  /** Varian tersimpan selain default → harga khusus per varian. */
+  variants?: MenuVariant[];
 }) {
+  const setOv = (key: string, raw: string) => {
+    const v = raw.replace(/\D/g, "");
+    const next = { ...overrides };
+    if (v === "") delete next[key];
+    else next[key] = v;
+    onOverridesChange(next);
+  };
   const groups = catalog.groups.filter((g) => g.is_active !== false);
   return (
     <div className="rounded-xl border border-slate-200 p-3.5 dark:border-white/10">
@@ -845,28 +864,39 @@ function ItemOptionsSection({
                   onCheckedChange={(v) => onChange(v ? [...selected, g.id] : selected.filter((id) => id !== g.id))}
                 />
               </div>
-              {on && g.choices.some((c) => c.price_delta > 0 || overrides[c.id] != null) ? (
+              {on && g.choices.some((c) => c.price_delta > 0 || Object.keys(overrides).some((k) => k.split("@")[0] === c.id)) ? (
                 <div className="-mt-1 mb-2 space-y-1 pl-1">
-                  <div className="text-[11px] text-slate-400">Harga khusus di menu ini (kosong = ikut default)</div>
+                  <div className="text-[11px] text-slate-400">
+                    Harga khusus di menu ini{variants.length ? " (semua varian; bisa diatur per varian)" : ""} — kosong = ikut default
+                  </div>
                   {g.choices
                     .filter((c) => c.is_active !== false)
                     .map((c) => (
-                      <div key={c.id} className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="min-w-0 flex-1">{c.name}</span>
-                        <span className="text-slate-400">+Rp</span>
-                        <Input
-                          value={overrides[c.id] ?? ""}
-                          placeholder={String(Math.round(c.price_delta))}
-                          inputMode="numeric"
-                          onChange={(e) => {
-                            const v = e.target.value.replace(/\D/g, "");
-                            const next = { ...overrides };
-                            if (v === "") delete next[c.id];
-                            else next[c.id] = v;
-                            onOverridesChange(next);
-                          }}
-                          className="h-7 w-24 rounded-md px-2 text-right text-xs tabular-nums"
-                        />
+                      <div key={c.id} className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                          <span className="min-w-0 flex-1">{c.name}</span>
+                          <span className="text-slate-400">+Rp</span>
+                          <Input
+                            value={overrides[c.id] ?? ""}
+                            placeholder={String(Math.round(c.price_delta))}
+                            inputMode="numeric"
+                            onChange={(e) => setOv(c.id, e.target.value)}
+                            className="h-7 w-24 rounded-md px-2 text-right text-xs tabular-nums"
+                          />
+                        </div>
+                        {variants.map((v) => (
+                          <div key={v.id} className="flex items-center gap-2 pl-3 text-[11px] text-slate-400">
+                            <span className="min-w-0 flex-1">↳ varian {v.name}</span>
+                            <span>+Rp</span>
+                            <Input
+                              value={overrides[`${c.id}@${v.id}`] ?? ""}
+                              placeholder={overrides[c.id] ?? String(Math.round(c.price_delta))}
+                              inputMode="numeric"
+                              onChange={(e) => setOv(`${c.id}@${v.id}`, e.target.value)}
+                              className="h-6 w-24 rounded-md px-2 text-right text-[11px] tabular-nums"
+                            />
+                          </div>
+                        ))}
                       </div>
                     ))}
                 </div>

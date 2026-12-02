@@ -340,6 +340,8 @@ func (r *Repository) DeleteOptionGroup(ctx context.Context, tenantID, gid uuid.U
 type OptionOverrideReq struct {
 	ChoiceID   string  `json:"choice_id"`
 	PriceDelta float64 `json:"price_delta"`
+	// ItemID = varian menu ini (kosong = berlaku utk menu & semua variannya).
+	ItemID string `json:"item_id,omitempty"`
 }
 
 func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID uuid.UUID, groupIDs []string, overrides []OptionOverrideReq) error {
@@ -397,7 +399,10 @@ func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID u
 	}
 	// Harga khusus per menu (nil = tak diubah; [] = hapus semua).
 	if overrides != nil {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM option_choice_overrides WHERE fnb_item_id=$1 AND tenant_id=$2`, itemID, tenantID); err != nil {
+		// Hapus harga khusus menu ini + semua variannya, lalu tulis ulang.
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM option_choice_overrides WHERE tenant_id=$2 AND (fnb_item_id=$1
+				OR fnb_item_id IN (SELECT variant_item_id FROM fnb_item_variants WHERE parent_item_id=$1))`, itemID, tenantID); err != nil {
 			return err
 		}
 		for _, o := range overrides {
@@ -405,10 +410,28 @@ func (r *Repository) SetItemOptionGroups(ctx context.Context, tenantID, itemID u
 			if err != nil || o.PriceDelta < 0 {
 				return errors.New("harga khusus opsi tidak valid")
 			}
+			target := itemID
+			if raw := strings.TrimSpace(o.ItemID); raw != "" {
+				vid, err := uuid.Parse(raw)
+				if err != nil {
+					return errors.New("varian harga khusus tidak valid")
+				}
+				var ok bool
+				if err := tx.GetContext(ctx, &ok, `
+					SELECT EXISTS (SELECT 1 FROM fnb_item_variants WHERE variant_item_id=$1 AND parent_item_id=$2 AND tenant_id=$3)`,
+					vid, itemID, tenantID); err != nil {
+					return err
+				}
+				if !ok && vid != itemID {
+					return errors.New("varian harga khusus tidak ditemukan")
+				}
+				target = vid
+			}
 			res, err := tx.ExecContext(ctx, `
 				INSERT INTO option_choice_overrides (tenant_id, fnb_item_id, choice_id, price_delta)
 				SELECT $1, $2, c.id, $4 FROM option_choices c JOIN option_groups g ON g.id = c.group_id
-				WHERE c.id = $3 AND g.tenant_id = $1`, tenantID, itemID, cid, o.PriceDelta)
+				WHERE c.id = $3 AND g.tenant_id = $1
+				ON CONFLICT (fnb_item_id, choice_id) DO UPDATE SET price_delta = EXCLUDED.price_delta`, tenantID, target, cid, o.PriceDelta)
 			if err != nil {
 				return err
 			}
