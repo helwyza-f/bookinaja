@@ -276,6 +276,18 @@ export default function CustomersPage() {
   // Muat pertama kartu Member (member + stempel paralel) → satu skeleton, bukan
   // kartu yang muncul bertahap (paritas mobile _memberPending).
   const [memberLoading, setMemberLoading] = useState(false);
+  // Riwayat stempel (ledger) — paritas _StampHistorySheet mobile.
+  type HistRow = { id: string; delta: number; reason: string; actor?: string; actor_name: string; balance_after: number; created_at: string };
+  const [histOpen, setHistOpen] = useState(false);
+  const [hist, setHist] = useState<HistRow[] | null>(null);
+  const openHistory = (id: string) => {
+    setHist(null);
+    setHistOpen(true);
+    api
+      .get(`/admin/loyalty/customer/history?customer_id=${id}&limit=100`)
+      .then((r) => setHist(r.data?.items || []))
+      .catch(() => setHist([]));
+  };
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
@@ -523,6 +535,11 @@ export default function CustomersPage() {
                     {stamp.rewardAvailable > 0 ? ` · ${stamp.rewardAvailable} hadiah siap` : ""}
                   </p>
                 </div>
+                {selectedId ? (
+                  <Button size="sm" variant="ghost" onClick={() => openHistory(selectedId)}>
+                    Riwayat
+                  </Button>
+                ) : null}
                 {canSetStamps && selectedId && stampEdit === null ? (
                   <Button size="sm" variant="ghost" onClick={() => setStampEdit(String(stamp.counter))}>
                     Atur
@@ -653,6 +670,65 @@ export default function CustomersPage() {
             </div>
           );
         })()}
+
+        <Dialog open={histOpen} onOpenChange={setHistOpen}>
+          <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Riwayat stempel</DialogTitle>
+              <DialogDescription>
+                Saldo = total stempel setelah perubahan. Tiap {stamp?.threshold || 10} stempel = 1 hadiah.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
+              {hist === null ? (
+                <div className="space-y-2 py-2">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : hist.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">Belum ada riwayat stempel</p>
+              ) : (
+                hist.map((e) => {
+                  const title: Record<string, string> = {
+                    earn_booking: "Booking selesai",
+                    earn_sale: "Transaksi selesai",
+                    earn_manual: "Tambah dari scan kasir",
+                    redeem_reward: "Tebus hadiah",
+                    adjust_manual: "Diatur manual",
+                    reverse: "Dibatalkan (booking/transaksi batal)",
+                  };
+                  const by = e.actor_name || (e.actor === "system" ? "Otomatis" : "");
+                  const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+                  return (
+                    <div key={e.id} className="flex items-center gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{title[e.reason] || e.reason}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(e.created_at).toLocaleString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {by ? ` · ${by}` : ""}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className={cn("text-sm font-bold", e.delta > 0 ? "text-emerald-600" : "text-rose-600")}>
+                          {e.delta > 0 ? "+" : "−"}
+                          {n(Math.abs(e.delta))}
+                        </p>
+                        <p className="text-[11px] text-slate-500">saldo {n(e.balance_after)}</p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Info */}
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-3.5 dark:divide-white/5 dark:border-white/10">

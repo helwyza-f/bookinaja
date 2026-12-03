@@ -1197,6 +1197,49 @@ func (r *Repository) RecentActivity(ctx context.Context, tenantID uuid.UUID, lim
 	return rows, err
 }
 
+// HistoryRow = mutasi kartu + nama staf (actor "staff:<uuid>") + saldo setelahnya.
+type HistoryRow struct {
+	LedgerEntry
+	ActorName    string  `db:"actor_name" json:"actor_name"`
+	BalanceAfter float64 `db:"-" json:"balance_after"`
+}
+
+// CustomerHistory = riwayat stempel/poin pelanggan (tipe program sekarang),
+// terbaru dulu, dgn saldo berjalan dihitung mundur dari counter kartu.
+func (r *Repository) CustomerHistory(ctx context.Context, tenantID, customerID uuid.UUID, limit int) ([]HistoryRow, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	var counter float64
+	err := r.db.GetContext(ctx, &counter, `SELECT counter FROM loyalty_cards WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return []HistoryRow{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows := []HistoryRow{}
+	err = r.db.SelectContext(ctx, &rows, `
+		SELECT l.*, COALESCE(u.name, '') AS actor_name
+		FROM loyalty_ledger l
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		LEFT JOIN users u ON l.actor LIKE 'staff:%' AND u.id::text = substring(l.actor from 7)
+		WHERE l.tenant_id = $1 AND l.customer_id = $2`+ledgerEraSQL+`
+		ORDER BY l.created_at DESC LIMIT $3`, tenantID, customerID, limit)
+	if err != nil {
+		return nil, err
+	}
+	bal := counter
+	for i := range rows {
+		rows[i].BalanceAfter = bal
+		bal -= rows[i].Delta
+	}
+	return rows, nil
+}
+
+const ledgerEraSQL = ` AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')`
+
 // LedgerForCard mengembalikan riwayat mutasi satu kartu (terbaru dulu).
 func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit int) ([]LedgerEntry, error) {
 	if limit <= 0 || limit > 200 {

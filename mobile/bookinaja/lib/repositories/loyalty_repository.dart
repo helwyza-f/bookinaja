@@ -78,6 +78,13 @@ class LoyaltyRepository {
     );
   }
 
+  /// Riwayat stempel pelanggan (ledger) — terbaru dulu, dgn saldo setelahnya.
+  Future<List<StampHistoryEntry>> customerHistory(String customerId) async {
+    final res = await _api.get('/admin/loyalty/customer/history?customer_id=$customerId&limit=100');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => StampHistoryEntry.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   /// Admin atur jumlah stempel (migrasi catatan lama / koreksi).
   Future<void> setStamps(String customerId, int count) async {
     await _api.post('/admin/loyalty/cards/set', body: {'customer_id': customerId, 'count': count});
@@ -530,4 +537,47 @@ class StampEvent {
         return description.isNotEmpty ? description : eventType;
     }
   }
+}
+
+
+/// Satu mutasi kartu stempel (riwayat di detail pelanggan admin).
+class StampHistoryEntry {
+  final double delta;
+  final String reason;
+  final String actor;
+  final String actorName;
+  final double balanceAfter;
+  final DateTime? createdAt;
+  const StampHistoryEntry({
+    required this.delta,
+    required this.reason,
+    required this.actor,
+    required this.actorName,
+    required this.balanceAfter,
+    this.createdAt,
+  });
+  factory StampHistoryEntry.fromJson(Map<String, dynamic> j) => StampHistoryEntry(
+        delta: (j['delta'] as num?)?.toDouble() ?? 0,
+        reason: '${j['reason'] ?? ''}',
+        actor: '${j['actor'] ?? ''}',
+        actorName: '${j['actor_name'] ?? ''}',
+        balanceAfter: (j['balance_after'] as num?)?.toDouble() ?? 0,
+        createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      );
+
+  String get title => switch (reason) {
+        'earn_booking' => 'Booking selesai',
+        'earn_sale' => 'Transaksi selesai',
+        'earn_manual' => 'Tambah dari scan kasir',
+        'redeem_reward' => 'Tebus hadiah',
+        'adjust_manual' => 'Diatur manual',
+        'reverse' => 'Dibatalkan (booking/transaksi batal)',
+        _ => reason,
+      };
+
+  String get by => actorName.isNotEmpty
+      ? actorName
+      : actor == 'system'
+          ? 'Otomatis'
+          : '';
 }

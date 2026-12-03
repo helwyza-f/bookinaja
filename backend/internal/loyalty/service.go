@@ -168,6 +168,11 @@ func (s *Service) CustomerCard(ctx context.Context, tenantID, customerID uuid.UU
 	return &v, card.Counter, nil
 }
 
+// CustomerHistory: riwayat stempel pelanggan utk detail pelanggan admin.
+func (s *Service) CustomerHistory(ctx context.Context, tenantID, customerID uuid.UUID, limit int) ([]HistoryRow, error) {
+	return s.repo.CustomerHistory(ctx, tenantID, customerID, limit)
+}
+
 // SetStamps: admin atur jumlah stempel pelanggan (0–1000).
 func (s *Service) SetStamps(ctx context.Context, tenantID, customerID uuid.UUID, count int, staffID string) (*CardView, error) {
 	if count < 0 || count > 1000 {

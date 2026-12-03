@@ -21,13 +21,14 @@ import (
 //
 // Aksi yang bisa dilindungi (disimpan koma di tenants.manager_pin_actions):
 const (
-	ManagerActionDrawerOpen  = "drawer_open"    // buka laci manual (dicek di klien + server verify)
-	ManagerActionOrderDelete = "order_delete"   // hapus transaksi POS / booking
-	ManagerActionOrderCancel = "order_cancel"   // batalkan pesanan (lihat CancelNeedsPin di sales)
-	ManagerActionCashOut     = "cash_out"       // catat kas keluar dari laci (sesi kas)
-	ManagerActionPayVerify   = "payment_verify" // tandai lunas transfer/QRIS manual
-	ManagerActionShiftAdjust = "shift_adjust"   // koreksi hitung kas shift yang sudah ditutup
-	ManagerActionBpayPayout  = "bpay_payout"    // refund & tarik saldo Bookinaja Pay
+	ManagerActionDrawerOpen   = "drawer_open"    // buka laci manual (dicek di klien + server verify)
+	ManagerActionOrderDelete  = "order_delete"   // hapus transaksi POS / booking
+	ManagerActionOrderCancel  = "order_cancel"   // batalkan pesanan (lihat CancelNeedsPin di sales)
+	ManagerActionCashOut      = "cash_out"       // catat kas keluar dari laci (sesi kas)
+	ManagerActionPayVerify    = "payment_verify" // tandai lunas transfer/QRIS manual
+	ManagerActionShiftAdjust  = "shift_adjust"   // koreksi hitung kas shift yang sudah ditutup
+	ManagerActionBpayPayout   = "bpay_payout"    // refund & tarik saldo Bookinaja Pay
+	ManagerActionMemberManage = "member_manage"  // tandai/cabut member & atur stempel manual
 )
 
 // ManagerPinHeader = header tempat klien mengirim PIN untuk aksi berpelindung.
@@ -36,6 +37,7 @@ const ManagerPinHeader = "X-Manager-Pin"
 var managerActions = []string{
 	ManagerActionDrawerOpen, ManagerActionOrderDelete, ManagerActionOrderCancel,
 	ManagerActionCashOut, ManagerActionPayVerify, ManagerActionShiftAdjust, ManagerActionBpayPayout,
+	ManagerActionMemberManage,
 }
 
 var ErrUnknownAction = errors.New("aksi PIN Manajer tidak dikenal")

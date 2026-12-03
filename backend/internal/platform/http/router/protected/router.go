@@ -365,9 +365,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible, access.FeatureMembershipEnabled))
 					{
 						members.GET("", cfg.ReservationHandler.ListMembers)
-						members.POST("", cfg.ReservationHandler.SetMember)
+						members.POST("", cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.ReservationHandler.SetMember)
 						members.GET("/:customerId", cfg.ReservationHandler.GetMemberStatus)
-						members.DELETE("/:customerId", cfg.ReservationHandler.UnsetMember)
+						members.DELETE("/:customerId", cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.ReservationHandler.UnsetMember)
 					}
 
 					// Promo BOGO (beli 1 gratis 1 lintas-booking).
@@ -713,7 +713,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
 					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
 					loy.GET("/customer", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CustomerCard)
-					loy.POST("/cards/set", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.LoyaltyHandler.SetStamps)
+					loy.GET("/customer/history", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CustomerHistory)
+					loy.POST("/cards/set", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.LoyaltyHandler.SetStamps)
 					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
 					loy.GET("/points", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.PointsBalance)
 				}

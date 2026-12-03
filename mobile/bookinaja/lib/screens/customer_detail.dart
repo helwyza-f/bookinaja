@@ -121,8 +121,22 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ],
         ]),
       ),
+      TextButton(onPressed: _openStampHistory, child: const Text('Riwayat')),
       if (canEdit) TextButton(onPressed: _editStamps, child: const Text('Atur')),
     ]);
+  }
+
+  Future<void> _openStampHistory() async {
+    final repo = context.read<LoyaltyRepository>();
+    await showAdaptiveSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      maxWidth: kCompactDialogWidth,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r16))),
+      builder: (_) => _StampHistorySheet(future: repo.customerHistory(_c.id), target: _stampTarget),
+    );
   }
 
   /// Kartu Member terpadu: status + manfaat yang aktif + kartu stempel.
@@ -981,5 +995,92 @@ class _StampEditDialogState extends State<_StampEditDialog> {
             ),
           ]),
         ]),
+      );
+}
+
+
+/// Riwayat stempel (ledger) — tiap mutasi: alasan, siapa, kapan, +/−, saldo.
+class _StampHistorySheet extends StatelessWidget {
+  const _StampHistorySheet({required this.future, required this.target});
+  final Future<List<StampHistoryEntry>> future;
+  final int target;
+
+  static const _m = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  static String _fmt(DateTime d) =>
+      '${d.day} ${_m[d.month]} ${d.year}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  static String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Riwayat stempel', style: BKText.t17),
+              const SizedBox(height: 2),
+              Text('Saldo = total stempel setelah perubahan. Tiap $target stempel = 1 hadiah.',
+                  style: BKText.captionN.copyWith(color: BK.ink3)),
+              const SizedBox(height: 12),
+              Flexible(
+                child: FutureBuilder<List<StampHistoryEntry>>(
+                  future: future,
+                  builder: (context, snap) {
+                    if (snap.connectionState != ConnectionState.done) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                      );
+                    }
+                    final items = snap.data ?? const <StampHistoryEntry>[];
+                    if (snap.hasError || items.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Text(snap.hasError ? 'Gagal memuat riwayat' : 'Belum ada riwayat stempel',
+                              style: BKText.captionN.copyWith(color: BK.ink3)),
+                        ),
+                      );
+                    }
+                    return BKCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
+                        itemBuilder: (_, i) {
+                          final e = items[i];
+                          final up = e.delta > 0;
+                          final meta = [
+                            if (e.createdAt != null) _fmt(e.createdAt!),
+                            if (e.by.isNotEmpty) e.by,
+                          ].join(' · ');
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(children: [
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(e.title, style: BKText.bodyStrong),
+                                  if (meta.isNotEmpty)
+                                    Text(meta, style: BKText.micro.copyWith(color: BK.ink3)),
+                                ]),
+                              ),
+                              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                Text('${up ? '+' : '−'}${_n(e.delta.abs())}',
+                                    style: BKText.bodyStrong.copyWith(color: up ? BK.live : BK.crit)),
+                                Text('saldo ${_n(e.balanceAfter)}', style: BKText.micro.copyWith(color: BK.ink3)),
+                              ]),
+                            ]),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]),
+          ),
+        ),
       );
 }

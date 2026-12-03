@@ -22,6 +22,7 @@ import {
   BadgeCheck,
   Calculator,
   Undo2,
+  IdCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -53,6 +54,7 @@ const ICONS: Record<ManagerPinAction, typeof Trash2> = {
   payment_verify: BadgeCheck,
   shift_adjust: Calculator,
   bpay_payout: Undo2,
+  member_manage: IdCard,
 };
 
 type PinDialog = { mode: "verify" } | { mode: "create" } | null;
