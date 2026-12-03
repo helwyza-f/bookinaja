@@ -120,8 +120,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   /// Kartu Member terpadu: status + manfaat yang aktif + kartu stempel.
   /// Disembunyikan bila tak ada manfaat member sama sekali (hanya stempel biasa).
-  bool get _showMemberCard =>
-      _pricingMember != null && (_pricingMember! || _memberPriceRules > 0 || _stampMembersOnly);
+  bool get _showMemberCard => _pricingMember != null;
 
   Widget _memberCard() {
     final member = _pricingMember ?? false;
@@ -178,7 +177,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
-                    benefits.isEmpty ? 'Belum terdaftar.' : 'Belum terdaftar. Kalau jadi member:',
+                    benefits.isEmpty
+                        ? 'Belum terdaftar. Tandai bila pelanggan sudah daftar member di tempatmu.'
+                        : 'Belum terdaftar. Kalau jadi member:',
                     style: BKText.captionN.copyWith(color: BK.ink3),
                   ),
                   for (final b in benefits)

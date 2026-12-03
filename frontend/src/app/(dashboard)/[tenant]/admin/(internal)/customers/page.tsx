@@ -490,7 +490,7 @@ export default function CustomersPage() {
         ) : null}
 
         {(() => {
-          const showMember = member !== null && (member || memberMeta.priceRules > 0 || memberMeta.stampOnly);
+          const showMember = member !== null;
           const benefits = [
             memberMeta.stampOnly && "Kumpulkan stempel (Kartu Stempel khusus member)",
             memberMeta.priceRules > 0 && `Dapat harga member (${memberMeta.priceRules} aturan harga)`,
@@ -628,7 +628,9 @@ export default function CustomersPage() {
                 </p>
               ) : (
                 <div className="mt-1 text-xs text-slate-500">
-                  <p>{benefits.length ? "Belum terdaftar. Kalau jadi member:" : "Belum terdaftar."}</p>
+                  <p>{benefits.length
+                      ? "Belum terdaftar. Kalau jadi member:"
+                      : "Belum terdaftar. Tandai bila pelanggan sudah daftar member di tempatmu."}</p>
                   <ul className="mt-1 space-y-0.5 text-slate-600 dark:text-slate-300">
                     {benefits.map((b) => (
                       <li key={b}>• {b}</li>
