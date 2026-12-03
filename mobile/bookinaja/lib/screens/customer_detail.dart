@@ -38,6 +38,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   bool _pricingMemberBusy = false;
   // Kartu stempel (Program Loyalti terpadu). null = tak ada program stempel aktif.
   LoyaltyCardView? _stamp;
+  // Muat pertama (member + stempel paralel) → satu skeleton seukuran kartu,
+  // bukan kartu yang muncul/berubah bertahap.
+  int _memberPending = 2;
   int _stampCounter = 0;
 
   @override
@@ -46,8 +49,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     _history = context.read<CustomersRepository>().history(_c.id);
     _loadDetail();
     _loadMembership();
-    _loadPricingMember();
-    _loadStamp();
+    _loadPricingMember().whenComplete(_memberDone);
+    _loadStamp().whenComplete(_memberDone);
+  }
+
+  void _memberDone() {
+    if (mounted && _memberPending > 0) setState(() => _memberPending--);
   }
 
   Future<void> _loadStamp() async {
@@ -458,7 +465,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ]),
             const SizedBox(height: 16),
           ],
-          if (_showMemberCard) ...[
+          if (_memberPending > 0) ...[
+            BKCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                BKSkeleton(width: 90, height: 14, radius: 6),
+                SizedBox(height: 10),
+                BKSkeleton(width: 160, height: 10, radius: 6),
+                SizedBox(height: 18),
+                BKSkeleton(width: double.infinity, height: 34, radius: 8),
+              ]),
+            ),
+            const SizedBox(height: 16),
+          ] else if (_showMemberCard) ...[
             _memberCard(),
             const SizedBox(height: 16),
           ] else if (_stamp != null) ...[
