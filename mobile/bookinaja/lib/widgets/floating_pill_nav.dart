@@ -77,12 +77,26 @@ class FloatingPillNav extends StatelessWidget {
           boxShadow: BK.elev3,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
           children: [
-            ...left.map(vItem),
-            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
-            ...right.map(vItem),
+            if (currentIndex >= 0 && currentIndex < destinations.length)
+              AnimatedPositioned(
+                duration: _slide,
+                curve: Curves.easeOutCubic,
+                left: 2,
+                width: 60,
+                top: currentIndex * 66.0 + (currentIndex >= half ? 58 : 0),
+                height: 66,
+                child: const _ActivePill(),
+              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...left.map(vItem),
+                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
+                ...right.map(vItem),
+              ],
+            ),
           ],
         ),
       );
@@ -101,17 +115,50 @@ class FloatingPillNav extends StatelessWidget {
             boxShadow: BK.elev3,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            children: [
-              ...left.map((w) => Expanded(child: w)),
-              center,
-              ...right.map((w) => Expanded(child: w)),
-            ],
-          ),
+          child: LayoutBuilder(builder: (context, box) {
+            // Semua item Expanded rata → lebar item = (lebar − tombol tengah 70) / n.
+            const centerW = 70.0;
+            final n = destinations.length;
+            final itemW = n > 0 ? (box.maxWidth - centerW) / n : 0.0;
+            final hasActive = currentIndex >= 0 && currentIndex < n;
+            final x = hasActive ? currentIndex * itemW + (currentIndex >= half ? centerW : 0) : 0.0;
+            return Stack(
+              children: [
+                if (hasActive)
+                  AnimatedPositioned(
+                    duration: _slide,
+                    curve: Curves.easeOutCubic,
+                    left: x + 2,
+                    width: itemW - 4,
+                    top: 6,
+                    bottom: 6,
+                    child: const _ActivePill(),
+                  ),
+                Row(
+                  children: [
+                    ...left.map((w) => Expanded(child: w)),
+                    center,
+                    ...right.map((w) => Expanded(child: w)),
+                  ],
+                ),
+              ],
+            );
+          }),
         ),
       ),
     );
   }
+}
+
+const _slide = Duration(milliseconds: 280);
+
+/// Kapsul latar item aktif — diposisikan & dianimasikan (meluncur) oleh nav.
+class _ActivePill extends StatelessWidget {
+  const _ActivePill();
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+      );
 }
 
 class _NavItem extends StatelessWidget {
@@ -123,8 +170,8 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? BK.accent : BK.ink3;
-    // Item aktif = kapsul lembut di belakang ikon+label (ala YouTube); transisi
-    // warna/latar dianimasikan supaya terasa berpindah halus antar tab.
+    // Latar kapsul aktif digambar oleh FloatingPillNav (meluncur antar tab);
+    // item hanya menganimasikan warna/skala ikon.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
       child: Material(
@@ -135,10 +182,6 @@ class _NavItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: selected ? BK.accentSoft : BK.accentSoft.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(BK.rPill),
-            ),
             alignment: Alignment.center,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
