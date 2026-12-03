@@ -410,10 +410,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Member harga khusus', style: BKText.bodyStrong),
+                  Text('Member terdaftar', style: BKText.bodyStrong),
                   const SizedBox(height: 2),
                   Text(
-                    'Beri tarif khusus member (aturan harga ber-audience "member").',
+                    'Dapat harga member & kumpulkan stempel (bila program diatur khusus member).',
                     style: BKText.captionN,
                   ),
                 ],

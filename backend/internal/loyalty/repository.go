@@ -290,6 +290,17 @@ func (r *Repository) earnTx(ctx context.Context, tx *sqlx.Tx, tenantID, customer
 	if !ok || delta == 0 {
 		return nil
 	}
+	if prog.Kind == KindStamp && ParseStampConfig(prog.Config).MembersOnly {
+		var member bool
+		if err := tx.GetContext(ctx, &member, `
+			SELECT EXISTS(SELECT 1 FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active)`,
+			tenantID, customerID); err != nil {
+			return err
+		}
+		if !member {
+			return nil
+		}
+	}
 	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
 	if err != nil {
 		return err

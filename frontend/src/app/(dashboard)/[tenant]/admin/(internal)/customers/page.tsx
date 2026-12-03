@@ -481,9 +481,9 @@ export default function CustomersPage() {
         {member !== null ? (
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">Member harga khusus</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Member terdaftar</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dapat harga dari aturan harga ber-audience &quot;member&quot;.
+                Dapat harga member &amp; kumpulkan stempel (bila program diatur khusus member).
               </p>
             </div>
             <Switch

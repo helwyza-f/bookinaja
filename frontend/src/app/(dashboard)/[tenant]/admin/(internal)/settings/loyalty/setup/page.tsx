@@ -58,6 +58,7 @@ type StampConfig = {
   trigger: "booking" | "sale" | "amount";
   min_amount: number;
   booking_min_amount: number;
+  members_only?: boolean;
   reward_label: string;
   reward_value: number;
 };
@@ -149,6 +150,7 @@ export default function LoyaltySetupPage() {
         trigger: stamp.trigger,
         min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
         booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
+        members_only: !!stamp.members_only,
         reward_label: stamp.reward_label.trim(),
         reward_value: Math.max(0, stamp.reward_value || 0),
       };
@@ -217,6 +219,7 @@ export default function LoyaltySetupPage() {
           trigger: stamp.trigger,
           min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
           booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
+          members_only: !!stamp.members_only,
           reward_label: stamp.reward_label.trim(),
           reward_value: Math.max(0, stamp.reward_value || 0),
         }
@@ -434,6 +437,20 @@ export default function LoyaltySetupPage() {
                   </p>
                 </div>
               )}
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+                <div>
+                  <Label>Hanya member terdaftar</Label>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Stempel hanya untuk pelanggan yang ditandai member di detail pelanggan.
+                  </p>
+                </div>
+                <Switch
+                  checked={!!stamp.members_only}
+                  disabled={featureLocked}
+                  onCheckedChange={(v) => setStamp((s) => ({ ...s, members_only: v }))}
+                />
+              </div>
 
               <div className="space-y-1.5">
                 <Label>Stempel untuk 1 hadiah</Label>

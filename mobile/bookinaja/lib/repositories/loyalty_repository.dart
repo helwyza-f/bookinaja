@@ -334,6 +334,7 @@ class LoyaltyProgram {
   final String trigger; // booking | sale | amount
   final int minAmount;
   final int bookingMinAmount; // trigger=booking: 1 stempel bila total ≥ ini (0 = semua)
+  final bool membersOnly; // hanya pelanggan bertanda member yang dapat stempel
   final String rewardLabel;
   final int rewardValue; // nilai rupiah hadiah → diskon saat tebus (0 = manual)
   // config poin
@@ -351,6 +352,7 @@ class LoyaltyProgram {
     this.trigger = 'booking',
     this.minAmount = 50000,
     this.bookingMinAmount = 0,
+    this.membersOnly = false,
     this.rewardLabel = '',
     this.rewardValue = 0,
     this.earnPerAmount = 10000,
@@ -372,6 +374,7 @@ class LoyaltyProgram {
       trigger: '${cfg['trigger'] ?? 'booking'}',
       minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
       bookingMinAmount: (cfg['booking_min_amount'] as num?)?.round() ?? 0,
+      membersOnly: cfg['members_only'] == true,
       rewardLabel: '${cfg['reward_label'] ?? ''}',
       rewardValue: (cfg['reward_value'] as num?)?.round() ?? 0,
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
@@ -398,6 +401,7 @@ class LoyaltyProgram {
                 'trigger': trigger,
                 'min_amount': trigger == 'amount' ? minAmount : 0,
                 'booking_min_amount': trigger == 'booking' ? bookingMinAmount : 0,
+                'members_only': membersOnly,
                 'reward_label': rewardLabel,
                 'reward_value': rewardValue,
               },
@@ -412,6 +416,7 @@ class LoyaltyProgram {
     String? trigger,
     int? minAmount,
     int? bookingMinAmount,
+    bool? membersOnly,
     String? rewardLabel,
     int? rewardValue,
     int? earnPerAmount,
@@ -428,6 +433,7 @@ class LoyaltyProgram {
         trigger: trigger ?? this.trigger,
         minAmount: minAmount ?? this.minAmount,
         bookingMinAmount: bookingMinAmount ?? this.bookingMinAmount,
+        membersOnly: membersOnly ?? this.membersOnly,
         rewardLabel: rewardLabel ?? this.rewardLabel,
         rewardValue: rewardValue ?? this.rewardValue,
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,

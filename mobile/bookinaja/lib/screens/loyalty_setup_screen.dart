@@ -587,6 +587,26 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
               helper: '1 booking = 1 stempel, berapa pun totalnya. Booking di bawah nominal ini tidak dapat stempel. Kosongkan = semua booking dapat.'),
         ],
         const Divider(height: 1, color: BK.line),
+        const Divider(height: 1, color: BK.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Hanya member terdaftar', style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text('Stempel hanya untuk pelanggan yang ditandai member di detail pelanggan.',
+                    style: BKText.hintN),
+              ]),
+            ),
+            Switch(
+              value: _p.membersOnly,
+              activeThumbColor: BK.accent,
+              onChanged: _busy ? null : (v) => setState(() => _p = _p.copyWith(membersOnly: v)),
+            ),
+          ]),
+        ),
+        const Divider(height: 1, color: BK.line),
         _targetRow(),
         const Divider(height: 1, color: BK.line),
         _field('Hadiah saat penuh', _rewardCtrl, 'mis. Gratis 1 jam / Kopi gratis',

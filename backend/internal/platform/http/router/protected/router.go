@@ -362,7 +362,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					}
 
 					// Penanda member per-tenant (untuk aturan harga ber-audience 'member').
-					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible, access.FeatureMembershipEnabled))
 					{
 						members.GET("", cfg.ReservationHandler.ListMembers)
 						members.POST("", cfg.ReservationHandler.SetMember)
