@@ -926,9 +926,15 @@ export function BookingDetailView({
     !hasDepositOverride;
   const canRecordDeposit = canSettleCash && allow("record_deposit", needDeposit);
   const canOverrideDeposit = canStartSession && allow("override_deposit", needDeposit);
-  const hasPromo =
-    Number(booking?.discount_amount || 0) > 0 &&
-    String(booking?.promo_code || "").trim() !== "";
+  const hasPromo = Number(booking?.discount_amount || 0) > 0;
+  const promoCode = String(booking?.promo_code || "").trim();
+  const discountRowLabel = promoCode
+    ? `Promo ${promoCode}`
+    : Number((booking as { loyalty_points_used?: number } | null)?.loyalty_points_used || 0) > 0
+      ? `Tukar ${(booking as { loyalty_points_used?: number }).loyalty_points_used} poin`
+      : Number((booking as { loyalty_reward_value?: number } | null)?.loyalty_reward_value || 0) > 0
+        ? "Hadiah stempel"
+        : "Diskon";
   const hasAdminControls =
     canConfirm ||
     canRecordDeposit ||
@@ -1624,7 +1630,7 @@ export function BookingDetailView({
           rule_adjust: pricingRuleDiscount,
           rule_label: pricingRuleNames || "Aturan harga",
           discount_amount: Number(booking.discount_amount || 0),
-          discount_label: promoName || booking.promo_code ? `Promo ${promoName || booking.promo_code}` : loyaltyUsed > 0 ? `Tukar ${loyaltyUsed} poin` : "Diskon",
+          discount_label: promoName || booking.promo_code ? `Promo ${promoName || booking.promo_code}` : loyaltyUsed > 0 ? `Tukar ${loyaltyUsed} poin` : Number((booking as { loyalty_reward_value?: number }).loyalty_reward_value || 0) > 0 ? "Hadiah stempel" : "Diskon",
         }
       : {}),
   };
@@ -2132,7 +2138,7 @@ export function BookingDetailView({
             )}
             {hasPromo ? (
               <div className="flex items-center gap-3 py-1.5 text-sm">
-                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">Promo {booking.promo_code}</p>
+                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">{discountRowLabel}</p>
                 <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
               </div>
             ) : null}

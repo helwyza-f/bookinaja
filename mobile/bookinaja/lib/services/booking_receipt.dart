@@ -47,7 +47,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
   final settled = d.isPaymentSettled;
   final discLabel = d.promoCode.isNotEmpty
       ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
-      : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+      : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : (d.loyaltyRewardValue > 0 ? 'Hadiah stempel' : 'Diskon'));
   String adjRow(String label, int value) {
     final right = '${value < 0 ? '- ' : '+ '}Rp${rupiah(value.abs())}';
     final l = _clip(label, width - right.length - 1);

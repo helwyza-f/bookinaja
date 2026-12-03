@@ -692,7 +692,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     final itemsTotal = sub.values.fold<int>(0, (a, v) => a + v);
     final discLabel = d.promoCode.isNotEmpty
         ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
-        : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+        : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : (d.loyaltyRewardValue > 0 ? 'Hadiah stempel' : 'Diskon'));
     Widget adj(String label, String value, Color color) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [

@@ -305,6 +305,7 @@ class BookingDetail {
   // Tukar poin loyalti (Fase 1b): poin dikunci saat booking, ditarik dari saldo
   // hanya saat completed+lunas. redeemedAt terisi = sudah ditarik.
   final int loyaltyPointsUsed;
+  final int loyaltyRewardValue; // potongan tebus hadiah stempel
   final bool loyaltyPointsRedeemed;
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
@@ -384,6 +385,7 @@ class BookingDetail {
     required this.balanceDue,
     required this.depositAmount,
     this.loyaltyPointsUsed = 0,
+    this.loyaltyRewardValue = 0,
     this.loyaltyPointsRedeemed = false,
     this.ruleDiscount = 0,
     this.ruleNames = '',
@@ -549,6 +551,7 @@ class BookingDetail {
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       depositAmount: money(j['deposit_amount']),
       loyaltyPointsUsed: money(j['loyalty_points_used']),
+      loyaltyRewardValue: money(j['loyalty_reward_value']),
       loyaltyPointsRedeemed: j['loyalty_points_redeemed_at'] != null &&
           '${j['loyalty_points_redeemed_at']}'.isNotEmpty,
       ruleDiscount: money(j['pricing_rule_discount']),

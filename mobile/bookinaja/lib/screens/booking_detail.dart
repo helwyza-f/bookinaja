@@ -599,7 +599,7 @@ class _DetailView extends StatelessWidget {
             final hasDiscount = d.discountAmount > 0;
             final discLabel = d.promoCode.isNotEmpty
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
-                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : (d.loyaltyRewardValue > 0 ? 'Hadiah stempel' : 'Diskon'));
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // Tambah item: grid tombol tepat di bawah tombol aksi, di atas seksi Tagihan.
               if (editable) ...[
