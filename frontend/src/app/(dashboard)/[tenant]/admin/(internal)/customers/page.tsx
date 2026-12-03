@@ -481,9 +481,36 @@ export default function CustomersPage() {
         {member !== null ? (
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">Member terdaftar</p>
+              <div className="flex items-center gap-1">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">Member terdaftar</p>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" aria-label="Apa ini?" className="rounded-full p-0.5 text-slate-400 hover:text-slate-600">
+                      <Info className="h-3.5 w-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 space-y-2.5 text-xs leading-relaxed">
+                    <p>
+                      Penanda bahwa pelanggan ini sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar
+                      pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.
+                    </p>
+                    <p>
+                      <b>Kartu stempel khusus member</b> — bila di Program Loyalti kamu nyalakan &quot;Hanya member
+                      terdaftar&quot;, cuma pelanggan bertanda member yang dapat stempel.
+                    </p>
+                    <p>
+                      <b>Harga member</b> — aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk
+                      pelanggan ini.
+                    </p>
+                    <p>
+                      <b>Kalau dimatikan</b> — stempel yang sudah terkumpul tetap ada, tapi booking berikutnya tidak
+                      menambah stempel (bila khusus member) dan harga member tidak berlaku lagi.
+                    </p>
+                  </PopoverContent>
+                </Popover>
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dapat harga member &amp; kumpulkan stempel (bila program diatur khusus member).
+                {member ? "Pelanggan ini sudah kamu daftarkan sebagai member." : "Nyalakan bila pelanggan sudah daftar member di tempatmu."}
               </p>
             </div>
             <Switch

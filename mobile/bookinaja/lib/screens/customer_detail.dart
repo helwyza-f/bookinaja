@@ -59,33 +59,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _editStamps() async {
     final target = (_stamp?.progressTarget ?? 10).round();
-    final ctrl = TextEditingController(text: '$_stampCounter');
     final v = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Atur stempel'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Jumlah stempel pelanggan sekarang. Dipakai untuk memasukkan catatan lama atau koreksi.',
-              style: BKText.captionN.copyWith(color: BK.ink3)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(suffixText: 'stempel', helperText: '≥ $target = hadiah siap ditebus'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (_) => _StampEditDialog(initial: _stampCounter, target: target),
     );
-    ctrl.dispose();
     if (v == null || v == _stampCounter || !mounted) return;
     try {
       await context.read<LoyaltyRepository>().setStamps(_c.id, v);
@@ -403,6 +380,43 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   /// Toggle member harga per-tenant (fitur Pro). Member dapat tarif khusus
   /// lewat aturan harga ber-audience "member".
+  void _explainMember() {
+    Widget item(IconData ic, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(ic, size: 20, color: BK.accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(body, style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4)),
+              ]),
+            ),
+          ]),
+        );
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Member terdaftar'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+            'Penanda bahwa pelanggan ini sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.',
+            style: BKText.bodySm.copyWith(height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          item(Icons.local_activity_outlined, 'Kartu stempel khusus member',
+              'Bila di Program Loyalti kamu nyalakan "Hanya member terdaftar", cuma pelanggan bertanda member yang dapat stempel.'),
+          item(Icons.sell_outlined, 'Harga member',
+              'Aturan harga dengan sasaran "Member" otomatis berlaku untuk pelanggan ini saat booking/transaksi.'),
+          item(Icons.toggle_off_outlined, 'Kalau dimatikan',
+              'Stempel yang sudah terkumpul tetap ada, tapi booking berikutnya tidak menambah stempel (bila khusus member) dan harga member tidak berlaku lagi.'),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti'))],
+      ),
+    );
+  }
+
   Widget _pricingMemberCard() => BKCard(
         child: Row(
           children: [
@@ -410,10 +424,21 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Member terdaftar', style: BKText.bodyStrong),
-                  const SizedBox(height: 2),
+                  Row(children: [
+                    Text('Member terdaftar', style: BKText.bodyStrong),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: 'Apa ini?',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      icon: const Icon(Icons.info_outline_rounded, color: BK.ink3),
+                      onPressed: _explainMember,
+                    ),
+                  ]),
                   Text(
-                    'Dapat harga member & kumpulkan stempel (bila program diatur khusus member).',
+                    (_pricingMember ?? false)
+                        ? 'Pelanggan ini sudah kamu daftarkan sebagai member.'
+                        : 'Nyalakan bila pelanggan sudah daftar member di tempatmu.',
                     style: BKText.captionN,
                   ),
                 ],
@@ -494,7 +519,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Widget _infoCard(Customer c, bool booking) {
     final rows = <Widget>[
       if (c.createdAt != null)
-        _infoRow(Icons.event_available_outlined, 'Member sejak',
+        _infoRow(Icons.event_available_outlined, 'Pelanggan sejak',
             '${_monthYear(c.createdAt!)} · ${_since(c.createdAt!)}'),
       if (c.lastVisit != null)
         _infoRow(Icons.history_rounded, booking ? 'Kunjungan terakhir' : 'Transaksi terakhir', _relative(c.lastVisit!)),
@@ -766,4 +791,50 @@ class _HistoryRow extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Dialog "Atur stempel". Controller dimiliki State-nya sendiri supaya baru
+/// di-dispose setelah dialog benar-benar lepas dari tree (dispose langsung
+/// setelah pop memicu assert `_dependents.isEmpty` saat animasi tutup).
+class _StampEditDialog extends StatefulWidget {
+  const _StampEditDialog({required this.initial, required this.target});
+  final int initial;
+  final int target;
+  @override
+  State<_StampEditDialog> createState() => _StampEditDialogState();
+}
+
+class _StampEditDialogState extends State<_StampEditDialog> {
+  late final _ctrl = TextEditingController(text: '${widget.initial}');
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Atur stempel'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Jumlah stempel pelanggan sekarang. Dipakai untuk memasukkan catatan lama atau koreksi.',
+              style: BKText.captionN.copyWith(color: BK.ink3)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(suffixText: 'stempel', helperText: '≥ ${widget.target} = hadiah siap ditebus'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, int.tryParse(_ctrl.text.trim())),
+            child: const Text('Simpan'),
+          ),
+        ],
+      );
 }
