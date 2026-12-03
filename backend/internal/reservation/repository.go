@@ -3180,3 +3180,143 @@ func (r *Repository) SetCreatedEventActor(ctx context.Context, bookingID uuid.UU
 		bookingID, defaultString(actor.Type, "admin"), actor.UserID, actor.Name, actor.Email, actor.Role)
 	return err
 }
+
+// AttachLoyaltyReward memasang tebus hadiah stempel ke booking yang SUDAH ada
+// (alternatif toggle saat create). Syarat: belum selesai/batal, belum lunas
+// penuh lewat pembayaran, tanpa promo/poin/hadiah lain. Potongan dihitung dari
+// subtotal efektif (rincian + aturan harga), ber-cap reward_value; kepenuhan
+// kartu + hadiah yang sedang terpasang di booking lain dicek oleh hook.
+func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingID uuid.UUID, actor ActorContext) error {
+	if r.points == nil {
+		return fmt.Errorf("PROGRAM LOYALTI TIDAK AKTIF")
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var b Booking
+	if err := tx.GetContext(ctx, &b, `SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, bookingID, tenantID); err != nil {
+		return fmt.Errorf("BOOKING TIDAK DITEMUKAN")
+	}
+	switch b.Status {
+	case "completed", "cancelled", "canceled", "expired", "rejected", "no_show":
+		return fmt.Errorf("HADIAH HANYA BISA DIPASANG PADA BOOKING YANG BELUM SELESAI")
+	}
+	if b.LoyaltyRewardValue > 0 {
+		return fmt.Errorf("HADIAH SUDAH TERPASANG DI BOOKING INI")
+	}
+	if b.PromoID != nil || b.LoyaltyPointsUsed > 0 || b.DiscountAmount > 0 {
+		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN — LEPAS DULU UNTUK MEMAKAI HADIAH")
+	}
+	var gross float64
+	if err := tx.GetContext(ctx, &gross, `
+		SELECT
+			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = $1), 0)
+			+ COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = $1), 0)`, bookingID); err != nil {
+		return err
+	}
+	subtotal := gross + b.PricingRuleDiscount
+	if subtotal <= 0 {
+		return fmt.Errorf("TIDAK ADA TAGIHAN UNTUK DIPOTONG HADIAH")
+	}
+	disc, cardID, err := r.points.PrepareRewardForBooking(ctx, tenantID, b.CustomerID, int64(subtotal))
+	if err != nil {
+		return err
+	}
+	if disc <= 0 || cardID == uuid.Nil {
+		return fmt.Errorf("PELANGGAN BELUM PUNYA HADIAH YANG BISA DIPAKAI")
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET discount_amount = $2, loyalty_reward_value = $2, loyalty_reward_card_id = $3
+		WHERE id = $1`, bookingID, disc, cardID); err != nil {
+		return err
+	}
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	// Tertutup penuh oleh hadiah: booking yang masih menunggu bayar langsung
+	// lunas & terkonfirmasi (paritas create dgn total 0) — kalau tidak, hold
+	// scheduler membatalkannya karena "belum dibayar".
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET payment_status = 'paid', balance_due = 0, deposit_amount = 0, hold_until = NULL,
+			status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END
+		WHERE id = $1 AND grand_total <= 0 AND payment_status IN ('pending', 'unpaid', 'partial_paid')`, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    b.TenantID,
+		CustomerID:  &b.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "loyalty.reward_attached",
+		Title:       "Hadiah stempel dipakai",
+		Description: fmt.Sprintf("Potongan hadiah stempel Rp%d dipasang ke tagihan.", disc),
+		Metadata:    map[string]any{"reward_value": disc, "card_id": cardID.String()},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// DetachLoyaltyReward melepas hadiah stempel dari booking yang belum selesai
+// sehingga hadiah bebas dipakai di booking lain (tanpa membatalkan booking).
+// Tagihan dihitung ulang; booking yang sudah lunas turun ke partial_paid bila
+// muncul sisa.
+func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingID uuid.UUID, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var b Booking
+	if err := tx.GetContext(ctx, &b, `SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, bookingID, tenantID); err != nil {
+		return fmt.Errorf("BOOKING TIDAK DITEMUKAN")
+	}
+	if b.LoyaltyRewardValue <= 0 {
+		return fmt.Errorf("BOOKING INI TIDAK MEMAKAI HADIAH")
+	}
+	if b.LoyaltyRewardRedeemedAt != nil || b.Status == "completed" {
+		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI) — TIDAK BISA DILEPAS")
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET discount_amount = 0, loyalty_reward_value = 0, loyalty_reward_card_id = NULL
+		WHERE id = $1`, bookingID); err != nil {
+		return err
+	}
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    b.TenantID,
+		CustomerID:  &b.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "loyalty.reward_detached",
+		Title:       "Hadiah stempel dilepas",
+		Description: fmt.Sprintf("Potongan hadiah stempel Rp%d dilepas; hadiah kembali tersedia.", b.LoyaltyRewardValue),
+		Metadata:    map[string]any{"reward_value": b.LoyaltyRewardValue},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}

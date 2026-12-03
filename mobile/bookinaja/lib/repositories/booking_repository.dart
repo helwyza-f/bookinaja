@@ -282,6 +282,16 @@ class BookingRepository {
     });
   }
 
+  /// Pasang hadiah stempel ke booking yg sudah ada. POST /bookings/:id/loyalty-reward.
+  Future<void> attachLoyaltyReward(String id) async {
+    await _api.post('/bookings/$id/loyalty-reward', body: const {});
+  }
+
+  /// Lepas hadiah stempel dari booking (hadiah kembali tersedia). DELETE /bookings/:id/loyalty-reward.
+  Future<void> detachLoyaltyReward(String id) async {
+    await _api.delete('/bookings/$id/loyalty-reward');
+  }
+
   /// Tambah add-on ke booking. POST /bookings/:id/addons {item_id}.
   Future<void> addAddon(String id, String itemId) async {
     if (AppConfig.useDemoData) {

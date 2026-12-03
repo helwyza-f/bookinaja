@@ -853,6 +853,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/pos/order/:id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddOrder)
 				bookings.POST("/:id/extend", middleware.RequirePermission(tenant.PermissionSessionsExtend), cfg.ReservationHandler.ExtendSession)
 				bookings.POST("/:id/addons", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddAddonItem)
+				bookings.POST("/:id/loyalty-reward", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AttachLoyaltyReward)
+				bookings.DELETE("/:id/loyalty-reward", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.DetachLoyaltyReward)
 				bookings.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddBookingItem)
 				bookings.PUT("/:id/package-swap/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.SwapBookingPackage)
 				bookings.DELETE("/:id/items/:kind/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.ReduceBookingItem)

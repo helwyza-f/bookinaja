@@ -2979,3 +2979,33 @@ func (s *Service) UpdateFormAnswers(ctx context.Context, bookingID, tenantID str
 	}
 	return answers, nil
 }
+
+// SetLoyaltyReward memasang (attach=true) / melepas hadiah stempel pada booking
+// yang sudah ada, lalu memancarkan realtime agar layar lain ikut segar.
+func (s *Service) SetLoyaltyReward(ctx context.Context, tenantID, bookingID string, attach bool, actor ActorContext) error {
+	bID, err := uuid.Parse(bookingID)
+	if err != nil {
+		return errors.New("BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("TENANT TIDAK VALID")
+	}
+	if attach {
+		err = s.repo.AttachLoyaltyReward(ctx, tID, bID, actor)
+	} else {
+		err = s.repo.DetachLoyaltyReward(ctx, tID, bID, actor)
+	}
+	if err != nil {
+		return err
+	}
+	s.customerService.InvalidateTenantCache(ctx, tID)
+	if detail, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		ev := "booking.reward_detached"
+		if attach {
+			ev = "booking.reward_attached"
+		}
+		s.emitBookingRealtime(ctx, ev, detail, map[string]any{"actor_type": actor.Type, "actor_name": actor.Name})
+	}
+	return nil
+}

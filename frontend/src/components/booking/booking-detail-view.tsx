@@ -196,6 +196,9 @@ type BookingDetail = {
   unit_price?: number;
   unit_duration?: number;
   promo_code?: string;
+  customer_id?: string;
+  loyalty_points_used?: number;
+  loyalty_reward_value?: number;
   original_grand_total?: number;
   discount_amount?: number;
   grand_total?: number;
@@ -2142,6 +2145,9 @@ export function BookingDetailView({
                 <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
               </div>
             ) : null}
+            {canManageLiveOrders ? (
+              <BookingRewardControl booking={booking} onChanged={() => fetchDetail("background")} />
+            ) : null}
             <div className="my-2 border-t border-slate-100 dark:border-white/10" />
             <div className="flex items-center justify-between py-1 text-sm">
               <span className="font-semibold text-slate-900 dark:text-white">Total</span>
@@ -3068,5 +3074,103 @@ export function BookingDetailView({
           </Dialog>
       </div>
     </div>
+  );
+}
+
+// Pasang / lepas hadiah stempel pada booking yang belum selesai — hadiah tak
+// harus dipilih saat create, dan bisa dipindah ke booking lain tanpa membatalkan.
+function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; onChanged: () => void }) {
+  const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
+  const status = String(booking.status || "").toLowerCase();
+  const open = !["completed", "cancelled", "canceled", "expired", "rejected", "no_show"].includes(status);
+  const rewardValue = Number(booking.loyalty_reward_value || 0);
+  const attached = rewardValue > 0;
+  const customerId = String(booking.customer_id || "");
+  const canAttach = open && !attached && Number(booking.discount_amount || 0) <= 0 && !!customerId && Number(booking.grand_total || 0) > 0;
+  const [info, setInfo] = useState<{ ready: boolean; value: number; label: string }>({ ready: false, value: 0, label: "" });
+  const [confirm, setConfirm] = useState<"attach" | "detach" | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!canAttach) {
+      setInfo((p) => (p.ready ? { ...p, ready: false } : p));
+      return;
+    }
+    let alive = true;
+    api
+      .get("/admin/loyalty/points", { params: { customer_id: customerId } })
+      .then((res) => {
+        if (!alive) return;
+        const d = res.data || {};
+        const v = Number(d.reward_value || 0);
+        setInfo({ ready: d.reward_available === true && v > 0, value: v, label: String(d.reward_label || "") });
+      })
+      .catch(() => alive && setInfo({ ready: false, value: 0, label: "" }));
+    return () => {
+      alive = false;
+    };
+  }, [canAttach, customerId, booking.discount_amount]);
+
+  const run = async () => {
+    const attach = confirm === "attach";
+    setBusy(true);
+    try {
+      if (attach) await api.post(`/bookings/${booking.id}/loyalty-reward`, {});
+      else await api.delete(`/bookings/${booking.id}/loyalty-reward`);
+      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas — bisa dipakai di booking lain");
+      setConfirm(null);
+      onChanged();
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal memproses hadiah");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!(attached && open) && !(info.ready && canAttach)) return null;
+  return (
+    <>
+      {attached && open ? (
+        <button
+          type="button"
+          onClick={() => setConfirm("detach")}
+          className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+        >
+          <Repeat className="h-3.5 w-3.5" /> Lepas hadiah
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setConfirm("attach")}
+          className="mt-1 w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
+        >
+          <BadgeCheck className="mr-1.5 h-4 w-4" />
+          Pakai hadiah stempel{info.value > 0 ? ` · maks Rp${formatIDR(info.value)}` : ""}
+        </Button>
+      )}
+      <Dialog open={confirm !== null} onOpenChange={(o) => !o && !busy && setConfirm(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{confirm === "attach" ? "Pakai hadiah stempel?" : "Lepas hadiah stempel?"}</DialogTitle>
+            <DialogDescription>
+              {confirm === "attach"
+                ? `${info.label ? `${info.label} · ` : ""}potongan maks Rp${formatIDR(info.value)} dipasang ke booking ini. Stempel baru dipotong saat booking selesai & lunas; hadiah bisa dilepas lagi sebelum itu.`
+                : `Potongan Rp${formatIDR(rewardValue)} dihapus dari tagihan dan hadiah kembali bisa dipakai di booking lain.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex gap-2">
+            <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirm(null)}>
+              Batal
+            </Button>
+            <Button className="flex-1" disabled={busy} onClick={run}>
+              {confirm === "attach" ? "Pakai hadiah" : "Lepas hadiah"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

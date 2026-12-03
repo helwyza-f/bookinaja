@@ -26,6 +26,7 @@ import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/center_dialog.dart';
 import '../ui/google_review_request.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/delete_txn_dialog.dart';
@@ -657,6 +658,8 @@ class _DetailView extends StatelessWidget {
               // Satu kartu tagihan gaya struk: item → promo → Total → Dibayar → Sisa.
               if (hasDiscount)
                 row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
+              // Pasang / lepas hadiah stempel kapan saja selama booking belum selesai.
+              if (auth.can(Perm.posOrderAdd)) _RewardControl(d: d, reload: reload),
               const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
               row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
               row('Dibayar', '− Rp${rupiah(d.paidAmount.clamp(0, d.grandTotal))}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.ink2),
@@ -2041,3 +2044,132 @@ class _CancelDialogState extends State<_CancelDialog> {
   }
 }
 
+
+/// Tombol pasang/lepas hadiah stempel di kartu Tagihan. "Lepas" muncul bila
+/// booking memakai hadiah & belum selesai; "Pakai hadiah stempel" muncul bila
+/// booking tanpa potongan lain dan pelanggan punya hadiah yang tersedia.
+class _RewardControl extends StatefulWidget {
+  const _RewardControl({required this.d, required this.reload});
+  final BookingDetail d;
+  final Future<void> Function() reload;
+  @override
+  State<_RewardControl> createState() => _RewardControlState();
+}
+
+class _RewardControlState extends State<_RewardControl> {
+  bool _ready = false;
+  int _value = 0;
+  String _label = '';
+  bool _busy = false;
+  String _checkedKey = '';
+
+  bool get _attached => widget.d.loyaltyRewardValue > 0;
+  bool get _open => !widget.d.isFinal && !widget.d.isCancelledStatus;
+  bool get _canAttach =>
+      _open && !_attached && widget.d.discountAmount <= 0 && widget.d.customerId.isNotEmpty && widget.d.grandTotal > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RewardControl old) {
+    super.didUpdateWidget(old);
+    _check();
+  }
+
+  Future<void> _check() async {
+    final key = '${widget.d.customerId}|${widget.d.discountAmount}|${widget.d.loyaltyRewardValue}|${widget.d.statusRaw}';
+    if (key == _checkedKey) return;
+    _checkedKey = key;
+    if (!_canAttach) {
+      if (_ready) setState(() => _ready = false);
+      return;
+    }
+    final info = await context.read<BookingRepository>().pointsBalance(widget.d.customerId);
+    if (!mounted) return;
+    setState(() {
+      _ready = info.rewardReady;
+      _value = info.rewardValue;
+      _label = info.rewardLabel;
+    });
+  }
+
+  Future<bool?> _confirm(String title, String message, String okLabel) => showDialog<bool>(
+        context: context,
+        builder: (ctx) => BkDialog(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: BKText.title),
+            const SizedBox(height: 8),
+            Text(message, style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4)),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(okLabel))),
+            ]),
+          ]),
+        ),
+      );
+
+  Future<void> _run(bool attach) async {
+    if (attach) {
+      final ok = await _confirm('Pakai hadiah stempel?',
+          '${_label.isNotEmpty ? '$_label · ' : ''}potongan maks Rp${rupiah(_value)} dipasang ke booking ini. '
+          'Stempel baru dipotong saat booking selesai & lunas; hadiah bisa dilepas lagi sebelum itu.',
+          'Pakai hadiah');
+      if (ok != true || !mounted) return;
+    } else {
+      final ok = await _confirm('Lepas hadiah stempel?',
+          'Potongan Rp${rupiah(widget.d.loyaltyRewardValue)} dihapus dari tagihan dan hadiah kembali bisa dipakai di booking lain.',
+          'Lepas hadiah');
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    final repo = context.read<BookingRepository>();
+    final toast = BkToast.loading(context, 'Memproses…');
+    try {
+      if (attach) {
+        await repo.attachLoyaltyReward(widget.d.id);
+      } else {
+        await repo.detachLoyaltyReward(widget.d.id);
+      }
+      await widget.reload();
+      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas — bisa dipakai di booking lain');
+    } catch (e) {
+      final s = '$e';
+      toast.error(s.startsWith('Exception: ') ? s.substring(11) : s);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_attached && _open) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _busy ? null : () => _run(false),
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), visualDensity: VisualDensity.compact, foregroundColor: BK.ink3),
+          icon: const Icon(Icons.undo_rounded, size: 16),
+          label: Text('Lepas hadiah', style: BKText.smallN.copyWith(fontWeight: FontWeight.w700)),
+        ),
+      );
+    }
+    if (_ready && _canAttach) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: OutlinedButton.icon(
+          onPressed: _busy ? null : () => _run(true),
+          style: OutlinedButton.styleFrom(foregroundColor: BK.live, side: const BorderSide(color: BK.live)),
+          icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+          label: Text('Pakai hadiah stempel${_value > 0 ? ' · maks Rp${rupiah(_value)}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}

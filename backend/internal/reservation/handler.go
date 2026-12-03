@@ -1003,3 +1003,21 @@ func (h *Handler) UpdateFormAnswers(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"form_answers": answers})
 }
+
+// AttachLoyaltyReward POST /bookings/:id/loyalty-reward — pasang hadiah stempel.
+func (h *Handler) AttachLoyaltyReward(c *gin.Context) {
+	if err := h.service.SetLoyaltyReward(c.Request.Context(), c.MustGet("tenantID").(string), c.Param("id"), true, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "HADIAH DIPASANG"})
+}
+
+// DetachLoyaltyReward DELETE /bookings/:id/loyalty-reward — lepas hadiah stempel.
+func (h *Handler) DetachLoyaltyReward(c *gin.Context) {
+	if err := h.service.SetLoyaltyReward(c.Request.Context(), c.MustGet("tenantID").(string), c.Param("id"), false, h.adminActor(c)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "HADIAH DILEPAS"})
+}
