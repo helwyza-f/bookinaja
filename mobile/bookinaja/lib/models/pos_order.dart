@@ -351,6 +351,11 @@ class PosOrderLine {
   final DateTime? createdAt;
   // Pilihan opsi menu (mis. "Cup") dari metadata.options.
   final List<String> options;
+  // Baris DB di balik kartu ini (kartu bisa gabungan beberapa baris identik).
+  final List<String> ids;
+  final List<int> rowQtys; // qty per baris DB, sejajar [ids]
+  final String fnbItemId;
+  final List<String> choiceIds;
 
   const PosOrderLine({
     required this.name,
@@ -360,6 +365,10 @@ class PosOrderLine {
     this.category,
     this.createdAt,
     this.options = const [],
+    this.ids = const [],
+    this.rowQtys = const [],
+    this.fnbItemId = '',
+    this.choiceIds = const [],
   });
 
   /// Kunci identitas item untuk penggabungan (nama + opsi + harga satuan).
@@ -375,6 +384,10 @@ class PosOrderLine {
       category: '${j['category'] ?? ''}'.trim().isEmpty ? null : '${j['category']}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
       options: optionLabelsFromMetadata(j['metadata']),
+      ids: '${j['id'] ?? ''}'.isEmpty ? const [] : ['${j['id']}'],
+      rowQtys: '${j['id'] ?? ''}'.isEmpty ? const [] : [money(j['quantity'] ?? 0)],
+      fnbItemId: '${j['fnb_item_id'] ?? ''}',
+      choiceIds: choiceIdsFromMetadata(j['metadata']),
     );
   }
 }

@@ -4,7 +4,7 @@
 // bisa dibayar tunai atau dibatalkan di sini. GET/POST /sales-orders/:id/*.
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Printer } from "lucide-react";
+import { ArrowLeft, Loader2, Minus, Plus, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -14,11 +14,29 @@ import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 import { getKasirMethodLabel } from "@/components/pos/pos-format";
-import { optionLabelsFromMetadata } from "@/lib/menu-options";
+import { optionLabelsFromMetadata, parseOptionGroups, parseVariants, sellableVariants } from "@/lib/menu-options";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+
+// Id pilihan opsi tersimpan di metadata baris (utk buka ulang pemilih).
+const choiceIdsOf = (metadata: unknown): string[] => {
+  let m = metadata;
+  if (typeof m === "string") {
+    try {
+      m = JSON.parse(m);
+    } catch {
+      return [];
+    }
+  }
+  const opts = (m as { options?: { choice_id?: string }[] } | null)?.options;
+  return Array.isArray(opts) ? opts.map((o) => String(o.choice_id || "")).filter(Boolean) : [];
+};
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
 type OrderItem = {
+  id?: string;
+  fnb_item_id?: string | null;
+  metadata?: unknown;
   item_name: string;
   quantity: number;
   unit_price: number;
@@ -87,6 +105,8 @@ const fmtDateTime = (iso?: string | null) => {
 const EVENT_LABEL: Record<string, string> = {
   created: "Pesanan dibuat",
   item_added: "Item ditambah",
+  item_updated: "Item diubah",
+  item_removed: "Item dihapus",
   payment: "Pembayaran",
   payment_submitted: "Bukti bayar diunggah",
   payment_rejected: "Pembayaran ditolak",
@@ -324,6 +344,76 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     }
   };
 
+  // ── Ubah / hapus item bon terbuka ─────────────────────────────────────────
+  const [itemBusy, setItemBusy] = useState<string | null>(null);
+  const [optTarget, setOptTarget] = useState<(OptionPickerTarget & { itemId: string }) | null>(null);
+  const errMsg = (e: unknown, fb: string) =>
+    (e as { response?: { data?: { error?: string } } })?.response?.data?.error || fb;
+
+  const putItem = async (it: OrderItem, qty: number, extra?: { choice_ids?: string[]; fnb_item_id?: string }) => {
+    if (!order || !it.id) return;
+    setItemBusy(it.id);
+    try {
+      if (qty <= 0) {
+        await api.delete(`/sales-orders/${order.id}/items/${it.id}`);
+        toast.success("Item dihapus");
+      } else {
+        await api.put(`/sales-orders/${order.id}/items/${it.id}`, {
+          item_name: it.item_name,
+          item_type: "fnb",
+          quantity: qty,
+          unit_price: it.unit_price,
+          fnb_item_id: extra?.fnb_item_id || it.fnb_item_id || undefined,
+          ...(extra?.choice_ids ? { choice_ids: extra.choice_ids } : {}),
+        });
+      }
+      await load();
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal mengubah item"));
+    } finally {
+      setItemBusy(null);
+    }
+  };
+
+  const removeItem = (it: OrderItem) => {
+    if (!window.confirm(`Hapus ${it.quantity}× ${it.item_name} dari pesanan?`)) return;
+    void putItem(it, 0);
+  };
+
+  // Ubah opsi/varian: cari menu induk di katalog lalu buka pemilih terisi.
+  const editOptions = async (it: OrderItem) => {
+    if (!it.id || !it.fnb_item_id) return;
+    setItemBusy(it.id);
+    try {
+      const res = await api.get("/fnb");
+      const raw: Record<string, unknown>[] = Array.isArray(res.data) ? res.data : res.data?.items || [];
+      const parent = raw.find(
+        (m) =>
+          String(m.id) === it.fnb_item_id ||
+          parseVariants(m.variants).some((v) => v.id === it.fnb_item_id),
+      );
+      const groups = parent ? parseOptionGroups(parent.option_groups) : [];
+      const variants = parent ? sellableVariants(parseVariants(parent.variants)) : [];
+      if (!parent || (!groups.length && !variants.length)) {
+        toast.error("Menu ini tak punya opsi / varian");
+        return;
+      }
+      setOptTarget({
+        itemId: it.id,
+        id: String(parent.id),
+        name: String(parent.name || it.item_name),
+        price: Number(parent.price || 0),
+        groups,
+        variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price, optionOverrides: v.option_overrides })),
+        edit: { key: it.id, choiceIds: choiceIdsOf(it.metadata), qty: it.quantity, variantId: it.fnb_item_id },
+      });
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal memuat menu"));
+    } finally {
+      setItemBusy(null);
+    }
+  };
+
   const cancelOrder = async () => {
     if (!order) return;
     if (!window.confirm(`Batalkan pesanan ${order.order_number}?`)) return;
@@ -408,6 +498,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   }
 
   const unpaid = order.status === "open" || order.payment_status === "unpaid";
+  // Item bisa diubah selama bon belum ditutup/dibatalkan (server menjaga sisanya).
+  const editable = !["completed", "cancelled"].includes(order.status);
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4 pb-28 md:p-6">
@@ -489,6 +581,46 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
               <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
                 {formatIDR(it.subtotal)}
               </span>
+              {editable && it.id ? (
+                <div className={cn("flex shrink-0 items-center gap-1", itemBusy === it.id && "pointer-events-none opacity-50")}>
+                  {it.fnb_item_id && optionLabelsFromMetadata(it.metadata).length ? (
+                    <button
+                      type="button"
+                      onClick={() => void editOptions(it)}
+                      title="Ubah opsi / varian"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => (it.quantity <= 1 ? removeItem(it) : void putItem(it, it.quantity - 1))}
+                    aria-label={it.quantity <= 1 ? "Hapus" : "Kurangi"}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                  >
+                    {it.quantity <= 1 ? <Trash2 className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void putItem(it, it.quantity + 1)}
+                    aria-label="Tambah"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  {it.quantity > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => removeItem(it)}
+                      title="Hapus item"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -727,6 +859,16 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
       ) : null}
+      <OptionPickerDialog
+        target={optTarget}
+        onClose={() => setOptTarget(null)}
+        onConfirm={(choiceIds, qty, variantId) => {
+          const t = optTarget;
+          const it = order.items.find((x) => x.id === t?.itemId);
+          setOptTarget(null);
+          if (it) void putItem(it, qty, { choice_ids: choiceIds, fnb_item_id: variantId || t?.id });
+        }}
+      />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import '../state/pos_controller.dart';
 import '../ui/stat_list_card.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/center_dialog.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/qty_input_sheet.dart';
 import '../ui/option_picker_sheet.dart';
@@ -376,7 +377,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             child: Column(
               children: [
                 for (int i = 0; i < items.length; i++) ...[
-                  _itemRow(items[i], last: i == items.length - 1),
+                  _itemRow(items[i], last: i == items.length - 1, order: order),
                 ],
               ],
             ),
@@ -514,6 +515,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           category: ex.category,
           createdAt: ex.createdAt,
           options: ex.options,
+          ids: [...ex.ids, ...it.ids],
+          rowQtys: [...ex.rowQtys, ...it.rowQtys],
+          fnbItemId: ex.fnbItemId,
+          choiceIds: ex.choiceIds,
         );
       }
     }
@@ -565,6 +570,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         return _TlEvent(e.createdAt!, Icons.receipt_long_rounded, BK.ink3, 'Pesanan dibuat', null);
       case 'item_added':
         return _TlEvent(e.createdAt!, Icons.add_shopping_cart_rounded, BK.accent, 'Item ditambahkan',
+            e.description.isEmpty ? null : e.description);
+      case 'item_updated':
+        return _TlEvent(e.createdAt!, Icons.edit_note_rounded, BK.pend, 'Item diubah',
+            e.description.isEmpty ? null : e.description);
+      case 'item_removed':
+        return _TlEvent(e.createdAt!, Icons.remove_shopping_cart_rounded, BK.crit, 'Item dihapus',
             e.description.isEmpty ? null : e.description);
       case 'payment':
         final sub = [amount, method == '-' ? null : method].where((x) => x != null).join(' · ');
@@ -1429,10 +1440,129 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);
 
-  Widget _itemRow(PosOrderLine item, {required bool last}) {
+  bool _canEditItem(PosOrderLine item) =>
+      _isOpen && item.ids.isNotEmpty && context.read<AuthController>().can(Perm.ordersEdit);
+
+  /// Menu aksi per item bon terbuka: ubah jumlah / opsi / hapus.
+  Future<void> _openItemActions(PosOrder order, PosOrderLine item) async {
+    final ctrl = context.read<PosController>();
+    if (!ctrl.menu.hasData) {
+      try {
+        await ctrl.load(silent: true);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final menu = ctrl.menu.data ?? const <MenuItem>[];
+    MenuItem? parent;
+    for (final m in menu) {
+      if (m.id == item.fnbItemId || m.variants.any((v) => v.id == item.fnbItemId)) {
+        parent = m;
+        break;
+      }
+    }
+    final canOptions = parent != null && (parent.hasOptions || parent.hasVariants);
+    final action = await showAdaptiveSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text(item.name, style: BKText.bodyStrong),
+            ),
+            ListTile(
+              leading: const Icon(Icons.exposure_rounded, color: BK.ink2),
+              title: const Text('Ubah jumlah'),
+              trailing: Text('${item.quantity}', style: BKText.bodyStrong),
+              onTap: () => Navigator.pop(ctx, 'qty'),
+            ),
+            if (canOptions)
+              ListTile(
+                leading: const Icon(Icons.tune_rounded, color: BK.ink2),
+                title: const Text('Ubah opsi / varian'),
+                onTap: () => Navigator.pop(ctx, 'options'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: BK.crit),
+              title: Text('Hapus item', style: TextStyle(color: BK.crit)),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    int? qty;
+    List<String>? choiceIds;
+    String? variantId;
+    switch (action) {
+      case 'qty':
+        qty = await showQtyInput(context, name: item.name, current: item.quantity);
+        if (qty == null || qty == item.quantity) return;
+      case 'options':
+        final pick = await showOptionPicker(
+          context,
+          parent!,
+          initialChoiceIds: item.choiceIds,
+          initialQty: item.quantity,
+          initialVariantId: item.fnbItemId,
+        );
+        if (pick == null) return;
+        qty = pick.qty;
+        choiceIds = pick.choiceIds;
+        variantId = pick.variantId ?? parent.id;
+      case 'delete':
+        if (!mounted) return;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => BkDialog(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Hapus ${item.name}?', style: BKText.bodyStrong),
+              const SizedBox(height: 6),
+              Text('${item.quantity} item dihapus dari pesanan ini.', style: BKText.captionN),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: BK.crit),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Hapus'),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        );
+        if (ok != true) return;
+        qty = 0;
+    }
+    if (!mounted || qty == null) return;
+    setState(() => _acting = true);
+    try {
+      await ctrl.editOrderLine(order.id, item, qty: qty, choiceIds: choiceIds, fnbItemId: variantId);
+      if (!mounted) return;
+      BkToast.success(context, qty == 0 ? 'Item dihapus' : 'Item diperbarui');
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        BkToast.error(context, 'Gagal mengubah item', subtitle: e.toString().replaceFirst('Exception: ', ''));
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Widget _itemRow(PosOrderLine item, {required bool last, required PosOrder order}) {
+    final editable = _canEditItem(item);
     return Column(
       children: [
-        Padding(
+        InkWell(
+          onTap: editable && !_acting ? () => _openItemActions(order, item) : null,
+          child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1472,8 +1602,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 'Rp${rupiah(item.subtotal)}',
                 style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900),
               ),
+              if (editable) ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.more_vert_rounded, size: 18, color: BK.ink3),
+              ],
             ],
           ),
+        ),
         ),
         if (!last) const Divider(height: 1, thickness: 1, color: BK.line),
       ],

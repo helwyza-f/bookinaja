@@ -192,6 +192,21 @@ String cartKey(String itemId, [List<String> choiceIds = const []]) {
   return (id: key.substring(0, i), choiceIds: key.substring(i + 1).split(',').where((s) => s.isNotEmpty).toList());
 }
 
+/// Opsi tersimpan di metadata baris order → id pilihan (utk ubah baris).
+List<String> choiceIdsFromMetadata(dynamic metadata) {
+  var m = metadata;
+  if (m is String) {
+    try {
+      m = jsonDecode(m);
+    } catch (_) {
+      return const [];
+    }
+  }
+  final opts = m is Map ? m['options'] : null;
+  if (opts is! List) return const [];
+  return opts.whereType<Map>().map((o) => '${o['choice_id'] ?? ''}').where((s) => s.isNotEmpty).toList();
+}
+
 /// Opsi tersimpan di metadata baris order → label ("Cup").
 List<String> optionLabelsFromMetadata(dynamic metadata) {
   var m = metadata;

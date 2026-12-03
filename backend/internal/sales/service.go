@@ -747,25 +747,38 @@ func (s *Service) UpdateItem(ctx context.Context, tenantID, orderID, itemID uuid
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
+	old, err := s.findItem(ctx, orderID, itemID)
+	if err != nil {
+		return err
+	}
+	if input.Quantity <= 0 {
+		return s.DeleteItem(ctx, tenantID, orderID, itemID)
+	}
 
 	// Ubah qty/harga tanpa menyebut opsi → pertahankan pilihan opsi lama (mis.
 	// Cup) agar tak terreset ke default.
 	if input.ChoiceIDs == nil {
-		if items, err := s.repo.ListItemsByOrder(ctx, orderID); err == nil {
-			for _, it := range items {
-				if it.ID == itemID {
-					input.ChoiceIDs = choiceIDsFromMetadata(it.Metadata)
-					break
-				}
-			}
-		}
+		input.ChoiceIDs = choiceIDsFromMetadata(old.Metadata)
 	}
 	item, err := s.prepareOrderItem(ctx, tenantID, orderID, input)
 	if err != nil {
 		return err
 	}
+	if err := guardBelowPaid(order, item.Subtotal-old.Subtotal); err != nil {
+		return err
+	}
 	item.UpdatedAt = time.Now()
-	return s.repo.UpdateItem(ctx, tenantID, orderID, itemID, *item)
+	if err := s.repo.UpdateItem(ctx, tenantID, orderID, itemID, *item); err != nil {
+		return err
+	}
+	label := strings.TrimSpace(item.ItemName)
+	if old.Quantity != item.Quantity {
+		label = fmt.Sprintf("%s %d → %d", label, old.Quantity, item.Quantity)
+	} else {
+		label += " (opsi diubah)"
+	}
+	s.recordEvent(ctx, tenantID, orderID, "item_updated", label, 0, "")
+	return nil
 }
 
 func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid.UUID) error {
@@ -776,7 +789,63 @@ func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
-	return s.repo.DeleteItem(ctx, tenantID, orderID, itemID)
+	old, err := s.findItem(ctx, orderID, itemID)
+	if err != nil {
+		return err
+	}
+	if items, err := s.repo.ListItemsByOrder(ctx, orderID); err == nil && len(items) <= 1 {
+		return errors.New("item terakhir tak bisa dihapus — batalkan pesanan saja")
+	}
+	if err := guardBelowPaid(order, -old.Subtotal); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteItem(ctx, tenantID, orderID, itemID); err != nil {
+		return err
+	}
+	label := strings.TrimSpace(old.ItemName)
+	if old.Quantity > 1 {
+		label = fmt.Sprintf("%s ×%d", label, old.Quantity)
+	}
+	s.recordEvent(ctx, tenantID, orderID, "item_removed", label, 0, "")
+	return nil
+}
+
+func (s *Service) findItem(ctx context.Context, orderID, itemID uuid.UUID) (*OrderItem, error) {
+	items, err := s.repo.ListItemsByOrder(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].ID == itemID {
+			return &items[i], nil
+		}
+	}
+	return nil, errors.New("item tidak ditemukan")
+}
+
+// guardBelowPaid menolak perubahan yg membuat total < yg sudah dibayar (belum
+// ada alur refund/kembalian otomatis utk bon terbuka).
+func guardBelowPaid(order *Order, delta float64) error {
+	if delta >= 0 || order.PaidAmount <= 0 {
+		return nil
+	}
+	if order.GrandTotal+delta < order.PaidAmount-0.5 {
+		return fmt.Errorf("sudah dibayar Rp%s — total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
+	}
+	return nil
+}
+
+func formatThousands(v float64) string {
+	n := int64(math.Round(v))
+	str := strconv.FormatInt(n, 10)
+	out := []byte{}
+	for i, c := range []byte(str) {
+		if i > 0 && (len(str)-i)%3 == 0 {
+			out = append(out, '.')
+		}
+		out = append(out, c)
+	}
+	return string(out)
 }
 
 func (s *Service) Checkout(ctx context.Context, tenantID, orderID uuid.UUID, input CheckoutInput) error {

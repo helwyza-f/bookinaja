@@ -1205,6 +1205,43 @@ class PosController extends ChangeNotifier {
   Future<List<PosOrder>> fetchOpenOrders() => _repo.listOpenOrders();
 
   /// Tambah beberapa item ke pesanan terbuka.
+  /// Ubah kartu item bon terbuka (bisa gabungan beberapa baris DB): baris
+  /// pertama dapat qty/opsi baru, sisanya dihapus. qty 0 = hapus semua.
+  /// Urutan dijaga agar total sementara tak turun di bawah total akhir (server
+  /// menolak bila total < yg sudah dibayar).
+  Future<void> editOrderLine(
+    String orderId,
+    PosOrderLine line, {
+    required int qty,
+    List<String>? choiceIds,
+    String? fnbItemId,
+  }) async {
+    if (line.ids.isEmpty) throw Exception('Item tak bisa diubah');
+    final unit = line.quantity > 0 ? (line.subtotal / line.quantity).round() : line.unitPrice;
+    Future<void> updateFirst() => _repo.updateItem(orderId, line.ids.first,
+        name: line.name, qty: qty, unitPrice: unit, fnbItemId: fnbItemId ?? line.fnbItemId, choiceIds: choiceIds);
+    Future<void> deleteRest() async {
+      for (final id in line.ids.skip(1)) {
+        await _repo.deleteItem(orderId, id);
+      }
+    }
+
+    if (qty <= 0) {
+      for (final id in line.ids) {
+        await _repo.deleteItem(orderId, id);
+      }
+    } else if (qty >= line.rowQtys.first) {
+      await updateFirst();
+      await deleteRest();
+    } else {
+      await deleteRest();
+      await updateFirst();
+    }
+    RealtimeBus.instance.publish(
+      RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+    );
+  }
+
   Future<void> addItemsToOrder(String orderId, List<CartLine> lines) async {
     for (final l in lines) {
       await _repo.addItem(

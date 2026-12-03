@@ -227,6 +227,30 @@ class PosRepository {
     });
   }
 
+  /// Ubah qty/opsi satu baris item bon terbuka (harga dihitung server).
+  Future<void> updateItem(
+    String orderId,
+    String itemId, {
+    required String name,
+    required int qty,
+    required int unitPrice,
+    String? fnbItemId,
+    List<String>? choiceIds,
+  }) async {
+    await _api.put('/sales-orders/$orderId/items/$itemId', body: {
+      'item_name': name,
+      'item_type': 'fnb',
+      'quantity': qty,
+      'unit_price': unitPrice,
+      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+      'choice_ids': ?choiceIds,
+    });
+  }
+
+  Future<void> deleteItem(String orderId, String itemId) async {
+    await _api.delete('/sales-orders/$orderId/items/$itemId');
+  }
+
   /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar
   /// dengan nominal sama dipakai ulang oleh backend.
   Future<GatewayCheckout> autoQrisCheckout(String orderId) async {

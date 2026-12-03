@@ -922,6 +922,29 @@ func (h *Handler) SetFulfillment(c *gin.Context) {
 // kasir yang baru dibuat & belum dibayar dibatalkan otomatis oleh klien saat
 // keranjang berubah — itu tak perlu PIN. PIN wajib bila order sudah ada
 // pembayaran ATAU sudah "hidup" > 30 menit (open bill yang sudah jalan).
+// ItemEditNeedsManagerPin: ubah/hapus item bon terbuka butuh PIN (aksi
+// order_cancel) bila sudah ada pembayaran atau pesanan sudah diproses dapur —
+// cegah item dihapus setelah pelanggan bayar. Bon belum dibayar bebas diedit.
+func (h *Handler) ItemEditNeedsManagerPin(c *gin.Context) bool {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		return true
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return true
+	}
+	order, err := h.service.repo.GetByID(c.Request.Context(), tenantID, orderID)
+	if err != nil || order == nil {
+		return false
+	}
+	switch order.FulfillmentStatus {
+	case "preparing", "ready", "served":
+		return true
+	}
+	return order.PaidAmount > 0
+}
+
 func (h *Handler) CancelNeedsManagerPin(c *gin.Context) bool {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
