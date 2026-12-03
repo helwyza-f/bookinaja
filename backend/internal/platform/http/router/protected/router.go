@@ -803,6 +803,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/cancellations", fullReports, cfg.BillingHandler.GetTenantCancellationReport)
 				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
 				reports.GET("/utilization", fullReports, cfg.BillingHandler.GetTenantUtilization)
+				// Laporan Booking: ringkasan/funnel, okupansi % (vs jam buka), heatmap jam main.
+				reports.GET("/booking-insight", fullReports, cfg.BillingHandler.GetTenantBookingInsight)
 				// Transaksi dihapus (soft-delete) — audit owner: siapa/kapan/alasan.
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.

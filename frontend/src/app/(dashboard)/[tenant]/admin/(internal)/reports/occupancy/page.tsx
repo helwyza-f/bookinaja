@@ -20,6 +20,172 @@ import { ReportHeader, ReportHero } from "../report-shell";
 
 type Row = Record<string, unknown>;
 
+type BookingInsight = {
+  summary: {
+    total: number; completed: number; active: number; upcoming: number;
+    cancelled: number; no_show: number; valid: number; revenue: number;
+    avg_value: number; hours_sold: number; avg_duration_hours: number;
+    avg_lead_days: number; cancel_rate_pct: number;
+  };
+  occupancy: {
+    open_hours: number; days: number; overall_pct: number; booked_hours: number;
+    resources: { name: string; bookings: number; hours: number; revenue: number; pct: number }[];
+  };
+  heatmap: number[][];
+};
+
+const DAY_LABELS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+// Urutan tampil Senin → Minggu.
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="mt-0.5 text-base font-bold text-slate-950 dark:text-white">{value}</div>
+      {sub ? <div className="text-[11px] text-slate-500 dark:text-slate-400">{sub}</div> : null}
+    </div>
+  );
+}
+
+function BookingSummaryCard({ data }: { data: BookingInsight }) {
+  const s = data.summary;
+  const funnel = [
+    { label: "Selesai", n: s.completed, cls: "bg-emerald-500" },
+    { label: "Berjalan", n: s.active, cls: "bg-sky-500" },
+    { label: "Akan datang", n: s.upcoming, cls: "bg-indigo-400" },
+    { label: "Batal", n: s.cancelled, cls: "bg-rose-400" },
+    { label: "No-show", n: s.no_show, cls: "bg-amber-400" },
+  ];
+  return (
+    <Card className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+      <h2 className="text-sm font-semibold text-slate-950 dark:text-white">Ringkasan booking</h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Total booking" value={String(s.total)} sub={`${s.valid} terlaksana/terjadwal`} />
+        <Stat label="Rata-rata nilai" value={formatIDR(s.avg_value)} sub="per booking" />
+        <Stat label="Jam terjual" value={`${s.hours_sold.toLocaleString("id-ID")} jam`} sub={`rata-rata ${s.avg_duration_hours.toLocaleString("id-ID")} jam`} />
+        <Stat label="Dipesan" value={`${s.avg_lead_days.toLocaleString("id-ID")} hari`} sub="sebelum main (rata-rata)" />
+      </div>
+      {s.total > 0 ? (
+        <div className="space-y-2">
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+            {funnel.map((f) =>
+              f.n > 0 ? <div key={f.label} className={f.cls} style={{ width: `${(f.n * 100) / s.total}%` }} /> : null,
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+            {funnel.map((f) => (
+              <span key={f.label} className="inline-flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${f.cls}`} />
+                {f.label} <b className="text-slate-900 dark:text-white">{f.n}</b>
+              </span>
+            ))}
+          </div>
+          {s.cancel_rate_pct > 0 ? (
+            <p className="text-xs text-slate-500">Batal + no-show {s.cancel_rate_pct.toLocaleString("id-ID")}% dari semua booking.</p>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function OccupancyCard({ data }: { data: BookingInsight }) {
+  const o = data.occupancy;
+  const rows = [...o.resources].sort((a, b) => b.pct - a.pct || b.hours - a.hours);
+  return (
+    <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950">
+      <div className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+        <h2 className="text-sm font-semibold text-slate-950 dark:text-white">Tingkat terisi per resource</h2>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          Jam terpakai dibanding jam buka ({o.open_hours.toLocaleString("id-ID")} jam dalam {o.days} hari, per resource).
+        </p>
+      </div>
+      <div className="divide-y divide-slate-100 dark:divide-white/10">
+        {rows.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-slate-500">Belum ada resource.</p>
+        ) : (
+          rows.map((r) => (
+            <div key={r.name} className="px-4 py-3">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate font-medium text-slate-900 dark:text-white">{r.name}</span>
+                <span className="shrink-0 font-bold tabular-nums text-slate-950 dark:text-white">{r.pct.toLocaleString("id-ID")}%</span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                <div
+                  className={r.pct >= 60 ? "h-full bg-emerald-500" : r.pct >= 25 ? "h-full bg-sky-500" : "h-full bg-amber-400"}
+                  style={{ width: `${Math.min(r.pct, 100)}%` }}
+                />
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                {r.bookings} booking · {r.hours.toLocaleString("id-ID")} jam · {formatIDR(r.revenue)}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function HeatmapCard({ data }: { data: BookingInsight }) {
+  const grid = data.heatmap || [];
+  let max = 0;
+  let minH = 24;
+  let maxH = -1;
+  grid.forEach((row) =>
+    (row || []).forEach((n, h) => {
+      if (n > 0) {
+        max = Math.max(max, n);
+        minH = Math.min(minH, h);
+        maxH = Math.max(maxH, h);
+      }
+    }),
+  );
+  if (max === 0) return null;
+  const hours = Array.from({ length: maxH - minH + 1 }, (_, i) => minH + i);
+  let peak = { d: 0, h: 0, n: 0 };
+  grid.forEach((row, d) => (row || []).forEach((n, h) => { if (n > peak.n) peak = { d, h, n }; }));
+  return (
+    <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
+      <h2 className="text-sm font-semibold text-slate-950 dark:text-white">Jam ramai</h2>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+        Jam main yang terisi booking per hari. Paling ramai: {DAY_LABELS[peak.d]} {String(peak.h).padStart(2, "0")}.00.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="border-separate border-spacing-0.5 text-[10px] text-slate-500">
+          <thead>
+            <tr>
+              <th />
+              {hours.map((h) => (
+                <th key={h} className="w-7 font-medium">{String(h).padStart(2, "0")}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAY_ORDER.map((d) => (
+              <tr key={d}>
+                <td className="pr-1.5 font-medium">{DAY_LABELS[d]}</td>
+                {hours.map((h) => {
+                  const n = grid[d]?.[h] || 0;
+                  return (
+                    <td
+                      key={h}
+                      title={`${DAY_LABELS[d]} ${String(h).padStart(2, "0")}.00 — ${n} jam terisi`}
+                      className="h-6 w-7 rounded bg-slate-100 dark:bg-white/[0.06]"
+                      style={n > 0 ? { backgroundColor: `rgba(37, 99, 235, ${0.15 + (0.85 * n) / max})` } : undefined}
+                    />
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 const formatIDR = (value?: number) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
@@ -98,15 +264,21 @@ export default function OccupancyReportPage() {
   const range = period.range;
   const [byResource, setByResource] = useState<Row[]>([]);
   const [byTable, setByTable] = useState<Row[]>([]);
+  const [insight, setInsight] = useState<BookingInsight | null>(null);
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setRefreshing(true);
-      const res = await api.get("/reports/utilization", {
-        params: { from: range.from, to: range.to },
-      });
+      const params = { from: range.from, to: range.to };
+      const [res, ins] = await Promise.all([
+        api.get("/reports/utilization", { params }),
+        showResource
+          ? api.get("/reports/booking-insight", { params }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      setInsight(ins?.data?.summary ? (ins.data as BookingInsight) : null);
       const data = res.data || {};
       setByResource(Array.isArray(data.by_resource?.items) ? data.by_resource.items : []);
       setByTable(Array.isArray(data.by_table?.items) ? data.by_table.items : []);
@@ -116,7 +288,7 @@ export default function OccupancyReportPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [range.from, range.to]);
+  }, [range.from, range.to, showResource]);
 
   useEffect(() => {
     void load();
@@ -152,21 +324,33 @@ export default function OccupancyReportPage() {
       <ReportPeriodBar period={period} />
       {/* Hero: total pemakaian (mirror _DetailHero okupansi mobile) */}
       <ReportHero
-        caption="Okupansi"
+        caption={showResource && insight ? "Rata-rata terisi" : "Okupansi"}
         value={
-          showResource
+          showResource && insight
+            ? `${insight.occupancy.overall_pct.toLocaleString("id-ID")}%`
+            : showResource
             ? `${byResource.reduce((t, r) => t + Number(r.hours || 0), 0).toLocaleString("id-ID")} jam`
             : `${byTable.reduce((t, r) => t + Number(r.orders || 0), 0)} order`
         }
         sub={
-          showResource
+          showResource && insight
+            ? `${insight.occupancy.booked_hours.toLocaleString("id-ID")} jam terpakai dari ${(insight.occupancy.open_hours * insight.occupancy.resources.length).toLocaleString("id-ID")} jam buka · ${insight.summary.valid} booking`
+            : showResource
             ? `${byResource.reduce((t, r) => t + Number(r.bookings || 0), 0)} booking di ${byResource.length} resource`
             : `${byTable.length} meja terpakai`
         }
         loading={loading}
       />
 
-      {showResource ? (
+      {showResource && insight ? (
+        <>
+          <BookingSummaryCard data={insight} />
+          <OccupancyCard data={insight} />
+          <HeatmapCard data={insight} />
+        </>
+      ) : null}
+
+      {showResource && !insight ? (
         <UtilizationTable
           title="Pemakaian resource"
           description="Booking per unit — jumlah booking, total jam, dan pendapatan."

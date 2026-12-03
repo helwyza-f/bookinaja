@@ -1588,3 +1588,8 @@ func realBalanceDue(b BookingPaymentSnapshot) float64 {
 	}
 	return 0
 }
+
+// BookingInsight — laporan Booking (ringkasan, okupansi %, heatmap jam main).
+func (s *Service) BookingInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (BookingInsightRes, error) {
+	return s.repo.BookingInsight(ctx, tenantID, q)
+}
