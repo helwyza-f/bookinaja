@@ -111,7 +111,12 @@ export default function InventoryPage() {
   const [tab, setTab] = useState(
     tabParam === "stock" ? "produk" : tabParam === "recipe" ? "menu" : tabParam ?? "",
   );
+  // Kartu Siapkan stok disembunyikan — tersimpan per tenant (host+path tenant).
+  const hideKey = typeof window !== "undefined" ? `inv_setup_hidden:${window.location.host}:${window.location.pathname.split("/admin")[0]}` : "";
   const [hideNext, setHideNext] = useState(false);
+  useEffect(() => {
+    if (hideKey && window.localStorage.getItem(hideKey) === "1") setHideNext(true);
+  }, [hideKey]);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
@@ -403,7 +408,9 @@ export default function InventoryPage() {
         const menuTotal = recipeMenus.length + untracked.length;
         const done =
           !canAdjust ||
-          ((ingredients.length === 0 || filled === ingredients.length) && (untracked.length === 0 || hideNext));
+          hideNext ||
+          // Lacak sebagian saja itu sah: resep cukup ≥1 menu, tak wajib semua.
+          ((ingredients.length === 0 || filled === ingredients.length) && (menuTotal === 0 || recipeMenus.length > 0));
         return done ? (
           <StockHero items={[...tracked, ...ingredients]} />
         ) : (
@@ -412,8 +419,11 @@ export default function InventoryPage() {
             total={ingredients.length}
             recipes={recipeMenus.length}
             menuTotal={menuTotal}
-            canHide={filled === ingredients.length}
-            onHide={() => setHideNext(true)}
+            canHide
+            onHide={() => {
+              setHideNext(true);
+              if (hideKey) window.localStorage.setItem(hideKey, "1");
+            }}
             onFill={() => setReceiveOpen(true)}
             onRecipe={() => router.push("/admin/inventory/lacak?mode=recipe")}
           />
@@ -835,12 +845,11 @@ function SetupCard({
   onFill: () => void;
   onRecipe: () => void;
 }) {
-  const row = (no: number, title: string, done: number, all: number, onClick: () => void) => {
-    const ok = all > 0 && done >= all;
+  const row = (no: number, title: string, done: number, all: number, onClick: () => void, okOverride?: boolean, right?: string) => {
+    const ok = okOverride ?? (all > 0 && done >= all);
     return (
       <button
         type="button"
-        disabled={ok}
         onClick={onClick}
         className="flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left hover:bg-muted/50 disabled:hover:bg-transparent"
       >
@@ -855,13 +864,13 @@ function SetupCard({
         <span className="min-w-0 flex-1">
           <span className={cn("block text-sm font-semibold", ok && "text-muted-foreground")}>{title}</span>
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${all ? (done / all) * 100 : 0}%` }} />
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${ok ? 100 : all ? (done / all) * 100 : 0}%` }} />
           </span>
         </span>
         <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-          {done}/{all}
+          {right ?? `${done}/${all}`}
         </span>
-        {!ok && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </button>
     );
   };
@@ -875,10 +884,10 @@ function SetupCard({
           </Button>
         )}
       </div>
-      <div className="text-xs text-muted-foreground">Dua langkah, lalu stok jalan otomatis.</div>
+      <div className="text-xs text-muted-foreground">Lacak bahan &amp; menu pilihanmu saja — tak harus semua.</div>
       <div className="mt-1">
         {total > 0 && row(1, "Isi stok awal", filled, total, onFill)}
-        {menuTotal > 0 && row(2, "Pasang resep", recipes, menuTotal, onRecipe)}
+        {menuTotal > 0 && row(2, "Pasang resep", recipes, menuTotal, onRecipe, recipes > 0, recipes > 0 ? `${recipes} menu` : "belum ada")}
       </div>
     </Card>
   );

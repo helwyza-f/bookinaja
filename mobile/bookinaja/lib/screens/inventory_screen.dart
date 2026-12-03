@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../models/inventory.dart';
@@ -60,7 +61,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   // Tab tampil mengikuti isi (PRD onboarding Stok): Produk | Bahan baku | Menu.
   // Tab yang kosong disembunyikan; toko barang jadi cukup melihat "Produk".
   String _tab = '';
-  bool _hideNext = false; // banner langkah berikutnya ditutup (sesi ini)
+  bool _hideNext = false; // kartu Siapkan stok disembunyikan (tersimpan per tenant)
   List<InventoryItem> _untracked = const []; // belum dilacak
   List<RecipeMenu> _recipeMenus = const []; // menu berbasis resep
   bool _loading = true;
@@ -71,6 +72,21 @@ class _InventoryScreenState extends State<InventoryScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadHidden();
+  }
+
+  String get _hideKey => 'inv_setup_hidden_${context.read<AuthController>().workspace?.slug ?? ''}';
+
+  Future<void> _loadHidden() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (prefs.getBool(_hideKey) == true) setState(() => _hideNext = true);
+  }
+
+  Future<void> _hideSetup() async {
+    setState(() => _hideNext = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hideKey, true);
   }
 
   Future<void> _load() async {
@@ -419,13 +435,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
   int get _filledN => _ingredients.where((e) => !_fresh(e)).length;
   int get _menuTotal => _recipeMenus.length + _untracked.length;
   bool get _setupDone =>
-      !_canAdjust || ((_ingredients.isEmpty || _filledN == _ingredients.length) && (_untracked.isEmpty || _hideNext));
+      // Lacak sebagian saja itu sah: resep tak wajib di semua menu (≥1 cukup),
+      // bahan dihitung dari yg dibuat; bisa juga disembunyikan permanen.
+      !_canAdjust ||
+      _hideNext ||
+      ((_ingredients.isEmpty || _filledN == _ingredients.length) && (_menuTotal == 0 || _recipeMenus.isNotEmpty));
 
   Widget _setupCard() {
-    Widget row(int no, String title, int done, int total, VoidCallback onTap) {
-      final ok = total > 0 && done >= total;
+    Widget row(int no, String title, int done, int total, VoidCallback onTap, {bool? okOverride, String? right}) {
+      final ok = okOverride ?? (total > 0 && done >= total);
       return InkWell(
-        onTap: ok ? null : onTap,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(BK.r10),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
@@ -450,7 +470,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: total == 0 ? 0 : done / total,
+                    value: ok ? 1 : (total == 0 ? 0 : done / total),
                     minHeight: 4,
                     backgroundColor: BK.card2,
                     color: BK.accent,
@@ -459,8 +479,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ]),
             ),
             const SizedBox(width: 12),
-            Text('$done/$total', style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
-            if (!ok) const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+            Text(right ?? '$done/$total', style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
           ]),
         ),
       );
@@ -471,19 +491,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('Siapkan stok', style: BKText.title)),
-          // Menu tanpa resep bisa memang disengaja → boleh disembunyikan.
-          if (_filledN == _ingredients.length)
-            TextButton(
-              onPressed: () => setState(() => _hideNext = true),
+          // Lacak sebagian saja / pakai tanpa checklist → sembunyikan permanen.
+          TextButton(
+              onPressed: _hideSetup,
               style: TextButton.styleFrom(foregroundColor: BK.ink3, visualDensity: VisualDensity.compact),
               child: const Text('Sembunyikan'),
             ),
         ]),
-        Text('Dua langkah, lalu stok jalan otomatis.', style: BKText.captionN.copyWith(color: BK.ink3)),
+        Text('Lacak bahan & menu pilihanmu saja — tak harus semua.', style: BKText.captionN.copyWith(color: BK.ink3)),
         const SizedBox(height: 4),
         if (_ingredients.isNotEmpty) row(1, 'Isi stok awal', _filledN, _ingredients.length, _openReceive),
         if (_menuTotal > 0)
-          row(2, 'Pasang resep', _recipeMenus.length, _menuTotal, () => _openTrackPicker(recipeMode: true)),
+          row(2, 'Pasang resep', _recipeMenus.length, _menuTotal, () => _openTrackPicker(recipeMode: true),
+              okOverride: _recipeMenus.isNotEmpty,
+              right: _recipeMenus.isEmpty ? 'belum ada' : '${_recipeMenus.length} menu'),
       ]),
     );
   }
