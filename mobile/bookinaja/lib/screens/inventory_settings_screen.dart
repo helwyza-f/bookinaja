@@ -20,6 +20,16 @@ class InventorySettingsScreen extends StatefulWidget {
 class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Selalu ambil setelan terbaru dari server saat layar dibuka — jangan
+    // percaya cache (bisa default OFF bila load saat login gagal).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<InventoryController>().ensureLoaded(force: true);
+    });
+  }
+
   // Nyalakan langsung; matikan → konfirmasi dulu (data stok/resep tetap tersimpan
   // tapi pemotongan otomatis berhenti & menu stok disembunyikan).
   Future<void> _onToggleEnabled(InventorySettings s, bool v) async {
@@ -65,6 +75,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
   Widget build(BuildContext context) {
     final ctrl = context.watch<InventoryController>();
     final s = ctrl.settings;
+    final ready = ctrl.settingsLoaded;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -91,7 +102,9 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
               child: Column(children: [
                 _switchRow('Aktifkan Stok & Inventory',
                     'Tampilkan menu stok & aktifkan pelacakan.', s.enabled,
-                    (v) => _onToggleEnabled(s, v)),
+                    // Belum termuat → kunci saklar supaya tak menyimpan setelan
+                    // default (OFF) di atas setelan server.
+                    ready ? (v) => _onToggleEnabled(s, v) : null),
                 if (s.enabled) ...[
                   const Divider(height: 1, color: BK.line),
                   _switchRow('Izinkan stok minus',
@@ -116,7 +129,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
     );
   }
 
-  Widget _switchRow(String title, String sub, bool value, ValueChanged<bool> onChanged) {
+  Widget _switchRow(String title, String sub, bool value, ValueChanged<bool>? onChanged) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(children: [

@@ -439,9 +439,9 @@ class _KasirScreenState extends State<KasirScreen> {
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: on ? BK.ink : BK.card,
+                color: on ? BK.accent : BK.card,
                 borderRadius: BorderRadius.circular(BK.rPill),
-                border: Border.all(color: on ? BK.ink : BK.line),
+                border: Border.all(color: on ? BK.accent : BK.line),
               ),
               child: Text(
                 cat,

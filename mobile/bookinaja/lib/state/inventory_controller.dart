@@ -48,10 +48,13 @@ class InventoryController extends ChangeNotifier {
     try {
       settings = await _repo.getSettings();
       error = null;
+      settingsLoaded = true;
     } catch (e) {
+      // Jangan tandai "sudah dimuat" saat gagal (mis. token belum siap tepat
+      // setelah login di device baru) — kalau ditandai, default OFF menempel
+      // sampai app restart & tombol tampil mati walau di server aktif.
       error = '$e';
     } finally {
-      settingsLoaded = true;
       notifyListeners();
     }
   }

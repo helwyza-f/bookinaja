@@ -200,9 +200,18 @@ func (r *Repository) overlayRecipes(ctx context.Context, tenantID uuid.UUID, ite
 			portions[row.ItemID] = p
 		}
 	}
+	// Tenant mengizinkan stok minus → porsi resep tak boleh jadi pembatas jual.
+	// Kirim -1 (n/a) supaya kasir web/mobile tak menandai "Habis" & tak memblokir
+	// tambah item hanya karena stok bahan belum diisi.
+	var allowNegative bool
+	_ = r.db.GetContext(ctx, &allowNegative,
+		`SELECT inventory_allow_negative FROM tenants WHERE id = $1`, tenantID)
 	for i := range items {
 		if p, ok := portions[items[i].ID]; ok {
 			items[i].HasRecipe = true
+			if allowNegative {
+				p = -1
+			}
 			items[i].RecipePortions = p
 		} else {
 			items[i].RecipePortions = -1
