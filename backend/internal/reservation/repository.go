@@ -857,7 +857,7 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 
 	// Hydrate data relasi
 	err = r.HydrateBooking(ctx, &b)
@@ -1066,7 +1066,7 @@ func (r *Repository) GetByToken(ctx context.Context, token uuid.UUID) (*BookingD
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1117,7 +1117,7 @@ func (r *Repository) FindByIDForCustomer(ctx context.Context, id, tenantID, cust
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1164,7 +1164,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1614,7 +1614,7 @@ func (r *Repository) FindActiveSessions(ctx context.Context, tenantID uuid.UUID)
 	}
 
 	for i := range res {
-		normalizeBookingFinancials(&res[i].Booking, res[i].TotalResource, res[i].TotalFnb)
+		normalizeDetailFinancials(&res[i])
 		// Catatan: Biasanya tidak perlu Hydrate penuh untuk view list agar hemat query
 		res[i].Options = []BookingOptionDetail{}
 		res[i].Orders = []OrderItem{}
@@ -2381,7 +2381,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 	}
 
 	for i := range res {
-		normalizeBookingFinancials(&res[i].Booking, res[i].TotalResource, res[i].TotalFnb)
+		normalizeDetailFinancials(&res[i])
 	}
 	if useCache {
 		r.cacheSet(ctx, cacheKey, res, 30*time.Second)
@@ -3319,4 +3319,21 @@ func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingI
 	}
 	r.InvalidateBookingCacheByID(ctx, bookingID)
 	return nil
+}
+
+// normalizeDetailFinancials — BookingDetail punya field GrandTotal &
+// DiscountAmount sendiri yang MEMBAYANGI field Booking (sqlx mengisi yang
+// terluar, json pun menulis yang terluar). Tanpa sinkron, Booking.GrandTotal &
+// DiscountAmount = 0 saat normalisasi → grand total dihitung ulang dari subtotal
+// tanpa potongan & balance_due palsu (mis. booking tebus hadiah total 0 tampil
+// "Menunggu pelunasan" dgn sisa = nilai potongan). Sinkron dua arah.
+func normalizeDetailFinancials(b *BookingDetail) {
+	if b == nil {
+		return
+	}
+	b.Booking.GrandTotal = b.GrandTotal
+	b.Booking.DiscountAmount = b.DiscountAmount
+	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	b.GrandTotal = b.Booking.GrandTotal
+	b.DiscountAmount = b.Booking.DiscountAmount
 }
