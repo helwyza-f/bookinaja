@@ -452,6 +452,56 @@ func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardTok
 	return &card, prog, nil
 }
 
+// SetStamps mengatur jumlah stempel kartu pelanggan ke nilai absolut (admin):
+// migrasi catatan manual / koreksi. Selisihnya dicatat di ledger sbg
+// adjust_manual (tanpa notif). ≥ target = hadiah siap tebus (counter kumulatif).
+func (r *Repository) SetStamps(ctx context.Context, tenantID, customerID uuid.UUID, count int, staffID string) (*Card, *Program, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prog == nil {
+		return nil, nil, ErrNoActiveProgram
+	}
+	if prog.Kind != KindStamp {
+		return nil, nil, errors.New("atur manual hanya untuk tipe stempel")
+	}
+	var ok bool
+	if err := tx.GetContext(ctx, &ok, `SELECT EXISTS(SELECT 1 FROM customers WHERE id = $1 AND (tenant_id = $2 OR tenant_id IS NULL))`, customerID, tenantID); err != nil {
+		return nil, nil, err
+	}
+	if !ok {
+		return nil, nil, errors.New("pelanggan tidak ditemukan")
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := tx.GetContext(ctx, card, `SELECT * FROM loyalty_cards WHERE id = $1 FOR UPDATE`, card.ID); err != nil {
+		return nil, nil, err
+	}
+	delta := float64(count) - card.Counter
+	if delta != 0 {
+		actor := "staff:" + staffID
+		if _, err := r.insertLedgerTx(ctx, tx, card.ID, tenantID, customerID, delta, UnitStamp, ReasonAdjustManual, nil, nil, &actor, nil); err != nil {
+			return nil, nil, err
+		}
+		if err := r.bumpCounterTx(ctx, tx, card.ID, prog, delta); err != nil {
+			return nil, nil, err
+		}
+		card.Counter = float64(count)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return card, prog, nil
+}
+
 // ---------------------------------------------------------------------------
 // sales.MembershipHook — reward redeem-at-checkout. Loyalty Fase 0 menebus
 // hadiah lewat SCAN kasir (bukan di dalam order POS), jadi jalur checkout ini

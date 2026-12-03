@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
@@ -7,6 +8,8 @@ import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart' show kCompactDialogWidth;
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
+import '../repositories/loyalty_repository.dart';
+import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import 'customer_form.dart';
 
@@ -29,6 +32,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   // null = tak diketahui / terkunci (403) → toggle disembunyikan.
   bool? _pricingMember;
   bool _pricingMemberBusy = false;
+  // Kartu stempel (Program Loyalti terpadu). null = tak ada program stempel aktif.
+  LoyaltyCardView? _stamp;
+  int _stampCounter = 0;
 
   @override
   void initState() {
@@ -37,6 +43,85 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     _loadDetail();
     _loadMembership();
     _loadPricingMember();
+    _loadStamp();
+  }
+
+  Future<void> _loadStamp() async {
+    try {
+      final r = await context.read<LoyaltyRepository>().customerCard(_c.id);
+      if (!mounted) return;
+      setState(() {
+        _stamp = r.card?.kind == 'stamp' ? r.card : null;
+        _stampCounter = r.counter;
+      });
+    } catch (_) {/* tanpa akses / gagal → section disembunyikan */}
+  }
+
+  Future<void> _editStamps() async {
+    final target = (_stamp?.progressTarget ?? 10).round();
+    final ctrl = TextEditingController(text: '$_stampCounter');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Atur stempel'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Jumlah stempel pelanggan sekarang. Dipakai untuk memasukkan catatan lama atau koreksi.',
+              style: BKText.captionN.copyWith(color: BK.ink3)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(suffixText: 'stempel', helperText: '≥ $target = hadiah siap ditebus'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (v == null || v == _stampCounter || !mounted) return;
+    try {
+      await context.read<LoyaltyRepository>().setStamps(_c.id, v);
+      if (!mounted) return;
+      BkToast.success(context, 'Stempel diatur jadi $v');
+      _loadStamp();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    }
+  }
+
+  Widget _stampCard() {
+    final s = _stamp!;
+    final target = (s.progressTarget ?? 10).round();
+    final ready = target > 0 ? _stampCounter ~/ target : 0;
+    final cur = target > 0 ? _stampCounter % target : 0;
+    final canEdit = context.read<AuthController>().can(Perm.settingsContent);
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Row(children: [
+        const Icon(Icons.local_activity_outlined, color: BK.accent, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Kartu stempel', style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text(
+              '$cur / $target stempel${ready > 0 ? ' · $ready hadiah siap' : ''}',
+              style: BKText.captionN.copyWith(color: ready > 0 ? BK.live : BK.ink3),
+            ),
+          ]),
+        ),
+        if (canEdit)
+          TextButton(onPressed: _editStamps, child: const Text('Atur')),
+      ]),
+    );
   }
 
   Future<void> _loadMembership() async {
@@ -259,6 +344,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ],
           if (_pricingMember != null) ...[
             _pricingMemberCard(),
+            const SizedBox(height: 16),
+          ],
+          if (_stamp != null) ...[
+            _stampCard(),
             const SizedBox(height: 16),
           ],
           if (_membership?.isMember == true) ...[

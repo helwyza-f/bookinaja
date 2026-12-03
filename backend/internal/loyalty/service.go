@@ -158,6 +158,29 @@ func (s *Service) Scan(ctx context.Context, tenantID uuid.UUID, cardToken, actio
 	}
 }
 
+// CustomerCard: kartu + counter mentah utk detail pelanggan admin.
+func (s *Service) CustomerCard(ctx context.Context, tenantID, customerID uuid.UUID) (*CardView, float64, error) {
+	prog, card, err := s.repo.CardFor(ctx, tenantID, customerID)
+	if err != nil || prog == nil || card == nil {
+		return nil, 0, err
+	}
+	v := s.viewFor(ctx, prog, card)
+	return &v, card.Counter, nil
+}
+
+// SetStamps: admin atur jumlah stempel pelanggan (0–1000).
+func (s *Service) SetStamps(ctx context.Context, tenantID, customerID uuid.UUID, count int, staffID string) (*CardView, error) {
+	if count < 0 || count > 1000 {
+		return nil, errors.New("jumlah stempel 0–1000")
+	}
+	card, prog, err := s.repo.SetStamps(ctx, tenantID, customerID, count, staffID)
+	if err != nil {
+		return nil, err
+	}
+	v := s.viewFor(ctx, prog, card)
+	return &v, nil
+}
+
 // LookupResult = pratinjau kartu + aksi yang tersedia untuk kasir.
 type LookupResult struct {
 	Card       CardView `json:"card"`

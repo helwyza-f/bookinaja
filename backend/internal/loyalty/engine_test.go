@@ -114,3 +114,13 @@ func TestBuildViewStamp(t *testing.T) {
 		t.Fatalf("view2 = %+v", v2)
 	}
 }
+
+func TestStampBookingMinAmount(t *testing.T) {
+	p := stampProg(`{"target":10,"trigger":"booking","booking_min_amount":500000,"reward_label":"x"}`)
+	if _, _, ok := Accrue(p, EarnEvent{Source: "booking", Amount: 400000}); ok {
+		t.Fatalf("below booking_min_amount should not accrue")
+	}
+	if d, _, ok := Accrue(p, EarnEvent{Source: "booking", Amount: 1200000}); !ok || d != 1 {
+		t.Fatalf("1.2jt booking should give exactly 1 stamp, got %v %v", d, ok)
+	}
+}

@@ -57,6 +57,7 @@ type StampConfig = {
   target: number;
   trigger: "booking" | "sale" | "amount";
   min_amount: number;
+  booking_min_amount: number;
   reward_label: string;
   reward_value: number;
 };
@@ -72,6 +73,7 @@ const DEFAULT_STAMP: StampConfig = {
   target: 10,
   trigger: "booking",
   min_amount: 50000,
+  booking_min_amount: 0,
   reward_label: "",
   reward_value: 0,
 };
@@ -146,6 +148,7 @@ export default function LoyaltySetupPage() {
         target: stamp.target,
         trigger: stamp.trigger,
         min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
+        booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
         reward_label: stamp.reward_label.trim(),
         reward_value: Math.max(0, stamp.reward_value || 0),
       };
@@ -213,6 +216,7 @@ export default function LoyaltySetupPage() {
           target: stamp.target,
           trigger: stamp.trigger,
           min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
+          booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
           reward_label: stamp.reward_label.trim(),
           reward_value: Math.max(0, stamp.reward_value || 0),
         }
@@ -408,7 +412,25 @@ export default function LoyaltySetupPage() {
                     onChange={(e) => setStamp((s) => ({ ...s, min_amount: Number(e.target.value) || 0 }))}
                   />
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Tiap kelipatan nominal ini memberi 1 stempel.
+                    Tiap kelipatan nominal ini memberi 1 stempel (mis. Rp1jt = 2 stempel bila nominal Rp500rb).
+                  </p>
+                </div>
+              )}
+
+              {stamp.trigger === "booking" && (
+                <div className="space-y-1.5">
+                  <Label>Minimal total booking (opsional)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="mis. 500000"
+                    value={stamp.booking_min_amount || ""}
+                    disabled={featureLocked}
+                    onChange={(e) => setStamp((s) => ({ ...s, booking_min_amount: Number(e.target.value) || 0 }))}
+                  />
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    1 booking = 1 stempel, berapa pun totalnya. Booking di bawah nominal ini tidak dapat stempel.
+                    Kosongkan = semua booking dapat.
                   </p>
                 </div>
               )}

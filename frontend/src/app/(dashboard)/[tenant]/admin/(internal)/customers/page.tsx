@@ -41,6 +41,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasPermission } from "@/lib/admin-access";
 import { CustomerFormDialog, type EditableCustomer } from "./customer-form-dialog";
 
 type CustomerRow = {
@@ -83,6 +85,7 @@ type StampInfo = {
   threshold: number;
   progress: number;
   rewardAvailable: number;
+  counter: number; // stempel mentah (kumulatif) — utk "Atur stempel"
 };
 
 const rupiah = (v?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Math.round(v || 0))}`;
@@ -264,6 +267,9 @@ export default function CustomersPage() {
   // Member harga khusus (fitur Pro). null = tak tersedia (403) → kartu disembunyikan.
   const [member, setMember] = useState<boolean | null>(null);
   const [memberBusy, setMemberBusy] = useState(false);
+  const { user } = useAdminSession();
+  const canSetStamps = hasPermission(user, ["settings.content"]);
+  const [stampEdit, setStampEdit] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
@@ -324,6 +330,39 @@ export default function CustomersPage() {
     return () => io.disconnect();
   }, [hasMore, loadingMore, customers.length, fetchPage]);
 
+  // Kartu stempel (Program Loyalti terpadu) — paritas _stampCard mobile.
+  const loadStamp = (id: string) =>
+    api
+      .get(`/admin/loyalty/customer?customer_id=${id}`)
+      .then((r) => {
+        const c = r.data?.card;
+        if (!c || c.kind !== "stamp") return setStamp(null);
+        const counter = Math.round(Number(r.data?.counter) || 0);
+        const target = Math.round(Number(c.progress?.target) || 10);
+        setStamp({
+          isMember: true,
+          programActive: true,
+          threshold: target,
+          progress: counter % target,
+          rewardAvailable: Math.floor(counter / target),
+          counter,
+        });
+      })
+      .catch(() => setStamp(null));
+
+  const saveStamps = async (id: string, raw: string) => {
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) return toast.error("Isi angka 0 atau lebih");
+    try {
+      await api.post("/admin/loyalty/cards/set", { customer_id: id, count: n });
+      toast.success(`Stempel diatur jadi ${n}`);
+      setStampEdit(null);
+      loadStamp(id);
+    } catch {
+      toast.error("Gagal mengatur stempel");
+    }
+  };
+
   const fetchDetail = async (id: string) => {
     setSelectedId(id);
     setLoadingDetail(true);
@@ -333,20 +372,8 @@ export default function CustomersPage() {
       .get(`/admin/members/${id}`)
       .then((r) => setMember(!!r.data?.is_member))
       .catch(() => setMember(null));
-    api
-      .get(`/admin/memberships/customer/${id}`)
-      .then((r) => {
-        const j = r.data || {};
-        const gi = (v: unknown) => Math.round(Number(v) || 0);
-        setStamp({
-          isMember: !!j.membership,
-          programActive: j.program?.status === "active",
-          threshold: gi(j.program?.threshold),
-          progress: gi(j.wallet?.current_cycle_progress),
-          rewardAvailable: gi(j.wallet?.reward_credits_available),
-        });
-      })
-      .catch(() => setStamp(null));
+    setStampEdit(null);
+    loadStamp(id);
     try {
       const [d, h] = await Promise.all([api.get(`/customers/${id}`), api.get(`/customers/${id}/history?limit=8`)]);
       setDetail(d.data);
@@ -501,6 +528,39 @@ export default function CustomersPage() {
               </>
             ) : null}
             {!stamp.programActive ? <p className="mt-1 text-xs text-amber-600">Program sedang nonaktif</p> : null}
+            {canSetStamps && selectedId ? (
+              stampEdit === null ? (
+                <button
+                  type="button"
+                  className="mt-2 text-xs font-semibold text-[var(--bookinaja-600)] hover:underline"
+                  onClick={() => setStampEdit(String(stamp.counter))}
+                >
+                  Atur stempel
+                </button>
+              ) : (
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      autoFocus
+                      inputMode="numeric"
+                      value={stampEdit}
+                      onChange={(e) => setStampEdit(e.target.value.replace(/[^0-9]/g, ""))}
+                      className="h-9 w-24"
+                    />
+                    <span className="text-xs text-slate-500">stempel</span>
+                    <Button size="sm" className="ml-auto" onClick={() => void saveStamps(selectedId, stampEdit)}>
+                      Simpan
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setStampEdit(null)}>
+                      Batal
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Isi jumlah stempel sekarang (mis. dari catatan lama). ≥ {stamp.threshold} = hadiah siap ditebus.
+                  </p>
+                </div>
+              )
+            ) : null}
           </div>
         ) : null}
 

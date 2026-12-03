@@ -64,6 +64,7 @@ const (
 	ReasonRedeemReward = "redeem_reward"
 	ReasonRedeemPoints = "redeem_points" // tukar poin → diskon checkout (Fase 1b)
 	ReasonReverse      = "reverse"
+	ReasonAdjustManual = "adjust_manual" // admin set jumlah stempel (migrasi data lama/koreksi); tanpa notif
 )
 
 // JSONRaw = pembungkus jsonb yang tahan NULL & marshal apa adanya (bukan base64).

@@ -67,6 +67,22 @@ class LoyaltyRepository {
   }
 
   /// Kasir: pratinjau kartu via token QR (read-only) sebelum aksi.
+  /// Kartu stempel pelanggan (detail pelanggan admin). null = tak ada program aktif.
+  Future<({LoyaltyCardView? card, int counter})> customerCard(String customerId) async {
+    final res = await _api.get('/admin/loyalty/customer?customer_id=$customerId');
+    final m = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    final c = m['card'];
+    return (
+      card: c is Map ? LoyaltyCardView.fromJson(Map<String, dynamic>.from(c)) : null,
+      counter: (m['counter'] as num?)?.round() ?? 0,
+    );
+  }
+
+  /// Admin atur jumlah stempel (migrasi catatan lama / koreksi).
+  Future<void> setStamps(String customerId, int count) async {
+    await _api.post('/admin/loyalty/cards/set', body: {'customer_id': customerId, 'count': count});
+  }
+
   Future<LoyaltyLookup> lookupCard(String token) async {
     final res = await _api.get('/admin/loyalty/card?token=$token');
     final m = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
@@ -317,6 +333,7 @@ class LoyaltyProgram {
   final int target;
   final String trigger; // booking | sale | amount
   final int minAmount;
+  final int bookingMinAmount; // trigger=booking: 1 stempel bila total ≥ ini (0 = semua)
   final String rewardLabel;
   final int rewardValue; // nilai rupiah hadiah → diskon saat tebus (0 = manual)
   // config poin
@@ -333,6 +350,7 @@ class LoyaltyProgram {
     this.target = 10,
     this.trigger = 'booking',
     this.minAmount = 50000,
+    this.bookingMinAmount = 0,
     this.rewardLabel = '',
     this.rewardValue = 0,
     this.earnPerAmount = 10000,
@@ -353,6 +371,7 @@ class LoyaltyProgram {
       target: (cfg['target'] as num?)?.round() ?? 10,
       trigger: '${cfg['trigger'] ?? 'booking'}',
       minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
+      bookingMinAmount: (cfg['booking_min_amount'] as num?)?.round() ?? 0,
       rewardLabel: '${cfg['reward_label'] ?? ''}',
       rewardValue: (cfg['reward_value'] as num?)?.round() ?? 0,
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
@@ -378,6 +397,7 @@ class LoyaltyProgram {
                 'target': target,
                 'trigger': trigger,
                 'min_amount': trigger == 'amount' ? minAmount : 0,
+                'booking_min_amount': trigger == 'booking' ? bookingMinAmount : 0,
                 'reward_label': rewardLabel,
                 'reward_value': rewardValue,
               },
@@ -391,6 +411,7 @@ class LoyaltyProgram {
     int? target,
     String? trigger,
     int? minAmount,
+    int? bookingMinAmount,
     String? rewardLabel,
     int? rewardValue,
     int? earnPerAmount,
@@ -406,6 +427,7 @@ class LoyaltyProgram {
         target: target ?? this.target,
         trigger: trigger ?? this.trigger,
         minAmount: minAmount ?? this.minAmount,
+        bookingMinAmount: bookingMinAmount ?? this.bookingMinAmount,
         rewardLabel: rewardLabel ?? this.rewardLabel,
         rewardValue: rewardValue ?? this.rewardValue,
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,

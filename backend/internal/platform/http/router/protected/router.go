@@ -712,6 +712,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					loy.GET("/card", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.LookupCard)
 					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
 					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
+					loy.GET("/customer", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CustomerCard)
+					loy.POST("/cards/set", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.LoyaltyHandler.SetStamps)
 					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
 					loy.GET("/points", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.PointsBalance)
 				}
