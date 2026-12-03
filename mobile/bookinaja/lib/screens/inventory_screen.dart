@@ -147,6 +147,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
           titleSpacing: 16,
           title: Text('Stok', style: BKText.title),
           actions: [
+            IconButton(
+              tooltip: 'Cara kerja stok',
+              icon: const Icon(Icons.help_outline_rounded, color: BK.ink2),
+              onPressed: _showHelp,
+            ),
             if (canSettings || (ready && !_isEmpty && (_canAdjust || _canOpname)))
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, color: BK.ink2),
@@ -175,13 +180,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 },
                 itemBuilder: (_) => [
                   if (ready && !_isEmpty && _canOpname)
-                    _menuItem('opname', Icons.fact_check_outlined, 'Hitung stok (opname)'),
+                    _menuItem('opname', Icons.fact_check_outlined, 'Hitung stok (opname)', 'Cocokkan stok aplikasi dengan hitungan fisik'),
                   if (ready && !_isEmpty && _canAdjust) ...[
-                    _menuItem('bahan', Icons.add_rounded, 'Tambah bahan'),
-                    _menuItem('lacak', Icons.playlist_add_check_rounded, 'Lacak produk'),
-                    _menuItem('resep', Icons.receipt_long_outlined, 'Atur resep menu'),
+                    _menuItem('bahan', Icons.add_rounded, 'Tambah bahan', 'Bahan baku baru, mis. biji kopi, susu, cup'),
+                    _menuItem('lacak', Icons.playlist_add_check_rounded, 'Lacak produk', 'Hitung stok produk jadi per unit, mis. air mineral'),
+                    _menuItem('resep', Icons.receipt_long_outlined, 'Atur resep menu', 'Takaran bahan per porsi — dipotong saat terjual'),
                   ],
-                  if (canSettings) _menuItem('settings', Icons.settings_outlined, 'Pengaturan stok'),
+                  if (canSettings) _menuItem('settings', Icons.settings_outlined, 'Pengaturan stok', 'Stok minus, sembunyikan menu habis, matikan modul'),
                 ],
               ),
           ],
@@ -193,6 +198,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 onPressed: _openReceive,
                 icon: const Icon(Icons.move_to_inbox_outlined),
                 label: const Text('Terima barang'),
+                tooltip: 'Catat barang masuk — stok bertambah',
               )
             : null,
         body: RefreshIndicator(
@@ -216,14 +222,63 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  PopupMenuItem<String> _menuItem(String v, IconData icon, String label) => PopupMenuItem(
+  PopupMenuItem<String> _menuItem(String v, IconData icon, String label, String desc) => PopupMenuItem(
         value: v,
-        child: Row(children: [
-          Icon(icon, size: 20, color: BK.ink2),
-          const SizedBox(width: 12),
-          Text(label, style: BKText.bodyN),
-        ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 20, color: BK.ink2)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(desc, style: BKText.captionN.copyWith(color: BK.ink3, height: 1.3)),
+              ]),
+            ),
+          ]),
+        ),
       );
+
+  // Penjelasan singkat cara kerja halaman Stok (tombol ⓘ di bar atas).
+  void _showHelp() {
+    Widget point(IconData icon, String title, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 20, color: BK.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
+              ]),
+            ),
+          ]),
+        );
+    showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Cara kerja stok', style: BKText.title),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            point(Icons.list_alt_rounded, 'Daftar stok',
+                'Semua bahan & produk yang dilacak beserta sisanya. Ketuk satu item untuk lihat riwayat, ubah stok, atau catat rusak.'),
+            point(Icons.move_to_inbox_outlined, 'Terima barang',
+                'Catat barang yang baru dibeli/datang. Stok bertambah & harga beli tersimpan untuk hitung modal.'),
+            point(Icons.receipt_long_outlined, 'Resep menu',
+                'Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.'),
+            point(Icons.fact_check_outlined, 'Hitung stok (opname)',
+                'Cocokkan stok di aplikasi dengan hitungan fisik di gudang/bar. Selisihnya disesuaikan otomatis.'),
+            point(Icons.filter_list_rounded, 'Filter',
+                'Belum diisi = stok awal belum dicatat. Menipis = di bawah batas minimum. Habis = sudah 0 atau minus.'),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Mengerti'))],
+      ),
+    );
+  }
 
   Widget _paywallView() => const FeatureGateWall(
     title: 'Kelola stok & inventory',
@@ -264,6 +319,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
         .toList();
     return [
       _filterChips(all),
+      const SizedBox(height: 8),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Text(
+          switch (_filter) {
+            'fresh' => 'Stok awal belum dicatat — isi lewat Terima barang.',
+            'low' => 'Sudah di bawah batas minimum — saatnya belanja.',
+            'out' => 'Stok 0 atau minus — segera isi ulang.',
+            _ => 'Ketuk item untuk lihat riwayat & ubah stok.',
+          },
+          style: BKText.captionN.copyWith(color: BK.ink3),
+        ),
+      ),
       const SizedBox(height: 12),
       if (all.length > 5) _searchBox('Cari stok…'),
       if (all.isEmpty)
@@ -291,10 +359,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
       if (_recipeMenus.isNotEmpty || (_canAdjust && _ingredients.isNotEmpty))
         _linkRow(Icons.receipt_long_outlined, 'Resep menu',
             _recipeMenus.isEmpty ? 'Belum ada' : '${_recipeMenus.length} menu',
-            _canAdjust ? () => _openTrackPicker(recipeMode: true) : null),
+            _canAdjust ? () => _openTrackPicker(recipeMode: true) : null,
+            sub: 'Bahan terpotong otomatis tiap menu terjual'),
       if (_canAdjust && _untracked.isNotEmpty)
         _linkRow(Icons.playlist_add_check_rounded, 'Lacak produk lain',
-            '${_untracked.length} belum dilacak', _openTrackPicker),
+            '${_untracked.length} belum dilacak', _openTrackPicker,
+            sub: 'Hitung stok produk jadi per unit'),
     ];
   }
 
@@ -339,7 +409,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  Widget _linkRow(IconData icon, String title, String right, VoidCallback? onTap) => Padding(
+  Widget _linkRow(IconData icon, String title, String right, VoidCallback? onTap, {String? sub}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: BKCard(
           padding: EdgeInsets.zero,
@@ -351,7 +421,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
               child: Row(children: [
                 Icon(icon, size: 20, color: BK.ink2),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: BKText.bodyStrong)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: BKText.bodyStrong),
+                    if (sub != null) ...[
+                      const SizedBox(height: 2),
+                      Text(sub, style: BKText.captionN.copyWith(color: BK.ink3)),
+                    ],
+                  ]),
+                ),
                 Text(right, style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
                 if (onTap != null) const Icon(Icons.chevron_right_rounded, color: BK.ink3),
               ]),

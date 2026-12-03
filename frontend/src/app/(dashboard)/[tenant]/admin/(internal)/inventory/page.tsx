@@ -20,6 +20,7 @@ import {
   Search,
   Settings2,
   MoreVertical,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,6 +87,7 @@ export default function InventoryPage() {
   // Tampilan: daftar stok | hitung stok (opname). ?tab=opname dipertahankan.
   const [view, setView] = useState<"list" | "opname">(tabParam === "opname" ? "opname" : "list");
   const [filter, setFilter] = useState<StockFilter>("all");
+  const [helpOpen, setHelpOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
@@ -350,38 +352,61 @@ export default function InventoryPage() {
         right={
           <div className="flex items-center gap-2">
             {canAdjust && ingredients.length > 0 && view !== "opname" && (
-              <Button onClick={() => setReceiveOpen(true)}>
+              <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk — stok bertambah & harga beli tersimpan">
                 <PackagePlus className="mr-2 h-4 w-4" /> Terima barang
               </Button>
             )}
+            <Button variant="outline" size="icon" title="Cara kerja stok" onClick={() => setHelpOpen(true)}>
+              <HelpCircle className="h-4 w-4" />
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" title="Lainnya">
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-72">
                 {canOpname && (
                   <DropdownMenuItem onClick={() => setView("opname")}>
-                    <ClipboardCheck className="mr-2 h-4 w-4" /> Hitung stok (opname)
+                    <ClipboardCheck className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
+                    <span className="flex flex-col">
+                      <span>Hitung stok (opname)</span>
+                      <span className="text-xs text-muted-foreground">Cocokkan stok aplikasi dengan hitungan fisik</span>
+                    </span>
                   </DropdownMenuItem>
                 )}
                 {canAdjust && (
                   <>
                     <DropdownMenuItem onClick={() => setAddIngredientOpen(true)}>
-                      <Plus className="mr-2 h-4 w-4" /> Tambah bahan
+                      <Plus className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
+                    <span className="flex flex-col">
+                      <span>Tambah bahan</span>
+                      <span className="text-xs text-muted-foreground">Bahan baku baru, mis. biji kopi, susu, cup</span>
+                    </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak")}>
-                      <PlusCircle className="mr-2 h-4 w-4" /> Lacak produk
+                      <PlusCircle className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
+                    <span className="flex flex-col">
+                      <span>Lacak produk</span>
+                      <span className="text-xs text-muted-foreground">Hitung stok produk jadi per unit, mis. air mineral</span>
+                    </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
-                      <ListChecks className="mr-2 h-4 w-4" /> Atur resep menu
+                      <ListChecks className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
+                    <span className="flex flex-col">
+                      <span>Atur resep menu</span>
+                      <span className="text-xs text-muted-foreground">Takaran bahan per porsi — dipotong saat terjual</span>
+                    </span>
                     </DropdownMenuItem>
                   </>
                 )}
                 {canSettings && (
                   <DropdownMenuItem onClick={() => setShowSettings(true)}>
-                    <Settings2 className="mr-2 h-4 w-4" /> Pengaturan stok
+                    <Settings2 className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
+                    <span className="flex flex-col">
+                      <span>Pengaturan stok</span>
+                      <span className="text-xs text-muted-foreground">Stok minus, sembunyikan menu habis, matikan modul</span>
+                    </span>
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -428,6 +453,7 @@ export default function InventoryPage() {
                 key={k}
                 type="button"
                 onClick={() => setFilter(k)}
+                title={FILTER_HINT[k]}
                 className={cn(
                   "rounded-full border px-3.5 py-1.5 text-sm font-semibold transition",
                   filter === k ? tone.on : cn("bg-card", tone.off),
@@ -437,6 +463,8 @@ export default function InventoryPage() {
               </button>
             ))}
           </div>
+
+          <p className="-mt-1 px-0.5 text-xs text-muted-foreground">{FILTER_HINT[filter]}</p>
 
           {allStock.length > 5 && (
             <div className="relative">
@@ -473,6 +501,7 @@ export default function InventoryPage() {
               <LinkRow
                 icon={<ListChecks className="h-4 w-4" />}
                 title="Resep menu"
+                sub="Bahan terpotong otomatis tiap menu terjual"
                 right={recipeMenus.length ? `${recipeMenus.length} menu` : "Belum ada"}
                 onClick={canAdjust ? () => router.push("/admin/inventory/lacak?mode=recipe") : undefined}
               />
@@ -481,6 +510,7 @@ export default function InventoryPage() {
               <LinkRow
                 icon={<PlusCircle className="h-4 w-4" />}
                 title="Lacak produk lain"
+                sub="Hitung stok produk jadi per unit"
                 right={`${untracked.length} belum dilacak`}
                 onClick={() => router.push("/admin/inventory/lacak")}
               />
@@ -527,6 +557,24 @@ export default function InventoryPage() {
         />
       )}
       {ingredientDialog}
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cara kerja stok</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {HELP_POINTS.map(([t, b]) => (
+              <div key={t}>
+                <div className="text-sm font-semibold">{t}</div>
+                <p className="text-sm text-muted-foreground">{b}</p>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setHelpOpen(false)}>Mengerti</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {showSettings && settings && (
         <SettingsDialog
           settings={settings}
@@ -553,6 +601,21 @@ const FILTERS: [StockFilter, string, { on: string; off: string }][] = [
   ["low", "Menipis", { on: "border-amber-500 bg-amber-500 text-white", off: "text-amber-700 dark:text-amber-300" }],
   ["out", "Habis", { on: "border-rose-600 bg-rose-600 text-white", off: "text-rose-700 dark:text-rose-300" }],
 ];
+const FILTER_HINT: Record<StockFilter, string> = {
+  all: "Ketuk item untuk lihat riwayat & ubah stok.",
+  fresh: "Stok awal belum dicatat — isi lewat Terima barang.",
+  low: "Sudah di bawah batas minimum — saatnya belanja.",
+  out: "Stok 0 atau minus — segera isi ulang.",
+};
+
+const HELP_POINTS: [string, string][] = [
+  ["Daftar stok", "Semua bahan & produk yang dilacak beserta sisanya. Klik item untuk lihat riwayat, ubah stok, atau catat rusak."],
+  ["Terima barang", "Catat barang yang baru dibeli/datang. Stok bertambah & harga beli tersimpan untuk hitung modal."],
+  ["Resep menu", "Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis."],
+  ["Hitung stok (opname)", "Cocokkan stok di aplikasi dengan hitungan fisik. Selisihnya disesuaikan otomatis."],
+  ["Filter", "Belum diisi = stok awal belum dicatat. Menipis = di bawah batas minimum. Habis = sudah 0 atau minus."],
+];
+
 function inStockFilter(e: InventoryItem, f: StockFilter) {
   if (f === "fresh") return isFreshTracked(e);
   if (f === "low") return !isFreshTracked(e) && e.status === "low";
@@ -588,7 +651,19 @@ function SimpleStockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void 
   );
 }
 
-function LinkRow({ icon, title, right, onClick }: { icon: React.ReactNode; title: string; right: string; onClick?: () => void }) {
+function LinkRow({
+  icon,
+  title,
+  sub,
+  right,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  sub?: string;
+  right: string;
+  onClick?: () => void;
+}) {
   return (
     <button
       type="button"
@@ -597,7 +672,10 @@ function LinkRow({ icon, title, right, onClick }: { icon: React.ReactNode; title
       className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition enabled:hover:bg-accent/40"
     >
       <span className="text-muted-foreground">{icon}</span>
-      <span className="flex-1 text-sm font-semibold">{title}</span>
+      <span className="flex flex-1 flex-col">
+        <span className="text-sm font-semibold">{title}</span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+      </span>
       <span className="text-xs font-semibold text-muted-foreground">{right}</span>
       {onClick && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
     </button>
