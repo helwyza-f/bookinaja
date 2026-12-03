@@ -426,7 +426,12 @@ class BookingDetail {
   bool get isActive => statusRaw == 'active' || statusRaw == 'ongoing';
   bool get isFinal => statusRaw == 'completed' || statusRaw == 'cancelled';
   bool get hasPaidDp => paymentStatus == 'partial_paid' || paymentStatus == 'paid' || paymentStatus == 'settled' || depositAmount == 0;
-  bool get isPaymentSettled => paymentStatus == 'settled' || (paymentStatus == 'paid' && balanceDue == 0);
+  // Tertutup penuh (mis. tebus hadiah/BOGO → total 0, atau dibayar ≥ total) = lunas,
+  // walau balance_due kolom belum ikut nol — cegah chip "Menunggu pelunasan" + Sisa Rp0.
+  bool get isPaymentSettled =>
+      paymentStatus == 'settled' ||
+      ((paymentStatus == 'paid' || paymentStatus == 'partial_paid') &&
+          (balanceDue == 0 || grandTotal - paidAmount <= 0));
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
   bool get hasBalance => balanceDue > 0;
 
