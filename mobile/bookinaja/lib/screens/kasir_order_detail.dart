@@ -1443,108 +1443,23 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   bool _canEditItem(PosOrderLine item) =>
       _isOpen && item.ids.isNotEmpty && context.read<AuthController>().can(Perm.ordersEdit);
 
-  /// Menu aksi per item bon terbuka: ubah jumlah / opsi / hapus.
-  Future<void> _openItemActions(PosOrder order, PosOrderLine item) async {
-    final ctrl = context.read<PosController>();
-    if (!ctrl.menu.hasData) {
-      try {
-        await ctrl.load(silent: true);
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    final menu = ctrl.menu.data ?? const <MenuItem>[];
-    MenuItem? parent;
+  MenuItem? _menuParent(PosOrderLine item) {
+    final menu = context.read<PosController>().menu.data ?? const <MenuItem>[];
     for (final m in menu) {
-      if (m.id == item.fnbItemId || m.variants.any((v) => v.id == item.fnbItemId)) {
-        parent = m;
-        break;
-      }
+      if (m.id == item.fnbItemId || m.variants.any((v) => v.id == item.fnbItemId)) return m;
     }
-    final canOptions = parent != null && (parent.hasOptions || parent.hasVariants);
-    final action = await showAdaptiveSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Text(item.name, style: BKText.bodyStrong),
-            ),
-            ListTile(
-              leading: const Icon(Icons.exposure_rounded, color: BK.ink2),
-              title: const Text('Ubah jumlah'),
-              trailing: Text('${item.quantity}', style: BKText.bodyStrong),
-              onTap: () => Navigator.pop(ctx, 'qty'),
-            ),
-            if (canOptions)
-              ListTile(
-                leading: const Icon(Icons.tune_rounded, color: BK.ink2),
-                title: const Text('Ubah opsi / varian'),
-                onTap: () => Navigator.pop(ctx, 'options'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline_rounded, color: BK.crit),
-              title: Text('Hapus item', style: TextStyle(color: BK.crit)),
-              onTap: () => Navigator.pop(ctx, 'delete'),
-            ),
-          ]),
-        ),
-      ),
-    );
-    if (action == null || !mounted) return;
-    int? qty;
-    List<String>? choiceIds;
-    String? variantId;
-    switch (action) {
-      case 'qty':
-        qty = await showQtyInput(context, name: item.name, current: item.quantity);
-        if (qty == null || qty == item.quantity) return;
-      case 'options':
-        final pick = await showOptionPicker(
-          context,
-          parent!,
-          initialChoiceIds: item.choiceIds,
-          initialQty: item.quantity,
-          initialVariantId: item.fnbItemId,
-        );
-        if (pick == null) return;
-        qty = pick.qty;
-        choiceIds = pick.choiceIds;
-        variantId = pick.variantId ?? parent.id;
-      case 'delete':
-        if (!mounted) return;
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => BkDialog(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Hapus ${item.name}?', style: BKText.bodyStrong),
-              const SizedBox(height: 6),
-              Text('${item.quantity} item dihapus dari pesanan ini.', style: BKText.captionN),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: BK.crit),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Hapus'),
-                  ),
-                ),
-              ]),
-            ]),
-          ),
-        );
-        if (ok != true) return;
-        qty = 0;
-    }
-    if (!mounted || qty == null) return;
+    return null;
+  }
+
+  Future<void> _applyEdit(PosOrder order, PosOrderLine item,
+      {required int qty, List<String>? choiceIds, String? variantId}) async {
+    if (_acting) return;
     setState(() => _acting = true);
     try {
-      await ctrl.editOrderLine(order.id, item, qty: qty, choiceIds: choiceIds, fnbItemId: variantId);
+      await context.read<PosController>().editOrderLine(order.id, item,
+          qty: qty, choiceIds: choiceIds, fnbItemId: variantId);
       if (!mounted) return;
-      BkToast.success(context, qty == 0 ? 'Item dihapus' : 'Item diperbarui');
+      if (qty == 0) BkToast.success(context, '${item.name} dihapus');
       await _load();
     } catch (e) {
       if (mounted) {
@@ -1556,64 +1471,192 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     }
   }
 
+  Future<void> _confirmRemove(PosOrder order, PosOrderLine item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => BkDialog(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: BK.critSoft, shape: BoxShape.circle),
+            child: const Icon(Icons.delete_outline_rounded, color: BK.crit),
+          ),
+          const SizedBox(height: 12),
+          Text('Hapus ${item.name}?', style: BKText.bodyStrong),
+          const SizedBox(height: 4),
+          Text(
+            '${item.quantity} item · Rp${rupiah(item.subtotal)} dikeluarkan dari pesanan ini.',
+            style: BKText.captionN,
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BK.crit),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Hapus'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+    if (ok == true && mounted) await _applyEdit(order, item, qty: 0);
+  }
+
+  Future<void> _editItemQty(PosOrder order, PosOrderLine item) async {
+    final qty = await showQtyInput(context, name: item.name, current: item.quantity);
+    if (qty == null || qty == item.quantity || !mounted) return;
+    if (qty == 0) return _confirmRemove(order, item);
+    await _applyEdit(order, item, qty: qty);
+  }
+
+  Future<void> _editItemOptions(PosOrder order, PosOrderLine item) async {
+    final ctrl = context.read<PosController>();
+    if (!ctrl.menu.hasData) {
+      try {
+        await ctrl.load(silent: true);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final parent = _menuParent(item);
+    if (parent == null || (!parent.hasOptions && !parent.hasVariants)) {
+      BkToast.error(context, 'Menu ini tak punya opsi / varian');
+      return;
+    }
+    final pick = await showOptionPicker(
+      context,
+      parent,
+      initialChoiceIds: item.choiceIds,
+      initialQty: item.quantity,
+      initialVariantId: item.fnbItemId,
+    );
+    if (pick == null || !mounted) return;
+    await _applyEdit(order, item,
+        qty: pick.qty, choiceIds: pick.choiceIds, variantId: pick.variantId ?? parent.id);
+  }
+
   Widget _itemRow(PosOrderLine item, {required bool last, required PosOrder order}) {
     final editable = _canEditItem(item);
+    final sp = splitOptionLabels(item.options);
+    final hasOptions = item.options.isNotEmpty || item.choiceIds.isNotEmpty;
     return Column(
       children: [
-        InkWell(
-          onTap: editable && !_acting ? () => _openItemActions(order, item) : null,
-          child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: BK.card2,
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                ),
-                child: const Icon(Icons.local_mall_rounded, size: 18, color: BK.ink3),
+              // Nama (lebar penuh) + total baris.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+                    child: Text('${item.quantity}×',
+                        style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name, style: BKText.bodyStrong),
+                        if (sp.free.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(sp.free.join(' · '), style: BKText.captionN),
+                        ],
+                        for (final p in sp.paid)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(children: [
+                              Expanded(child: Text('+ ${p.name}', style: BKText.captionN.copyWith(color: BK.ink2))),
+                              Text('+${rupiah(p.delta * item.quantity)}',
+                                  style: BKText.captionN.copyWith(color: BK.ink2)),
+                            ]),
+                          ),
+                        if (item.quantity > 1) ...[
+                          const SizedBox(height: 2),
+                          Text('@ Rp${rupiah(item.unitPrice)}', style: BKText.captionN),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Rp${rupiah(item.subtotal)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900)),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Kontrol bon terbuka: Ubah opsi (kiri) · stepper (kanan).
+              if (editable) ...[
+                const SizedBox(height: 10),
+                Row(
                   children: [
-                    Text(
-                      item.name,
-                      style: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800, color: BK.ink),
+                    const SizedBox(width: 46),
+                    if (hasOptions)
+                      _pillButton(Icons.tune_rounded, 'Ubah opsi', () => _editItemOptions(order, item)),
+                    const Spacer(),
+                    _stepBtn(
+                      item.quantity <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded,
+                      item.quantity <= 1 ? BK.crit : BK.ink,
+                      () => item.quantity <= 1
+                          ? _confirmRemove(order, item)
+                          : _applyEdit(order, item, qty: item.quantity - 1),
                     ),
-                    if (item.options.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(item.options.join(', '), style: BKText.captionN.copyWith(color: BK.accent)),
+                    InkWell(
+                      onTap: _acting ? null : () => _editItemQty(order, item),
+                      borderRadius: BorderRadius.circular(BK.rSm),
+                      child: SizedBox(
+                        width: 40,
+                        height: 36,
+                        child: Center(child: Text('${item.quantity}', style: BKText.bodyStrong)),
+                      ),
+                    ),
+                    _stepBtn(Icons.add_rounded, BK.ink, () => _applyEdit(order, item, qty: item.quantity + 1)),
+                    if (item.quantity > 1) ...[
+                      const SizedBox(width: 6),
+                      _stepBtn(Icons.delete_outline_rounded, BK.crit, () => _confirmRemove(order, item)),
                     ],
-                    const SizedBox(height: 4),
-                    Text(
-                      '${item.quantity} × Rp${rupiah(item.unitPrice)}',
-                      style: BKText.captionN,
-                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                'Rp${rupiah(item.subtotal)}',
-                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900),
-              ),
-              if (editable) ...[
-                const SizedBox(width: 4),
-                const Icon(Icons.more_vert_rounded, size: 18, color: BK.ink3),
               ],
             ],
           ),
-        ),
         ),
         if (!last) const Divider(height: 1, thickness: 1, color: BK.line),
       ],
     );
   }
+
+  Widget _stepBtn(IconData icon, Color color, VoidCallback onTap) => Material(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          onTap: _acting ? null : onTap,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 18, color: color)),
+        ),
+      );
+
+  Widget _pillButton(IconData icon, String label, VoidCallback onTap) => InkWell(
+        onTap: _acting ? null : onTap,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 15, color: BK.accent),
+            const SizedBox(width: 5),
+            Text(label, style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+
 
   Color _statusColor(String s) {
     switch (s.toLowerCase()) {
