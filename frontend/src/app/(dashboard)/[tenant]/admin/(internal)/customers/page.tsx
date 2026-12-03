@@ -273,6 +273,9 @@ export default function CustomersPage() {
   const { user } = useAdminSession();
   const canSetStamps = hasPermission(user, ["settings.content"]);
   const [stampEdit, setStampEdit] = useState<string | null>(null);
+  // Muat pertama kartu Member (member + stempel paralel) → satu skeleton, bukan
+  // kartu yang muncul bertahap (paritas mobile _memberPending).
+  const [memberLoading, setMemberLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
@@ -371,7 +374,8 @@ export default function CustomersPage() {
     setLoadingDetail(true);
     setMember(null);
     setStamp(null);
-    api
+    setMemberLoading(true);
+    const memberReq = api
       .get(`/admin/members/${id}`)
       .then((r) => {
         setMember(!!r.data?.is_member);
@@ -383,7 +387,7 @@ export default function CustomersPage() {
       })
       .catch(() => setMember(null));
     setStampEdit(null);
-    loadStamp(id);
+    void Promise.allSettled([memberReq, loadStamp(id)]).then(() => setMemberLoading(false));
     try {
       const [d, h] = await Promise.all([api.get(`/customers/${id}`), api.get(`/customers/${id}/history?limit=8`)]);
       setDetail(d.data);
@@ -489,7 +493,13 @@ export default function CustomersPage() {
           </div>
         ) : null}
 
-        {(() => {
+        {memberLoading ? (
+          <div className="space-y-2.5 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3 w-40" />
+            <Skeleton className="h-9 w-full rounded-lg" />
+          </div>
+        ) : (() => {
           const showMember = member !== null;
           const benefits = [
             memberMeta.stampOnly && "Kumpulkan stempel (Kartu Stempel khusus member)",
