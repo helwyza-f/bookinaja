@@ -7,6 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Card } from "@/components/ui/card";
@@ -219,7 +220,7 @@ function BookingSummaryCard({ data }: { data: BookingInsight }) {
   );
 }
 
-function OccupancyCard({ data }: { data: BookingInsight }) {
+function OccupancyCard({ data, drillHref }: { data: BookingInsight; drillHref: (name: string) => string }) {
   const o = data.occupancy;
   const rows = [...o.resources].sort((a, b) => b.pct - a.pct || b.hours - a.hours);
   return (
@@ -235,7 +236,7 @@ function OccupancyCard({ data }: { data: BookingInsight }) {
           <p className="px-4 py-8 text-center text-sm text-slate-500">Belum ada resource.</p>
         ) : (
           rows.map((r) => (
-            <div key={r.name} className="px-4 py-3">
+            <Link key={r.name} href={drillHref(r.name)} prefetch={false} className="block px-4 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03]">
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="truncate font-medium text-slate-900 dark:text-white">{r.name}</span>
                 <span className="shrink-0 font-bold tabular-nums text-slate-950 dark:text-white">{r.pct.toLocaleString("id-ID")}%</span>
@@ -249,7 +250,7 @@ function OccupancyCard({ data }: { data: BookingInsight }) {
               <div className="mt-1 text-xs text-slate-500">
                 {r.bookings} booking · {r.hours.toLocaleString("id-ID")} jam · {formatIDR(r.revenue)}
               </div>
-            </div>
+            </Link>
           ))
         )}
       </div>
@@ -435,6 +436,15 @@ export default function OccupancyReportPage() {
               sectionLabel: "Okupansi",
               periodLabel: reportPeriodLabel(range.from, range.to),
               tables: [
+                ...(insight
+                  ? [
+                      {
+                        title: "Tingkat Terisi",
+                        columns: [{ label: "Resource" }, { label: "Booking", numeric: true }, { label: "Jam", numeric: true }, { label: "Terisi %", numeric: true }, { label: "Omzet", numeric: true, money: true }],
+                        rows: insight.occupancy.resources.map((r) => [r.name, r.bookings, r.hours, r.pct, r.revenue]),
+                      },
+                    ]
+                  : []),
                 {
                   title: "Okupansi Resource",
                   columns: [{ label: "Resource" }, { label: "Booking", numeric: true }, { label: "Jam", numeric: true }, { label: "Omzet", numeric: true, money: true }],
@@ -474,7 +484,12 @@ export default function OccupancyReportPage() {
       {showResource && insight ? (
         <>
           <BookingSummaryCard data={insight} />
-          <OccupancyCard data={insight} />
+          <OccupancyCard
+            data={insight}
+            drillHref={(name) =>
+              `/admin/reports/transactions?${new URLSearchParams({ resource: name, from: range.from, to: range.to }).toString()}`
+            }
+          />
           <HeatmapCard data={insight} />
           <PipelineCard data={insight} />
           <SourcesCard data={insight} />
