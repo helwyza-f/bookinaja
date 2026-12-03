@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Blend,
-  Lightbulb,
   Package,
   ChevronRight,
   ListChecks,
@@ -113,6 +112,7 @@ export default function InventoryPage() {
     tabParam === "stock" ? "produk" : tabParam === "recipe" ? "menu" : tabParam ?? "",
   );
   const [hideNext, setHideNext] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
     `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
@@ -376,6 +376,19 @@ export default function InventoryPage() {
       <PageHeader
         right={
           <div className="flex items-center gap-2">
+            {canAdjust && (
+              <Button
+                variant="outline"
+                size="icon"
+                title="Tambah bahan"
+                onClick={() => {
+                  setTab("bahan");
+                  setShowAddIngredient(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            )}
             {canSettings && (
               <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="Setelan">
                 <Settings2 className="h-4 w-4" />
@@ -385,16 +398,34 @@ export default function InventoryPage() {
         }
       />
 
-      <StockHero items={[...tracked, ...ingredients]} />
+      {(() => {
+        const filled = ingredients.filter((i) => !isFreshTracked(i)).length;
+        const menuTotal = recipeMenus.length + untracked.length;
+        const done =
+          !canAdjust ||
+          ((ingredients.length === 0 || filled === ingredients.length) && (untracked.length === 0 || hideNext));
+        return done ? (
+          <StockHero items={[...tracked, ...ingredients]} />
+        ) : (
+          <SetupCard
+            filled={filled}
+            total={ingredients.length}
+            recipes={recipeMenus.length}
+            menuTotal={menuTotal}
+            canHide={filled === ingredients.length}
+            onHide={() => setHideNext(true)}
+            onFill={() => setReceiveOpen(true)}
+            onRecipe={() => router.push("/admin/inventory/lacak?mode=recipe")}
+          />
+        );
+      })()}
 
-      {!hideNext && canAdjust && ingredients.length > 0 && untracked.length > 0 && (
-        <NextStepBanner
-          noRecipe={recipeMenus.length === 0}
-          remaining={untracked.length}
-          onLater={() => setHideNext(true)}
-          onGo={() => router.push("/admin/inventory/lacak?mode=recipe")}
-        />
-      )}
+      <ReceiveDialog
+        open={receiveOpen}
+        onOpenChange={setReceiveOpen}
+        items={ingredients}
+        onDone={() => void loadCore()}
+      />
 
       <AttentionCards
         ingredients={ingredients}
@@ -434,6 +465,7 @@ export default function InventoryPage() {
               setShowAddIngredient(false);
             }}
             onCard={openDetail}
+            onReceive={() => setReceiveOpen(true)}
           />
         </TabsContent>
 
@@ -617,6 +649,7 @@ function IngredientsPanel({
   onShowAdd,
   onCreated,
   onCard,
+  onReceive,
 }: {
   ingredients: InventoryItem[];
   canAdjust: boolean;
@@ -624,6 +657,7 @@ function IngredientsPanel({
   onShowAdd: (v: boolean) => void;
   onCreated: (it: InventoryItem) => void;
   onCard: (it: InventoryItem) => void;
+  onReceive: () => void;
 }) {
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
@@ -643,8 +677,19 @@ function IngredientsPanel({
           </div>
         )}
         {canAdjust && !showAdd && (
-          <Button onClick={() => onShowAdd(true)} className={cn(ingredients.length <= 3 && "sm:ml-auto")}>
-            <Plus className="mr-1.5 h-4 w-4" /> Tambah bahan
+          <Button
+            onClick={() => (ingredients.length === 0 ? onShowAdd(true) : onReceive())}
+            className={cn(ingredients.length <= 3 && "sm:ml-auto")}
+          >
+            {ingredients.length === 0 ? (
+              <>
+                <Plus className="mr-1.5 h-4 w-4" /> Tambah bahan
+              </>
+            ) : (
+              <>
+                <PackagePlus className="mr-1.5 h-4 w-4" /> Terima barang
+              </>
+            )}
           </Button>
         )}
       </div>
@@ -770,40 +815,76 @@ function EmptyStart({
 }
 
 // ---------- Satu banner langkah berikutnya (pengganti checklist 1/3) ----------
-function NextStepBanner({
-  noRecipe,
-  remaining,
-  onLater,
-  onGo,
+// ---------- A. Setup belum selesai: satu kartu checklist (paritas _setupCard mobile) ----------
+function SetupCard({
+  filled,
+  total,
+  recipes,
+  menuTotal,
+  canHide,
+  onHide,
+  onFill,
+  onRecipe,
 }: {
-  noRecipe: boolean;
-  remaining: number;
-  onLater: () => void;
-  onGo: () => void;
+  filled: number;
+  total: number;
+  recipes: number;
+  menuTotal: number;
+  canHide: boolean;
+  onHide: () => void;
+  onFill: () => void;
+  onRecipe: () => void;
 }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 sm:flex-row sm:items-center">
-      <div className="flex flex-1 items-start gap-2 text-sm">
-        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <span>
-          {noRecipe
-            ? "Bahan sudah dicatat. Pasang resep ke menu supaya stok bahan terpotong otomatis saat menu terjual."
-            : `${remaining} menu lagi belum pakai resep atau belum dilacak.`}
+  const row = (no: number, title: string, done: number, all: number, onClick: () => void) => {
+    const ok = all > 0 && done >= all;
+    return (
+      <button
+        type="button"
+        disabled={ok}
+        onClick={onClick}
+        className="flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left hover:bg-muted/50 disabled:hover:bg-transparent"
+      >
+        <span
+          className={cn(
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
+            ok ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+          )}
+        >
+          {ok ? <CheckCircle2 className="h-4 w-4" /> : no}
         </span>
+        <span className="min-w-0 flex-1">
+          <span className={cn("block text-sm font-semibold", ok && "text-muted-foreground")}>{title}</span>
+          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${all ? (done / all) * 100 : 0}%` }} />
+          </span>
+        </span>
+        <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+          {done}/{all}
+        </span>
+        {!ok && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      </button>
+    );
+  };
+  return (
+    <Card className="p-4 pb-2">
+      <div className="flex items-center gap-2">
+        <div className="flex-1 text-base font-bold">Siapkan stok</div>
+        {canHide && (
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onHide}>
+            Sembunyikan
+          </Button>
+        )}
       </div>
-      <div className="flex shrink-0 justify-end gap-1">
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onLater}>
-          Nanti saja
-        </Button>
-        <Button size="sm" onClick={onGo}>
-          {noRecipe ? "Pasang resep" : "Lanjutkan"}
-        </Button>
+      <div className="text-xs text-muted-foreground">Dua langkah, lalu stok jalan otomatis.</div>
+      <div className="mt-1">
+        {total > 0 && row(1, "Isi stok awal", filled, total, onFill)}
+        {menuTotal > 0 && row(2, "Pasang resep", recipes, menuTotal, onRecipe)}
       </div>
-    </div>
+    </Card>
   );
 }
 
-// ---------- Kartu harian: Perlu dibeli & Menu hampir habis ----------
+// ---------- C. Habis (merah) terpisah dari Menipis (amber); yg belum diisi diabaikan ----------
 function AttentionCards({
   ingredients,
   trackedMenus,
@@ -817,52 +898,146 @@ function AttentionCards({
   onRestock: (kind: string) => void;
   onMenus: () => void;
 }) {
-  const buy = [...ingredients, ...trackedMenus].filter(needsRestock);
-  const menus = [
-    ...recipeMenus.filter((m) => m.portions >= 0 && m.portions <= 5).map((m) => ({ name: m.name, label: m.portions === 0 ? "habis" : `${m.portions} porsi` })),
+  const freshNames = new Set(ingredients.filter(isFreshTracked).map((i) => i.name));
+  const stocked = [...ingredients, ...trackedMenus].filter((i) => !isFreshTracked(i));
+  const outItems = stocked.filter((i) => i.status === "out");
+  const lowItems = stocked.filter((i) => i.status === "low");
+  const menus = recipeMenus.filter((m) => m.portions >= 0 && !freshNames.has(m.bottleneck_name));
+  const outMenus = menus.filter((m) => m.portions === 0);
+  const lowMenus = menus.filter((m) => m.portions > 0 && m.portions <= 5);
+  const out = [...outItems.map((i) => i.name), ...outMenus.map((m) => m.name)];
+  const low = [
+    ...lowItems.map((i) => `${i.name} ${stockQtyLabel(i)}`),
+    ...lowMenus.map((m) => `${m.name} ${m.portions} porsi`),
   ];
-  if (buy.length === 0 && menus.length === 0) return null;
-  const chip = (text: string, bad: boolean) => (
-    <span
-      key={text}
-      className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-        bad ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-      )}
+  if (out.length === 0 && low.length === 0) return null;
+  const go = (xs: InventoryItem[]) => (xs.length ? onRestock(xs[0].kind) : onMenus());
+  const card = (title: string, dot: string, labels: string[], onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-3 rounded-xl border bg-card p-3 text-left hover:bg-muted/40"
     >
-      {text}
-    </span>
+      <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {labels.slice(0, 4).join(" · ")}
+          {labels.length > 4 ? ` +${labels.length - 4}` : ""}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+    </button>
   );
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {buy.length > 0 && (
-        <Card className="space-y-2 border-amber-500/30 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-semibold">⚠️ Perlu dibeli ({buy.length})</div>
-            <Button size="sm" variant="outline" onClick={() => onRestock(buy[0].kind)}>
-              Restock
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {buy.slice(0, 8).map((i) => chip(`${i.name} · ${stockQtyLabel(i)}`, i.status === "out"))}
-            {buy.length > 8 && <span className="text-[11px] text-muted-foreground">+{buy.length - 8} lagi</span>}
-          </div>
-        </Card>
-      )}
-      {menus.length > 0 && (
-        <Card className="space-y-2 border-rose-500/20 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-semibold">🍽️ Menu hampir habis ({menus.length})</div>
-            <Button size="sm" variant="ghost" onClick={onMenus}>
-              Lihat
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {menus.slice(0, 8).map((m) => chip(`${m.name} · ${m.label}`, m.label === "habis"))}
-          </div>
-        </Card>
-      )}
+      {out.length > 0 && card(`Habis (${out.length})`, "bg-rose-500", out, () => go(outItems))}
+      {low.length > 0 && card(`Menipis (${low.length})`, "bg-amber-500", low, () => go(lowItems))}
     </div>
+  );
+}
+
+// ---------- B. Terima barang sekaligus (paritas _ReceiveScreen mobile) ----------
+function ReceiveDialog({
+  open,
+  onOpenChange,
+  items,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  items: InventoryItem[];
+  onDone: () => void;
+}) {
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [cost, setCost] = useState<Record<string, string>>({});
+  const [q, setQ] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setQty({});
+      setCost({});
+      setQ("");
+    }
+  }, [open]);
+  const filled = items.filter((it) => (parseNum(qty[it.id] ?? "") ?? 0) > 0);
+  const shown = q.trim() ? items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())) : items;
+
+  async function save() {
+    setSaving(true);
+    let ok = 0;
+    let err = "";
+    for (const it of filled) {
+      try {
+        await adjustStock({
+          item_id: it.id,
+          delta: parseNum(qty[it.id] ?? "") ?? 0,
+          reason: "restock",
+          unit_cost: parseNum(cost[it.id] ?? "") ?? 0,
+          note: "Terima barang",
+        });
+        ok++;
+      } catch {
+        err ||= it.name;
+      }
+    }
+    setSaving(false);
+    if (err) toast.error(`${ok} dari ${filled.length} tersimpan`, { description: `Gagal: ${err}` });
+    else toast.success(`${ok} bahan diterima`);
+    if (ok > 0) {
+      onDone();
+      if (!err) onOpenChange(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Terima barang</DialogTitle>
+          <DialogDescription>Isi jumlah yang datang. Kosongkan yang tidak.</DialogDescription>
+        </DialogHeader>
+        {items.length > 6 && (
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Cari bahan…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+          </div>
+        )}
+        <div className="-mx-1 min-h-0 flex-1 divide-y overflow-y-auto px-1">
+          {shown.map((it) => (
+            <div key={it.id} className="flex items-center gap-2 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{it.name}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
+                </div>
+              </div>
+              <div className="w-24">
+                <SuffixInput
+                  value={qty[it.id] ?? ""}
+                  onChange={(v: string) => setQty((p) => ({ ...p, [it.id]: v }))}
+                  suffix={it.unit}
+                  placeholder="0"
+                />
+              </div>
+              <Input
+                inputMode="numeric"
+                value={cost[it.id] ?? ""}
+                onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                placeholder={it.cost_price > 0 ? formatIDR(Math.round(it.cost_price)) : `Rp/${it.unit}`}
+                className="w-28 text-right"
+              />
+            </div>
+          ))}
+        </div>
+        <div className="text-[11px] text-muted-foreground">Kolom kanan: harga beli per satuan (opsional).</div>
+        <DialogFooter>
+          <Button disabled={filled.length === 0 || saving} onClick={save} className="w-full sm:w-auto">
+            {saving ? "Menyimpan…" : filled.length ? `Simpan ${filled.length} bahan` : "Simpan"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -159,6 +159,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   }
                 },
               ),
+            if (!_paywall && _error == null && !_loading && _canAdjust && !_isEmpty)
+              IconButton(
+                tooltip: 'Tambah bahan',
+                icon: const Icon(Icons.add_rounded, color: BK.ink2),
+                onPressed: _addIngredient,
+              ),
             if (!_paywall && _error == null && !_loading && _canOpname && !_isEmpty)
               TextButton.icon(
                 onPressed: _openOpname,
@@ -231,9 +237,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final tabs = _tabs;
     final cur = _curTab;
     return [
-      _stockHero(),
+      if (_setupDone) _stockHero() else _setupCard(),
       const SizedBox(height: 14),
-      ..._nextStep(),
       ..._attention(),
       if (tabs.length > 1) ...[_segSwitch(tabs, cur), const SizedBox(height: 14)],
       ...switch (cur) {
@@ -410,93 +415,136 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  // Satu banner = satu langkah berikutnya (menggantikan checklist 1/3).
-  List<Widget> _nextStep() {
-    if (_hideNext || !_canAdjust || _ingredients.isEmpty || _untracked.isEmpty) return const [];
-    final none = _recipeMenus.isEmpty;
-    final msg = none
-        ? 'Bahan sudah dicatat. Pasang resep ke menu supaya stok bahan terpotong otomatis saat menu terjual.'
-        : '${_untracked.length} menu lagi belum pakai resep atau belum dilacak.';
-    return [
-      Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
-        decoration: BoxDecoration(
-          color: BK.accentSoft,
-          borderRadius: BorderRadius.circular(BK.r14),
-          border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.lightbulb_outline_rounded, size: 18, color: BK.accent),
-            const SizedBox(width: 8),
-            Expanded(child: Text(msg, style: BKText.bodySm.copyWith(color: BK.ink, height: 1.4))),
+  // ── A. Setup belum selesai → satu kartu checklist (ganti hero Rp0 + banner).
+  int get _filledN => _ingredients.where((e) => !_fresh(e)).length;
+  int get _menuTotal => _recipeMenus.length + _untracked.length;
+  bool get _setupDone =>
+      !_canAdjust || ((_ingredients.isEmpty || _filledN == _ingredients.length) && (_untracked.isEmpty || _hideNext));
+
+  Widget _setupCard() {
+    Widget row(int no, String title, int done, int total, VoidCallback onTap) {
+      final ok = total > 0 && done >= total;
+      return InkWell(
+        onTap: ok ? null : onTap,
+        borderRadius: BorderRadius.circular(BK.r10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: ok ? BK.accent : BK.card2,
+                shape: BoxShape.circle,
+              ),
+              child: ok
+                  ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                  : Text('$no', style: BKText.micro.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong.copyWith(color: ok ? BK.ink3 : BK.ink)),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: total == 0 ? 0 : done / total,
+                    minHeight: 4,
+                    backgroundColor: BK.card2,
+                    color: BK.accent,
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Text('$done/$total', style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+            if (!ok) const Icon(Icons.chevron_right_rounded, color: BK.ink3),
           ]),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        ),
+      );
+    }
+
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('Siapkan stok', style: BKText.title)),
+          // Menu tanpa resep bisa memang disengaja → boleh disembunyikan.
+          if (_filledN == _ingredients.length)
             TextButton(
               onPressed: () => setState(() => _hideNext = true),
-              style: TextButton.styleFrom(foregroundColor: BK.ink3),
-              child: const Text('Nanti saja'),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3, visualDensity: VisualDensity.compact),
+              child: const Text('Sembunyikan'),
             ),
-            TextButton(
-              onPressed: () => _openTrackPicker(recipeMode: true),
-              style: TextButton.styleFrom(foregroundColor: BK.accent),
-              child: Text(none ? 'Pasang resep' : 'Lanjutkan',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ]),
         ]),
-      ),
-      const SizedBox(height: 14),
-    ];
+        Text('Dua langkah, lalu stok jalan otomatis.', style: BKText.captionN.copyWith(color: BK.ink3)),
+        const SizedBox(height: 4),
+        if (_ingredients.isNotEmpty) row(1, 'Isi stok awal', _filledN, _ingredients.length, _openReceive),
+        if (_menuTotal > 0)
+          row(2, 'Pasang resep', _recipeMenus.length, _menuTotal, () => _openTrackPicker(recipeMode: true)),
+      ]),
+    );
   }
 
-  // Kartu harian (paritas web AttentionCards): Perlu dibeli & Menu hampir habis.
+  Future<void> _openReceive() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => _ReceiveScreen(items: _ingredients, repo: _repo)),
+    );
+    if (changed == true && mounted) _load();
+  }
+
+  // ── C. Habis (merah) terpisah dari Menipis (amber); yg belum diisi diabaikan.
   List<Widget> _attention() {
-    final buy = [..._ingredients, ..._items]
-        .where((e) => (e.status == 'low' || e.status == 'out') && !_fresh(e))
-        .toList();
-    final menus = _recipeMenus.where((m) => m.portions >= 0 && m.portions <= 5).toList();
-    if (buy.isEmpty && menus.isEmpty) return const [];
-    Widget chip(String t, bool bad) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: bad ? BK.critSoft : BK.pendSoft,
-            borderRadius: BorderRadius.circular(BK.r20),
-          ),
-          child: Text(t,
-              style: BKText.micro.copyWith(color: bad ? BK.crit : BK.ink, fontWeight: FontWeight.w700)),
-        );
-    Widget card(String title, String action, VoidCallback onTap, List<Widget> chips, Color border) => Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: BK.card,
-            borderRadius: BorderRadius.circular(BK.r14),
-            border: Border.all(color: border),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(title, style: BKText.bodyStrong)),
-              GestureDetector(
-                onTap: onTap,
-                child: Text(action, style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+    final freshNames = {for (final e in _ingredients.where(_fresh)) e.name};
+    final stocked = [..._ingredients, ..._items].where((e) => !_fresh(e));
+    final outItems = stocked.where((e) => e.isOut).toList();
+    final lowItems = stocked.where((e) => e.isLow).toList();
+    final menus = _recipeMenus.where((m) => m.portions >= 0 && !freshNames.contains(m.bottleneckName));
+    final outMenus = menus.where((m) => m.portions == 0).toList();
+    final lowMenus = menus.where((m) => m.portions > 0 && m.portions <= 5).toList();
+    if (outItems.isEmpty && lowItems.isEmpty && outMenus.isEmpty && lowMenus.isEmpty) return const [];
+
+    Widget card(String title, Color tone, List<String> labels, String tab) => GestureDetector(
+          onTap: () => setState(() => _tab = tab),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.r14),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: BKText.bodyStrong),
+                  const SizedBox(height: 2),
+                  Text(
+                    labels.take(4).join(' · ') + (labels.length > 4 ? ' +${labels.length - 4}' : ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.captionN.copyWith(color: BK.ink3),
+                  ),
+                ]),
               ),
+              const Icon(Icons.chevron_right_rounded, color: BK.ink3),
             ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: chips),
-          ]),
+          ),
         );
+    String tabOf(List<InventoryItem> xs) =>
+        xs.isNotEmpty && xs.first.kind != 'ingredient' ? 'produk' : (xs.isEmpty ? 'menu' : 'bahan');
+    final out = [...outItems.map((e) => e.name), ...outMenus.map((m) => m.name)];
+    final low = [
+      ...lowItems.map((e) => '${e.name} ${e.qtyLabel}'),
+      ...lowMenus.map((m) => '${m.name} ${m.portions.toStringAsFixed(0)} porsi'),
+    ];
     return [
-      if (buy.isNotEmpty)
-        card('⚠️ Perlu dibeli (${buy.length})', 'Restock', () => setState(() => _tab = buy.first.kind == 'ingredient' ? 'bahan' : 'produk'), [
-          for (final e in buy.take(8)) chip('${e.name} · ${e.qtyLabel}', e.status == 'out'),
-          if (buy.length > 8) Text('+${buy.length - 8} lagi', style: BKText.micro.copyWith(color: BK.ink3)),
-        ], BK.pend.withValues(alpha: 0.35)),
-      if (menus.isNotEmpty)
-        card('🍽️ Menu hampir habis (${menus.length})', 'Lihat', () => setState(() => _tab = 'menu'), [
-          for (final m in menus.take(8))
-            chip('${m.name} · ${m.portions == 0 ? 'habis' : '${m.portions.toStringAsFixed(0)} porsi'}', m.portions == 0),
-        ], BK.crit.withValues(alpha: 0.25)),
+      if (out.isNotEmpty) card('Habis (${out.length})', BK.crit, out, tabOf(outItems)),
+      if (low.isNotEmpty) card('Menipis (${low.length})', BK.pend, low, tabOf(lowItems)),
       const SizedBox(height: 4),
     ];
   }
@@ -563,9 +611,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
       if (_canAdjust)
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(46)),
-          onPressed: _addIngredient,
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Tambah bahan'),
+          onPressed: _ingredients.isEmpty ? _addIngredient : _openReceive,
+          icon: Icon(_ingredients.isEmpty ? Icons.add_rounded : Icons.move_to_inbox_outlined, size: 18),
+          label: Text(_ingredients.isEmpty ? 'Tambah bahan' : 'Terima barang'),
         ),
       const SizedBox(height: 14),
       if (_ingredients.isEmpty)
@@ -3014,4 +3062,172 @@ class _StockHistoryScreenState extends State<_StockHistoryScreen> {
       ),
     );
   }
+}
+
+
+// ── B. Terima barang sekaligus: isi qty (+harga beli opsional) per bahan, simpan sekali.
+class _ReceiveScreen extends StatefulWidget {
+  const _ReceiveScreen({required this.items, required this.repo});
+  final List<InventoryItem> items;
+  final InventoryRepository repo;
+  @override
+  State<_ReceiveScreen> createState() => _ReceiveScreenState();
+}
+
+class _ReceiveScreenState extends State<_ReceiveScreen> {
+  final _qty = <String, TextEditingController>{};
+  final _cost = <String, TextEditingController>{};
+  String _q = '';
+  bool _saving = false;
+
+  TextEditingController _c(Map<String, TextEditingController> m, String id) =>
+      m.putIfAbsent(id, () => TextEditingController()..addListener(() => setState(() {})));
+
+  double _num(String s) {
+    final t = s.trim();
+    final thousands = RegExp(r'^\d{1,3}(\.\d{3})+(,\d+)?$').hasMatch(t);
+    return double.tryParse((thousands ? t.replaceAll('.', '') : t).replaceAll(',', '.')) ?? 0;
+  }
+
+  List<InventoryItem> get _filled =>
+      widget.items.where((it) => _num(_qty[it.id]?.text ?? '') > 0).toList();
+
+  @override
+  void dispose() {
+    for (final c in [..._qty.values, ..._cost.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final rows = _filled;
+    if (rows.isEmpty) return;
+    setState(() => _saving = true);
+    var ok = 0;
+    String? err;
+    for (final it in rows) {
+      try {
+        await widget.repo.adjust(
+          itemId: it.id,
+          delta: _num(_qty[it.id]!.text),
+          reason: 'restock',
+          unitCost: _num(_cost[it.id]?.text ?? ''),
+          note: 'Terima barang',
+        );
+        ok++;
+      } catch (e) {
+        err ??= '${it.name}: $e';
+      }
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (err != null) {
+      BkToast.error(context, '$ok dari ${rows.length} tersimpan', subtitle: err);
+      if (ok > 0) Navigator.of(context).pop(true);
+      return;
+    }
+    BkToast.success(context, '$ok bahan diterima');
+    Navigator.of(context).pop(true);
+  }
+
+  InputDecoration _dec(String hint, {String? suffix}) => InputDecoration(
+        isDense: true,
+        hintText: hint,
+        suffixText: suffix,
+        filled: true,
+        fillColor: BK.card2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: BorderSide.none),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.items
+        .where((it) => _q.isEmpty || it.name.toLowerCase().contains(_q.toLowerCase()))
+        .toList();
+    final n = _filled.length;
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: Text('Terima barang', style: BKText.title),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Text('Isi jumlah yang datang. Kosongkan yang tidak.', style: BKText.captionN.copyWith(color: BK.ink3)),
+            const SizedBox(height: 10),
+            if (widget.items.length > 6) ...[
+              TextField(
+                onChanged: (v) => setState(() => _q = v),
+                decoration: _dec('Cari bahan…').copyWith(prefixIcon: const Icon(Icons.search_rounded, size: 20)),
+              ),
+              const SizedBox(height: 10),
+            ],
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Column(children: [
+                for (final (i, it) in list.indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: BK.line),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(it.name, style: BKText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            _ReceiveScreenState._stockText(it),
+                            style: BKText.micro.copyWith(color: BK.ink3),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 92,
+                        child: TextField(
+                          controller: _c(_qty, it.id),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          textAlign: TextAlign.right,
+                          decoration: _dec('0', suffix: it.unit),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(
+                        width: 96,
+                        child: TextField(
+                          controller: _c(_cost, it.id),
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          textAlign: TextAlign.right,
+                          decoration: _dec(it.costPrice > 0 ? rupiah(it.costPrice.round()) : 'Rp/${it.unit}'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Text('Kolom kanan: harga beli per satuan (opsional).', style: BKText.micro.copyWith(color: BK.ink3)),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
+            onPressed: n == 0 || _saving ? null : _save,
+            child: Text(_saving ? 'Menyimpan…' : (n == 0 ? 'Simpan' : 'Simpan $n bahan')),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _stockText(InventoryItem it) =>
+      !it.hasMovements && it.stockQty == 0 ? 'Belum diisi' : 'Stok ${it.qtyLabel}';
 }
