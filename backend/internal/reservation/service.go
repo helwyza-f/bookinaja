@@ -234,7 +234,8 @@ func receiptRealDue(r *ReceiptContext) float64 {
 }
 
 func receiptPaymentStatusLabel(r *ReceiptContext) string {
-	if receiptRealDue(r) <= 0 && r.PaidAmount > 0 {
+	// Tertutup penuh oleh potongan (mis. tebus hadiah → total 0) juga lunas.
+	if receiptRealDue(r) <= 0 && (r.PaidAmount > 0 || r.GrandTotal <= 0) {
 		return "Lunas"
 	}
 	if r.PaidAmount > 0 {
@@ -351,6 +352,10 @@ func buildReceiptLineItems(receipt *ReceiptContext) string {
 			label := "Diskon"
 			if receipt.PromoCode != nil && strings.TrimSpace(*receipt.PromoCode) != "" {
 				label = "Promo " + strings.TrimSpace(*receipt.PromoCode)
+			} else if receipt.LoyaltyPointsUsed > 0 {
+				label = fmt.Sprintf("Tukar %d poin", receipt.LoyaltyPointsUsed)
+			} else if receipt.LoyaltyRewardValue > 0 {
+				label = "Hadiah stempel"
 			}
 			lines = append(lines, formatReceiptRow(label, "- "+formatReceiptIDR(disc), 32))
 		}
