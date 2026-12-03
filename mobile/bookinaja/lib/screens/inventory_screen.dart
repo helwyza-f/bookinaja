@@ -54,6 +54,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   List<InventoryItem> _ingredients = const []; // bahan baku
   List<InventoryItem> _untracked = const []; // belum dilacak
   List<RecipeMenu> _recipeMenus = const []; // menu berbasis resep
+  bool _opnameOpen = false; // ada sesi hitung stok yg belum ditutup (paritas banner web)
   bool _loading = true;
   String? _error;
   bool _paywall = false; // plan tak mendukung (403)
@@ -73,6 +74,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
     try {
       final all = await _repo.items();
       final menus = await _repo.recipeMenus();
+      final opnameOpen = _canOpname
+          ? await _repo.currentOpname().then((v) => v.session?.status == 'open').catchError((_) => false)
+          : false;
       if (!mounted) return;
       setState(() {
         _items = all.where((e) => e.trackStock && e.kind != 'ingredient').toList();
@@ -89,6 +93,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
             .where((e) => !e.trackStock && e.kind != 'ingredient' && !recipeIds.contains(e.id))
             .toList();
         _recipeMenus = menus;
+        _opnameOpen = opnameOpen;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -147,11 +152,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
           titleSpacing: 16,
           title: Text('Stok', style: BKText.title),
           actions: [
-            IconButton(
-              tooltip: 'Cara kerja stok',
-              icon: const Icon(Icons.help_outline_rounded, color: BK.ink2),
-              onPressed: _showHelp,
-            ),
+            if (ready && !_isEmpty)
+              IconButton(
+                tooltip: 'Cara kerja stok',
+                icon: const Icon(Icons.help_outline_rounded, color: BK.ink2),
+                onPressed: _showHelp,
+              ),
             if (canSettings || (ready && !_isEmpty && (_canAdjust || _canOpname)))
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, color: BK.ink2),
@@ -318,6 +324,29 @@ class _InventoryScreenState extends State<InventoryScreen> {
         .where((e) => _inFilter(e, _filter) && (t.isEmpty || e.name.toLowerCase().contains(t)))
         .toList();
     return [
+      if (_opnameOpen && _canOpname) ...[
+        Material(
+          color: BK.pend.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(BK.r14),
+          child: InkWell(
+            onTap: _openOpname,
+            borderRadius: BorderRadius.circular(BK.r14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                const Icon(Icons.fact_check_outlined, size: 18, color: BK.pend),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Hitung stok sedang berjalan — lanjutkan',
+                      style: BKText.bodyStrong.copyWith(color: BK.pend)),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: BK.pend),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       _filterChips(all),
       const SizedBox(height: 8),
       Padding(
