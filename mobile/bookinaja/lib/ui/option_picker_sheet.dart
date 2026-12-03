@@ -178,6 +178,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                   trailing: 'Rp${rupiah(v.price)}',
                   on: v.id == _variantId,
                   soldOut: widget.soldOutVariantIds.contains(v.id),
+                  tall: true,
                   onTap: () => setState(() => _variantId = v.id),
                 ),
             ]),
@@ -199,6 +200,9 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                     trailing: _delta(c) > 0 ? formatDelta(_delta(c)) : null,
                     on: _picked.contains(c.id),
                     soldOut: c.soldOut,
+                    // Satu grup sama tinggi: bila ada pilihan 2 baris (harga/Habis),
+                    // chip 1 baris ikut setinggi itu — tak turun-naik.
+                    tall: g.choices.any((x) => x.soldOut || _delta(x) > 0),
                     onTap: () => _toggle(g, c),
                   ),
               ])
@@ -290,6 +294,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
     required bool on,
     required bool soldOut,
     required VoidCallback onTap,
+    bool tall = false,
   }) {
     final fg = soldOut ? BK.ink3 : (on ? widget.accent : BK.ink);
     return Material(
@@ -302,7 +307,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
         onTap: soldOut ? null : onTap,
         borderRadius: BorderRadius.circular(BK.rSm),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 88, minHeight: 44),
+          constraints: BoxConstraints(minWidth: 88, minHeight: tall ? 56 : 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Column(
