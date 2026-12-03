@@ -123,24 +123,43 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? BK.accent : BK.ink3;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.rPill),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
-            const SizedBox(height: 2),
-            Text(
-              dest.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
+    // Item aktif = kapsul lembut di belakang ikon+label (ala YouTube); transisi
+    // warna/latar dianimasikan supaya terasa berpindah halus antar tab.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rPill),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: selected ? BK.accentSoft : BK.accentSoft.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(BK.rPill),
             ),
-          ],
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.06 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  dest.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
