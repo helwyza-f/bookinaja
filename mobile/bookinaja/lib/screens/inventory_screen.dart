@@ -1257,33 +1257,55 @@ class _AdjustSheetState extends State<_AdjustSheet> {
       );
 
   // Segmented minimalis: satu warna aksen, tanpa ikon (paritas web).
-  Widget _modeCards() => Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-        child: Row(children: [
+  // Tab mode: indikator putih MELUNCUR ke tab terpilih (bukan fade di tempat).
+  Widget _modeCards() {
+    final idx = _modes.indexWhere((m) => m.$1 == _mode).clamp(0, _modes.length - 1);
+    final n = _modes.length;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+      child: Stack(children: [
+        Positioned.fill(
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(n == 1 ? 0 : -1 + 2 * idx / (n - 1), 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / n,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.r8),
+                  boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))], // design-ok: bayangan halus
+                ),
+              ),
+            ),
+          ),
+        ),
+        Row(children: [
           for (final m in _modes)
             Expanded(
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() => _mode = m.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
+                child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 9),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _mode == m.$1 ? BK.card : Colors.transparent,
-                    borderRadius: BorderRadius.circular(BK.r8),
-                    boxShadow: _mode == m.$1
-                        ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))] // design-ok: bayangan halus
-                        : null,
-                  ),
-                  child: Text(m.$2,
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
                       style: BKText.small.copyWith(
-                          fontWeight: FontWeight.w700, color: _mode == m.$1 ? BK.ink : BK.ink3)),
+                          fontWeight: FontWeight.w700, color: _mode == m.$1 ? BK.ink : BK.ink3),
+                      child: Text(m.$2),
+                    ),
+                  ),
                 ),
               ),
             ),
         ]),
-      );
+      ]),
+    );
+  }
 }
 
 /// Sheet edit konfigurasi bahan baku: nama, satuan, cost, ambang menipis.
