@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/center_dialog.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart' show kCompactDialogWidth;
 import '../models/customer.dart';
@@ -31,6 +32,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   // Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel di atas).
   // null = tak diketahui / terkunci (403) → toggle disembunyikan.
   bool? _pricingMember;
+  DateTime? _memberSince;
+  int _memberPriceRules = 0;
+  bool _stampMembersOnly = false;
   bool _pricingMemberBusy = false;
   // Kartu stempel (Program Loyalti terpadu). null = tak ada program stempel aktif.
   LoyaltyCardView? _stamp;
@@ -74,32 +78,162 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
-  Widget _stampCard() {
-    final s = _stamp!;
-    final target = (s.progressTarget ?? 10).round();
-    final ready = target > 0 ? _stampCounter ~/ target : 0;
-    final cur = target > 0 ? _stampCounter % target : 0;
+  int get _stampTarget => (_stamp?.progressTarget ?? 10).round().clamp(1, 1000);
+  int get _stampReady => _stamp == null ? 0 : _stampCounter ~/ _stampTarget;
+
+  // Baris kartu stempel (dipakai di dalam kartu Member atau berdiri sendiri).
+  Widget _stampRow({required bool locked}) {
+    final target = _stampTarget;
+    final cur = _stampCounter % target;
+    final ready = _stampReady;
     final canEdit = context.read<AuthController>().can(Perm.settingsContent);
-    return BKCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      child: Row(children: [
-        const Icon(Icons.local_activity_outlined, color: BK.accent, size: 22),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Kartu stempel', style: BKText.bodyStrong),
-            const SizedBox(height: 2),
+    return Row(children: [
+      const Icon(Icons.local_activity_outlined, color: BK.accent, size: 20),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Kartu stempel', style: BKText.bodyStrong),
+          const SizedBox(height: 4),
+          if (locked && _stampCounter == 0)
+            Text('Khusus member — stempel belum terkumpul.', style: BKText.captionN.copyWith(color: BK.ink3))
+          else ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: cur / target,
+                minHeight: 5,
+                backgroundColor: BK.card2,
+                color: BK.accent,
+              ),
+            ),
+            const SizedBox(height: 4),
             Text(
               '$cur / $target stempel${ready > 0 ? ' · $ready hadiah siap' : ''}',
               style: BKText.captionN.copyWith(color: ready > 0 ? BK.live : BK.ink3),
             ),
-          ]),
+          ],
+        ]),
+      ),
+      if (canEdit) TextButton(onPressed: _editStamps, child: const Text('Atur')),
+    ]);
+  }
+
+  /// Kartu Member terpadu: status + manfaat yang aktif + kartu stempel.
+  /// Disembunyikan bila tak ada manfaat member sama sekali (hanya stempel biasa).
+  bool get _showMemberCard =>
+      _pricingMember != null && (_pricingMember! || _memberPriceRules > 0 || _stampMembersOnly);
+
+  Widget _memberCard() {
+    final member = _pricingMember ?? false;
+    final benefits = <String>[
+      if (_stampMembersOnly) 'Kumpulkan stempel (Kartu Stempel khusus member)',
+      if (_memberPriceRules > 0) 'Dapat harga member ($_memberPriceRules aturan harga)',
+    ];
+    return BKCard(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('Member', style: BKText.bodyStrong),
+          IconButton(
+            tooltip: 'Apa ini?',
+            visualDensity: VisualDensity.compact,
+            iconSize: 18,
+            icon: const Icon(Icons.info_outline_rounded, color: BK.ink3),
+            onPressed: _explainMember,
+          ),
+          const Spacer(),
+          if (member) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.r20)),
+              child: Text('Terdaftar', style: BKText.micro.copyWith(color: BK.live, fontWeight: FontWeight.w800)),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Lainnya',
+              icon: const Icon(Icons.more_horiz_rounded, color: BK.ink3),
+              enabled: !_pricingMemberBusy,
+              onSelected: (_) => _confirmUnsetMember(),
+              itemBuilder: (_) => const [PopupMenuItem(value: 'unset', child: Text('Cabut member'))],
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                onPressed: _pricingMemberBusy ? null : () => _togglePricingMember(true),
+                child: const Text('Jadikan member'),
+              ),
+            ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: member
+              ? Text(
+                  _memberSince != null ? 'Terdaftar sejak ${_dayMonthYear(_memberSince!)}' : 'Terdaftar sebagai member',
+                  style: BKText.captionN.copyWith(color: BK.ink3),
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    benefits.isEmpty ? 'Belum terdaftar.' : 'Belum terdaftar. Kalau jadi member:',
+                    style: BKText.captionN.copyWith(color: BK.ink3),
+                  ),
+                  for (final b in benefits)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text('•  $b', style: BKText.captionN.copyWith(color: BK.ink2)),
+                    ),
+                ]),
         ),
-        if (canEdit)
-          TextButton(onPressed: _editStamps, child: const Text('Atur')),
+        if (_stamp != null && (member || !_stampMembersOnly || _stampCounter > 0)) ...[
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: BK.line),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: _stampRow(locked: _stampMembersOnly && !member),
+          ),
+        ],
       ]),
     );
   }
+
+  Future<void> _confirmUnsetMember() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => BkDialog(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Cabut member?', style: BKText.title),
+          const SizedBox(height: 8),
+          Text(
+            'Stempel yang sudah terkumpul tetap ada, tapi harga member tidak berlaku lagi'
+            '${_stampMembersOnly ? ' dan booking berikutnya tidak menambah stempel' : ''}.',
+            style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BK.crit),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Cabut'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+    if (ok == true && mounted) _togglePricingMember(false);
+  }
+
+  static String _dayMonthYear(DateTime d) => '${d.day} ${_months[d.month]} ${d.year}';
 
   Future<void> _loadMembership() async {
     try {
@@ -110,8 +244,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _loadPricingMember() async {
     try {
-      final s = await context.read<CustomersRepository>().pricingMemberStatus(_c.id);
-      if (mounted) setState(() => _pricingMember = s);
+      final m = await context.read<CustomersRepository>().memberInfo(_c.id);
+      if (mounted) {
+        setState(() {
+          _pricingMember = m.isMember;
+          _memberSince = m.since;
+          _memberPriceRules = m.priceRules;
+          _stampMembersOnly = m.stampMembersOnly;
+        });
+      }
     } catch (_) {/* 403/terkunci → toggle disembunyikan */}
   }
 
@@ -124,12 +265,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       } else {
         await repo.unsetPricingMember(_c.id);
       }
-      if (mounted) setState(() => _pricingMember = next);
       if (mounted) {
-        BkToast.info(
-          context,
-          next ? 'Ditandai sebagai member.' : 'Status member dilepas.',
-        );
+        BkToast.info(context, next ? 'Ditandai sebagai member.' : 'Status member dicabut.');
+        await _loadPricingMember();
       }
     } catch (_) {
       if (mounted) BkToast.error(context, 'Gagal memperbarui status member');
@@ -299,8 +437,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Row(children: [
             Expanded(child: _stat('Rata-rata', c.avgSpend == null ? '—' : 'Rp${_short(c.avgSpend!)}')),
             const SizedBox(width: 10),
-            Expanded(child: _stat('Reward siap', '${_membership?.rewardAvailable ?? 0}',
-                highlight: (_membership?.rewardAvailable ?? 0) > 0)),
+            Expanded(child: _stat('Reward siap', '${_stamp != null ? _stampReady : (_membership?.rewardAvailable ?? 0)}',
+                highlight: (_stamp != null ? _stampReady : (_membership?.rewardAvailable ?? 0)) > 0)),
           ]),
           const SizedBox(height: 14),
           if (hasPhone) ...[
@@ -319,12 +457,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ]),
             const SizedBox(height: 16),
           ],
-          if (_pricingMember != null) ...[
-            _pricingMemberCard(),
+          if (_showMemberCard) ...[
+            _memberCard(),
             const SizedBox(height: 16),
-          ],
-          if (_stamp != null) ...[
-            _stampCard(),
+          ] else if (_stamp != null) ...[
+            BKCard(padding: const EdgeInsets.fromLTRB(14, 12, 8, 12), child: _stampRow(locked: false)),
             const SizedBox(height: 16),
           ],
           if (_membership?.isMember == true) ...[
@@ -397,63 +534,34 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         );
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Member terdaftar'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+      builder: (ctx) => BkDialog(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Member', style: BKText.title),
+          const SizedBox(height: 8),
           Text(
-            'Penanda bahwa pelanggan ini sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.',
-            style: BKText.bodySm.copyWith(height: 1.4),
+            'Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.',
+            style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           item(Icons.local_activity_outlined, 'Kartu stempel khusus member',
-              'Bila di Program Loyalti kamu nyalakan "Hanya member terdaftar", cuma pelanggan bertanda member yang dapat stempel.'),
+              'Bila di Program Loyalti kamu nyalakan "Hanya member terdaftar", cuma member yang dapat stempel.'),
           item(Icons.sell_outlined, 'Harga member',
-              'Aturan harga dengan sasaran "Member" otomatis berlaku untuk pelanggan ini saat booking/transaksi.'),
-          item(Icons.toggle_off_outlined, 'Kalau dimatikan',
-              'Stempel yang sudah terkumpul tetap ada, tapi booking berikutnya tidak menambah stempel (bila khusus member) dan harga member tidak berlaku lagi.'),
+              'Aturan harga dengan sasaran "Member" otomatis berlaku untuk member saat booking/transaksi.'),
+          item(Icons.person_remove_outlined, 'Kalau dicabut',
+              'Stempel yang sudah terkumpul tetap ada, tapi harga member & stempel khusus member tidak berlaku lagi.'),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti'))],
       ),
     );
   }
-
-  Widget _pricingMemberCard() => BKCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Text('Member terdaftar', style: BKText.bodyStrong),
-                    const SizedBox(width: 2),
-                    IconButton(
-                      tooltip: 'Apa ini?',
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 18,
-                      icon: const Icon(Icons.info_outline_rounded, color: BK.ink3),
-                      onPressed: _explainMember,
-                    ),
-                  ]),
-                  Text(
-                    (_pricingMember ?? false)
-                        ? 'Pelanggan ini sudah kamu daftarkan sebagai member.'
-                        : 'Nyalakan bila pelanggan sudah daftar member di tempatmu.',
-                    style: BKText.captionN,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Switch(
-              value: _pricingMember ?? false,
-              activeThumbColor: BK.accent,
-              onChanged:
-                  _pricingMemberBusy ? null : (v) => _togglePricingMember(v),
-            ),
-          ],
-        ),
-      );
 
   /// Kartu info tambahan — hanya baris yang punya data (member sejak, terakhir,
   /// sumber, kota, email). Disembunyikan seluruhnya bila tak ada satupun.
@@ -815,26 +923,43 @@ class _StampEditDialogState extends State<_StampEditDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Atur stempel'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Jumlah stempel pelanggan sekarang. Dipakai untuk memasukkan catatan lama atau koreksi.',
-              style: BKText.captionN.copyWith(color: BK.ink3)),
-          const SizedBox(height: 12),
+  Widget build(BuildContext context) => BkDialog(
+        maxWidth: 380,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Atur stempel', style: BKText.title),
+          const SizedBox(height: 6),
+          Text('Isi jumlah stempel pelanggan sekarang — untuk catatan lama atau koreksi.',
+              style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4)),
+          const SizedBox(height: 16),
           TextField(
             controller: _ctrl,
             autofocus: true,
             keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(suffixText: 'stempel', helperText: '≥ ${widget.target} = hadiah siap ditebus'),
+            style: BKText.title,
+            decoration: InputDecoration(
+              suffixText: 'stempel',
+              filled: true,
+              fillColor: BK.card2,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: BorderSide.none),
+            ),
           ),
+          const SizedBox(height: 6),
+          Text('${widget.target} stempel = 1 hadiah siap ditebus', style: BKText.micro.copyWith(color: BK.ink3)),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Batal'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                onPressed: () => Navigator.pop(context, int.tryParse(_ctrl.text.trim())),
+                child: const Text('Simpan'),
+              ),
+            ),
+          ]),
         ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, int.tryParse(_ctrl.text.trim())),
-            child: const Text('Simpan'),
-          ),
-        ],
       );
 }

@@ -175,10 +175,16 @@ func (h *Handler) UnsetMember(c *gin.Context) {
 func (h *Handler) GetMemberStatus(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	customerID := c.Param("customerId")
-	isMember, err := h.service.MemberStatus(c.Request.Context(), tenantID, customerID)
+	tID, err1 := uuid.Parse(tenantID)
+	cID, err2 := uuid.Parse(strings.TrimSpace(customerID))
+	if err1 != nil || err2 != nil {
+		c.JSON(http.StatusOK, gin.H{"is_member": false})
+		return
+	}
+	info, err := h.service.repo.MemberInfo(c.Request.Context(), tID, cID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMUAT STATUS MEMBER"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"is_member": isMember})
+	c.JSON(http.StatusOK, info)
 }

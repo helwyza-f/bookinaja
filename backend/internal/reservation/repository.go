@@ -460,6 +460,31 @@ func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uui
 
 // IsMember melaporkan apakah customer adalah anggota aktif tenant (untuk harga
 // member). Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
+// MemberInfo = status member + manfaat yang AKTIF di tenant (utk kartu Member
+// di detail pelanggan: hanya tampilkan manfaat yang sungguh berlaku).
+type MemberInfo struct {
+	IsMember         bool       `db:"is_member" json:"is_member"`
+	Since            *time.Time `db:"since" json:"since,omitempty"`
+	MemberPriceRules int        `db:"member_price_rules" json:"member_price_rules"`
+	StampMembersOnly bool       `db:"stamp_members_only" json:"stamp_members_only"`
+}
+
+func (r *Repository) MemberInfo(ctx context.Context, tenantID, customerID uuid.UUID) (*MemberInfo, error) {
+	var m MemberInfo
+	err := r.db.GetContext(ctx, &m, `
+		SELECT
+			EXISTS(SELECT 1 FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS is_member,
+			(SELECT updated_at FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS since,
+			(SELECT COUNT(*) FROM pricing_rules WHERE tenant_id = $1 AND active AND audience = 'member') AS member_price_rules,
+			COALESCE((SELECT active AND kind = 'stamp' AND COALESCE((config->>'members_only')::boolean, false)
+			          FROM loyalty_programs WHERE tenant_id = $1), false) AS stamp_members_only`,
+		tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
 func (r *Repository) IsMember(ctx context.Context, tenantID, customerID uuid.UUID) bool {
 	if customerID == uuid.Nil {
 		return false
