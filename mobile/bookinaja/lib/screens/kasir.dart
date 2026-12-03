@@ -1244,68 +1244,76 @@ class _CartBody extends StatelessWidget {
                 const Divider(height: 1, color: BK.line),
             itemBuilder: (_, i) {
               final l = lines[i];
+              final sp = splitOptionLabels(l.options);
+              final editable = l.options.isNotEmpty || l.item.parentId != null;
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: l.options.isNotEmpty || l.item.parentId != null
-                            ? () => _editLineOptions(context, ctrl, l)
-                            : null,
-                        child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l.item.name, style: BKText.bodyStrong),
-                          if (l.options.isNotEmpty || l.item.parentId != null)
-                            Text.rich(
-                              TextSpan(children: [
-                                if (l.options.isNotEmpty) TextSpan(text: '${l.options.join(' · ')}  '),
-                                const TextSpan(text: 'Ubah', style: TextStyle(decoration: TextDecoration.underline)),
+                    // Tingkat 1: nama lebar penuh + total baris.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text(l.item.name, style: BKText.bodyStrong)),
+                        const SizedBox(width: 8),
+                        Text('Rp${rupiah(l.subtotal)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                    // Tingkat 2: pilihan gratis (abu) & berbayar (+nominal).
+                    if (sp.free.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(sp.free.join(' · '), style: BKText.captionN),
+                      ),
+                    for (final p in sp.paid)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(children: [
+                          Expanded(child: Text('+ ${p.name}', style: BKText.captionN.copyWith(color: BK.ink2))),
+                          Text(formatDelta(p.delta * l.qty).replaceFirst('Rp', ''), style: BKText.captionN.copyWith(color: BK.ink2)),
+                        ]),
+                      ),
+                    const SizedBox(height: 6),
+                    // Tingkat 3: Ubah (kiri) + stepper (kanan).
+                    Row(
+                      children: [
+                        if (editable)
+                          InkWell(
+                            onTap: () => _editLineOptions(context, ctrl, l),
+                            borderRadius: BorderRadius.circular(BK.rSm),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.edit_outlined, size: 14, color: BK.accent),
+                                const SizedBox(width: 4),
+                                Text('Ubah', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
                               ]),
-                              style: BKText.captionN.copyWith(color: BK.accent),
                             ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${l.qty} × Rp${rupiah(l.unitPrice)}',
-                            style: BKText.captionN,
                           ),
-                        ],
-                      ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Rp${rupiah(l.subtotal)}',
-                      style: BKText.bodyMd.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _miniStep(Icons.remove, () => ctrl.decLine(l.key)),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _editLineQty(context, ctrl, l),
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Center(
-                          child: Text(
-                            '${l.qty}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: BK.ink,
+                        const Spacer(),
+                        _miniStep(Icons.remove, () => ctrl.decLine(l.key)),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _editLineQty(context, ctrl, l),
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Center(
+                              child: Text(
+                                '${l.qty}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        _miniStep(Icons.add, () {
+                          final err = ctrl.incLine(l.key);
+                          if (err != null) BkToast.error(context, err);
+                        }),
+                      ],
                     ),
-                    _miniStep(Icons.add, () {
-                      final err = ctrl.incLine(l.key);
-                      if (err != null) BkToast.error(context, err);
-                    }),
                   ],
                 ),
               );

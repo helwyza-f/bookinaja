@@ -223,6 +223,63 @@ String choiceLabel(String name, int delta) {
   return '$name (+$s)';
 }
 
+/// Pecah label opsi ([choiceLabel]: "Cup (+2.750)") → pilihan gratis &
+/// berbayar. Dipakai keranjang & nota supaya tambahan harga tampil terpisah.
+({List<String> free, List<({String name, int delta})> paid}) splitOptionLabels(List<String> labels) {
+  final free = <String>[];
+  final paid = <({String name, int delta})>[];
+  final re = RegExp(r'^(.*) \(\+([\d.]+)\)$');
+  for (final l in labels) {
+    final m = re.firstMatch(l);
+    final d = m == null ? 0 : int.tryParse(m.group(2)!.replaceAll('.', '')) ?? 0;
+    if (m != null && d > 0) {
+      paid.add((name: m.group(1)!, delta: d));
+    } else {
+      free.add(l);
+    }
+  }
+  return (free: free, paid: paid);
+}
+
+/// Baris nota utk satu item ber-opsi (lebar monospace):
+///   Black peach 250ml
+///     1 x Rp32.000          Rp32.000
+///     + Whipped Cream        Rp5.000
+///     Panas, Gelas
+/// Tanpa opsi berbayar → format lama (nama + total, "q x harga" bila q>1).
+List<String> receiptItemRows({
+  required String name,
+  required int qty,
+  required int subtotal,
+  required List<String> options,
+  required int width,
+  required String Function(String label, int value) row,
+  required String Function(String v, int max) clip,
+}) {
+  final q = qty <= 0 ? 1 : qty;
+  final sp = splitOptionLabels(options);
+  final freeLine = sp.free.isEmpty ? null : clip('  ${sp.free.join(', ')}', width);
+  final unit = (subtotal / q).round();
+  if (sp.paid.isEmpty) {
+    return [
+      row(clip(name, width - 12), subtotal),
+      ?freeLine,
+      if (q > 1) '  $q x Rp${_thousands(unit)}',
+    ];
+  }
+  final extra = sp.paid.fold<int>(0, (a, p) => a + p.delta);
+  final base = unit - extra;
+  return [
+    clip(name, width),
+    row('  $q x Rp${_thousands(base)}', base * q),
+    for (final p in sp.paid) row(clip('  + ${p.name}', width - 12), p.delta * q),
+    ?freeLine,
+  ];
+}
+
+String _thousands(int v) =>
+    v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
+
 String formatDelta(int v) {
   if (v <= 0) return '';
   final s = v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');

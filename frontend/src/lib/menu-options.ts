@@ -123,6 +123,19 @@ export function optionLabelsFromMetadata(metadata: unknown): string[] {
     : [];
 }
 
+/** Pecah label [choiceLabel] ("Cup (+2.750)") → pilihan gratis & berbayar. */
+export function splitOptionLabels(labels: string[]) {
+  const free: string[] = [];
+  const paid: { name: string; delta: number }[] = [];
+  for (const l of labels) {
+    const m = /^(.*) \(\+([\d.]+)\)$/.exec(l);
+    const d = m ? Number(m[2].replace(/\./g, "")) : 0;
+    if (m && d > 0) paid.push({ name: m[1], delta: d });
+    else free.push(l);
+  }
+  return { free, paid };
+}
+
 /** Label pilihan berharga: "Cup (+2.750)"; gratis → nama saja. */
 export const choiceLabel = (name: string, delta: number) =>
   delta > 0 ? `${name} (+${Math.round(delta).toLocaleString("id-ID")})` : name;

@@ -1,4 +1,5 @@
 import { hasTenantFeature } from "@/lib/plan-access";
+import { splitOptionLabels } from "@/lib/menu-options";
 
 export type ReceiptSettings = {
   name?: string;
@@ -308,8 +309,7 @@ const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons =
     const qty = Math.max(Number(item.quantity || 1), 1);
     const total = Number(item.subtotal || 0);
     const unit = Number(item.price_at_purchase || (qty > 0 ? Math.round(total / qty) : total));
-    const rows = formatReceiptItem(item.item_name || "Menu", qty, unit, total, chars);
-    lines.push(rows[0], ...(item.options || []).map((o) => `  + ${o}`), ...rows.slice(1));
+    lines.push(...formatReceiptOptionItem(item.item_name || "Menu", qty, unit, total, item.options || [], chars));
   };
   const pre = [...primaryItems, ...addonItems].filter((o) => !post(o));
   if (primaryItems.length + addonItems.length + orders.length > 0) {
@@ -345,6 +345,38 @@ const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons =
   }
 
   return lines.join("\n");
+};
+
+// Item ber-opsi (paritas receiptItemRows mobile):
+//   Black peach 250ml
+//     1 x Rp32.000          Rp32.000
+//     + Whipped Cream        Rp5.000
+//     Panas, Gelas
+// Tanpa opsi berbayar → format biasa + baris pilihan gratis.
+const formatReceiptOptionItem = (
+  name: string,
+  qty: number,
+  unitPrice: number,
+  total: number,
+  options: string[],
+  chars = 32,
+) => {
+  const { free, paid } = splitOptionLabels(options);
+  const clip = (v: string) => (v.length <= chars ? v : `${v.slice(0, chars - 1)}…`);
+  const freeLine = free.length ? [clip(`  ${free.join(", ")}`)] : [];
+  if (!paid.length) {
+    const rows = formatReceiptItem(name, qty, unitPrice, total, chars);
+    return [rows[0], ...freeLine, ...rows.slice(1)];
+  }
+  const q = Math.max(qty, 1);
+  const extra = paid.reduce((a, p) => a + p.delta, 0);
+  const base = Math.round(total / q) - extra;
+  return [
+    clip(String(name || "Item").trim()),
+    formatReceiptRow(`  ${q} x ${formatReceiptIDR(base)}`, formatReceiptIDR(base * q), chars),
+    ...paid.map((p) => formatReceiptRow(clip(`  + ${p.name}`).slice(0, chars - 12), formatReceiptIDR(p.delta * q), chars)),
+    ...freeLine,
+  ];
 };
 
 const formatReceiptItem = (
@@ -477,8 +509,20 @@ const buildPosReceiptBody = (
     const qty = Math.max(Number(it.quantity || 1), 1);
     const sub = Number(it.subtotal || 0);
     const unit = Number(it.price_at_purchase || (qty > 0 ? Math.round(sub / qty) : sub));
-    lines.push(amountRow(posClip(String(it.item_name || "Item").trim(), width - 12), sub));
-    for (const o of it.options || []) lines.push(posClip(`  + ${o}`, width));
+    const name = String(it.item_name || "Item").trim();
+    const { free, paid } = splitOptionLabels(it.options || []);
+    if (paid.length) {
+      // Item ber-opsi berbayar: harga dasar + tiap tambahan terpisah (paritas mobile).
+      const extra = paid.reduce((a, p) => a + p.delta, 0);
+      const base = Math.round(sub / qty) - extra;
+      lines.push(posClip(name, width));
+      lines.push(amountRow(`  ${qty} x ${posIDR(base)}`, base * qty));
+      for (const p of paid) lines.push(amountRow(posClip(`  + ${p.name}`, width - 12), p.delta * qty));
+      if (free.length) lines.push(posClip(`  ${free.join(", ")}`, width));
+      continue;
+    }
+    lines.push(amountRow(posClip(name, width - 12), sub));
+    if (free.length) lines.push(posClip(`  ${free.join(", ")}`, width));
     lines.push(`  ${qty} x ${posIDR(unit)}`);
   }
   lines.push("-".repeat(width));

@@ -1,4 +1,5 @@
 import '../models/booking_detail.dart';
+import '../models/menu_option.dart';
 import '../models/receipt_settings.dart';
 import '../theme.dart' show rupiah;
 import 'thermal_printer.dart';
@@ -68,11 +69,16 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
     // Booking lama tanpa baris paket → satu baris layanan senilai subtotal.
     if (keys.isEmpty)
       amountRow(_clip(d.resourceName.trim().isEmpty ? 'Layanan & sesi' : d.resourceName.trim(), width - 12), subtotal),
-    for (final k in keys) ...[
-      amountRow(_clip(names[k]!, width - 12), sub[k]!),
-      for (final o in opts[k] ?? const <String>[]) _clip('  + $o', width),
-      if (qty[k]! > 1) '  ${qty[k]} x Rp${rupiah((sub[k]! / qty[k]!).round())}',
-    ],
+    for (final k in keys)
+      ...receiptItemRows(
+        name: names[k]!,
+        qty: qty[k]!,
+        subtotal: sub[k]!,
+        options: opts[k] ?? const <String>[],
+        width: width,
+        row: amountRow,
+        clip: _clip,
+      ),
     '-' * width,
     if (keys.isNotEmpty && (d.ruleDiscount != 0 || d.discountAmount > 0)) ...[
       amountRow('Subtotal', itemsTotal),

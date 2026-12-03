@@ -25,6 +25,7 @@ import {
   ReceiptText,
   Printer,
   Check,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -40,6 +41,7 @@ import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/op
 import {
   cartKey,
   describeChoices,
+  splitOptionLabels,
   withOverrides,
   parseCartKey,
   parseOptionGroups,
@@ -1741,57 +1743,72 @@ function CartBody({
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/5">
-            {cartLines.map((l) => (
-              <div key={l.key} className="flex items-center gap-2 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                    {l.item.name}
+            {cartLines.map((l) => {
+              const sp = splitOptionLabels(l.receiptOptions);
+              const editable = l.options.length > 0 || !!l.item.parentId;
+              return (
+                <div key={l.key} className="px-4 py-3">
+                  {/* Tingkat 1: nama lebar penuh + total baris. */}
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1 text-[13px] font-semibold text-slate-900 dark:text-white">
+                      {l.item.name}
+                    </div>
+                    <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                      {formatIDR(l.lineTotal)}
+                    </span>
                   </div>
-                  {l.options.length || l.item.parentId ? (
-                    <button
-                      type="button"
-                      onClick={() => onEditLine(l)}
-                      className="text-left text-[11px] text-blue-600 hover:underline dark:text-blue-300"
-                    >
-                      {l.options.length ? `${l.options.join(" · ")}  ` : ""}
-                      <span className="underline">Ubah</span>
-                    </button>
+                  {/* Tingkat 2: pilihan gratis (abu) & berbayar (+nominal). */}
+                  {sp.free.length ? (
+                    <div className="mt-0.5 text-[11px] text-slate-400">{sp.free.join(" · ")}</div>
                   ) : null}
-                  <div className="text-[11px] tabular-nums text-slate-400">
-                    {l.qty} × {formatIDR(l.unitPrice)}
+                  {sp.paid.map((p) => (
+                    <div key={p.name} className="mt-0.5 flex text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="flex-1">+ {p.name}</span>
+                      <span>+{Math.round(p.delta * l.qty).toLocaleString("id-ID")}</span>
+                    </div>
+                  ))}
+                  {/* Tingkat 3: Ubah (kiri) + stepper (kanan). */}
+                  <div className="mt-1.5 flex items-center gap-1">
+                    {editable ? (
+                      <button
+                        type="button"
+                        onClick={() => onEditLine(l)}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Ubah
+                      </button>
+                    ) : null}
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onDec(l.key)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                        aria-label={l.qty > 1 ? "Kurangi" : "Hapus"}
+                      >
+                        {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditQty(l.key, l.item.name, l.qty)}
+                        aria-label="Atur jumlah"
+                        className="h-7 min-w-6 rounded-md px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/5"
+                      >
+                        {l.qty}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAdd(l.key)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                        aria-label="Tambah"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                  {formatIDR(l.lineTotal)}
-                </span>
-                <div className="ml-1 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onDec(l.key)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
-                    aria-label={l.qty > 1 ? "Kurangi" : "Hapus"}
-                  >
-                    {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onEditQty(l.key, l.item.name, l.qty)}
-                    aria-label="Atur jumlah"
-                    className="h-7 min-w-6 rounded-md px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/5"
-                  >
-                    {l.qty}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAdd(l.key)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
-                    aria-label="Tambah"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
