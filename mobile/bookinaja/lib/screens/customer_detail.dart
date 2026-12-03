@@ -94,7 +94,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final cur = _stampCounter % target;
     final ready = _stampReady;
     final canEdit = context.read<AuthController>().can(Perm.settingsContent);
-    return Row(children: [
+    final s = _stamp!;
+    final row = Row(children: [
       const Icon(Icons.local_activity_outlined, color: BK.accent, size: 20),
       const SizedBox(width: 10),
       Expanded(
@@ -123,6 +124,39 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       ),
       TextButton(onPressed: _openStampHistory, child: const Text('Riwayat')),
       if (canEdit) TextButton(onPressed: _editStamps, child: const Text('Atur')),
+    ]);
+    if (s.rewardLabel.isEmpty || (locked && _stampCounter == 0)) return row;
+    final value = s.rewardValue > 0 ? 'potongan maks Rp${rupiah(s.rewardValue)}' : 'diberikan manual';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      row,
+      const SizedBox(height: 8),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: ready > 0 ? BK.liveSoft : BK.card2,
+          borderRadius: BorderRadius.circular(BK.r10),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.card_giftcard_rounded, size: 18, color: ready > 0 ? BK.live : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                ready > 0 ? '$ready× ${s.rewardLabel} siap ditebus' : 'Hadiah: ${s.rewardLabel}',
+                style: BKText.bodyStrong.copyWith(color: ready > 0 ? BK.live : BK.ink),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ready > 0
+                    ? '${value[0].toUpperCase()}${value.substring(1)}. Tebus saat buat booking (pilih pelanggan ini → centang "Tebus hadiah") atau lewat Scan kartu.'
+                    : 'Tiap $target stempel · $value.',
+                style: BKText.captionN.copyWith(color: BK.ink3, height: 1.35),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     ]);
   }
 
@@ -1000,15 +1034,40 @@ class _StampEditDialogState extends State<_StampEditDialog> {
 
 
 /// Riwayat stempel (ledger) — tiap mutasi: alasan, siapa, kapan, +/−, saldo.
-class _StampHistorySheet extends StatelessWidget {
+/// Tab "Klaim hadiah" menyaring tebus hadiah (+ potongan & booking-nya).
+class _StampHistorySheet extends StatefulWidget {
   const _StampHistorySheet({required this.future, required this.target});
   final Future<List<StampHistoryEntry>> future;
   final int target;
+  @override
+  State<_StampHistorySheet> createState() => _StampHistorySheetState();
+}
+
+class _StampHistorySheetState extends State<_StampHistorySheet> {
+  bool _claims = false;
 
   static const _m = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   static String _fmt(DateTime d) =>
       '${d.day} ${_m[d.month]} ${d.year}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   static String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  Widget _tab(String label, bool on) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _claims = label != 'Semua'),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: on ? BK.card : Colors.transparent,
+              borderRadius: BorderRadius.circular(BK.r8),
+              boxShadow: on ? BK.elev1 : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(label, style: BKText.bodyStrong.copyWith(color: on ? BK.ink : BK.ink3)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -1020,12 +1079,18 @@ class _StampHistorySheet extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Riwayat stempel', style: BKText.t17),
               const SizedBox(height: 2),
-              Text('Saldo = total stempel setelah perubahan. Tiap $target stempel = 1 hadiah.',
+              Text('Saldo = total stempel setelah perubahan. Tiap ${widget.target} stempel = 1 hadiah.',
                   style: BKText.captionN.copyWith(color: BK.ink3)),
               const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Row(children: [_tab('Semua', !_claims), _tab('Klaim hadiah', _claims)]),
+              ),
+              const SizedBox(height: 10),
               Flexible(
                 child: FutureBuilder<List<StampHistoryEntry>>(
-                  future: future,
+                  future: widget.future,
                   builder: (context, snap) {
                     if (snap.connectionState != ConnectionState.done) {
                       return const Padding(
@@ -1033,12 +1098,18 @@ class _StampHistorySheet extends StatelessWidget {
                         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                       );
                     }
-                    final items = snap.data ?? const <StampHistoryEntry>[];
+                    final all = snap.data ?? const <StampHistoryEntry>[];
+                    final items = _claims ? all.where((e) => e.isClaim).toList() : all;
                     if (snap.hasError || items.isEmpty) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Center(
-                          child: Text(snap.hasError ? 'Gagal memuat riwayat' : 'Belum ada riwayat stempel',
+                          child: Text(
+                              snap.hasError
+                                  ? 'Gagal memuat riwayat'
+                                  : _claims
+                                      ? 'Belum pernah klaim hadiah'
+                                      : 'Belum ada riwayat stempel',
                               style: BKText.captionN.copyWith(color: BK.ink3)),
                         ),
                       );
@@ -1056,14 +1127,22 @@ class _StampHistorySheet extends StatelessWidget {
                             if (e.createdAt != null) _fmt(e.createdAt!),
                             if (e.by.isNotEmpty) e.by,
                           ].join(' · ');
+                          final ref = [
+                            if (e.refLabel.isNotEmpty) e.refLabel,
+                            if (e.rewardValue > 0) 'potongan Rp${rupiah(e.rewardValue)}',
+                          ].join(' · ');
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Row(children: [
+                              if (e.isClaim) ...[
+                                const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.accent),
+                                const SizedBox(width: 8),
+                              ],
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text(e.title, style: BKText.bodyStrong),
-                                  if (meta.isNotEmpty)
-                                    Text(meta, style: BKText.micro.copyWith(color: BK.ink3)),
+                                  if (ref.isNotEmpty) Text(ref, style: BKText.captionN.copyWith(color: BK.ink2)),
+                                  if (meta.isNotEmpty) Text(meta, style: BKText.micro.copyWith(color: BK.ink3)),
                                 ]),
                               ),
                               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

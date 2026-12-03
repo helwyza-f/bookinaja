@@ -1202,6 +1202,10 @@ type HistoryRow struct {
 	LedgerEntry
 	ActorName    string  `db:"actor_name" json:"actor_name"`
 	BalanceAfter float64 `db:"-" json:"balance_after"`
+	// RefLabel: konteks sumber (mis. "Studio A · 3 Des 2026" / "INV-0012").
+	RefLabel string `db:"ref_label" json:"ref_label"`
+	// RewardValue: potongan rupiah yg diberikan saat tebus hadiah via booking.
+	RewardValue int64 `db:"reward_value" json:"reward_value"`
 }
 
 // CustomerHistory = riwayat stempel/poin pelanggan (tipe program sekarang),
@@ -1220,10 +1224,18 @@ func (r *Repository) CustomerHistory(ctx context.Context, tenantID, customerID u
 	}
 	rows := []HistoryRow{}
 	err = r.db.SelectContext(ctx, &rows, `
-		SELECT l.*, COALESCE(u.name, '') AS actor_name
+		SELECT l.*, COALESCE(u.name, '') AS actor_name,
+			COALESCE(CASE
+				WHEN l.ref_type = 'booking' THEN concat_ws(' · ', rs.name, to_char(b.start_time AT TIME ZONE 'Asia/Jakarta', 'DD/MM/YYYY HH24:MI'))
+				WHEN l.ref_type IN ('sale', 'order', 'sales_order') THEN so.order_number
+			END, '') AS ref_label,
+			CASE WHEN l.reason = 'redeem_reward' AND l.ref_type = 'booking' THEN COALESCE(b.loyalty_reward_value, 0)::bigint ELSE 0 END AS reward_value
 		FROM loyalty_ledger l
 		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
 		LEFT JOIN users u ON l.actor LIKE 'staff:%' AND u.id::text = substring(l.actor from 7)
+		LEFT JOIN bookings b ON l.ref_type = 'booking' AND b.id = l.ref_id
+		LEFT JOIN resources rs ON rs.id = b.resource_id
+		LEFT JOIN sales_orders so ON l.ref_type IN ('sale', 'order', 'sales_order') AND so.id = l.ref_id
 		WHERE l.tenant_id = $1 AND l.customer_id = $2`+ledgerEraSQL+`
 		ORDER BY l.created_at DESC LIMIT $3`, tenantID, customerID, limit)
 	if err != nil {

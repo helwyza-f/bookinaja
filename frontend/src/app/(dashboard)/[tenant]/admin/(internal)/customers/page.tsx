@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import {
   CalendarCheck,
+  Gift,
   History,
   Info,
   Loader2,
@@ -84,6 +85,8 @@ type StampInfo = {
   progress: number;
   rewardAvailable: number;
   counter: number; // stempel mentah (kumulatif) — utk "Atur stempel"
+  rewardLabel: string;
+  rewardValue: number; // potongan maks saat tebus (0 = manual)
 };
 
 const rupiah = (v?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Math.round(v || 0))}`;
@@ -277,11 +280,23 @@ export default function CustomersPage() {
   // kartu yang muncul bertahap (paritas mobile _memberPending).
   const [memberLoading, setMemberLoading] = useState(false);
   // Riwayat stempel (ledger) — paritas _StampHistorySheet mobile.
-  type HistRow = { id: string; delta: number; reason: string; actor?: string; actor_name: string; balance_after: number; created_at: string };
+  type HistRow = {
+    id: string;
+    delta: number;
+    reason: string;
+    actor?: string;
+    actor_name: string;
+    balance_after: number;
+    created_at: string;
+    ref_label?: string;
+    reward_value?: number;
+  };
   const [histOpen, setHistOpen] = useState(false);
+  const [histClaims, setHistClaims] = useState(false);
   const [hist, setHist] = useState<HistRow[] | null>(null);
   const openHistory = (id: string) => {
     setHist(null);
+    setHistClaims(false);
     setHistOpen(true);
     api
       .get(`/admin/loyalty/customer/history?customer_id=${id}&limit=100`)
@@ -364,6 +379,8 @@ export default function CustomersPage() {
           progress: counter % target,
           rewardAvailable: Math.floor(counter / target),
           counter,
+          rewardLabel: String(c.reward_label || ""),
+          rewardValue: Math.round(Number(c.reward_value) || 0),
         });
       })
       .catch(() => setStamp(null));
@@ -551,6 +568,29 @@ export default function CustomersPage() {
                 <Stamp className="h-4 w-4 text-slate-400" /> Khusus member — stempel belum terkumpul.
               </p>
             ) : null;
+          const rewardBox =
+            stamp && stamp.rewardLabel && (!locked || stamp.counter > 0) ? (
+              <div
+                className={cn(
+                  "mt-2.5 flex items-start gap-2.5 rounded-xl p-3",
+                  stamp.rewardAvailable > 0 ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-slate-50 dark:bg-white/5",
+                )}
+              >
+                <Gift className={cn("mt-0.5 h-4 w-4 shrink-0", stamp.rewardAvailable > 0 ? "text-emerald-600" : "text-slate-400")} />
+                <div className="min-w-0 text-xs">
+                  <p className={cn("text-sm font-semibold", stamp.rewardAvailable > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-slate-900 dark:text-white")}>
+                    {stamp.rewardAvailable > 0
+                      ? `${stamp.rewardAvailable}× ${stamp.rewardLabel} siap ditebus`
+                      : `Hadiah: ${stamp.rewardLabel}`}
+                  </p>
+                  <p className="mt-0.5 leading-relaxed text-slate-500">
+                    {stamp.rewardAvailable > 0
+                      ? `${stamp.rewardValue > 0 ? `Potongan maks ${rupiah(stamp.rewardValue)}` : "Diberikan manual"}. Tebus saat buat booking (pilih pelanggan ini → centang "Tebus hadiah") atau lewat Scan kartu.`
+                      : `Tiap ${stamp.threshold} stempel · ${stamp.rewardValue > 0 ? `potongan maks ${rupiah(stamp.rewardValue)}` : "diberikan manual"}.`}
+                  </p>
+                </div>
+              </div>
+            ) : null;
           const stampEditor =
             stamp && canSetStamps && selectedId && stampEdit !== null ? (
               <div className="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
@@ -579,6 +619,7 @@ export default function CustomersPage() {
             return stamp ? (
               <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
                 {stampBlock}
+                {rewardBox}
                 {stampEditor}
               </div>
             ) : null;
@@ -665,7 +706,12 @@ export default function CustomersPage() {
                   </ul>
                 </div>
               )}
-              {stampBlock ? <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/5">{stampBlock}</div> : null}
+              {stampBlock ? (
+                <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/5">
+                  {stampBlock}
+                  {rewardBox}
+                </div>
+              ) : null}
               {stampEditor}
             </div>
           );
@@ -679,6 +725,24 @@ export default function CustomersPage() {
                 Saldo = total stempel setelah perubahan. Tiap {stamp?.threshold || 10} stempel = 1 hadiah.
               </DialogDescription>
             </DialogHeader>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/5">
+              {[
+                ["Semua", false],
+                ["Klaim hadiah", true],
+              ].map(([label, v]) => (
+                <button
+                  key={String(label)}
+                  type="button"
+                  onClick={() => setHistClaims(v as boolean)}
+                  className={cn(
+                    "rounded-md py-1.5 text-xs font-semibold transition",
+                    histClaims === v ? "bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white" : "text-slate-500",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
               {hist === null ? (
                 <div className="space-y-2 py-2">
@@ -686,10 +750,12 @@ export default function CustomersPage() {
                     <Skeleton key={i} className="h-10 w-full" />
                   ))}
                 </div>
-              ) : hist.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-500">Belum ada riwayat stempel</p>
+              ) : hist.filter((e) => !histClaims || e.reason === "redeem_reward").length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  {histClaims ? "Belum pernah klaim hadiah" : "Belum ada riwayat stempel"}
+                </p>
               ) : (
-                hist.map((e) => {
+                hist.filter((e) => !histClaims || e.reason === "redeem_reward").map((e) => {
                   const title: Record<string, string> = {
                     earn_booking: "Booking selesai",
                     earn_sale: "Transaksi selesai",
@@ -703,7 +769,17 @@ export default function CustomersPage() {
                   return (
                     <div key={e.id} className="flex items-center gap-3 py-2.5">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{title[e.reason] || e.reason}</p>
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
+                          {e.reason === "redeem_reward" ? <Gift className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" /> : null}
+                          {title[e.reason] || e.reason}
+                        </p>
+                        {e.ref_label || (e.reward_value ?? 0) > 0 ? (
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {[e.ref_label, (e.reward_value ?? 0) > 0 ? `potongan ${rupiah(e.reward_value)}` : ""]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
                         <p className="text-[11px] text-slate-500">
                           {new Date(e.created_at).toLocaleString("id-ID", {
                             day: "numeric",
