@@ -61,6 +61,7 @@ type ReportFilters = {
   promo: string; // kode promo (legacy) — dipakai hanya bila promoId kosong
   promoId: string; // id promo (kunci stabil, tahan rename) — utamakan ini
   promoLabel: string; // nama promo utk ditampilkan di chip (id tak ramah dibaca)
+  resource: string; // nama resource (drill dari laporan Okupansi)
   page: number;
   pageSize: number;
 };
@@ -166,7 +167,7 @@ export function ReportDetailClient({
 }: {
   kind: ReportKind;
   /** Filter awal dari URL (mis. drill dari "Pemakaian promo"). */
-  initial?: { promo?: string; promoId?: string; promoLabel?: string; from?: string; to?: string };
+  initial?: { promo?: string; promoId?: string; promoLabel?: string; resource?: string; from?: string; to?: string };
 }) {
   const config = configs[kind];
   // Periode bersama semua laporan (mirror ReportsController mobile); from/to
@@ -182,6 +183,7 @@ export function ReportDetailClient({
     promo: initial?.promo || "",
     promoId: initial?.promoId || "",
     promoLabel: initial?.promoLabel || "",
+    resource: initial?.resource || "",
     status: "all",
     method: "all",
     kasir: "all",
@@ -390,6 +392,16 @@ export function ReportDetailClient({
                 </select>
               ) : null}
             </div>
+          ) : null}
+          {hasDiscountFilter && filters.resource ? (
+            <button
+              type="button"
+              onClick={() => updateFilter({ resource: "" })}
+              className="inline-flex h-8 items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300"
+              title="Hapus filter resource"
+            >
+              Resource: {filters.resource} <span aria-hidden>×</span>
+            </button>
           ) : null}
           {hasDiscountFilter && (filters.promoId || filters.promo) ? (
             <button
@@ -920,6 +932,7 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
     params.source = filters.source;
   }
   // Kunci stabil promo_id (tahan rename); fallback ke kode promo bila id kosong.
+  if (filters.resource && (kind === "revenue" || kind === "transactions")) params.resource = filters.resource;
   if (kind === "revenue" || kind === "transactions") {
     if (filters.promoId) params.promo_id = filters.promoId;
     else if (filters.promo) params.promo = filters.promo;

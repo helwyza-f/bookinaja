@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/menu_option.dart';
 import '../models/fnb_item.dart';
 import '../models/pricing_preview.dart';
 
@@ -118,10 +119,12 @@ class DineInRepository {
 
   /// Harga efektif keranjang self-order setelah aturan harga fleksibel.
   /// POST /public/pricing/preview {tenant_id, subtotal}.
-  Future<CartPricingPreview> pricingPreview({required String tenantId, required int subtotal}) async {
+  Future<CartPricingPreview> pricingPreview({required String tenantId, required int subtotal, int optionExtra = 0}) async {
     final res = await _api.post('/public/pricing/preview', body: {
       'tenant_id': tenantId,
       'subtotal': subtotal,
+      // Tambahan opsi menu (Cup dst.) dikecualikan dari aturan harga.
+      if (optionExtra > 0) 'option_extra': optionExtra,
     });
     return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
@@ -145,10 +148,15 @@ class DineInRepository {
     required Map<String, int> items,
     String notes = '',
   }) async {
-    final payload = items.entries
-        .where((e) => e.value > 0)
-        .map((e) => {'fnb_item_id': e.key, 'quantity': e.value})
-        .toList();
+    // Kunci keranjang = menu + pilihan opsi (cartKey) → fnb_item_id + choice_ids.
+    final payload = items.entries.where((e) => e.value > 0).map((e) {
+      final k = parseCartKey(e.key);
+      return {
+        'fnb_item_id': k.id,
+        'quantity': e.value,
+        if (k.choiceIds.isNotEmpty) 'choice_ids': k.choiceIds,
+      };
+    }).toList();
     final res = await _api.post('/customer/orders', body: {
       'tenant_id': tenantId,
       'table_id': tableId,

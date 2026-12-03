@@ -19,6 +19,7 @@ export default async function TransactionsReportPage({
         promo: first(sp.promo),
         promoId: first(sp.promo_id),
         promoLabel: first(sp.promo_label),
+        resource: first(sp.resource),
         from: first(sp.from),
         to: first(sp.to),
       }}

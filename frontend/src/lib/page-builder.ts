@@ -1,3 +1,4 @@
+import { parseOptionGroups, parseVariants, type MenuOptionGroup, type MenuVariant } from "@/lib/menu-options";
 import { isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 
 export type BuilderSectionType =
@@ -121,6 +122,11 @@ export type BuilderMenuItem = {
   price: number;
   image_url?: string;
   is_available: boolean;
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — pemilih di pesan-di-meja.
+  option_groups?: MenuOptionGroup[];
+  // Varian (Fase 3) & penanda baris varian di keranjang (id induk).
+  variants?: MenuVariant[];
+  parent_id?: string;
 };
 
 // extractBuilderMenuPayload — mirror extractBuilderResourcesPayload untuk endpoint
@@ -143,6 +149,8 @@ export function extractBuilderMenuPayload(data: unknown): BuilderMenuItem[] {
       image_url: item.image_url ? String(item.image_url) : undefined,
       // Server default is_available true; hanya false yang menyembunyikan/menandai Habis.
       is_available: item.is_available !== false,
+      option_groups: parseOptionGroups(item.option_groups),
+      variants: parseVariants(item.variants),
     }))
     .filter((item) => item.id && item.name);
 }

@@ -70,6 +70,12 @@ class ApiClient {
   /// dgn header X-Manager-Pin. Dipasang di main.dart.
   Future<String?> Function(String action)? managerPinPrompter;
 
+  // PIN terverifikasi terakhir (per aksi) dipakai ulang sebentar — satu aksi
+  // UI yg memicu beberapa request (mis. ubah baris gabungan) cukup 1x PIN.
+  String? _recentPin;
+  String? _recentPinAction;
+  DateTime? _recentPinAt;
+
   // Single-flight: banyak request yang 401 berbarengan hanya memicu SATU refresh.
   Future<String?>? _refreshInFlight;
 
@@ -214,8 +220,15 @@ class ApiClient {
         managerPin == null &&
         managerPinPrompter != null) {
       final action = (parsed is Map && parsed['action'] is String) ? parsed['action'] as String : '';
-      final pin = await managerPinPrompter!(action);
+      final fresh = _recentPin != null &&
+          _recentPinAction == action &&
+          code == 'MANAGER_PIN_REQUIRED' &&
+          DateTime.now().difference(_recentPinAt!) < const Duration(seconds: 20);
+      final pin = fresh ? _recentPin : await managerPinPrompter!(action);
       if (pin != null && pin.isNotEmpty) {
+        _recentPin = pin;
+        _recentPinAction = action;
+        _recentPinAt = DateTime.now();
         return _request(method, path, body: body, allowRefresh: allowRefresh, skipManagerPin: true, managerPin: pin);
       }
       throw ApiException(403, 'Dibatalkan — butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');

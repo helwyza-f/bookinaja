@@ -19,6 +19,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/fnboption"
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
@@ -254,12 +255,19 @@ type PricingPreview struct {
 
 // PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
 // (jam sekarang, tz tenant). Server-authoritative untuk keranjang kasir/self-order.
-func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal float64) PricingPreview {
-	eff, applied := s.repo.PreviewPricing(ctx, tenantID, subtotal)
+// optionExtra = total tambahan opsi menu (Cup dst.) di subtotal — dikecualikan
+// dari aturan harga (happy hour) agar tambahan tetap utuh; sama dgn
+// computeOrderPricingTx.
+func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64) PricingPreview {
+	if optionExtra < 0 || optionExtra > subtotal {
+		optionExtra = 0
+	}
+	ruleBase := subtotal - optionExtra
+	eff, applied := s.repo.PreviewPricing(ctx, tenantID, ruleBase)
 	return PricingPreview{
 		BaseSubtotal:        subtotal,
-		GrandTotal:          eff,
-		PricingRuleDiscount: eff - subtotal,
+		GrandTotal:          eff + optionExtra,
+		PricingRuleDiscount: eff - ruleBase,
 		AppliedPricingRules: applied,
 	}
 }
@@ -339,6 +347,7 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		name   string
 		price  float64
 		qty    int
+		meta   *json.RawMessage
 	}
 	resolved := make([]resolvedLine, 0, len(input.Items))
 	for _, line := range input.Items {
@@ -360,7 +369,11 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
 			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
 		}
-		resolved = append(resolved, resolvedLine{itemID: itemID, name: snap.Name, price: snap.Price, qty: qty})
+		price, meta, err := s.resolveFnbOptions(ctx, tenantID, itemID, snap.Price, line.ChoiceIDs)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", snap.Name, err)
+		}
+		resolved = append(resolved, resolvedLine{itemID: itemID, name: snap.Name, price: price, qty: qty, meta: meta})
 	}
 
 	now := time.Now()
@@ -395,6 +408,7 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 			ItemType:  "fnb",
 			Quantity:  line.qty,
 			UnitPrice: line.price,
+			Metadata:  line.meta,
 		}); err != nil {
 			return nil, err
 		}
@@ -486,12 +500,17 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
 			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
 		}
+		price, meta, err := s.resolveFnbOptions(ctx, tenantID, itemID, snap.Price, line.ChoiceIDs)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", snap.Name, err)
+		}
 		resolved = append(resolved, AddItemInput{
 			FnbItemID: itemID.String(),
 			ItemName:  snap.Name,
 			ItemType:  "fnb",
 			Quantity:  qty,
-			UnitPrice: snap.Price,
+			UnitPrice: price,
+			Metadata:  meta,
 		})
 	}
 
@@ -728,13 +747,38 @@ func (s *Service) UpdateItem(ctx context.Context, tenantID, orderID, itemID uuid
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
+	old, err := s.findItem(ctx, orderID, itemID)
+	if err != nil {
+		return err
+	}
+	if input.Quantity <= 0 {
+		return s.DeleteItem(ctx, tenantID, orderID, itemID)
+	}
 
+	// Ubah qty/harga tanpa menyebut opsi → pertahankan pilihan opsi lama (mis.
+	// Cup) agar tak terreset ke default.
+	if input.ChoiceIDs == nil {
+		input.ChoiceIDs = choiceIDsFromMetadata(old.Metadata)
+	}
 	item, err := s.prepareOrderItem(ctx, tenantID, orderID, input)
 	if err != nil {
 		return err
 	}
+	if err := guardBelowPaid(order, item.Subtotal-old.Subtotal); err != nil {
+		return err
+	}
 	item.UpdatedAt = time.Now()
-	return s.repo.UpdateItem(ctx, tenantID, orderID, itemID, *item)
+	if err := s.repo.UpdateItem(ctx, tenantID, orderID, itemID, *item); err != nil {
+		return err
+	}
+	label := strings.TrimSpace(item.ItemName)
+	if old.Quantity != item.Quantity {
+		label = fmt.Sprintf("%s %d → %d", label, old.Quantity, item.Quantity)
+	} else {
+		label += " (opsi diubah)"
+	}
+	s.recordEvent(ctx, tenantID, orderID, "item_updated", label, 0, "")
+	return nil
 }
 
 func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid.UUID) error {
@@ -745,7 +789,63 @@ func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
-	return s.repo.DeleteItem(ctx, tenantID, orderID, itemID)
+	old, err := s.findItem(ctx, orderID, itemID)
+	if err != nil {
+		return err
+	}
+	if items, err := s.repo.ListItemsByOrder(ctx, orderID); err == nil && len(items) <= 1 {
+		return errors.New("item terakhir tak bisa dihapus — batalkan pesanan saja")
+	}
+	if err := guardBelowPaid(order, -old.Subtotal); err != nil {
+		return err
+	}
+	if err := s.repo.DeleteItem(ctx, tenantID, orderID, itemID); err != nil {
+		return err
+	}
+	label := strings.TrimSpace(old.ItemName)
+	if old.Quantity > 1 {
+		label = fmt.Sprintf("%s ×%d", label, old.Quantity)
+	}
+	s.recordEvent(ctx, tenantID, orderID, "item_removed", label, 0, "")
+	return nil
+}
+
+func (s *Service) findItem(ctx context.Context, orderID, itemID uuid.UUID) (*OrderItem, error) {
+	items, err := s.repo.ListItemsByOrder(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].ID == itemID {
+			return &items[i], nil
+		}
+	}
+	return nil, errors.New("item tidak ditemukan")
+}
+
+// guardBelowPaid menolak perubahan yg membuat total < yg sudah dibayar (belum
+// ada alur refund/kembalian otomatis utk bon terbuka).
+func guardBelowPaid(order *Order, delta float64) error {
+	if delta >= 0 || order.PaidAmount <= 0 {
+		return nil
+	}
+	if order.GrandTotal+delta < order.PaidAmount-0.5 {
+		return fmt.Errorf("sudah dibayar Rp%s — total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
+	}
+	return nil
+}
+
+func formatThousands(v float64) string {
+	n := int64(math.Round(v))
+	str := strconv.FormatInt(n, 10)
+	out := []byte{}
+	for i, c := range []byte(str) {
+		if i > 0 && (len(str)-i)%3 == 0 {
+			out = append(out, '.')
+		}
+		out = append(out, c)
+	}
+	return string(out)
 }
 
 func (s *Service) Checkout(ctx context.Context, tenantID, orderID uuid.UUID, input CheckoutInput) error {
@@ -1608,9 +1708,26 @@ func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.U
 
 	// Tautan ke katalog fnb (untuk hook stok). Diisi pada order menu.
 	var fnbItemID *uuid.UUID
+	if input.Metadata != nil {
+		metadata = *input.Metadata
+	}
 	if raw := strings.TrimSpace(input.FnbItemID); raw != "" {
 		if parsed, err := uuid.Parse(raw); err == nil {
 			fnbItemID = &parsed
+			// Opsi menu (Wadah/Cup dst.): bila menu punya grup opsi, harga baris =
+			// harga katalog + tambahan pilihan — dihitung server, bukan klien.
+			if input.Metadata == nil {
+				if snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, parsed); err == nil {
+					price, meta, err := s.resolveFnbOptions(ctx, tenantID, parsed, snap.Price, input.ChoiceIDs)
+					if err != nil {
+						return nil, err
+					}
+					if meta != nil {
+						unitPrice = price
+						metadata = *meta
+					}
+				}
+			}
 			// Pre-check stok (blokir bila tenant larang stok minus).
 			if err := s.repo.CheckStock(ctx, tenantID, parsed, float64(quantity)); err != nil {
 				return nil, err
@@ -1855,4 +1972,46 @@ func getMetadataFloat(meta map[string]any, key string) float64 {
 
 func roundCurrencyAmount(value float64) int64 {
 	return int64(math.Round(value))
+}
+
+// resolveFnbOptions → harga baris & snapshot opsi utk menu ber-grup opsi.
+// Tanpa grup yg berlaku & tanpa pilihan → (base, nil, nil): baris biasa.
+func (s *Service) resolveFnbOptions(ctx context.Context, tenantID, itemID uuid.UUID, base float64, choiceIDs []string) (float64, *json.RawMessage, error) {
+	groups, err := fnboption.ForItem(ctx, s.repo.db, tenantID, itemID)
+	if err != nil {
+		return base, nil, errors.New("gagal memuat opsi menu")
+	}
+	if len(groups) == 0 && len(choiceIDs) == 0 {
+		return base, nil, nil
+	}
+	selected, delta, err := fnboption.Resolve(groups, choiceIDs)
+	if err != nil {
+		return base, nil, err
+	}
+	if len(selected) == 0 {
+		return base, nil, nil
+	}
+	raw, err := json.Marshal(map[string]any{"options": selected})
+	if err != nil {
+		return base, nil, err
+	}
+	msg := json.RawMessage(raw)
+	return base + delta, &msg, nil
+}
+
+func choiceIDsFromMetadata(raw *json.RawMessage) []string {
+	if raw == nil {
+		return nil
+	}
+	var m struct {
+		Options []fnboption.Selected `json:"options"`
+	}
+	if json.Unmarshal(*raw, &m) != nil || len(m.Options) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(m.Options))
+	for _, o := range m.Options {
+		out = append(out, o.ChoiceID)
+	}
+	return out
 }

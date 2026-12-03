@@ -16,7 +16,8 @@ export type ManagerPinAction =
   | "cash_out"
   | "payment_verify"
   | "shift_adjust"
-  | "bpay_payout";
+  | "bpay_payout"
+  | "member_manage";
 
 export const MANAGER_PIN_ACTIONS: {
   key: ManagerPinAction;
@@ -39,6 +40,11 @@ export const MANAGER_PIN_ACTIONS: {
   },
   { key: "shift_adjust", title: "Koreksi hitung kas shift", desc: "Ubah hitungan kas fisik shift yang sudah ditutup." },
   { key: "bpay_payout", title: "Refund & tarik saldo", desc: "Refund pembayaran & tarik saldo Bookinaja Pay." },
+  {
+    key: "member_manage",
+    title: "Member & stempel",
+    desc: "Tandai/cabut member dan atur jumlah stempel pelanggan secara manual.",
+  },
 ];
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -49,6 +55,7 @@ export const ACTION_LABEL: Record<string, string> = {
   payment_verify: "Verifikasi pembayaran",
   shift_adjust: "Koreksi hitung kas",
   bpay_payout: "Refund / tarik saldo",
+  member_manage: "Ubah member / stempel",
 };
 
 /** Prompter mengembalikan PIN yang SUDAH terverifikasi, atau null bila batal. */

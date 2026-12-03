@@ -1,4 +1,5 @@
 import '../models/receipt_settings.dart';
+import '../models/menu_option.dart';
 import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart' show rupiah;
@@ -41,10 +42,20 @@ List<String> posReceiptBody(ReceiptSettings s, PosResult r, {String cashierName 
     if (s.showCashier && cashierName.trim().isNotEmpty) 'Kasir       : ${cashierName.trim()}',
     '',
     'RINCIAN',
-    for (final PosOrderLine it in r.items) ...[
-      amountRow(_clip(it.name, width - 12), it.subtotal),
-      '  ${it.quantity} x Rp${rupiah(it.unitPrice)}',
-    ],
+    for (final PosOrderLine it in r.items)
+      if (it.options.isEmpty) ...[
+        amountRow(_clip(it.name, width - 12), it.subtotal),
+        '  ${it.quantity} x Rp${rupiah(it.unitPrice)}',
+      ] else
+        ...receiptItemRows(
+          name: it.name,
+          qty: it.quantity,
+          subtotal: it.subtotal,
+          options: it.options,
+          width: width,
+          row: amountRow,
+          clip: _clip,
+        ),
     '-' * width,
     if (showBreakdown) ...[
       amountRow('Subtotal', r.itemsSubtotal),

@@ -4,7 +4,7 @@
 // bisa dibayar tunai atau dibatalkan di sini. GET/POST /sales-orders/:id/*.
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Printer } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Minus, Pencil, Plus, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -14,10 +14,29 @@ import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 import { getKasirMethodLabel } from "@/components/pos/pos-format";
+import { optionLabelsFromMetadata, splitOptionLabels, parseOptionGroups, parseVariants, sellableVariants } from "@/lib/menu-options";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+
+// Id pilihan opsi tersimpan di metadata baris (utk buka ulang pemilih).
+const choiceIdsOf = (metadata: unknown): string[] => {
+  let m = metadata;
+  if (typeof m === "string") {
+    try {
+      m = JSON.parse(m);
+    } catch {
+      return [];
+    }
+  }
+  const opts = (m as { options?: { choice_id?: string }[] } | null)?.options;
+  return Array.isArray(opts) ? opts.map((o) => String(o.choice_id || "")).filter(Boolean) : [];
+};
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
 type OrderItem = {
+  id?: string;
+  fnb_item_id?: string | null;
+  metadata?: unknown;
   item_name: string;
   quantity: number;
   unit_price: number;
@@ -86,6 +105,8 @@ const fmtDateTime = (iso?: string | null) => {
 const EVENT_LABEL: Record<string, string> = {
   created: "Pesanan dibuat",
   item_added: "Item ditambah",
+  item_updated: "Item diubah",
+  item_removed: "Item dihapus",
   payment: "Pembayaran",
   payment_submitted: "Bukti bayar diunggah",
   payment_rejected: "Pembayaran ditolak",
@@ -323,6 +344,77 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     }
   };
 
+  // ── Ubah / hapus item bon terbuka ─────────────────────────────────────────
+  const [itemBusy, setItemBusy] = useState<string | null>(null);
+  const [editingItems, setEditingItems] = useState(false);
+  const [optTarget, setOptTarget] = useState<(OptionPickerTarget & { itemId: string }) | null>(null);
+  const errMsg = (e: unknown, fb: string) =>
+    (e as { response?: { data?: { error?: string } } })?.response?.data?.error || fb;
+
+  const putItem = async (it: OrderItem, qty: number, extra?: { choice_ids?: string[]; fnb_item_id?: string }) => {
+    if (!order || !it.id) return;
+    setItemBusy(it.id);
+    try {
+      if (qty <= 0) {
+        await api.delete(`/sales-orders/${order.id}/items/${it.id}`);
+        toast.success("Item dihapus");
+      } else {
+        await api.put(`/sales-orders/${order.id}/items/${it.id}`, {
+          item_name: it.item_name,
+          item_type: "fnb",
+          quantity: qty,
+          unit_price: it.unit_price,
+          fnb_item_id: extra?.fnb_item_id || it.fnb_item_id || undefined,
+          ...(extra?.choice_ids ? { choice_ids: extra.choice_ids } : {}),
+        });
+      }
+      await load();
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal mengubah item"));
+    } finally {
+      setItemBusy(null);
+    }
+  };
+
+  const removeItem = (it: OrderItem) => {
+    if (!window.confirm(`Hapus ${it.quantity}× ${it.item_name} dari pesanan?`)) return;
+    void putItem(it, 0);
+  };
+
+  // Ubah opsi/varian: cari menu induk di katalog lalu buka pemilih terisi.
+  const editOptions = async (it: OrderItem) => {
+    if (!it.id || !it.fnb_item_id) return;
+    setItemBusy(it.id);
+    try {
+      const res = await api.get("/fnb");
+      const raw: Record<string, unknown>[] = Array.isArray(res.data) ? res.data : res.data?.items || [];
+      const parent = raw.find(
+        (m) =>
+          String(m.id) === it.fnb_item_id ||
+          parseVariants(m.variants).some((v) => v.id === it.fnb_item_id),
+      );
+      const groups = parent ? parseOptionGroups(parent.option_groups) : [];
+      const variants = parent ? sellableVariants(parseVariants(parent.variants)) : [];
+      if (!parent || (!groups.length && !variants.length)) {
+        toast.error("Menu ini tak punya opsi / varian");
+        return;
+      }
+      setOptTarget({
+        itemId: it.id,
+        id: String(parent.id),
+        name: String(parent.name || it.item_name),
+        price: Number(parent.price || 0),
+        groups,
+        variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price, optionOverrides: v.option_overrides })),
+        edit: { key: it.id, choiceIds: choiceIdsOf(it.metadata), qty: it.quantity, variantId: it.fnb_item_id },
+      });
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal memuat menu"));
+    } finally {
+      setItemBusy(null);
+    }
+  };
+
   const cancelOrder = async () => {
     if (!order) return;
     if (!window.confirm(`Batalkan pesanan ${order.order_number}?`)) return;
@@ -368,6 +460,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
       orders: order.items.map((it) => ({
         item_name: it.item_name,
+        options: optionLabelsFromMetadata((it as { metadata?: unknown }).metadata),
         quantity: it.quantity,
         subtotal: it.subtotal,
         price_at_purchase: it.unit_price,
@@ -406,6 +499,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   }
 
   const unpaid = order.status === "open" || order.payment_status === "unpaid";
+  // Item bisa diubah selama bon belum ditutup/dibatalkan (server menjaga sisanya).
+  const editable = !["completed", "cancelled"].includes(order.status);
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4 pb-28 md:p-6">
@@ -467,23 +562,80 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       ) : null}
 
       <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]">
-        <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:border-white/5">
-          Item
+        <div className="flex items-center border-b border-slate-100 px-4 py-2 dark:border-white/5">
+          <span className="flex-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Item</span>
+          {editable && order.items.some((x) => x.id) ? (
+            <button
+              type="button"
+              onClick={() => setEditingItems((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
+            >
+              {editingItems ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+              {editingItems ? "Selesai" : "Ubah"}
+            </button>
+          ) : null}
         </div>
         <div className="divide-y divide-slate-100 dark:divide-white/5">
-          {order.items.map((it, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="w-8 shrink-0 text-sm font-bold text-blue-600 dark:text-blue-300">
-                {it.quantity}×
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-slate-900 dark:text-white">
-                {it.item_name}
-              </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                {formatIDR(it.subtotal)}
-              </span>
-            </div>
-          ))}
+          {order.items.map((it, i) => {
+            const labels = optionLabelsFromMetadata(it.metadata);
+            const sp = splitOptionLabels(labels);
+            const optLine = [...sp.free, ...sp.paid.map((p) => `+ ${p.name} ${Math.round(p.delta).toLocaleString("id-ID")}`)].join(" · ");
+            const editing = editingItems && editable && !!it.id;
+            const busyRow = itemBusy === it.id;
+            return (
+              <div key={it.id || i} className="px-4 py-2.5">
+                <div className="flex items-start gap-2">
+                  {!editing ? (
+                    <span className="w-7 shrink-0 text-sm font-bold text-blue-600 dark:text-blue-300">{it.quantity}×</span>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{it.item_name}</div>
+                    {optLine ? <div className="text-xs text-slate-400">{optLine}</div> : null}
+                    {it.quantity > 1 && !editing ? <div className="text-xs text-slate-400">@ {formatIDR(it.unit_price)}</div> : null}
+                  </div>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                    {formatIDR(it.subtotal)}
+                  </span>
+                </div>
+                {editing ? (
+                  <div className={cn("mt-1.5 flex items-center gap-1", busyRow && "pointer-events-none opacity-50")}>
+                    {it.fnb_item_id && labels.length ? (
+                      <button
+                        type="button"
+                        onClick={() => void editOptions(it)}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        Opsi
+                      </button>
+                    ) : null}
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => (it.quantity <= 1 ? removeItem(it) : void putItem(it, it.quantity - 1))}
+                        aria-label={it.quantity <= 1 ? "Hapus" : "Kurangi"}
+                        className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-white/10",
+                          it.quantity <= 1 ? "text-red-500" : "text-slate-700 dark:text-slate-200",
+                        )}
+                      >
+                        {it.quantity <= 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+                      </button>
+                      <span className="w-9 text-center text-sm font-bold tabular-nums">{it.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => void putItem(it, it.quantity + 1)}
+                        aria-label="Tambah"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
         {(order.discount_amount || 0) > 0 ? (
           <div className="flex items-center justify-between border-t border-slate-100 px-4 pt-3 text-xs text-emerald-600 dark:border-white/5 dark:text-emerald-400">
@@ -720,6 +872,16 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
       ) : null}
+      <OptionPickerDialog
+        target={optTarget}
+        onClose={() => setOptTarget(null)}
+        onConfirm={(choiceIds, qty, variantId) => {
+          const t = optTarget;
+          const it = order.items.find((x) => x.id === t?.itemId);
+          setOptTarget(null);
+          if (it) void putItem(it, qty, { choice_ids: choiceIds, fnb_item_id: variantId || t?.id });
+        }}
+      />
     </div>
   );
 }

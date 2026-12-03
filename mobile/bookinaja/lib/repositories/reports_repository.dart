@@ -143,6 +143,7 @@ class ReportsRepository {
       series: SalesData.parseSeries(map['series']),
       methods: SalesData.parseMethods(map['payment_breakdown']),
       products: SalesData.parseProducts(map['product_mix']),
+      options: OptionMixLine.parse(map['option_mix']),
     );
   }
 
@@ -259,8 +260,13 @@ class ReportsRepository {
 
   /// Okupansi/Utilisasi — pemakaian resource (booking) & meja (POS) (Fase 3).
   Future<UtilizationData> utilization({required DateTime from, required DateTime to}) async {
-    final res = await _api.get('/reports/utilization?${_range(from, to)}');
-    return UtilizationData.fromJson(res);
+    final q = _range(from, to);
+    final results = await Future.wait<dynamic>([
+      _api.get('/reports/utilization?$q'),
+      // Laporan Booking opsional — gagal (mis. tenant POS-only) tak menggagalkan okupansi.
+      _api.get('/reports/booking-insight?$q').catchError((_) => null),
+    ]);
+    return UtilizationData.fromJson(results[0]).withBooking(BookingInsightData.tryParse(results[1]));
   }
 
   /// Umur piutang (aging) seluruh tenant — akurat lintas halaman (server-side).

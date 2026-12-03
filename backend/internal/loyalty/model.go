@@ -64,6 +64,7 @@ const (
 	ReasonRedeemReward = "redeem_reward"
 	ReasonRedeemPoints = "redeem_points" // tukar poin → diskon checkout (Fase 1b)
 	ReasonReverse      = "reverse"
+	ReasonAdjustManual = "adjust_manual" // admin set jumlah stempel (migrasi data lama/koreksi); tanpa notif
 )
 
 // JSONRaw = pembungkus jsonb yang tahan NULL & marshal apa adanya (bukan base64).
@@ -117,6 +118,8 @@ type Program struct {
 	Config     JSONRaw   `db:"config" json:"config"`
 	CreatedAt  time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt  time.Time `db:"updated_at" json:"updated_at"`
+	// KindChangedAt: terakhir ganti tipe; ledger sebelum ini = tipe lama (disembunyikan).
+	KindChangedAt *time.Time `db:"kind_changed_at" json:"kind_changed_at,omitempty"`
 }
 
 // Card = kartu loyalti satu (tenant, customer).
@@ -167,10 +170,13 @@ type CardView struct {
 	Status      *string    `json:"status,omitempty"`
 	ValidUntil  *time.Time `json:"valid_until,omitempty"`
 	RewardReady bool       `json:"reward_ready"`
-	RewardLabel string     `json:"reward_label,omitempty"`
-	RewardValue int64      `json:"reward_value,omitempty"` // nilai diskon hadiah (cap) — utk tombol tebus di booking
-	QRToken     string     `json:"qr_token"`
-	Cardholder  string     `json:"cardholder,omitempty"`
+	// RewardReserved: hadiah yg sudah dipasang di booking/order belum selesai
+	// (belum memotong stempel). RewardReady sudah memperhitungkannya.
+	RewardReserved int    `json:"reward_reserved,omitempty"`
+	RewardLabel    string `json:"reward_label,omitempty"`
+	RewardValue    int64  `json:"reward_value,omitempty"` // nilai diskon hadiah (cap) — utk tombol tebus di booking
+	QRToken        string `json:"qr_token"`
+	Cardholder     string `json:"cardholder,omitempty"`
 	// Tukar poin (kind=points, Fase 1b): saldo numerik + nilai tukar, dipakai UI
 	// checkout (booking) utk menawarkan tukar poin ke customer login. EarnPerAmount/
 	// EarnPoints menjelaskan cara dapat poin di detail kartu customer.

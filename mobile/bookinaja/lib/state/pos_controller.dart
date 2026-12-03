@@ -386,7 +386,12 @@ class PosController extends ChangeNotifier {
   }
 
   List<CartLine> get cart => _cart.values.toList();
-  int qtyOf(String id) => _cart[id]?.qty ?? 0;
+  /// Jumlah satu menu di keranjang (semua kombinasi opsi).
+  int qtyOf(String id) => _cart.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
+
+  /// Jumlah satu kartu menu = induk + semua variannya.
+  int qtyOfCard(String id) =>
+      _cart.values.fold(0, (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a);
   int get cartCount => _cart.values.fold(0, (a, l) => a + l.qty);
   int get cartTotal => _cart.values.fold(0, (a, l) => a + l.subtotal);
 
@@ -459,7 +464,8 @@ class PosController extends ChangeNotifier {
     priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final res = await _repo.pricingPreview(subtotal);
+        final optionExtra = _cart.values.fold<int>(0, (a, l) => a + (l.unitPrice - l.item.price) * l.qty);
+        final res = await _repo.pricingPreview(subtotal, optionExtra: optionExtra);
         // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
         if (version == _priceVersion) {
           pricePreview = res;
@@ -502,18 +508,84 @@ class PosController extends ChangeNotifier {
 
   /// Tambah 1. Return pesan error stok (null = berhasil) — dulu baru ketahuan
   /// saat bayar ('stok tidak mencukupi').
-  String? add(MenuItem item) {
-    final err = stockError(item, qtyOf(item.id) + 1);
+  String? add(MenuItem item) => addLine(CartLine(item));
+
+  /// Tambah menu dgn pilihan opsi (Wadah: Cup …) — tiap kombinasi = baris sendiri.
+  String? addWithOptions(MenuItem item, List<String> choiceIds, int qty) =>
+      addLine(CartLine.withOptions(item, choiceIds, qty));
+
+  /// Tambah [line.qty] ke baris berkunci sama (atau baris baru). Return pesan
+  /// error stok (null = berhasil); batas stok dihitung lintas kombinasi opsi.
+  String? addLine(CartLine line) {
+    final err = stockError(line.item, qtyOf(line.item.id) + line.qty);
     if (err != null) return err;
     BkHaptic.selection();
     _discardPendingOrder();
-    _cart.update(item.id, (l) {
-      l.qty++;
+    _cart.update(line.key, (l) {
+      l.qty += line.qty;
       return l;
-    }, ifAbsent: () => CartLine(item));
+    }, ifAbsent: () => line);
     _schedulePricePreview();
     notifyListeners();
     return null;
+  }
+
+  /// Tambah 1 ke baris keranjang yg sudah ada (stepper di keranjang).
+  String? incLine(String key) {
+    final l = _cart[key];
+    if (l == null) return null;
+    return addLine(CartLine(l.item, 1, l.choiceIds, l.options, l.unitPrice));
+  }
+
+  /// Ganti baris keranjang (ubah varian/opsi/qty). Gagal stok → baris lama
+  /// dikembalikan & pesan error dikembalikan.
+  String? replaceLine(String oldKey, CartLine line) {
+    final old = _cart.remove(oldKey);
+    final err = addLine(line);
+    if (err != null && old != null) {
+      _cart[oldKey] = old;
+      notifyListeners();
+    }
+    return err;
+  }
+
+  /// Kurangi 1 dari baris keranjang (hapus bila tinggal 1).
+  void decLine(String key) {
+    final line = _cart[key];
+    if (line == null) return;
+    BkHaptic.selection();
+    _discardPendingOrder();
+    if (line.qty <= 1) {
+      _cart.remove(key);
+    } else {
+      line.qty--;
+    }
+    _schedulePricePreview();
+    notifyListeners();
+  }
+
+  /// Set qty absolut baris keranjang; batas stok lintas kombinasi opsi.
+  /// Return pesan error stok (qty dipangkas ke sisa).
+  String? setLineQty(String key, int qty) {
+    final line = _cart[key];
+    if (line == null) return null;
+    String? err;
+    final limit = stockLimit(line.item);
+    final others = qtyOf(line.item.id) - line.qty;
+    if (limit != null && qty + others > limit) {
+      err = stockError(line.item, qty + others);
+      qty = (limit - others).clamp(0, limit);
+    }
+    BkHaptic.selection();
+    _discardPendingOrder();
+    if (qty <= 0) {
+      _cart.remove(key);
+    } else {
+      line.qty = qty;
+    }
+    _schedulePricePreview();
+    notifyListeners();
+    return err;
   }
 
   void remove(MenuItem item) {
@@ -1133,13 +1205,52 @@ class PosController extends ChangeNotifier {
   Future<List<PosOrder>> fetchOpenOrders() => _repo.listOpenOrders();
 
   /// Tambah beberapa item ke pesanan terbuka.
+  /// Ubah kartu item bon terbuka (bisa gabungan beberapa baris DB): baris
+  /// pertama dapat qty/opsi baru, sisanya dihapus. qty 0 = hapus semua.
+  /// Urutan dijaga agar total sementara tak turun di bawah total akhir (server
+  /// menolak bila total < yg sudah dibayar).
+  Future<void> editOrderLine(
+    String orderId,
+    PosOrderLine line, {
+    required int qty,
+    List<String>? choiceIds,
+    String? fnbItemId,
+  }) async {
+    if (line.ids.isEmpty) throw Exception('Item tak bisa diubah');
+    final unit = line.quantity > 0 ? (line.subtotal / line.quantity).round() : line.unitPrice;
+    Future<void> updateFirst() => _repo.updateItem(orderId, line.ids.first,
+        name: line.name, qty: qty, unitPrice: unit, fnbItemId: fnbItemId ?? line.fnbItemId, choiceIds: choiceIds);
+    Future<void> deleteRest() async {
+      for (final id in line.ids.skip(1)) {
+        await _repo.deleteItem(orderId, id);
+      }
+    }
+
+    if (qty <= 0) {
+      for (final id in line.ids) {
+        await _repo.deleteItem(orderId, id);
+      }
+    } else if (qty >= line.rowQtys.first) {
+      await updateFirst();
+      await deleteRest();
+    } else {
+      await deleteRest();
+      await updateFirst();
+    }
+    RealtimeBus.instance.publish(
+      RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+    );
+  }
+
   Future<void> addItemsToOrder(String orderId, List<CartLine> lines) async {
     for (final l in lines) {
       await _repo.addItem(
         orderId,
         name: l.item.name,
         qty: l.qty,
-        unitPrice: l.item.price,
+        unitPrice: l.unitPrice,
+        fnbItemId: l.item.id,
+        choiceIds: l.choiceIds,
       );
     }
     PosFeedController.muteIncomingSound();

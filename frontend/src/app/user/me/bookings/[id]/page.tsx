@@ -597,6 +597,7 @@ export default function CustomerBookingDetail() {
       await api.post(`/user/me/bookings/${params.id}/orders`, {
         fnb_item_id: item.id,
         quantity: item.quantity,
+        ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
       });
     }
     toast.success("Pesanan Menu ditambahkan");

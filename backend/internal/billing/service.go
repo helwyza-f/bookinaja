@@ -902,6 +902,7 @@ func (s *Service) SalesInsight(ctx context.Context, tenantID uuid.UUID, q Report
 	run(func() (TenantSeriesRes, error) { return s.repo.RevenueTimeseries(ctx, tenantID, q) }, &res.Series)
 	run(func() (TenantSeriesRes, error) { return s.repo.PaymentBreakdown(ctx, tenantID, q) }, &res.PaymentBreakdown)
 	run(func() (TenantSeriesRes, error) { return s.repo.ProductMix(ctx, tenantID, q) }, &res.ProductMix)
+	run(func() (TenantSeriesRes, error) { return s.repo.OptionMix(ctx, tenantID, q) }, &res.OptionMix)
 	wg.Wait()
 	if len(errs) > 0 {
 		return SalesInsightRes{}, errs[0]
@@ -1586,4 +1587,9 @@ func realBalanceDue(b BookingPaymentSnapshot) float64 {
 		return d
 	}
 	return 0
+}
+
+// BookingInsight — laporan Booking (ringkasan, okupansi %, heatmap jam main).
+func (s *Service) BookingInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (BookingInsightRes, error) {
+	return s.repo.BookingInsight(ctx, tenantID, q)
 }

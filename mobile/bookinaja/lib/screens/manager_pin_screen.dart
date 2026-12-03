@@ -46,6 +46,8 @@ const _actions = [
       'Ubah hitungan kas fisik shift yang sudah ditutup.'),
   _ActionDef('bpay_payout', Icons.undo_rounded, 'Refund & tarik saldo',
       'Refund pembayaran & tarik saldo Bookinaja Pay.'),
+  _ActionDef('member_manage', Icons.card_membership_outlined, 'Member & stempel',
+      'Tandai/cabut member dan atur jumlah stempel pelanggan secara manual.'),
 ];
 
 class _ManagerPinScreenState extends State<ManagerPinScreen> {

@@ -74,6 +74,7 @@ import {
   formatTenantTime,
 } from "./pos-format";
 import { KasirPaymentSheet } from "./kasir-payment-sheet";
+import { optionLabelsFromMetadata } from "@/lib/menu-options";
 
 type POSLineItem = {
   id?: string;
@@ -99,6 +100,7 @@ type LiveCatalogItem = {
   price?: number;
   unit_price?: number;
   quantity?: number;
+  choice_ids?: string[];
 };
 
 export type POSCatalogItem = {
@@ -955,6 +957,7 @@ function TimedBookingControlHubInner({
       await api.post(`/bookings/pos/order/${session.id}`, {
         fnb_item_id: item.id,
         quantity: item.quantity,
+        ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
       });
     }
     toast.success("Pesanan Menu ditambahkan");
@@ -2139,6 +2142,7 @@ function TimedBookingControlHubInner({
             await api.post(`/bookings/pos/order/${session.id}`, {
               fnb_item_id: item.id,
               quantity: item.quantity,
+              ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
             });
           }
           await onRefresh(session.id);
@@ -2256,6 +2260,7 @@ function DirectSaleControlHub({
       discount_label: order.promo_name || order.promo_code ? `Promo ${order.promo_name || order.promo_code}` : "Diskon",
       orders: resolvedOrderItems.map((it) => ({
         item_name: it.item_name,
+        options: optionLabelsFromMetadata((it as { metadata?: unknown }).metadata),
         quantity: it.quantity,
         subtotal: it.subtotal,
         price_at_purchase: it.unit_price,
@@ -2457,6 +2462,9 @@ function DirectSaleControlHub({
         item_type: "fnb",
         quantity: item.quantity,
         unit_price: item.price,
+        // Tautan katalog → stok terpotong + opsi menu dihitung server.
+        fnb_item_id: item.id,
+        ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
       });
     }
     await onRefresh("sales_order", order.id);
@@ -2596,9 +2604,14 @@ function DirectSaleControlHub({
                         {item.resource_name}
                       </p>
                     ) : null}
-                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
                       {item.item_name}
                     </p>
+                    {optionLabelsFromMetadata((item as { metadata?: unknown }).metadata).length ? (
+                      <p className="text-xs text-blue-600 dark:text-blue-300">
+                        {optionLabelsFromMetadata((item as { metadata?: unknown }).metadata).join(", ")}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
                     </p>
@@ -2841,6 +2854,7 @@ function DirectSaleControlHub({
         onOpenChange={setAddItemsOpen}
         menuItems={menuItems}
         onConfirmOrder={handleAddItems}
+        withOptions
       />
     </div>
   );

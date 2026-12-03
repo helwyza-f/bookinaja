@@ -507,9 +507,16 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    it.quantity > 1 ? '${it.name}  ×${it.quantity}' : it.name,
-                    style: BKText.bodyN.copyWith(color: BK.ink),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        it.quantity > 1 ? '${it.name}  ×${it.quantity}' : it.name,
+                        style: BKText.bodyN.copyWith(color: BK.ink),
+                      ),
+                      if (it.options.isNotEmpty)
+                        Text(it.options.join(', '), style: BKText.captionN),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),

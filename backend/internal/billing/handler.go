@@ -835,3 +835,17 @@ func parsePagination(c *gin.Context, defaultPage, defaultPageSize int) (int, int
 	}
 	return page, pageSize
 }
+
+// GET /admin/reports/booking-insight — ringkasan booking, okupansi %, heatmap.
+func (h *Handler) GetTenantBookingInsight(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.BookingInsight(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

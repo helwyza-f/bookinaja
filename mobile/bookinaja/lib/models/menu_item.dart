@@ -1,4 +1,5 @@
 import '../utils/fnb_category.dart';
+import 'menu_option.dart';
 
 class MenuItem {
   final String id;
@@ -16,6 +17,11 @@ class MenuItem {
   // bahan baku (recipePortions = "cukup untuk N porsi", -1 = n/a).
   final bool hasRecipe;
   final double recipePortions;
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas CatalogItem.optionGroups web.
+  final List<MenuOptionGroup> optionGroups;
+  // Varian (Fase 3): ≥2 termasuk menu ini. parentId = induk bila item ini varian.
+  final List<MenuVariant> variants;
+  final String? parentId;
 
   const MenuItem({
     required this.id,
@@ -30,7 +36,60 @@ class MenuItem {
     this.lowStockThreshold,
     this.hasRecipe = false,
     this.recipePortions = -1,
+    this.optionGroups = const [],
+    this.variants = const [],
+    this.parentId,
   });
+
+  bool get hasOptions => optionGroups.isNotEmpty;
+  bool get hasVariants => sellableVariants(variants).isNotEmpty;
+
+  /// Item tiruan utk varian terpilih (harga & stok varian, opsi ikut induk).
+  MenuItem asVariant(String variantId) {
+    if (variantId == id) return this;
+    final v = variants.firstWhere((x) => x.id == variantId, orElse: () => variants.first);
+    if (v.id == id) return this;
+    return MenuItem(
+      id: v.id,
+      name: v.itemName,
+      category: category,
+      price: v.price,
+      available: v.isAvailable,
+      imageUrl: imageUrl,
+      trackStock: v.trackStock,
+      stockQty: v.stockQty,
+      unit: v.unit,
+      lowStockThreshold: v.lowStockThreshold,
+      hasRecipe: v.hasRecipe,
+      recipePortions: v.recipePortions,
+      optionGroups: v.optionOverrides.isEmpty ? optionGroups : _withOverrides(optionGroups, v.optionOverrides),
+      parentId: id,
+    );
+  }
+
+  /// Grup opsi dgn harga khusus varian (choice_id → delta) diterapkan.
+  static List<MenuOptionGroup> _withOverrides(List<MenuOptionGroup> gs, Map<String, int> ov) => [
+        for (final g in gs)
+          MenuOptionGroup(
+            id: g.id,
+            name: g.name,
+            required: g.required,
+            maxSelect: g.maxSelect,
+            isActive: g.isActive,
+            choices: [
+              for (final c in g.choices)
+                MenuOptionChoice(
+                  id: c.id,
+                  name: c.name,
+                  priceDelta: ov[c.id] ?? c.priceDelta,
+                  isDefault: c.isDefault,
+                  isActive: c.isActive,
+                  stock: c.stock,
+                  soldOut: c.soldOut,
+                ),
+            ],
+          ),
+      ];
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
 
@@ -79,6 +138,8 @@ class MenuItem {
       lowStockThreshold: j['low_stock_threshold'] == null ? null : numv(j['low_stock_threshold']),
       hasRecipe: j['has_recipe'] == true,
       recipePortions: j['recipe_portions'] == null ? -1 : numv(j['recipe_portions']),
+      optionGroups: MenuOptionGroup.listFrom(j['option_groups']),
+      variants: MenuVariant.listFrom(j['variants']),
     );
   }
 }
@@ -87,6 +148,19 @@ class MenuItem {
 class CartLine {
   final MenuItem item;
   int qty;
-  CartLine(this.item, [this.qty = 1]);
-  int get subtotal => item.price * qty;
+  // Pilihan opsi (id) & labelnya; unitPrice = harga menu + tambahan opsi.
+  final List<String> choiceIds;
+  final List<String> options;
+  final int unitPrice;
+  CartLine(this.item, [this.qty = 1, this.choiceIds = const [], this.options = const [], int? unitPrice])
+      : unitPrice = unitPrice ?? item.price;
+
+  /// Baris dgn pilihan opsi tertentu.
+  factory CartLine.withOptions(MenuItem item, List<String> choiceIds, [int qty = 1]) {
+    final d = describeChoices(item.optionGroups, choiceIds);
+    return CartLine(item, qty, List.unmodifiable(choiceIds), d.labels, item.price + d.delta);
+  }
+
+  String get key => cartKey(item.id, choiceIds);
+  int get subtotal => unitPrice * qty;
 }

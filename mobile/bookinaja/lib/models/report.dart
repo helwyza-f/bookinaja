@@ -168,6 +168,7 @@ class SalesData {
   final List<TimePoint> series;
   final List<MethodLine> methods; // /reports/payment-breakdown
   final List<ProductLine> products; // /reports/product-mix
+  final List<OptionMixLine> options; // option_mix (Wadah: Cup vs Gelas)
   final int bookingRevenue;
   final int posRevenue;
 
@@ -175,6 +176,7 @@ class SalesData {
     this.series = const [],
     this.methods = const [],
     this.products = const [],
+    this.options = const [],
     this.bookingRevenue = 0,
     this.posRevenue = 0,
   });
@@ -283,7 +285,12 @@ class UtilTableLine {
 class UtilizationData {
   final List<UtilResourceLine> byResource;
   final List<UtilTableLine> byTable;
-  const UtilizationData({this.byResource = const [], this.byTable = const []});
+  /// Laporan Booking (ringkasan, okupansi %, heatmap) — null bila gagal/ tak relevan.
+  final BookingInsightData? booking;
+  const UtilizationData({this.byResource = const [], this.byTable = const [], this.booking});
+
+  UtilizationData withBooking(BookingInsightData? b) =>
+      UtilizationData(byResource: byResource, byTable: byTable, booking: b);
 
   int get maxBookings => byResource.fold(0, (m, e) => e.bookings > m ? e.bookings : m);
   int get maxOrders => byTable.fold(0, (m, e) => e.orders > m ? e.orders : m);
@@ -306,6 +313,76 @@ class UtilizationData {
         final j = Map<String, dynamic>.from(e);
         return UtilTableLine(label: '${j['label'] ?? '-'}', orders: _money(j['orders']), revenue: _money(j['revenue']));
       }).toList(),
+    );
+  }
+}
+
+double _dbl(dynamic v) => double.tryParse('${v ?? 0}') ?? 0;
+int _int(dynamic v) => _dbl(v).round();
+
+/// Okupansi satu resource: jam terpakai vs jam buka.
+class BookingResourceUsage {
+  final String name;
+  final int bookings;
+  final double hours;
+  final int revenue;
+  final double pct;
+  const BookingResourceUsage({required this.name, required this.bookings, required this.hours, required this.revenue, required this.pct});
+}
+
+/// `/reports/booking-insight` — ringkasan & funnel booking, okupansi %, heatmap
+/// hari × jam berdasarkan jam main.
+class BookingInsightData {
+  final int total, completed, active, upcoming, cancelled, noShow, valid, revenue, avgValue;
+  final double hoursSold, avgDuration, avgLeadDays, cancelRatePct;
+  final double openHours, overallPct, bookedHours;
+  final int days;
+  final List<BookingResourceUsage> resources;
+  /// heatmap[weekday 0=Minggu..6][jam 0..23].
+  final List<List<int>> heatmap;
+  /// Blok tambahan (Fase 2) — map mentah: pipeline/sources/customers/extras.
+  final Map<String, dynamic> pipeline, sources, customers, extras;
+  final List<Map<String, dynamic>> overdue;
+
+  num n(Map<String, dynamic> m, String k) => num.tryParse('${m[k] ?? 0}') ?? 0;
+
+  const BookingInsightData({
+    this.pipeline = const {}, this.sources = const {}, this.customers = const {},
+    this.extras = const {}, this.overdue = const [],
+    required this.total, required this.completed, required this.active, required this.upcoming,
+    required this.cancelled, required this.noShow, required this.valid, required this.revenue,
+    required this.avgValue, required this.hoursSold, required this.avgDuration, required this.avgLeadDays,
+    required this.cancelRatePct, required this.openHours, required this.overallPct, required this.bookedHours,
+    required this.days, required this.resources, required this.heatmap,
+  });
+
+  static BookingInsightData? tryParse(dynamic res) {
+    if (res is! Map || res['summary'] is! Map) return null;
+    final s = Map<String, dynamic>.from(res['summary'] as Map);
+    final o = res['occupancy'] is Map ? Map<String, dynamic>.from(res['occupancy'] as Map) : <String, dynamic>{};
+    final rs = o['resources'] is List ? o['resources'] as List : const [];
+    final hm = res['heatmap'] is List ? res['heatmap'] as List : const [];
+    Map<String, dynamic> m(String k) => res[k] is Map ? Map<String, dynamic>.from(res[k] as Map) : <String, dynamic>{};
+    final pipe = m('pipeline');
+    return BookingInsightData(
+      pipeline: pipe, sources: m('sources'), customers: m('customers'), extras: m('extras'),
+      overdue: (pipe['overdue'] is List ? pipe['overdue'] as List : const [])
+          .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+      total: _int(s['total']), completed: _int(s['completed']), active: _int(s['active']),
+      upcoming: _int(s['upcoming']), cancelled: _int(s['cancelled']), noShow: _int(s['no_show']),
+      valid: _int(s['valid']), revenue: _int(s['revenue']), avgValue: _int(s['avg_value']),
+      hoursSold: _dbl(s['hours_sold']), avgDuration: _dbl(s['avg_duration_hours']),
+      avgLeadDays: _dbl(s['avg_lead_days']), cancelRatePct: _dbl(s['cancel_rate_pct']),
+      openHours: _dbl(o['open_hours']), overallPct: _dbl(o['overall_pct']),
+      bookedHours: _dbl(o['booked_hours']), days: _int(o['days']),
+      resources: rs.whereType<Map>().map((e) => BookingResourceUsage(
+            name: '${e['name'] ?? '-'}', bookings: _int(e['bookings']), hours: _dbl(e['hours']),
+            revenue: _int(e['revenue']), pct: _dbl(e['pct']),
+          )).toList(),
+      heatmap: List.generate(7, (d) {
+        final row = d < hm.length && hm[d] is List ? hm[d] as List : const [];
+        return List.generate(24, (h) => h < row.length ? _int(row[h]) : 0);
+      }),
     );
   }
 }
@@ -547,6 +624,26 @@ class MethodLine {
   final int amount;
   final int count;
   const MethodLine({this.code = '', this.label = '', this.amount = 0, this.count = 0});
+}
+
+/// Pilihan opsi menu terlaris (option_mix) — paritas OptLine web.
+class OptionMixLine {
+  final String group;
+  final String name;
+  final int qty;
+  final int extra;
+  const OptionMixLine({this.group = '', this.name = '', this.qty = 0, this.extra = 0});
+
+  static List<OptionMixLine> parse(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    int n(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+    return items.whereType<Map>().map((e) => OptionMixLine(
+          group: '${e['group'] ?? ''}',
+          name: '${e['name'] ?? ''}',
+          qty: n(e['qty']),
+          extra: n(e['extra']),
+        )).toList();
+  }
 }
 
 class ProductLine {

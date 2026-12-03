@@ -1869,6 +1869,47 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// OptionMix — pilihan opsi menu terlaris (varian hibrida Fase 2): jumlah porsi
+// & total tambahan harga per (grup, pilihan) dari snapshot metadata.options
+// baris kasir. Mis. Wadah · Cup 312 porsi (+Rp858.000), Wadah · Gelas 540.
+func (r *Repository) OptionMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	if q.Source == "booking" {
+		return TenantSeriesRes{Items: []map[string]any{}}, nil
+	}
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	where := []string{"o.tenant_id = $1", "o.deleted_at IS NULL", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
+	args := []any{tenantID}
+	if q.From != "" {
+		args = append(args, q.From, reportTZ(q))
+		where = append(where, fmt.Sprintf("o.created_at >= ($%d::timestamp AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	if q.To != "" {
+		args = append(args, q.To, reportTZ(q))
+		where = append(where, fmt.Sprintf("o.created_at < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT opt->>'group' AS "group", opt->>'choice' AS name,
+			COALESCE(SUM(i.quantity), 0) AS qty,
+			COALESCE(SUM(i.quantity * COALESCE((opt->>'price_delta')::numeric, 0)), 0) AS extra
+		FROM sales_order_items i
+		JOIN sales_orders o ON o.id = i.sales_order_id
+		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(i.metadata->'options') = 'array'
+			THEN i.metadata->'options' ELSE '[]'::jsonb END) opt
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY 1, 2
+		ORDER BY 1 ASC, qty DESC
+		LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 // ResourceMix — layanan/resource terlaris (booking): jumlah booking + omzet per
 // resource dalam rentang. Padanan [ProductMix] untuk sisi reservasi.
 func (r *Repository) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {

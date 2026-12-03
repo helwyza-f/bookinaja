@@ -1123,6 +1123,11 @@ class _DetailHero extends StatelessWidget {
         final hours = u.byResource.fold<double>(0, (t, r) => t + r.hours);
         final bookings = u.byResource.fold<int>(0, (t, r) => t + r.bookings);
         final orders = u.byTable.fold<int>(0, (t, r) => t + r.orders);
+        final bi = u.booking;
+        if (bi != null && u.byResource.isNotEmpty && bi.resources.isNotEmpty) {
+          return _hero('Rata-rata terisi', '${_fmt1(bi.overallPct)}%',
+              '${_fmt1(bi.bookedHours)} jam terpakai dari ${_fmt1(bi.openHours * bi.resources.length)} jam buka · ${bi.valid} booking', null);
+        }
         return u.byResource.isNotEmpty
             ? _hero('Okupansi', '${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} jam',
                 '$bookings booking di ${u.byResource.length} resource', null)
@@ -1399,7 +1404,16 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         final items = List<ProductLine>.from(d.products)..sort(_byQtyThenRevenue);
         final top = items.take(50).toList();
         if (top.isEmpty) return _empty('Belum ada produk terjual pada periode ini.');
-        return _rankCard(top, 'pcs');
+        if (d.options.isEmpty) return _rankCard(top, 'pcs');
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _rankCard(top, 'pcs'),
+          const SizedBox(height: 18),
+          _sectionLabel('PILIHAN OPSI'),
+          const SizedBox(height: 4),
+          Text('Porsi per pilihan & total tambahan harga', style: BKText.hintN),
+          const SizedBox(height: 8),
+          _optionCard(d.options),
+        ]);
       },
     );
   }
@@ -1414,6 +1428,39 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
         if (top.isEmpty) return _empty('Belum ada booking layanan pada periode ini.');
         return _rankCard(top, 'booking');
       },
+    );
+  }
+
+  Widget _optionCard(List<OptionMixLine> items) {
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(children: [
+        for (int i = 0; i < items.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(items[i].name, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600)),
+                  Text(items[i].group, style: BKText.smallN),
+                ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                RichText(
+                  text: TextSpan(children: [
+                    TextSpan(text: '${items[i].qty}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    TextSpan(text: ' porsi', style: BKText.smallN),
+                  ]),
+                ),
+                if (items[i].extra > 0)
+                  Text('+Rp ${rupiah(items[i].extra)}',
+                      style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600)),
+              ]),
+            ]),
+          ),
+          if (i < items.length - 1) const Divider(height: 1, color: BK.line),
+        ],
+      ]),
     );
   }
 
@@ -3407,7 +3454,10 @@ class _OkupansiSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (showResource) ...[
+            if (auth.bookingEnabled && u.booking != null) ...[
+              _BookingInsightBlock(data: u.booking!, controller: controller),
+              const SizedBox(height: 20),
+            ] else if (showResource) ...[
               _sectionLabel('PER RESOURCE', count: u.byResource.length),
               const SizedBox(height: 8),
               BKCard(
@@ -3447,6 +3497,337 @@ class _OkupansiSection extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+String _fmt1(double v) {
+  final r = (v * 10).round() / 10;
+  return r % 1 == 0 ? r.toStringAsFixed(0) : r.toStringAsFixed(1).replaceAll('.', ',');
+}
+
+/// Laporan Booking: ringkasan + funnel status, tingkat terisi per resource
+/// (jam terpakai vs jam buka), dan heatmap jam main.
+class _BookingInsightBlock extends StatelessWidget {
+  final BookingInsightData data;
+  final ReportsController controller;
+  const _BookingInsightBlock({required this.data, required this.controller});
+
+  static const _days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  static const _order = [1, 2, 3, 4, 5, 6, 0];
+
+  Widget _stat(String label, String value, String sub) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: BKText.hintN),
+          const SizedBox(height: 2),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final d = data;
+    final funnel = <(String, int, Color)>[
+      ('Selesai', d.completed, BK.live),
+      ('Berjalan', d.active, BK.accent),
+      ('Akan datang', d.upcoming, BK.pend),
+      ('Batal', d.cancelled, BK.crit),
+      ('No-show', d.noShow, BK.ink3),
+    ];
+    final rows = [...d.resources]..sort((a, b) {
+        final c = b.pct.compareTo(a.pct);
+        return c != 0 ? c : b.hours.compareTo(a.hours);
+      });
+    var maxCell = 0, minH = 24, maxH = -1;
+    for (final row in d.heatmap) {
+      for (var h = 0; h < 24; h++) {
+        if (row[h] > 0) {
+          if (row[h] > maxCell) maxCell = row[h];
+          if (h < minH) minH = h;
+          if (h > maxH) maxH = h;
+        }
+      }
+    }
+    var peakD = 0, peakH = 0, peakN = 0;
+    for (var dd = 0; dd < 7; dd++) {
+      for (var h = 0; h < 24; h++) {
+        if (d.heatmap[dd][h] > peakN) {
+          peakN = d.heatmap[dd][h];
+          peakD = dd;
+          peakH = h;
+        }
+      }
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionLabel('RINGKASAN BOOKING'),
+      const SizedBox(height: 8),
+      BKCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            _stat('Total booking', '${d.total}', '${d.valid} terlaksana/terjadwal'),
+            _stat('Rata-rata nilai', 'Rp ${rupiah(d.avgValue)}', 'per booking'),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            _stat('Jam terjual', '${_fmt1(d.hoursSold)} jam', 'rata-rata ${_fmt1(d.avgDuration)} jam'),
+            _stat('Dipesan', '${_fmt1(d.avgLeadDays)} hari', 'sebelum main'),
+          ]),
+          if (d.total > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.r6),
+              child: SizedBox(
+                height: 8,
+                child: Row(children: [
+                  for (final f in funnel)
+                    if (f.$2 > 0) Expanded(flex: f.$2, child: Container(color: f.$3)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 12, runSpacing: 4, children: [
+              for (final f in funnel)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: f.$3, shape: BoxShape.circle)),
+                  const SizedBox(width: 4),
+                  Text('${f.$1} ${f.$2}', style: BKText.hintN),
+                ]),
+            ]),
+            if (d.cancelRatePct > 0) ...[
+              const SizedBox(height: 6),
+              Text('Batal + no-show ${_fmt1(d.cancelRatePct)}% dari semua booking.', style: BKText.hintN),
+            ],
+          ],
+        ]),
+      ),
+      const SizedBox(height: 20),
+      _sectionLabel('TINGKAT TERISI', count: rows.length),
+      const SizedBox(height: 4),
+      Text('Jam terpakai vs jam buka (${_fmt1(d.openHours)} jam / ${d.days} hari per resource).', style: BKText.hintN),
+      const SizedBox(height: 8),
+      BKCard(
+        child: Column(children: [
+          for (final e in rows) ...[
+            InkWell(
+              onTap: () {
+                final r = controller.range;
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => _TxnDrillScreen(
+                    title: e.name,
+                    fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, resource: e.name),
+                  ),
+                ));
+              },
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+                  Text('${_fmt1(e.pct)}%', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900)),
+                ]),
+                const SizedBox(height: 2),
+                Text('${e.bookings} booking · ${_fmt1(e.hours)} jam · Rp ${rupiah(e.revenue)}', style: BKText.hintN),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.r6),
+                  child: LinearProgressIndicator(
+                    value: (e.pct / 100).clamp(0.0, 1.0),
+                    minHeight: 7,
+                    backgroundColor: BK.card2,
+                    valueColor: AlwaysStoppedAnimation(e.pct >= 60 ? BK.live : e.pct >= 25 ? BK.accent : BK.pend),
+                  ),
+                ),
+              ]),
+            ),
+            if (e != rows.last) const SizedBox(height: 12),
+          ],
+        ]),
+      ),
+      ..._BookingMoreBlocks.build(d),
+      if (maxCell > 0) ...[
+        const SizedBox(height: 20),
+        _sectionLabel('JAM RAMAI'),
+        const SizedBox(height: 4),
+        Text('Paling ramai: ${_days[peakD]} ${peakH.toString().padLeft(2, '0')}.00 (jam main terisi).', style: BKText.hintN),
+        const SizedBox(height: 8),
+        BKCard(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const SizedBox(width: 30),
+                for (var h = minH; h <= maxH; h++)
+                  SizedBox(width: 24, child: Text(h.toString().padLeft(2, '0'), textAlign: TextAlign.center, style: BKText.hintN.copyWith(fontSize: 9))),
+              ]),
+              const SizedBox(height: 2),
+              for (final dd in _order)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(children: [
+                    SizedBox(width: 30, child: Text(_days[dd], style: BKText.hintN.copyWith(fontSize: 10))),
+                    for (var h = minH; h <= maxH; h++)
+                      Container(
+                        width: 22,
+                        height: 20,
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          color: d.heatmap[dd][h] > 0
+                              ? BK.accent.withValues(alpha: 0.15 + 0.85 * d.heatmap[dd][h] / maxCell)
+                              : BK.card2,
+                        ),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ],
+    ]);
+  }
+}
+
+/// Blok laporan Booking lanjutan: jadwal ke depan & tunggakan, asal booking +
+/// lead time, pelanggan baru/kembali + reward, pendapatan tambahan.
+class _BookingMoreBlocks {
+  static Widget _split(List<(String, num, Color)> parts) {
+    final total = parts.fold<num>(0, (t, p) => t + p.$2);
+    if (total == 0) return Text('Belum ada data.', style: BKText.hintN);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(BK.r6),
+        child: SizedBox(
+          height: 8,
+          child: Row(children: [
+            for (final p in parts)
+              if (p.$2 > 0) Expanded(flex: p.$2.round(), child: Container(color: p.$3)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 12, runSpacing: 4, children: [
+        for (final p in parts)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Text('${p.$1} ${p.$2} (${(p.$2 * 100 / total).round()}%)', style: BKText.hintN),
+          ]),
+      ]),
+    ]);
+  }
+
+  static Widget _kv(String label, String value, [String? sub]) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, style: BKText.bodyMd.copyWith(color: BK.ink2))),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(value, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+            if (sub != null) Text(sub, style: BKText.hintN),
+          ]),
+        ]),
+      );
+
+  static List<Widget> build(BookingInsightData d) {
+    final p = d.pipeline, s = d.sources, c = d.customers, e = d.extras;
+    String rp(String k, Map<String, dynamic> m) => 'Rp ${rupiah(d.n(m, k).round())}';
+    final out = <Widget>[];
+    if (p.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('JADWAL KE DEPAN'),
+        const SizedBox(height: 4),
+        Text('Booking yang sudah masuk mulai hari ini (tak ikut filter periode).', style: BKText.hintN),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(children: [
+            _kv('7 hari ke depan', '${d.n(p, 'next7_count')} booking', rp('next7_value', p)),
+            _kv('30 hari ke depan', '${d.n(p, 'next30_count')} booking', rp('next30_value', p)),
+            _kv('Sudah dibayar (DP)', rp('next30_paid', p)),
+            _kv('Sisa akan ditagih', rp('next30_due', p)),
+          ]),
+        ),
+      ]);
+      if (d.n(p, 'overdue_count') > 0) {
+        out.addAll([
+          const SizedBox(height: 12),
+          BKCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: BK.pend),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${d.n(p, 'overdue_count')} booking lewat belum lunas · sisa ${rp('overdue_due', p)}',
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              for (final o in d.overdue)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${o['customer'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
+                        Text('${o['resource'] ?? '-'} · ${_shortDate('${o['start_time'] ?? ''}')}', style: BKText.hintN),
+                      ]),
+                    ),
+                    Text('Rp ${rupiah((num.tryParse('${o['balance_due'] ?? 0}') ?? 0).round())}',
+                        style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.pend)),
+                  ]),
+                ),
+            ]),
+          ),
+        ]);
+      }
+    }
+    if (s.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('ASAL BOOKING'),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _split([('Online', d.n(s, 'online'), BK.accent), ('Admin', d.n(s, 'admin'), BK.ink3)]),
+            const SizedBox(height: 14),
+            Text('Dipesan berapa lama sebelum main', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            _split([
+              ('Hari H', d.n(s, 'same_day'), BK.crit),
+              ('1–3 hr', d.n(s, 'days_1_3'), BK.pend),
+              ('4–7 hr', d.n(s, 'days_4_7'), BK.accent),
+              ('>7 hr', d.n(s, 'over_7'), BK.live),
+            ]),
+          ]),
+        ),
+      ]);
+    }
+    if (c.isNotEmpty && e.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('PELANGGAN & TAMBAHAN'),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(children: [
+            _kv('Pelanggan booking', '${d.n(c, 'unique')}', '${d.n(c, 'new')} baru · ${d.n(c, 'returning')} kembali'),
+            _kv('Repeat rate', '${_fmt1(d.n(c, 'repeat_rate_pct').toDouble())}%'),
+            _kv('Reward ditukar', '${d.n(c, 'rewards_redeemed')}',
+                d.n(c, 'rewards_value') > 0 ? rp('rewards_value', c) : null),
+            const Divider(height: 16),
+            _kv('Add-on', rp('addon_revenue', e), '${d.n(e, 'addon_bookings')} booking (${_fmt1(d.n(e, 'addon_attach_pct').toDouble())}%)'),
+            _kv('Perpanjangan', '${d.n(e, 'extend_bookings')} booking', '+${_fmt1(d.n(e, 'extend_hours').toDouble())} jam'),
+            _kv('Menu/F&B selama sesi', rp('fnb_revenue', e), '${d.n(e, 'fnb_bookings')} booking (${_fmt1(d.n(e, 'fnb_attach_pct').toDouble())}%)'),
+          ]),
+        ),
+      ]);
+    }
+    return out;
+  }
+
+  static String _shortDate(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return '-';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${t.day} ${m[t.month - 1]}';
   }
 }
 

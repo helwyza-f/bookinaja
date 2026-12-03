@@ -31,7 +31,6 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -41,6 +40,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasPermission } from "@/lib/admin-access";
 import { CustomerFormDialog, type EditableCustomer } from "./customer-form-dialog";
 
 type CustomerRow = {
@@ -83,6 +84,10 @@ type StampInfo = {
   threshold: number;
   progress: number;
   rewardAvailable: number;
+  counter: number; // stempel mentah (kumulatif) — utk "Atur stempel"
+  rewardLabel: string;
+  rewardValue: number; // potongan maks saat tebus (0 = manual)
+  rewardReserved: number; // terpasang di booking/order belum selesai
 };
 
 const rupiah = (v?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Math.round(v || 0))}`;
@@ -263,7 +268,42 @@ export default function CustomersPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   // Member harga khusus (fitur Pro). null = tak tersedia (403) → kartu disembunyikan.
   const [member, setMember] = useState<boolean | null>(null);
+  // Manfaat member yang AKTIF di tenant (kartu Member hanya sebut yang berlaku).
+  const [memberMeta, setMemberMeta] = useState<{ since?: string; priceRules: number; stampOnly: boolean }>({
+    priceRules: 0,
+    stampOnly: false,
+  });
   const [memberBusy, setMemberBusy] = useState(false);
+  const { user } = useAdminSession();
+  const canSetStamps = hasPermission(user, ["settings.content"]);
+  const [stampEdit, setStampEdit] = useState<string | null>(null);
+  // Muat pertama kartu Member (member + stempel paralel) → satu skeleton, bukan
+  // kartu yang muncul bertahap (paritas mobile _memberPending).
+  const [memberLoading, setMemberLoading] = useState(false);
+  // Riwayat stempel (ledger) — paritas _StampHistorySheet mobile.
+  type HistRow = {
+    id: string;
+    delta: number;
+    reason: string;
+    actor?: string;
+    actor_name: string;
+    balance_after: number;
+    created_at: string;
+    ref_label?: string;
+    reward_value?: number;
+  };
+  const [histOpen, setHistOpen] = useState(false);
+  const [histClaims, setHistClaims] = useState(false);
+  const [hist, setHist] = useState<HistRow[] | null>(null);
+  const openHistory = (id: string) => {
+    setHist(null);
+    setHistClaims(false);
+    setHistOpen(true);
+    api
+      .get(`/admin/loyalty/customer/history?customer_id=${id}&limit=100`)
+      .then((r) => setHist(r.data?.items || []))
+      .catch(() => setHist([]));
+  };
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState<EditableCustomer | null>(null);
 
@@ -324,29 +364,62 @@ export default function CustomersPage() {
     return () => io.disconnect();
   }, [hasMore, loadingMore, customers.length, fetchPage]);
 
+  // Kartu stempel (Program Loyalti terpadu) — paritas _stampCard mobile.
+  const loadStamp = (id: string) =>
+    api
+      .get(`/admin/loyalty/customer?customer_id=${id}`)
+      .then((r) => {
+        const c = r.data?.card;
+        if (!c || c.kind !== "stamp") return setStamp(null);
+        const counter = Math.round(Number(r.data?.counter) || 0);
+        const target = Math.round(Number(c.progress?.target) || 10);
+        setStamp({
+          isMember: true,
+          programActive: true,
+          threshold: target,
+          progress: counter % target,
+          // Hadiah bebas = total − yg terpasang di booking/order belum selesai.
+          rewardAvailable: Math.max(0, Math.floor(counter / target) - (Number(c.reward_reserved) || 0)),
+          rewardReserved: Number(c.reward_reserved) || 0,
+          counter,
+          rewardLabel: String(c.reward_label || ""),
+          rewardValue: Math.round(Number(c.reward_value) || 0),
+        });
+      })
+      .catch(() => setStamp(null));
+
+  const saveStamps = async (id: string, raw: string) => {
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) return toast.error("Isi angka 0 atau lebih");
+    try {
+      await api.post("/admin/loyalty/cards/set", { customer_id: id, count: n });
+      toast.success(`Stempel diatur jadi ${n}`);
+      setStampEdit(null);
+      loadStamp(id);
+    } catch {
+      toast.error("Gagal mengatur stempel");
+    }
+  };
+
   const fetchDetail = async (id: string) => {
     setSelectedId(id);
     setLoadingDetail(true);
     setMember(null);
     setStamp(null);
-    api
+    setMemberLoading(true);
+    const memberReq = api
       .get(`/admin/members/${id}`)
-      .then((r) => setMember(!!r.data?.is_member))
-      .catch(() => setMember(null));
-    api
-      .get(`/admin/memberships/customer/${id}`)
       .then((r) => {
-        const j = r.data || {};
-        const gi = (v: unknown) => Math.round(Number(v) || 0);
-        setStamp({
-          isMember: !!j.membership,
-          programActive: j.program?.status === "active",
-          threshold: gi(j.program?.threshold),
-          progress: gi(j.wallet?.current_cycle_progress),
-          rewardAvailable: gi(j.wallet?.reward_credits_available),
+        setMember(!!r.data?.is_member);
+        setMemberMeta({
+          since: r.data?.since || undefined,
+          priceRules: Number(r.data?.member_price_rules) || 0,
+          stampOnly: !!r.data?.stamp_members_only,
         });
       })
-      .catch(() => setStamp(null));
+      .catch(() => setMember(null));
+    setStampEdit(null);
+    void Promise.allSettled([memberReq, loadStamp(id)]).then(() => setMemberLoading(false));
     try {
       const [d, h] = await Promise.all([api.get(`/customers/${id}`), api.get(`/customers/${id}/history?limit=8`)]);
       setDetail(d.data);
@@ -366,7 +439,8 @@ export default function CustomersPage() {
       if (next) await api.post("/admin/members", { customer_id: id });
       else await api.delete(`/admin/members/${id}`);
       setMember(next);
-      toast.success(next ? "Ditandai sebagai member." : "Status member dilepas.");
+      setMemberMeta((m) => ({ ...m, since: next ? new Date().toISOString() : undefined }));
+      toast.success(next ? "Ditandai sebagai member." : "Status member dicabut.");
     } catch {
       toast.error("Gagal memperbarui status member");
     } finally {
@@ -451,58 +525,290 @@ export default function CustomersPage() {
           </div>
         ) : null}
 
-        {member !== null ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">Member harga khusus</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dapat harga dari aturan harga ber-audience &quot;member&quot;.
-              </p>
-            </div>
-            <Switch
-              checked={member}
-              disabled={memberBusy}
-              onCheckedChange={(v) => {
-                if (v !== member && selectedId) void toggleMember(selectedId, v);
-              }}
-            />
+        {memberLoading ? (
+          <div className="space-y-2.5 rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3 w-40" />
+            <Skeleton className="h-9 w-full rounded-lg" />
           </div>
-        ) : null}
-
-        {stamp?.isMember ? (
-          <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
-            <div className="flex items-center gap-2">
-              <Stamp className="h-4 w-4 text-[var(--bookinaja-600)]" />
-              <p className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">Kartu Stempel</p>
-              {stamp.rewardAvailable > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bookinaja-50)] px-2 py-0.5 text-xs font-bold text-[var(--bookinaja-700)]">
-                  <Gift className="h-3 w-3" /> {stamp.rewardAvailable} reward
-                </span>
-              ) : null}
-            </div>
-            {stamp.threshold > 0 ? (
-              <>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {Array.from({ length: stamp.threshold }).map((_, i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        "h-6 w-6 rounded-full border",
-                        i < stamp.progress
-                          ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]"
-                          : "border-slate-300 dark:border-white/20",
-                      )}
+        ) : (() => {
+          const showMember = member !== null;
+          const benefits = [
+            memberMeta.stampOnly && "Kumpulkan stempel (Kartu Stempel khusus member)",
+            memberMeta.priceRules > 0 && `Dapat harga member (${memberMeta.priceRules} aturan harga)`,
+          ].filter(Boolean) as string[];
+          const locked = memberMeta.stampOnly && !member;
+          const stampBlock =
+            stamp && (!locked || stamp.counter > 0) ? (
+              <div className="flex items-center gap-3">
+                <Stamp className="h-4 w-4 shrink-0 text-[var(--bookinaja-600)]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Kartu stempel</p>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[var(--bookinaja-600)]"
+                      style={{ width: `${(stamp.progress / Math.max(1, stamp.threshold)) * 100}%` }}
                     />
+                  </div>
+                  <p className={cn("mt-1 text-xs", stamp.rewardAvailable > 0 ? "font-semibold text-emerald-600" : "text-slate-500")}>
+                    {stamp.progress} / {stamp.threshold} stempel
+                    {stamp.rewardAvailable > 0 ? ` · ${stamp.rewardAvailable} hadiah siap` : ""}
+                    {stamp.rewardReserved > 0 ? ` · ${stamp.rewardReserved} dipakai booking belum selesai` : ""}
+                  </p>
+                </div>
+                {selectedId ? (
+                  <Button size="sm" variant="ghost" onClick={() => openHistory(selectedId)}>
+                    Riwayat
+                  </Button>
+                ) : null}
+                {canSetStamps && selectedId && stampEdit === null ? (
+                  <Button size="sm" variant="ghost" onClick={() => setStampEdit(String(stamp.counter))}>
+                    Atur
+                  </Button>
+                ) : null}
+              </div>
+            ) : stamp && locked ? (
+              <p className="flex items-center gap-2 text-xs text-slate-500">
+                <Stamp className="h-4 w-4 text-slate-400" /> Khusus member — stempel belum terkumpul.
+              </p>
+            ) : null;
+          const rewardBox =
+            stamp && stamp.rewardLabel && (!locked || stamp.counter > 0) ? (
+              <div
+                className={cn(
+                  "mt-2.5 flex items-start gap-2.5 rounded-xl p-3",
+                  stamp.rewardAvailable > 0 ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-slate-50 dark:bg-white/5",
+                )}
+              >
+                <Gift className={cn("mt-0.5 h-4 w-4 shrink-0", stamp.rewardAvailable > 0 ? "text-emerald-600" : "text-slate-400")} />
+                <div className="min-w-0 text-xs">
+                  <p className={cn("text-sm font-semibold", stamp.rewardAvailable > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-slate-900 dark:text-white")}>
+                    {stamp.rewardAvailable > 0
+                      ? `${stamp.rewardAvailable}× ${stamp.rewardLabel} siap ditebus`
+                      : `Hadiah: ${stamp.rewardLabel}`}
+                  </p>
+                  <p className="mt-0.5 leading-relaxed text-slate-500">
+                    {stamp.rewardAvailable > 0
+                      ? `${stamp.rewardValue > 0 ? `Potongan maks ${rupiah(stamp.rewardValue)}` : "Diberikan manual"}. Tebus saat buat booking (pilih pelanggan ini → centang "Tebus hadiah") atau lewat Scan kartu.`
+                      : `Tiap ${stamp.threshold} stempel · ${stamp.rewardValue > 0 ? `potongan maks ${rupiah(stamp.rewardValue)}` : "diberikan manual"}.`}
+                  </p>
+                </div>
+              </div>
+            ) : null;
+          const stampEditor =
+            stamp && canSetStamps && selectedId && stampEdit !== null ? (
+              <div className="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                <div className="flex items-center gap-2">
+                  <Input
+                    autoFocus
+                    inputMode="numeric"
+                    value={stampEdit}
+                    onChange={(e) => setStampEdit(e.target.value.replace(/[^0-9]/g, ""))}
+                    className="h-9 w-24 text-center"
+                  />
+                  <span className="text-xs text-slate-500">stempel</span>
+                  <Button size="sm" className="ml-auto" onClick={() => void saveStamps(selectedId, stampEdit)}>
+                    Simpan
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setStampEdit(null)}>
+                    Batal
+                  </Button>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Isi jumlah stempel sekarang (catatan lama/koreksi). {stamp.threshold} stempel = 1 hadiah siap ditebus.
+                </p>
+              </div>
+            ) : null;
+          if (!showMember) {
+            return stamp ? (
+              <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+                {stampBlock}
+                {rewardBox}
+                {stampEditor}
+              </div>
+            ) : null;
+          }
+          return (
+            <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-white/10">
+              <div className="flex items-center gap-1">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">Member</p>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" aria-label="Apa ini?" className="rounded-full p-0.5 text-slate-400 hover:text-slate-600">
+                      <Info className="h-3.5 w-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 space-y-2.5 text-xs leading-relaxed">
+                    <p>
+                      Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar
+                      pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.
+                    </p>
+                    <p>
+                      <b>Kartu stempel khusus member</b> — bila di Program Loyalti kamu nyalakan &quot;Hanya member
+                      terdaftar&quot;, cuma member yang dapat stempel.
+                    </p>
+                    <p>
+                      <b>Harga member</b> — aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
+                    </p>
+                    <p>
+                      <b>Kalau dicabut</b> — stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
+                      khusus member tidak berlaku lagi.
+                    </p>
+                  </PopoverContent>
+                </Popover>
+                <div className="ml-auto flex items-center gap-1">
+                  {member ? (
+                    <>
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        Terdaftar
+                      </span>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-slate-500" disabled={memberBusy}>
+                            ⋯
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-64 space-y-2 text-xs">
+                          <p className="font-semibold text-slate-900 dark:text-white">Cabut member?</p>
+                          <p className="text-slate-500">
+                            Stempel yang sudah terkumpul tetap ada, tapi harga member tidak berlaku lagi
+                            {memberMeta.stampOnly ? " dan booking berikutnya tidak menambah stempel" : ""}.
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="w-full"
+                            onClick={() => selectedId && void toggleMember(selectedId, false)}
+                          >
+                            Cabut member
+                          </Button>
+                        </PopoverContent>
+                      </Popover>
+                    </>
+                  ) : (
+                    <Button size="sm" disabled={memberBusy} onClick={() => selectedId && void toggleMember(selectedId, true)}>
+                      Jadikan member
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {member ? (
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {memberMeta.since
+                    ? `Terdaftar sejak ${new Date(memberMeta.since).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`
+                    : "Terdaftar sebagai member"}
+                </p>
+              ) : (
+                <div className="mt-1 text-xs text-slate-500">
+                  <p>{benefits.length
+                      ? "Belum terdaftar. Kalau jadi member:"
+                      : "Belum terdaftar. Tandai bila pelanggan sudah daftar member di tempatmu."}</p>
+                  <ul className="mt-1 space-y-0.5 text-slate-600 dark:text-slate-300">
+                    {benefits.map((b) => (
+                      <li key={b}>• {b}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {stampBlock ? (
+                <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/5">
+                  {stampBlock}
+                  {rewardBox}
+                </div>
+              ) : null}
+              {stampEditor}
+            </div>
+          );
+        })()}
+
+        <Dialog open={histOpen} onOpenChange={setHistOpen}>
+          <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Riwayat stempel</DialogTitle>
+              <DialogDescription>
+                Saldo = total stempel setelah perubahan. Tiap {stamp?.threshold || 10} stempel = 1 hadiah.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/5">
+              {[
+                ["Semua", false],
+                ["Klaim hadiah", true],
+              ].map(([label, v]) => (
+                <button
+                  key={String(label)}
+                  type="button"
+                  onClick={() => setHistClaims(v as boolean)}
+                  className={cn(
+                    "rounded-md py-1.5 text-xs font-semibold transition",
+                    histClaims === v ? "bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white" : "text-slate-500",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
+              {hist === null ? (
+                <div className="space-y-2 py-2">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  {stamp.progress} / {stamp.threshold} stempel siklus berjalan
+              ) : hist.filter((e) => !histClaims || e.reason === "redeem_reward").length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  {histClaims ? "Belum pernah klaim hadiah" : "Belum ada riwayat stempel"}
                 </p>
-              </>
-            ) : null}
-            {!stamp.programActive ? <p className="mt-1 text-xs text-amber-600">Program sedang nonaktif</p> : null}
-          </div>
-        ) : null}
+              ) : (
+                hist.filter((e) => !histClaims || e.reason === "redeem_reward").map((e) => {
+                  const title: Record<string, string> = {
+                    earn_booking: "Booking selesai",
+                    earn_sale: "Transaksi selesai",
+                    earn_manual: "Tambah dari scan kasir",
+                    redeem_reward: "Tebus hadiah",
+                    adjust_manual: "Diatur manual",
+                    reverse: "Dibatalkan (booking/transaksi batal)",
+                  };
+                  const by = e.actor_name || (e.actor === "system" ? "Otomatis" : "");
+                  const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+                  return (
+                    <div key={e.id} className="flex items-center gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
+                          {e.reason === "redeem_reward" ? <Gift className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" /> : null}
+                          {title[e.reason] || e.reason}
+                        </p>
+                        {e.ref_label || (e.reward_value ?? 0) > 0 ? (
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {[e.ref_label, (e.reward_value ?? 0) > 0 ? `potongan ${rupiah(e.reward_value)}` : ""]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(e.created_at).toLocaleString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {by ? ` · ${by}` : ""}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className={cn("text-sm font-bold", e.delta > 0 ? "text-emerald-600" : "text-rose-600")}>
+                          {e.delta > 0 ? "+" : "−"}
+                          {n(Math.abs(e.delta))}
+                        </p>
+                        <p className="text-[11px] text-slate-500">saldo {n(e.balance_after)}</p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Info */}
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-3.5 dark:divide-white/5 dark:border-white/10">

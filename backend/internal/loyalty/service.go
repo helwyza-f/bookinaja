@@ -158,6 +158,34 @@ func (s *Service) Scan(ctx context.Context, tenantID uuid.UUID, cardToken, actio
 	}
 }
 
+// CustomerCard: kartu + counter mentah utk detail pelanggan admin.
+func (s *Service) CustomerCard(ctx context.Context, tenantID, customerID uuid.UUID) (*CardView, float64, error) {
+	prog, card, err := s.repo.CardFor(ctx, tenantID, customerID)
+	if err != nil || prog == nil || card == nil {
+		return nil, 0, err
+	}
+	v := s.viewFor(ctx, prog, card)
+	return &v, card.Counter, nil
+}
+
+// CustomerHistory: riwayat stempel pelanggan utk detail pelanggan admin.
+func (s *Service) CustomerHistory(ctx context.Context, tenantID, customerID uuid.UUID, limit int) ([]HistoryRow, error) {
+	return s.repo.CustomerHistory(ctx, tenantID, customerID, limit)
+}
+
+// SetStamps: admin atur jumlah stempel pelanggan (0–1000).
+func (s *Service) SetStamps(ctx context.Context, tenantID, customerID uuid.UUID, count int, staffID string) (*CardView, error) {
+	if count < 0 || count > 1000 {
+		return nil, errors.New("jumlah stempel 0–1000")
+	}
+	card, prog, err := s.repo.SetStamps(ctx, tenantID, customerID, count, staffID)
+	if err != nil {
+		return nil, err
+	}
+	v := s.viewFor(ctx, prog, card)
+	return &v, nil
+}
+
 // LookupResult = pratinjau kartu + aksi yang tersedia untuk kasir.
 type LookupResult struct {
 	Card       CardView `json:"card"`
@@ -199,6 +227,7 @@ type PointsInfo struct {
 	RewardAvailable bool   `json:"reward_available"`
 	RewardValue     int64  `json:"reward_value"` // nilai diskon rupiah hadiah
 	RewardLabel     string `json:"reward_label"`
+	RewardReserved  int    `json:"reward_reserved,omitempty"` // hadiah terpasang di booking/order belum selesai
 }
 
 // PointsBalance mengembalikan saldo poin pelanggan di tenant (untuk kasir). Hanya
@@ -224,7 +253,13 @@ func (s *Service) PointsBalance(ctx context.Context, tenantID, customerID uuid.U
 				return nil, err
 			}
 			if card != nil && card.Counter >= float64(scfg.Target) {
-				out.RewardAvailable = true
+				// Kurangi hadiah yg sudah terpasang di booking/order belum selesai.
+				pending, perr := s.repo.PendingRewards(ctx, s.repo.db, card.ID)
+				if perr != nil {
+					return nil, perr
+				}
+				out.RewardReserved = pending
+				out.RewardAvailable = card.Counter-float64(pending*scfg.Target) >= float64(scfg.Target)
 			}
 		}
 		return out, nil
@@ -273,7 +308,15 @@ func (s *Service) MyCards(ctx context.Context, customerID uuid.UUID) ([]CardView
 func (s *Service) viewFor(ctx context.Context, prog *Program, card *Card) CardView {
 	tenantName, _ := s.repo.TenantName(ctx, prog.TenantID)
 	cardholder, _ := s.repo.CustomerName(ctx, card.CustomerID)
-	return BuildView(prog, card, tenantName, cardholder)
+	v := BuildView(prog, card, tenantName, cardholder)
+	if prog.Kind == KindStamp {
+		if n, err := s.repo.PendingRewards(ctx, s.repo.db, card.ID); err == nil && n > 0 {
+			target := float64(ParseStampConfig(prog.Config).Target)
+			v.RewardReserved = n
+			v.RewardReady = card.Counter-float64(n)*target >= target
+		}
+	}
+	return v
 }
 
 // Flush mengirim notifikasi awareness ke customer untuk earn/redeem yang belum

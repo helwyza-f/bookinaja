@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { customerOrderChannel, customerOrdersChannel } from "@/lib/realtime/channels";
@@ -271,6 +272,11 @@ export default function CustomerOrderDetailPage() {
               <div key={it.id} className="flex items-start justify-between gap-2 py-1.5">
                 <span className="text-[13.5px] text-[#0D1526] dark:text-white">
                   {it.quantity > 1 ? `${it.item_name}  ×${it.quantity}` : it.item_name}
+                  {optionLabelsFromMetadata((it as { metadata?: unknown }).metadata).length ? (
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      {optionLabelsFromMetadata((it as { metadata?: unknown }).metadata).join(", ")}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="shrink-0 text-[13.5px] font-bold text-[#0D1526] dark:text-white">
                   {rupiah(it.subtotal)}

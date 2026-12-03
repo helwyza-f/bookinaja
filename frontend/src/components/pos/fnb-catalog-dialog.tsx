@@ -30,12 +30,17 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { cartKey, describeChoices, sellableVariants, type MenuOptionGroup, type MenuVariant } from "@/lib/menu-options";
 
 interface FnBCatalogDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   menuItems: FnBMenuItem[];
   onConfirmOrder: (cart: FnBCartItem[]) => Promise<void>;
+  // Menu ber-opsi (Wadah: Gelas/Cup …) → buka pemilih; hanya utk order kasir
+  // (sales order) yang mendukung choice_ids.
+  withOptions?: boolean;
 }
 
 export type FnBMenuItem = {
@@ -44,10 +49,17 @@ export type FnBMenuItem = {
   price: number;
   category?: string;
   is_available?: boolean;
+  option_groups?: MenuOptionGroup[];
+  variants?: MenuVariant[];
+  parent_id?: string;
 };
 
+// key = menu + kombinasi opsi (cartKey); price = harga + tambahan opsi.
 export type FnBCartItem = FnBMenuItem & {
   quantity: number;
+  key: string;
+  choice_ids?: string[];
+  options?: string[];
 };
 
 export function FnBCatalogDialog({
@@ -55,25 +67,65 @@ export function FnBCatalogDialog({
   onOpenChange,
   menuItems,
   onConfirmOrder,
+  withOptions = false,
 }: FnBCatalogDialogProps) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [cart, setCart] = useState<Record<string, FnBCartItem>>({});
-  const [qtyEdit, setQtyEdit] = useState<FnBMenuItem | null>(null);
+  const [qtyEdit, setQtyEdit] = useState<{ key: string; name: string } | null>(null);
+  const [optionTarget, setOptionTarget] = useState<(OptionPickerTarget & { item: FnBMenuItem }) | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
 
+  const hasOpts = (item: FnBMenuItem) =>
+    withOptions && Boolean(item.option_groups?.length || sellableVariants(item.variants).length);
+  const cartQty = (id: string) =>
+    Object.values(cart).reduce((n, l) => n + (l.id === id || l.parent_id === id ? l.quantity : 0), 0);
   const addToCart = (item: FnBMenuItem) => {
+    if (hasOpts(item)) {
+      setOptionTarget({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        groups: item.option_groups || [],
+        variants: sellableVariants(item.variants).map((v) => ({ id: v.id, name: v.name, price: v.price })),
+        item,
+      });
+      return;
+    }
     setCart((prev) => ({
       ...prev,
       [item.id]: {
         ...item,
+        key: item.id,
         quantity: (prev[item.id]?.quantity || 0) + 1,
       },
     }));
   };
+  const addWithOptions = (parent: FnBMenuItem, choiceIds: string[], qty: number, variantId?: string) => {
+    const v = parent.variants?.find((x) => x.id === variantId && x.id !== parent.id);
+    const item: FnBMenuItem = v
+      ? { ...parent, id: v.id, name: v.item_name, price: v.price, parent_id: parent.id, variants: undefined }
+      : parent;
+    const key = cartKey(item.id, choiceIds);
+    const { labels, delta } = describeChoices(item.option_groups, choiceIds);
+    setCart((prev) => ({
+      ...prev,
+      [key]: {
+        ...item,
+        key,
+        price: item.price + delta,
+        choice_ids: choiceIds,
+        options: labels,
+        quantity: (prev[key]?.quantity || 0) + qty,
+      },
+    }));
+    setOptionTarget(null);
+  };
+  const incKey = (key: string) =>
+    setCart((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], quantity: prev[key].quantity + 1 } } : prev));
 
   const removeFromCart = (id: string) => {
     setCart((prev) => {
@@ -88,11 +140,12 @@ export function FnBCatalogDialog({
   };
 
   // Set kuantitas absolut dari dialog input qty (0 = hapus baris).
-  const setQtyAbs = (item: FnBMenuItem, qty: number) => {
+  const setQtyAbs = (key: string, qty: number) => {
     setCart((prev) => {
+      if (!prev[key]) return prev;
       const next = { ...prev };
-      if (qty <= 0) delete next[item.id];
-      else next[item.id] = { ...(next[item.id] ?? item), quantity: Math.min(qty, 9999) };
+      if (qty <= 0) delete next[key];
+      else next[key] = { ...next[key], quantity: Math.min(qty, 9999) };
       return next;
     });
   };
@@ -225,7 +278,7 @@ export function FnBCatalogDialog({
                   key={item.id}
                   className={cn(
                     "group relative flex flex-col rounded-xl border p-3.5 text-left transition-all md:rounded-2xl md:p-5",
-                    cart[item.id]
+                    cartQty(item.id) > 0
                       ? "border-blue-600 bg-blue-50 shadow-sm md:bg-white md:shadow-xl md:scale-[1.02] md:dark:border-blue-500 md:dark:bg-slate-800"
                       : "border-slate-200 bg-white shadow-sm md:border-transparent md:hover:border-slate-200 md:dark:border-white/5 md:dark:bg-slate-800/40 md:dark:hover:border-white/10",
                   )}
@@ -234,9 +287,9 @@ export function FnBCatalogDialog({
                     <span className="text-[8px] font-black uppercase tracking-[0.18em] text-slate-400 md:dark:text-white/60">
                       {item.category}
                     </span>
-                    {cart[item.id] && (
+                    {cartQty(item.id) > 0 && (
                       <Badge className="h-5 min-w-5 rounded-full border-none bg-blue-600 px-1.5 text-white animate-in zoom-in">
-                        {cart[item.id].quantity}
+                        {cartQty(item.id)}
                       </Badge>
                     )}
                   </div>
@@ -248,7 +301,7 @@ export function FnBCatalogDialog({
                   </span>
                   <div className="mt-3 flex items-center justify-between md:hidden">
                     <Badge className="rounded-full border-none bg-blue-50 text-blue-700">
-                      {cart[item.id]?.quantity || 0} dipilih
+                      {cartQty(item.id)} dipilih
                     </Badge>
                     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-1 py-1">
                       <button
@@ -261,11 +314,11 @@ export function FnBCatalogDialog({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setQtyEdit(item)}
+                        onClick={() => !hasOpts(item) && cart[item.id] && setQtyEdit({ key: item.id, name: item.name })}
                         aria-label="Atur jumlah"
                         className="min-w-[20px] rounded px-1 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100"
                       >
-                        {cart[item.id]?.quantity || 0}
+                        {cartQty(item.id)}
                       </button>
                       <button
                         type="button"
@@ -347,7 +400,7 @@ export function FnBCatalogDialog({
                 {cartItems.length > 0 ? (
                   cartItems.map((item) => (
                     <div
-                      key={item.id}
+                      key={item.key}
                     className="animate-in slide-in-from-right-4 rounded-2xl border bg-white px-4 py-3 shadow-sm transition-all md:dark:border-white/5 md:dark:bg-slate-900"
                     >
                       <div className="flex justify-between items-start gap-2 mb-2">
@@ -355,6 +408,11 @@ export function FnBCatalogDialog({
                           <span className="block truncate pr-2 text-[10px] font-black uppercase italic leading-tight text-slate-950 md:dark:text-white">
                             {item.name}
                           </span>
+                          {item.options?.length ? (
+                            <span className="block text-[10px] font-semibold text-blue-600 dark:text-blue-300">
+                              {item.options.join(", ")}
+                            </span>
+                          ) : null}
                         </div>
                         <span className="shrink-0 pr-1 text-[11px] font-black italic text-slate-950 md:dark:text-blue-400">
                           Rp{formatIDR(item.price * item.quantity)}
@@ -368,21 +426,21 @@ export function FnBCatalogDialog({
 
                         <div className="ml-auto flex items-center rounded-xl border bg-slate-50 p-0.5 md:dark:border-white/5 md:dark:bg-slate-800">
                           <button
-                            onClick={() => removeFromCart(item.id)}
+                            onClick={() => removeFromCart(item.key)}
                             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 md:dark:hover:bg-red-950/30"
                           >
                             <Minus className="w-3 h-3 stroke-[3]" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => setQtyEdit(item)}
+                            onClick={() => setQtyEdit({ key: item.key, name: item.name })}
                             aria-label="Atur jumlah"
                             className="w-8 rounded pr-0.5 text-center text-[10px] font-black italic text-slate-950 hover:bg-slate-100 md:dark:text-white md:dark:hover:bg-white/10"
                           >
                             {item.quantity}
                           </button>
                           <button
-                            onClick={() => addToCart(item)}
+                            onClick={() => incKey(item.key)}
                             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 md:dark:hover:bg-blue-900/30"
                           >
                             <Plus className="w-3 h-3 stroke-[3]" />
@@ -484,9 +542,10 @@ export function FnBCatalogDialog({
               </div>
               <div className="max-h-52 space-y-2 overflow-y-auto rounded-[1.25rem] border border-slate-200 bg-slate-50 px-3 py-3">
                 {cartItems.map((item) => (
-                  <div key={item.id} className="flex items-start justify-between gap-3 rounded-xl bg-white px-3 py-2.5 text-sm">
+                  <div key={item.key} className="flex items-start justify-between gap-3 rounded-xl bg-white px-3 py-2.5 text-sm">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-950">{item.name}</p>
+                      <p className="font-semibold text-slate-950">{item.name}</p>
+                      {item.options?.length ? <p className="text-xs text-blue-600">{item.options.join(", ")}</p> : null}
                       <p className="mt-1 text-xs text-slate-500">{item.quantity}x</p>
                     </div>
                     <span className="shrink-0 font-semibold text-slate-950">
@@ -517,13 +576,18 @@ export function FnBCatalogDialog({
             </div>
           </DialogContent>
         </Dialog>
+        <OptionPickerDialog
+          target={optionTarget}
+          onClose={() => setOptionTarget(null)}
+          onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty, variantId)}
+        />
         <QtyInputDialog
           open={qtyEdit !== null}
           name={qtyEdit?.name ?? ""}
-          current={qtyEdit ? cart[qtyEdit.id]?.quantity ?? 0 : 0}
+          current={qtyEdit ? cart[qtyEdit.key]?.quantity ?? 0 : 0}
           onClose={() => setQtyEdit(null)}
           onSubmit={(n) => {
-            if (qtyEdit) setQtyAbs(qtyEdit, n);
+            if (qtyEdit) setQtyAbs(qtyEdit.key, n);
             setQtyEdit(null);
           }}
         />

@@ -471,7 +471,7 @@ func (r *Repository) GetPublicLandingData(ctx context.Context, slug string) (map
 func (r *Repository) landingMenuPreview(ctx context.Context, tenantID uuid.UUID, limit int) ([]map[string]interface{}, int, error) {
 	var total int
 	if err := r.db.GetContext(ctx, &total,
-		`SELECT COUNT(*) FROM fnb_items WHERE tenant_id = $1 AND is_available = true AND is_sellable = true`, tenantID); err != nil {
+		`SELECT COUNT(*) FROM fnb_items WHERE tenant_id = $1 AND is_available = true AND is_sellable = true AND COALESCE(kind,'') <> 'archived' AND id NOT IN (SELECT variant_item_id FROM fnb_item_variants WHERE tenant_id = $1 AND variant_item_id <> parent_item_id)`, tenantID); err != nil {
 		return nil, 0, err
 	}
 	if total == 0 {
@@ -482,7 +482,7 @@ func (r *Repository) landingMenuPreview(ctx context.Context, tenantID uuid.UUID,
 		       price, COALESCE(category,'') AS category, COALESCE(image_url,'') AS image_url,
 		       is_available
 		FROM fnb_items
-		WHERE tenant_id = $1 AND is_available = true AND is_sellable = true
+		WHERE tenant_id = $1 AND is_available = true AND is_sellable = true AND COALESCE(kind,'') <> 'archived' AND id NOT IN (SELECT variant_item_id FROM fnb_item_variants WHERE tenant_id = $1 AND variant_item_id <> parent_item_id)
 		ORDER BY category ASC, name ASC
 		LIMIT $2`, tenantID, limit)
 	if err != nil {
@@ -2513,7 +2513,7 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 			(
 				SELECT COUNT(*)
 				FROM fnb_items
-				WHERE tenant_id = $1 AND is_sellable = true
+				WHERE tenant_id = $1 AND is_sellable = true AND COALESCE(kind,'') <> 'archived' AND id NOT IN (SELECT variant_item_id FROM fnb_item_variants WHERE tenant_id = $1 AND variant_item_id <> parent_item_id)
 			) AS fnb_items_count,
 			EXISTS (
 				SELECT 1

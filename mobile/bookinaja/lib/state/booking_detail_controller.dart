@@ -205,9 +205,9 @@ class BookingDetailController extends ChangeNotifier {
       _act(() => _repo.extendSession(bookingId, units, itemId: itemId));
 
   /// Tambah beberapa F&B sekaligus (satu reload). items: (id, qty>0).
-  Future<bool> addFnbItems(List<({String id, int qty})> items) => _act(() async {
+  Future<bool> addFnbItems(List<({String id, int qty, List<String> choiceIds})> items) => _act(() async {
         for (final it in items) {
-          if (it.qty > 0) await _repo.addFnb(bookingId, it.id, it.qty);
+          if (it.qty > 0) await _repo.addFnb(bookingId, it.id, it.qty, choiceIds: it.choiceIds);
         }
       });
 

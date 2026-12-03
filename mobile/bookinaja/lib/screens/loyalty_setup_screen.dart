@@ -31,6 +31,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   final _rewardCtrl = TextEditingController();
   final _rewardValueCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
+  final _bookingMinCtrl = TextEditingController();
   final _perAmountCtrl = TextEditingController();
   final _pointsCtrl = TextEditingController();
   final _rpPerPointCtrl = TextEditingController();
@@ -48,6 +49,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     _rewardCtrl.dispose();
     _rewardValueCtrl.dispose();
     _amountCtrl.dispose();
+    _bookingMinCtrl.dispose();
     _perAmountCtrl.dispose();
     _pointsCtrl.dispose();
     _rpPerPointCtrl.dispose();
@@ -66,6 +68,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _rewardCtrl.text = _p.rewardLabel;
         _rewardValueCtrl.text = _p.rewardValue > 0 ? rupiah(_p.rewardValue) : '';
         _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
+        _bookingMinCtrl.text = _p.bookingMinAmount > 0 ? rupiah(_p.bookingMinAmount) : '';
         _perAmountCtrl.text = _p.earnPerAmount > 0 ? rupiah(_p.earnPerAmount) : '';
         _pointsCtrl.text = '${_p.earnPoints}';
         _rpPerPointCtrl.text = _p.rpPerPoint > 0 ? rupiah(_p.rpPerPoint) : '';
@@ -122,8 +125,13 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
       }
       final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       final rewardVal = int.tryParse(_rewardValueCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final bookingMin = int.tryParse(_bookingMinCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       next = _p.copyWith(
-          name: name, rewardLabel: _rewardCtrl.text.trim(), minAmount: amount, rewardValue: rewardVal);
+          name: name,
+          rewardLabel: _rewardCtrl.text.trim(),
+          minAmount: amount,
+          bookingMinAmount: bookingMin,
+          rewardValue: rewardVal);
     }
     // Ganti tipe dari program yang sudah ada → reset SEMUA progres kartu
     // pelanggan. Konfirmasi dulu.
@@ -572,6 +580,32 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
           const Divider(height: 1, color: BK.line),
           _amountField(),
         ],
+        if (_p.trigger == 'booking') ...[
+          const Divider(height: 1, color: BK.line),
+          _field('Minimal total booking (opsional)', _bookingMinCtrl, 'mis. 500.000',
+              money: true,
+              helper: '1 booking = 1 stempel, berapa pun totalnya. Booking di bawah nominal ini tidak dapat stempel. Kosongkan = semua booking dapat.'),
+        ],
+        const Divider(height: 1, color: BK.line),
+        const Divider(height: 1, color: BK.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Hanya member terdaftar', style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text('Stempel hanya untuk pelanggan yang ditandai member di detail pelanggan.',
+                    style: BKText.hintN),
+              ]),
+            ),
+            Switch(
+              value: _p.membersOnly,
+              activeThumbColor: BK.accent,
+              onChanged: _busy ? null : (v) => setState(() => _p = _p.copyWith(membersOnly: v)),
+            ),
+          ]),
+        ),
         const Divider(height: 1, color: BK.line),
         _targetRow(),
         const Divider(height: 1, color: BK.line),
@@ -621,7 +655,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         children: [
           Text('Nominal per stempel (Rp)', style: BKText.bodyStrong),
           const SizedBox(height: 2),
-          Text('Tiap kelipatan nominal ini memberi 1 stempel.', style: BKText.hintN),
+          Text('Tiap kelipatan nominal ini memberi 1 stempel (mis. Rp1jt = 2 stempel bila nominal Rp500rb).', style: BKText.hintN),
           const SizedBox(height: 8),
           TextField(
             controller: _amountCtrl,

@@ -1,5 +1,6 @@
 "use client";
 
+import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { ProofAttach } from "@/components/booking/proof-attach";
 import { type BookingFormAnswer } from "@/components/booking/booking-questions";
 import { BookingAnswersCard } from "@/components/booking/booking-answers-editor";
@@ -39,6 +40,8 @@ import {
   Banknote,
   History,
   XCircle,
+  Gift,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -127,6 +130,7 @@ type FnbCatalogItem = {
   unit_price?: number;
   quantity?: number;
   is_available?: boolean;
+  choice_ids?: string[];
 };
 
 type BookingEvent = {
@@ -194,6 +198,9 @@ type BookingDetail = {
   unit_price?: number;
   unit_duration?: number;
   promo_code?: string;
+  customer_id?: string;
+  loyalty_points_used?: number;
+  loyalty_reward_value?: number;
   original_grand_total?: number;
   discount_amount?: number;
   grand_total?: number;
@@ -628,7 +635,9 @@ export function BookingDetailView({
   const groupedOrders = useMemo(() => {
     if (!booking?.orders) return [];
     const groups = booking.orders.reduce<Record<string, BookingOrder>>((acc, item) => {
-      const key = String(item.item_name || "").trim().toLowerCase();
+      // Opsi beda (Gelas vs Cup) = baris terpisah.
+      const opts = optionLabelsFromMetadata((item as { metadata?: unknown }).metadata);
+      const key = `${String(item.item_name || "").trim().toLowerCase()}|${opts.join(",")}`;
       if (!acc[key]) {
         acc[key] = {
           ...item,
@@ -922,9 +931,15 @@ export function BookingDetailView({
     !hasDepositOverride;
   const canRecordDeposit = canSettleCash && allow("record_deposit", needDeposit);
   const canOverrideDeposit = canStartSession && allow("override_deposit", needDeposit);
-  const hasPromo =
-    Number(booking?.discount_amount || 0) > 0 &&
-    String(booking?.promo_code || "").trim() !== "";
+  const hasPromo = Number(booking?.discount_amount || 0) > 0;
+  const promoCode = String(booking?.promo_code || "").trim();
+  const discountRowLabel = promoCode
+    ? `Promo ${promoCode}`
+    : Number((booking as { loyalty_points_used?: number } | null)?.loyalty_points_used || 0) > 0
+      ? `Tukar ${(booking as { loyalty_points_used?: number }).loyalty_points_used} poin`
+      : Number((booking as { loyalty_reward_value?: number } | null)?.loyalty_reward_value || 0) > 0
+        ? "Hadiah stempel"
+        : "Diskon";
   const hasAdminControls =
     canConfirm ||
     canRecordDeposit ||
@@ -990,6 +1005,7 @@ export function BookingDetailView({
         await api.post(`/bookings/pos/order/${params.id}`, {
           fnb_item_id: item.id,
           quantity: item.quantity,
+          ...(item.choice_ids?.length ? { choice_ids: item.choice_ids } : {}),
         });
       }
       toast.success("Pesanan Menu ditambahkan");
@@ -1603,7 +1619,11 @@ export function BookingDetailView({
     balance_due: realDue,
     payment_status: booking.payment_status,
     options: booking.options,
-    orders: booking.orders,
+    // Opsi menu (Gelas/Cup …) dari snapshot metadata → "+ Cup (+2.750)" di nota.
+    orders: (booking.orders || []).map((o) => ({
+      ...o,
+      options: optionLabelsFromMetadata((o as { metadata?: unknown }).metadata),
+    })),
     // Aturan harga (happy hour/BOGO) & potongan promo → baris penyesuaian di nota,
     // subtotal = total − aturan + potongan (sama dengan Rincian di detail).
     ...(Number(booking.discount_amount || 0) > 0 || pricingRuleDiscount !== 0
@@ -1615,7 +1635,7 @@ export function BookingDetailView({
           rule_adjust: pricingRuleDiscount,
           rule_label: pricingRuleNames || "Aturan harga",
           discount_amount: Number(booking.discount_amount || 0),
-          discount_label: promoName || booking.promo_code ? `Promo ${promoName || booking.promo_code}` : loyaltyUsed > 0 ? `Tukar ${loyaltyUsed} poin` : "Diskon",
+          discount_label: promoName || booking.promo_code ? `Promo ${promoName || booking.promo_code}` : loyaltyUsed > 0 ? `Tukar ${loyaltyUsed} poin` : Number((booking as { loyalty_reward_value?: number }).loyalty_reward_value || 0) > 0 ? "Hadiah stempel" : "Diskon",
         }
       : {}),
   };
@@ -2065,7 +2085,8 @@ export function BookingDetailView({
                   ]
                     .filter(Boolean)
                     .join(" · ");
-                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.fnb_item_id || line.order.id}`;
+                  const rowKey = isOpt ? `o-${line.opt.id}` : `f-${line.order.ids?.[0] || line.order.id || line.order.fnb_item_id}`;
+                  const optLabels = isOpt ? [] : optionLabelsFromMetadata((line.order as { metadata?: unknown }).metadata);
                   const tappable = canSwap || canReduce;
                   return (
                     <div key={rowKey}>
@@ -2081,6 +2102,7 @@ export function BookingDetailView({
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm text-slate-900 dark:text-white">{name}</p>
+                          {optLabels.length ? <p className="mt-0.5 text-xs text-slate-500">{optLabels.join(", ")}</p> : null}
                           {sub ? <p className="mt-0.5 text-xs text-slate-400">{sub}</p> : null}
                         </div>
                         <p className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">Rp{formatIDR(total)}</p>
@@ -2119,11 +2141,14 @@ export function BookingDetailView({
                 })}
               </div>
             )}
-            {hasPromo ? (
+            {hasPromo && !(canManageLiveOrders && Number(booking.loyalty_reward_value || 0) > 0 && !["completed", "cancelled", "canceled", "expired", "rejected", "no_show"].includes(String(booking.status || "").toLowerCase())) ? (
               <div className="flex items-center gap-3 py-1.5 text-sm">
-                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">Promo {booking.promo_code}</p>
+                <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">{discountRowLabel}</p>
                 <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
               </div>
+            ) : null}
+            {canManageLiveOrders ? (
+              <BookingRewardControl booking={booking} onChanged={() => fetchDetail("background")} />
             ) : null}
             <div className="my-2 border-t border-slate-100 dark:border-white/10" />
             <div className="flex items-center justify-between py-1 text-sm">
@@ -3051,5 +3076,116 @@ export function BookingDetailView({
           </Dialog>
       </div>
     </div>
+  );
+}
+
+// Pasang / lepas hadiah stempel pada booking yang belum selesai — hadiah tak
+// harus dipilih saat create, dan bisa dipindah ke booking lain tanpa membatalkan.
+function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; onChanged: () => void }) {
+  const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
+  const status = String(booking.status || "").toLowerCase();
+  const open = !["completed", "cancelled", "canceled", "expired", "rejected", "no_show"].includes(status);
+  const rewardValue = Number(booking.loyalty_reward_value || 0);
+  const attached = rewardValue > 0;
+  const customerId = String(booking.customer_id || "");
+  const canAttach = open && !attached && Number(booking.discount_amount || 0) <= 0 && !!customerId && Number(booking.grand_total || 0) > 0;
+  const [info, setInfo] = useState<{ ready: boolean; value: number; label: string }>({ ready: false, value: 0, label: "" });
+  const [confirm, setConfirm] = useState<"attach" | "detach" | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!canAttach) {
+      setInfo((p) => (p.ready ? { ...p, ready: false } : p));
+      return;
+    }
+    let alive = true;
+    api
+      .get("/admin/loyalty/points", { params: { customer_id: customerId } })
+      .then((res) => {
+        if (!alive) return;
+        const d = res.data || {};
+        const v = Number(d.reward_value || 0);
+        setInfo({ ready: d.reward_available === true && v > 0, value: v, label: String(d.reward_label || "") });
+      })
+      .catch(() => alive && setInfo({ ready: false, value: 0, label: "" }));
+    return () => {
+      alive = false;
+    };
+  }, [canAttach, customerId, booking.discount_amount]);
+
+  const run = async () => {
+    const attach = confirm === "attach";
+    setBusy(true);
+    try {
+      if (attach) await api.post(`/bookings/${booking.id}/loyalty-reward`, {});
+      else await api.delete(`/bookings/${booking.id}/loyalty-reward`);
+      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas — bisa dipakai di booking lain");
+      setConfirm(null);
+      onChanged();
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal memproses hadiah");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!(attached && open) && !(info.ready && canAttach)) return null;
+  return (
+    <>
+      <div className="my-1.5 flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-50 py-2.5 pl-3 pr-2 dark:bg-emerald-500/10">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-emerald-600 dark:bg-white/10">
+          <Gift className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            {attached && open ? "Hadiah stempel" : "Hadiah stempel tersedia"}
+          </p>
+          <p className="truncate text-xs text-slate-600 dark:text-slate-300">
+            {attached && open
+              ? "Stempel dipotong saat booking selesai & lunas"
+              : `${info.label ? `${info.label} · ` : ""}potong s/d Rp${formatIDR(info.value)}`}
+          </p>
+        </div>
+        {attached && open ? (
+          <>
+            <span className="shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(rewardValue)}</span>
+            <button
+              type="button"
+              title="Lepas hadiah"
+              aria-label="Lepas hadiah"
+              onClick={() => setConfirm("detach")}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <Button type="button" size="sm" onClick={() => setConfirm("attach")} className="h-8 shrink-0 bg-emerald-600 px-4 text-white hover:bg-emerald-700">
+            Pakai
+          </Button>
+        )}
+      </div>
+      <Dialog open={confirm !== null} onOpenChange={(o) => !o && !busy && setConfirm(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{confirm === "attach" ? "Pakai hadiah stempel?" : "Lepas hadiah stempel?"}</DialogTitle>
+            <DialogDescription>
+              {confirm === "attach"
+                ? `${info.label ? `${info.label} · ` : ""}potongan maks Rp${formatIDR(info.value)} dipasang ke booking ini. Stempel baru dipotong saat booking selesai & lunas; hadiah bisa dilepas lagi sebelum itu.`
+                : `Potongan Rp${formatIDR(rewardValue)} dihapus dari tagihan dan hadiah kembali bisa dipakai di booking lain.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex gap-2">
+            <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirm(null)}>
+              Batal
+            </Button>
+            <Button className="flex-1" disabled={busy} onClick={run}>
+              {confirm === "attach" ? "Pakai hadiah" : "Lepas hadiah"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

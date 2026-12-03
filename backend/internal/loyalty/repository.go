@@ -100,8 +100,13 @@ func (r *Repository) UpsertProgram(ctx context.Context, p *Program) (*Program, e
 		return nil, err
 	}
 
-	// Ganti tipe → reset progress kartu (riwayat ledger tetap).
+	// Ganti tipe → reset progress kartu (riwayat ledger tetap, tapi disembunyikan
+	// dari aktivitas via kind_changed_at).
 	if prevKind != "" && prevKind != p.Kind {
+		if err := tx.GetContext(ctx, &out, `
+			UPDATE loyalty_programs SET kind_changed_at = NOW() WHERE id = $1 RETURNING *`, out.ID); err != nil {
+			return nil, err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE loyalty_cards
 			SET counter = 0, target = NULL, tier_label = NULL, status = NULL, valid_until = NULL, updated_at = NOW()
@@ -290,6 +295,17 @@ func (r *Repository) earnTx(ctx context.Context, tx *sqlx.Tx, tenantID, customer
 	if !ok || delta == 0 {
 		return nil
 	}
+	if prog.Kind == KindStamp && ParseStampConfig(prog.Config).MembersOnly {
+		var member bool
+		if err := tx.GetContext(ctx, &member, `
+			SELECT EXISTS(SELECT 1 FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active)`,
+			tenantID, customerID); err != nil {
+			return err
+		}
+		if !member {
+			return nil
+		}
+	}
 	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
 	if err != nil {
 		return err
@@ -452,6 +468,56 @@ func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardTok
 	return &card, prog, nil
 }
 
+// SetStamps mengatur jumlah stempel kartu pelanggan ke nilai absolut (admin):
+// migrasi catatan manual / koreksi. Selisihnya dicatat di ledger sbg
+// adjust_manual (tanpa notif). ≥ target = hadiah siap tebus (counter kumulatif).
+func (r *Repository) SetStamps(ctx context.Context, tenantID, customerID uuid.UUID, count int, staffID string) (*Card, *Program, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prog == nil {
+		return nil, nil, ErrNoActiveProgram
+	}
+	if prog.Kind != KindStamp {
+		return nil, nil, errors.New("atur manual hanya untuk tipe stempel")
+	}
+	var ok bool
+	if err := tx.GetContext(ctx, &ok, `SELECT EXISTS(SELECT 1 FROM customers WHERE id = $1 AND (tenant_id = $2 OR tenant_id IS NULL))`, customerID, tenantID); err != nil {
+		return nil, nil, err
+	}
+	if !ok {
+		return nil, nil, errors.New("pelanggan tidak ditemukan")
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := tx.GetContext(ctx, card, `SELECT * FROM loyalty_cards WHERE id = $1 FOR UPDATE`, card.ID); err != nil {
+		return nil, nil, err
+	}
+	delta := float64(count) - card.Counter
+	if delta != 0 {
+		actor := "staff:" + staffID
+		if _, err := r.insertLedgerTx(ctx, tx, card.ID, tenantID, customerID, delta, UnitStamp, ReasonAdjustManual, nil, nil, &actor, nil); err != nil {
+			return nil, nil, err
+		}
+		if err := r.bumpCounterTx(ctx, tx, card.ID, prog, delta); err != nil {
+			return nil, nil, err
+		}
+		card.Counter = float64(count)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return card, prog, nil
+}
+
 // ---------------------------------------------------------------------------
 // sales.MembershipHook — reward redeem-at-checkout. Loyalty Fase 0 menebus
 // hadiah lewat SCAN kasir (bukan di dalam order POS), jadi jalur checkout ini
@@ -463,6 +529,26 @@ func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardTok
 // promo/poin. Mengembalikan (diskon, cardID). err bila bukan stempel / belum
 // penuh / nilai hadiah belum diset. Konsumsi stempel ditunda ke lunas
 // (RedeemOrderTx) agar poin/stempel tak hangus bila order batal.
+// PendingRewards = jumlah hadiah kartu ini yang SUDAH dipasang di booking /
+// order yang belum selesai (stempel baru dipotong saat lunas). Wajib dikurangi
+// dari hadiah tersedia agar 1 hadiah tak bisa diklaim di dua booking.
+func (r *Repository) PendingRewards(ctx context.Context, q sqlx.QueryerContext, cardID uuid.UUID) (int, error) {
+	var n int
+	err := sqlx.GetContext(ctx, q, &n, `
+		SELECT
+			(SELECT COUNT(*) FROM bookings
+			   WHERE loyalty_reward_card_id = $1 AND COALESCE(loyalty_reward_value, 0) > 0
+			     AND loyalty_reward_redeemed_at IS NULL
+			     AND status NOT IN ('cancelled', 'expired', 'rejected'))
+			+ (SELECT COUNT(*) FROM sales_orders
+			   WHERE membership_id = $1 AND reward_redeemed_at IS NULL
+			     AND status <> 'cancelled' AND deleted_at IS NULL)`, cardID)
+	return n, err
+}
+
+// ErrRewardInUse: hadiah sudah dipakai booking/order lain yang belum selesai.
+var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai — selesaikan atau batalkan dulu")
+
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
 	prog, err := r.GetProgram(ctx, tenantID)
 	if err != nil {
@@ -481,6 +567,13 @@ func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, custom
 	}
 	if card == nil || card.Counter < float64(cfg.Target) {
 		return 0, uuid.Nil, errors.New("stempel belum penuh untuk tebus hadiah")
+	}
+	pending, err := r.PendingRewards(ctx, r.db, card.ID)
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if card.Counter-float64(pending*cfg.Target) < float64(cfg.Target) {
+		return 0, uuid.Nil, ErrRewardInUse
 	}
 	disc := cfg.RewardValue
 	if effectiveSubtotal > 0 && disc > effectiveSubtotal {
@@ -1085,9 +1178,13 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit strin
 	var s Stats
 	err := r.db.GetContext(ctx, &s, `
 		SELECT
-			(SELECT COUNT(*) FROM loyalty_cards WHERE tenant_id = $1) AS cardholders,
+			(SELECT COUNT(*) FROM loyalty_cards k WHERE k.tenant_id = $1
+			   AND (k.counter <> 0 OR EXISTS (SELECT 1 FROM loyalty_ledger l JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+			        WHERE l.card_id = k.id AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+					  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')))) AS cardholders,
 			(SELECT COALESCE(SUM(delta),0) FROM loyalty_ledger
 			   WHERE tenant_id = $1 AND unit = $2 AND delta > 0
+			     AND created_at >= COALESCE((SELECT kind_changed_at FROM loyalty_programs WHERE tenant_id = $1), '-infinity')
 			     AND reason IN ('earn_booking','earn_sale','earn_manual')
 			     AND created_at >= date_trunc('month', now())) AS stamps_month,
 			(SELECT COALESCE(SUM(CASE
@@ -1095,6 +1192,7 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit strin
 			          WHEN reason = 'redeem_points' THEN -delta -- poin: total poin ditukar
 			          ELSE 0 END), 0) FROM loyalty_ledger
 			   WHERE tenant_id = $1 AND unit = $2
+			     AND created_at >= COALESCE((SELECT kind_changed_at FROM loyalty_programs WHERE tenant_id = $1), '-infinity')
 			     AND reason IN ('redeem_reward','redeem_points')) AS redeemed_total`,
 		tenantID, unit)
 	if err != nil {
@@ -1119,10 +1217,67 @@ func (r *Repository) RecentActivity(ctx context.Context, tenantID uuid.UUID, lim
 		SELECT l.*, COALESCE(c.name,'') AS customer_name
 		FROM loyalty_ledger l
 		JOIN customers c ON c.id = l.customer_id
-		WHERE l.tenant_id = $1
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		WHERE l.tenant_id = $1 AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')
 		ORDER BY l.created_at DESC LIMIT $2`, tenantID, limit)
 	return rows, err
 }
+
+// HistoryRow = mutasi kartu + nama staf (actor "staff:<uuid>") + saldo setelahnya.
+type HistoryRow struct {
+	LedgerEntry
+	ActorName    string  `db:"actor_name" json:"actor_name"`
+	BalanceAfter float64 `db:"-" json:"balance_after"`
+	// RefLabel: konteks sumber (mis. "Studio A · 3 Des 2026" / "INV-0012").
+	RefLabel string `db:"ref_label" json:"ref_label"`
+	// RewardValue: potongan rupiah yg diberikan saat tebus hadiah via booking.
+	RewardValue int64 `db:"reward_value" json:"reward_value"`
+}
+
+// CustomerHistory = riwayat stempel/poin pelanggan (tipe program sekarang),
+// terbaru dulu, dgn saldo berjalan dihitung mundur dari counter kartu.
+func (r *Repository) CustomerHistory(ctx context.Context, tenantID, customerID uuid.UUID, limit int) ([]HistoryRow, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	var counter float64
+	err := r.db.GetContext(ctx, &counter, `SELECT counter FROM loyalty_cards WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return []HistoryRow{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows := []HistoryRow{}
+	err = r.db.SelectContext(ctx, &rows, `
+		SELECT l.*, COALESCE(u.name, '') AS actor_name,
+			COALESCE(CASE
+				WHEN l.ref_type = 'booking' THEN concat_ws(' · ', rs.name, to_char(b.start_time AT TIME ZONE 'Asia/Jakarta', 'DD/MM/YYYY HH24:MI'))
+				WHEN l.ref_type IN ('sale', 'order', 'sales_order') THEN so.order_number
+			END, '') AS ref_label,
+			CASE WHEN l.reason = 'redeem_reward' AND l.ref_type = 'booking' THEN COALESCE(b.loyalty_reward_value, 0)::bigint ELSE 0 END AS reward_value
+		FROM loyalty_ledger l
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		LEFT JOIN users u ON l.actor LIKE 'staff:%' AND u.id::text = substring(l.actor from 7)
+		LEFT JOIN bookings b ON l.ref_type = 'booking' AND b.id = l.ref_id
+		LEFT JOIN resources rs ON rs.id = b.resource_id
+		LEFT JOIN sales_orders so ON l.ref_type IN ('sale', 'order', 'sales_order') AND so.id = l.ref_id
+		WHERE l.tenant_id = $1 AND l.customer_id = $2`+ledgerEraSQL+`
+		ORDER BY l.created_at DESC LIMIT $3`, tenantID, customerID, limit)
+	if err != nil {
+		return nil, err
+	}
+	bal := counter
+	for i := range rows {
+		rows[i].BalanceAfter = bal
+		bal -= rows[i].Delta
+	}
+	return rows, nil
+}
+
+const ledgerEraSQL = ` AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')`
 
 // LedgerForCard mengembalikan riwayat mutasi satu kartu (terbaru dulu).
 func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit int) ([]LedgerEntry, error) {
@@ -1131,7 +1286,11 @@ func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit 
 	}
 	rows := []LedgerEntry{}
 	err := r.db.SelectContext(ctx, &rows, `
-		SELECT * FROM loyalty_ledger WHERE card_id = $1 ORDER BY created_at DESC LIMIT $2`, cardID, limit)
+		SELECT l.* FROM loyalty_ledger l
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		WHERE l.card_id = $1 AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')
+		ORDER BY l.created_at DESC LIMIT $2`, cardID, limit)
 	return rows, err
 }
 

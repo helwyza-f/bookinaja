@@ -332,6 +332,8 @@ type SalesInsightRes struct {
 	Series           TenantSeriesRes `json:"series"`
 	PaymentBreakdown TenantSeriesRes `json:"payment_breakdown"`
 	ProductMix       TenantSeriesRes `json:"product_mix"`
+	// OptionMix = pilihan opsi menu terlaris (mis. Wadah: Cup vs Gelas).
+	OptionMix TenantSeriesRes `json:"option_mix"`
 }
 
 // SalesBreakdownRes — gabungan breakdown dimensi (kanal, kasir, jam) untuk

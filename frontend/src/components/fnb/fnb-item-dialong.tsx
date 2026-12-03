@@ -26,6 +26,15 @@ import api from "@/lib/api";
 import { deleteRecipe } from "@/lib/inventory";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import {
+  formatDelta,
+  groupIdsForItem,
+  parseOptionCatalog,
+  parseVariants,
+  type MenuVariant,
+  type OptionCatalog,
+} from "@/lib/menu-options";
 
 interface FnbItemDialogProps {
   open: boolean;
@@ -44,6 +53,8 @@ interface FnbItemDialogProps {
   existingCategories?: string[];
   // Modul Stok aktif (plan `inventory`) → tampilkan seksi "Lacak stok".
   inventoryEnabled?: boolean;
+  // Menu lain yg bisa digabung jadi varian (mis. "BW CLASSIC 1L").
+  mergeCandidates?: FnbItem[];
 }
 
 export type FnbItem = {
@@ -64,7 +75,13 @@ export type FnbItem = {
   // stok sendiri.
   has_recipe?: boolean;
   recipe_portions?: number;
+  // Grup opsi yg berlaku (overlay server) — utk ringkasan di daftar.
+  option_groups?: { id: string; name: string; choices?: { id: string; price_delta: number }[] }[];
+  // Varian (Fase 3): ≥2 termasuk menu ini (default).
+  variants?: MenuVariant[];
 };
+
+type DraftVariant = { id?: string; name: string; price: string; available: boolean; track: boolean; hasRecipe?: boolean };
 
 // Kategori F&B kanonik (label Indonesia) — SAMA dgn mobile (fnb_category.dart)
 // agar item web & app masuk grup yang sama di kasir.
@@ -108,6 +125,7 @@ export function FnbItemDialog({
   addLabel = "Tambah menu",
   existingCategories = [],
   inventoryEnabled = false,
+  mergeCandidates = [],
 }: FnbItemDialogProps) {
   // Kategori default: F&B → "Makanan"; non-F&B kosong (kategori bebas).
   const defaultCategory = isFnb ? "Makanan" : "";
@@ -130,6 +148,26 @@ export function FnbItemDialog({
   const [recipeMode, setRecipeMode] = useState(false);
   const [hadRecipe, setHadRecipe] = useState(false);
   const [recipeOpen, setRecipeOpen] = useState(false);
+  // Opsi bersama (Wadah/Cup …): null = belum diubah → ikut tautan yg ada.
+  const [optCatalog, setOptCatalog] = useState<OptionCatalog | null>(null);
+  const [optSel, setOptSel] = useState<string[] | null>(null);
+  // Harga khusus opsi utk menu ini: choiceId → "2750" ("" = ikut default). null = tak diubah.
+  const [optOverrides, setOptOverrides] = useState<Record<string, string> | null>(null);
+  // Varian: null = tak diubah. defaultName = label varian menu ini (mis. "Reguler").
+  const [variantDraft, setVariantDraft] = useState<{ defaultName: string; rows: DraftVariant[] } | null>(null);
+  const [variantRecipe, setVariantRecipe] = useState<{ id: string; name: string; price: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    api
+      .get("/fnb/option-groups")
+      .then((res) => alive && setOptCatalog(parseOptionCatalog(res.data)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   // Sync data saat mode EDIT / reset saat buka baru.
   useEffect(() => {
@@ -168,6 +206,9 @@ export function FnbItemDialog({
       setHadRecipe(false);
     }
     setRecipeOpen(false);
+    setOptSel(null);
+    setOptOverrides(null);
+    setVariantDraft(null);
     setAdhocCategories([]);
     setNewCatOpen(false);
     setNewCat("");
@@ -249,13 +290,50 @@ export function FnbItemDialog({
           /* abaikan bila resep sudah tak ada */
         }
       }
+      let savedId = editingItem?.id || "";
       if (editingItem) {
         await api.put(`/fnb/${editingItem.id}`, payload);
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} berhasil diperbarui`);
       } else {
-        await api.post("/fnb", payload);
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} baru tersimpan`);
+        const res = await api.post("/fnb", payload);
+        savedId = String(res.data?.id || "");
       }
+      // Opsi diubah di form → simpan himpunan grup (+ harga khusus) utk menu ini.
+      if ((optSel != null || optOverrides != null) && savedId && optCatalog) {
+        const groupIds = optSel ?? groupIdsForItem(optCatalog, editingItem?.id ?? null, category);
+        await api.put(`/fnb/${savedId}/options`, {
+          group_ids: groupIds,
+          ...(optOverrides != null
+            ? {
+                overrides: Object.entries(optOverrides)
+                  .filter(([, v]) => v !== "")
+                  .map(([key, v]) => {
+                    // key = "choiceId" (menu & semua varian) atau "choiceId@variantId".
+                    const [choice_id, item_id] = key.split("@");
+                    return { choice_id, price_delta: parseInt(v, 10) || 0, ...(item_id ? { item_id } : {}) };
+                  }),
+              }
+            : {}),
+        });
+      }
+      // Varian diubah → simpan (harga/stok/resep tiap varian = item sendiri).
+      if (variantDraft != null && savedId) {
+        const rows = variantDraft.rows.filter((r) => r.name.trim());
+        await api.put(`/fnb/${savedId}/variants`, {
+          default_name: variantDraft.defaultName.trim() || "Reguler",
+          variants: rows.map((r) => ({
+            ...(r.id ? { id: r.id } : {}),
+            name: r.name.trim(),
+            price: parseInt(r.price || "0", 10),
+            is_available: r.available,
+            track_stock: r.track,
+          })),
+        });
+      }
+      toast.success(
+        editingItem
+          ? `${noun[0].toUpperCase()}${noun.slice(1)} berhasil diperbarui`
+          : `${noun[0].toUpperCase()}${noun.slice(1)} baru tersimpan`,
+      );
       onSuccess();
       onOpenChange(false);
     } catch {
@@ -320,7 +398,7 @@ export function FnbItemDialog({
                   </div>
                   <div className="col-span-2 space-y-2">
                     <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Harga (Rp)
+                      {variantDraft?.rows.length || (editingItem?.variants?.length ?? 0) >= 2 ? `Harga ${variantDraft?.defaultName || "Reguler"} (Rp)` : "Harga (Rp)"}
                     </Label>
                     <div className="relative">
                       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
@@ -408,6 +486,47 @@ export function FnbItemDialog({
                     placeholder="Opsional: ukuran, varian, bahan, atau catatan kasir."
                   />
                 </div>
+
+                {/* Varian (ukuran/jenis) — harga, stok & resep per varian; paritas mobile. */}
+                <VariantsSection
+                  draft={
+                    variantDraft ?? {
+                      defaultName: (editingItem?.variants || []).find((v) => v.is_default)?.name || "Reguler",
+                      rows: parseVariants(editingItem?.variants)
+                        .filter((v) => !v.is_default)
+                        .map((v) => ({
+                          id: v.id,
+                          name: v.name,
+                          price: String(Math.round(v.price)),
+                          available: v.is_available,
+                          track: Boolean(v.track_stock),
+                          hasRecipe: v.has_recipe,
+                        })),
+                    }
+                  }
+                  onChange={setVariantDraft}
+                  candidates={mergeCandidates.filter(
+                    (c) => c.id !== editingItem?.id && !(c.variants && c.variants.length) && !variantDraft?.rows.some((r) => r.id === c.id),
+                  )}
+                  parentName={name}
+                  onRecipe={
+                    inventoryEnabled
+                      ? (r) => r.id && setVariantRecipe({ id: r.id, name: `${name} ${r.name}`.toUpperCase(), price: parseInt(r.price || "0", 10) })
+                      : undefined
+                  }
+                />
+
+                {/* Opsi (Wadah, gula, extra…) — grup bersama; paritas mobile. */}
+                {optCatalog ? (
+                  <ItemOptionsSection
+                    catalog={optCatalog}
+                    selected={optSel ?? groupIdsForItem(optCatalog, editingItem?.id ?? null, category)}
+                    onChange={setOptSel}
+                    overrides={optOverrides ?? initialOverrides(optCatalog, editingItem)}
+                    onOverridesChange={setOptOverrides}
+                    variants={parseVariants(editingItem?.variants).filter((v) => !v.is_default)}
+                  />
+                ) : null}
 
                 {/* Status Ready/Habis (mirror mobile). */}
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
@@ -579,6 +698,19 @@ export function FnbItemDialog({
       </DialogContent>
     </Dialog>
 
+    {variantRecipe ? (
+      <RecipeEditorDialog
+        itemId={variantRecipe.id}
+        itemName={variantRecipe.name}
+        itemPrice={variantRecipe.price}
+        onClose={() => setVariantRecipe(null)}
+        onSaved={() => {
+          setVariantRecipe(null);
+          onSuccess();
+        }}
+      />
+    ) : null}
+
     {/* Editor resep/BOM — hanya untuk item tersimpan dalam mode "Berbasis resep". */}
     {recipeOpen && editingItem ? (
       <RecipeEditorDialog
@@ -658,3 +790,308 @@ const Loader2 = ({ className }: { className?: string }) => (
     ></path>
   </svg>
 );
+
+// Harga khusus yg sudah tersimpan = harga di overlay menu ≠ harga default grup.
+function initialOverrides(cat: OptionCatalog, item: FnbItem | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const g of item?.option_groups || []) {
+    const def = cat.groups.find((x) => x.id === g.id);
+    for (const c of g.choices || []) {
+      const d = def?.choices.find((x) => x.id === c.id);
+      if (d && Math.round(d.price_delta) !== Math.round(c.price_delta)) out[c.id] = String(Math.round(c.price_delta));
+    }
+  }
+  for (const v of parseVariants(item?.variants)) {
+    if (v.is_default) continue;
+    for (const [cid, d] of Object.entries(v.option_overrides || {})) out[`${cid}@${v.id}`] = String(Math.round(d));
+  }
+  return out;
+}
+
+function ItemOptionsSection({
+  catalog,
+  selected,
+  onChange,
+  overrides,
+  onOverridesChange,
+  variants = [],
+}: {
+  catalog: OptionCatalog;
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  overrides: Record<string, string>;
+  onOverridesChange: (o: Record<string, string>) => void;
+  /** Varian tersimpan selain default → harga khusus per varian. */
+  variants?: MenuVariant[];
+}) {
+  const setOv = (key: string, raw: string) => {
+    const v = raw.replace(/\D/g, "");
+    const next = { ...overrides };
+    if (v === "") delete next[key];
+    else next[key] = v;
+    onOverridesChange(next);
+  };
+  const groups = catalog.groups.filter((g) => g.is_active !== false);
+  return (
+    <div className="rounded-xl border border-slate-200 p-3.5 dark:border-white/10">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-medium text-slate-700 dark:text-slate-200">Opsi</div>
+        <Link href="/admin/fnb/opsi" className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300">
+          Kelola opsi
+        </Link>
+      </div>
+      {groups.length === 0 ? (
+        <p className="mt-1 text-xs text-slate-500">
+          Belum ada grup opsi. Buat di Kelola opsi, mis. Wadah: Gelas / Cup +Rp2.750.
+        </p>
+      ) : (
+        <div className="mt-2 divide-y divide-slate-100 dark:divide-white/5">
+          {groups.map((g) => {
+            const on = selected.includes(g.id);
+            const summary = g.choices
+              .filter((c) => c.is_active !== false)
+              .map((c) => `${c.name}${c.price_delta > 0 ? ` ${formatDelta(c.price_delta)}` : ""}`)
+              .join(" · ");
+            return (
+              <div key={g.id}>
+              <div className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm text-slate-800 dark:text-slate-100">{g.name}</div>
+                  <div className="text-xs text-slate-500">{summary}</div>
+                </div>
+                <Switch
+                  checked={on}
+                  onCheckedChange={(v) => onChange(v ? [...selected, g.id] : selected.filter((id) => id !== g.id))}
+                />
+              </div>
+              {on && g.choices.some((c) => c.price_delta > 0 || Object.keys(overrides).some((k) => k.split("@")[0] === c.id)) ? (
+                <OverrideBlock group={g} variants={variants} overrides={overrides} setOv={setOv} />
+              ) : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Harga khusus per menu — tertutup default (link ringkas), paritas _overrideBlock mobile.
+function OverrideBlock({
+  group: g,
+  variants,
+  overrides,
+  setOv,
+}: {
+  group: OptionCatalog["groups"][number];
+  variants: MenuVariant[];
+  overrides: Record<string, string>;
+  setOv: (key: string, raw: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ids = new Set(g.choices.map((c) => c.id));
+  const set = Object.entries(overrides).filter(([k, v]) => ids.has(k.split("@")[0]) && v !== "");
+  const nameOf = (key: string) => {
+    const [cid, vid] = key.split("@");
+    const c = g.choices.find((x) => x.id === cid)?.name ?? "";
+    const v = vid ? variants.find((x) => x.id === vid)?.name : null;
+    return v ? `${c} (${v})` : c;
+  };
+  const rp = (n: number) => new Intl.NumberFormat("id-ID").format(n);
+  const box = "h-8 w-32 rounded-md border-0 bg-slate-100 px-2 text-right text-xs tabular-nums dark:bg-white/[0.06]";
+  return (
+    <div className="-mt-1 mb-2 pl-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex items-center gap-1 py-1 text-left text-xs font-semibold",
+          set.length ? "text-slate-600 dark:text-slate-300" : "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]",
+        )}
+      >
+        {set.length
+          ? `Harga khusus: ${set.map(([k, v]) => `${nameOf(k)} +${rp(parseInt(v, 10) || 0)}`).join(", ")}`
+          : `Atur harga khusus ${g.name} di menu ini`}
+        <span className="text-slate-400">{open ? "▴" : "›"}</span>
+      </button>
+      {open ? (
+        <div className="mt-1 space-y-1.5">
+          <div className="text-[11px] text-slate-400">
+            Kosong = ikut harga default{variants.length ? "; baris varian menimpa harga menu" : ""}.
+          </div>
+          {g.choices
+            .filter((c) => c.is_active !== false)
+            .map((c) => (
+              <div key={c.id} className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="min-w-0 flex-1">{c.name}</span>
+                  <span className="text-slate-400">+Rp</span>
+                  <Input
+                    value={overrides[c.id] ?? ""}
+                    placeholder={`ikut ${rp(Math.round(c.price_delta))}`}
+                    inputMode="numeric"
+                    onChange={(e) => setOv(c.id, e.target.value)}
+                    className={box}
+                  />
+                </div>
+                {variants.map((v) => (
+                  <div key={v.id} className="flex items-center gap-2 pl-3 text-[11px] text-slate-500">
+                    <span className="min-w-0 flex-1">↳ varian {v.name}</span>
+                    <span className="text-slate-400">+Rp</span>
+                    <Input
+                      value={overrides[`${c.id}@${v.id}`] ?? ""}
+                      placeholder={`ikut ${rp(parseInt(overrides[c.id] ?? "", 10) || Math.round(c.price_delta))}`}
+                      inputMode="numeric"
+                      onChange={(e) => setOv(`${c.id}@${v.id}`, e.target.value)}
+                      className={box}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Varian per menu (ukuran/jenis): menu ini = varian default; tiap varian lain
+// punya harga, stok & resep sendiri — paritas _variantsSection mobile.
+function VariantsSection({
+  draft,
+  onChange,
+  onRecipe,
+  candidates = [],
+  parentName = "",
+}: {
+  draft: { defaultName: string; rows: DraftVariant[] };
+  onChange: (d: { defaultName: string; rows: DraftVariant[] }) => void;
+  onRecipe?: (row: DraftVariant) => void;
+  candidates?: FnbItem[];
+  parentName?: string;
+}) {
+  // Gabungkan menu lama jadi varian: label = sisa nama setelah nama induk.
+  const merge = (id: string) => {
+    const c = candidates.find((x) => x.id === id);
+    if (!c) return;
+    const p = parentName.trim().toLowerCase();
+    const label = c.name.toLowerCase().startsWith(p) && p ? c.name.slice(p.length).trim() : c.name;
+    onChange({
+      defaultName: draft.defaultName || "Reguler",
+      rows: [
+        ...draft.rows,
+        {
+          id: c.id,
+          name: label || c.name,
+          price: String(Math.round(c.price)),
+          available: c.is_available,
+          track: Boolean(c.track_stock),
+          hasRecipe: c.has_recipe,
+        },
+      ],
+    });
+  };
+  const setRow = (i: number, patch: Partial<DraftVariant>) =>
+    onChange({ ...draft, rows: draft.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const has = draft.rows.length > 0;
+  return (
+    <div className="rounded-xl border border-slate-200 p-3.5 dark:border-white/10">
+      <div className="text-sm font-medium text-slate-700 dark:text-slate-200">Varian</div>
+      <p className="mt-0.5 text-xs text-slate-500">
+        Ukuran/jenis dgn harga sendiri, mis. Reguler &amp; 1L. Stok &amp; resep diatur per varian.
+      </p>
+      {has ? (
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <Input
+              value={draft.defaultName}
+              onChange={(e) => onChange({ ...draft, defaultName: e.target.value })}
+              placeholder="Reguler"
+              className="h-9 min-w-0 flex-1 rounded-lg"
+            />
+            <span className="w-40 shrink-0 text-right text-xs text-slate-400">harga = harga menu di atas</span>
+          </div>
+          {draft.rows.map((r, i) => (
+            <div key={r.id || i} className="space-y-1.5 rounded-lg bg-slate-50 p-2 dark:bg-white/[0.03]">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={r.name}
+                  onChange={(e) => setRow(i, { name: e.target.value })}
+                  placeholder="mis. 1L"
+                  className="h-9 min-w-0 flex-1 rounded-lg"
+                />
+                <div className="relative w-36 shrink-0">
+                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+                  <Input
+                    value={r.price ? Number(r.price).toLocaleString("id-ID") : ""}
+                    onChange={(e) => setRow(i, { price: e.target.value.replace(/\D/g, "") })}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="h-9 rounded-lg pl-8 text-right tabular-nums"
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-label="Hapus varian"
+                  onClick={() => onChange({ ...draft, rows: draft.rows.filter((_, j) => j !== i) })}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-white/5"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                <label className="flex items-center gap-1.5">
+                  <Switch checked={r.available} onCheckedChange={(v) => setRow(i, { available: v })} />
+                  {r.available ? "Ready" : "Habis"}
+                </label>
+                {onRecipe ? (
+                  <label className="flex items-center gap-1.5">
+                    <Switch checked={r.track} onCheckedChange={(v) => setRow(i, { track: v })} />
+                    Lacak stok
+                  </label>
+                ) : null}
+                {onRecipe && r.id ? (
+                  <button type="button" onClick={() => onRecipe(r)} className="font-semibold text-blue-600 hover:underline">
+                    {r.hasRecipe ? "Ubah resep" : "Atur resep"}
+                  </button>
+                ) : onRecipe ? (
+                  <span className="text-slate-400">Simpan dulu utk atur resep</span>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={() =>
+          onChange({
+            defaultName: draft.defaultName || "Reguler",
+            rows: [...draft.rows, { name: "", price: "", available: true, track: false }],
+          })
+        }
+        className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-300"
+      >
+        <Plus className="h-4 w-4" />
+        Tambah varian
+      </button>
+      {candidates.length ? (
+        <select
+          value=""
+          onChange={(e) => merge(e.target.value)}
+          className="mt-2 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+        >
+          <option value="">Jadikan menu lain varian (mis. BW CLASSIC 1L → 1L)…</option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} · Rp{Math.round(c.price).toLocaleString("id-ID")}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      <p className="mt-1 text-[11px] text-slate-400">
+        Menu yang digabung pindah ke dalam menu ini beserta riwayat penjualan, stok &amp; resepnya.
+      </p>
+    </div>
+  );
+}

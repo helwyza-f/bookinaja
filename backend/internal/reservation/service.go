@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/bookingform"
+	"github.com/helwiza/backend/internal/fnboption"
 	"log"
 	"math"
 	"os"
@@ -234,7 +235,8 @@ func receiptRealDue(r *ReceiptContext) float64 {
 }
 
 func receiptPaymentStatusLabel(r *ReceiptContext) string {
-	if receiptRealDue(r) <= 0 && r.PaidAmount > 0 {
+	// Tertutup penuh oleh potongan (mis. tebus hadiah → total 0) juga lunas.
+	if receiptRealDue(r) <= 0 && (r.PaidAmount > 0 || r.GrandTotal <= 0) {
 		return "Lunas"
 	}
 	if r.PaidAmount > 0 {
@@ -248,6 +250,78 @@ type receiptLine struct {
 	qty      int
 	total    float64
 	unitHint float64
+	// Opsi menu (Gelas/Cup) dari order_items.metadata — beda opsi = baris beda.
+	opts []fnboption.Selected
+}
+
+func (l receiptLine) key() string {
+	k := l.name
+	for _, o := range l.opts {
+		k += "|" + o.ChoiceID
+	}
+	return k
+}
+
+func receiptLineOptions(meta *json.RawMessage) []fnboption.Selected {
+	if meta == nil || len(*meta) == 0 {
+		return nil
+	}
+	var m struct {
+		Options []fnboption.Selected `json:"options"`
+	}
+	if json.Unmarshal(*meta, &m) != nil {
+		return nil
+	}
+	return m.Options
+}
+
+// receiptIndentRow: baris berindentasi (formatReceiptRow memangkas spasi kiri).
+func receiptIndentRow(left, right string) string {
+	const width = 32
+	if len(left) > width-len(right)-1 {
+		left = left[:max(width-len(right)-1, 4)]
+	}
+	return left + strings.Repeat(" ", max(width-len(left)-len(right), 1)) + right
+}
+
+// formatReceiptOptionItem — paritas nota web/mobile:
+//
+//	Black peach 250ml
+//	  1 x Rp32.000          Rp32.000
+//	  + Whipped Cream        Rp5.000
+//	  Panas, Gelas
+func formatReceiptOptionItem(it receiptLine) []string {
+	free := []string{}
+	extra := 0.0
+	paid := []fnboption.Selected{}
+	for _, o := range it.opts {
+		if o.PriceDelta > 0 {
+			paid = append(paid, o)
+			extra += o.PriceDelta
+		} else if strings.TrimSpace(o.Choice) != "" {
+			free = append(free, o.Choice)
+		}
+	}
+	unit := math.Round(it.total / float64(it.qty))
+	var out []string
+	if len(paid) == 0 {
+		out = formatReceiptItem(it.name, it.qty, unit, it.total)
+		if len(free) > 0 {
+			out = append(out[:1], append([]string{"  " + strings.Join(free, ", ")}, out[1:]...)...)
+		}
+		return out
+	}
+	base := unit - extra
+	q := float64(it.qty)
+	out = append(out, defaultString(it.name, "Item"))
+	out = append(out, receiptIndentRow(fmt.Sprintf("  %d x %s", it.qty, formatReceiptIDR(base)), formatReceiptIDR(base*q)))
+	for _, p := range paid {
+		out = append(out, receiptIndentRow("  + "+p.Choice, formatReceiptIDR(p.PriceDelta*q)))
+	}
+	if len(free) > 0 {
+		out = append(out, "  "+strings.Join(free, ", "))
+	}
+	return out
 }
 
 // mergeReceiptLines menggabung baris bernama sama (mis. tambah durasi beberapa
@@ -259,12 +333,12 @@ func mergeReceiptLines(in []receiptLine) []receiptLine {
 		if l.qty <= 0 {
 			l.qty = 1
 		}
-		if i, ok := idx[l.name]; ok {
+		if i, ok := idx[l.key()]; ok {
 			out[i].qty += l.qty
 			out[i].total += l.total
 			continue
 		}
-		idx[l.name] = len(out)
+		idx[l.key()] = len(out)
 		out = append(out, l)
 	}
 	return out
@@ -279,6 +353,10 @@ func appendReceiptLines(lines []string, header string, items []receiptLine) []st
 	}
 	lines = append(lines, header)
 	for _, it := range mergeReceiptLines(items) {
+		if len(it.opts) > 0 {
+			lines = append(lines, formatReceiptOptionItem(it)...)
+			continue
+		}
 		unit := math.Round(it.total / float64(it.qty))
 		lines = append(lines, formatReceiptItem(it.name, it.qty, unit, it.total)...)
 	}
@@ -318,7 +396,7 @@ func buildReceiptLineItems(receipt *ReceiptContext) string {
 	}
 	orders := []receiptLine{}
 	for _, item := range receipt.Orders {
-		orders = append(orders, receiptLine{name: defaultString(item.ItemName, "Menu"), qty: item.Quantity, total: item.Subtotal})
+		orders = append(orders, receiptLine{name: defaultString(item.ItemName, "Menu"), qty: item.Quantity, total: item.Subtotal, opts: receiptLineOptions(item.Metadata)})
 	}
 
 	lines = appendReceiptLines(lines, "RINCIAN", primary)
@@ -351,6 +429,10 @@ func buildReceiptLineItems(receipt *ReceiptContext) string {
 			label := "Diskon"
 			if receipt.PromoCode != nil && strings.TrimSpace(*receipt.PromoCode) != "" {
 				label = "Promo " + strings.TrimSpace(*receipt.PromoCode)
+			} else if receipt.LoyaltyPointsUsed > 0 {
+				label = fmt.Sprintf("Tukar %d poin", receipt.LoyaltyPointsUsed)
+			} else if receipt.LoyaltyRewardValue > 0 {
+				label = "Hadiah stempel"
 			}
 			lines = append(lines, formatReceiptRow(label, "- "+formatReceiptIDR(disc), 32))
 		}
@@ -808,7 +890,12 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	var loyaltyRewardCardID *uuid.UUID
 	if promoID == nil && loyaltyPointsUsed == 0 && req.LoyaltyReward && grandTotal > 0 {
 		disc, cardID, rerr := s.repo.PrepareRewardForBooking(ctx, tID, cust.ID, int64(grandTotal))
-		if rerr == nil && disc > 0 && cardID != uuid.Nil {
+		// Diminta tebus tapi tak layak (mis. hadiah sudah terpasang di booking
+		// lain yg belum selesai) → tolak, jangan diam-diam buat booking tanpa potongan.
+		if rerr != nil {
+			return nil, nil, rerr
+		}
+		if disc > 0 && cardID != uuid.Nil {
 			loyaltyRewardValue = int(disc)
 			loyaltyRewardCardID = &cardID
 			discountAmount = float64(disc)
@@ -1831,7 +1918,7 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 		return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
 	}
 
-	err = s.repo.AddFnbOrder(ctx, bID, req.FnbItemID, req.Quantity, actor)
+	err = s.repo.AddFnbOrder(ctx, bID, req.FnbItemID, req.Quantity, req.ChoiceIDs, actor)
 	if err == nil {
 		s.customerService.InvalidateTenantCache(ctx, tID)
 		if detail, detailErr := s.repo.FindByID(ctx, bID, tID); detailErr == nil {
@@ -2742,6 +2829,8 @@ type AddBookingItemReq struct {
 	Qty    int     `json:"qty"`
 	Label  string  `json:"label"`
 	Amount float64 `json:"amount"`
+	// Pilihan opsi menu (kind=fnb).
+	ChoiceIDs []string `json:"choice_ids"`
 }
 
 // AddBookingItem menambah item ke rincian.
@@ -2778,12 +2867,12 @@ func (s *Service) AddBookingItem(ctx context.Context, bookingID, tenantID string
 			return errors.New("MENU WAJIB DIPILIH")
 		}
 		if active {
-			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty}, actor)
+			return s.AddFnbOrder(ctx, bookingID, tenantID, AddOrderReq{FnbItemID: fID, Quantity: qty, ChoiceIDs: req.ChoiceIDs}, actor)
 		}
 		if !detail.ControllerFeatures.EnableFnb {
 			return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
 		}
-		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, actor); err != nil {
+		if err := s.repo.AddFnbOrder(ctx, bID, fID, qty, req.ChoiceIDs, actor); err != nil {
 			return err
 		}
 		s.afterItemsChange(ctx, bID, tID, "charge.item.added", actor)
@@ -2971,4 +3060,34 @@ func (s *Service) UpdateFormAnswers(ctx context.Context, bookingID, tenantID str
 		})
 	}
 	return answers, nil
+}
+
+// SetLoyaltyReward memasang (attach=true) / melepas hadiah stempel pada booking
+// yang sudah ada, lalu memancarkan realtime agar layar lain ikut segar.
+func (s *Service) SetLoyaltyReward(ctx context.Context, tenantID, bookingID string, attach bool, actor ActorContext) error {
+	bID, err := uuid.Parse(bookingID)
+	if err != nil {
+		return errors.New("BOOKING TIDAK VALID")
+	}
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return errors.New("TENANT TIDAK VALID")
+	}
+	if attach {
+		err = s.repo.AttachLoyaltyReward(ctx, tID, bID, actor)
+	} else {
+		err = s.repo.DetachLoyaltyReward(ctx, tID, bID, actor)
+	}
+	if err != nil {
+		return err
+	}
+	s.customerService.InvalidateTenantCache(ctx, tID)
+	if detail, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {
+		ev := "booking.reward_detached"
+		if attach {
+			ev = "booking.reward_attached"
+		}
+		s.emitBookingRealtime(ctx, ev, detail, map[string]any{"actor_type": actor.Type, "actor_name": actor.Name})
+	}
+	return nil
 }

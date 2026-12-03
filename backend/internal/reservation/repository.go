@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/fnboption"
 
+	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/paymethods"
-	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/lib/pq"
 	"math"
 	"strings"
@@ -459,6 +460,31 @@ func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uui
 
 // IsMember melaporkan apakah customer adalah anggota aktif tenant (untuk harga
 // member). Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
+// MemberInfo = status member + manfaat yang AKTIF di tenant (utk kartu Member
+// di detail pelanggan: hanya tampilkan manfaat yang sungguh berlaku).
+type MemberInfo struct {
+	IsMember         bool       `db:"is_member" json:"is_member"`
+	Since            *time.Time `db:"since" json:"since,omitempty"`
+	MemberPriceRules int        `db:"member_price_rules" json:"member_price_rules"`
+	StampMembersOnly bool       `db:"stamp_members_only" json:"stamp_members_only"`
+}
+
+func (r *Repository) MemberInfo(ctx context.Context, tenantID, customerID uuid.UUID) (*MemberInfo, error) {
+	var m MemberInfo
+	err := r.db.GetContext(ctx, &m, `
+		SELECT
+			EXISTS(SELECT 1 FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS is_member,
+			(SELECT updated_at FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS since,
+			(SELECT COUNT(*) FROM pricing_rules WHERE tenant_id = $1 AND active AND audience = 'member') AS member_price_rules,
+			COALESCE((SELECT active AND kind = 'stamp' AND COALESCE((config->>'members_only')::boolean, false)
+			          FROM loyalty_programs WHERE tenant_id = $1), false) AS stamp_members_only`,
+		tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
 func (r *Repository) IsMember(ctx context.Context, tenantID, customerID uuid.UUID) bool {
 	if customerID == uuid.Nil {
 		return false
@@ -831,7 +857,7 @@ func (r *Repository) FindByID(ctx context.Context, id, tenantID uuid.UUID) (*Boo
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 
 	// Hydrate data relasi
 	err = r.HydrateBooking(ctx, &b)
@@ -893,7 +919,7 @@ func (r *Repository) HydrateBooking(ctx context.Context, b *BookingDetail) error
 	b.Orders = make([]OrderItem, 0)
 	err = r.db.SelectContext(ctx, &b.Orders, `
 		SELECT oi.id, oi.booking_id, oi.fnb_item_id, f.name as item_name, oi.quantity, oi.price_at_purchase,
-		(oi.quantity * oi.price_at_purchase) as subtotal
+		(oi.quantity * oi.price_at_purchase) as subtotal, oi.metadata
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
@@ -1040,7 +1066,7 @@ func (r *Repository) GetByToken(ctx context.Context, token uuid.UUID) (*BookingD
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1091,7 +1117,7 @@ func (r *Repository) FindByIDForCustomer(ctx context.Context, id, tenantID, cust
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1138,7 +1164,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 		return nil, err
 	}
 
-	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
@@ -1146,7 +1172,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 	return &b, err
 }
 
-func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbItemID uuid.UUID, qty int, actor ActorContext) error {
+func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbItemID uuid.UUID, qty int, choiceIDs []string, actor ActorContext) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -1164,14 +1190,41 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 		}
 	}
 
+	// Opsi menu (Gelas/Cup …): validasi + tambahan harga + snapshot, sama dgn kasir.
+	var optTenant uuid.UUID
+	if err := tx.GetContext(ctx, &optTenant, `SELECT tenant_id FROM bookings WHERE id = $1`, bookingID); err != nil {
+		return err
+	}
+	var optDelta float64
+	var optMeta *string
+	groups, err := fnboption.ForItem(ctx, tx, optTenant, fnbItemID)
+	if err != nil {
+		return err
+	}
+	if len(groups) > 0 || len(choiceIDs) > 0 {
+		selected, delta, err := fnboption.Resolve(groups, choiceIDs)
+		if err != nil {
+			return err
+		}
+		if len(selected) > 0 {
+			raw, err := json.Marshal(map[string]any{"options": selected})
+			if err != nil {
+				return err
+			}
+			m := string(raw)
+			optMeta = &m
+			optDelta = delta
+		}
+	}
+
 	var newItemID uuid.UUID
 	if err := tx.GetContext(ctx, &newItemID, `
-		INSERT INTO order_items (id, booking_id, fnb_item_id, quantity, price_at_purchase, status)
-		SELECT gen_random_uuid(), b.id, f.id, $3, f.price, 'delivered'
+		INSERT INTO order_items (id, booking_id, fnb_item_id, quantity, price_at_purchase, status, metadata)
+		SELECT gen_random_uuid(), b.id, f.id, $3, f.price + $4, 'delivered', $5::jsonb
 		FROM bookings b
 		JOIN fnb_items f ON f.id = $2 AND f.tenant_id = b.tenant_id
 		WHERE b.id = $1
-		RETURNING id`, bookingID, fnbItemID, qty); err != nil {
+		RETURNING id`, bookingID, fnbItemID, qty, optDelta, optMeta); err != nil {
 		if err == sql.ErrNoRows {
 			return fmt.Errorf("ITEM FNB TIDAK VALID UNTUK TENANT INI")
 		}
@@ -1561,7 +1614,7 @@ func (r *Repository) FindActiveSessions(ctx context.Context, tenantID uuid.UUID)
 	}
 
 	for i := range res {
-		normalizeBookingFinancials(&res[i].Booking, res[i].TotalResource, res[i].TotalFnb)
+		normalizeDetailFinancials(&res[i])
 		// Catatan: Biasanya tidak perlu Hydrate penuh untuk view list agar hemat query
 		res[i].Options = []BookingOptionDetail{}
 		res[i].Orders = []OrderItem{}
@@ -2328,7 +2381,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 	}
 
 	for i := range res {
-		normalizeBookingFinancials(&res[i].Booking, res[i].TotalResource, res[i].TotalFnb)
+		normalizeDetailFinancials(&res[i])
 	}
 	if useCache {
 		r.cacheSet(ctx, cacheKey, res, 30*time.Second)
@@ -2685,7 +2738,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 	receipt.Orders = make([]OrderItem, 0)
 	if err := r.db.SelectContext(ctx, &receipt.Orders, `
 		SELECT oi.id, oi.booking_id, oi.fnb_item_id, f.name as item_name, oi.quantity, oi.price_at_purchase,
-		(oi.quantity * oi.price_at_purchase) as subtotal
+		(oi.quantity * oi.price_at_purchase) as subtotal, oi.metadata
 		FROM order_items oi
 		JOIN fnb_items f ON oi.fnb_item_id = f.id
 		WHERE oi.booking_id = $1
@@ -2997,7 +3050,6 @@ func (r *Repository) ReduceBookingOrderItem(ctx context.Context, bookingID, orde
 		map[string]any{"order_item_id": orderItemID, "name": row.Name, "amount": row.Price})
 }
 
-
 // --- Ganti paket utama ---
 
 // SwapOptionInfo: baris paket yang akan diganti + menit paket utama lain
@@ -3075,7 +3127,6 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 		map[string]any{"option_id": optionID, "from": oldName, "to": newItem.Name, "to_item_id": newItem.ID, "qty": qty, "amount": newPrice})
 }
 
-
 // UpdateFormAnswers menyimpan snapshot jawaban pertanyaan booking + timeline.
 func (r *Repository) UpdateFormAnswers(ctx context.Context, bookingID, tenantID uuid.UUID, answers []bookingform.Answer, actor ActorContext) error {
 	if answers == nil {
@@ -3128,4 +3179,161 @@ func (r *Repository) SetCreatedEventActor(ctx context.Context, bookingID uuid.UU
 		WHERE booking_id = $1 AND event_type = 'booking.created'`,
 		bookingID, defaultString(actor.Type, "admin"), actor.UserID, actor.Name, actor.Email, actor.Role)
 	return err
+}
+
+// AttachLoyaltyReward memasang tebus hadiah stempel ke booking yang SUDAH ada
+// (alternatif toggle saat create). Syarat: belum selesai/batal, belum lunas
+// penuh lewat pembayaran, tanpa promo/poin/hadiah lain. Potongan dihitung dari
+// subtotal efektif (rincian + aturan harga), ber-cap reward_value; kepenuhan
+// kartu + hadiah yang sedang terpasang di booking lain dicek oleh hook.
+func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingID uuid.UUID, actor ActorContext) error {
+	if r.points == nil {
+		return fmt.Errorf("PROGRAM LOYALTI TIDAK AKTIF")
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var b Booking
+	if err := tx.GetContext(ctx, &b, `SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, bookingID, tenantID); err != nil {
+		return fmt.Errorf("BOOKING TIDAK DITEMUKAN")
+	}
+	switch b.Status {
+	case "completed", "cancelled", "canceled", "expired", "rejected", "no_show":
+		return fmt.Errorf("HADIAH HANYA BISA DIPASANG PADA BOOKING YANG BELUM SELESAI")
+	}
+	if b.LoyaltyRewardValue > 0 {
+		return fmt.Errorf("HADIAH SUDAH TERPASANG DI BOOKING INI")
+	}
+	if b.PromoID != nil || b.LoyaltyPointsUsed > 0 || b.DiscountAmount > 0 {
+		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN — LEPAS DULU UNTUK MEMAKAI HADIAH")
+	}
+	var gross float64
+	if err := tx.GetContext(ctx, &gross, `
+		SELECT
+			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = $1), 0)
+			+ COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = $1), 0)`, bookingID); err != nil {
+		return err
+	}
+	subtotal := gross + b.PricingRuleDiscount
+	if subtotal <= 0 {
+		return fmt.Errorf("TIDAK ADA TAGIHAN UNTUK DIPOTONG HADIAH")
+	}
+	disc, cardID, err := r.points.PrepareRewardForBooking(ctx, tenantID, b.CustomerID, int64(subtotal))
+	if err != nil {
+		return err
+	}
+	if disc <= 0 || cardID == uuid.Nil {
+		return fmt.Errorf("PELANGGAN BELUM PUNYA HADIAH YANG BISA DIPAKAI")
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET discount_amount = $2, loyalty_reward_value = $3, loyalty_reward_card_id = $4
+		WHERE id = $1`, bookingID, float64(disc), int(disc), cardID); err != nil {
+		return err
+	}
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	// Tertutup penuh oleh hadiah: booking yang masih menunggu bayar langsung
+	// lunas & terkonfirmasi (paritas create dgn total 0) — kalau tidak, hold
+	// scheduler membatalkannya karena "belum dibayar".
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET payment_status = 'paid', balance_due = 0, deposit_amount = 0, hold_until = NULL,
+			status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END
+		WHERE id = $1 AND grand_total <= 0 AND payment_status IN ('pending', 'unpaid', 'partial_paid')`, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    b.TenantID,
+		CustomerID:  &b.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "loyalty.reward_attached",
+		Title:       "Hadiah stempel dipakai",
+		Description: fmt.Sprintf("Potongan hadiah stempel Rp%d dipasang ke tagihan.", disc),
+		Metadata:    map[string]any{"reward_value": disc, "card_id": cardID.String()},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// DetachLoyaltyReward melepas hadiah stempel dari booking yang belum selesai
+// sehingga hadiah bebas dipakai di booking lain (tanpa membatalkan booking).
+// Tagihan dihitung ulang; booking yang sudah lunas turun ke partial_paid bila
+// muncul sisa.
+func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingID uuid.UUID, actor ActorContext) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var b Booking
+	if err := tx.GetContext(ctx, &b, `SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, bookingID, tenantID); err != nil {
+		return fmt.Errorf("BOOKING TIDAK DITEMUKAN")
+	}
+	if b.LoyaltyRewardValue <= 0 {
+		return fmt.Errorf("BOOKING INI TIDAK MEMAKAI HADIAH")
+	}
+	if b.LoyaltyRewardRedeemedAt != nil || b.Status == "completed" {
+		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI) — TIDAK BISA DILEPAS")
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings
+		SET discount_amount = 0, loyalty_reward_value = 0, loyalty_reward_card_id = NULL
+		WHERE id = $1`, bookingID); err != nil {
+		return err
+	}
+	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
+		return err
+	}
+	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
+		BookingID:   bookingID,
+		TenantID:    b.TenantID,
+		CustomerID:  &b.CustomerID,
+		ActorUserID: actor.UserID,
+		ActorType:   actor.Type,
+		ActorName:   actor.Name,
+		ActorEmail:  actor.Email,
+		ActorRole:   actor.Role,
+		EventType:   "loyalty.reward_detached",
+		Title:       "Hadiah stempel dilepas",
+		Description: fmt.Sprintf("Potongan hadiah stempel Rp%d dilepas; hadiah kembali tersedia.", b.LoyaltyRewardValue),
+		Metadata:    map[string]any{"reward_value": b.LoyaltyRewardValue},
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.InvalidateBookingCacheByID(ctx, bookingID)
+	return nil
+}
+
+// normalizeDetailFinancials — BookingDetail punya field GrandTotal &
+// DiscountAmount sendiri yang MEMBAYANGI field Booking (sqlx mengisi yang
+// terluar, json pun menulis yang terluar). Tanpa sinkron, Booking.GrandTotal &
+// DiscountAmount = 0 saat normalisasi → grand total dihitung ulang dari subtotal
+// tanpa potongan & balance_due palsu (mis. booking tebus hadiah total 0 tampil
+// "Menunggu pelunasan" dgn sisa = nilai potongan). Sinkron dua arah.
+func normalizeDetailFinancials(b *BookingDetail) {
+	if b == nil {
+		return
+	}
+	b.Booking.GrandTotal = b.GrandTotal
+	b.Booking.DiscountAmount = b.DiscountAmount
+	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
+	b.GrandTotal = b.Booking.GrandTotal
+	b.DiscountAmount = b.Booking.DiscountAmount
 }

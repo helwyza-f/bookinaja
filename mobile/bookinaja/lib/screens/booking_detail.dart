@@ -1,3 +1,4 @@
+import '../ui/option_picker_sheet.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../widgets/booking_items_editor.dart';
 import 'dart:async';
@@ -25,6 +26,7 @@ import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/center_dialog.dart';
 import '../ui/google_review_request.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/delete_txn_dialog.dart';
@@ -598,7 +600,7 @@ class _DetailView extends StatelessWidget {
             final hasDiscount = d.discountAmount > 0;
             final discLabel = d.promoCode.isNotEmpty
                 ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
-                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+                : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : (d.loyaltyRewardValue > 0 ? 'Hadiah stempel' : 'Diskon'));
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // Tambah item: grid tombol tepat di bawah tombol aksi, di atas seksi Tagihan.
               if (editable) ...[
@@ -654,8 +656,12 @@ class _DetailView extends StatelessWidget {
                   );
                 }),
               // Satu kartu tagihan gaya struk: item → promo → Total → Dibayar → Sisa.
-              if (hasDiscount)
+              // Hadiah terpasang & masih bisa dilepas → baris kaya di _RewardControl.
+              if (hasDiscount &&
+                  !(d.loyaltyRewardValue > 0 && !d.isFinal && !d.isCancelledStatus && auth.can(Perm.posOrderAdd)))
                 row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
+              // Pasang / lepas hadiah stempel kapan saja selama booking belum selesai.
+              if (auth.can(Perm.posOrderAdd)) _RewardControl(d: d, reload: reload),
               const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: BK.line)),
               row('Total', 'Rp${rupiah(d.grandTotal)}', style: BKText.bodyMd),
               row('Dibayar', '− Rp${rupiah(d.paidAmount.clamp(0, d.grandTotal))}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.ink2),
@@ -1317,16 +1323,20 @@ class _DetailView extends StatelessWidget {
   Future<void> _fnbSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
     final repo = context.read<PosRepository>();
-    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
+    var menu = <MenuItem>[];
+    final cart = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<MenuItem>(
         title: 'Tambah Menu',
-        load: repo.listMenu,
+        load: () async => menu = await repo.listMenu(),
         idOf: (m) => m.id, labelOf: (m) => m.name, priceOf: (m) => m.price,
         categoryOf: (m) => m.category,
       ),
     );
+    if (cart == null || cart.isEmpty || !context.mounted) return;
+    // Menu ber-opsi/varian (Gelas/Cup, ukuran) → pilih dulu, paritas kasir.
+    final picked = await resolveMenuOptions(context, cart, menu);
     if (picked != null && picked.isNotEmpty && context.mounted) {
       final n = picked.fold(0, (s, e) => s + e.qty);
       await _run(context, () => c.addFnbItems(picked), '$n item menu ditambahkan');
@@ -2036,3 +2046,175 @@ class _CancelDialogState extends State<_CancelDialog> {
   }
 }
 
+
+/// Tombol pasang/lepas hadiah stempel di kartu Tagihan. "Lepas" muncul bila
+/// booking memakai hadiah & belum selesai; "Pakai hadiah stempel" muncul bila
+/// booking tanpa potongan lain dan pelanggan punya hadiah yang tersedia.
+class _RewardControl extends StatefulWidget {
+  const _RewardControl({required this.d, required this.reload});
+  final BookingDetail d;
+  final Future<void> Function() reload;
+  @override
+  State<_RewardControl> createState() => _RewardControlState();
+}
+
+class _RewardControlState extends State<_RewardControl> {
+  bool _ready = false;
+  int _value = 0;
+  String _label = '';
+  bool _busy = false;
+  String _checkedKey = '';
+
+  bool get _attached => widget.d.loyaltyRewardValue > 0;
+  bool get _open => !widget.d.isFinal && !widget.d.isCancelledStatus;
+  bool get _canAttach =>
+      _open && !_attached && widget.d.discountAmount <= 0 && widget.d.customerId.isNotEmpty && widget.d.grandTotal > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RewardControl old) {
+    super.didUpdateWidget(old);
+    _check();
+  }
+
+  Future<void> _check() async {
+    final key = '${widget.d.customerId}|${widget.d.discountAmount}|${widget.d.loyaltyRewardValue}|${widget.d.statusRaw}';
+    if (key == _checkedKey) return;
+    _checkedKey = key;
+    if (!_canAttach) {
+      if (_ready) setState(() => _ready = false);
+      return;
+    }
+    final info = await context.read<BookingRepository>().pointsBalance(widget.d.customerId);
+    if (!mounted) return;
+    setState(() {
+      _ready = info.rewardReady;
+      _value = info.rewardValue;
+      _label = info.rewardLabel;
+    });
+  }
+
+  Future<bool?> _confirm(String title, String message, String okLabel) => showDialog<bool>(
+        context: context,
+        builder: (ctx) => BkDialog(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: BKText.title),
+            const SizedBox(height: 8),
+            Text(message, style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4)),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(okLabel))),
+            ]),
+          ]),
+        ),
+      );
+
+  Future<void> _run(bool attach) async {
+    if (attach) {
+      final ok = await _confirm('Pakai hadiah stempel?',
+          '${_label.isNotEmpty ? '$_label · ' : ''}potongan maks Rp${rupiah(_value)} dipasang ke booking ini. '
+          'Stempel baru dipotong saat booking selesai & lunas; hadiah bisa dilepas lagi sebelum itu.',
+          'Pakai hadiah');
+      if (ok != true || !mounted) return;
+    } else {
+      final ok = await _confirm('Lepas hadiah stempel?',
+          'Potongan Rp${rupiah(widget.d.loyaltyRewardValue)} dihapus dari tagihan dan hadiah kembali bisa dipakai di booking lain.',
+          'Lepas hadiah');
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    final repo = context.read<BookingRepository>();
+    final toast = BkToast.loading(context, 'Memproses…');
+    try {
+      if (attach) {
+        await repo.attachLoyaltyReward(widget.d.id);
+      } else {
+        await repo.detachLoyaltyReward(widget.d.id);
+      }
+      await widget.reload();
+      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas — bisa dipakai di booking lain');
+    } catch (e) {
+      final s = '$e';
+      toast.error(s.startsWith('Exception: ') ? s.substring(11) : s);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // Kartu kecil bertint hijau: ikon hadiah · judul + keterangan · aksi kanan.
+  Widget _tile({required String title, required String sub, String? amount, required Widget action}) => Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+        decoration: BoxDecoration(
+          color: BK.liveSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.live.withValues(alpha: .25)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySmN.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(color: BK.ink2)),
+            ]),
+          ),
+          if (amount != null) ...[
+            const SizedBox(width: 8),
+            Text(amount, style: BKText.bodySmN.copyWith(color: BK.live, fontWeight: FontWeight.w700)),
+          ],
+          const SizedBox(width: 4),
+          action,
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_attached && _open) {
+      return _tile(
+        title: 'Hadiah stempel',
+        sub: 'Stempel dipotong saat booking selesai & lunas',
+        amount: '− Rp${rupiah(widget.d.loyaltyRewardValue)}',
+        action: IconButton(
+          tooltip: 'Lepas hadiah',
+          onPressed: _busy ? null : () => _run(false),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+        ),
+      );
+    }
+    if (_ready && _canAttach) {
+      return _tile(
+        title: 'Hadiah stempel tersedia',
+        sub: '${_label.isNotEmpty ? '$_label · ' : ''}potong s/d Rp${rupiah(_value)}',
+        action: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: FilledButton(
+            onPressed: _busy ? null : () => _run(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.live,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 34),
+            ),
+            child: const Text('Pakai'),
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}

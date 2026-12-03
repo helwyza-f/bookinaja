@@ -25,6 +25,7 @@ import {
   ReceiptText,
   Printer,
   Check,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -36,6 +37,20 @@ import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboar
 import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
+import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import {
+  cartKey,
+  describeChoices,
+  splitOptionLabels,
+  withOverrides,
+  parseCartKey,
+  parseOptionGroups,
+  parseVariants,
+  priceRangeLabel,
+  sellableVariants,
+  type MenuOptionGroup,
+  type MenuVariant,
+} from "@/lib/menu-options";
 import { printReceiptBluetooth, type ReceiptBooking, type ReceiptSettings } from "@/lib/receipt";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -57,6 +72,23 @@ type CatalogItem = {
   lowStockThreshold?: number | null;
   hasRecipe?: boolean;
   recipePortions?: number;
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas MenuItem.optionGroups mobile.
+  optionGroups?: MenuOptionGroup[];
+  // Varian (Fase 3): ≥2 termasuk menu ini (default). parentId diisi pada entri
+  // varian non-induk (katalog internal, bukan kartu).
+  variants?: MenuVariant[];
+  parentId?: string;
+};
+
+type CartLine = {
+  key: string;
+  item: CatalogItem;
+  qty: number;
+  choiceIds: string[];
+  options: string[];
+  receiptOptions: string[]; // nota: "Cup (+2.750)"
+  unitPrice: number;
+  lineTotal: number;
 };
 
 // Status stok turunan — SAMA dgn MenuItem.stockStatus mobile.
@@ -230,6 +262,8 @@ export default function KasirPage() {
               lowStockThreshold: m.low_stock_threshold == null ? null : Number(m.low_stock_threshold),
               hasRecipe: m.has_recipe === true,
               recipePortions: m.recipe_portions == null ? -1 : Number(m.recipe_portions),
+              optionGroups: parseOptionGroups(m.option_groups),
+              variants: parseVariants(m.variants),
             })),
         );
       })
@@ -292,6 +326,25 @@ export default function KasirPage() {
     const map: Record<string, CatalogItem> = {};
     menuItems.forEach((it) => {
       map[it.id] = it;
+      // Varian non-induk = entri sendiri (harga & stok sendiri, opsi ikut induk).
+      (it.variants || []).forEach((v) => {
+        if (v.id === it.id) return;
+        map[v.id] = {
+          id: v.id,
+          name: v.item_name,
+          price: v.price,
+          category: it.category,
+          imageUrl: it.imageUrl,
+          trackStock: v.track_stock,
+          stockQty: v.stock_qty,
+          unit: v.unit,
+          lowStockThreshold: v.low_stock_threshold ?? null,
+          hasRecipe: v.has_recipe,
+          recipePortions: v.recipe_portions,
+          optionGroups: withOverrides(it.optionGroups, v.option_overrides),
+          parentId: it.id,
+        };
+      });
     });
     return map;
   }, [menuItems]);
@@ -314,15 +367,21 @@ export default function KasirPage() {
   const cartLines = useMemo(
     () =>
       Object.keys(cart)
-        .map((id) => {
+        .map((key): CartLine | null => {
+          const { id, choiceIds } = parseCartKey(key);
           const item = catalogById[id];
           if (!item) return null;
-          return { key: id, item, qty: cart[id], lineTotal: item.price * cart[id] };
+          // Harga tampilan = harga menu + tambahan opsi (server menghitung ulang).
+          const { labels, receiptLabels, delta } = describeChoices(item.optionGroups, choiceIds);
+          const unitPrice = item.price + delta;
+          return { key, item, qty: cart[key], choiceIds, options: labels, receiptOptions: receiptLabels, unitPrice, lineTotal: unitPrice * cart[key] };
         })
-        .filter((x): x is { key: string; item: CatalogItem; qty: number; lineTotal: number } => Boolean(x)),
+        .filter((x): x is CartLine => Boolean(x)),
     [cart, catalogById],
   );
   const total = cartLines.reduce((s, l) => s + l.lineTotal, 0);
+  // Tambahan opsi (Cup dst.) — dikecualikan dari aturan harga (server sama).
+  const optionExtra = cartLines.reduce((s, l) => s + (l.unitPrice - l.item.price) * l.qty, 0);
   const count = cartLines.reduce((s, l) => s + l.qty, 0);
 
   // Pricing preview (happy hour/peak) — harga efektif dihitung server; di sini
@@ -341,7 +400,7 @@ export default function KasirPage() {
     let alive = true;
     const timer = setTimeout(() => {
       api
-        .post("/sales-orders/pricing-preview", { subtotal: total })
+        .post("/sales-orders/pricing-preview", { subtotal: total, option_extra: optionExtra })
         .then((res) => {
           if (!alive) return;
           const d = res.data || {};
@@ -364,7 +423,7 @@ export default function KasirPage() {
       alive = false;
       clearTimeout(timer);
     };
-  }, [total]);
+  }, [total, optionExtra]);
   const hasRuleEffect = Boolean(preview && preview.ruleDiscount !== 0 && preview.rules.length);
   // Promo/reward aktif → total server-authoritative (sudah termasuk aturan harga).
   // Selain itu pakai preview aturan harga, lalu subtotal mentah.
@@ -409,8 +468,11 @@ export default function KasirPage() {
     if (orderInflight.current) return orderInflight.current;
     const gen = cartGen.current;
     const items = Object.keys(cart)
-      .filter((id) => cart[id] > 0)
-      .map((id) => ({ fnb_item_id: id, quantity: cart[id] }));
+      .filter((key) => cart[key] > 0)
+      .map((key) => {
+        const { id, choiceIds } = parseCartKey(key);
+        return { fnb_item_id: id, quantity: cart[key], ...(choiceIds.length ? { choice_ids: choiceIds } : {}) };
+      });
     const p = (async () => {
       const res = await api.post("/sales-orders/menu", {
         items,
@@ -439,17 +501,86 @@ export default function KasirPage() {
 
   // Cegah tambah melebihi stok (paritas PosController.add mobile) — dulu baru
   // ketahuan saat bayar: 'stok "X" tidak mencukupi'.
-  const canAddMore = (id: string) => {
-    const item = menuItems.find((m) => m.id === id);
+  // Jumlah satu menu di keranjang (semua kombinasi opsi).
+  const qtyOfItem = (id: string, c: Record<string, number> = cart) =>
+    Object.keys(c).reduce((sum, key) => sum + (parseCartKey(key).id === id ? c[key] : 0), 0);
+  // Jumlah satu kartu menu = induk + semua variannya.
+  const qtyOfCard = (id: string) =>
+    Object.keys(cart).reduce((sum, key) => {
+      const vid = parseCartKey(key).id;
+      return sum + (vid === id || catalogById[vid]?.parentId === id ? cart[key] : 0);
+    }, 0);
+  const canAddMore = (key: string, by = 1) => {
+    const id = parseCartKey(key).id;
+    const item = catalogById[id];
     const limit = item ? stockLimit(item) : null;
-    if (limit == null || (cart[id] || 0) < limit) return true;
+    if (limit == null || qtyOfItem(id) + by <= limit) return true;
     toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
     return false;
   };
+  // Target pemilih opsi/varian; varian habis ditandai (stok/bahan resep 0).
+  const pickerTarget = (item: CatalogItem, edit?: OptionPickerTarget["edit"]): OptionPickerTarget => ({
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    groups: item.optionGroups || [],
+    variants: sellableVariants(item.variants).map((v) => {
+      const entry = catalogById[v.id];
+      return {
+        id: v.id,
+        name: v.name,
+        price: v.price,
+        soldOut: entry ? stockLimit(entry) === 0 : false,
+        optionOverrides: v.option_overrides,
+      };
+    }),
+    edit,
+  });
+  // Ubah varian/opsi/qty baris keranjang (ketuk nama baris).
+  const editLine = (l: CartLine) => {
+    const parent = catalogById[l.item.parentId || l.item.id];
+    if (!parent) return;
+    setOptionTarget(pickerTarget(parent, { key: l.key, choiceIds: l.choiceIds, qty: l.qty, variantId: l.item.id }));
+  };
+  const replaceLine = (oldKey: string, id: string, choiceIds: string[], qty: number) => {
+    const key = cartKey(id, choiceIds);
+    const item = catalogById[id];
+    const limit = item ? stockLimit(item) : null;
+    // Total menu ini setelah diganti (lintas kombinasi opsi), tanpa baris lama.
+    const after = qtyOfItem(id) - (parseCartKey(oldKey).id === id ? cart[oldKey] || 0 : 0) + qty;
+    if (limit != null && after > limit) {
+      toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
+      return;
+    }
+    discardPending();
+    setCart((c) => {
+      const next = { ...c };
+      delete next[oldKey];
+      next[key] = (key === oldKey ? 0 : next[key] || 0) + qty;
+      return next;
+    });
+    setOptionTarget(null);
+  };
+  // Menu ber-opsi → buka pemilih dulu; selainnya langsung masuk keranjang.
+  const [optionTarget, setOptionTarget] = useState<OptionPickerTarget | null>(null);
   const add = (id: string) => {
+    const item = catalogById[id];
+    const variants = sellableVariants(item?.variants);
+    if (item && (item.optionGroups?.length || variants.length)) {
+      if (!variants.length && !canAddMore(id)) return;
+      setOptionTarget(pickerTarget(item));
+      return;
+    }
     if (!canAddMore(id)) return;
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
+  };
+  const addWithOptions = (id: string, choiceIds: string[], qty: number) => {
+    const key = cartKey(id, choiceIds); // id = varian terpilih (bila ada)
+    if (!canAddMore(key, qty)) return;
+    discardPending();
+    setCart((c) => ({ ...c, [key]: (c[key] || 0) + qty }));
+    setOptionTarget(null);
   };
   const decKey = (id: string) => {
     discardPending();
@@ -467,11 +598,13 @@ export default function KasirPage() {
   };
   // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
   const setKey = (id: string, qty: number) => {
-    const item = menuItems.find((m) => m.id === id);
+    const item = catalogById[parseCartKey(id).id];
     const limit = item ? stockLimit(item) : null;
-    if (limit != null && qty > limit) {
+    // Batas stok dihitung lintas kombinasi opsi menu yg sama.
+    const others = item ? qtyOfItem(item.id) - (cart[id] || 0) : 0;
+    if (limit != null && qty + others > limit) {
       toast.error(`Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
-      qty = limit;
+      qty = Math.max(0, limit - others);
     }
     discardPending();
     setCart((c) => {
@@ -774,9 +907,10 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
+            options: l.receiptOptions,
             quantity: l.qty,
             subtotal: l.lineTotal,
-            price_at_purchase: l.item.price,
+            price_at_purchase: l.unitPrice,
           })),
         };
         setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
@@ -840,9 +974,10 @@ export default function KasirPage() {
           rule_label: preview?.rules[0]?.name || "Aturan harga",
           orders: cartLines.map((l) => ({
             item_name: l.item.name,
+            options: l.receiptOptions,
             quantity: l.qty,
             subtotal: l.lineTotal,
-            price_at_purchase: l.item.price,
+            price_at_purchase: l.unitPrice,
           })),
         };
         void printReceiptBluetooth(receiptSettingsRef.current, bill).catch(() => {});
@@ -967,7 +1102,8 @@ export default function KasirPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {filtered.map((m) => {
-                const qty = cart[m.id] || 0;
+                const qty = qtyOfCard(m.id);
+                const hasOptions = Boolean(m.optionGroups?.length || sellableVariants(m.variants).length);
                 return (
                   <button
                     key={m.id}
@@ -1006,6 +1142,18 @@ export default function KasirPage() {
                           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-md">
                             <Plus className="h-5 w-5" />
                           </span>
+                        ) : hasOptions ? (
+                          // Menu ber-opsi: tiap kombinasi = baris sendiri di keranjang;
+                          // di sini cukup jumlah total + tambah (buka pemilih).
+                          <button
+                            type="button"
+                            onClick={() => add(m.id)}
+                            className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-500 pl-3 pr-2 text-sm font-bold tabular-nums text-white shadow-md"
+                            aria-label="Tambah dengan opsi"
+                          >
+                            {qty}
+                            <Plus className="h-4 w-4" />
+                          </button>
                         ) : (
                           <div className="flex h-9 items-center gap-0.5 rounded-xl bg-white px-0.5 shadow-md">
                             <button
@@ -1041,7 +1189,7 @@ export default function KasirPage() {
                         {m.name}
                       </span>
                       <span className="text-[13px] font-bold tabular-nums text-blue-600 dark:text-blue-300">
-                        {formatIDR(m.price)}
+                        {m.variants?.length ? priceRangeLabel(m.price, m.variants) : formatIDR(m.price)}
                       </span>
                     </div>
                   </button>
@@ -1059,6 +1207,7 @@ export default function KasirPage() {
           >
             <CartBody
               cartLines={cartLines}
+              onEditLine={editLine}
               total={effectiveTotal}
               baseTotal={total}
               ruleActive={hasRuleEffect}
@@ -1133,6 +1282,7 @@ export default function KasirPage() {
             </div>
             <CartBody
               cartLines={cartLines}
+              onEditLine={editLine}
               total={effectiveTotal}
               baseTotal={total}
               ruleActive={hasRuleEffect}
@@ -1225,6 +1375,16 @@ export default function KasirPage() {
           onConfirm={pay}
         />
       ) : null}
+      <OptionPickerDialog
+        target={optionTarget}
+        onClose={() => setOptionTarget(null)}
+        onConfirm={(choiceIds, qty, variantId) => {
+          if (!optionTarget) return;
+          const id = variantId || optionTarget.id;
+          if (optionTarget.edit) replaceLine(optionTarget.edit.key, id, choiceIds, qty);
+          else addWithOptions(id, choiceIds, qty);
+        }}
+      />
       <QtyInputDialog
         open={qtyEdit !== null}
         name={qtyEdit?.name ?? ""}
@@ -1490,6 +1650,7 @@ function CartBody({
   onAdd,
   onDec,
   onEditQty,
+  onEditLine,
   onClear,
   onPay,
   onOpenBon,
@@ -1514,7 +1675,7 @@ function CartBody({
   book,
   hideHeader,
 }: {
-  cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
+  cartLines: CartLine[];
   total: number;
   baseTotal: number;
   ruleActive: boolean;
@@ -1524,6 +1685,7 @@ function CartBody({
   onAdd: (k: string) => void;
   onDec: (k: string) => void;
   onEditQty: (key: string, name: string, qty: number) => void;
+  onEditLine: (l: CartLine) => void;
   onClear: () => void;
   onPay: () => void;
   onOpenBon: () => void;
@@ -1581,47 +1743,72 @@ function CartBody({
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/5">
-            {cartLines.map((l) => (
-              <div key={l.key} className="flex items-center gap-2 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
-                    {l.item.name}
+            {cartLines.map((l) => {
+              const sp = splitOptionLabels(l.receiptOptions);
+              const editable = l.options.length > 0 || !!l.item.parentId;
+              return (
+                <div key={l.key} className="px-4 py-3">
+                  {/* Tingkat 1: nama lebar penuh + total baris. */}
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1 text-[13px] font-semibold text-slate-900 dark:text-white">
+                      {l.item.name}
+                    </div>
+                    <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                      {formatIDR(l.lineTotal)}
+                    </span>
                   </div>
-                  <div className="text-[11px] tabular-nums text-slate-400">
-                    {l.qty} × {formatIDR(l.item.price)}
+                  {/* Tingkat 2: pilihan gratis (abu) & berbayar (+nominal). */}
+                  {sp.free.length ? (
+                    <div className="mt-0.5 text-[11px] text-slate-400">{sp.free.join(" · ")}</div>
+                  ) : null}
+                  {sp.paid.map((p) => (
+                    <div key={p.name} className="mt-0.5 flex text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="flex-1">+ {p.name}</span>
+                      <span>+{Math.round(p.delta * l.qty).toLocaleString("id-ID")}</span>
+                    </div>
+                  ))}
+                  {/* Tingkat 3: Ubah (kiri) + stepper (kanan). */}
+                  <div className="mt-1.5 flex items-center gap-1">
+                    {editable ? (
+                      <button
+                        type="button"
+                        onClick={() => onEditLine(l)}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Ubah
+                      </button>
+                    ) : null}
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onDec(l.key)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                        aria-label={l.qty > 1 ? "Kurangi" : "Hapus"}
+                      >
+                        {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditQty(l.key, l.item.name, l.qty)}
+                        aria-label="Atur jumlah"
+                        className="h-7 min-w-6 rounded-md px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/5"
+                      >
+                        {l.qty}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAdd(l.key)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                        aria-label="Tambah"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                  {formatIDR(l.lineTotal)}
-                </span>
-                <div className="ml-1 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onDec(l.key)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
-                    aria-label={l.qty > 1 ? "Kurangi" : "Hapus"}
-                  >
-                    {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onEditQty(l.key, l.item.name, l.qty)}
-                    aria-label="Atur jumlah"
-                    className="h-7 min-w-6 rounded-md px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100 dark:hover:bg-white/5"
-                  >
-                    {l.qty}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAdd(l.key)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
-                    aria-label="Tambah"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

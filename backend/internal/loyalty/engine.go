@@ -24,6 +24,12 @@ type StampConfig struct {
 	Target      int    `json:"target"`
 	Trigger     string `json:"trigger"`       // "booking" | "sale" | "amount"
 	MinAmount   int64  `json:"min_amount"`    // dipakai bila trigger=amount
+	// BookingMinAmount: trigger=booking → 1 stempel per booking HANYA bila total
+	// booking ≥ nilai ini (0 = semua booking). Bukan kelipatan.
+	BookingMinAmount int64 `json:"booking_min_amount"`
+	// MembersOnly: hanya pelanggan bertanda member (tenant_members aktif) yang
+	// dapat stempel. Pendaftaran = admin menandai member di detail pelanggan.
+	MembersOnly bool `json:"members_only"`
 	RewardLabel string `json:"reward_label"`  // mis. "Gratis 1 jam"
 	RewardValue int64  `json:"reward_value"`  // nilai rupiah hadiah → diskon saat tebus (0 = belum diset)
 }
@@ -53,6 +59,9 @@ func ParseStampConfig(raw []byte) StampConfig {
 	}
 	if cfg.RewardValue < 0 {
 		cfg.RewardValue = 0
+	}
+	if cfg.BookingMinAmount < 0 {
+		cfg.BookingMinAmount = 0
 	}
 	return cfg
 }
@@ -130,6 +139,9 @@ func Accrue(prog *Program, ev EarnEvent) (delta float64, unit string, ok bool) {
 		switch cfg.Trigger {
 		case StampTriggerBooking:
 			if ev.Source != "booking" {
+				return 0, "", false
+			}
+			if cfg.BookingMinAmount > 0 && ev.Amount < cfg.BookingMinAmount {
 				return 0, "", false
 			}
 			return 1, UnitStamp, true

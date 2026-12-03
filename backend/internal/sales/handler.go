@@ -179,6 +179,8 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 	var req struct {
 		TenantID string  `json:"tenant_id" binding:"required"`
 		Subtotal float64 `json:"subtotal"`
+		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
+		OptionExtra float64 `json:"option_extra"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
@@ -189,7 +191,7 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal, req.OptionExtra))
 }
 
 // PreviewPricingForStaff — POST /sales-orders/pricing-preview {subtotal}. Tenant
@@ -202,12 +204,14 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 	}
 	var req struct {
 		Subtotal float64 `json:"subtotal"`
+		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
+		OptionExtra float64 `json:"option_extra"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal, req.OptionExtra))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {
@@ -918,6 +922,29 @@ func (h *Handler) SetFulfillment(c *gin.Context) {
 // kasir yang baru dibuat & belum dibayar dibatalkan otomatis oleh klien saat
 // keranjang berubah — itu tak perlu PIN. PIN wajib bila order sudah ada
 // pembayaran ATAU sudah "hidup" > 30 menit (open bill yang sudah jalan).
+// ItemEditNeedsManagerPin: ubah/hapus item bon terbuka butuh PIN (aksi
+// order_cancel) bila sudah ada pembayaran atau pesanan sudah diproses dapur —
+// cegah item dihapus setelah pelanggan bayar. Bon belum dibayar bebas diedit.
+func (h *Handler) ItemEditNeedsManagerPin(c *gin.Context) bool {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		return true
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return true
+	}
+	order, err := h.service.repo.GetByID(c.Request.Context(), tenantID, orderID)
+	if err != nil || order == nil {
+		return false
+	}
+	switch order.FulfillmentStatus {
+	case "preparing", "ready", "served":
+		return true
+	}
+	return order.PaidAmount > 0
+}
+
 func (h *Handler) CancelNeedsManagerPin(c *gin.Context) bool {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {

@@ -270,12 +270,26 @@ class BookingRepository {
     await _api.delete('/bookings/$id', body: {'reason': reason});
   }
 
-  Future<void> addFnb(String id, String fnbItemId, int qty) async {
+  Future<void> addFnb(String id, String fnbItemId, int qty, {List<String> choiceIds = const []}) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    await _api.post('/bookings/pos/order/$id', body: {'fnb_item_id': fnbItemId, 'quantity': qty});
+    await _api.post('/bookings/pos/order/$id', body: {
+      'fnb_item_id': fnbItemId,
+      'quantity': qty,
+      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
+    });
+  }
+
+  /// Pasang hadiah stempel ke booking yg sudah ada. POST /bookings/:id/loyalty-reward.
+  Future<void> attachLoyaltyReward(String id) async {
+    await _api.post('/bookings/$id/loyalty-reward', body: const {});
+  }
+
+  /// Lepas hadiah stempel dari booking (hadiah kembali tersedia). DELETE /bookings/:id/loyalty-reward.
+  Future<void> detachLoyaltyReward(String id) async {
+    await _api.delete('/bookings/$id/loyalty-reward');
   }
 
   /// Tambah add-on ke booking. POST /bookings/:id/addons {item_id}.
@@ -288,9 +302,11 @@ class BookingRepository {
   }
 
   /// Tambah item ke rincian. kind: package | addon | fnb (itemId) | custom (label+amount).
-  Future<void> addBookingItem(String id, {required String kind, String? itemId, String? label, int? amount}) async {
+  Future<void> addBookingItem(String id,
+      {required String kind, String? itemId, String? label, int? amount, List<String> choiceIds = const []}) async {
     await _api.post('/bookings/$id/items', body: {
       'kind': kind,
+      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
       'item_id': ?itemId,
       'qty': 1,
       'label': ?label,

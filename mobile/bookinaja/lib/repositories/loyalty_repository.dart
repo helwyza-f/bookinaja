@@ -67,6 +67,29 @@ class LoyaltyRepository {
   }
 
   /// Kasir: pratinjau kartu via token QR (read-only) sebelum aksi.
+  /// Kartu stempel pelanggan (detail pelanggan admin). null = tak ada program aktif.
+  Future<({LoyaltyCardView? card, int counter})> customerCard(String customerId) async {
+    final res = await _api.get('/admin/loyalty/customer?customer_id=$customerId');
+    final m = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    final c = m['card'];
+    return (
+      card: c is Map ? LoyaltyCardView.fromJson(Map<String, dynamic>.from(c)) : null,
+      counter: (m['counter'] as num?)?.round() ?? 0,
+    );
+  }
+
+  /// Riwayat stempel pelanggan (ledger) — terbaru dulu, dgn saldo setelahnya.
+  Future<List<StampHistoryEntry>> customerHistory(String customerId) async {
+    final res = await _api.get('/admin/loyalty/customer/history?customer_id=$customerId&limit=100');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => StampHistoryEntry.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  /// Admin atur jumlah stempel (migrasi catatan lama / koreksi).
+  Future<void> setStamps(String customerId, int count) async {
+    await _api.post('/admin/loyalty/cards/set', body: {'customer_id': customerId, 'count': count});
+  }
+
   Future<LoyaltyLookup> lookupCard(String token) async {
     final res = await _api.get('/admin/loyalty/card?token=$token');
     final m = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
@@ -119,6 +142,8 @@ class LoyaltyCardView {
   final double? progressTarget;
   final bool rewardReady;
   final String rewardLabel;
+  final int rewardValue; // potongan maks saat tebus (0 = manual)
+  final int rewardReserved; // hadiah terpasang di booking/order belum selesai
   final String qrToken;
   final String cardholder;
   // Konfig poin (kind=points): nilai tukar & cara dapat poin — utk detail gamified.
@@ -139,6 +164,8 @@ class LoyaltyCardView {
     this.progressTarget,
     this.rewardReady = false,
     this.rewardLabel = '',
+    this.rewardValue = 0,
+    this.rewardReserved = 0,
     this.qrToken = '',
     this.cardholder = '',
     this.rpPerPoint = 0,
@@ -171,6 +198,8 @@ class LoyaltyCardView {
       progressTarget: (prog?['target'] as num?)?.toDouble(),
       rewardReady: j['reward_ready'] == true,
       rewardLabel: '${j['reward_label'] ?? ''}',
+      rewardValue: (j['reward_value'] as num?)?.round() ?? 0,
+      rewardReserved: (j['reward_reserved'] as num?)?.toInt() ?? 0,
       qrToken: '${j['qr_token'] ?? ''}',
       cardholder: '${j['cardholder'] ?? ''}',
       rpPerPoint: (j['rp_per_point'] as num?)?.round() ?? 0,
@@ -317,6 +346,8 @@ class LoyaltyProgram {
   final int target;
   final String trigger; // booking | sale | amount
   final int minAmount;
+  final int bookingMinAmount; // trigger=booking: 1 stempel bila total ≥ ini (0 = semua)
+  final bool membersOnly; // hanya pelanggan bertanda member yang dapat stempel
   final String rewardLabel;
   final int rewardValue; // nilai rupiah hadiah → diskon saat tebus (0 = manual)
   // config poin
@@ -333,6 +364,8 @@ class LoyaltyProgram {
     this.target = 10,
     this.trigger = 'booking',
     this.minAmount = 50000,
+    this.bookingMinAmount = 0,
+    this.membersOnly = false,
     this.rewardLabel = '',
     this.rewardValue = 0,
     this.earnPerAmount = 10000,
@@ -353,6 +386,8 @@ class LoyaltyProgram {
       target: (cfg['target'] as num?)?.round() ?? 10,
       trigger: '${cfg['trigger'] ?? 'booking'}',
       minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
+      bookingMinAmount: (cfg['booking_min_amount'] as num?)?.round() ?? 0,
+      membersOnly: cfg['members_only'] == true,
       rewardLabel: '${cfg['reward_label'] ?? ''}',
       rewardValue: (cfg['reward_value'] as num?)?.round() ?? 0,
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
@@ -378,6 +413,8 @@ class LoyaltyProgram {
                 'target': target,
                 'trigger': trigger,
                 'min_amount': trigger == 'amount' ? minAmount : 0,
+                'booking_min_amount': trigger == 'booking' ? bookingMinAmount : 0,
+                'members_only': membersOnly,
                 'reward_label': rewardLabel,
                 'reward_value': rewardValue,
               },
@@ -391,6 +428,8 @@ class LoyaltyProgram {
     int? target,
     String? trigger,
     int? minAmount,
+    int? bookingMinAmount,
+    bool? membersOnly,
     String? rewardLabel,
     int? rewardValue,
     int? earnPerAmount,
@@ -406,6 +445,8 @@ class LoyaltyProgram {
         target: target ?? this.target,
         trigger: trigger ?? this.trigger,
         minAmount: minAmount ?? this.minAmount,
+        bookingMinAmount: bookingMinAmount ?? this.bookingMinAmount,
+        membersOnly: membersOnly ?? this.membersOnly,
         rewardLabel: rewardLabel ?? this.rewardLabel,
         rewardValue: rewardValue ?? this.rewardValue,
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,
@@ -502,4 +543,55 @@ class StampEvent {
         return description.isNotEmpty ? description : eventType;
     }
   }
+}
+
+
+/// Satu mutasi kartu stempel (riwayat di detail pelanggan admin).
+class StampHistoryEntry {
+  final double delta;
+  final String reason;
+  final String actor;
+  final String actorName;
+  final double balanceAfter;
+  final DateTime? createdAt;
+  final String refLabel; // mis. "Studio A · 03/12/2026 14:00" / no. order
+  final int rewardValue; // potongan rupiah saat tebus via booking
+  const StampHistoryEntry({
+    this.refLabel = '',
+    this.rewardValue = 0,
+    required this.delta,
+    required this.reason,
+    required this.actor,
+    required this.actorName,
+    required this.balanceAfter,
+    this.createdAt,
+  });
+  factory StampHistoryEntry.fromJson(Map<String, dynamic> j) => StampHistoryEntry(
+        delta: (j['delta'] as num?)?.toDouble() ?? 0,
+        reason: '${j['reason'] ?? ''}',
+        actor: '${j['actor'] ?? ''}',
+        actorName: '${j['actor_name'] ?? ''}',
+        balanceAfter: (j['balance_after'] as num?)?.toDouble() ?? 0,
+        createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+        refLabel: '${j['ref_label'] ?? ''}',
+        rewardValue: (j['reward_value'] as num?)?.round() ?? 0,
+      );
+
+  bool get isClaim => reason == 'redeem_reward';
+
+  String get title => switch (reason) {
+        'earn_booking' => 'Booking selesai',
+        'earn_sale' => 'Transaksi selesai',
+        'earn_manual' => 'Tambah dari scan kasir',
+        'redeem_reward' => 'Tebus hadiah',
+        'adjust_manual' => 'Diatur manual',
+        'reverse' => 'Dibatalkan (booking/transaksi batal)',
+        _ => reason,
+      };
+
+  String get by => actorName.isNotEmpty
+      ? actorName
+      : actor == 'system'
+          ? 'Otomatis'
+          : '';
 }

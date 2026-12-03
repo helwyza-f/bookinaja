@@ -1,4 +1,5 @@
 import '../models/booking_detail.dart';
+import '../models/menu_option.dart';
 import '../models/receipt_settings.dart';
 import '../theme.dart' show rupiah;
 import 'thermal_printer.dart';
@@ -26,13 +27,16 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
   final qty = <String, int>{};
   final sub = <String, int>{};
   final names = <String, String>{};
+  final opts = <String, List<String>>{};
   for (final OrderLine it in d.orderedLines) {
-    final k = '${it.kind}::${it.name}';
+    // Opsi beda (Gelas vs Cup) = baris terpisah di nota.
+    final k = '${it.kind}::${it.name}::${it.options.join(',')}';
     if (!qty.containsKey(k)) {
       keys.add(k);
       qty[k] = 0;
       sub[k] = 0;
       names[k] = it.name;
+      opts[k] = it.options;
     }
     qty[k] = qty[k]! + it.quantity;
     sub[k] = sub[k]! + it.subtotal;
@@ -44,7 +48,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
   final settled = d.isPaymentSettled;
   final discLabel = d.promoCode.isNotEmpty
       ? 'Promo ${d.promoName.isNotEmpty ? d.promoName : d.promoCode}'
-      : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : 'Diskon');
+      : (d.loyaltyPointsUsed > 0 ? 'Tukar ${d.loyaltyPointsUsed} poin' : (d.loyaltyRewardValue > 0 ? 'Hadiah stempel' : 'Diskon'));
   String adjRow(String label, int value) {
     final right = '${value < 0 ? '- ' : '+ '}Rp${rupiah(value.abs())}';
     final l = _clip(label, width - right.length - 1);
@@ -65,10 +69,16 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
     // Booking lama tanpa baris paket → satu baris layanan senilai subtotal.
     if (keys.isEmpty)
       amountRow(_clip(d.resourceName.trim().isEmpty ? 'Layanan & sesi' : d.resourceName.trim(), width - 12), subtotal),
-    for (final k in keys) ...[
-      amountRow(_clip(names[k]!, width - 12), sub[k]!),
-      if (qty[k]! > 1) '  ${qty[k]} x Rp${rupiah((sub[k]! / qty[k]!).round())}',
-    ],
+    for (final k in keys)
+      ...receiptItemRows(
+        name: names[k]!,
+        qty: qty[k]!,
+        subtotal: sub[k]!,
+        options: opts[k] ?? const <String>[],
+        width: width,
+        row: amountRow,
+        clip: _clip,
+      ),
     '-' * width,
     if (keys.isNotEmpty && (d.ruleDiscount != 0 || d.discountAmount > 0)) ...[
       amountRow('Subtotal', itemsTotal),

@@ -362,12 +362,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					}
 
 					// Penanda member per-tenant (untuk aturan harga ber-audience 'member').
-					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible, access.FeatureMembershipEnabled))
 					{
 						members.GET("", cfg.ReservationHandler.ListMembers)
-						members.POST("", cfg.ReservationHandler.SetMember)
+						members.POST("", cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.ReservationHandler.SetMember)
 						members.GET("/:customerId", cfg.ReservationHandler.GetMemberStatus)
-						members.DELETE("/:customerId", cfg.ReservationHandler.UnsetMember)
+						members.DELETE("/:customerId", cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.ReservationHandler.UnsetMember)
 					}
 
 					// Promo BOGO (beli 1 gratis 1 lintas-booking).
@@ -602,8 +602,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/pricing-preview", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.PreviewPricingForStaff)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)
 				salesOrders.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.AddItem)
-				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.SalesHandler.UpdateItem)
-				salesOrders.DELETE("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.SalesHandler.DeleteItem)
+				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.ItemEditNeedsManagerPin), cfg.SalesHandler.UpdateItem)
+				salesOrders.DELETE("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.ItemEditNeedsManagerPin), cfg.SalesHandler.DeleteItem)
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
@@ -712,6 +712,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					loy.GET("/card", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.LookupCard)
 					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
 					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
+					loy.GET("/customer", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CustomerCard)
+					loy.GET("/customer/history", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CustomerHistory)
+					loy.POST("/cards/set", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.LoyaltyHandler.SetStamps)
 					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
 					loy.GET("/points", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.PointsBalance)
 				}
@@ -800,6 +803,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/cancellations", fullReports, cfg.BillingHandler.GetTenantCancellationReport)
 				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
 				reports.GET("/utilization", fullReports, cfg.BillingHandler.GetTenantUtilization)
+				// Laporan Booking: ringkasan/funnel, okupansi % (vs jam buka), heatmap jam main.
+				reports.GET("/booking-insight", fullReports, cfg.BillingHandler.GetTenantBookingInsight)
 				// Transaksi dihapus (soft-delete) — audit owner: siapa/kapan/alasan.
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.
@@ -850,6 +855,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/pos/order/:id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddOrder)
 				bookings.POST("/:id/extend", middleware.RequirePermission(tenant.PermissionSessionsExtend), cfg.ReservationHandler.ExtendSession)
 				bookings.POST("/:id/addons", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddAddonItem)
+				bookings.POST("/:id/loyalty-reward", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AttachLoyaltyReward)
+				bookings.DELETE("/:id/loyalty-reward", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.DetachLoyaltyReward)
 				bookings.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.ReservationHandler.AddBookingItem)
 				bookings.PUT("/:id/package-swap/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.SwapBookingPackage)
 				bookings.DELETE("/:id/items/:kind/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.ReservationHandler.ReduceBookingItem)
@@ -862,6 +869,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				fnbGroup.GET("/orders", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOrders)
 				fnbGroup.POST("/orders", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.FnbHandler.CreateOrder)
 				fnbGroup.GET("/orders/summary", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.OrderSummary)
+				// Opsi bersama menu (Wadah, gula, extra…) — varian hibrida Fase 1.
+				fnbGroup.GET("/option-groups", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOptionGroups)
+				fnbGroup.POST("/option-groups", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.CreateOptionGroup)
+				fnbGroup.PUT("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateOptionGroup)
+				fnbGroup.DELETE("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.DeleteOptionGroup)
+				fnbGroup.PUT("/:id/options", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.SetItemOptionGroups)
+				fnbGroup.PUT("/:id/variants", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.SaveVariants)
 				fnbGroup.PUT("/:id", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateItem)
 				fnbGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.FnbHandler.DeleteItem)
 				fnbGroup.POST("/upload", middleware.RequirePermission(tenant.PermissionFnbUpdate), func(c *gin.Context) {

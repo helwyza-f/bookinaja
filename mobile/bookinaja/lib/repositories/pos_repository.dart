@@ -41,7 +41,13 @@ class PosRepository {
     String? tableId,
   }) async {
     final res = await _api.post('/sales-orders/menu', body: {
-      'items': lines.map((l) => {'fnb_item_id': l.item.id, 'quantity': l.qty}).toList(),
+      'items': lines
+          .map((l) => {
+                'fnb_item_id': l.item.id,
+                'quantity': l.qty,
+                if (l.choiceIds.isNotEmpty) 'choice_ids': l.choiceIds,
+              })
+          .toList(),
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       if (customerId != null && customerId.trim().isNotEmpty) 'customer_id': customerId.trim(),
       if (customerName != null && customerName.trim().isNotEmpty) 'customer_name': customerName.trim(),
@@ -56,8 +62,13 @@ class PosRepository {
   /// Metode bayar tenant (tanpa perlu membuat order lebih dulu).
   /// Harga efektif keranjang setelah aturan harga fleksibel (kasir). Tenant dari
   /// konteks (login). POST /sales-orders/pricing-preview.
-  Future<CartPricingPreview> pricingPreview(int subtotal) async {
-    final res = await _api.post('/sales-orders/pricing-preview', body: {'subtotal': subtotal});
+  /// [optionExtra] = total tambahan opsi menu (Cup dst.) — dikecualikan dari
+  /// aturan harga (server sama).
+  Future<CartPricingPreview> pricingPreview(int subtotal, {int optionExtra = 0}) async {
+    final res = await _api.post('/sales-orders/pricing-preview', body: {
+      'subtotal': subtotal,
+      if (optionExtra > 0) 'option_extra': optionExtra,
+    });
     return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
@@ -196,13 +207,48 @@ class PosRepository {
 
   /// Tambah item (menu F&B) ke order yang sudah ada. Harga di-snapshot dari
   /// client (kasir tepercaya). POST /sales-orders/:id/items.
-  Future<void> addItem(String orderId, {required String name, required int qty, required int unitPrice}) async {
+  /// [fnbItemId] menautkan ke katalog (potong stok + opsi menu: harga baris
+  /// ber-opsi dihitung ulang server dari [choiceIds]).
+  Future<void> addItem(
+    String orderId, {
+    required String name,
+    required int qty,
+    required int unitPrice,
+    String? fnbItemId,
+    List<String> choiceIds = const [],
+  }) async {
     await _api.post('/sales-orders/$orderId/items', body: {
       'item_name': name,
       'item_type': 'fnb',
       'quantity': qty,
       'unit_price': unitPrice,
+      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
     });
+  }
+
+  /// Ubah qty/opsi satu baris item bon terbuka (harga dihitung server).
+  Future<void> updateItem(
+    String orderId,
+    String itemId, {
+    required String name,
+    required int qty,
+    required int unitPrice,
+    String? fnbItemId,
+    List<String>? choiceIds,
+  }) async {
+    await _api.put('/sales-orders/$orderId/items/$itemId', body: {
+      'item_name': name,
+      'item_type': 'fnb',
+      'quantity': qty,
+      'unit_price': unitPrice,
+      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+      'choice_ids': ?choiceIds,
+    });
+  }
+
+  Future<void> deleteItem(String orderId, String itemId) async {
+    await _api.delete('/sales-orders/$orderId/items/$itemId');
   }
 
   /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar

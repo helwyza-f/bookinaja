@@ -16,13 +16,17 @@ import {
   Utensils,
   Coffee,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
+import Link from "next/link";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { FnbItemDialog, type FnbItem } from "@/components/fnb/fnb-item-dialong";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
+
+const OUT = "__out__"; // chip filter: menu habis
 import { hasTenantFeature } from "@/lib/plan-access";
 
 type MenuItem = FnbItem;
@@ -118,11 +122,17 @@ export default function FnbManagementPage() {
     [items],
   );
 
+  // Jumlah per chip (paritas chip filter mobile) + chip Habis.
+  const countFor = (cat: string) =>
+    cat === "all" ? items.length : items.filter((i) => i.category === cat).length;
+  const outCount = items.filter((i) => !i.is_available).length;
+
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       const matchCategory =
-        categoryFilter === "all" || item.category === categoryFilter;
+        categoryFilter === "all" ||
+        (categoryFilter === OUT ? !item.is_available : item.category === categoryFilter);
       const matchSearch =
         !query ||
         [item.name, item.description, item.category]
@@ -169,6 +179,11 @@ export default function FnbManagementPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 self-start xl:self-center">
+              <Button asChild variant="outline" className="h-9 rounded-lg px-3.5 text-sm font-semibold">
+                <Link href="/admin/fnb/opsi">
+                  <SlidersHorizontal className="mr-2 h-4 w-4" /> Opsi
+                </Link>
+              </Button>
               <Button
                 onClick={() => {
                   setEditingItem(null);
@@ -204,8 +219,25 @@ export default function FnbManagementPage() {
                   )}
                 >
                   {cat === "all" ? "Semua" : cat}
+                  <span className={cn("ml-1.5 tabular-nums", categoryFilter === cat ? "text-white/70" : "text-slate-400")}>
+                    {countFor(cat)}
+                  </span>
                 </button>
               ))}
+              {outCount > 0 ? (
+                <button
+                  onClick={() => setCategoryFilter(categoryFilter === OUT ? "all" : OUT)}
+                  className={cn(
+                    "h-8 shrink-0 rounded-lg border px-3 text-xs font-medium transition",
+                    categoryFilter === OUT
+                      ? "border-amber-500 bg-amber-500 text-white"
+                      : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+                  )}
+                >
+                  Habis
+                  <span className={cn("ml-1.5 tabular-nums", categoryFilter === OUT ? "text-white/70" : "text-amber-500")}>{outCount}</span>
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -267,6 +299,15 @@ export default function FnbManagementPage() {
                       </div>
                       <div className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                         Rp{formatIDR(item.price)}
+                        {item.variants?.length ? (
+                          <span className="text-slate-400"> · {item.variants.length} varian</span>
+                        ) : null}
+                        {item.option_groups?.length ? (
+                          <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px text-[11px] text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
+                            <SlidersHorizontal className="h-2.5 w-2.5" />
+                            {item.option_groups.length} opsi
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
@@ -334,6 +375,7 @@ export default function FnbManagementPage() {
         addLabel={labels.addLabel}
         existingCategories={categories.filter((c) => c !== "all")}
         inventoryEnabled={inventoryEnabled}
+        mergeCandidates={items}
       />
     </div>
   );

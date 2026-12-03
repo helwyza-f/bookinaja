@@ -61,6 +61,7 @@ String managerPinActionPrompt(String action) => switch (action) {
       'payment_verify' => 'Verifikasi pembayaran butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
       'shift_adjust' => 'Koreksi hitung kas butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
       'bpay_payout' => 'Refund / tarik saldo butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
+      'member_manage' => 'Ubah member / stempel butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
       _ => 'Aksi ini butuh PIN Manajer. Minta owner/manajer memasukkan PIN.',
     };
 

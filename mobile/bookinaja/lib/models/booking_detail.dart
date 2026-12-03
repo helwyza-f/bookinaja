@@ -1,4 +1,5 @@
 import 'booking_question.dart';
+import 'menu_option.dart';
 /// Bukti/percobaan pembayaran (manual verification).
 class PaymentAttempt {
   final String id;
@@ -216,6 +217,8 @@ class OrderLine {
   // Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
   final int baseQuantity;
   final String resourceItemId;
+  // Pilihan opsi menu (mis. "Cup") dari metadata.options baris order F&B.
+  final List<String> options;
   const OrderLine({
     required this.name,
     required this.quantity,
@@ -226,6 +229,7 @@ class OrderLine {
     this.itemType = '',
     this.baseQuantity = 0,
     this.resourceItemId = '',
+    this.options = const [],
   });
   bool get isMainPackage => itemType == 'main_option' || itemType == 'console_option' || itemType == 'main';
 
@@ -238,6 +242,7 @@ class OrderLine {
       subtotal: money(j['subtotal'] ?? (money(j['price_at_purchase']) * qty)),
       id: '${j['id'] ?? ''}',
       kind: 'order',
+      options: optionLabelsFromMetadata(j['metadata']),
     );
   }
   factory OrderLine.option(Map<String, dynamic> j) {
@@ -300,6 +305,7 @@ class BookingDetail {
   // Tukar poin loyalti (Fase 1b): poin dikunci saat booking, ditarik dari saldo
   // hanya saat completed+lunas. redeemedAt terisi = sudah ditarik.
   final int loyaltyPointsUsed;
+  final int loyaltyRewardValue; // potongan tebus hadiah stempel
   final bool loyaltyPointsRedeemed;
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
@@ -379,6 +385,7 @@ class BookingDetail {
     required this.balanceDue,
     required this.depositAmount,
     this.loyaltyPointsUsed = 0,
+    this.loyaltyRewardValue = 0,
     this.loyaltyPointsRedeemed = false,
     this.ruleDiscount = 0,
     this.ruleNames = '',
@@ -419,7 +426,12 @@ class BookingDetail {
   bool get isActive => statusRaw == 'active' || statusRaw == 'ongoing';
   bool get isFinal => statusRaw == 'completed' || statusRaw == 'cancelled';
   bool get hasPaidDp => paymentStatus == 'partial_paid' || paymentStatus == 'paid' || paymentStatus == 'settled' || depositAmount == 0;
-  bool get isPaymentSettled => paymentStatus == 'settled' || (paymentStatus == 'paid' && balanceDue == 0);
+  // Tertutup penuh (mis. tebus hadiah/BOGO → total 0, atau dibayar ≥ total) = lunas,
+  // walau balance_due kolom belum ikut nol — cegah chip "Menunggu pelunasan" + Sisa Rp0.
+  bool get isPaymentSettled =>
+      paymentStatus == 'settled' ||
+      ((paymentStatus == 'paid' || paymentStatus == 'partial_paid') &&
+          (balanceDue == 0 || grandTotal - paidAmount <= 0));
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
   bool get hasBalance => balanceDue > 0;
 
@@ -544,6 +556,7 @@ class BookingDetail {
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       depositAmount: money(j['deposit_amount']),
       loyaltyPointsUsed: money(j['loyalty_points_used']),
+      loyaltyRewardValue: money(j['loyalty_reward_value']),
       loyaltyPointsRedeemed: j['loyalty_points_redeemed_at'] != null &&
           '${j['loyalty_points_redeemed_at']}'.isNotEmpty,
       ruleDiscount: money(j['pricing_rule_discount']),

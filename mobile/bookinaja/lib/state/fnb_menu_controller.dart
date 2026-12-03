@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/fnb_item.dart';
+import '../models/menu_option.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/fnb_repository.dart';
@@ -29,15 +30,24 @@ class FnbMenuController extends ChangeNotifier {
 
   AsyncValue<List<FnbItem>> state = const AsyncValue.loading();
   String query = '';
+  /// Filter chip: null = semua, '__out__' = habis, selainnya label kategori.
+  String? filter;
+  static const outFilter = '__out__';
   String? error;
 
   List<FnbItem> get items => state.data ?? const [];
 
   /// Item terfilter berdasarkan pencarian lokal (nama/kategori).
   List<FnbItem> get filtered {
-    if (query.trim().isEmpty) return items;
+    final f = filter;
+    final base = f == null
+        ? items
+        : f == outFilter
+            ? items.where((e) => !e.isAvailable).toList()
+            : items.where((e) => e.categoryLabel == f).toList();
+    if (query.trim().isEmpty) return base;
     final q = query.toLowerCase();
-    return items
+    return base
         .where((e) => e.name.toLowerCase().contains(q) || e.categoryLabel.toLowerCase().contains(q))
         .toList();
   }
@@ -64,6 +74,21 @@ class FnbMenuController extends ChangeNotifier {
     }
     final l = set.toList()..sort();
     return l;
+  }
+
+  /// Jumlah item per label kategori (chip filter), urut A-Z.
+  Map<String, int> get categoryCounts {
+    final m = <String, int>{};
+    for (final it in items) {
+      m[it.categoryLabel] = (m[it.categoryLabel] ?? 0) + 1;
+    }
+    final keys = m.keys.toList()..sort();
+    return {for (final k in keys) k: m[k]!};
+  }
+
+  void setFilter(String? f) {
+    filter = filter == f ? null : f;
+    notifyListeners();
   }
 
   int get total => items.length;
@@ -112,15 +137,32 @@ class FnbMenuController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(FnbItem item) async {
+  /// [optionGroupIds] non-null → setel grup opsi menu ini setelah disimpan.
+  Future<bool> save(
+    FnbItem item, {
+    List<String>? optionGroupIds,
+    List<Map<String, dynamic>>? optionOverrides,
+    Map<String, dynamic>? variants,
+  }) async {
     error = null;
     try {
+      FnbItem saved;
       if (item.id.isEmpty) {
-        final created = await _repo.create(item);
-        state = AsyncValue.data([...items, created]);
+        saved = await _repo.create(item);
+        state = AsyncValue.data([...items, saved]);
       } else {
-        final updated = await _repo.update(item.id, item);
-        _replaceLocal(updated);
+        saved = await _repo.update(item.id, item);
+        _replaceLocal(saved);
+      }
+      if (optionGroupIds != null && saved.id.isNotEmpty) {
+        await _repo.setItemOptions(saved.id, optionGroupIds, overrides: optionOverrides);
+      }
+      if (variants != null && saved.id.isNotEmpty) {
+        await _repo.saveVariants(saved.id, variants);
+      }
+      // Segarkan ringkasan opsi/varian di daftar.
+      if ((optionGroupIds != null || variants != null) && saved.id.isNotEmpty) {
+        await load(silent: true);
       }
       notifyListeners();
       return true;
@@ -128,6 +170,15 @@ class FnbMenuController extends ChangeNotifier {
       error = e.toString();
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Katalog opsi (utk bagian Opsi di form menu). null bila gagal.
+  Future<MenuOptionCatalog?> optionCatalog() async {
+    try {
+      return await _repo.optionCatalog();
+    } catch (_) {
+      return null;
     }
   }
 

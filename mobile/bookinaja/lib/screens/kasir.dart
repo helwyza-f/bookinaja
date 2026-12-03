@@ -9,10 +9,12 @@ import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/qty_input_sheet.dart';
+import '../ui/option_picker_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
+import '../models/menu_option.dart';
 import '../models/cash.dart';
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
@@ -827,8 +829,49 @@ class _DashedBorderPainter extends CustomPainter {
 }
 
 /// Tambah 1 ke keranjang; tolak + toast bila melebihi stok (paritas web).
-void _tryAdd(BuildContext context, PosController ctrl, MenuItem m) {
+/// Menu ber-opsi (Wadah: Gelas/Cup …) → buka pemilih dulu.
+Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async {
+  if (m.hasOptions || m.hasVariants) {
+    if (!m.hasVariants) {
+      final stockErr = PosController.stockError(m, ctrl.qtyOf(m.id) + 1);
+      if (stockErr != null) {
+        BkToast.error(context, stockErr);
+        return;
+      }
+    }
+    final pick = await showOptionPicker(context, m);
+    if (pick == null || !context.mounted) return;
+    // Varian terpilih = item sendiri (harga & stok varian, opsi ikut induk).
+    final err = ctrl.addWithOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty);
+    if (err != null) BkToast.error(context, err);
+    return;
+  }
   final err = ctrl.add(m);
+  if (err != null) BkToast.error(context, err);
+}
+
+/// Ubah varian/opsi satu baris keranjang (ketuk nama baris).
+Future<void> _editLineOptions(BuildContext context, PosController ctrl, CartLine l) async {
+  final parentId = l.item.parentId ?? l.item.id;
+  final m = (ctrl.menu.data ?? const <MenuItem>[]).where((x) => x.id == parentId).firstOrNull;
+  if (m == null || (!m.hasOptions && !m.hasVariants)) return;
+  final pick = await showOptionPicker(
+    context,
+    m,
+    initialChoiceIds: l.choiceIds,
+    initialQty: l.qty,
+    initialVariantId: l.item.id,
+  );
+  if (pick == null || !context.mounted) return;
+  final err = ctrl.replaceLine(l.key, CartLine.withOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty));
+  if (err != null) BkToast.error(context, err);
+}
+
+/// Atur qty satu baris keranjang (menu + kombinasi opsi).
+Future<void> _editLineQty(BuildContext context, PosController ctrl, CartLine l) async {
+  final qty = await showQtyInput(context, name: l.item.name, current: l.qty);
+  if (qty == null || !context.mounted) return;
+  final err = ctrl.setLineQty(l.key, qty);
   if (err != null) BkToast.error(context, err);
 }
 
@@ -841,7 +884,7 @@ class _MenuCard extends StatelessWidget {
     // Selector: hanya kartu yang qty-nya berubah yang rebuild — bukan seluruh
     // grid setiap kali cart berubah (add 1 item tak lagi me-rebuild semua kartu).
     return Selector<PosController, int>(
-      selector: (_, c) => c.qtyOf(m.id),
+      selector: (_, c) => c.qtyOfCard(m.id),
       builder: (context, qty, _) {
         final ctrl = context.read<PosController>();
         // Seluruh kartu adalah tombol tambah — ketuk di mana pun menambah 1.
@@ -891,6 +934,10 @@ class _MenuCard extends StatelessWidget {
                         bottom: 8,
                         child: qty == 0
                             ? _addFab(() => _tryAdd(context, ctrl, m))
+                            : (m.hasOptions || m.hasVariants)
+                            // Ber-opsi: tiap kombinasi = baris sendiri di keranjang;
+                            // di kartu cukup jumlah total + tambah (buka pemilih).
+                            ? _optionCountPill(qty, () => _tryAdd(context, ctrl, m))
                             : _qtyPill(
                                 qty,
                                 () => ctrl.remove(m),
@@ -921,7 +968,7 @@ class _MenuCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Rp${rupiah(m.price)}',
+                        priceRangeLabel(m.price, m.variants, rupiah),
                         style: BKText.bodySm.copyWith(
                           fontWeight: FontWeight.w800,
                           color: BK.accent,
@@ -962,6 +1009,28 @@ class _MenuCard extends StatelessWidget {
   }
 
   /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
+  Widget _optionCountPill(int qty, VoidCallback onAdd) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onAdd,
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 14, right: 10),
+      decoration: BoxDecoration(
+        color: BK.accent,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$qty', style: BKText.bodyStrong.copyWith(color: Colors.white)),
+          const SizedBox(width: 4),
+          const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+        ],
+      ),
+    ),
+  );
+
   Widget _addFab(VoidCallback onTap) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
@@ -1175,56 +1244,76 @@ class _CartBody extends StatelessWidget {
                 const Divider(height: 1, color: BK.line),
             itemBuilder: (_, i) {
               final l = lines[i];
+              final sp = splitOptionLabels(l.options);
+              final editable = l.options.isNotEmpty || l.item.parentId != null;
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l.item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.bodyStrong,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${l.qty} × Rp${rupiah(l.item.price)}',
-                            style: BKText.captionN,
-                          ),
-                        ],
-                      ),
+                    // Tingkat 1: nama lebar penuh + total baris.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text(l.item.name, style: BKText.bodyStrong)),
+                        const SizedBox(width: 8),
+                        Text('Rp${rupiah(l.subtotal)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Rp${rupiah(l.subtotal)}',
-                      style: BKText.bodyMd.copyWith(
-                        fontWeight: FontWeight.w800,
+                    // Tingkat 2: pilihan gratis (abu) & berbayar (+nominal).
+                    if (sp.free.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(sp.free.join(' · '), style: BKText.captionN),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    _miniStep(Icons.remove, () => ctrl.remove(l.item)),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _editCartQty(context, ctrl, l.item, l.qty),
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Center(
-                          child: Text(
-                            '${l.qty}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: BK.ink,
+                    for (final p in sp.paid)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(children: [
+                          Expanded(child: Text('+ ${p.name}', style: BKText.captionN.copyWith(color: BK.ink2))),
+                          Text(formatDelta(p.delta * l.qty).replaceFirst('Rp', ''), style: BKText.captionN.copyWith(color: BK.ink2)),
+                        ]),
+                      ),
+                    const SizedBox(height: 6),
+                    // Tingkat 3: Ubah (kiri) + stepper (kanan).
+                    Row(
+                      children: [
+                        if (editable)
+                          InkWell(
+                            onTap: () => _editLineOptions(context, ctrl, l),
+                            borderRadius: BorderRadius.circular(BK.rSm),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.edit_outlined, size: 14, color: BK.accent),
+                                const SizedBox(width: 4),
+                                Text('Ubah', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                              ]),
+                            ),
+                          ),
+                        const Spacer(),
+                        _miniStep(Icons.remove, () => ctrl.decLine(l.key)),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _editLineQty(context, ctrl, l),
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Center(
+                              child: Text(
+                                '${l.qty}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        _miniStep(Icons.add, () {
+                          final err = ctrl.incLine(l.key);
+                          if (err != null) BkToast.error(context, err);
+                        }),
+                      ],
                     ),
-                    _miniStep(Icons.add, () => _tryAdd(context, ctrl, l.item)),
                   ],
                 ),
               );

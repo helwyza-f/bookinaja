@@ -24,6 +24,17 @@ const parse = (res: unknown): Line[] => {
       })
     : [];
 };
+// Pilihan opsi menu terlaris (Wadah: Cup vs Gelas) — paritas _OptionMix mobile.
+type OptLine = { group: string; name: string; qty: number; extra: number };
+const parseOpt = (res: unknown): OptLine[] => {
+  const items = (res as { items?: unknown[] })?.items;
+  return Array.isArray(items)
+    ? items.map((e) => {
+        const j = e as Record<string, unknown>;
+        return { group: String(j.group ?? ""), name: String(j.name ?? ""), qty: Number(j.qty || 0), extra: Number(j.extra || 0) };
+      })
+    : [];
+};
 const rank = (l: Line[]) => [...l].sort((a, b) => (a.qty !== b.qty ? b.qty - a.qty : b.revenue - a.revenue)).slice(0, 50);
 
 export default function TerlarisReportPage() {
@@ -36,6 +47,7 @@ export default function TerlarisReportPage() {
   const { from, to } = period.range;
   const [produk, setProduk] = useState<Line[]>([]);
   const [layanan, setLayanan] = useState<Line[]>([]);
+  const [opsi, setOpsi] = useState<OptLine[]>([]);
   // Muat = data untuk periode ini belum tiba (diturunkan, bukan setState di effect).
   const [loadedKey, setLoadedKey] = useState("");
   const loading = loadedKey !== `${from}|${to}`;
@@ -48,6 +60,7 @@ export default function TerlarisReportPage() {
     ]).then(([p, l]) => {
       if (!alive) return;
       setProduk(p.status === "fulfilled" && p.value ? rank(parse(p.value.data?.product_mix)) : []);
+      setOpsi(p.status === "fulfilled" && p.value ? parseOpt(p.value.data?.option_mix) : []);
       setLayanan(l.status === "fulfilled" && l.value ? rank(parse(l.value.data)) : []);
       setLoadedKey(`${from}|${to}`);
     });
@@ -74,6 +87,9 @@ export default function TerlarisReportPage() {
               tables: [
                 ...(showProduk
                   ? [{ title: "Produk Terlaris", columns: [{ label: "Produk" }, { label: "Terjual", numeric: true }, { label: "Omzet", numeric: true, money: true }], rows: produk.map((p) => [p.name, p.qty, p.revenue]) }]
+                  : []),
+                ...(showProduk && opsi.length
+                  ? [{ title: "Pilihan Opsi", columns: [{ label: "Opsi" }, { label: "Porsi", numeric: true }, { label: "Tambahan", numeric: true, money: true }], rows: opsi.map((o) => [`${o.group} · ${o.name}`, o.qty, o.extra]) }]
                   : []),
                 ...(showLayanan
                   ? [{ title: "Layanan Terlaris", columns: [{ label: "Layanan" }, { label: "Booking", numeric: true }, { label: "Omzet", numeric: true, money: true }], rows: layanan.map((p) => [p.name, p.qty, p.revenue]) }]
@@ -134,6 +150,28 @@ export default function TerlarisReportPage() {
           </ReportCard>
         )}
       </ReportSection>
+
+      {active === 0 && !loading && opsi.length > 0 ? (
+        <ReportSection label="Pilihan opsi" count={opsi.length}>
+          <p className="px-1 text-xs text-slate-500">Porsi per pilihan &amp; total tambahan harga</p>
+          <ReportCard className="divide-y divide-slate-100 px-3.5 py-1 dark:divide-white/5">
+            {opsi.map((o, i) => (
+              <div key={`${o.group}-${o.name}-${i}`} className="flex items-center gap-3 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-slate-950 dark:text-white">{o.name}</span>
+                  <span className="block text-xs text-slate-500">{o.group}</span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-sm font-extrabold text-slate-950 dark:text-white">
+                    {o.qty} <span className="text-xs font-medium text-slate-500">porsi</span>
+                  </span>
+                  {o.extra > 0 ? <span className="block text-xs font-semibold text-slate-500">+{formatIDR(o.extra)}</span> : null}
+                </span>
+              </div>
+            ))}
+          </ReportCard>
+        </ReportSection>
+      ) : null}
     </ReportPage>
   );
 }

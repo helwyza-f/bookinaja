@@ -182,6 +182,76 @@ func (h *Handler) PointsBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, info)
 }
 
+// GET /admin/loyalty/customer?customer_id= — kartu pelanggan (detail pelanggan
+// admin). {card:null} bila tak ada program aktif. counter = stempel mentah.
+func (h *Handler) CustomerCard(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	cid, err := uuid.Parse(strings.TrimSpace(c.Query("customer_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "customer_id tidak valid"})
+		return
+	}
+	v, counter, err := h.service.CustomerCard(c.Request.Context(), tenantID, cid)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil kartu"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"card": v, "counter": counter})
+}
+
+// GET /admin/loyalty/customer/history?customer_id= — riwayat stempel (ledger).
+func (h *Handler) CustomerHistory(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	cid, err := uuid.Parse(strings.TrimSpace(c.Query("customer_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "customer_id tidak valid"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	items, err := h.service.CustomerHistory(c.Request.Context(), tenantID, cid, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil riwayat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// POST /admin/loyalty/cards/set — {customer_id, count}: atur jumlah stempel.
+func (h *Handler) SetStamps(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	var req struct {
+		CustomerID string `json:"customer_id"`
+		Count      int    `json:"count"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	cid, err := uuid.Parse(strings.TrimSpace(req.CustomerID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "customer_id tidak valid"})
+		return
+	}
+	v, err := h.service.SetStamps(c.Request.Context(), tenantID, cid, req.Count, c.GetString("userID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"card": v, "counter": req.Count})
+}
+
 // POST /admin/loyalty/scan
 func (h *Handler) Scan(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)

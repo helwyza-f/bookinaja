@@ -1138,8 +1138,22 @@ func (r *Repository) FindByTenantPage(ctx context.Context, tenantID uuid.UUID, q
 }
 
 // wrapWhere mengurung kondisi WHERE terakhir (gabungan OR) agar bisa di-AND-kan.
+// wrapWhere membungkus WHERE terluar (paling dangkal kedalaman kurung) dgn
+// kurung agar "AND <cari>" berlaku ke SELURUH syarat. Dulu memakai LastIndex
+// → kena WHERE di subquery terakhir sehingga pencarian bocor (OR precedence).
 func wrapWhere(from string) string {
-	i := strings.LastIndex(from, "WHERE ")
+	depth, i := 0, -1
+	for k := 0; k < len(from); k++ {
+		switch from[k] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+		}
+		if depth == 0 && strings.HasPrefix(from[k:], "WHERE ") {
+			i = k
+		}
+	}
 	if i < 0 {
 		return from
 	}
