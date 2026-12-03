@@ -227,6 +227,7 @@ type PointsInfo struct {
 	RewardAvailable bool   `json:"reward_available"`
 	RewardValue     int64  `json:"reward_value"` // nilai diskon rupiah hadiah
 	RewardLabel     string `json:"reward_label"`
+	RewardReserved  int    `json:"reward_reserved,omitempty"` // hadiah terpasang di booking/order belum selesai
 }
 
 // PointsBalance mengembalikan saldo poin pelanggan di tenant (untuk kasir). Hanya
@@ -252,7 +253,13 @@ func (s *Service) PointsBalance(ctx context.Context, tenantID, customerID uuid.U
 				return nil, err
 			}
 			if card != nil && card.Counter >= float64(scfg.Target) {
-				out.RewardAvailable = true
+				// Kurangi hadiah yg sudah terpasang di booking/order belum selesai.
+				pending, perr := s.repo.PendingRewards(ctx, s.repo.db, card.ID)
+				if perr != nil {
+					return nil, perr
+				}
+				out.RewardReserved = pending
+				out.RewardAvailable = card.Counter-float64(pending*scfg.Target) >= float64(scfg.Target)
 			}
 		}
 		return out, nil
@@ -301,7 +308,15 @@ func (s *Service) MyCards(ctx context.Context, customerID uuid.UUID) ([]CardView
 func (s *Service) viewFor(ctx context.Context, prog *Program, card *Card) CardView {
 	tenantName, _ := s.repo.TenantName(ctx, prog.TenantID)
 	cardholder, _ := s.repo.CustomerName(ctx, card.CustomerID)
-	return BuildView(prog, card, tenantName, cardholder)
+	v := BuildView(prog, card, tenantName, cardholder)
+	if prog.Kind == KindStamp {
+		if n, err := s.repo.PendingRewards(ctx, s.repo.db, card.ID); err == nil && n > 0 {
+			target := float64(ParseStampConfig(prog.Config).Target)
+			v.RewardReserved = n
+			v.RewardReady = card.Counter-float64(n)*target >= target
+		}
+	}
+	return v
 }
 
 // Flush mengirim notifikasi awareness ke customer untuk earn/redeem yang belum

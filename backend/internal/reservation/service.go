@@ -808,7 +808,12 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	var loyaltyRewardCardID *uuid.UUID
 	if promoID == nil && loyaltyPointsUsed == 0 && req.LoyaltyReward && grandTotal > 0 {
 		disc, cardID, rerr := s.repo.PrepareRewardForBooking(ctx, tID, cust.ID, int64(grandTotal))
-		if rerr == nil && disc > 0 && cardID != uuid.Nil {
+		// Diminta tebus tapi tak layak (mis. hadiah sudah terpasang di booking
+		// lain yg belum selesai) → tolak, jangan diam-diam buat booking tanpa potongan.
+		if rerr != nil {
+			return nil, nil, rerr
+		}
+		if disc > 0 && cardID != uuid.Nil {
 			loyaltyRewardValue = int(disc)
 			loyaltyRewardCardID = &cardID
 			discountAmount = float64(disc)

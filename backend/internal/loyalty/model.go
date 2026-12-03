@@ -170,10 +170,13 @@ type CardView struct {
 	Status      *string    `json:"status,omitempty"`
 	ValidUntil  *time.Time `json:"valid_until,omitempty"`
 	RewardReady bool       `json:"reward_ready"`
-	RewardLabel string     `json:"reward_label,omitempty"`
-	RewardValue int64      `json:"reward_value,omitempty"` // nilai diskon hadiah (cap) — utk tombol tebus di booking
-	QRToken     string     `json:"qr_token"`
-	Cardholder  string     `json:"cardholder,omitempty"`
+	// RewardReserved: hadiah yg sudah dipasang di booking/order belum selesai
+	// (belum memotong stempel). RewardReady sudah memperhitungkannya.
+	RewardReserved int    `json:"reward_reserved,omitempty"`
+	RewardLabel    string `json:"reward_label,omitempty"`
+	RewardValue    int64  `json:"reward_value,omitempty"` // nilai diskon hadiah (cap) — utk tombol tebus di booking
+	QRToken        string `json:"qr_token"`
+	Cardholder     string `json:"cardholder,omitempty"`
 	// Tukar poin (kind=points, Fase 1b): saldo numerik + nilai tukar, dipakai UI
 	// checkout (booking) utk menawarkan tukar poin ke customer login. EarnPerAmount/
 	// EarnPoints menjelaskan cara dapat poin di detail kartu customer.

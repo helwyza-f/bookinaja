@@ -529,6 +529,26 @@ func (r *Repository) SetStamps(ctx context.Context, tenantID, customerID uuid.UU
 // promo/poin. Mengembalikan (diskon, cardID). err bila bukan stempel / belum
 // penuh / nilai hadiah belum diset. Konsumsi stempel ditunda ke lunas
 // (RedeemOrderTx) agar poin/stempel tak hangus bila order batal.
+// PendingRewards = jumlah hadiah kartu ini yang SUDAH dipasang di booking /
+// order yang belum selesai (stempel baru dipotong saat lunas). Wajib dikurangi
+// dari hadiah tersedia agar 1 hadiah tak bisa diklaim di dua booking.
+func (r *Repository) PendingRewards(ctx context.Context, q sqlx.QueryerContext, cardID uuid.UUID) (int, error) {
+	var n int
+	err := sqlx.GetContext(ctx, q, &n, `
+		SELECT
+			(SELECT COUNT(*) FROM bookings
+			   WHERE loyalty_reward_card_id = $1 AND COALESCE(loyalty_reward_value, 0) > 0
+			     AND loyalty_reward_redeemed_at IS NULL
+			     AND status NOT IN ('cancelled', 'expired', 'rejected'))
+			+ (SELECT COUNT(*) FROM sales_orders
+			   WHERE membership_id = $1 AND reward_redeemed_at IS NULL
+			     AND status <> 'cancelled' AND deleted_at IS NULL)`, cardID)
+	return n, err
+}
+
+// ErrRewardInUse: hadiah sudah dipakai booking/order lain yang belum selesai.
+var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai — selesaikan atau batalkan dulu")
+
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
 	prog, err := r.GetProgram(ctx, tenantID)
 	if err != nil {
@@ -547,6 +567,13 @@ func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, custom
 	}
 	if card == nil || card.Counter < float64(cfg.Target) {
 		return 0, uuid.Nil, errors.New("stempel belum penuh untuk tebus hadiah")
+	}
+	pending, err := r.PendingRewards(ctx, r.db, card.ID)
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if card.Counter-float64(pending*cfg.Target) < float64(cfg.Target) {
+		return 0, uuid.Nil, ErrRewardInUse
 	}
 	disc := cfg.RewardValue
 	if effectiveSubtotal > 0 && disc > effectiveSubtotal {

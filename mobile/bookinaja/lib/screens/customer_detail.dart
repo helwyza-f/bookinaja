@@ -86,7 +86,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   int get _stampTarget => (_stamp?.progressTarget ?? 10).round().clamp(1, 1000);
-  int get _stampReady => _stamp == null ? 0 : _stampCounter ~/ _stampTarget;
+  int get _stampReserved => _stamp?.rewardReserved ?? 0;
+  // Hadiah bebas = total hadiah − yang sudah terpasang di booking belum selesai.
+  int get _stampReady => _stamp == null ? 0 : (_stampCounter ~/ _stampTarget - _stampReserved).clamp(0, 1 << 30);
 
   // Baris kartu stempel (dipakai di dalam kartu Member atau berdiri sendiri).
   Widget _stampRow({required bool locked}) {
@@ -116,7 +118,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '$cur / $target stempel${ready > 0 ? ' · $ready hadiah siap' : ''}',
+              '$cur / $target stempel${ready > 0 ? ' · $ready hadiah siap' : ''}'
+              '${_stampReserved > 0 ? ' · $_stampReserved dipakai booking belum selesai' : ''}',
               style: BKText.captionN.copyWith(color: ready > 0 ? BK.live : BK.ink3),
             ),
           ],

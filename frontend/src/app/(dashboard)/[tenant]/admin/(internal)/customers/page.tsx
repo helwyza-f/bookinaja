@@ -87,6 +87,7 @@ type StampInfo = {
   counter: number; // stempel mentah (kumulatif) — utk "Atur stempel"
   rewardLabel: string;
   rewardValue: number; // potongan maks saat tebus (0 = manual)
+  rewardReserved: number; // terpasang di booking/order belum selesai
 };
 
 const rupiah = (v?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Math.round(v || 0))}`;
@@ -377,7 +378,9 @@ export default function CustomersPage() {
           programActive: true,
           threshold: target,
           progress: counter % target,
-          rewardAvailable: Math.floor(counter / target),
+          // Hadiah bebas = total − yg terpasang di booking/order belum selesai.
+          rewardAvailable: Math.max(0, Math.floor(counter / target) - (Number(c.reward_reserved) || 0)),
+          rewardReserved: Number(c.reward_reserved) || 0,
           counter,
           rewardLabel: String(c.reward_label || ""),
           rewardValue: Math.round(Number(c.reward_value) || 0),
@@ -550,6 +553,7 @@ export default function CustomersPage() {
                   <p className={cn("mt-1 text-xs", stamp.rewardAvailable > 0 ? "font-semibold text-emerald-600" : "text-slate-500")}>
                     {stamp.progress} / {stamp.threshold} stempel
                     {stamp.rewardAvailable > 0 ? ` · ${stamp.rewardAvailable} hadiah siap` : ""}
+                    {stamp.rewardReserved > 0 ? ` · ${stamp.rewardReserved} dipakai booking belum selesai` : ""}
                   </p>
                 </div>
                 {selectedId ? (

@@ -143,6 +143,7 @@ class LoyaltyCardView {
   final bool rewardReady;
   final String rewardLabel;
   final int rewardValue; // potongan maks saat tebus (0 = manual)
+  final int rewardReserved; // hadiah terpasang di booking/order belum selesai
   final String qrToken;
   final String cardholder;
   // Konfig poin (kind=points): nilai tukar & cara dapat poin — utk detail gamified.
@@ -164,6 +165,7 @@ class LoyaltyCardView {
     this.rewardReady = false,
     this.rewardLabel = '',
     this.rewardValue = 0,
+    this.rewardReserved = 0,
     this.qrToken = '',
     this.cardholder = '',
     this.rpPerPoint = 0,
@@ -197,6 +199,7 @@ class LoyaltyCardView {
       rewardReady: j['reward_ready'] == true,
       rewardLabel: '${j['reward_label'] ?? ''}',
       rewardValue: (j['reward_value'] as num?)?.round() ?? 0,
+      rewardReserved: (j['reward_reserved'] as num?)?.toInt() ?? 0,
       qrToken: '${j['qr_token'] ?? ''}',
       cardholder: '${j['cardholder'] ?? ''}',
       rpPerPoint: (j['rp_per_point'] as num?)?.round() ?? 0,
