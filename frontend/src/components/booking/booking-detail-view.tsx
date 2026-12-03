@@ -40,6 +40,8 @@ import {
   Banknote,
   History,
   XCircle,
+  Gift,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -2139,7 +2141,7 @@ export function BookingDetailView({
                 })}
               </div>
             )}
-            {hasPromo ? (
+            {hasPromo && !(canManageLiveOrders && Number(booking.loyalty_reward_value || 0) > 0 && !["completed", "cancelled", "canceled", "expired", "rejected", "no_show"].includes(String(booking.status || "").toLowerCase())) ? (
               <div className="flex items-center gap-3 py-1.5 text-sm">
                 <p className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">{discountRowLabel}</p>
                 <p className="shrink-0 text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(Number(booking.discount_amount || 0))}</p>
@@ -3131,26 +3133,39 @@ function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; 
   if (!(attached && open) && !(info.ready && canAttach)) return null;
   return (
     <>
-      {attached && open ? (
-        <button
-          type="button"
-          onClick={() => setConfirm("detach")}
-          className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-        >
-          <Repeat className="h-3.5 w-3.5" /> Lepas hadiah
-        </button>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setConfirm("attach")}
-          className="mt-1 w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
-        >
-          <BadgeCheck className="mr-1.5 h-4 w-4" />
-          Pakai hadiah stempel{info.value > 0 ? ` · maks Rp${formatIDR(info.value)}` : ""}
-        </Button>
-      )}
+      <div className="my-1.5 flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-50 py-2.5 pl-3 pr-2 dark:bg-emerald-500/10">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-emerald-600 dark:bg-white/10">
+          <Gift className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            {attached && open ? "Hadiah stempel" : "Hadiah stempel tersedia"}
+          </p>
+          <p className="truncate text-xs text-slate-600 dark:text-slate-300">
+            {attached && open
+              ? "Stempel dipotong saat booking selesai & lunas"
+              : `${info.label ? `${info.label} · ` : ""}potong s/d Rp${formatIDR(info.value)}`}
+          </p>
+        </div>
+        {attached && open ? (
+          <>
+            <span className="shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400">− Rp{formatIDR(rewardValue)}</span>
+            <button
+              type="button"
+              title="Lepas hadiah"
+              aria-label="Lepas hadiah"
+              onClick={() => setConfirm("detach")}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <Button type="button" size="sm" onClick={() => setConfirm("attach")} className="h-8 shrink-0 bg-emerald-600 px-4 text-white hover:bg-emerald-700">
+            Pakai
+          </Button>
+        )}
+      </div>
       <Dialog open={confirm !== null} onOpenChange={(o) => !o && !busy && setConfirm(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

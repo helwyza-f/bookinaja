@@ -656,7 +656,9 @@ class _DetailView extends StatelessWidget {
                   );
                 }),
               // Satu kartu tagihan gaya struk: item → promo → Total → Dibayar → Sisa.
-              if (hasDiscount)
+              // Hadiah terpasang & masih bisa dilepas → baris kaya di _RewardControl.
+              if (hasDiscount &&
+                  !(d.loyaltyRewardValue > 0 && !d.isFinal && !d.isCancelledStatus && auth.can(Perm.posOrderAdd)))
                 row(discLabel, '− Rp${rupiah(d.discountAmount)}', style: BKText.bodySmN.copyWith(color: BK.ink2), color: BK.live),
               // Pasang / lepas hadiah stempel kapan saja selama booking belum selesai.
               if (auth.can(Perm.posOrderAdd)) _RewardControl(d: d, reload: reload),
@@ -2146,27 +2148,70 @@ class _RewardControlState extends State<_RewardControl> {
     }
   }
 
+  // Kartu kecil bertint hijau: ikon hadiah · judul + keterangan · aksi kanan.
+  Widget _tile({required String title, required String sub, String? amount, required Widget action}) => Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+        decoration: BoxDecoration(
+          color: BK.liveSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.live.withValues(alpha: .25)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodySmN.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(color: BK.ink2)),
+            ]),
+          ),
+          if (amount != null) ...[
+            const SizedBox(width: 8),
+            Text(amount, style: BKText.bodySmN.copyWith(color: BK.live, fontWeight: FontWeight.w700)),
+          ],
+          const SizedBox(width: 4),
+          action,
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     if (_attached && _open) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
+      return _tile(
+        title: 'Hadiah stempel',
+        sub: 'Stempel dipotong saat booking selesai & lunas',
+        amount: '− Rp${rupiah(widget.d.loyaltyRewardValue)}',
+        action: IconButton(
+          tooltip: 'Lepas hadiah',
           onPressed: _busy ? null : () => _run(false),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), visualDensity: VisualDensity.compact, foregroundColor: BK.ink3),
-          icon: const Icon(Icons.undo_rounded, size: 16),
-          label: Text('Lepas hadiah', style: BKText.smallN.copyWith(fontWeight: FontWeight.w700)),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
         ),
       );
     }
     if (_ready && _canAttach) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: OutlinedButton.icon(
-          onPressed: _busy ? null : () => _run(true),
-          style: OutlinedButton.styleFrom(foregroundColor: BK.live, side: const BorderSide(color: BK.live)),
-          icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-          label: Text('Pakai hadiah stempel${_value > 0 ? ' · maks Rp${rupiah(_value)}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      return _tile(
+        title: 'Hadiah stempel tersedia',
+        sub: '${_label.isNotEmpty ? '$_label · ' : ''}potong s/d Rp${rupiah(_value)}',
+        action: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: FilledButton(
+            onPressed: _busy ? null : () => _run(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.live,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 34),
+            ),
+            child: const Text('Pakai'),
+          ),
         ),
       );
     }
