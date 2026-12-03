@@ -11,6 +11,8 @@ class MenuOptionChoice {
   final bool isActive;
   // Efek stok (katalog admin): bahan dipotong per porsi bila dipilih.
   final List<ChoiceStock> stock;
+  // Bahan pilihan ini habis (server) → tampil "Habis", tak bisa dipilih.
+  final bool soldOut;
 
   const MenuOptionChoice({
     required this.id,
@@ -19,6 +21,7 @@ class MenuOptionChoice {
     this.isDefault = false,
     this.isActive = true,
     this.stock = const [],
+    this.soldOut = false,
   });
 
   factory MenuOptionChoice.fromJson(Map<String, dynamic> j) => MenuOptionChoice(
@@ -27,6 +30,7 @@ class MenuOptionChoice {
         priceDelta: j['price_delta'] is num ? (j['price_delta'] as num).round() : int.tryParse('${j['price_delta']}') ?? 0,
         isDefault: j['is_default'] == true,
         isActive: j['is_active'] != false,
+        soldOut: j['sold_out'] == true,
         stock: (j['stock'] is List ? j['stock'] as List : const [])
             .whereType<Map>()
             .map((e) => ChoiceStock.fromJson(Map<String, dynamic>.from(e)))
@@ -144,7 +148,7 @@ List<String> defaultChoiceIds(List<MenuOptionGroup> groups) {
   final out = <String>[];
   for (final g in groups) {
     if (!g.required) continue;
-    final defs = g.choices.where((c) => c.isDefault).map((c) => c.id).toList();
+    final defs = g.choices.where((c) => c.isDefault && !c.soldOut).map((c) => c.id).toList();
     out.addAll(g.single ? defs.take(1) : defs);
   }
   return out;
@@ -288,6 +292,10 @@ class MenuVariant {
 }
 
 /// Varian yg bisa dipilih (tersedia); kosong = menu tanpa varian.
+/// Varian sedang tak bisa dijual (nonaktif / stok atau bahan resep habis).
+bool variantSoldOut(MenuVariant v) =>
+    !v.isAvailable || (v.trackStock && !v.hasRecipe && v.stockQty <= 0) || (v.hasRecipe && v.recipePortions == 0);
+
 List<MenuVariant> sellableVariants(List<MenuVariant> vs) =>
     vs.length >= 2 ? vs.where((v) => v.isAvailable).toList() : const [];
 

@@ -40,6 +40,7 @@ import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/op
 import {
   cartKey,
   describeChoices,
+  withOverrides,
   parseCartKey,
   parseOptionGroups,
   parseVariants,
@@ -338,7 +339,7 @@ export default function KasirPage() {
           lowStockThreshold: v.low_stock_threshold ?? null,
           hasRecipe: v.has_recipe,
           recipePortions: v.recipe_portions,
-          optionGroups: it.optionGroups,
+          optionGroups: withOverrides(it.optionGroups, v.option_overrides),
           parentId: it.id,
         };
       });
@@ -515,6 +516,49 @@ export default function KasirPage() {
     toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
     return false;
   };
+  // Target pemilih opsi/varian; varian habis ditandai (stok/bahan resep 0).
+  const pickerTarget = (item: CatalogItem, edit?: OptionPickerTarget["edit"]): OptionPickerTarget => ({
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    groups: item.optionGroups || [],
+    variants: sellableVariants(item.variants).map((v) => {
+      const entry = catalogById[v.id];
+      return {
+        id: v.id,
+        name: v.name,
+        price: v.price,
+        soldOut: entry ? stockLimit(entry) === 0 : false,
+        optionOverrides: v.option_overrides,
+      };
+    }),
+    edit,
+  });
+  // Ubah varian/opsi/qty baris keranjang (ketuk nama baris).
+  const editLine = (l: CartLine) => {
+    const parent = catalogById[l.item.parentId || l.item.id];
+    if (!parent) return;
+    setOptionTarget(pickerTarget(parent, { key: l.key, choiceIds: l.choiceIds, qty: l.qty, variantId: l.item.id }));
+  };
+  const replaceLine = (oldKey: string, id: string, choiceIds: string[], qty: number) => {
+    const key = cartKey(id, choiceIds);
+    const item = catalogById[id];
+    const limit = item ? stockLimit(item) : null;
+    // Total menu ini setelah diganti (lintas kombinasi opsi), tanpa baris lama.
+    const after = qtyOfItem(id) - (parseCartKey(oldKey).id === id ? cart[oldKey] || 0 : 0) + qty;
+    if (limit != null && after > limit) {
+      toast.error(limit === 0 ? `Stok "${item!.name}" habis` : `Stok "${item!.name}" tinggal ${qtyLabel(item!)}`);
+      return;
+    }
+    discardPending();
+    setCart((c) => {
+      const next = { ...c };
+      delete next[oldKey];
+      next[key] = (key === oldKey ? 0 : next[key] || 0) + qty;
+      return next;
+    });
+    setOptionTarget(null);
+  };
   // Menu ber-opsi → buka pemilih dulu; selainnya langsung masuk keranjang.
   const [optionTarget, setOptionTarget] = useState<OptionPickerTarget | null>(null);
   const add = (id: string) => {
@@ -522,13 +566,7 @@ export default function KasirPage() {
     const variants = sellableVariants(item?.variants);
     if (item && (item.optionGroups?.length || variants.length)) {
       if (!variants.length && !canAddMore(id)) return;
-      setOptionTarget({
-        id,
-        name: item.name,
-        price: item.price,
-        groups: item.optionGroups || [],
-        variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
-      });
+      setOptionTarget(pickerTarget(item));
       return;
     }
     if (!canAddMore(id)) return;
@@ -1167,6 +1205,7 @@ export default function KasirPage() {
           >
             <CartBody
               cartLines={cartLines}
+              onEditLine={editLine}
               total={effectiveTotal}
               baseTotal={total}
               ruleActive={hasRuleEffect}
@@ -1241,6 +1280,7 @@ export default function KasirPage() {
             </div>
             <CartBody
               cartLines={cartLines}
+              onEditLine={editLine}
               total={effectiveTotal}
               baseTotal={total}
               ruleActive={hasRuleEffect}
@@ -1336,7 +1376,12 @@ export default function KasirPage() {
       <OptionPickerDialog
         target={optionTarget}
         onClose={() => setOptionTarget(null)}
-        onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(variantId || optionTarget.id, choiceIds, qty)}
+        onConfirm={(choiceIds, qty, variantId) => {
+          if (!optionTarget) return;
+          const id = variantId || optionTarget.id;
+          if (optionTarget.edit) replaceLine(optionTarget.edit.key, id, choiceIds, qty);
+          else addWithOptions(id, choiceIds, qty);
+        }}
       />
       <QtyInputDialog
         open={qtyEdit !== null}
@@ -1603,6 +1648,7 @@ function CartBody({
   onAdd,
   onDec,
   onEditQty,
+  onEditLine,
   onClear,
   onPay,
   onOpenBon,
@@ -1637,6 +1683,7 @@ function CartBody({
   onAdd: (k: string) => void;
   onDec: (k: string) => void;
   onEditQty: (key: string, name: string, qty: number) => void;
+  onEditLine: (l: CartLine) => void;
   onClear: () => void;
   onPay: () => void;
   onOpenBon: () => void;
@@ -1700,8 +1747,15 @@ function CartBody({
                   <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                     {l.item.name}
                   </div>
-                  {l.options.length ? (
-                    <div className="text-[11px] text-blue-600 dark:text-blue-300">{l.options.join(", ")}</div>
+                  {l.options.length || l.item.parentId ? (
+                    <button
+                      type="button"
+                      onClick={() => onEditLine(l)}
+                      className="text-left text-[11px] text-blue-600 hover:underline dark:text-blue-300"
+                    >
+                      {l.options.length ? `${l.options.join(" · ")}  ` : ""}
+                      <span className="underline">Ubah</span>
+                    </button>
                   ) : null}
                   <div className="text-[11px] tabular-nums text-slate-400">
                     {l.qty} × {formatIDR(l.unitPrice)}

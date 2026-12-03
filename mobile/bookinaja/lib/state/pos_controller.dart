@@ -537,6 +537,18 @@ class PosController extends ChangeNotifier {
     return addLine(CartLine(l.item, 1, l.choiceIds, l.options, l.unitPrice));
   }
 
+  /// Ganti baris keranjang (ubah varian/opsi/qty). Gagal stok → baris lama
+  /// dikembalikan & pesan error dikembalikan.
+  String? replaceLine(String oldKey, CartLine line) {
+    final old = _cart.remove(oldKey);
+    final err = addLine(line);
+    if (err != null && old != null) {
+      _cart[oldKey] = old;
+      notifyListeners();
+    }
+    return err;
+  }
+
   /// Kurangi 1 dari baris keranjang (hapus bila tinggal 1).
   void decLine(String key) {
     final line = _cart[key];

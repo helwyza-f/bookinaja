@@ -28,6 +28,9 @@ type Choice struct {
 	IsActive   bool      `db:"is_active" json:"is_active"`
 	// Efek stok pilihan (mis. Cup → 1 pcs cup 14oz). Hanya diisi di katalog admin.
 	Stock []ChoiceStock `db:"-" json:"stock,omitempty"`
+	// SoldOut: bahan yg dipotong pilihan ini sudah habis (modul stok aktif,
+	// stok minus tak diizinkan) → tampil "Habis" & tak bisa dipilih di kasir.
+	SoldOut bool `db:"-" json:"sold_out,omitempty"`
 }
 
 // ChoiceStock = bahan yang dipotong per 1 porsi bila pilihan ini dipilih.
@@ -232,11 +235,44 @@ func loadLinks(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (
 }
 
 // ForTenant → grup opsi yang berlaku per item jual tenant (overlay katalog).
+// soldOutChoices → pilihan yang bahannya (dilacak & pernah diisi) sudah habis.
+// Hanya berlaku bila modul stok aktif & stok minus tak diizinkan. Best-effort.
+func soldOutChoices(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) map[uuid.UUID]bool {
+	ids := []uuid.UUID{}
+	if err := sqlx.SelectContext(ctx, q, &ids, `
+		SELECT DISTINCT s.choice_id
+		FROM option_choice_stock s
+		JOIN fnb_items fi ON fi.id = s.ingredient_id
+		JOIN tenants t ON t.id = fi.tenant_id
+		WHERE fi.tenant_id = $1 AND fi.track_stock AND fi.stock_qty <= 0
+		  AND t.inventory_enabled AND NOT t.inventory_allow_negative
+		  AND EXISTS (SELECT 1 FROM stock_movements m WHERE m.item_id = fi.id)`, tenantID); err != nil {
+		return nil
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
+}
+
+func markSoldOut(groups map[uuid.UUID]*Group, sold map[uuid.UUID]bool) {
+	if len(sold) == 0 {
+		return
+	}
+	for _, g := range groups {
+		for i := range g.Choices {
+			g.Choices[i].SoldOut = sold[g.Choices[i].ID]
+		}
+	}
+}
+
 func ForTenant(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (map[uuid.UUID][]Group, error) {
 	groups, err := loadActive(ctx, q, tenantID)
 	if err != nil || len(groups) == 0 {
 		return map[uuid.UUID][]Group{}, err
 	}
+	markSoldOut(groups, soldOutChoices(ctx, q, tenantID))
 	links, err := loadLinks(ctx, q, tenantID)
 	if err != nil {
 		return nil, err

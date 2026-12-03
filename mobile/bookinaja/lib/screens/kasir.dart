@@ -850,6 +850,23 @@ Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async
   if (err != null) BkToast.error(context, err);
 }
 
+/// Ubah varian/opsi satu baris keranjang (ketuk nama baris).
+Future<void> _editLineOptions(BuildContext context, PosController ctrl, CartLine l) async {
+  final parentId = l.item.parentId ?? l.item.id;
+  final m = (ctrl.menu.data ?? const <MenuItem>[]).where((x) => x.id == parentId).firstOrNull;
+  if (m == null || (!m.hasOptions && !m.hasVariants)) return;
+  final pick = await showOptionPicker(
+    context,
+    m,
+    initialChoiceIds: l.choiceIds,
+    initialQty: l.qty,
+    initialVariantId: l.item.id,
+  );
+  if (pick == null || !context.mounted) return;
+  final err = ctrl.replaceLine(l.key, CartLine.withOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty));
+  if (err != null) BkToast.error(context, err);
+}
+
 /// Atur qty satu baris keranjang (menu + kombinasi opsi).
 Future<void> _editLineQty(BuildContext context, PosController ctrl, CartLine l) async {
   final qty = await showQtyInput(context, name: l.item.name, current: l.qty);
@@ -1232,13 +1249,21 @@ class _CartBody extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Column(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: l.options.isNotEmpty || l.item.parentId != null
+                            ? () => _editLineOptions(context, ctrl, l)
+                            : null,
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(l.item.name, style: BKText.bodyStrong),
-                          if (l.options.isNotEmpty)
-                            Text(
-                              l.options.join(', '),
+                          if (l.options.isNotEmpty || l.item.parentId != null)
+                            Text.rich(
+                              TextSpan(children: [
+                                if (l.options.isNotEmpty) TextSpan(text: '${l.options.join(' · ')}  '),
+                                const TextSpan(text: 'Ubah', style: TextStyle(decoration: TextDecoration.underline)),
+                              ]),
                               style: BKText.captionN.copyWith(color: BK.accent),
                             ),
                           const SizedBox(height: 2),
@@ -1247,6 +1272,7 @@ class _CartBody extends StatelessWidget {
                             style: BKText.captionN,
                           ),
                         ],
+                      ),
                       ),
                     ),
                     const SizedBox(width: 8),

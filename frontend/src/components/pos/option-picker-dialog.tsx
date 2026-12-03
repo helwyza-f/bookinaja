@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   defaultChoiceIds,
-  describeChoices,
   formatDelta,
   validateChoices,
+  type MenuOptionChoice,
   type MenuOptionGroup,
 } from "@/lib/menu-options";
 
@@ -19,13 +19,22 @@ const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
 // variants (Fase 3): pilih ukuran/jenis dulu — harga ikut varian; id hasil =
 // id varian (baris item sendiri). Kosong = menu tanpa varian.
-export type PickerVariant = { id: string; name: string; price: number };
+export type PickerVariant = {
+  id: string;
+  name: string;
+  price: number;
+  soldOut?: boolean;
+  /** Harga khusus opsi utk varian ini (choice_id → delta). */
+  optionOverrides?: Record<string, number>;
+};
 export type OptionPickerTarget = {
   id: string;
   name: string;
   price: number;
   groups: MenuOptionGroup[];
   variants?: PickerVariant[];
+  /** Ubah baris keranjang yg ada (tombol jadi "Simpan"). */
+  edit?: { key: string; choiceIds: string[]; qty: number; variantId?: string };
 };
 
 export function OptionPickerDialog({
@@ -40,9 +49,50 @@ export function OptionPickerDialog({
   return (
     <Dialog open={target != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[calc(100vw-2rem)] max-w-sm overflow-hidden p-0">
-        {target ? <PickerBody key={target.id} target={target} onConfirm={onConfirm} /> : null}
+        {target ? <PickerBody key={target.edit?.key ?? target.id} target={target} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Pilihan tunggal ≤4 dgn nama pendek → chip (1 klik, dialog lebih pendek).
+const asChips = (g: MenuOptionGroup) =>
+  g.max_select === 1 && g.choices.length <= 4 && g.choices.every((c) => c.name.length <= 14);
+
+function Chip({
+  label,
+  sub,
+  on,
+  soldOut,
+  onClick,
+}: {
+  label: string;
+  sub?: string;
+  on: boolean;
+  soldOut?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={soldOut}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-11 min-w-[88px] flex-col items-center justify-center rounded-xl border px-3.5 py-1.5 text-sm transition",
+        soldOut
+          ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-white/10 dark:bg-white/5"
+          : on
+            ? "border-blue-500 bg-blue-50 font-semibold text-blue-700 ring-1 ring-blue-500 dark:bg-blue-500/10 dark:text-blue-200"
+            : "border-slate-200 text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:text-slate-100 dark:hover:bg-white/5",
+      )}
+    >
+      <span className={cn(soldOut && "line-through")}>{label}</span>
+      {soldOut ? (
+        <span className="text-[11px] font-bold text-red-500">Habis</span>
+      ) : sub ? (
+        <span className={cn("text-[11px] tabular-nums", on ? "text-blue-600 dark:text-blue-300" : "text-slate-400")}>{sub}</span>
+      ) : null}
+    </button>
   );
 }
 
@@ -54,15 +104,29 @@ function PickerBody({
   onConfirm: (choiceIds: string[], qty: number, variantId?: string) => void;
 }) {
   const variants = target.variants || [];
-  const [variantId, setVariantId] = useState<string>(() => (variants.find((v) => v.id === target.id) ?? variants[0])?.id ?? "");
+  const editing = target.edit != null;
+  const [variantId, setVariantId] = useState<string>(() => {
+    const want = target.edit?.variantId ?? target.id;
+    const sel = variants.find((v) => v.id === want);
+    if (sel && !sel.soldOut) return sel.id;
+    return (variants.find((v) => !v.soldOut) ?? sel ?? variants[0])?.id ?? "";
+  });
   const variant = variants.find((v) => v.id === variantId);
   const basePrice = variant ? variant.price : target.price;
-  const [picked, setPicked] = useState<string[]>(() => defaultChoiceIds(target.groups));
-  const [qty, setQty] = useState(1);
-  const { delta } = describeChoices(target.groups, picked);
+  const [picked, setPicked] = useState<string[]>(() => target.edit?.choiceIds ?? defaultChoiceIds(target.groups));
+  const [qty, setQty] = useState(target.edit?.qty ?? 1);
+  const [tried, setTried] = useState(false);
+  const deltaOf = (c: MenuOptionChoice) => variant?.optionOverrides?.[c.id] ?? c.price_delta;
+  const lines = target.groups.flatMap((g) => g.choices.filter((c) => picked.includes(c.id)).map((c) => ({ name: c.name, delta: deltaOf(c) })));
+  const delta = lines.reduce((a, l) => a + l.delta, 0);
+  const paid = lines.filter((l) => l.delta > 0);
   const error = validateChoices(target.groups, picked);
+  const variantBlocked = !!variant?.soldOut;
+  const missing = (g: MenuOptionGroup) => g.required && !g.choices.some((c) => picked.includes(c.id));
 
-  const toggle = (g: MenuOptionGroup, choiceId: string) => {
+  const toggle = (g: MenuOptionGroup, c: MenuOptionChoice) => {
+    if (c.sold_out) return;
+    const choiceId = c.id;
     setPicked((cur) => {
       const inGroup = new Set(g.choices.map((c) => c.id));
       const has = cur.includes(choiceId);
@@ -78,111 +142,162 @@ function PickerBody({
     });
   };
 
+  const header = (title: string, hint: string, isMissing: boolean) => (
+    <div className="mb-2 flex items-baseline gap-2">
+      <span className="text-sm font-semibold text-slate-900 dark:text-white">{title}</span>
+      <span className={cn("text-xs", isMissing ? "font-bold text-red-500" : "text-slate-400")}>
+        {isMissing ? "Belum dipilih" : hint}
+      </span>
+    </div>
+  );
+
   return (
     <div className="flex max-h-[80vh] flex-col">
       <div className="px-5 pb-2 pt-5">
         <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
           {target.name}
         </DialogTitle>
-        <p className="text-sm text-slate-400">{rp(basePrice)}</p>
+        <p className="text-sm text-slate-400">
+          {rp(basePrice + delta)}
+          {variant ? ` · ${variant.name}` : ""}
+        </p>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-3">
         {variants.length ? (
           <div>
-            <div className="mb-1.5 flex items-baseline gap-2">
-              <span className="text-sm font-semibold text-slate-900 dark:text-white">Varian</span>
-              <span className="text-xs text-slate-400">Wajib · pilih 1</span>
-            </div>
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
-              {variants.map((v) => {
-                const on = v.id === variantId;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => setVariantId(v.id)}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/5"
-                  >
-                    <span
-                      className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                        on ? "border-blue-500 bg-blue-500 text-white" : "border-slate-300 dark:border-white/20",
-                      )}
-                    >
-                      {on ? <Check className="h-3 w-3" /> : null}
-                    </span>
-                    <span className="flex-1 text-sm text-slate-800 dark:text-slate-100">{v.name}</span>
-                    <span className="text-sm tabular-nums text-slate-500">{rp(v.price)}</span>
-                  </button>
-                );
-              })}
+            {header("Ukuran / varian", "Wajib · pilih 1", false)}
+            <div className="flex flex-wrap gap-2">
+              {variants.map((v) => (
+                <Chip
+                  key={v.id}
+                  label={v.name}
+                  sub={rp(v.price)}
+                  on={v.id === variantId}
+                  soldOut={v.soldOut}
+                  onClick={() => setVariantId(v.id)}
+                />
+              ))}
             </div>
           </div>
         ) : null}
-        {target.groups.map((g) => (
-          <div key={g.id}>
-            <div className="mb-1.5 flex items-baseline gap-2">
-              <span className="text-sm font-semibold text-slate-900 dark:text-white">{g.name}</span>
-              <span className="text-xs text-slate-400">
-                {g.required ? "Wajib" : "Opsional"}
-                {g.max_select === 1 ? " · pilih 1" : g.max_select > 1 ? ` · maks ${g.max_select}` : ""}
-              </span>
+        {target.groups.map((g) => {
+          const isMissing = tried && missing(g);
+          const n = g.choices.filter((c) => picked.includes(c.id)).length;
+          const hint = `${g.required ? "Wajib" : "Opsional"}${
+            g.max_select === 1 ? " · pilih 1" : g.max_select > 1 ? ` · ${n}/${g.max_select}` : ""
+          }`;
+          return (
+            <div key={g.id}>
+              {header(g.name, hint, isMissing)}
+              {asChips(g) ? (
+                <div className="flex flex-wrap gap-2">
+                  {g.choices.map((c) => (
+                    <Chip
+                      key={c.id}
+                      label={c.name}
+                      sub={formatDelta(deltaOf(c)) || undefined}
+                      on={picked.includes(c.id)}
+                      soldOut={c.sold_out}
+                      onClick={() => toggle(g, c)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    "divide-y divide-slate-100 rounded-xl border dark:divide-white/5",
+                    isMissing ? "border-red-400" : "border-slate-200 dark:border-white/10",
+                  )}
+                >
+                  {g.choices.map((c) => {
+                    const on = picked.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={c.sold_out}
+                        onClick={() => toggle(g, c)}
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:hover:bg-white/5"
+                      >
+                        <span
+                          className={cn(
+                            "flex h-5 w-5 shrink-0 items-center justify-center border",
+                            g.max_select === 1 ? "rounded-full" : "rounded-md",
+                            c.sold_out
+                              ? "border-slate-200 dark:border-white/10"
+                              : on
+                                ? "border-blue-500 bg-blue-500 text-white"
+                                : "border-slate-300 dark:border-white/20",
+                          )}
+                        >
+                          {on ? <Check className="h-3 w-3" /> : null}
+                        </span>
+                        <span
+                          className={cn(
+                            "flex-1 text-sm",
+                            c.sold_out ? "text-slate-400 line-through" : "text-slate-800 dark:text-slate-100",
+                          )}
+                        >
+                          {c.name}
+                        </span>
+                        {c.sold_out ? (
+                          <span className="text-xs font-bold text-red-500">Habis</span>
+                        ) : (
+                          <span className="text-sm tabular-nums text-slate-500">{formatDelta(deltaOf(c))}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
-              {g.choices.map((c) => {
-                const on = picked.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => toggle(g, c.id)}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/5"
-                  >
-                    <span
-                      className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center border",
-                        g.max_select === 1 ? "rounded-full" : "rounded-md",
-                        on ? "border-blue-500 bg-blue-500 text-white" : "border-slate-300 dark:border-white/20",
-                      )}
-                    >
-                      {on ? <Check className="h-3 w-3" /> : null}
-                    </span>
-                    <span className="flex-1 text-sm text-slate-800 dark:text-slate-100">{c.name}</span>
-                    <span className="text-sm tabular-nums text-slate-500">{formatDelta(c.price_delta)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <div className="flex items-center gap-3 border-t border-slate-100 px-5 py-4 dark:border-white/10">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
-            aria-label="Kurangi"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
+      <div className="border-t border-slate-100 px-5 py-4 dark:border-white/10">
+        {paid.length ? (
+          <p className="mb-2 text-xs tabular-nums text-slate-400">
+            {rp(basePrice)}
+            {paid.map((l) => ` + ${l.name} ${Math.round(l.delta).toLocaleString("id-ID")}`).join("")}
+            {qty > 1 ? `  ×${qty}` : ""}
+          </p>
+        ) : null}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              aria-label="Kurangi"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="w-7 text-center text-sm font-bold tabular-nums">{qty}</span>
+            <button
+              type="button"
+              onClick={() => setQty((q) => Math.min(999, q + 1))}
+              aria-label="Tambah"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <Button
+            className={cn("h-10 flex-1 truncate rounded-xl", (error || variantBlocked) && "bg-slate-400 hover:bg-slate-400")}
+            // Tetap bisa diklik saat belum lengkap → tandai grup yg kurang.
+            onClick={() => {
+              if (error || variantBlocked) {
+                setTried(true);
+                return;
+              }
+              onConfirm(picked, qty, variant?.id);
+            }}
           >
-            <Minus className="h-4 w-4" />
-          </button>
-          <span className="w-7 text-center text-sm font-bold tabular-nums">{qty}</span>
-          <button
-            type="button"
-            onClick={() => setQty((q) => Math.min(999, q + 1))}
-            aria-label="Tambah"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
+            {variantBlocked
+              ? "Varian ini habis"
+              : (error ?? `${editing ? "Simpan" : "Tambah"} · ${rp((basePrice + delta) * qty)}`)}
+          </Button>
         </div>
-        <Button
-          className="h-10 flex-1 rounded-xl"
-          disabled={error != null}
-          onClick={() => onConfirm(picked, qty, variant?.id)}
-        >
-          {error ?? `Tambah · ${rp((basePrice + delta) * qty)}`}
-        </Button>
       </div>
     </div>
   );

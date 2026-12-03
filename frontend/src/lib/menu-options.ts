@@ -10,6 +10,8 @@ export type MenuOptionChoice = {
   is_active?: boolean;
   // Efek stok (katalog admin): bahan dipotong per porsi bila pilihan ini dipilih.
   stock?: ChoiceStock[];
+  /** Bahan pilihan ini habis (server) → "Habis", tak bisa dipilih. */
+  sold_out?: boolean;
 };
 
 export type ChoiceStock = { ingredient_id: string; ingredient_name?: string; qty: number; unit: string };
@@ -50,6 +52,7 @@ export function parseOptionGroups(raw: unknown): MenuOptionGroup[] {
           price_delta: Number(c.price_delta || 0),
           is_default: c.is_default === true,
           is_active: c.is_active !== false,
+          sold_out: c.sold_out === true,
         })),
       };
     })
@@ -61,7 +64,7 @@ export function defaultChoiceIds(groups: MenuOptionGroup[]): string[] {
   const out: string[] = [];
   for (const g of groups) {
     if (!g.required) continue;
-    const defs = g.choices.filter((c) => c.is_default);
+    const defs = g.choices.filter((c) => c.is_default && !c.sold_out);
     out.push(...(g.max_select === 1 ? defs.slice(0, 1) : defs).map((c) => c.id));
   }
   return out;
@@ -218,6 +221,15 @@ export function parseVariants(raw: unknown): MenuVariant[] {
           : undefined,
     }))
     .filter((v) => v.id);
+}
+
+/** Grup opsi dgn harga khusus varian (choice_id → delta) diterapkan. */
+export function withOverrides(groups: MenuOptionGroup[] | undefined, ov?: Record<string, number>): MenuOptionGroup[] {
+  if (!groups || !ov || !Object.keys(ov).length) return groups || [];
+  return groups.map((g) => ({
+    ...g,
+    choices: g.choices.map((c) => (ov[c.id] != null ? { ...c, price_delta: Number(ov[c.id]) } : c)),
+  }));
 }
 
 /** Varian yang bisa dipilih (tersedia). Kosong = menu tanpa varian. */

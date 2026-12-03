@@ -62,10 +62,34 @@ class MenuItem {
       lowStockThreshold: v.lowStockThreshold,
       hasRecipe: v.hasRecipe,
       recipePortions: v.recipePortions,
-      optionGroups: optionGroups,
+      optionGroups: v.optionOverrides.isEmpty ? optionGroups : _withOverrides(optionGroups, v.optionOverrides),
       parentId: id,
     );
   }
+
+  /// Grup opsi dgn harga khusus varian (choice_id → delta) diterapkan.
+  static List<MenuOptionGroup> _withOverrides(List<MenuOptionGroup> gs, Map<String, int> ov) => [
+        for (final g in gs)
+          MenuOptionGroup(
+            id: g.id,
+            name: g.name,
+            required: g.required,
+            maxSelect: g.maxSelect,
+            isActive: g.isActive,
+            choices: [
+              for (final c in g.choices)
+                MenuOptionChoice(
+                  id: c.id,
+                  name: c.name,
+                  priceDelta: ov[c.id] ?? c.priceDelta,
+                  isDefault: c.isDefault,
+                  isActive: c.isActive,
+                  stock: c.stock,
+                  soldOut: c.soldOut,
+                ),
+            ],
+          ),
+      ];
 
   bool get hasImage => imageUrl.trim().isNotEmpty;
 
