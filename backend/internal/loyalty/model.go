@@ -118,6 +118,8 @@ type Program struct {
 	Config     JSONRaw   `db:"config" json:"config"`
 	CreatedAt  time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt  time.Time `db:"updated_at" json:"updated_at"`
+	// KindChangedAt: terakhir ganti tipe; ledger sebelum ini = tipe lama (disembunyikan).
+	KindChangedAt *time.Time `db:"kind_changed_at" json:"kind_changed_at,omitempty"`
 }
 
 // Card = kartu loyalti satu (tenant, customer).

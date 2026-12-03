@@ -100,8 +100,13 @@ func (r *Repository) UpsertProgram(ctx context.Context, p *Program) (*Program, e
 		return nil, err
 	}
 
-	// Ganti tipe → reset progress kartu (riwayat ledger tetap).
+	// Ganti tipe → reset progress kartu (riwayat ledger tetap, tapi disembunyikan
+	// dari aktivitas via kind_changed_at).
 	if prevKind != "" && prevKind != p.Kind {
+		if err := tx.GetContext(ctx, &out, `
+			UPDATE loyalty_programs SET kind_changed_at = NOW() WHERE id = $1 RETURNING *`, out.ID); err != nil {
+			return nil, err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE loyalty_cards
 			SET counter = 0, target = NULL, tier_label = NULL, status = NULL, valid_until = NULL, updated_at = NOW()
@@ -1146,9 +1151,13 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit strin
 	var s Stats
 	err := r.db.GetContext(ctx, &s, `
 		SELECT
-			(SELECT COUNT(*) FROM loyalty_cards WHERE tenant_id = $1) AS cardholders,
+			(SELECT COUNT(*) FROM loyalty_cards k WHERE k.tenant_id = $1
+			   AND (k.counter <> 0 OR EXISTS (SELECT 1 FROM loyalty_ledger l JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+			        WHERE l.card_id = k.id AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+					  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')))) AS cardholders,
 			(SELECT COALESCE(SUM(delta),0) FROM loyalty_ledger
 			   WHERE tenant_id = $1 AND unit = $2 AND delta > 0
+			     AND created_at >= COALESCE((SELECT kind_changed_at FROM loyalty_programs WHERE tenant_id = $1), '-infinity')
 			     AND reason IN ('earn_booking','earn_sale','earn_manual')
 			     AND created_at >= date_trunc('month', now())) AS stamps_month,
 			(SELECT COALESCE(SUM(CASE
@@ -1156,6 +1165,7 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit strin
 			          WHEN reason = 'redeem_points' THEN -delta -- poin: total poin ditukar
 			          ELSE 0 END), 0) FROM loyalty_ledger
 			   WHERE tenant_id = $1 AND unit = $2
+			     AND created_at >= COALESCE((SELECT kind_changed_at FROM loyalty_programs WHERE tenant_id = $1), '-infinity')
 			     AND reason IN ('redeem_reward','redeem_points')) AS redeemed_total`,
 		tenantID, unit)
 	if err != nil {
@@ -1180,7 +1190,9 @@ func (r *Repository) RecentActivity(ctx context.Context, tenantID uuid.UUID, lim
 		SELECT l.*, COALESCE(c.name,'') AS customer_name
 		FROM loyalty_ledger l
 		JOIN customers c ON c.id = l.customer_id
-		WHERE l.tenant_id = $1
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		WHERE l.tenant_id = $1 AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')
 		ORDER BY l.created_at DESC LIMIT $2`, tenantID, limit)
 	return rows, err
 }
@@ -1192,7 +1204,11 @@ func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit 
 	}
 	rows := []LedgerEntry{}
 	err := r.db.SelectContext(ctx, &rows, `
-		SELECT * FROM loyalty_ledger WHERE card_id = $1 ORDER BY created_at DESC LIMIT $2`, cardID, limit)
+		SELECT l.* FROM loyalty_ledger l
+		JOIN loyalty_programs p ON p.tenant_id = l.tenant_id
+		WHERE l.card_id = $1 AND l.unit = (CASE p.kind WHEN 'points' THEN 'point' WHEN 'balance' THEN 'balance' WHEN 'visit_pack' THEN 'visit' ELSE 'stamp' END)
+		  AND l.created_at >= COALESCE(p.kind_changed_at, '-infinity')
+		ORDER BY l.created_at DESC LIMIT $2`, cardID, limit)
 	return rows, err
 }
 
