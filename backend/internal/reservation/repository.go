@@ -3229,8 +3229,8 @@ func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingI
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
-		SET discount_amount = $2, loyalty_reward_value = $2, loyalty_reward_card_id = $3
-		WHERE id = $1`, bookingID, disc, cardID); err != nil {
+		SET discount_amount = $2, loyalty_reward_value = $3, loyalty_reward_card_id = $4
+		WHERE id = $1`, bookingID, float64(disc), int(disc), cardID); err != nil {
 		return err
 	}
 	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
