@@ -32,7 +32,136 @@ type BookingInsight = {
     resources: { name: string; bookings: number; hours: number; revenue: number; pct: number }[];
   };
   heatmap: number[][];
+  pipeline?: {
+    next7_count: number; next7_value: number; next30_count: number; next30_value: number;
+    next30_paid: number; next30_due: number; overdue_count: number; overdue_due: number;
+    overdue: { id: string; customer: string; phone: string; resource: string; start_time: string; grand_total: number; balance_due: number }[];
+  };
+  sources?: { online: number; admin: number; same_day: number; days_1_3: number; days_4_7: number; over_7: number };
+  customers?: {
+    unique: number; new: number; returning: number; repeat_rate_pct: number;
+    rewards_redeemed: number; rewards_value: number; points_bookings: number;
+  };
+  extras?: {
+    addon_bookings: number; addon_revenue: number; extend_bookings: number; extend_hours: number;
+    fnb_bookings: number; fnb_revenue: number; addon_attach_pct: number; fnb_attach_pct: number;
+  };
 };
+
+const cardCls = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950";
+
+function SplitBar({ parts }: { parts: { label: string; n: number; cls: string }[] }) {
+  const total = parts.reduce((t, p) => t + p.n, 0);
+  if (total === 0) return <p className="text-xs text-slate-500">Belum ada data.</p>;
+  return (
+    <div className="space-y-2">
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+        {parts.map((p) => (p.n > 0 ? <div key={p.label} className={p.cls} style={{ width: `${(p.n * 100) / total}%` }} /> : null))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        {parts.map((p) => (
+          <span key={p.label} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${p.cls}`} />
+            {p.label} <b className="text-slate-900 dark:text-white">{p.n}</b>
+            <span className="text-slate-400">({Math.round((p.n * 100) / total)}%)</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PipelineCard({ data }: { data: BookingInsight }) {
+  const p = data.pipeline;
+  if (!p) return null;
+  return (
+    <Card className={`space-y-3 ${cardCls}`}>
+      <div>
+        <h2 className="text-sm font-semibold text-slate-950 dark:text-white">Jadwal ke depan</h2>
+        <p className="mt-0.5 text-xs text-slate-500">Booking yang sudah masuk mulai hari ini (tidak ikut filter periode).</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="7 hari ke depan" value={`${p.next7_count} booking`} sub={formatIDR(p.next7_value)} />
+        <Stat label="30 hari ke depan" value={`${p.next30_count} booking`} sub={formatIDR(p.next30_value)} />
+        <Stat label="Sudah dibayar (DP)" value={formatIDR(p.next30_paid)} sub="30 hari ke depan" />
+        <Stat label="Sisa akan ditagih" value={formatIDR(p.next30_due)} sub="30 hari ke depan" />
+      </div>
+      {p.overdue_count > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <div className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+            {p.overdue_count} booking sudah lewat tapi belum lunas · sisa {formatIDR(p.overdue_due)}
+          </div>
+          <div className="mt-2 divide-y divide-amber-200/70 dark:divide-amber-500/20">
+            {p.overdue.map((o) => (
+              <div key={o.id} className="flex items-center justify-between gap-3 py-1.5 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-medium text-slate-900 dark:text-white">{o.customer}</div>
+                  <div className="text-slate-500">
+                    {o.resource} · {new Date(o.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+                  </div>
+                </div>
+                <div className="shrink-0 font-semibold text-amber-900 dark:text-amber-200">{formatIDR(o.balance_due)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function SourcesCard({ data }: { data: BookingInsight }) {
+  const s = data.sources;
+  if (!s) return null;
+  return (
+    <Card className={`space-y-4 ${cardCls}`}>
+      <div>
+        <h2 className="text-sm font-semibold text-slate-950 dark:text-white">Asal booking</h2>
+        <p className="mt-0.5 mb-2 text-xs text-slate-500">Online = dipesan pelanggan sendiri; Admin = diinput staf.</p>
+        <SplitBar parts={[
+          { label: "Online", n: s.online, cls: "bg-blue-500" },
+          { label: "Admin", n: s.admin, cls: "bg-slate-400" },
+        ]} />
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Dipesan berapa lama sebelum main</h3>
+        <SplitBar parts={[
+          { label: "Hari H", n: s.same_day, cls: "bg-rose-400" },
+          { label: "1–3 hari", n: s.days_1_3, cls: "bg-amber-400" },
+          { label: "4–7 hari", n: s.days_4_7, cls: "bg-sky-500" },
+          { label: "> 7 hari", n: s.over_7, cls: "bg-emerald-500" },
+        ]} />
+      </div>
+    </Card>
+  );
+}
+
+function CustomersExtrasCard({ data }: { data: BookingInsight }) {
+  const c = data.customers;
+  const e = data.extras;
+  if (!c || !e) return null;
+  return (
+    <Card className={`space-y-4 ${cardCls}`}>
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-slate-950 dark:text-white">Pelanggan</h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Pelanggan" value={String(c.unique)} sub="yang booking" />
+          <Stat label="Baru" value={String(c.new)} sub="booking pertama" />
+          <Stat label="Kembali" value={String(c.returning)} sub={`repeat ${c.repeat_rate_pct.toLocaleString("id-ID")}%`} />
+          <Stat label="Reward ditukar" value={String(c.rewards_redeemed)} sub={c.rewards_value > 0 ? formatIDR(c.rewards_value) : c.points_bookings > 0 ? `${c.points_bookings} pakai poin` : "stempel/poin"} />
+        </div>
+      </div>
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-slate-950 dark:text-white">Pendapatan tambahan</h2>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <Stat label="Add-on" value={formatIDR(e.addon_revenue)} sub={`${e.addon_bookings} booking (${e.addon_attach_pct.toLocaleString("id-ID")}%)`} />
+          <Stat label="Perpanjangan" value={`${e.extend_bookings} booking`} sub={`+${e.extend_hours.toLocaleString("id-ID")} jam`} />
+          <Stat label="Menu/F&B selama sesi" value={formatIDR(e.fnb_revenue)} sub={`${e.fnb_bookings} booking (${e.fnb_attach_pct.toLocaleString("id-ID")}%)`} />
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 const DAY_LABELS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 // Urutan tampil Senin → Minggu.
@@ -347,6 +476,9 @@ export default function OccupancyReportPage() {
           <BookingSummaryCard data={insight} />
           <OccupancyCard data={insight} />
           <HeatmapCard data={insight} />
+          <PipelineCard data={insight} />
+          <SourcesCard data={insight} />
+          <CustomersExtrasCard data={insight} />
         </>
       ) : null}
 

@@ -3642,6 +3642,7 @@ class _BookingInsightBlock extends StatelessWidget {
           ],
         ]),
       ),
+      ..._BookingMoreBlocks.build(d),
       if (maxCell > 0) ...[
         const SizedBox(height: 20),
         _sectionLabel('JAM RAMAI'),
@@ -3682,6 +3683,151 @@ class _BookingInsightBlock extends StatelessWidget {
         ),
       ],
     ]);
+  }
+}
+
+/// Blok laporan Booking lanjutan: jadwal ke depan & tunggakan, asal booking +
+/// lead time, pelanggan baru/kembali + reward, pendapatan tambahan.
+class _BookingMoreBlocks {
+  static Widget _split(List<(String, num, Color)> parts) {
+    final total = parts.fold<num>(0, (t, p) => t + p.$2);
+    if (total == 0) return Text('Belum ada data.', style: BKText.hintN);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(BK.r6),
+        child: SizedBox(
+          height: 8,
+          child: Row(children: [
+            for (final p in parts)
+              if (p.$2 > 0) Expanded(flex: p.$2.round(), child: Container(color: p.$3)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 12, runSpacing: 4, children: [
+        for (final p in parts)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Text('${p.$1} ${p.$2} (${(p.$2 * 100 / total).round()}%)', style: BKText.hintN),
+          ]),
+      ]),
+    ]);
+  }
+
+  static Widget _kv(String label, String value, [String? sub]) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, style: BKText.bodyMd.copyWith(color: BK.ink2))),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(value, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+            if (sub != null) Text(sub, style: BKText.hintN),
+          ]),
+        ]),
+      );
+
+  static List<Widget> build(BookingInsightData d) {
+    final p = d.pipeline, s = d.sources, c = d.customers, e = d.extras;
+    String rp(String k, Map<String, dynamic> m) => 'Rp ${rupiah(d.n(m, k).round())}';
+    final out = <Widget>[];
+    if (p.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('JADWAL KE DEPAN'),
+        const SizedBox(height: 4),
+        Text('Booking yang sudah masuk mulai hari ini (tak ikut filter periode).', style: BKText.hintN),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(children: [
+            _kv('7 hari ke depan', '${d.n(p, 'next7_count')} booking', rp('next7_value', p)),
+            _kv('30 hari ke depan', '${d.n(p, 'next30_count')} booking', rp('next30_value', p)),
+            _kv('Sudah dibayar (DP)', rp('next30_paid', p)),
+            _kv('Sisa akan ditagih', rp('next30_due', p)),
+          ]),
+        ),
+      ]);
+      if (d.n(p, 'overdue_count') > 0) {
+        out.addAll([
+          const SizedBox(height: 12),
+          BKCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: BK.pend),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${d.n(p, 'overdue_count')} booking lewat belum lunas · sisa ${rp('overdue_due', p)}',
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              for (final o in d.overdue)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${o['customer'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
+                        Text('${o['resource'] ?? '-'} · ${_shortDate('${o['start_time'] ?? ''}')}', style: BKText.hintN),
+                      ]),
+                    ),
+                    Text('Rp ${rupiah((num.tryParse('${o['balance_due'] ?? 0}') ?? 0).round())}',
+                        style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.pend)),
+                  ]),
+                ),
+            ]),
+          ),
+        ]);
+      }
+    }
+    if (s.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('ASAL BOOKING'),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _split([('Online', d.n(s, 'online'), BK.accent), ('Admin', d.n(s, 'admin'), BK.ink3)]),
+            const SizedBox(height: 14),
+            Text('Dipesan berapa lama sebelum main', style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            _split([
+              ('Hari H', d.n(s, 'same_day'), BK.crit),
+              ('1–3 hr', d.n(s, 'days_1_3'), BK.pend),
+              ('4–7 hr', d.n(s, 'days_4_7'), BK.accent),
+              ('>7 hr', d.n(s, 'over_7'), BK.live),
+            ]),
+          ]),
+        ),
+      ]);
+    }
+    if (c.isNotEmpty && e.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 20),
+        _sectionLabel('PELANGGAN & TAMBAHAN'),
+        const SizedBox(height: 8),
+        BKCard(
+          child: Column(children: [
+            _kv('Pelanggan booking', '${d.n(c, 'unique')}', '${d.n(c, 'new')} baru · ${d.n(c, 'returning')} kembali'),
+            _kv('Repeat rate', '${_fmt1(d.n(c, 'repeat_rate_pct').toDouble())}%'),
+            _kv('Reward ditukar', '${d.n(c, 'rewards_redeemed')}',
+                d.n(c, 'rewards_value') > 0 ? rp('rewards_value', c) : null),
+            const Divider(height: 16),
+            _kv('Add-on', rp('addon_revenue', e), '${d.n(e, 'addon_bookings')} booking (${_fmt1(d.n(e, 'addon_attach_pct').toDouble())}%)'),
+            _kv('Perpanjangan', '${d.n(e, 'extend_bookings')} booking', '+${_fmt1(d.n(e, 'extend_hours').toDouble())} jam'),
+            _kv('Menu/F&B selama sesi', rp('fnb_revenue', e), '${d.n(e, 'fnb_bookings')} booking (${_fmt1(d.n(e, 'fnb_attach_pct').toDouble())}%)'),
+          ]),
+        ),
+      ]);
+    }
+    return out;
+  }
+
+  static String _shortDate(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return '-';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${t.day} ${m[t.month - 1]}';
   }
 }
 

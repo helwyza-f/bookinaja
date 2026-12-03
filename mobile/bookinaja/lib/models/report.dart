@@ -340,8 +340,15 @@ class BookingInsightData {
   final List<BookingResourceUsage> resources;
   /// heatmap[weekday 0=Minggu..6][jam 0..23].
   final List<List<int>> heatmap;
+  /// Blok tambahan (Fase 2) — map mentah: pipeline/sources/customers/extras.
+  final Map<String, dynamic> pipeline, sources, customers, extras;
+  final List<Map<String, dynamic>> overdue;
+
+  num n(Map<String, dynamic> m, String k) => num.tryParse('${m[k] ?? 0}') ?? 0;
 
   const BookingInsightData({
+    this.pipeline = const {}, this.sources = const {}, this.customers = const {},
+    this.extras = const {}, this.overdue = const [],
     required this.total, required this.completed, required this.active, required this.upcoming,
     required this.cancelled, required this.noShow, required this.valid, required this.revenue,
     required this.avgValue, required this.hoursSold, required this.avgDuration, required this.avgLeadDays,
@@ -355,7 +362,12 @@ class BookingInsightData {
     final o = res['occupancy'] is Map ? Map<String, dynamic>.from(res['occupancy'] as Map) : <String, dynamic>{};
     final rs = o['resources'] is List ? o['resources'] as List : const [];
     final hm = res['heatmap'] is List ? res['heatmap'] as List : const [];
+    Map<String, dynamic> m(String k) => res[k] is Map ? Map<String, dynamic>.from(res[k] as Map) : <String, dynamic>{};
+    final pipe = m('pipeline');
     return BookingInsightData(
+      pipeline: pipe, sources: m('sources'), customers: m('customers'), extras: m('extras'),
+      overdue: (pipe['overdue'] is List ? pipe['overdue'] as List : const [])
+          .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
       total: _int(s['total']), completed: _int(s['completed']), active: _int(s['active']),
       upcoming: _int(s['upcoming']), cancelled: _int(s['cancelled']), noShow: _int(s['no_show']),
       valid: _int(s['valid']), revenue: _int(s['revenue']), avgValue: _int(s['avg_value']),
