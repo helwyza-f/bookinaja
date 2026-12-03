@@ -51,6 +51,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   bool _loading = true;
   bool _verifyBusy = false;
   bool _acting = false;
+  // Mode Ubah daftar item bon terbuka (kontrol −/+ & opsi tampil).
+  bool _editingItems = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
 
   /// Batas jumlah event sebelum timeline diciutkan secara default.
@@ -357,6 +359,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         _sectionHeader(
           'Item transaksi',
           subtitle: items.isEmpty ? 'Belum ada item yang bisa ditampilkan' : '${items.length} item unik',
+          trailing: items.any(_canEditItem)
+              ? TextButton.icon(
+                  onPressed: () => setState(() => _editingItems = !_editingItems),
+                  icon: Icon(_editingItems ? Icons.check_rounded : Icons.edit_outlined, size: 16),
+                  label: Text(_editingItems ? 'Selesai' : 'Ubah'),
+                )
+              : null,
         ),
         const SizedBox(height: 10),
         if (items.isEmpty)
@@ -1541,48 +1550,42 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   Widget _itemRow(PosOrderLine item, {required bool last, required PosOrder order}) {
-    final editable = _canEditItem(item);
+    final editing = _editingItems && _canEditItem(item);
     final sp = splitOptionLabels(item.options);
     final hasOptions = item.options.isNotEmpty || item.choiceIds.isNotEmpty;
+    // Opsi ringkas 1 baris: gratis + "+ Whipped Cream 5.000".
+    final optLine = [
+      ...sp.free,
+      for (final p in sp.paid) '+ ${p.name} ${rupiah(p.delta)}',
+    ].join(' · ');
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Nama (lebar penuh) + total baris.
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-                    child: Text('${item.quantity}×',
-                        style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 12),
+                  if (!editing) ...[
+                    SizedBox(
+                      width: 28,
+                      child: Text('${item.quantity}×',
+                          style: BKText.bodyStrong.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(item.name, style: BKText.bodyStrong),
-                        if (sp.free.isNotEmpty) ...[
+                        if (optLine.isNotEmpty) ...[
                           const SizedBox(height: 2),
-                          Text(sp.free.join(' · '), style: BKText.captionN),
+                          Text(optLine, style: BKText.captionN),
                         ],
-                        for (final p in sp.paid)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Row(children: [
-                              Expanded(child: Text('+ ${p.name}', style: BKText.captionN.copyWith(color: BK.ink2))),
-                              Text('+${rupiah(p.delta * item.quantity)}',
-                                  style: BKText.captionN.copyWith(color: BK.ink2)),
-                            ]),
-                          ),
-                        if (item.quantity > 1) ...[
+                        if (item.quantity > 1 && !editing) ...[
                           const SizedBox(height: 2),
                           Text('@ Rp${rupiah(item.unitPrice)}', style: BKText.captionN),
                         ],
@@ -1593,14 +1596,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   Text('Rp${rupiah(item.subtotal)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900)),
                 ],
               ),
-              // Kontrol bon terbuka: Ubah opsi (kiri) · stepper (kanan).
-              if (editable) ...[
-                const SizedBox(height: 10),
+              if (editing) ...[
+                const SizedBox(height: 8),
                 Row(
                   children: [
-                    const SizedBox(width: 46),
                     if (hasOptions)
-                      _pillButton(Icons.tune_rounded, 'Ubah opsi', () => _editItemOptions(order, item)),
+                      _pillButton(Icons.tune_rounded, 'Opsi', () => _editItemOptions(order, item)),
                     const Spacer(),
                     _stepBtn(
                       item.quantity <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded,
@@ -1619,10 +1620,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       ),
                     ),
                     _stepBtn(Icons.add_rounded, BK.ink, () => _applyEdit(order, item, qty: item.quantity + 1)),
-                    if (item.quantity > 1) ...[
-                      const SizedBox(width: 6),
-                      _stepBtn(Icons.delete_outline_rounded, BK.crit, () => _confirmRemove(order, item)),
-                    ],
                   ],
                 ),
               ],
