@@ -560,6 +560,7 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
                 WHEN t.subscription_status = 'suspended' THEN 'suspended'
                 ELSE 'inactive'
             END as status,
+            t.is_demo,
             t.address,
             t.whatsapp_number,
             t.instagram_url,
@@ -1524,15 +1525,17 @@ func parsePostgresArray(value string) []string {
 func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
 	metrics := map[string]any{}
 	metricRows, err := r.db.QueryxContext(ctx, `
-		WITH operational AS (
+		WITH operational_all AS (
 			SELECT tenant_id, created_at, paid_amount::numeric AS paid_amount FROM bookings
 			WHERE deleted_at IS NULL AND status <> 'cancelled'
 			UNION ALL
 			SELECT tenant_id, created_at, paid_amount::numeric FROM sales_orders WHERE status <> 'cancelled'
+		), operational AS (
+			SELECT * FROM operational_all WHERE tenant_id NOT IN (SELECT id FROM tenants WHERE is_demo)
 		)
 		SELECT
 			(SELECT COUNT(DISTINCT tenant_id) FROM operational WHERE created_at >= NOW()-INTERVAL '7 days') AS active_tenants_7d,
-			(SELECT COUNT(*) FROM tenants WHERE subscription_status='active' AND subscription_current_period_end > NOW()) AS paying_tenants,
+			(SELECT COUNT(*) FROM tenants WHERE NOT is_demo AND subscription_status='active' AND subscription_current_period_end > NOW()) AS paying_tenants,
 			(SELECT COALESCE(SUM(amount),0) FROM billing_orders WHERE status IN ('settlement','capture','paid') AND created_at >= date_trunc('month', NOW())) AS mrr_month,
 			(SELECT COALESCE(SUM(paid_amount),0) FROM operational WHERE created_at >= NOW()-INTERVAL '30 days') AS gmv_30d,
 			(SELECT COALESCE(SUM(paid_amount),0) FROM operational WHERE created_at >= NOW()-INTERVAL '60 days' AND created_at < NOW()-INTERVAL '30 days') AS previous_gmv_30d`)
@@ -1550,8 +1553,8 @@ func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
 	actions := map[string]any{}
 	actionRows, err := r.db.QueryxContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM leads WHERE stage NOT IN ('won','lost') AND next_follow_up_at IS NOT NULL AND next_follow_up_at <= NOW()) AS follow_up_due,
-		(SELECT COUNT(*) FROM tenants WHERE subscription_status='trial' AND subscription_current_period_end BETWEEN NOW() AND NOW()+INTERVAL '3 days') AS trials_ending,
-		(SELECT COUNT(*) FROM tenants t WHERE t.created_at<NOW()-INTERVAL '7 days' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.tenant_id=t.id AND b.created_at>=NOW()-INTERVAL '7 days' AND b.status<>'cancelled') AND NOT EXISTS (SELECT 1 FROM sales_orders so WHERE so.tenant_id=t.id AND so.created_at>=NOW()-INTERVAL '7 days' AND so.status<>'cancelled')) AS inactive_tenants,
+		(SELECT COUNT(*) FROM tenants WHERE NOT is_demo AND subscription_status='trial' AND subscription_current_period_end BETWEEN NOW() AND NOW()+INTERVAL '3 days') AS trials_ending,
+		(SELECT COUNT(*) FROM tenants t WHERE NOT t.is_demo AND t.created_at<NOW()-INTERVAL '7 days' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.tenant_id=t.id AND b.created_at>=NOW()-INTERVAL '7 days' AND b.status<>'cancelled') AND NOT EXISTS (SELECT 1 FROM sales_orders so WHERE so.tenant_id=t.id AND so.created_at>=NOW()-INTERVAL '7 days' AND so.status<>'cancelled')) AS inactive_tenants,
 		(SELECT COUNT(*) FROM billing_orders WHERE status IN ('pending','created')) AS pending_payments,
 		(SELECT COUNT(*) FROM referral_withdrawal_requests WHERE status='pending') AS pending_withdrawals`)
 	if err != nil {
@@ -1586,6 +1589,7 @@ func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
 				 + LEAST(COALESCE(a.customers_30d,0)*4,20)
 				 + CASE WHEN t.subscription_status IN ('active','trial') AND t.subscription_current_period_end>NOW() THEN 10 ELSE 0 END)::int health_score
 			FROM tenants t LEFT JOIN agg a ON a.tenant_id=t.id
+			WHERE NOT t.is_demo
 		)
 		SELECT id::text, name, slug, plan, subscription_status,
 			subscription_current_period_end, last_activity_at, transactions_7d, gmv_30d,

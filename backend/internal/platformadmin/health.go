@@ -72,6 +72,7 @@ WITH tz AS (
 	LEFT JOIN agg a ON a.tenant_id = t.id
 	LEFT JOIN staff st ON st.tenant_id = t.id
 	LEFT JOIN LATERAL (SELECT w.archived_at FROM workspaces w WHERE w.tenant_id = t.id LIMIT 1) ws ON true
+	WHERE NOT t.is_demo
 )
 SELECT base.*,
 	CASE
