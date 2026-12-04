@@ -513,7 +513,7 @@ export const useCases: UseCase[] = [
     signupMode: "booking_pos",
     seoTitle: "Aplikasi Booking Salon & Barbershop Online + Kasir",
     seoDescription:
-      "Aplikasi booking salon, barbershop, dan nail/lash studio: pelanggan pilih jadwal & layanan sendiri, bayar DP, lalu kasir mencatat pelunasan dan produk. Coba gratis 60 hari.",
+      "Aplikasi booking salon, barbershop, dan nail/lash studio: pelanggan pilih jadwal & layanan sendiri, bayar DP, lalu kasir mencatat pelunasan dan produk. Coba gratis 30 hari.",
     keywords: [
       "aplikasi booking salon",
       "aplikasi booking barbershop",

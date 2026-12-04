@@ -48,7 +48,7 @@ type Plan = {
 };
 
 const trialFeatures = [
-  "Trial 60 hari (fitur Pro)",
+  "Trial 30 hari (fitur Pro)",
   "Tanpa kartu kredit",
   "Data aman walau belum berlangganan",
   "Bisa untuk semua mode",
@@ -169,13 +169,13 @@ export default function PricingPage({
               Mulai gratis. Lanjut saat sudah cocok.
             </span>
             <span className="hidden sm:inline">
-              Coba 60 hari tanpa kartu kredit. Setelah cocok, pilih paket yang
+              Coba 30 hari tanpa kartu kredit. Setelah cocok, pilih paket yang
               sesuai dengan cara bisnismu berjalan.
             </span>
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <Pill text="Trial 60 hari" />
+              <Pill text="Trial 30 hari" />
               <Pill text="Tanpa kartu kredit" />
               <Pill text="Upgrade kapan saja" />
           </div>
@@ -217,15 +217,15 @@ export default function PricingPage({
                 </div>
                 <div>
                   <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                    Mulai gratis 60 hari
+                    Mulai gratis 30 hari
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:leading-7">
                     <span className="sm:hidden">
-                      Coba fitur Pro 60 hari. Lanjut berlangganan untuk tetap
+                      Coba fitur Pro 30 hari. Lanjut berlangganan untuk tetap
                       pakai semua fitur.
                     </span>
                     <span className="hidden sm:inline">
-                      Trial membuka fitur Pro selama 60 hari. Kalau belum
+                      Trial membuka fitur Pro selama 30 hari. Kalau belum
                       berlangganan, data & booking berjalan tetap aman — tapi
                       fitur otomatis (kasir, pembayaran online, laporan)
                       nonaktif sampai kamu memilih paket.

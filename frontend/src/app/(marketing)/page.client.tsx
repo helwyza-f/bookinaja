@@ -188,8 +188,8 @@ function PlayStoreBadge({ className }: { className?: string }) {
   );
 }
 
-// CTA sekunder low-commitment: mulai trial gratis 60 hari (self-serve).
-function TrialCta({ children = "Coba Gratis 60 Hari" }: { children?: string }) {
+// CTA sekunder low-commitment: mulai trial gratis 30 hari (self-serve).
+function TrialCta({ children = "Coba Gratis 30 Hari" }: { children?: string }) {
   return (
     <Link href="/signup?trial=1" className="w-full sm:w-auto">
       <Button
@@ -205,7 +205,7 @@ function TrialCta({ children = "Coba Gratis 60 Hari" }: { children?: string }) {
 function TrustMicrocopy() {
   return (
     <div className="flex flex-wrap justify-center gap-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 sm:gap-5">
-      {["Tanpa kartu kredit", "Gratis 60 hari", "Setup cepat"].map((item) => (
+      {["Tanpa kartu kredit", "Gratis 30 hari", "Setup cepat"].map((item) => (
         <span key={item} className="inline-flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" />
           {item}
@@ -380,7 +380,7 @@ function ModePicker() {
           })}
         </div>
         <p className="mt-6 text-center text-[12px] font-medium text-slate-500 dark:text-slate-400">
-          Belum yakin? Mulai gratis 60 hari — modenya bisa diubah kapan saja di pengaturan.
+          Belum yakin? Mulai gratis 30 hari — modenya bisa diubah kapan saja di pengaturan.
         </p>
       </div>
     </section>
@@ -2278,7 +2278,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
               Mulai gratis
             </div>
             <div className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white">
-              Coba Bookinaja 60 hari sebelum pilih plan.
+              Coba Bookinaja 30 hari sebelum pilih plan.
             </div>
             <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
               Tanpa kartu kredit. Coba flow booking, setup workspace, dan lihat
@@ -2302,7 +2302,7 @@ function Faq() {
   const items = [
     [
       "Apakah bisa coba tanpa kartu kredit?",
-      "Bisa. Trial 60 hari dibuat supaya owner bisa melihat value sebelum memilih plan berbayar.",
+      "Bisa. Trial 30 hari dibuat supaya owner bisa melihat value sebelum memilih plan berbayar.",
     ],
     [
       "Bookinaja cocok untuk bisnis apa saja?",
@@ -2420,7 +2420,7 @@ function FinalCta() {
             <p className="mt-4 max-w-xl text-sm font-medium leading-6 text-blue-50/70 sm:text-base">
               Jadwalkan demo singkat lewat WhatsApp — kami tunjukkan cara
               Bookinaja jalan untuk mode bisnismu (booking, kasir/POS, atau
-              keduanya). Atau langsung coba gratis 60 hari.
+              keduanya). Atau langsung coba gratis 30 hari.
             </p>
           </div>
           <div className="flex flex-col gap-3 md:w-72">

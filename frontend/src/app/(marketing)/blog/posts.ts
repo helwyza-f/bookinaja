@@ -275,7 +275,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Bookinaja untuk studio foto" },
       {
         type: "p",
-        text: "Bookinaja menyediakan semua fitur di atas dalam satu sistem: jadwal per ruang, paket dengan jam tertentu, DP online, pertanyaan booking, pengingat untuk pelanggan dan staff, kasir, serta laporan. Owner bisa mengelola semuanya dari web maupun aplikasi Android, dan bisa mencoba gratis 60 hari.",
+        text: "Bookinaja menyediakan semua fitur di atas dalam satu sistem: jadwal per ruang, paket dengan jam tertentu, DP online, pertanyaan booking, pengingat untuk pelanggan dan staff, kasir, serta laporan. Owner bisa mengelola semuanya dari web maupun aplikasi Android, dan bisa mencoba gratis 30 hari.",
       },
     ],
     faqs: [
