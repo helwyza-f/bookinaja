@@ -127,6 +127,16 @@ function isStale(a: Attribution): boolean {
   return Date.now() - a.saved_at > UTM_TTL_MS;
 }
 
+// --- Google Analytics 4 (tersambung ke Google Ads) ---
+export const GA_MEASUREMENT_ID =
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-J3K1D2KM0W";
+
+function gtag(...args: unknown[]): void {
+  if (typeof window === "undefined") return;
+  const w = window as unknown as { gtag?: (...a: unknown[]) => void };
+  if (typeof w.gtag === "function") w.gtag(...args);
+}
+
 // --- Meta Pixel helpers ---
 
 type Fbq = (...args: unknown[]) => void;
@@ -154,6 +164,7 @@ export function randomEventID(): string {
 // trackLead = user memulai registrasi (klik Daftar / submit form). Bukan konversi.
 export function trackLead(): void {
   fbq()?.("track", "Lead", {}, { eventID: randomEventID() });
+  gtag("event", "generate_lead");
 }
 
 // trackCompleteRegistration = registrasi BERHASIL (akun/bisnis dibuat). Jalankan
@@ -162,5 +173,6 @@ export function trackLead(): void {
 export function trackCompleteRegistration(): string {
   const eventID = randomEventID();
   fbq()?.("track", "CompleteRegistration", {}, { eventID });
+  gtag("event", "sign_up");
   return eventID;
 }
