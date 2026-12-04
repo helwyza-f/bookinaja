@@ -11,7 +11,22 @@ export async function generateMetadata({
   const { tenant } = await params;
   const slug = String(tenant || "").trim().toLowerCase();
   if (!/^[a-z0-9-]+$/.test(slug)) return {};
-  return { alternates: { canonical: `https://bookinaja.com/t/${slug}` } };
+  const canonical = { alternates: { canonical: `https://bookinaja.com/t/${slug}` } };
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/public/site?slug=${slug}`,
+      { cache: "no-store" },
+    );
+    const p = res.ok ? await res.json() : null;
+    // Belum tayang / tak tampil di Jelajah → jangan diindeks (selaras /t/<slug>).
+    const live = p && (p.is_published === true || p.fnb_published === true);
+    if (!live || p.discover_listed === false) {
+      return { ...canonical, robots: { index: false, follow: false } };
+    }
+  } catch {
+    // gagal fetch → biarkan kanonik saja
+  }
+  return canonical;
 }
 
 export default function TenantPublicLayout({
