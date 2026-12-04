@@ -48,10 +48,34 @@ export function captureAttribution(search: URLSearchParams): void {
       hasUtm = true;
     }
   }
-  if (!hasUtm) return; // tak ada UTM di URL → jangan sentuh yang tersimpan
-
   const existing = readAttribution();
   if (existing && !isStale(existing)) return; // first-touch menang
+
+  if (!hasUtm) {
+    // Kunjungan organik/langsung: tetap catat first-touch, sumber ditebak dari
+    // referrer (google/instagram/…) supaya pendaftar tanpa UTM tak "kosong".
+    const ref = document.referrer || "";
+    let host = "";
+    try {
+      host = ref ? new URL(ref).hostname.replace(/^www\./, "") : "";
+    } catch {
+      host = "";
+    }
+    if (host.endsWith("bookinaja.com")) {
+      // navigasi internal / dari halaman tenant tanpa UTM
+      if (!host.startsWith("bookinaja.com")) {
+        incoming.utm_source = "tenant_page";
+        incoming.utm_medium = "referral";
+        incoming.utm_campaign = host.split(".")[0];
+      } else {
+        return;
+      }
+    } else {
+      const [source, medium] = classifyReferrer(host);
+      incoming.utm_source = source;
+      incoming.utm_medium = medium;
+    }
+  }
 
   incoming.referrer = document.referrer || "";
   incoming.landing_path = window.location.pathname || "";
@@ -61,6 +85,27 @@ export function captureAttribution(search: URLSearchParams): void {
   } catch {
     /* private mode / storage penuh → abaikan */
   }
+}
+
+// classifyReferrer memetakan host referrer → [source, medium].
+function classifyReferrer(host: string): [string, string] {
+  if (!host) return ["direct", "none"];
+  const rules: [RegExp, string, string][] = [
+    [/(^|\.)chatgpt\.com$|(^|\.)openai\.com$|perplexity\.ai$|claude\.ai$|gemini\.google/, "ai_assistant", "referral"],
+    [/(^|\.)google\./, "google", "organic"],
+    [/(^|\.)bing\.com$/, "bing", "organic"],
+    [/(^|\.)yahoo\./, "yahoo", "organic"],
+    [/duckduckgo\.com$/, "duckduckgo", "organic"],
+    [/(^|\.)instagram\.com$/, "instagram", "social"],
+    [/(^|\.)(facebook\.com|fb\.com|m\.facebook\.com)$/, "facebook", "social"],
+    [/(^|\.)tiktok\.com$/, "tiktok", "social"],
+    [/(^|\.)(t\.co|twitter\.com|x\.com)$/, "x", "social"],
+    [/(^|\.)linkedin\.com$/, "linkedin", "social"],
+    [/(^|\.)youtube\.com$/, "youtube", "social"],
+    [/(^|\.)(wa\.me|whatsapp\.com)$/, "whatsapp", "social"],
+  ];
+  for (const [re, src, med] of rules) if (re.test(host)) return [src, med];
+  return [host.slice(0, 200), "referral"];
 }
 
 // readAttribution mengembalikan attribution tersimpan (null bila tak ada/kedaluwarsa).
