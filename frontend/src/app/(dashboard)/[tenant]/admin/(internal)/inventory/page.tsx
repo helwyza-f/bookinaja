@@ -32,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
@@ -375,47 +376,48 @@ export default function InventoryPage() {
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuContent align="end" className="w-80 p-1.5">
                 {canOpname && (
-                  <DropdownMenuItem onClick={() => setView("opname")}>
-                    <ClipboardCheck className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                  <DropdownMenuItem className="py-2" onClick={() => setView("opname")}>
+                    <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><ClipboardCheck className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Hitung stok (opname)</span>
-                      <span className="text-xs text-muted-foreground">Cocokkan stok aplikasi dengan hitungan fisik</span>
+                      <span className="truncate text-xs text-muted-foreground">Cocokkan dengan hitungan fisik</span>
                     </span>
                   </DropdownMenuItem>
                 )}
                 {canAdjust && (
                   <>
-                    <DropdownMenuItem onClick={() => setAddIngredientOpen(true)}>
-                      <Plus className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => setAddIngredientOpen(true)}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><Plus className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Tambah bahan</span>
-                      <span className="text-xs text-muted-foreground">Bahan baku baru, mis. biji kopi, susu, cup</span>
+                      <span className="truncate text-xs text-muted-foreground">Mis. biji kopi, susu, cup</span>
                     </span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak")}>
-                      <PlusCircle className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => router.push("/admin/inventory/lacak")}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><PlusCircle className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Lacak produk</span>
-                      <span className="text-xs text-muted-foreground">Hitung stok produk jadi per unit, mis. air mineral</span>
+                      <span className="truncate text-xs text-muted-foreground">Stok per unit, mis. air mineral</span>
                     </span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
-                      <ListChecks className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><ListChecks className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Atur resep menu</span>
-                      <span className="text-xs text-muted-foreground">Takaran bahan per porsi — dipotong saat terjual</span>
+                      <span className="truncate text-xs text-muted-foreground">Takaran bahan per porsi</span>
                     </span>
                     </DropdownMenuItem>
                   </>
                 )}
+                {canSettings && (canAdjust || canOpname) && <DropdownMenuSeparator />}
                 {canSettings && (
-                  <DropdownMenuItem onClick={() => setShowSettings(true)}>
-                    <Settings2 className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                  <DropdownMenuItem className="py-2" onClick={() => setShowSettings(true)}>
+                    <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><Settings2 className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Pengaturan stok</span>
-                      <span className="text-xs text-muted-foreground">Stok minus, sembunyikan menu habis, matikan modul</span>
+                      <span className="truncate text-xs text-muted-foreground">Stok minus, menu habis, modul</span>
                     </span>
                   </DropdownMenuItem>
                 )}
@@ -733,7 +735,7 @@ function LinkRow({
       <span className="text-muted-foreground">{icon}</span>
       <span className="flex flex-1 flex-col">
         <span className="text-sm font-semibold">{title}</span>
-        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+        {sub && <span className="truncate text-xs text-muted-foreground">{sub}</span>}
       </span>
       <span className="text-xs font-semibold text-muted-foreground">{right}</span>
       {onClick && <ChevronRight className="h-4 w-4 text-muted-foreground" />}

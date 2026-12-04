@@ -182,6 +182,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, color: BK.ink2),
                 color: BK.card,
+                elevation: 6,
+                position: PopupMenuPosition.under,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                 onSelected: (v) async {
                   switch (v) {
                     case 'opname':
@@ -206,13 +209,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 },
                 itemBuilder: (_) => [
                   if (ready && !_isEmpty && _canOpname)
-                    _menuItem('opname', Icons.fact_check_outlined, 'Hitung stok (opname)', 'Cocokkan stok aplikasi dengan hitungan fisik'),
+                    _menuItem('opname', Icons.fact_check_outlined, 'Hitung stok (opname)', 'Cocokkan dengan hitungan fisik'),
                   if (ready && !_isEmpty && _canAdjust) ...[
-                    _menuItem('bahan', Icons.add_rounded, 'Tambah bahan', 'Bahan baku baru, mis. biji kopi, susu, cup'),
-                    _menuItem('lacak', Icons.playlist_add_check_rounded, 'Lacak produk', 'Hitung stok produk jadi per unit, mis. air mineral'),
-                    _menuItem('resep', Icons.receipt_long_outlined, 'Atur resep menu', 'Takaran bahan per porsi — dipotong saat terjual'),
+                    _menuItem('bahan', Icons.add_rounded, 'Tambah bahan', 'Mis. biji kopi, susu, cup'),
+                    _menuItem('lacak', Icons.playlist_add_check_rounded, 'Lacak produk', 'Stok per unit, mis. air mineral'),
+                    _menuItem('resep', Icons.receipt_long_outlined, 'Atur resep menu', 'Takaran bahan per porsi'),
                   ],
-                  if (canSettings) _menuItem('settings', Icons.settings_outlined, 'Pengaturan stok', 'Stok minus, sembunyikan menu habis, matikan modul'),
+                  if (canSettings && ready && !_isEmpty && (_canAdjust || _canOpname)) const PopupMenuDivider(),
+                  if (canSettings) _menuItem('settings', Icons.settings_outlined, 'Pengaturan stok', 'Stok minus, menu habis, modul'),
                 ],
               ),
           ],
@@ -250,16 +254,23 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   PopupMenuItem<String> _menuItem(String v, IconData icon, String label, String desc) => PopupMenuItem(
         value: v,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 20, color: BK.ink2)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: SizedBox(
+          width: 268,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+              child: Icon(icon, size: 19, color: BK.ink2),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(label, style: BKText.bodyStrong),
                 const SizedBox(height: 2),
-                Text(desc, style: BKText.captionN.copyWith(color: BK.ink3, height: 1.3)),
+                Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN.copyWith(color: BK.ink3)),
               ]),
             ),
           ]),
