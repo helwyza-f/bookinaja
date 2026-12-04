@@ -3037,30 +3037,30 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
             ),
           ),
           const SizedBox(width: 6),
-          // Pemilih satuan — selalu terlihat (bukan suffix yg muncul saat fokus).
+          // Pemilih satuan = toggle segmen pendek (kg | g) — tanpa dropdown sempit
+          // yg membungkus teks. Konversi tampil di bawah ("= 1.000 g").
           Container(
             height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-            child: opts.length == 1
-                ? Center(child: Text(sel.$1, style: BKText.bodyStrong))
-                : DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: sel.$1,
-                      isDense: true,
-                      borderRadius: BorderRadius.circular(BK.r10),
-                      style: BKText.bodyStrong.copyWith(color: BK.ink),
-                      items: [
-                        for (final o in opts)
-                          DropdownMenuItem(
-                            value: o.$1,
-                            child: Text(o.$2 == 1 ? o.$1 : '${o.$1} (${_fmtQ(o.$2)} $base)'),
-                          ),
-                      ],
-                      selectedItemBuilder: (_) => [for (final o in opts) Center(child: Text(o.$1))],
-                      onChanged: (v) => setState(() => _unit[it.id] = v ?? sel.$1),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final o in opts)
+                GestureDetector(
+                  onTap: () => setState(() => _unit[it.id] = o.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: o.$1 == sel.$1 ? BK.card : Colors.transparent,
+                      borderRadius: BorderRadius.circular(BK.r8),
+                      boxShadow: o.$1 == sel.$1 ? BK.elev1 : null,
                     ),
+                    child: Text(o.$1 == 'l' ? 'L' : o.$1,
+                        style: BKText.bodyStrong.copyWith(color: o.$1 == sel.$1 ? BK.ink : BK.ink3)),
                   ),
+                ),
+            ]),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -3069,7 +3069,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
               controller: _c(_cost, it.id),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: _dec('Harga / ${sel.$1}').copyWith(prefixText: 'Rp '),
+              decoration: _dec('Harga / ${sel.$1 == 'l' ? 'L' : sel.$1}').copyWith(prefixText: 'Rp '),
             ),
           ),
         ]),

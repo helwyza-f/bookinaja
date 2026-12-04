@@ -942,28 +942,28 @@ function ReceiveDialog({
                     placeholder="Jumlah"
                     className="flex-[5]"
                   />
-                  {opts.length > 1 ? (
-                    <select
-                      value={sel[0]}
-                      onChange={(e) => setUnitSel((p) => ({ ...p, [it.id]: e.target.value }))}
-                      className="h-9 rounded-md border bg-background px-2 text-sm font-semibold"
-                    >
-                      {opts.map(([u, f]) => (
-                        <option key={u} value={u}>
-                          {f === 1 ? u : `${u} (${fmtQty(f)} ${it.unit})`}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm font-semibold">{sel[0]}</span>
-                  )}
+                  <div className="flex h-9 items-center gap-0.5 rounded-md bg-muted p-0.5">
+                    {opts.map(([u]) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setUnitSel((p) => ({ ...p, [it.id]: u }))}
+                        className={cn(
+                          "h-full rounded px-3 text-sm font-semibold transition",
+                          u === sel[0] ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                        )}
+                      >
+                        {u === "l" ? "L" : u}
+                      </button>
+                    ))}
+                  </div>
                   <div className="relative flex-[6]">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
                     <Input
                       inputMode="numeric"
                       value={cost[it.id] ?? ""}
                       onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
-                      placeholder={`Harga / ${sel[0]}`}
+                      placeholder={`Harga / ${sel[0] === "l" ? "L" : sel[0]}`}
                       className="pl-9"
                     />
                   </div>
