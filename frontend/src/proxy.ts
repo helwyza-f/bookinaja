@@ -89,8 +89,10 @@ export default async function proxy(req: NextRequest) {
       path.startsWith("/jelajah") ||
       path.startsWith("/pricing")
     ) {
+      // Permanen (308): halaman ini memang hanya hidup di apex.
       return NextResponse.redirect(
         buildRootUrl(req, path, url.search, rootConfig),
+        308,
       );
     }
 
