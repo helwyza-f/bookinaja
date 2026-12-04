@@ -96,6 +96,7 @@ export type RecipeMenu = {
   line_count: number;
   bottleneck_name: string;
   item_price: number;
+  ingredient_ids: string[]; // bahan yg dipakai resep ini
 };
 
 function toItem(j: Record<string, unknown>): InventoryItem {
@@ -288,6 +289,7 @@ export async function listRecipeMenus(): Promise<RecipeMenu[]> {
     line_count: int(m.line_count),
     bottleneck_name: str(m.bottleneck_name),
     item_price: int(m.item_price),
+    ingredient_ids: Array.isArray(m.ingredient_ids) ? (m.ingredient_ids as unknown[]).map(String) : [],
   }));
 }
 

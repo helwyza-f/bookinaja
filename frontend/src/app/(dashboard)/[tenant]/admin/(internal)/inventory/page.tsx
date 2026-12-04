@@ -32,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
@@ -86,13 +87,17 @@ export default function InventoryPage() {
   const tabParam = searchParams.get("tab");
   // Tampilan: daftar stok | hitung stok (opname). ?tab=opname dipertahankan.
   const [view, setView] = useState<"list" | "opname">(tabParam === "opname" ? "opname" : "list");
+  // Daftar resep = dialog sekunder (tautan "N menu memakai resep"). ?tab=recipe → langsung terbuka.
+  const [recipesOpen, setRecipesOpen] = useState(
+    tabParam === "recipe" || tabParam === "menu" || tabParam === "resep",
+  );
   const [filter, setFilter] = useState<StockFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
     `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
-      `/admin/inventory`,
+      `/admin/inventory?tab=resep`,
     )}`;
   const { user, planFeatures, planFeatureMatrix, tenantCategory } = useAdminSession();
   const isFnb = isFnbCategory(tenantCategory);
@@ -179,6 +184,7 @@ export default function InventoryPage() {
       >,
     [allStock],
   );
+  const freshCount = counts.fresh;
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allStock.filter((e) => inStockFilter(e, filter) && (!q || e.name.toLowerCase().includes(q)));
@@ -329,6 +335,11 @@ export default function InventoryPage() {
             detailItem.kind === "ingredient" ? setEditIngredientTarget(detailItem) : setTrackTarget(detailItem)
           }
           onConvert={() => router.push(recipeHref(detailItem.id, detailItem.name, detailItem.price ?? 0))}
+          usedIn={recipeMenus.filter((m) => m.ingredient_ids.includes(detailItem.id))}
+          onOpenRecipe={(id, name) => {
+            const m = recipeMenus.find((x) => x.item_id === id);
+            router.push(recipeHref(id, name, m?.item_price ?? 0));
+          }}
           onUntrack={async () => {
             if (
               !window.confirm(
@@ -365,47 +376,48 @@ export default function InventoryPage() {
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuContent align="end" className="w-80 p-1.5">
                 {canOpname && (
-                  <DropdownMenuItem onClick={() => setView("opname")}>
-                    <ClipboardCheck className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                  <DropdownMenuItem className="py-2" onClick={() => setView("opname")}>
+                    <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><ClipboardCheck className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Hitung stok (opname)</span>
-                      <span className="text-xs text-muted-foreground">Cocokkan stok aplikasi dengan hitungan fisik</span>
+                      <span className="truncate text-xs text-muted-foreground">Cocokkan dengan hitungan fisik</span>
                     </span>
                   </DropdownMenuItem>
                 )}
                 {canAdjust && (
                   <>
-                    <DropdownMenuItem onClick={() => setAddIngredientOpen(true)}>
-                      <Plus className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => setAddIngredientOpen(true)}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><Plus className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Tambah bahan</span>
-                      <span className="text-xs text-muted-foreground">Bahan baku baru, mis. biji kopi, susu, cup</span>
+                      <span className="truncate text-xs text-muted-foreground">Mis. biji kopi, susu, cup</span>
                     </span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak")}>
-                      <PlusCircle className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => router.push("/admin/inventory/lacak")}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><PlusCircle className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Lacak produk</span>
-                      <span className="text-xs text-muted-foreground">Hitung stok produk jadi per unit, mis. air mineral</span>
+                      <span className="truncate text-xs text-muted-foreground">Stok per unit, mis. air mineral</span>
                     </span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
-                      <ListChecks className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                    <DropdownMenuItem className="py-2" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
+                      <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><ListChecks className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Atur resep menu</span>
-                      <span className="text-xs text-muted-foreground">Takaran bahan per porsi — dipotong saat terjual</span>
+                      <span className="truncate text-xs text-muted-foreground">Takaran bahan per porsi</span>
                     </span>
                     </DropdownMenuItem>
                   </>
                 )}
+                {canSettings && (canAdjust || canOpname) && <DropdownMenuSeparator />}
                 {canSettings && (
-                  <DropdownMenuItem onClick={() => setShowSettings(true)}>
-                    <Settings2 className="mr-2 mt-0.5 h-4 w-4 shrink-0 self-start" />
-                    <span className="flex flex-col">
+                  <DropdownMenuItem className="py-2" onClick={() => setShowSettings(true)}>
+                    <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted"><Settings2 className="h-4 w-4" /></span>
+                    <span className="flex min-w-0 flex-col">
                       <span>Pengaturan stok</span>
-                      <span className="text-xs text-muted-foreground">Stok minus, sembunyikan menu habis, matikan modul</span>
+                      <span className="truncate text-xs text-muted-foreground">Stok minus, menu habis, modul</span>
                     </span>
                   </DropdownMenuItem>
                 )}
@@ -436,6 +448,19 @@ export default function InventoryPage() {
         </div>
       ) : (
         <>
+          {freshCount > 0 && canAdjust && ingredients.some(isFreshTracked) && (
+            <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
+              <Boxes className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">{freshCount} item belum diisi stok awalnya</div>
+                <div className="text-xs text-muted-foreground">Catat jumlah yang ada sekarang supaya potong stok akurat.</div>
+              </div>
+              <Button variant="ghost" size="sm" className="text-primary" onClick={() => setReceiveOpen(true)}>
+                Isi sekarang
+              </Button>
+            </div>
+          )}
+
           {opname.session?.status === "open" && canOpname && (
             <button
               type="button"
@@ -447,8 +472,10 @@ export default function InventoryPage() {
             </button>
           )}
 
+          {/* Chip filter cuma muncul kalau ada yg menipis/habis; "belum diisi" diurus banner. */}
+          {(filter !== "all" || counts.low > 0 || counts.out > 0) && (<>
           <div className="flex flex-wrap gap-2">
-            {FILTERS.filter(([k]) => k === "all" || counts[k] > 0 || filter === k).map(([k, label, tone]) => (
+            {FILTERS.filter(([k]) => k !== "fresh" && (k === "all" || counts[k] > 0 || filter === k)).map(([k, label, tone]) => (
               <button
                 key={k}
                 type="button"
@@ -465,6 +492,7 @@ export default function InventoryPage() {
           </div>
 
           <p className="-mt-1 px-0.5 text-xs text-muted-foreground">{FILTER_HINT[filter]}</p>
+          </>)}
 
           {allStock.length > 5 && (
             <div className="relative">
@@ -497,14 +525,12 @@ export default function InventoryPage() {
           )}
 
           <div className="space-y-2">
-            {(recipeMenus.length > 0 || (canAdjust && ingredients.length > 0)) && (
-              <LinkRow
-                icon={<ListChecks className="h-4 w-4" />}
-                title="Resep menu"
-                sub="Bahan terpotong otomatis tiap menu terjual"
-                right={recipeMenus.length ? `${recipeMenus.length} menu` : "Belum ada"}
-                onClick={canAdjust ? () => router.push("/admin/inventory/lacak?mode=recipe") : undefined}
-              />
+            {recipeMenus.length > 0 && (
+              <div className="text-center">
+                <Button variant="link" size="sm" onClick={() => setRecipesOpen(true)}>
+                  {recipeMenus.length} menu memakai resep · Lihat
+                </Button>
+              </div>
             )}
             {canAdjust && untracked.length > 0 && (
               <LinkRow
@@ -557,6 +583,42 @@ export default function InventoryPage() {
         />
       )}
       {ingredientDialog}
+      <Dialog open={recipesOpen} onOpenChange={setRecipesOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resep menu</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.
+          </p>
+          <div className="max-h-[55vh] divide-y overflow-y-auto rounded-xl border">
+            {recipeMenus.map((m) => (
+              <button
+                key={m.item_id}
+                type="button"
+                onClick={() => router.push(recipeHref(m.item_id, m.name, m.item_price))}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-accent/40"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{m.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {m.line_count} bahan ·{" "}
+                    {m.hpp_per_portion > 0
+                      ? `Modal ${formatIDR(Math.round(m.hpp_per_portion))}/porsi`
+                      : "Modal belum terhitung"}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+          {canAdjust && (
+            <Button variant="outline" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
+              <Plus className="mr-2 h-4 w-4" /> Pasang resep ke menu lain
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -640,12 +702,14 @@ function SimpleStockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void 
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{it.name}</div>
         <div className={cn("mt-0.5 text-xs font-medium text-muted-foreground", tone)}>
-          {it.status === "ok" && !fresh ? kind : `${kind} · ${label}`}
+          {it.status === "ok" || fresh ? kind : `${kind} · ${label}`}
         </div>
       </div>
-      <div className={cn("shrink-0 text-sm font-bold tabular-nums", fresh ? "text-muted-foreground" : tone)}>
-        {fresh ? "–" : stockQtyLabel(it)}
-      </div>
+      {fresh ? (
+        <div className="shrink-0 text-xs font-medium text-muted-foreground">Belum diisi</div>
+      ) : (
+        <div className={cn("shrink-0 text-sm font-bold tabular-nums", tone)}>{stockQtyLabel(it)}</div>
+      )}
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </div>
   );
@@ -674,7 +738,7 @@ function LinkRow({
       <span className="text-muted-foreground">{icon}</span>
       <span className="flex flex-1 flex-col">
         <span className="text-sm font-semibold">{title}</span>
-        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+        {sub && <span className="truncate text-xs text-muted-foreground">{sub}</span>}
       </span>
       <span className="text-xs font-semibold text-muted-foreground">{right}</span>
       {onClick && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
@@ -773,6 +837,21 @@ function EmptyStart({
 
 // ---------- Satu banner langkah berikutnya (pengganti checklist 1/3) ----------
 // ---------- A. Setup belum selesai: satu kartu checklist (paritas _setupCard mobile) ----------
+// Pilihan satuan saat terima barang: satuan beli bahan (mis. karton = 24 pcs)
+// + satuan umum se-keluarga. [satuan, jumlah satuan dasar per 1 satuan].
+function receiveUnits(it: InventoryItem): [string, number][] {
+  // Sama dgn "Biasanya beli per" di form bahan + kemasan tersimpan; tersimpan dulu.
+  const base = it.unit === "g" || it.unit === "ml" ? it.unit : "pcs";
+  const saved = savedBuyUnit(it);
+  const out: [string, number][] = purchaseUnits(base).map((p) => [p.label, p.factor]);
+  if (!out.some((o) => o[0] === saved.label)) out.push([saved.label, saved.factor]); // kemasan
+  return out;
+}
+
+function fmtQty(v: number) {
+  return (Math.round(v * 100) / 100).toLocaleString("id-ID");
+}
+
 function ReceiveDialog({
   open,
   onOpenChange,
@@ -786,12 +865,20 @@ function ReceiveDialog({
 }) {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [cost, setCost] = useState<Record<string, string>>({});
+  // Satuan input per bahan (kg/g/l/ml/pcs/satuan beli) — paritas _ReceiveScreen mobile.
+  const [unitSel, setUnitSel] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
+  const selOf = (it: InventoryItem) => {
+    const opts = receiveUnits(it);
+    const cur = unitSel[it.id] ?? savedBuyUnit(it).label;
+    return opts.find((o) => o[0] === cur) ?? opts[0];
+  };
   useEffect(() => {
     if (open) {
       setQty({});
       setCost({});
+      setUnitSel({});
       setQ("");
     }
   }, [open]);
@@ -804,11 +891,12 @@ function ReceiveDialog({
     let err = "";
     for (const it of filled) {
       try {
+        const f = selOf(it)[1];
         await adjustStock({
           item_id: it.id,
-          delta: parseNum(qty[it.id] ?? "") ?? 0,
+          delta: (parseNum(qty[it.id] ?? "") ?? 0) * f,
           reason: "restock",
-          unit_cost: parseNum(cost[it.id] ?? "") ?? 0,
+          unit_cost: (parseNum(cost[it.id] ?? "") ?? 0) / f,
           note: "Terima barang",
         });
         ok++;
@@ -839,33 +927,80 @@ function ReceiveDialog({
           </div>
         )}
         <div className="-mx-1 min-h-0 flex-1 divide-y overflow-y-auto px-1">
-          {shown.map((it) => (
-            <div key={it.id} className="flex items-center gap-2 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{it.name}</div>
-                <div className="text-[11px] text-muted-foreground">
-                  {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
+          {shown.map((it) => {
+            const opts = receiveUnits(it);
+            const sel = selOf(it);
+            const n = parseNum(qty[it.id] ?? "") ?? 0;
+            return (
+              <div key={it.id} className="space-y-2 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="truncate text-sm font-semibold">{it.name}</div>
+                  <div className="shrink-0 text-xs text-muted-foreground">
+                    {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
+                  </div>
                 </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex max-w-full shrink-0 overflow-x-auto sm:min-w-[186px]">
+                  {/* Segmen satuan: tinggi 44px, lebar segmen sama, kapsul meluncur. */}
+                  <div
+                    className="relative flex h-11 shrink-0 rounded-lg bg-muted p-[3px]"
+                    style={{ width: opts.length * 60 + 6 }}
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute bottom-[3px] top-[3px] w-[60px] rounded-md bg-card shadow-sm transition-transform duration-200 ease-out"
+                      style={{ transform: `translateX(${Math.max(0, opts.findIndex((o) => o[0] === sel[0])) * 60}px)` }}
+                    />
+                    {opts.map(([u]) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setUnitSel((p) => ({ ...p, [it.id]: u }))}
+                        className={cn(
+                          "relative z-10 w-[60px] truncate px-1 text-sm font-semibold transition-colors",
+                          u === sel[0] ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-1 items-center gap-2">
+                  <div className="relative flex-1">
+                  <Input
+                    inputMode="decimal"
+                    value={qty[it.id] ?? ""}
+                    onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
+                    placeholder="Jumlah"
+                    className="h-11 pr-14"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                    {sel[0]}
+                  </span>
+                  </div>
+                  <div className="relative flex-1">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+                    <Input
+                      inputMode="numeric"
+                      value={cost[it.id] ?? ""}
+                      onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                      placeholder={`Harga / ${sel[0]}`}
+                      className="h-11 pl-9"
+                    />
+                  </div>
+                </div>
+                </div>
+                {n > 0 && sel[1] !== 1 && (
+                  <div className="text-[11px] text-muted-foreground">
+                    = {fmtQty(n * sel[1])} {it.unit}
+                  </div>
+                )}
               </div>
-              <div className="w-24">
-                <SuffixInput
-                  value={qty[it.id] ?? ""}
-                  onChange={(v: string) => setQty((p) => ({ ...p, [it.id]: v }))}
-                  suffix={it.unit}
-                  placeholder="0"
-                />
-              </div>
-              <Input
-                inputMode="numeric"
-                value={cost[it.id] ?? ""}
-                onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
-                placeholder={it.cost_price > 0 ? formatIDR(Math.round(it.cost_price)) : `Rp/${it.unit}`}
-                className="w-28 text-right"
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <div className="text-[11px] text-muted-foreground">Kolom kanan: harga beli per satuan (opsional).</div>
+        <div className="text-[11px] text-muted-foreground">Harga beli opsional — dipakai untuk hitung modal per porsi.</div>
         <DialogFooter>
           <Button disabled={filled.length === 0 || saving} onClick={save} className="w-full sm:w-auto">
             {saving ? "Menyimpan…" : filled.length ? `Simpan ${filled.length} bahan` : "Simpan"}

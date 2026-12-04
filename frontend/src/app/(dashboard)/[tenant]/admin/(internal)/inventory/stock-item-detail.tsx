@@ -70,6 +70,8 @@ export function StockItemDetail({
   onSettings,
   onConvert,
   onUntrack,
+  usedIn = [],
+  onOpenRecipe,
 }: {
   item: InventoryItem;
   canAdjust: boolean;
@@ -78,6 +80,8 @@ export function StockItemDetail({
   onSettings: () => void;
   onConvert: () => void;
   onUntrack: () => void;
+  usedIn?: { item_id: string; name: string; line_count: number }[];
+  onOpenRecipe?: (itemId: string, name: string) => void;
 }) {
   const isIngredient = it.kind === "ingredient";
   const fresh = isFreshTracked(it);
@@ -270,6 +274,26 @@ export function StockItemDetail({
                 {daysLeft === 0 ? "Diperkirakan habis hari ini" : `Diperkirakan habis ±${daysLeft} hari lagi`}
               </div>
             ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Resep yang memakai bahan ini. */}
+      {usedIn.length > 0 ? (
+        <section className="space-y-2">
+          <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Dipakai di {usedIn.length} resep
+          </div>
+          <div className="divide-y overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03]">
+            {usedIn.map((m) => (
+              <MenuRow
+                key={m.item_id}
+                icon={UtensilsCrossed}
+                title={m.name}
+                subtitle={`${m.line_count} bahan`}
+                onClick={() => onOpenRecipe?.(m.item_id, m.name)}
+              />
+            ))}
           </div>
         </section>
       ) : null}

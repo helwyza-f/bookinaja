@@ -222,6 +222,8 @@ type RecipeMenu struct {
 	LineCount      int       `json:"line_count"`
 	BottleneckName string    `json:"bottleneck_name"`
 	ItemPrice      int       `json:"item_price"` // harga jual (untuk margin)
+	// Bahan yang dipakai resep ini — utk "Dipakai di menu …" di detail bahan.
+	IngredientIDs []uuid.UUID `json:"ingredient_ids"`
 }
 
 // CreateIngredientReq = buat bahan baku baru (fnb_item is_sellable=false).

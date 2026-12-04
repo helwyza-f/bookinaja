@@ -83,10 +83,10 @@ class FloatingPillNav extends StatelessWidget {
               AnimatedPositioned(
                 duration: _slide,
                 curve: Curves.easeOutCubic,
-                left: 2,
-                width: 60,
-                top: currentIndex * 66.0 + (currentIndex >= half ? 58 : 0),
-                height: 66,
+                left: 2 + (60 - _pillW) / 2,
+                width: _pillW,
+                top: currentIndex * 66.0 + (currentIndex >= half ? 58 : 0) + (66 - _contentH) / 2 + _iconTop,
+                height: _pillH,
                 child: const _ActivePill(),
               ),
             Column(
@@ -128,10 +128,10 @@ class FloatingPillNav extends StatelessWidget {
                   AnimatedPositioned(
                     duration: _slide,
                     curve: Curves.easeOutCubic,
-                    left: x + 2,
-                    width: itemW - 4,
-                    top: 6,
-                    bottom: 6,
+                    left: x + (itemW - _pillW) / 2,
+                    width: _pillW,
+                    top: (64 - 2 - _contentH) / 2 + _iconTop,
+                    height: _pillH,
                     child: const _ActivePill(),
                   ),
                 Row(
@@ -151,6 +151,15 @@ class FloatingPillNav extends StatelessWidget {
 }
 
 const _slide = Duration(milliseconds: 280);
+
+// Kapsul aktif hanya di belakang IKON (gaya Material 3) — label tetap di
+// bawahnya tanpa latar. Kapsul selebar teks+ikon dulu kepotong/mepet karena
+// tinggi bar pas-pasan & lebar label beda-beda.
+const _pillW = 52.0;
+const _pillH = 30.0;
+// Tinggi isi item (ikon 22 + jarak 4 + label ~14) & posisi kapsul relatif atasnya.
+const _contentH = 40.0;
+const _iconTop = (22 - _pillH) / 2; // kapsul berpusat di ikon
 
 /// Kapsul latar item aktif — diposisikan & dianimasikan (meluncur) oleh nav.
 class _ActivePill extends StatelessWidget {
@@ -193,7 +202,7 @@ class _NavItem extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   child: Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   dest.label,
                   maxLines: 1,
