@@ -794,6 +794,9 @@ type Tenant struct {
 	// unlisted: halaman tetap bisa dibuka lewat link, tapi tak masuk direktori.
 	// WAJIB dipetakan (SELECT * + sqlx mode aman).
 	DiscoverListed bool `db:"discover_listed" json:"discover_listed"`
+	// IsDemo = tenant demo /demos (migration 000188): disaring dari statistik
+	// platform, WA pelanggan tak dikirim, transaksi direset tiap malam.
+	IsDemo bool `db:"is_demo" json:"is_demo"`
 
 	// Alur bayar self-order (migration 000088): 'pay_first' (default) | 'pay_later'.
 	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.

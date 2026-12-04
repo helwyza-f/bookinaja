@@ -11,6 +11,7 @@ import {
   CATEGORIES,
   categoryOf,
   headingId,
+  photoOf,
   relatedPosts,
 } from "../meta";
 
@@ -41,6 +42,7 @@ export async function generateMetadata({
       description: post.description,
       publishedTime: post.datePublished,
       modifiedTime: post.dateModified ?? post.datePublished,
+      images: photoOf(post) ? [photoOf(post)!.src] : undefined,
     },
     twitter: {
       card: "summary_large_image",
@@ -148,11 +150,18 @@ export default async function BlogArticlePage({
           </div>
         </header>
 
-        <BlogCover
-          post={post}
-          size="lg"
-          className="mx-auto mt-8 max-w-4xl rounded-2xl md:aspect-[21/9]"
-        />
+        <figure className="mx-auto mt-8 max-w-4xl">
+          <BlogCover
+            post={post}
+            size="lg"
+            className="rounded-2xl md:aspect-[21/9]"
+          />
+          {photoOf(post) && (
+            <figcaption className="mt-2 text-xs text-slate-500">
+              Foto: {photoOf(post)!.credit} / Unsplash
+            </figcaption>
+          )}
+        </figure>
 
         <div className="mx-auto mt-10 grid max-w-5xl gap-10 lg:grid-cols-[1fr_220px]">
           <div className="min-w-0 max-w-[680px] lg:mx-auto">

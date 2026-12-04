@@ -7,6 +7,7 @@ import {
   Receipt,
   type LucideIcon,
 } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { blogPosts, type BlogPost } from "./posts";
 
@@ -58,6 +59,32 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "sistem-reservasi-salon-barbershop": "operasional",
 };
 
+// Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.
+const PHOTO_BY_SLUG: Record<string, [string, string]> = {
+  "cara-kelola-booking-studio-foto": ["1586232702178-f044c5f4d4b7", "George Pagan III"],
+  "cara-memilih-aplikasi-kasir-cafe": ["1778790624232-b10fec62de1b", "SpotOn"],
+  "booking-kasir-atau-keduanya": ["1790614108104-337c880ec536", "Vagaro"],
+  "aplikasi-booking-studio-foto": ["1471341971476-ae15ff5dd4ea", "Alexander Dummer"],
+  "cara-membuat-link-booking-online": ["1724862936518-ae7fcfc052c1", "Berke Citak"],
+  "cara-mengurangi-no-show-pelanggan": ["1435527173128-983b87201f4d", "Eric Rothermel"],
+  "cara-mencegah-double-booking": ["1793929590042-06dbc8fdda46", "Thomas Rodriguez"],
+  "cara-menghitung-hpp-menu-cafe": ["1507915135761-41a0a222c709", "Brooke Cagle"],
+  "cara-terima-pembayaran-qris-umkm": ["1595079676339-1534801ad6cf", "Markus Winkler"],
+  "cara-tutup-shift-kasir": ["1780037190608-1d871be1fe41", "Allen Y"],
+  "program-loyalti-kartu-stempel": ["1789898932506-0833689d0797", "Muhammed Fardeen Finos"],
+  "cara-menentukan-harga-sewa-per-jam": ["1609941699682-8188acb757df", "Unsplash"],
+  "sistem-reservasi-salon-barbershop": ["1781455793310-8427c96454c7", "Barney Goodman"],
+};
+
+export function photoOf(post: BlogPost, width = 1200) {
+  const p = PHOTO_BY_SLUG[post.slug];
+  if (!p) return null;
+  return {
+    src: `https://images.unsplash.com/photo-${p[0]}?auto=format&fit=crop&w=${width}&q=75`,
+    credit: p[1],
+  };
+}
+
 export function categoryOf(post: BlogPost): BlogCategory {
   return CATEGORY_BY_SLUG[post.slug] ?? "operasional";
 }
@@ -99,6 +126,28 @@ export function BlogCover({
 }) {
   const cat = CATEGORIES[categoryOf(post)];
   const Icon = cat.icon;
+  const photo = photoOf(post, size === "sm" ? 640 : 1400);
+  if (photo) {
+    return (
+      <div
+        className={cn(
+          "relative overflow-hidden bg-slate-200 dark:bg-slate-800",
+          size === "lg" ? "aspect-[16/9]" : "aspect-[16/10]",
+          className,
+        )}
+      >
+        <Image
+          src={photo.src}
+          alt=""
+          fill
+          unoptimized
+          priority={size === "lg"}
+          sizes={size === "sm" ? "(min-width:1024px) 33vw, 100vw" : "100vw"}
+          className="object-cover"
+        />
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

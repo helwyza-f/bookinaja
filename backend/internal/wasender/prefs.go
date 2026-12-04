@@ -53,3 +53,28 @@ func (s *Service) SetCustomerAutoNotif(ctx context.Context, tid uuid.UUID, on bo
 	prefMu.Unlock()
 	return err
 }
+
+var (
+	demoMu    sync.Mutex
+	demoCache = map[string]mutedEntry{}
+)
+
+// isDemo: hook fonnte.TenantIsDemo (cache 5 menit).
+func (s *Service) isDemo(tenantID string) bool {
+	demoMu.Lock()
+	if e, ok := demoCache[tenantID]; ok && time.Since(e.at) < 5*time.Minute {
+		demoMu.Unlock()
+		return e.muted
+	}
+	demoMu.Unlock()
+	tid, err := uuid.Parse(tenantID)
+	if err != nil {
+		return false
+	}
+	demo := false
+	_ = s.db.GetContext(context.Background(), &demo, `SELECT COALESCE((SELECT is_demo FROM tenants WHERE id=$1), false)`, tid)
+	demoMu.Lock()
+	demoCache[tenantID] = mutedEntry{muted: demo, at: time.Now()}
+	demoMu.Unlock()
+	return demo
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
+	"github.com/helwiza/backend/internal/demoreset"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -384,6 +385,7 @@ func main() {
 	bookinajaPaySvc.StartAutoReconcile(30 * time.Minute)
 	scheduler.Start()
 	waBroadcastSender.Start()
+	demoreset.Start(context.Background(), db) // reset harian tenant demo /demos (03:00 WIB)
 
 	port := resolvePort()
 

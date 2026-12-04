@@ -13,11 +13,18 @@ var TenantPreSend func(tenantID, target, message string) bool
 // bila tersambung, selain itu (atau bila gagal) dari nomor platform.
 func SendForTenant(tenantID, target, message string) (bool, error) {
 	tenantID = strings.TrimSpace(tenantID)
+	// Tenant demo (/demos): jangan kirim WA sungguhan ke nomor pengunjung.
+	if tenantID != "" && TenantIsDemo != nil && TenantIsDemo(tenantID) {
+		return true, nil
+	}
 	if tenantID != "" && TenantPreSend != nil && TenantPreSend(tenantID, target, message) {
 		return true, nil
 	}
 	return SendMessage(target, message)
 }
+
+// TenantIsDemo: true bila tenant adalah tenant demo (dipasang dari wasender).
+var TenantIsDemo func(tenantID string) bool
 
 // TenantAutoMuted: true bila tenant mematikan notifikasi WA otomatis ke
 // pelanggan (dipasang dari package wasender).

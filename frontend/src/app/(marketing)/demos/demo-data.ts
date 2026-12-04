@@ -37,7 +37,7 @@ export const demoSectors: DemoSector[] = [
     icon: "monitor",
     color: "from-blue-600 to-indigo-600",
     accent: "blue",
-    previewUrl: "gaminghub.bookinaja.com",
+    previewUrl: "gaming-demo.bookinaja.com",
     demoUrl: "https://gaming-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk bisnis gaming atau rental.",
@@ -94,7 +94,7 @@ export const demoSectors: DemoSector[] = [
     icon: "camera",
     color: "from-fuchsia-600 to-pink-600",
     accent: "fuchsia",
-    previewUrl: "studiofoto.bookinaja.com",
+    previewUrl: "studio-demo.bookinaja.com",
     demoUrl: "https://studio-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk studio atau creative space.",
@@ -141,7 +141,7 @@ export const demoSectors: DemoSector[] = [
     icon: "trophy",
     color: "from-emerald-600 to-teal-600",
     accent: "emerald",
-    previewUrl: "arenafutsal.bookinaja.com",
+    previewUrl: "sport-demo.bookinaja.com",
     demoUrl: "https://sport-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk lapangan atau venue olahraga.",
@@ -188,7 +188,7 @@ export const demoSectors: DemoSector[] = [
     icon: "briefcase",
     color: "from-orange-600 to-amber-600",
     accent: "orange",
-    previewUrl: "officespace.bookinaja.com",
+    previewUrl: "office-demo.bookinaja.com",
     demoUrl: "https://office-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk office space atau meeting room.",
