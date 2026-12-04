@@ -117,6 +117,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // Filter daftar: semua | fresh (belum diisi) | low | out.
   String _filter = 'all';
+  // Tab atas: 'stok' (bahan+produk) | 'resep' (menu ber-resep).
+  String _view = 'stok';
 
   List<InventoryItem> get _all {
     int rank(InventoryItem e) => _fresh(e) ? 2 : e.status == 'out' ? 0 : e.status == 'low' ? 1 : 3;
@@ -139,7 +141,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final bottomPad = MediaQuery.of(context).padding.bottom + 96;
     final ready = !_paywall && _error == null && !_loading;
     final canSettings = context.read<AuthController>().can(Perm.settingsContent);
-    final showFab = ready && _canAdjust && _ingredients.isNotEmpty;
+    final showFab = ready && _canAdjust && _ingredients.isNotEmpty && _view == 'stok';
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -318,12 +320,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
   /// Satu daftar: chip filter → cari → daftar stok → tautan resep/lacak.
   List<Widget> _listBody() {
     if (_isEmpty) return [_emptyStart()];
+    final showTabs = _ingredients.isNotEmpty || _recipeMenus.isNotEmpty;
+    final tabs = showTabs ? [_viewTabs(), const SizedBox(height: 14)] : const <Widget>[];
+    if (showTabs && _view == 'resep') return [...tabs, ..._recipeBody()];
     final all = _all;
     final t = _q.trim().toLowerCase();
     final shown = all
         .where((e) => _inFilter(e, _filter) && (t.isEmpty || e.name.toLowerCase().contains(t)))
         .toList();
     return [
+      ...tabs,
       if (_opnameOpen && _canOpname) ...[
         Material(
           color: BK.pend.withValues(alpha: 0.12),
@@ -385,16 +391,102 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ]),
         ),
       const SizedBox(height: 14),
-      if (_recipeMenus.isNotEmpty || (_canAdjust && _ingredients.isNotEmpty))
-        _linkRow(Icons.receipt_long_outlined, 'Resep menu',
-            _recipeMenus.isEmpty ? 'Belum ada' : '${_recipeMenus.length} menu',
-            _canAdjust ? () => _openTrackPicker(recipeMode: true) : null,
-            sub: 'Bahan terpotong otomatis tiap menu terjual'),
       if (_canAdjust && _untracked.isNotEmpty)
         _linkRow(Icons.playlist_add_check_rounded, 'Lacak produk lain',
             '${_untracked.length} belum dilacak', _openTrackPicker,
             sub: 'Hitung stok produk jadi per unit'),
     ];
+  }
+
+  Widget _viewTabs() {
+    Widget tab(String k, String label) {
+      final on = _view == k;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _view = k),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? BK.card : Colors.transparent,
+              borderRadius: BorderRadius.circular(BK.r8),
+              boxShadow: on ? BK.elev1 : null,
+            ),
+            child: Text(label, style: BKText.bodyStrong.copyWith(color: on ? BK.ink : BK.ink3)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+      child: Row(children: [
+        tab('stok', 'Stok'),
+        tab('resep', _recipeMenus.isEmpty ? 'Resep' : 'Resep (${_recipeMenus.length})'),
+      ]),
+    );
+  }
+
+  // Tab Resep: hanya menu yang sudah punya resep → ketuk = lihat/ubah takaran.
+  List<Widget> _recipeBody() => [
+        Text('Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.',
+            style: BKText.captionN.copyWith(color: BK.ink3)),
+        const SizedBox(height: 12),
+        if (_canAdjust)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BK.accent,
+              side: const BorderSide(color: BK.line),
+              minimumSize: const Size.fromHeight(44),
+            ),
+            onPressed: () => _openTrackPicker(recipeMode: true),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Pasang resep ke menu lain'),
+          ),
+        const SizedBox(height: 12),
+        if (_recipeMenus.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Text('Belum ada menu yang pakai resep.', textAlign: TextAlign.center, style: BKText.hintN),
+          )
+        else
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(children: [
+              for (final (i, m) in _recipeMenus.indexed) ...[
+                if (i > 0) const Divider(height: 1, color: BK.line),
+                _recipeRow(m),
+              ],
+            ]),
+          ),
+      ];
+
+  Widget _recipeRow(RecipeMenu m) {
+    final modal = m.hppPerPortion > 0 ? 'Modal Rp${rupiah(m.hppPerPortion)}/porsi' : 'Modal belum terhitung';
+    return InkWell(
+      onTap: () async {
+        final changed = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: m.itemId, itemName: m.name)),
+        );
+        if (changed == true && mounted) _load();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('${m.lineCount} bahan · $modal', style: BKText.captionN.copyWith(color: BK.ink3)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+        ]),
+      ),
+    );
   }
 
   Widget _filterChips(List<InventoryItem> all) {

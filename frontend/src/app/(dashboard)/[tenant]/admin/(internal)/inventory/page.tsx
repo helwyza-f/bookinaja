@@ -86,13 +86,17 @@ export default function InventoryPage() {
   const tabParam = searchParams.get("tab");
   // Tampilan: daftar stok | hitung stok (opname). ?tab=opname dipertahankan.
   const [view, setView] = useState<"list" | "opname">(tabParam === "opname" ? "opname" : "list");
+  // Tab atas: stok (bahan+produk) | resep (menu ber-resep). ?tab=recipe/menu → resep.
+  const [listTab, setListTab] = useState<"stok" | "resep">(
+    tabParam === "recipe" || tabParam === "menu" || tabParam === "resep" ? "resep" : "stok",
+  );
   const [filter, setFilter] = useState<StockFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
   const recipeHref = (id: string, name: string, price = 0) =>
     `/admin/inventory/resep/${id}?name=${encodeURIComponent(name)}${price ? `&price=${price}` : ""}&back=${encodeURIComponent(
-      `/admin/inventory`,
+      `/admin/inventory?tab=resep`,
     )}`;
   const { user, planFeatures, planFeatureMatrix, tenantCategory } = useAdminSession();
   const isFnb = isFnbCategory(tenantCategory);
@@ -351,7 +355,7 @@ export default function InventoryPage() {
       <PageHeader
         right={
           <div className="flex items-center gap-2">
-            {canAdjust && ingredients.length > 0 && view !== "opname" && (
+            {canAdjust && ingredients.length > 0 && view !== "opname" && listTab === "stok" && (
               <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk — stok bertambah & harga beli tersimpan">
                 <PackagePlus className="mr-2 h-4 w-4" /> Terima barang
               </Button>
@@ -436,6 +440,73 @@ export default function InventoryPage() {
         </div>
       ) : (
         <>
+          {(ingredients.length > 0 || recipeMenus.length > 0) && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+              {(
+                [
+                  ["stok", "Stok"],
+                  ["resep", recipeMenus.length ? `Resep (${recipeMenus.length})` : "Resep"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setListTab(k)}
+                  className={cn(
+                    "rounded-lg py-2 text-sm font-semibold transition",
+                    listTab === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {listTab === "resep" && (ingredients.length > 0 || recipeMenus.length > 0) ? (
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.
+              </p>
+              {canAdjust && (
+                <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
+                  <Plus className="mr-2 h-4 w-4" /> Pasang resep ke menu lain
+                </Button>
+              )}
+              {recipeMenus.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                    Belum ada menu yang pakai resep.
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="divide-y overflow-hidden p-0">
+                  {recipeMenus.map((m) => (
+                    <div
+                      key={m.item_id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => router.push(recipeHref(m.item_id, m.name, m.item_price))}
+                      onKeyDown={(e) => e.key === "Enter" && router.push(recipeHref(m.item_id, m.name, m.item_price))}
+                      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">{m.name}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {m.line_count} bahan ·{" "}
+                          {m.hpp_per_portion > 0
+                            ? `Modal ${formatIDR(Math.round(m.hpp_per_portion))}/porsi`
+                            : "Modal belum terhitung"}
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </div>
+                  ))}
+                </Card>
+              )}
+            </div>
+          ) : (
+        <>
           {opname.session?.status === "open" && canOpname && (
             <button
               type="button"
@@ -497,15 +568,6 @@ export default function InventoryPage() {
           )}
 
           <div className="space-y-2">
-            {(recipeMenus.length > 0 || (canAdjust && ingredients.length > 0)) && (
-              <LinkRow
-                icon={<ListChecks className="h-4 w-4" />}
-                title="Resep menu"
-                sub="Bahan terpotong otomatis tiap menu terjual"
-                right={recipeMenus.length ? `${recipeMenus.length} menu` : "Belum ada"}
-                onClick={canAdjust ? () => router.push("/admin/inventory/lacak?mode=recipe") : undefined}
-              />
-            )}
             {canAdjust && untracked.length > 0 && (
               <LinkRow
                 icon={<PlusCircle className="h-4 w-4" />}
@@ -516,6 +578,8 @@ export default function InventoryPage() {
               />
             )}
           </div>
+        </>
+          )}
         </>
       )}
       </>
