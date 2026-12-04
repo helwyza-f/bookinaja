@@ -314,14 +314,14 @@ export default function PricingPage({
             const Icon = plan.icon;
             const billingPlan = billingPlans.find((item) => item.key === plan.key);
             if (!billingPlan) return null;
+            const annualEquivalent = annualMonthlyEquivalent(billingPlan.annualTotal);
             const displayMainPrice = isAnnual
-              ? formatIDR(billingPlan.annualTotal)
+              ? formatIDR(annualEquivalent)
               : formatIDR(billingPlan.monthly);
             const beforeValue = isAnnual
-              ? billingPlan.annualBefore
+              ? Math.round(billingPlan.annualBefore / 12)
               : billingPlan.monthlyBefore;
             const displayBefore = beforeValue > 0 ? formatIDR(beforeValue) : "";
-            const annualEquivalent = annualMonthlyEquivalent(billingPlan.annualTotal);
 
             return (
               <div
@@ -389,13 +389,13 @@ export default function PricingPage({
                           {displayMainPrice}
                         </span>
                         <span className="pb-1.5 text-sm font-semibold text-muted-foreground">
-                          /{isAnnual ? "tahun" : "bln"}
+                          /bln
                         </span>
                       </div>
 
                       <p className="mt-3 text-sm leading-6 text-muted-foreground">
                         {priceLabel === "Tahunan"
-                          ? `Setara ${formatIDR(annualEquivalent)}/bln, dibayar sekali untuk 1 tahun.`
+                          ? `Ditagih IDR ${formatIDR(billingPlan.annualTotal)} sekali untuk 1 tahun.`
                           : "Fleksibel untuk mulai sekarang lalu evaluasi sambil jalan."}
                       </p>
                     </>

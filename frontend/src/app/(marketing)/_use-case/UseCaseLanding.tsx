@@ -3,14 +3,49 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowRight,
-  CheckCircle2,
+  BarChart3,
+  Bell,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CreditCard,
+  LayoutGrid,
+  Lock,
   MessageCircle,
+  Package,
+  Printer,
+  QrCode,
+  Settings2,
   Sparkles,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { bookinajaWaLink } from "@/lib/brand";
+import { applyPlanPricing, fetchPlanPricing } from "@/lib/pricing";
 import { getUseCase, type UseCase } from "./data";
+import { HeroMockup } from "./mockups";
+import { SOLUTIONS } from "./solutions";
+
+const FEATURE_ICONS: [RegExp, LucideIcon][] = [
+  [/qr/i, QrCode],
+  [/stok|opname/i, Package],
+  [/struk|printer/i, Printer],
+  [/laporan|okupansi|terlaris/i, BarChart3],
+  [/kunci|bentrok/i, Lock],
+  [/notifikasi|pengingat/i, Bell],
+  [/jadwal|kalender|calendar|durasi/i, CalendarDays],
+  [/kas|shift/i, Wallet],
+  [/bayar|pembayaran|dp|tunai|qris/i, CreditCard],
+  [/staf|tim|pelanggan|penyewa|member|stempel/i, Users],
+  [/mode|fleksibel/i, Settings2],
+];
+function featureIcon(f: string): LucideIcon {
+  return FEATURE_ICONS.find(([re]) => re.test(f))?.[1] ?? LayoutGrid;
+}
 
 /** Metadata SEO untuk satu use-case. Dipakai `export const metadata` di page. */
 export function buildUseCaseMetadata(slug: string): Metadata {
@@ -49,7 +84,7 @@ function faqStructuredData(uc: UseCase) {
   };
 }
 
-export function UseCaseLanding({ slug }: { slug: string }) {
+export async function UseCaseLanding({ slug }: { slug: string }) {
   const uc = getUseCase(slug);
   if (!uc) notFound();
 
@@ -57,9 +92,27 @@ export function UseCaseLanding({ slug }: { slug: string }) {
   const waHref = bookinajaWaLink(
     `Halo Bookinaja, saya tertarik dengan ${uc.eyebrow.toLowerCase()} untuk bisnis saya.`,
   );
+  const fixes = SOLUTIONS[uc.slug];
+  const starter = applyPlanPricing(await fetchPlanPricing()).find(
+    (p) => p.key === "starter",
+  );
+  const fromPrice =
+    starter && starter.annualTotal > 0
+      ? Math.round(starter.annualTotal / 12)
+      : starter?.monthly ?? 0;
+  const isPos = uc.signupMode === "pos_only";
+  const steps = [
+    ["Daftar gratis", "Buat akun bisnis dalam 2 menit, tanpa kartu kredit."],
+    isPos
+      ? ["Masukkan menu", "Tambah menu, harga, dan kategori dari HP atau laptop."]
+      : ["Atur unit & jadwal", "Tambah unit, durasi sesi, harga, dan aturan DP."],
+    isPos
+      ? ["Mulai jualan", "Buka kas dan layani pelanggan langsung dari kasir."]
+      : ["Bagikan link booking", "Pasang di bio Instagram & WhatsApp, booking langsung masuk."],
+  ];
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
+    <main className="blog-scope relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-28">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -67,144 +120,197 @@ export function UseCaseLanding({ slug }: { slug: string }) {
         }}
       />
 
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute left-1/2 top-0 h-[760px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.2)_0%,transparent_66%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:48px_48px]" />
-      </div>
+      <div className="pointer-events-none absolute left-1/2 top-0 h-[760px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.16)_0%,transparent_66%)]" />
 
-      <div className="container relative z-10 mx-auto max-w-7xl px-6">
+      <div className="relative z-10 mx-auto max-w-6xl px-5 md:px-6">
         {/* Hero */}
-        <section className="max-w-3xl">
-          <Badge
-            variant="outline"
-            className="rounded-full border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-500"
-          >
-            <Sparkles className="mr-2 h-3.5 w-3.5 fill-current" />
-            {uc.eyebrow}
-          </Badge>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.06] tracking-[-0.045em] text-foreground md:text-5xl">
-            {uc.h1}
-          </h1>
-          <p className="mt-4 text-base font-medium leading-7 text-muted-foreground">
-            {uc.subhead}
-          </p>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href={signupHref}>
-              <Button className="h-11 rounded-2xl bg-blue-600 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-blue-700">
-                Mulai Gratis
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href={waHref} target="_blank" rel="noopener noreferrer">
-              <Button
-                variant="outline"
-                className="h-11 rounded-2xl px-6 text-[11px] font-semibold uppercase tracking-[0.1em]"
-              >
-                <MessageCircle className="mr-2 h-4 w-4" />
-                Tanya via WhatsApp
-              </Button>
-            </Link>
-          </div>
-        </section>
-
-        {/* Audience */}
-        <section className="mt-12">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-500">
-            Cocok untuk
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            {uc.audience.map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-border bg-card/70 px-4 py-2 text-sm font-semibold text-foreground"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-        </section>
-
-        {/* Pain points */}
-        <section className="mt-12 grid gap-5 md:grid-cols-3">
-          {uc.painPoints.map((p) => (
-            <div
-              key={p.title}
-              className="rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl"
+        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+          <div>
+            <Badge
+              variant="outline"
+              className="rounded-full border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-600"
             >
-              <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
-                {p.title}
-              </h2>
-              <p className="mt-3 text-sm font-medium leading-7 text-muted-foreground">
-                {p.body}
-              </p>
+              <Sparkles className="mr-2 h-3.5 w-3.5" />
+              {uc.eyebrow}
+            </Badge>
+            <h1 className="mt-5 [--fs:2.25rem] md:[--fs:3rem] text-foreground">
+              {uc.h1}
+            </h1>
+            <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300">
+              {uc.subhead}
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href={signupHref}>
+                <Button className="h-12 w-full rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto">
+                  Coba Gratis
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </Link>
+              <Link href={waHref} target="_blank" rel="noopener noreferrer">
+                <Button
+                  variant="outline"
+                  className="h-12 w-full rounded-xl px-6 text-sm font-semibold sm:w-auto"
+                >
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  Tanya via WhatsApp
+                </Button>
+              </Link>
             </div>
-          ))}
+            {fromPrice > 0 && (
+              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                Mulai Rp{fromPrice.toLocaleString("id-ID")}/bulan · coba gratis
+                tanpa kartu kredit
+              </p>
+            )}
+            <div className="mt-8">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Cocok untuk
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {uc.audience.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <HeroMockup mode={uc.signupMode} />
         </section>
 
-        {/* Features */}
-        <section className="mt-12 rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl md:p-8">
-          <h2 className="text-2xl font-bold tracking-[-0.035em] text-foreground md:text-[1.8rem]">
-            Yang kamu dapat
+        {/* Sebelum vs sesudah */}
+        <section className="mt-24">
+          <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+            Masalah yang beres
+          </p>
+          <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
+            Dari repot manual ke operasional yang rapi
           </h2>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            {uc.features.map((feature) => (
+          <div className="mt-8 space-y-4">
+            {uc.painPoints.map((p, i) => (
               <div
-                key={feature}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-background/70 px-4 py-4"
+                key={p.title}
+                className="grid overflow-hidden rounded-2xl border border-border md:grid-cols-2"
               >
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-blue-500" />
-                <span className="text-sm font-semibold">{feature}</span>
+                <div className="bg-slate-50 p-6 dark:bg-slate-900/60">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-600">
+                    <X className="h-4 w-4" /> Sebelum
+                  </div>
+                  <h3 className="mt-2 [--fs:1.125rem] text-foreground">{p.title}</h3>
+                  <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-400">
+                    {p.body}
+                  </p>
+                </div>
+                <div className="bg-card p-6">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600">
+                    <Check className="h-4 w-4" /> Dengan Bookinaja
+                  </div>
+                  <p className="mt-2 text-base leading-7 text-slate-800 dark:text-slate-100">
+                    {fixes?.[i] ?? p.body}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Fitur */}
+        <section className="mt-24">
+          <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+            Fitur
+          </p>
+          <h2 className="mt-2 [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
+            Yang kamu dapat
+          </h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {uc.features.map((feature) => {
+              const Icon = featureIcon(feature);
+              return (
+                <div
+                  key={feature}
+                  className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-blue-500/40"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <p className="mt-4 text-base font-semibold leading-6 text-foreground">
+                    {feature}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Cara mulai */}
+        <section className="mt-24 rounded-3xl bg-slate-50 p-6 dark:bg-slate-900/60 md:p-10">
+          <h2 className="[--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
+            Mulai dalam 3 langkah
+          </h2>
+          <ol className="mt-8 grid gap-6 md:grid-cols-3">
+            {steps.map(([t, d], i) => (
+              <li key={t} className="flex gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-base font-bold text-white">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="[--fs:1.0625rem] text-foreground">{t}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
+                    {d}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
         {/* FAQ */}
-        <section className="mt-12">
-          <h2 className="text-2xl font-bold tracking-[-0.035em] text-foreground md:text-[1.8rem]">
+        <section className="mx-auto mt-24 max-w-3xl">
+          <h2 className="text-center [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
             Pertanyaan yang sering ditanyakan
           </h2>
-          <div className="mt-6 space-y-4">
+          <div className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
             {uc.faqs.map((f) => (
-              <div
-                key={f.q}
-                className="rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl"
-              >
-                <h3 className="text-base font-bold text-foreground">{f.q}</h3>
-                <p className="mt-2 text-sm font-medium leading-7 text-muted-foreground">
+              <details key={f.q} className="group px-6 py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-foreground">
+                  {f.q}
+                  <ChevronDown className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-300">
                   {f.a}
                 </p>
-              </div>
+              </details>
             ))}
           </div>
         </section>
 
-        {/* Related */}
         <RelatedLinks uc={uc} />
 
         {/* Final CTA */}
-        <section className="mt-12 overflow-hidden rounded-[1.5rem] bg-[#070b1a] p-6 text-white md:p-8">
+        <section className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div>
-              <h2 className="max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
+              <h2 className="max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-white">
                 Siap mencoba {uc.eyebrow}?
               </h2>
-              <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-white/55">
+              <p className="mt-3 max-w-xl text-base leading-7 text-white/60">
                 Mulai gratis dalam beberapa menit. Ubah mode kapan saja sesuai
                 kebutuhan bisnismu.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
               <Link href={signupHref}>
-                <Button className="h-11 w-full rounded-2xl bg-white px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-950 hover:bg-blue-50">
-                  Mulai Gratis
+                <Button className="h-12 w-full rounded-xl bg-white px-6 text-sm font-semibold text-slate-950 hover:bg-blue-50">
+                  Coba Gratis
                 </Button>
               </Link>
               <Link href={waHref} target="_blank" rel="noopener noreferrer">
                 <Button
                   variant="outline"
-                  className="h-11 w-full rounded-2xl border-white/20 bg-white/10 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-white hover:text-slate-950"
+                  className="h-12 w-full rounded-xl border-white/20 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white hover:text-slate-950"
                 >
                   Tanya via WhatsApp
                 </Button>
@@ -224,8 +330,8 @@ function RelatedLinks({ uc }: { uc: UseCase }) {
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-12">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-500">
+    <section className="mt-16">
+      <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
         Lihat juga
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">

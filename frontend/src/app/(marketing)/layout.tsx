@@ -186,9 +186,9 @@ export default function MarketingLayout({
     { name: "Demo", href: "/demos", children: demoNavLinks },
     { name: "Pricing", href: "/pricing" },
     { name: "Blog", href: "/blog" },
-    // Jelajah = feed customer di root (langsung, tanpa hop redirect).
+    // Jelajah = feed customer di /jelajah (root `/` = landing bisnis).
     ...(DISCOVERY_PUBLIC_ENABLED
-      ? [{ name: "Jelajah", href: "/" }]
+      ? [{ name: "Jelajah", href: "/jelajah" }]
       : []),
   ];
 

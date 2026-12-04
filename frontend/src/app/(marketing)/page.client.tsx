@@ -2161,7 +2161,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
           style={revealStyle(visible, 0.14)}
         >
           {plans.map((plan) => {
-            const price = annual ? plan.annual : plan.monthly;
+            const price = annual ? Math.round(plan.annual / 12) : plan.monthly;
             return (
               <div
                 key={plan.name}
@@ -2216,7 +2216,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
                           : "text-slate-500 dark:text-slate-400"
                       }`}
                     >
-                      /{annual ? "tahun" : "bulan"}
+                      /bulan
                     </span>
                   )}
                 </div>
@@ -2228,9 +2228,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
                         : "text-slate-500 dark:text-slate-400"
                     }`}
                   >
-                    Setara Rp
-                    {Math.round(plan.annual / 12).toLocaleString("id-ID")} /
-                    bulan
+                    Ditagih Rp{plan.annual.toLocaleString("id-ID")} per tahun
                   </div>
                 )}
                 <Link href={plan.href}>

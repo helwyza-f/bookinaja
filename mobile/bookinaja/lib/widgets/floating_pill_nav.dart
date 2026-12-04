@@ -77,26 +77,12 @@ class FloatingPillNav extends StatelessWidget {
           boxShadow: BK.elev3,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Stack(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            if (currentIndex >= 0 && currentIndex < destinations.length)
-              AnimatedPositioned(
-                duration: _slide,
-                curve: Curves.easeOutCubic,
-                left: 2 + (60 - _pillW) / 2,
-                width: _pillW,
-                top: currentIndex * 66.0 + (currentIndex >= half ? 58 : 0) + (66 - _contentH) / 2 + _iconTop,
-                height: _pillH,
-                child: const _ActivePill(),
-              ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ...left.map(vItem),
-                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
-                ...right.map(vItem),
-              ],
-            ),
+            ...left.map(vItem),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
+            ...right.map(vItem),
           ],
         ),
       );
@@ -115,59 +101,17 @@ class FloatingPillNav extends StatelessWidget {
             boxShadow: BK.elev3,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: LayoutBuilder(builder: (context, box) {
-            // Semua item Expanded rata → lebar item = (lebar − tombol tengah 70) / n.
-            const centerW = 70.0;
-            final n = destinations.length;
-            final itemW = n > 0 ? (box.maxWidth - centerW) / n : 0.0;
-            final hasActive = currentIndex >= 0 && currentIndex < n;
-            final x = hasActive ? currentIndex * itemW + (currentIndex >= half ? centerW : 0) : 0.0;
-            return Stack(
-              children: [
-                if (hasActive)
-                  AnimatedPositioned(
-                    duration: _slide,
-                    curve: Curves.easeOutCubic,
-                    left: x + (itemW - _pillW) / 2,
-                    width: _pillW,
-                    top: (64 - 2 - _contentH) / 2 + _iconTop,
-                    height: _pillH,
-                    child: const _ActivePill(),
-                  ),
-                Row(
-                  children: [
-                    ...left.map((w) => Expanded(child: w)),
-                    center,
-                    ...right.map((w) => Expanded(child: w)),
-                  ],
-                ),
-              ],
-            );
-          }),
+          child: Row(
+            children: [
+              ...left.map((w) => Expanded(child: w)),
+              center,
+              ...right.map((w) => Expanded(child: w)),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-const _slide = Duration(milliseconds: 280);
-
-// Kapsul aktif hanya di belakang IKON (gaya Material 3) — label tetap di
-// bawahnya tanpa latar. Kapsul selebar teks+ikon dulu kepotong/mepet karena
-// tinggi bar pas-pasan & lebar label beda-beda.
-const _pillW = 52.0;
-const _pillH = 30.0;
-// Tinggi isi item (ikon 22 + jarak 4 + label ~14) & posisi kapsul relatif atasnya.
-const _contentH = 40.0;
-const _iconTop = (22 - _pillH) / 2; // kapsul berpusat di ikon
-
-/// Kapsul latar item aktif — diposisikan & dianimasikan (meluncur) oleh nav.
-class _ActivePill extends StatelessWidget {
-  const _ActivePill();
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
-      );
 }
 
 class _NavItem extends StatelessWidget {
@@ -179,39 +123,24 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? BK.accent : BK.ink3;
-    // Latar kapsul aktif digambar oleh FloatingPillNav (meluncur antar tab);
-    // item hanya menganimasikan warna/skala ikon.
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(BK.rPill),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.06 : 1,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  dest.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
-                ),
-              ],
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.rPill),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
+            const SizedBox(height: 2),
+            Text(
+              dest.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
             ),
-          ),
+          ],
         ),
       ),
     );
