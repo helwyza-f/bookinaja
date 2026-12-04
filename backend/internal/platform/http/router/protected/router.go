@@ -293,6 +293,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		adminArea := protected.Group("/")
 		adminArea.Use(middleware.AccountWorkspaceAdminBridge(cfg.DB))
 		adminArea.Use(middleware.AdminOnly())
+		adminArea.Use(middleware.DemoGuard(cfg.DB)) // tenant demo: hanya transaksi yg boleh diubah
 		{
 			adminArea.GET("/auth/me", cfg.AuthHandler.CheckMe)
 			adminArea.GET("/admin/me/bootstrap", cfg.TenantHandler.GetAdminBootstrap)

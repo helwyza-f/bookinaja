@@ -19,7 +19,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { demoSectors, getDemoSector, type DemoSector } from "../demo-data";
+import {
+  demoAdminUrl,
+  demoSectors,
+  getDemoSector,
+  type DemoSector,
+} from "../demo-data";
 
 const icons = {
   monitor: Monitor,
@@ -115,6 +120,14 @@ function HeroSection({ sector }: { sector: DemoSector }) {
             <Button className="h-11 rounded-2xl bg-blue-600 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-blue-700">
               Buka Website Demo
               <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </Link>
+          <Link href={demoAdminUrl(sector)} target="_blank">
+            <Button
+              variant="outline"
+              className="h-11 rounded-2xl border-blue-600 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-600"
+            >
+              Masuk Dashboard Owner
             </Button>
           </Link>
           <Link href={sector.scheduleUrl} target="_blank" rel="noreferrer">
@@ -419,18 +432,23 @@ function FinalCta({ sector }: { sector: DemoSector }) {
             Demo {sector.title}
           </p>
           <h2 className="mt-3 max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
-            Lihat website booking dulu, lalu jadwalkan demo dashboard.
+            Coba website booking dan dashboard owner-nya langsung.
           </h2>
           <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-white/55">
-            Calon pengguna melihat pengalaman booking dulu, lalu menunjukkan
-            minat kalau ingin melihat dashboard operasional bersama tim
-            Bookinaja.
+            Buka website booking seperti pelanggan, lalu masuk dashboard
+            owner untuk melihat jadwal, kasir, dan laporan. Tanpa daftar —
+            data demo direset tiap malam.
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
           <Link href={sector.demoUrl} target="_blank">
             <Button className="h-11 w-full rounded-2xl bg-white px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-950 hover:bg-blue-50">
               Buka Website Demo
+            </Button>
+          </Link>
+          <Link href={demoAdminUrl(sector)} target="_blank">
+            <Button className="h-11 w-full rounded-2xl bg-blue-600 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-blue-700">
+              Masuk Dashboard Owner
             </Button>
           </Link>
           <Link href={sector.scheduleUrl} target="_blank" rel="noreferrer">

@@ -4880,3 +4880,25 @@ func derivePublishedAt(status string, now time.Time) *time.Time {
 	publishedAt := now
 	return &publishedAt
 }
+
+// DemoLogin: masuk dashboard tenant demo tanpa password (tombol "Masuk sebagai
+// owner demo" di /demos). Hanya untuk tenant is_demo; perubahan pengaturan
+// diblok oleh middleware.DemoGuard.
+func (s *Service) DemoLogin(ctx context.Context, tenantSlug string) (*LoginResponse, error) {
+	u, err := s.repo.GetDemoOwnerBySlug(ctx, tenantSlug)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, errors.New("demo tidak ditemukan")
+	}
+	snapshot, err := s.buildEntitlementSnapshot(ctx, u.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.authService.GenerateTokenWithSnapshot(u.ID, u.TenantID, u.Role, snapshot)
+	if err != nil {
+		return nil, err
+	}
+	return &LoginResponse{Token: token, User: *u}, nil
+}
