@@ -472,8 +472,10 @@ export default function InventoryPage() {
             </button>
           )}
 
+          {/* Chip filter cuma muncul kalau ada yg menipis/habis; "belum diisi" diurus banner. */}
+          {(filter !== "all" || counts.low > 0 || counts.out > 0) && (<>
           <div className="flex flex-wrap gap-2">
-            {FILTERS.filter(([k]) => k === "all" || counts[k] > 0 || filter === k).map(([k, label, tone]) => (
+            {FILTERS.filter(([k]) => k !== "fresh" && (k === "all" || counts[k] > 0 || filter === k)).map(([k, label, tone]) => (
               <button
                 key={k}
                 type="button"
@@ -490,6 +492,7 @@ export default function InventoryPage() {
           </div>
 
           <p className="-mt-1 px-0.5 text-xs text-muted-foreground">{FILTER_HINT[filter]}</p>
+          </>)}
 
           {allStock.length > 5 && (
             <div className="relative">

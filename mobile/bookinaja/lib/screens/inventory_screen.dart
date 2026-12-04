@@ -355,6 +355,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         .where((e) => _inFilter(e, _filter) && (t.isEmpty || e.name.toLowerCase().contains(t)))
         .toList();
     final freshN = all.where(_fresh).length;
+    final showChips = _filter != 'all' || all.any((e) => _inFilter(e, 'low') || _inFilter(e, 'out'));
     return [
       if (freshN > 0 && _canAdjust && _ingredients.any(_fresh)) ...[
         BKCard(
@@ -398,13 +399,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
         const SizedBox(height: 12),
       ],
+      // Chip filter cuma muncul kalau ada yg perlu ditindak (menipis/habis);
+      // "belum diisi" sudah diurus banner di atas.
+      if (showChips) ...[
       _filterChips(all),
       const SizedBox(height: 8),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Text(
           switch (_filter) {
-            'fresh' => 'Stok awal belum dicatat — isi lewat Terima barang.',
             'low' => 'Sudah di bawah batas minimum — saatnya belanja.',
             'out' => 'Stok 0 atau minus — segera isi ulang.',
             _ => 'Ketuk item untuk lihat riwayat & ubah stok.',
@@ -413,6 +416,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      ],
       if (all.length > 5) _searchBox('Cari stok…'),
       if (all.isEmpty)
         Padding(
@@ -529,12 +533,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget _filterChips(List<InventoryItem> all) {
     final counts = {
       'all': all.length,
-      'fresh': all.where((e) => _inFilter(e, 'fresh')).length,
       'low': all.where((e) => _inFilter(e, 'low')).length,
       'out': all.where((e) => _inFilter(e, 'out')).length,
     };
-    const labels = {'all': 'Semua', 'fresh': 'Belum diisi', 'low': 'Menipis', 'out': 'Habis'};
-    const tones = {'all': BK.accent, 'fresh': BK.ink2, 'low': BK.pend, 'out': BK.crit};
+    const labels = {'all': 'Semua', 'low': 'Menipis', 'out': 'Habis'};
+    const tones = {'all': BK.accent, 'low': BK.pend, 'out': BK.crit};
     final keys = labels.keys.where((k) => k == 'all' || counts[k]! > 0 || _filter == k).toList();
     return SizedBox(
       height: 36,
