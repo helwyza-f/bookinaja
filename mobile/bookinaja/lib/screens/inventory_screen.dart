@@ -2868,16 +2868,17 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
     // kemasan tersimpan bahan ini (mis. "karton" isi 24). Urutan: tersimpan dulu.
     final base = (it.unit == 'g' || it.unit == 'ml') ? it.unit : 'pcs';
     final saved = savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor);
-    final out = <(String, double)>[(saved.label, saved.factor)];
-    for (final p in purchaseUnits(base)) {
-      if (!out.any((e) => e.$1 == p.label)) out.add((p.label, p.factor));
-    }
+    final out = <(String, double)>[for (final p in purchaseUnits(base)) (p.label, p.factor)];
+    if (!out.any((e) => e.$1 == saved.label)) out.add((saved.label, saved.factor)); // kemasan
     return out;
   }
 
+  String _defaultUnit(InventoryItem it) =>
+      savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor).label;
+
   (String, double) _unitSel(InventoryItem it) {
     final opts = _unitsOf(it);
-    final cur = _unit[it.id];
+    final cur = _unit[it.id] ?? _defaultUnit(it);
     return opts.firstWhere((e) => e.$1 == cur, orElse: () => opts.first);
   }
 
@@ -3022,13 +3023,10 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
           Text(_ReceiveScreenState._stockText(it), style: BKText.captionN.copyWith(color: BK.ink3)),
         ]),
         const SizedBox(height: 8),
-        // Pemilih satuan = toggle segmen (sama dgn "Biasanya beli per" di form
-        // bahan) — baris sendiri supaya muat di HP. Konversi tampil di bawah.
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Container(
+        LayoutBuilder(builder: (context, box) {
+          // Pemilih satuan = toggle segmen (sama dgn "Biasanya beli per" di form
+          // bahan). Layar lebar: satu baris; HP: toggle di atas input.
+          final toggleBox = Container(
             height: 40,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
@@ -3050,28 +3048,47 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
                   ),
                 ),
             ]),
-          ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _c(_qty, it.id),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: _dec('Jumlah').copyWith(suffixText: sel.$1),
+          );
+          final inputs = Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _c(_qty, it.id),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: _dec('Jumlah').copyWith(
+                  // Satuan & "Rp" selalu terlihat (suffixText/prefixText cuma saat fokus).
+                  suffixIcon: Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(sel.$1, style: BKText.captionN.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+                  ),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: _c(_cost, it.id),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: _dec('Harga / ${sel.$1}').copyWith(prefixText: 'Rp '),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _c(_cost, it.id),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: _dec('Harga / ${sel.$1}').copyWith(
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 10, right: 4),
+                    child: Text('Rp', style: BKText.captionN.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                ),
+              ),
             ),
-          ),
-        ]),
+          ]);
+          if (box.maxWidth >= 560) {
+            return Row(children: [toggleBox, const SizedBox(width: 10), Expanded(child: inputs)]);
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SingleChildScrollView(scrollDirection: Axis.horizontal, child: toggleBox),
+            const SizedBox(height: 8),
+            inputs,
+          ]);
+        }),
         if (conv != null) ...[
           const SizedBox(height: 4),
           Text(conv, style: BKText.micro.copyWith(color: BK.ink3)),

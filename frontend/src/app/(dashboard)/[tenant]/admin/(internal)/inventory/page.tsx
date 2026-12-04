@@ -838,8 +838,8 @@ function receiveUnits(it: InventoryItem): [string, number][] {
   // Sama dgn "Biasanya beli per" di form bahan + kemasan tersimpan; tersimpan dulu.
   const base = it.unit === "g" || it.unit === "ml" ? it.unit : "pcs";
   const saved = savedBuyUnit(it);
-  const out: [string, number][] = [[saved.label, saved.factor]];
-  for (const p of purchaseUnits(base)) if (!out.some((o) => o[0] === p.label)) out.push([p.label, p.factor]);
+  const out: [string, number][] = purchaseUnits(base).map((p) => [p.label, p.factor]);
+  if (!out.some((o) => o[0] === saved.label)) out.push([saved.label, saved.factor]); // kemasan
   return out;
 }
 
@@ -866,7 +866,8 @@ function ReceiveDialog({
   const [saving, setSaving] = useState(false);
   const selOf = (it: InventoryItem) => {
     const opts = receiveUnits(it);
-    return opts.find((o) => o[0] === unitSel[it.id]) ?? opts[0];
+    const cur = unitSel[it.id] ?? savedBuyUnit(it).label;
+    return opts.find((o) => o[0] === cur) ?? opts[0];
   };
   useEffect(() => {
     if (open) {
@@ -933,7 +934,8 @@ function ReceiveDialog({
                     {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
                   </div>
                 </div>
-                <div className="flex w-fit max-w-full overflow-x-auto">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex w-fit max-w-full shrink-0 overflow-x-auto">
                   <div className="flex h-9 shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
                     {opts.map(([u]) => (
                       <button
@@ -950,14 +952,19 @@ function ReceiveDialog({
                     ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-1 items-center gap-2">
+                  <div className="relative flex-1">
                   <Input
                     inputMode="decimal"
                     value={qty[it.id] ?? ""}
                     onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
-                    placeholder={`Jumlah (${sel[0]})`}
-                    className="flex-1"
+                    placeholder="Jumlah"
+                    className="pr-14"
                   />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                    {sel[0]}
+                  </span>
+                  </div>
                   <div className="relative flex-1">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
                     <Input
@@ -968,6 +975,7 @@ function ReceiveDialog({
                       className="pl-9"
                     />
                   </div>
+                </div>
                 </div>
                 {n > 0 && sel[1] !== 1 && (
                   <div className="text-[11px] text-muted-foreground">
