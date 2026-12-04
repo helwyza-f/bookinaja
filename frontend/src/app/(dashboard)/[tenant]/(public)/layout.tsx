@@ -21,7 +21,8 @@ export async function generateMetadata({
     // Belum tayang / tak tampil di Jelajah → jangan diindeks (selaras /t/<slug>).
     const live = p && (p.is_published === true || p.fnb_published === true);
     if (!live || p.discover_listed === false) {
-      return { ...canonical, robots: { index: false, follow: false } };
+      // Tanpa kanonik: /t/<slug> utk tenant ini noindex/404, jangan diarahkan ke sana.
+      return { robots: { index: false, follow: false } };
     }
   } catch {
     // gagal fetch → biarkan kanonik saja
