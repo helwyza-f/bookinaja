@@ -3317,3 +3317,21 @@ func (r *Repository) SetStaffReminderSettings(ctx context.Context, tenantID uuid
 	_, err := r.db.ExecContext(ctx, `UPDATE tenants SET staff_reminder_settings = $2, updated_at = NOW() WHERE id = $1`, tenantID, raw)
 	return err
 }
+
+// GetDemoOwnerBySlug: user owner tenant demo (is_demo) — untuk login demo
+// publik. nil bila slug bukan tenant demo.
+func (r *Repository) GetDemoOwnerBySlug(ctx context.Context, slug string) (*User, error) {
+	var u User
+	err := r.db.GetContext(ctx, &u, `
+		SELECT u.*
+		FROM users u
+		JOIN tenants t ON t.id = u.tenant_id
+		WHERE LOWER(TRIM(t.slug)) = LOWER(TRIM($1)) AND t.is_demo
+		  AND u.role = 'owner' AND u.deleted_at IS NULL
+		ORDER BY u.created_at
+		LIMIT 1`, slug)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return &u, err
+}

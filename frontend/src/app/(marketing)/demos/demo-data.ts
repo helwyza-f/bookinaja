@@ -1,4 +1,12 @@
 import { bookinajaWaLink } from "@/lib/brand";
+import { getCentralAdminAuthUrl } from "@/lib/tenant";
+
+/** URL login dashboard demo tanpa password (tenant is_demo, pengaturan dikunci). */
+export function demoAdminUrl(sector: { demoUrl: string }): string {
+  const slug = new URL(sector.demoUrl).hostname.split(".")[0];
+  const base = getCentralAdminAuthUrl({ tenantSlug: slug, next: "/admin/dashboard" });
+  return `${base}${base.includes("?") ? "&" : "?"}demo=1`;
+}
 
 export type DemoSector = {
   slug: string;

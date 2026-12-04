@@ -129,6 +129,42 @@ export function AdminLoginClient() {
     });
   }, [searchParams]);
 
+  // Tombol "Masuk sebagai owner demo" (/demos): ?demo=1 → login tanpa password
+  // ke tenant demo. Server menolak bila slug bukan tenant demo.
+  useEffect(() => {
+    if (searchParams.get("demo") !== "1" || !tenantSlug) return;
+    let cancelled = false;
+    setLoading(true);
+    api
+      .post<LoginResponse>("/demo-login", { tenant_slug: tenantSlug })
+      .then((res) => {
+        if (cancelled) return;
+        setAdminAuthCookie(res.data.token);
+        syncTenantCookies(tenantSlug);
+        toast.success("Masuk ke dashboard demo", {
+          description: "Silakan coba booking & kasir. Pengaturan dikunci, data direset tiap malam.",
+        });
+        window.location.assign(
+          resolveAdminPostLoginUrl({
+            tenantSlug,
+            nextPath,
+            welcome: null,
+            plan: null,
+            interval: null,
+          }),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast.error("Demo tidak tersedia.");
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, tenantSlug, nextPath]);
+
   const onSubmit = async (data: LoginFormValues) => {
     if (!tenantSlug) {
       toast.error(

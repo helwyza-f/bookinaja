@@ -411,6 +411,20 @@ func (h *Handler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// DemoLogin: POST /demo-login {tenant_slug} — login tanpa password ke tenant demo.
+func (h *Handler) DemoLogin(c *gin.Context) {
+	var req struct {
+		TenantSlug string `json:"tenant_slug"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	resp, err := h.service.DemoLogin(c.Request.Context(), strings.TrimSpace(strings.ToLower(req.TenantSlug)))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
 func (h *Handler) LoginGoogle(c *gin.Context) {
 	var req LoginGoogleReq
 	if err := c.ShouldBindJSON(&req); err != nil {

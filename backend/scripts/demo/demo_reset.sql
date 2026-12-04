@@ -78,6 +78,7 @@ BEGIN
         CONTINUE WHEN (ridx * 7 + d * 3 + h) % 4 = 0;
         st := ((date_trunc('day', now() AT TIME ZONE tz) + make_interval(days => d, hours => h)) AT TIME ZONE tz);
         total := CASE WHEN r.price_unit = 'hour' THEN r.price * (dur_min / 60) ELSE r.price END;
+        bid := NULL;
         cid := cust[1 + ((ridx * 3 + d * 5 + h) % array_length(cust,1) + array_length(cust,1)) % array_length(cust,1)];
         INSERT INTO bookings (tenant_id, customer_id, resource_id, start_time, end_time, status,
           grand_total, base_subtotal, deposit_amount, paid_amount, balance_due, payment_status,
@@ -93,7 +94,10 @@ BEGIN
           CASE WHEN st + make_interval(mins => dur_min) < now() THEN st + make_interval(mins => dur_min) END,
           CASE WHEN st + make_interval(mins => dur_min) < now() THEN st + make_interval(mins => dur_min) END,
           st - interval '2 days')
+        ON CONFLICT DO NOTHING
         RETURNING id INTO bid;
+        -- slot bentrok (mis. item tarif harian) → lewati
+        CONTINUE WHEN bid IS NULL;
         INSERT INTO booking_options (booking_id, resource_item_id, quantity, base_quantity, price_at_booking)
         VALUES (bid, r.item_id,
           CASE WHEN r.price_unit = 'hour' THEN dur_min / 60 ELSE 1 END,
