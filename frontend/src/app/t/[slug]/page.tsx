@@ -111,7 +111,9 @@ function buildJsonLd(p: SiteProfile, slug: string) {
   const image = p.banner_url || p.logo_url;
   if (image) ld.image = image;
   if (p.phone || p.whatsapp_number) ld.telephone = p.phone || p.whatsapp_number;
-  if (p.address) ld.address = { "@type": "PostalAddress", streetAddress: p.address };
+  if (p.address) {
+    ld.address = { "@type": "PostalAddress", streetAddress: p.address, addressCountry: "ID" };
+  }
   if (typeof p.latitude === "number" && typeof p.longitude === "number") {
     ld.geo = { "@type": "GeoCoordinates", latitude: p.latitude, longitude: p.longitude };
   }

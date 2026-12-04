@@ -561,8 +561,8 @@ export const blogPosts: BlogPost[] = [
         a: "Bisa. Dengan fitur stok & resep di Bookinaja, bahan baku terpotong otomatis setiap menu terjual di kasir.",
       },
     ],
-    ctaHref: "/aplikasi-kasir-cafe",
-    ctaLabel: "Lihat aplikasi kasir cafe",
+    ctaHref: "/kalkulator-hpp",
+    ctaLabel: "Coba kalkulator HPP gratis",
   },
   {
     slug: "cara-terima-pembayaran-qris-umkm",
