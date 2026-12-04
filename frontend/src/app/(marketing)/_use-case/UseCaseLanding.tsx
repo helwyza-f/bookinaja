@@ -59,7 +59,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
+    <main className="blog-scope relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -82,7 +82,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
             <Sparkles className="mr-2 h-3.5 w-3.5 fill-current" />
             {uc.eyebrow}
           </Badge>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.06] tracking-[-0.045em] text-foreground md:text-5xl">
+          <h1 className="mt-5 [--fs:2.25rem] md:[--fs:3rem] text-foreground">
             {uc.h1}
           </h1>
           <p className="mt-4 text-base font-medium leading-7 text-muted-foreground">
@@ -132,7 +132,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
               key={p.title}
               className="rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl"
             >
-              <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
+              <h2 className="[--fs:1.125rem] text-foreground">
                 {p.title}
               </h2>
               <p className="mt-3 text-sm font-medium leading-7 text-muted-foreground">
@@ -144,7 +144,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
 
         {/* Features */}
         <section className="mt-12 rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl md:p-8">
-          <h2 className="text-2xl font-bold tracking-[-0.035em] text-foreground md:text-[1.8rem]">
+          <h2 className="[--fs:1.5rem] md:[--fs:1.8rem] text-foreground">
             Yang kamu dapat
           </h2>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -162,7 +162,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
 
         {/* FAQ */}
         <section className="mt-12">
-          <h2 className="text-2xl font-bold tracking-[-0.035em] text-foreground md:text-[1.8rem]">
+          <h2 className="[--fs:1.5rem] md:[--fs:1.8rem] text-foreground">
             Pertanyaan yang sering ditanyakan
           </h2>
           <div className="mt-6 space-y-4">
@@ -171,7 +171,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
                 key={f.q}
                 className="rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl"
               >
-                <h3 className="text-base font-bold text-foreground">{f.q}</h3>
+                <h3 className="[--fs:1rem] text-foreground">{f.q}</h3>
                 <p className="mt-2 text-sm font-medium leading-7 text-muted-foreground">
                   {f.a}
                 </p>
@@ -187,7 +187,7 @@ export function UseCaseLanding({ slug }: { slug: string }) {
         <section className="mt-12 overflow-hidden rounded-[1.5rem] bg-[#070b1a] p-6 text-white md:p-8">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div>
-              <h2 className="max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
+              <h2 className="max-w-3xl [--fs:1.75rem] md:[--fs:2.15rem]">
                 Siap mencoba {uc.eyebrow}?
               </h2>
               <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-white/55">

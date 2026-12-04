@@ -224,7 +224,7 @@
     scroll-margin-top: 7rem;
   }
 
-  /* Blog: tipografi artikel (netralkan ukuran heading hero marketing).
+  /* Blog & halaman Solusi: tipografi normal (netralkan ukuran heading hero marketing).
      Ukuran per heading lewat var --fs, mis. class "[--fs:2rem]". */
   .marketing-calm .blog-scope :is(h1, h2, h3) {
     font-size: var(--fs, 1.25rem) !important;
