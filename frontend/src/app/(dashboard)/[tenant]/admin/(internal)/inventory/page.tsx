@@ -77,7 +77,6 @@ import {
   type InventorySettings,
   type OpnameView,
   type RecipeMenu,
-  unitFactor,
 } from "@/lib/inventory";
 
 export default function InventoryPage() {
@@ -836,11 +835,11 @@ function EmptyStart({
 // Pilihan satuan saat terima barang: satuan beli bahan (mis. karton = 24 pcs)
 // + satuan umum se-keluarga. [satuan, jumlah satuan dasar per 1 satuan].
 function receiveUnits(it: InventoryItem): [string, number][] {
-  const base = it.unit.trim().toLowerCase();
-  const out: [string, number][] = [];
-  if (it.purchase_unit?.trim() && (it.purchase_factor ?? 1) > 1) out.push([it.purchase_unit.trim(), it.purchase_factor]);
-  const common = base === "g" ? ["kg", "g"] : base === "ml" ? ["l", "ml"] : [base];
-  for (const u of common) if (!out.some((o) => o[0] === u)) out.push([u, unitFactor(u) / unitFactor(base)]);
+  // Sama dgn "Biasanya beli per" di form bahan + kemasan tersimpan; tersimpan dulu.
+  const base = it.unit === "g" || it.unit === "ml" ? it.unit : "pcs";
+  const saved = savedBuyUnit(it);
+  const out: [string, number][] = [[saved.label, saved.factor]];
+  for (const p of purchaseUnits(base)) if (!out.some((o) => o[0] === p.label)) out.push([p.label, p.factor]);
   return out;
 }
 
@@ -934,15 +933,8 @@ function ReceiveDialog({
                     {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Input
-                    inputMode="decimal"
-                    value={qty[it.id] ?? ""}
-                    onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
-                    placeholder="Jumlah"
-                    className="flex-[5]"
-                  />
-                  <div className="flex h-9 items-center gap-0.5 rounded-md bg-muted p-0.5">
+                <div className="flex w-fit max-w-full overflow-x-auto">
+                  <div className="flex h-9 shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
                     {opts.map(([u]) => (
                       <button
                         key={u}
@@ -953,17 +945,26 @@ function ReceiveDialog({
                           u === sel[0] ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                         )}
                       >
-                        {u === "l" ? "L" : u}
+                        {u}
                       </button>
                     ))}
                   </div>
-                  <div className="relative flex-[6]">
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    inputMode="decimal"
+                    value={qty[it.id] ?? ""}
+                    onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
+                    placeholder={`Jumlah (${sel[0]})`}
+                    className="flex-1"
+                  />
+                  <div className="relative flex-1">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
                     <Input
                       inputMode="numeric"
                       value={cost[it.id] ?? ""}
                       onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
-                      placeholder={`Harga / ${sel[0] === "l" ? "L" : sel[0]}`}
+                      placeholder={`Harga / ${sel[0]}`}
                       className="pl-9"
                     />
                   </div>

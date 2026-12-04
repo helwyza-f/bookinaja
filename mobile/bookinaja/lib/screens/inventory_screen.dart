@@ -2864,18 +2864,13 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
   /// Pilihan satuan saat terima barang: satuan beli bahan (mis. "karton = 24 pcs")
   /// + satuan umum se-keluarga. Nilai = jumlah satuan dasar per 1 satuan.
   List<(String, double)> _unitsOf(InventoryItem it) {
-    final base = it.unit.trim().toLowerCase();
-    final out = <(String, double)>[];
-    if (it.purchaseUnit.trim().isNotEmpty && it.purchaseFactor > 1) {
-      out.add((it.purchaseUnit.trim(), it.purchaseFactor));
-    }
-    final common = switch (base) {
-      'g' => ['kg', 'g'],
-      'ml' => ['l', 'ml'],
-      _ => [base],
-    };
-    for (final u in common) {
-      if (!out.any((e) => e.$1 == u)) out.add((u, unitFactor(u) / unitFactor(base)));
+    // Sama dgn pilihan "Biasanya beli per" di form bahan (purchaseUnits) +
+    // kemasan tersimpan bahan ini (mis. "karton" isi 24). Urutan: tersimpan dulu.
+    final base = (it.unit == 'g' || it.unit == 'ml') ? it.unit : 'pcs';
+    final saved = savedBuyUnit(it.unit, it.purchaseUnit, it.purchaseFactor);
+    final out = <(String, double)>[(saved.label, saved.factor)];
+    for (final p in purchaseUnits(base)) {
+      if (!out.any((e) => e.$1 == p.label)) out.add((p.label, p.factor));
     }
     return out;
   }
@@ -3027,19 +3022,13 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
           Text(_ReceiveScreenState._stockText(it), style: BKText.captionN.copyWith(color: BK.ink3)),
         ]),
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            flex: 5,
-            child: TextField(
-              controller: _c(_qty, it.id),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: _dec('Jumlah'),
-            ),
-          ),
-          const SizedBox(width: 6),
-          // Pemilih satuan = toggle segmen pendek (kg | g) — tanpa dropdown sempit
-          // yg membungkus teks. Konversi tampil di bawah ("= 1.000 g").
-          Container(
+        // Pemilih satuan = toggle segmen (sama dgn "Biasanya beli per" di form
+        // bahan) — baris sendiri supaya muat di HP. Konversi tampil di bawah.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Container(
             height: 40,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
@@ -3056,20 +3045,30 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
                       borderRadius: BorderRadius.circular(BK.r8),
                       boxShadow: o.$1 == sel.$1 ? BK.elev1 : null,
                     ),
-                    child: Text(o.$1 == 'l' ? 'L' : o.$1,
+                    child: Text(o.$1,
                         style: BKText.bodyStrong.copyWith(color: o.$1 == sel.$1 ? BK.ink : BK.ink3)),
                   ),
                 ),
             ]),
           ),
-          const SizedBox(width: 6),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
           Expanded(
-            flex: 6,
+            child: TextField(
+              controller: _c(_qty, it.id),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: _dec('Jumlah').copyWith(suffixText: sel.$1),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
             child: TextField(
               controller: _c(_cost, it.id),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: _dec('Harga / ${sel.$1 == 'l' ? 'L' : sel.$1}').copyWith(prefixText: 'Rp '),
+              decoration: _dec('Harga / ${sel.$1}').copyWith(prefixText: 'Rp '),
             ),
           ),
         ]),
