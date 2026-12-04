@@ -328,6 +328,7 @@ class RecipeMenu {
   final int lineCount;
   final String bottleneckName;
   final int itemPrice;
+  final List<String> ingredientIds; // bahan yg dipakai resep ini
 
   const RecipeMenu({
     required this.itemId,
@@ -338,6 +339,7 @@ class RecipeMenu {
     this.lineCount = 0,
     this.bottleneckName = '',
     this.itemPrice = 0,
+    this.ingredientIds = const [],
   });
 
   int get margin => itemPrice - hppPerPortion;
@@ -358,6 +360,7 @@ class RecipeMenu {
         lineCount: _int(j['line_count']),
         bottleneckName: _str(j['bottleneck_name']),
         itemPrice: _int(j['item_price']),
+        ingredientIds: [for (final e in (j['ingredient_ids'] as List? ?? const [])) '$e'],
       );
 }
 

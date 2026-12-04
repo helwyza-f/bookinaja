@@ -86,9 +86,9 @@ export default function InventoryPage() {
   const tabParam = searchParams.get("tab");
   // Tampilan: daftar stok | hitung stok (opname). ?tab=opname dipertahankan.
   const [view, setView] = useState<"list" | "opname">(tabParam === "opname" ? "opname" : "list");
-  // Tab atas: stok (bahan+produk) | resep (menu ber-resep). ?tab=recipe/menu → resep.
-  const [listTab, setListTab] = useState<"stok" | "resep">(
-    tabParam === "recipe" || tabParam === "menu" || tabParam === "resep" ? "resep" : "stok",
+  // Daftar resep = dialog sekunder (tautan "N menu memakai resep"). ?tab=recipe → langsung terbuka.
+  const [recipesOpen, setRecipesOpen] = useState(
+    tabParam === "recipe" || tabParam === "menu" || tabParam === "resep",
   );
   const [filter, setFilter] = useState<StockFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -183,6 +183,7 @@ export default function InventoryPage() {
       >,
     [allStock],
   );
+  const freshCount = counts.fresh;
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allStock.filter((e) => inStockFilter(e, filter) && (!q || e.name.toLowerCase().includes(q)));
@@ -333,6 +334,11 @@ export default function InventoryPage() {
             detailItem.kind === "ingredient" ? setEditIngredientTarget(detailItem) : setTrackTarget(detailItem)
           }
           onConvert={() => router.push(recipeHref(detailItem.id, detailItem.name, detailItem.price ?? 0))}
+          usedIn={recipeMenus.filter((m) => m.ingredient_ids.includes(detailItem.id))}
+          onOpenRecipe={(id, name) => {
+            const m = recipeMenus.find((x) => x.item_id === id);
+            router.push(recipeHref(id, name, m?.item_price ?? 0));
+          }}
           onUntrack={async () => {
             if (
               !window.confirm(
@@ -355,7 +361,7 @@ export default function InventoryPage() {
       <PageHeader
         right={
           <div className="flex items-center gap-2">
-            {canAdjust && ingredients.length > 0 && view !== "opname" && listTab === "stok" && (
+            {canAdjust && ingredients.length > 0 && view !== "opname" && (
               <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk — stok bertambah & harga beli tersimpan">
                 <PackagePlus className="mr-2 h-4 w-4" /> Terima barang
               </Button>
@@ -440,73 +446,19 @@ export default function InventoryPage() {
         </div>
       ) : (
         <>
-          {(ingredients.length > 0 || recipeMenus.length > 0) && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-              {(
-                [
-                  ["stok", "Stok"],
-                  ["resep", recipeMenus.length ? `Resep (${recipeMenus.length})` : "Resep"],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setListTab(k)}
-                  className={cn(
-                    "rounded-lg py-2 text-sm font-semibold transition",
-                    listTab === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
+          {freshCount > 0 && canAdjust && ingredients.some(isFreshTracked) && (
+            <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
+              <Boxes className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">{freshCount} item belum diisi stok awalnya</div>
+                <div className="text-xs text-muted-foreground">Catat jumlah yang ada sekarang supaya potong stok akurat.</div>
+              </div>
+              <Button variant="ghost" size="sm" className="text-primary" onClick={() => setReceiveOpen(true)}>
+                Isi sekarang
+              </Button>
             </div>
           )}
 
-          {listTab === "resep" && (ingredients.length > 0 || recipeMenus.length > 0) ? (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.
-              </p>
-              {canAdjust && (
-                <Button variant="outline" className="w-full" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
-                  <Plus className="mr-2 h-4 w-4" /> Pasang resep ke menu lain
-                </Button>
-              )}
-              {recipeMenus.length === 0 ? (
-                <Card>
-                  <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                    Belum ada menu yang pakai resep.
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card className="divide-y overflow-hidden p-0">
-                  {recipeMenus.map((m) => (
-                    <div
-                      key={m.item_id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => router.push(recipeHref(m.item_id, m.name, m.item_price))}
-                      onKeyDown={(e) => e.key === "Enter" && router.push(recipeHref(m.item_id, m.name, m.item_price))}
-                      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-accent/40"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-semibold">{m.name}</div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                          {m.line_count} bahan ·{" "}
-                          {m.hpp_per_portion > 0
-                            ? `Modal ${formatIDR(Math.round(m.hpp_per_portion))}/porsi`
-                            : "Modal belum terhitung"}
-                        </div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </div>
-                  ))}
-                </Card>
-              )}
-            </div>
-          ) : (
-        <>
           {opname.session?.status === "open" && canOpname && (
             <button
               type="button"
@@ -568,6 +520,13 @@ export default function InventoryPage() {
           )}
 
           <div className="space-y-2">
+            {recipeMenus.length > 0 && (
+              <div className="text-center">
+                <Button variant="link" size="sm" onClick={() => setRecipesOpen(true)}>
+                  {recipeMenus.length} menu memakai resep · Lihat
+                </Button>
+              </div>
+            )}
             {canAdjust && untracked.length > 0 && (
               <LinkRow
                 icon={<PlusCircle className="h-4 w-4" />}
@@ -578,8 +537,6 @@ export default function InventoryPage() {
               />
             )}
           </div>
-        </>
-          )}
         </>
       )}
       </>
@@ -621,6 +578,42 @@ export default function InventoryPage() {
         />
       )}
       {ingredientDialog}
+      <Dialog open={recipesOpen} onOpenChange={setRecipesOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resep menu</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.
+          </p>
+          <div className="max-h-[55vh] divide-y overflow-y-auto rounded-xl border">
+            {recipeMenus.map((m) => (
+              <button
+                key={m.item_id}
+                type="button"
+                onClick={() => router.push(recipeHref(m.item_id, m.name, m.item_price))}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-accent/40"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{m.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {m.line_count} bahan ·{" "}
+                    {m.hpp_per_portion > 0
+                      ? `Modal ${formatIDR(Math.round(m.hpp_per_portion))}/porsi`
+                      : "Modal belum terhitung"}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+          {canAdjust && (
+            <Button variant="outline" onClick={() => router.push("/admin/inventory/lacak?mode=recipe")}>
+              <Plus className="mr-2 h-4 w-4" /> Pasang resep ke menu lain
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -704,12 +697,14 @@ function SimpleStockRow({ it, onOpen }: { it: InventoryItem; onOpen: () => void 
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{it.name}</div>
         <div className={cn("mt-0.5 text-xs font-medium text-muted-foreground", tone)}>
-          {it.status === "ok" && !fresh ? kind : `${kind} · ${label}`}
+          {it.status === "ok" || fresh ? kind : `${kind} · ${label}`}
         </div>
       </div>
-      <div className={cn("shrink-0 text-sm font-bold tabular-nums", fresh ? "text-muted-foreground" : tone)}>
-        {fresh ? "–" : stockQtyLabel(it)}
-      </div>
+      {fresh ? (
+        <div className="shrink-0 text-xs font-medium text-muted-foreground">Belum diisi</div>
+      ) : (
+        <div className={cn("shrink-0 text-sm font-bold tabular-nums", tone)}>{stockQtyLabel(it)}</div>
+      )}
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </div>
   );

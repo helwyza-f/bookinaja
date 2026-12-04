@@ -339,11 +339,12 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 		Cost            float64   `db:"cost_price"`
 		Name2Ingredient string    `db:"ingredient_name"`
 		Price           float64   `db:"price"`
+		IngredientID    uuid.UUID `db:"ingredient_id"`
 	}{}
 	if err := r.db.SelectContext(ctx, &rows, `
 		SELECT r.item_id, fi.name, fi.category, fi.price, r.yield_qty,
 			rl.qty, rl.unit, ing.unit AS ingredient_unit, ing.stock_qty, ing.cost_price,
-			ing.name AS ingredient_name
+			ing.name AS ingredient_name, rl.ingredient_id
 		FROM recipes r
 		JOIN fnb_items fi ON fi.id = r.item_id
 		JOIN recipe_lines rl ON rl.recipe_id = r.id
@@ -373,6 +374,7 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 		}
 		needBase := convertToBase(row.Qty, row.Unit) / yield
 		a.menu.LineCount++
+		a.menu.IngredientIDs = append(a.menu.IngredientIDs, row.IngredientID)
 		a.menu.HPPPerPortion += needBase * row.Cost
 		if needBase > 0 {
 			stockBase := convertToBase(row.StockQty, row.IngUnit)

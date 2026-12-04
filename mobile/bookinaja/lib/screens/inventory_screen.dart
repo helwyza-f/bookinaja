@@ -117,8 +117,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   // Filter daftar: semua | fresh (belum diisi) | low | out.
   String _filter = 'all';
-  // Tab atas: 'stok' (bahan+produk) | 'resep' (menu ber-resep).
-  String _view = 'stok';
 
   List<InventoryItem> get _all {
     int rank(InventoryItem e) => _fresh(e) ? 2 : e.status == 'out' ? 0 : e.status == 'low' ? 1 : 3;
@@ -141,7 +139,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final bottomPad = MediaQuery.of(context).padding.bottom + 96;
     final ready = !_paywall && _error == null && !_loading;
     final canSettings = context.read<AuthController>().can(Perm.settingsContent);
-    final showFab = ready && _canAdjust && _ingredients.isNotEmpty && _view == 'stok';
+    // Tablet/lebar: Terima barang di bar atas (tak menutupi daftar); HP: FAB.
+    final wide = MediaQuery.of(context).size.width >= 700;
+    final canReceive = ready && _canAdjust && _ingredients.isNotEmpty;
+    final showFab = canReceive && !wide;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -154,6 +155,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
           titleSpacing: 16,
           title: Text('Stok', style: BKText.title),
           actions: [
+            if (canReceive && wide)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                  onPressed: _openReceive,
+                  icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
+                  label: const Text('Terima barang'),
+                ),
+              ),
             if (ready && !_isEmpty)
               IconButton(
                 tooltip: 'Cara kerja stok',
@@ -320,16 +331,32 @@ class _InventoryScreenState extends State<InventoryScreen> {
   /// Satu daftar: chip filter → cari → daftar stok → tautan resep/lacak.
   List<Widget> _listBody() {
     if (_isEmpty) return [_emptyStart()];
-    final showTabs = _ingredients.isNotEmpty || _recipeMenus.isNotEmpty;
-    final tabs = showTabs ? [_viewTabs(), const SizedBox(height: 14)] : const <Widget>[];
-    if (showTabs && _view == 'resep') return [...tabs, ..._recipeBody()];
     final all = _all;
     final t = _q.trim().toLowerCase();
     final shown = all
         .where((e) => _inFilter(e, _filter) && (t.isEmpty || e.name.toLowerCase().contains(t)))
         .toList();
+    final freshN = all.where(_fresh).length;
     return [
-      ...tabs,
+      if (freshN > 0 && _canAdjust && _ingredients.any(_fresh)) ...[
+        BKCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(children: [
+            const Icon(Icons.inventory_2_outlined, size: 20, color: BK.ink2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$freshN item belum diisi stok awalnya', style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text('Catat jumlah yang ada sekarang supaya potong stok akurat.',
+                    style: BKText.captionN.copyWith(color: BK.ink3)),
+              ]),
+            ),
+            TextButton(onPressed: _openReceive, child: const Text('Isi sekarang')),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_opnameOpen && _canOpname) ...[
         Material(
           color: BK.pend.withValues(alpha: 0.12),
@@ -391,6 +418,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ]),
         ),
       const SizedBox(height: 14),
+      if (_recipeMenus.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Center(
+            child: TextButton(
+              onPressed: _showRecipes,
+              child: Text('${_recipeMenus.length} menu memakai resep · Lihat',
+                  style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
       if (_canAdjust && _untracked.isNotEmpty)
         _linkRow(Icons.playlist_add_check_rounded, 'Lacak produk lain',
             '${_untracked.length} belum dilacak', _openTrackPicker,
@@ -398,39 +436,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
     ];
   }
 
-  Widget _viewTabs() {
-    Widget tab(String k, String label) {
-      final on = _view == k;
-      return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _view = k),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? BK.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(BK.r8),
-              boxShadow: on ? BK.elev1 : null,
-            ),
-            child: Text(label, style: BKText.bodyStrong.copyWith(color: on ? BK.ink : BK.ink3)),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-      child: Row(children: [
-        tab('stok', 'Stok'),
-        tab('resep', _recipeMenus.isEmpty ? 'Resep' : 'Resep (${_recipeMenus.length})'),
-      ]),
+  // Daftar resep (sekunder): sheet dari tautan "N menu memakai resep".
+  void _showRecipes() {
+    showAdaptiveSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BkSheetFrame(
+        title: 'Resep menu',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: _recipeBody()),
+      ),
     );
   }
 
-  // Tab Resep: hanya menu yang sudah punya resep → ketuk = lihat/ubah takaran.
+  // Menu yang sudah punya resep → ketuk = lihat/ubah takaran.
   List<Widget> _recipeBody() => [
         Text('Takaran bahan per porsi. Tiap menu terjual, bahan di resepnya terpotong otomatis.',
             style: BKText.captionN.copyWith(color: BK.ink3)),
@@ -704,20 +723,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
               Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
               const SizedBox(height: 2),
               Text(
-                it.status == 'ok' && !fresh ? kind : '$kind · $label',
+                it.status == 'ok' || fresh ? kind : '$kind · $label',
                 style: BKText.captionN.copyWith(
                     color: it.status == 'ok' || fresh ? BK.ink3 : color, fontWeight: FontWeight.w600),
               ),
             ]),
           ),
           const SizedBox(width: 10),
-          Text(
-            fresh ? '–' : it.qtyLabel,
-            style: BKText.bodyStrong.copyWith(
-              fontWeight: FontWeight.w800,
-              color: fresh ? BK.ink3 : (it.status == 'ok' ? BK.ink : color),
-            ),
-          ),
+          fresh
+              ? Text('Belum diisi', style: BKText.captionN.copyWith(color: BK.ink3, fontWeight: FontWeight.w600))
+              : Text(
+                  it.qtyLabel,
+                  style: BKText.bodyStrong.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: it.status == 'ok' ? BK.ink : color,
+                  ),
+                ),
           const SizedBox(width: 2),
           const Icon(Icons.chevron_right_rounded, color: BK.ink3),
         ]),
@@ -727,7 +748,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   Future<void> _openDetail(InventoryItem it) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => _StockItemScreen(item: it, repo: _repo, canAdjust: _canAdjust)),
+      MaterialPageRoute(
+        builder: (_) => _StockItemScreen(
+          item: it,
+          repo: _repo,
+          canAdjust: _canAdjust,
+          usedIn: _recipeMenus.where((m) => m.ingredientIds.contains(it.id)).toList(),
+        ),
+      ),
     );
     if (changed == true && mounted) _load();
   }
@@ -2064,7 +2092,8 @@ class _StockItemScreen extends StatefulWidget {
   final InventoryItem item;
   final InventoryRepository repo;
   final bool canAdjust;
-  const _StockItemScreen({required this.item, required this.repo, required this.canAdjust});
+  final List<RecipeMenu> usedIn; // resep yang memakai bahan ini
+  const _StockItemScreen({required this.item, required this.repo, required this.canAdjust, this.usedIn = const []});
   @override
   State<_StockItemScreen> createState() => _StockItemScreenState();
 }
@@ -2265,6 +2294,25 @@ class _StockItemScreenState extends State<_StockItemScreen> {
                   // Belum pernah diisi → satu CTA jelas, bukan 3 tombol + riwayat kosong.
                   _fresh ? _firstFill() : _quickActions(),
                   ..._completeHint(),
+                ],
+                if (widget.usedIn.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _label('DIPAKAI DI ${widget.usedIn.length} RESEP'),
+                  const SizedBox(height: 9),
+                  _MenuGroup(children: [
+                    for (final m in widget.usedIn)
+                      _MenuAction(
+                        icon: Icons.local_cafe_outlined,
+                        title: m.name,
+                        subtitle: '${m.lineCount} bahan',
+                        onTap: () async {
+                          final changed = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(builder: (_) => RecipeEditorScreen(itemId: m.itemId, itemName: m.name)),
+                          );
+                          if (changed == true) _changed = true;
+                        },
+                      ),
+                  ]),
                 ],
                 if (!_fresh) ...[
                   ..._insight(),
