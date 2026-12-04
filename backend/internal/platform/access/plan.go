@@ -50,7 +50,7 @@ const (
 //   TRIAL_DAYS (default 60), GRACE_FRICTION_DAY (default 8), GRACE_LOCK_DAY (default 15).
 var (
 	lifecycleMu      sync.RWMutex
-	trialDays        = 60
+	trialDays        = 30
 	graceFrictionDay = 8
 	graceLockDay     = 15
 )

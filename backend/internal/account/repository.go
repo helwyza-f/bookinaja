@@ -227,8 +227,8 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 		// default yang harus dihapus dulu (selaras tenant.service CreateWorkspace).
 		"", "", "#2563eb", referralCode, workspace.ReferredByTenantID,
 		string(bookingFormConfig),
-		// Lama trial ikut setelan lifecycle (default 60, bisa diubah di panel admin)
-		// — dulu hardcode 14 hari sehingga tak sesuai janji "gratis 60 hari".
+		// Lama trial ikut setelan lifecycle (default 30, bisa diubah di panel admin)
+		// — dulu hardcode 14 hari sehingga tak sesuai janji di landing.
 		access.TrialDays()); err != nil {
 		return nil, nil, nil, err
 	}

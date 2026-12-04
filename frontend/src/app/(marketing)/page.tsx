@@ -7,7 +7,7 @@ import LandingPage from "./page.client";
 export const metadata: Metadata = {
   title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
   description:
-    "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
+    "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   keywords: [
     "bookinaja",
     "aplikasi booking online",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
     url: "https://bookinaja.com/",
     type: "website",
   },
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 60 hari.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   },
 };
 
