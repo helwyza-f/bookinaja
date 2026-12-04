@@ -77,6 +77,7 @@ import {
   type InventorySettings,
   type OpnameView,
   type RecipeMenu,
+  unitFactor,
 } from "@/lib/inventory";
 
 export default function InventoryPage() {
@@ -832,6 +833,21 @@ function EmptyStart({
 
 // ---------- Satu banner langkah berikutnya (pengganti checklist 1/3) ----------
 // ---------- A. Setup belum selesai: satu kartu checklist (paritas _setupCard mobile) ----------
+// Pilihan satuan saat terima barang: satuan beli bahan (mis. karton = 24 pcs)
+// + satuan umum se-keluarga. [satuan, jumlah satuan dasar per 1 satuan].
+function receiveUnits(it: InventoryItem): [string, number][] {
+  const base = it.unit.trim().toLowerCase();
+  const out: [string, number][] = [];
+  if (it.purchase_unit?.trim() && (it.purchase_factor ?? 1) > 1) out.push([it.purchase_unit.trim(), it.purchase_factor]);
+  const common = base === "g" ? ["kg", "g"] : base === "ml" ? ["l", "ml"] : [base];
+  for (const u of common) if (!out.some((o) => o[0] === u)) out.push([u, unitFactor(u) / unitFactor(base)]);
+  return out;
+}
+
+function fmtQty(v: number) {
+  return (Math.round(v * 100) / 100).toLocaleString("id-ID");
+}
+
 function ReceiveDialog({
   open,
   onOpenChange,
@@ -845,12 +861,19 @@ function ReceiveDialog({
 }) {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [cost, setCost] = useState<Record<string, string>>({});
+  // Satuan input per bahan (kg/g/l/ml/pcs/satuan beli) — paritas _ReceiveScreen mobile.
+  const [unitSel, setUnitSel] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
+  const selOf = (it: InventoryItem) => {
+    const opts = receiveUnits(it);
+    return opts.find((o) => o[0] === unitSel[it.id]) ?? opts[0];
+  };
   useEffect(() => {
     if (open) {
       setQty({});
       setCost({});
+      setUnitSel({});
       setQ("");
     }
   }, [open]);
@@ -863,11 +886,12 @@ function ReceiveDialog({
     let err = "";
     for (const it of filled) {
       try {
+        const f = selOf(it)[1];
         await adjustStock({
           item_id: it.id,
-          delta: parseNum(qty[it.id] ?? "") ?? 0,
+          delta: (parseNum(qty[it.id] ?? "") ?? 0) * f,
           reason: "restock",
-          unit_cost: parseNum(cost[it.id] ?? "") ?? 0,
+          unit_cost: (parseNum(cost[it.id] ?? "") ?? 0) / f,
           note: "Terima barang",
         });
         ok++;
@@ -898,33 +922,62 @@ function ReceiveDialog({
           </div>
         )}
         <div className="-mx-1 min-h-0 flex-1 divide-y overflow-y-auto px-1">
-          {shown.map((it) => (
-            <div key={it.id} className="flex items-center gap-2 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{it.name}</div>
-                <div className="text-[11px] text-muted-foreground">
-                  {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
+          {shown.map((it) => {
+            const opts = receiveUnits(it);
+            const sel = selOf(it);
+            const n = parseNum(qty[it.id] ?? "") ?? 0;
+            return (
+              <div key={it.id} className="space-y-2 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="truncate text-sm font-semibold">{it.name}</div>
+                  <div className="shrink-0 text-xs text-muted-foreground">
+                    {isFreshTracked(it) ? "Belum diisi" : `Stok ${stockQtyLabel(it)}`}
+                  </div>
                 </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    inputMode="decimal"
+                    value={qty[it.id] ?? ""}
+                    onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
+                    placeholder="Jumlah"
+                    className="flex-[5]"
+                  />
+                  {opts.length > 1 ? (
+                    <select
+                      value={sel[0]}
+                      onChange={(e) => setUnitSel((p) => ({ ...p, [it.id]: e.target.value }))}
+                      className="h-9 rounded-md border bg-background px-2 text-sm font-semibold"
+                    >
+                      {opts.map(([u, f]) => (
+                        <option key={u} value={u}>
+                          {f === 1 ? u : `${u} (${fmtQty(f)} ${it.unit})`}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm font-semibold">{sel[0]}</span>
+                  )}
+                  <div className="relative flex-[6]">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+                    <Input
+                      inputMode="numeric"
+                      value={cost[it.id] ?? ""}
+                      onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                      placeholder={`Harga / ${sel[0]}`}
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+                {n > 0 && sel[1] !== 1 && (
+                  <div className="text-[11px] text-muted-foreground">
+                    = {fmtQty(n * sel[1])} {it.unit}
+                  </div>
+                )}
               </div>
-              <div className="w-24">
-                <SuffixInput
-                  value={qty[it.id] ?? ""}
-                  onChange={(v: string) => setQty((p) => ({ ...p, [it.id]: v }))}
-                  suffix={it.unit}
-                  placeholder="0"
-                />
-              </div>
-              <Input
-                inputMode="numeric"
-                value={cost[it.id] ?? ""}
-                onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
-                placeholder={it.cost_price > 0 ? formatIDR(Math.round(it.cost_price)) : `Rp/${it.unit}`}
-                className="w-28 text-right"
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <div className="text-[11px] text-muted-foreground">Kolom kanan: harga beli per satuan (opsional).</div>
+        <div className="text-[11px] text-muted-foreground">Harga beli opsional — dipakai untuk hitung modal per porsi.</div>
         <DialogFooter>
           <Button disabled={filled.length === 0 || saving} onClick={save} className="w-full sm:w-auto">
             {saving ? "Menyimpan…" : filled.length ? `Simpan ${filled.length} bahan` : "Simpan"}

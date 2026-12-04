@@ -48,7 +48,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           onChanged: (v) => setState(() => _q = v),
-          decoration: bkInputDecoration(hint).copyWith(prefixIcon: const Icon(Icons.search_rounded, size: 20, color: BK.ink3)),
+          decoration: bkInputDecoration(hint).copyWith(
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(left: 12, right: 8),
+              child: Icon(Icons.search_rounded, size: 20, color: BK.ink3),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
         ),
       );
   List<InventoryItem> _ingredients = const []; // bahan baku
@@ -2850,8 +2857,39 @@ class _ReceiveScreen extends StatefulWidget {
 class _ReceiveScreenState extends State<_ReceiveScreen> {
   final _qty = <String, TextEditingController>{};
   final _cost = <String, TextEditingController>{};
+  final _unit = <String, String>{}; // satuan input per bahan (kg/g/l/ml/pcs/satuan beli)
   String _q = '';
   bool _saving = false;
+
+  /// Pilihan satuan saat terima barang: satuan beli bahan (mis. "karton = 24 pcs")
+  /// + satuan umum se-keluarga. Nilai = jumlah satuan dasar per 1 satuan.
+  List<(String, double)> _unitsOf(InventoryItem it) {
+    final base = it.unit.trim().toLowerCase();
+    final out = <(String, double)>[];
+    if (it.purchaseUnit.trim().isNotEmpty && it.purchaseFactor > 1) {
+      out.add((it.purchaseUnit.trim(), it.purchaseFactor));
+    }
+    final common = switch (base) {
+      'g' => ['kg', 'g'],
+      'ml' => ['l', 'ml'],
+      _ => [base],
+    };
+    for (final u in common) {
+      if (!out.any((e) => e.$1 == u)) out.add((u, unitFactor(u) / unitFactor(base)));
+    }
+    return out;
+  }
+
+  (String, double) _unitSel(InventoryItem it) {
+    final opts = _unitsOf(it);
+    final cur = _unit[it.id];
+    return opts.firstWhere((e) => e.$1 == cur, orElse: () => opts.first);
+  }
+
+  static String _fmtQ(double v) {
+    final r = (v * 100).roundToDouble() / 100;
+    return r == r.roundToDouble() ? rupiah(r.round()) : r.toString().replaceAll('.', ',');
+  }
 
   TextEditingController _c(Map<String, TextEditingController> m, String id) =>
       m.putIfAbsent(id, () => TextEditingController()..addListener(() => setState(() {})));
@@ -2881,11 +2919,13 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
     String? err;
     for (final it in rows) {
       try {
+        // Input dlm satuan pilihan → simpan dlm satuan dasar bahan.
+        final f = _unitSel(it).$2;
         await widget.repo.adjust(
           itemId: it.id,
-          delta: _num(_qty[it.id]!.text),
+          delta: _num(_qty[it.id]!.text) * f,
           reason: 'restock',
-          unitCost: _num(_cost[it.id]?.text ?? ''),
+          unitCost: _num(_cost[it.id]?.text ?? '') / f,
           note: 'Terima barang',
         );
         ok++;
@@ -2938,7 +2978,13 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
             if (widget.items.length > 6) ...[
               TextField(
                 onChanged: (v) => setState(() => _q = v),
-                decoration: _dec('Cari bahan…').copyWith(prefixIcon: const Icon(Icons.search_rounded, size: 20)),
+                decoration: _dec('Cari bahan…').copyWith(
+                  prefixIcon: const Padding(
+                    padding: EdgeInsets.only(left: 10, right: 6),
+                    child: Icon(Icons.search_rounded, size: 20, color: BK.ink3),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+                ),
               ),
               const SizedBox(height: 10),
             ],
@@ -2947,46 +2993,12 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
               child: Column(children: [
                 for (final (i, it) in list.indexed) ...[
                   if (i > 0) const Divider(height: 1, color: BK.line),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(it.name, style: BKText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(
-                            _ReceiveScreenState._stockText(it),
-                            style: BKText.micro.copyWith(color: BK.ink3),
-                          ),
-                        ]),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 92,
-                        child: TextField(
-                          controller: _c(_qty, it.id),
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          textAlign: TextAlign.right,
-                          decoration: _dec('0', suffix: it.unit),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      SizedBox(
-                        width: 96,
-                        child: TextField(
-                          controller: _c(_cost, it.id),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          textAlign: TextAlign.right,
-                          decoration: _dec(it.costPrice > 0 ? rupiah(it.costPrice.round()) : 'Rp/${it.unit}'),
-                        ),
-                      ),
-                    ]),
-                  ),
+                  _receiveRow(it),
                 ],
               ]),
             ),
             const SizedBox(height: 6),
-            Text('Kolom kanan: harga beli per satuan (opsional).', style: BKText.micro.copyWith(color: BK.ink3)),
+            Text('Harga beli opsional — dipakai untuk hitung modal per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
           ],
         ),
         bottomNavigationBar: SafeArea(
@@ -2998,6 +3010,74 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _receiveRow(InventoryItem it) {
+    final opts = _unitsOf(it);
+    final sel = _unitSel(it);
+    final qty = _num(_qty[it.id]?.text ?? '');
+    final base = it.unit;
+    final conv = qty > 0 && sel.$2 != 1 ? '= ${_fmtQ(qty * sel.$2)} $base' : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(it.name, style: BKText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Text(_ReceiveScreenState._stockText(it), style: BKText.captionN.copyWith(color: BK.ink3)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            flex: 5,
+            child: TextField(
+              controller: _c(_qty, it.id),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: _dec('Jumlah'),
+            ),
+          ),
+          const SizedBox(width: 6),
+          // Pemilih satuan — selalu terlihat (bukan suffix yg muncul saat fokus).
+          Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+            child: opts.length == 1
+                ? Center(child: Text(sel.$1, style: BKText.bodyStrong))
+                : DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: sel.$1,
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(BK.r10),
+                      style: BKText.bodyStrong.copyWith(color: BK.ink),
+                      items: [
+                        for (final o in opts)
+                          DropdownMenuItem(
+                            value: o.$1,
+                            child: Text(o.$2 == 1 ? o.$1 : '${o.$1} (${_fmtQ(o.$2)} $base)'),
+                          ),
+                      ],
+                      selectedItemBuilder: (_) => [for (final o in opts) Center(child: Text(o.$1))],
+                      onChanged: (v) => setState(() => _unit[it.id] = v ?? sel.$1),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 6,
+            child: TextField(
+              controller: _c(_cost, it.id),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: _dec('Harga / ${sel.$1}').copyWith(prefixText: 'Rp '),
+            ),
+          ),
+        ]),
+        if (conv != null) ...[
+          const SizedBox(height: 4),
+          Text(conv, style: BKText.micro.copyWith(color: BK.ink3)),
+        ],
+      ]),
     );
   }
 
