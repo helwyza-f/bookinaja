@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { blogPosts, getBlogPost, type BlogPost } from "../posts";
 import { formatBlogDate } from "../format";
+import {
+  BlogCover,
+  CATEGORIES,
+  categoryOf,
+  headingId,
+  relatedPosts,
+} from "../meta";
 
 export function generateStaticParams() {
   return blogPosts.map((post) => ({ slug: post.slug }));
@@ -88,8 +96,15 @@ export default async function BlogArticlePage({
   const post = getBlogPost(slug);
   if (!post) notFound();
 
+  const catKey = categoryOf(post);
+  const cat = CATEGORIES[catKey];
+  const toc = post.body.filter((b) => b.type === "h2").map((b) => b.text);
+  const related = relatedPosts(post);
+  const [lead, ...blocks] =
+    post.body[0]?.type === "p" ? post.body : [null, ...post.body];
+
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
+    <main className="blog-scope min-h-screen bg-background pb-20 pt-32 md:pt-28">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -97,109 +112,176 @@ export default async function BlogArticlePage({
         }}
       />
 
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute left-1/2 top-0 h-[620px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.16)_0%,transparent_66%)]" />
-      </div>
+      <article className="mx-auto max-w-6xl px-5 md:px-6">
+        <header className="mx-auto max-w-3xl">
+          <nav className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+            <Link href="/blog" className="hover:text-foreground">
+              Blog
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <Link
+              href={`/blog?k=${catKey}`}
+              className={cn("font-semibold hover:underline", cat.accent)}
+            >
+              {cat.label}
+            </Link>
+          </nav>
+          <h1 className="mt-4 [--fs:2rem] md:[--fs:2.6rem] text-foreground">
+            {post.title}
+          </h1>
+          {lead && lead.type === "p" && (
+            <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300 md:text-xl">
+              {lead.text}
+            </p>
+          )}
+          <div className="mt-6 flex items-center gap-3 border-y border-border py-4">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+              B
+            </span>
+            <div className="text-sm">
+              <div className="font-semibold text-foreground">Tim Bookinaja</div>
+              <div className="text-slate-500 dark:text-slate-400">
+                {formatBlogDate(post.datePublished)} · {post.readingMinutes}{" "}
+                menit baca
+              </div>
+            </div>
+          </div>
+        </header>
 
-      <article className="container relative z-10 mx-auto max-w-3xl px-6">
-        <Link
-          href="/blog"
-          className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-blue-500"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Semua artikel
-        </Link>
+        <BlogCover
+          post={post}
+          size="lg"
+          className="mx-auto mt-8 max-w-4xl rounded-2xl md:aspect-[21/9]"
+        />
 
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          {formatBlogDate(post.datePublished)} · {post.readingMinutes} menit baca
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold leading-[1.1] tracking-[-0.04em] text-foreground md:text-4xl">
-          {post.title}
-        </h1>
-
-        <div className="mt-8 space-y-5">
-          {post.body.map((block, i) => {
-            if (block.type === "h2") {
-              return (
-                <h2
-                  key={i}
-                  className="pt-2 text-2xl font-bold tracking-[-0.03em] text-foreground"
-                >
-                  {block.text}
-                </h2>
-              );
-            }
-            if (block.type === "ul") {
-              return (
-                <ul key={i} className="space-y-2 pl-1">
-                  {block.items.map((item) => (
-                    <li
-                      key={item}
-                      className="flex gap-3 text-base font-medium leading-7 text-muted-foreground"
+        <div className="mx-auto mt-10 grid max-w-5xl gap-10 lg:grid-cols-[1fr_220px]">
+          <div className="min-w-0 max-w-[680px] lg:mx-auto">
+            <div className="space-y-6">
+              {blocks.map((block, i) => {
+                if (!block) return null;
+                if (block.type === "h2") {
+                  return (
+                    <h2
+                      key={i}
+                      id={headingId(block.text)}
+                      className="scroll-mt-28 pt-4 [--fs:1.55rem] text-foreground"
                     >
-                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
-                      {item}
+                      {block.text}
+                    </h2>
+                  );
+                }
+                if (block.type === "ul") {
+                  return (
+                    <ul key={i} className="list-disc space-y-2 pl-6 marker:text-blue-600">
+                      {block.items.map((item) => (
+                        <li
+                          key={item}
+                          className="pl-1 text-[1.0625rem] leading-8 text-slate-800 dark:text-slate-200"
+                        >
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                }
+                return (
+                  <p
+                    key={i}
+                    className="text-[1.0625rem] leading-8 text-slate-800 dark:text-slate-200"
+                  >
+                    {block.text}
+                  </p>
+                );
+              })}
+            </div>
+
+            {post.faqs && post.faqs.length > 0 && (
+              <section className="mt-12 border-t border-border pt-8">
+                <h2 className="[--fs:1.55rem] text-foreground">
+                  Pertanyaan terkait
+                </h2>
+                <div className="mt-4 divide-y divide-border">
+                  {post.faqs.map((f) => (
+                    <details key={f.q} className="group py-4">
+                      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-semibold text-foreground">
+                        {f.q}
+                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                      </summary>
+                      <p className="mt-2 text-base leading-7 text-slate-700 dark:text-slate-300">
+                        {f.a}
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="mt-12 rounded-2xl bg-[#070b1a] p-6 text-white md:p-8">
+              <h2 className="[--fs:1.5rem] text-white">
+                Siap merapikan operasional bisnismu?
+              </h2>
+              <p className="mt-2 text-sm leading-7 text-white/60">
+                Coba Bookinaja gratis, ubah mode kapan saja sesuai kebutuhan.
+              </p>
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <Link href="/signup">
+                  <Button className="h-11 rounded-xl bg-white px-6 font-semibold text-slate-950 hover:bg-blue-50">
+                    Mulai Gratis
+                  </Button>
+                </Link>
+                {post.ctaHref && (
+                  <Link href={post.ctaHref}>
+                    <Button
+                      variant="outline"
+                      className="h-11 rounded-xl border-white/20 bg-white/10 px-6 font-semibold text-white hover:bg-white hover:text-slate-950"
+                    >
+                      {post.ctaLabel ?? "Pelajari lebih lanjut"}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </section>
+          </div>
+
+          {toc.length > 1 && (
+            <aside className="hidden lg:block">
+              <div className="sticky top-28">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Di artikel ini
+                </p>
+                <ul className="mt-3 space-y-2.5 border-l border-border">
+                  {toc.map((t) => (
+                    <li key={t}>
+                      <a
+                        href={`#${headingId(t)}`}
+                        className="-ml-px block border-l border-transparent pl-4 text-sm leading-5 text-slate-600 hover:border-blue-600 hover:text-foreground dark:text-slate-300"
+                      >
+                        {t}
+                      </a>
                     </li>
                   ))}
                 </ul>
-              );
-            }
-            return (
-              <p
-                key={i}
-                className="text-base font-medium leading-8 text-muted-foreground"
-              >
-                {block.text}
-              </p>
-            );
-          })}
+              </div>
+            </aside>
+          )}
         </div>
 
-        {post.faqs && post.faqs.length > 0 && (
-          <section className="mt-12">
-            <h2 className="text-2xl font-bold tracking-[-0.035em] text-foreground">
-              Pertanyaan terkait
-            </h2>
-            <div className="mt-6 space-y-4">
-              {post.faqs.map((f) => (
-                <div
-                  key={f.q}
-                  className="rounded-[1.5rem] border border-border bg-card/70 p-6 shadow-sm backdrop-blur-xl"
-                >
-                  <h3 className="text-base font-bold text-foreground">{f.q}</h3>
-                  <p className="mt-2 text-sm font-medium leading-7 text-muted-foreground">
-                    {f.a}
+        {related.length > 0 && (
+          <section className="mx-auto mt-16 max-w-5xl border-t border-border pt-8">
+            <h2 className="[--fs:1.25rem] text-foreground">Baca juga</h2>
+            <div className="mt-6 grid gap-8 sm:grid-cols-3">
+              {related.map((r) => (
+                <Link key={r.slug} href={`/blog/${r.slug}`} className="group">
+                  <BlogCover post={r} size="sm" className="rounded-xl" />
+                  <h3 className="mt-3 [--fs:1.05rem] text-foreground group-hover:text-blue-600">
+                    {r.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {formatBlogDate(r.datePublished)} · {r.readingMinutes} menit baca
                   </p>
-                </div>
+                </Link>
               ))}
-            </div>
-          </section>
-        )}
-
-        {post.ctaHref && (
-          <section className="mt-12 overflow-hidden rounded-[1.5rem] bg-[#070b1a] p-6 text-white md:p-8">
-            <h2 className="max-w-2xl text-2xl font-semibold leading-[1.12] tracking-[-0.03em] md:text-3xl">
-              Siap merapikan operasional bisnismu?
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm font-medium leading-7 text-white/55">
-              Mulai gratis dengan Bookinaja dan ubah mode kapan saja sesuai
-              kebutuhan.
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <Link href="/signup">
-                <Button className="h-11 rounded-2xl bg-white px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-950 hover:bg-blue-50">
-                  Mulai Gratis
-                </Button>
-              </Link>
-              <Link href={post.ctaHref}>
-                <Button
-                  variant="outline"
-                  className="h-11 rounded-2xl border-white/20 bg-white/10 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-white hover:text-slate-950"
-                >
-                  {post.ctaLabel ?? "Pelajari lebih lanjut"}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
             </div>
           </section>
         )}
