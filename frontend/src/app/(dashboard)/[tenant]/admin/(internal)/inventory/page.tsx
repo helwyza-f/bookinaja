@@ -935,16 +935,25 @@ function ReceiveDialog({
                   </div>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="flex w-fit max-w-full shrink-0 overflow-x-auto">
-                  <div className="flex h-9 shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
+                <div className="flex max-w-full shrink-0 overflow-x-auto sm:min-w-[186px]">
+                  {/* Segmen satuan: tinggi 44px, lebar segmen sama, kapsul meluncur. */}
+                  <div
+                    className="relative flex h-11 shrink-0 rounded-lg bg-muted p-[3px]"
+                    style={{ width: opts.length * 60 + 6 }}
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute bottom-[3px] top-[3px] w-[60px] rounded-md bg-card shadow-sm transition-transform duration-200 ease-out"
+                      style={{ transform: `translateX(${Math.max(0, opts.findIndex((o) => o[0] === sel[0])) * 60}px)` }}
+                    />
                     {opts.map(([u]) => (
                       <button
                         key={u}
                         type="button"
                         onClick={() => setUnitSel((p) => ({ ...p, [it.id]: u }))}
                         className={cn(
-                          "h-full rounded px-3 text-sm font-semibold transition",
-                          u === sel[0] ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                          "relative z-10 w-[60px] truncate px-1 text-sm font-semibold transition-colors",
+                          u === sel[0] ? "text-foreground" : "text-muted-foreground",
                         )}
                       >
                         {u}
@@ -959,7 +968,7 @@ function ReceiveDialog({
                     value={qty[it.id] ?? ""}
                     onChange={(e) => setQty((p) => ({ ...p, [it.id]: e.target.value }))}
                     placeholder="Jumlah"
-                    className="pr-14"
+                    className="h-11 pr-14"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
                     {sel[0]}
@@ -972,7 +981,7 @@ function ReceiveDialog({
                       value={cost[it.id] ?? ""}
                       onChange={(e) => setCost((p) => ({ ...p, [it.id]: e.target.value.replace(/[^0-9]/g, "") }))}
                       placeholder={`Harga / ${sel[0]}`}
-                      className="pl-9"
+                      className="h-11 pl-9"
                     />
                   </div>
                 </div>

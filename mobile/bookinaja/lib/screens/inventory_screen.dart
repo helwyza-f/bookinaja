@@ -2946,7 +2946,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
         suffixText: suffix,
         filled: true,
         fillColor: BK.card2,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: BorderSide.none),
       );
 
@@ -3026,27 +3026,49 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
         LayoutBuilder(builder: (context, box) {
           // Pemilih satuan = toggle segmen (sama dgn "Biasanya beli per" di form
           // bahan). Layar lebar: satu baris; HP: toggle di atas input.
+          // Segmen satuan: tinggi 44 (target sentuh min), lebar segmen sama, kapsul
+          // putih MELUNCUR ke pilihan (bukan fade). Lebar tetap di layar lebar →
+          // kolom jumlah/harga sejajar antar baris.
+          const segW = 60.0;
+          final idx = opts.indexWhere((o) => o.$1 == sel.$1).clamp(0, opts.length - 1);
           final toggleBox = Container(
-            height: 40,
+            height: 44,
+            width: segW * opts.length + 6,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final o in opts)
-                GestureDetector(
-                  onTap: () => setState(() => _unit[it.id] = o.$1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: o.$1 == sel.$1 ? BK.card : Colors.transparent,
-                      borderRadius: BorderRadius.circular(BK.r8),
-                      boxShadow: o.$1 == sel.$1 ? BK.elev1 : null,
-                    ),
-                    child: Text(o.$1,
-                        style: BKText.bodyStrong.copyWith(color: o.$1 == sel.$1 ? BK.ink : BK.ink3)),
+            child: Stack(children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: idx * segW,
+                top: 0,
+                bottom: 0,
+                width: segW,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.r8),
+                    boxShadow: BK.elev1,
                   ),
                 ),
+              ),
+              Row(children: [
+                for (final o in opts)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _unit[it.id] = o.$1),
+                    child: SizedBox(
+                      width: segW,
+                      child: Center(
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 220),
+                          style: BKText.bodyStrong.copyWith(color: o.$1 == sel.$1 ? BK.ink : BK.ink3),
+                          child: Text(o.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
             ]),
           );
           final inputs = Row(children: [
@@ -3081,7 +3103,11 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
             ),
           ]);
           if (box.maxWidth >= 560) {
-            return Row(children: [toggleBox, const SizedBox(width: 10), Expanded(child: inputs)]);
+            return Row(children: [
+              SizedBox(width: segW * (opts.length > 3 ? opts.length : 3) + 6, child: Align(alignment: Alignment.centerLeft, child: toggleBox)),
+              const SizedBox(width: 10),
+              Expanded(child: inputs),
+            ]);
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SingleChildScrollView(scrollDirection: Axis.horizontal, child: toggleBox),
