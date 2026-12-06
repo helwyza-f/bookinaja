@@ -1149,7 +1149,7 @@ export function getPlatformTenantInsight(tenantId: string) {
 }
 
 // Notifikasi grup WhatsApp tim (Fonnte): registrasi, tenant baru, chat WABA.
-export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound";
+export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound" | "server_alert";
 export type OpsNotifySettings = {
   enabled: boolean;
   group_id: string;
@@ -1161,7 +1161,7 @@ export function getOpsNotifySettings() {
   return safeGet<OpsNotifySettings>("/platform/ops-notify", {
     enabled: false,
     group_id: "",
-    events: { register: true, tenant: true, waba_inbound: true },
+    events: { register: true, tenant: true, waba_inbound: true, server_alert: true },
     waba_cooldown_minutes: 30,
   });
 }
@@ -1174,4 +1174,54 @@ export async function updateOpsNotifySettings(payload: OpsNotifySettings) {
 export async function testOpsNotify(groupId: string) {
   const res = await api.post("/platform/ops-notify/test", { group_id: groupId });
   return res.data as { message: string };
+}
+
+// Pemantauan VPS (servermon): sampel tiap 5 menit, ambang peringatan → grup ops.
+export type ServerSample = {
+  bucket: string;
+  sampled_at: string;
+  cpu_count: number;
+  cpu_pct: number;
+  load1: number;
+  load5: number;
+  mem_total_mb: number;
+  mem_available_mb: number;
+  swap_used_mb: number;
+  disk_total_gb: number;
+  disk_used_pct: number;
+};
+export type ServerAlert = {
+  id: number;
+  metric: "mem_available" | "disk_used" | "load5" | "swap_used" | string;
+  value: number;
+  threshold: number;
+  message: string;
+  created_at: string;
+};
+export type ServerMonitorSettings = {
+  alerts_enabled: boolean;
+  mem_available_min_mb: number;
+  disk_used_max_pct: number;
+  load5_max: number;
+  swap_used_max_mb: number;
+  alert_cooldown_minutes: number;
+  retention_days: number;
+};
+export type ServerMonitorOverview = {
+  settings: ServerMonitorSettings;
+  latest: ServerSample | null;
+  series: ServerSample[];
+  alerts: ServerAlert[];
+  interval_minutes: number;
+};
+export type ServerRange = "24h" | "7d" | "30d";
+
+export async function getServerMonitor(range: ServerRange) {
+  const res = await api.get(`/platform/server-monitor?range=${range}`);
+  return res.data as ServerMonitorOverview;
+}
+
+export async function updateServerMonitorSettings(payload: ServerMonitorSettings) {
+  const res = await api.put("/platform/server-monitor/settings", payload);
+  return res.data as { message: string; settings: ServerMonitorSettings };
 }

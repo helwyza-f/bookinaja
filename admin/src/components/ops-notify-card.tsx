@@ -26,6 +26,7 @@ const EVENTS: { key: OpsNotifyEvent; label: string; hint: string }[] = [
   { key: "register", label: "Registrasi baru", hint: "Akun owner baru daftar (email / Google)." },
   { key: "tenant", label: "Tenant baru", hint: "Workspace / bisnis baru dibuat." },
   { key: "waba_inbound", label: "Chat WABA masuk", hint: "Pesan masuk ke WhatsApp Business platform." },
+  { key: "server_alert", label: "Peringatan server", hint: "RAM, disk, load, atau swap VPS melewati ambang (atur di menu Server)." },
 ];
 
 function errMsg(err: unknown, fallback: string) {

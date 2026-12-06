@@ -118,6 +118,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/ops-notify", cfg.PlatformHandler.GetOpsNotify)
 			platformProtected.PUT("/ops-notify", cfg.PlatformHandler.UpdateOpsNotify)
 			platformProtected.POST("/ops-notify/test", cfg.PlatformHandler.TestOpsNotify)
+			if cfg.ServerMonitorHandler != nil {
+				platformProtected.GET("/server-monitor", cfg.ServerMonitorHandler.Overview)
+				platformProtected.PUT("/server-monitor/settings", cfg.ServerMonitorHandler.UpdateSettings)
+			}
 			platformProtected.GET("/master-key", cfg.PlatformHandler.GetMasterKey)
 			platformProtected.PUT("/master-key", cfg.PlatformHandler.SetMasterKey)
 			platformProtected.DELETE("/master-key", cfg.PlatformHandler.DisableMasterKey)

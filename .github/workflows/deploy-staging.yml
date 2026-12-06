@@ -50,6 +50,10 @@ jobs:
             printf 'FIREBASE_WEB_APP_ID=%s\n' "${{ vars.FIREBASE_WEB_APP_ID }}"
             printf 'FIREBASE_WEB_VAPID_KEY=%s\n' "${{ vars.FIREBASE_WEB_VAPID_KEY }}"
           } >> backend/.env.staging
+          # Staging satu VPS & satu grup WA dgn produksi → pemantauan server
+          # tetap mencatat, tapi peringatan WA hanya dikirim oleh produksi.
+          sed -i '/^SERVER_MONITOR_ALERTS=/d' backend/.env.staging
+          printf 'SERVER_MONITOR_ALERTS=off\n' >> backend/.env.staging
 
       # --- 2. BUILD BACKEND (Go) - branch develop ---
       - name: Setup Go
