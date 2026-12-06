@@ -1,6 +1,7 @@
 package account
 
 import (
+	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
@@ -162,7 +163,13 @@ func (h *Handler) Me(c *gin.Context) {
 
 	res, err := h.service.Me(c.Request.Context(), accountID)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		// Token sah tapi akunnya sudah tak ada (mis. dihapus) = sesi tak valid →
+		// 401 supaya klien membersihkan sesi (404 bikin /app ↔ /login loop).
+		if errors.Is(err, sql.ErrNoRows) || err.Error() == "akun tidak ditemukan" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak ditemukan, silakan login ulang"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat akun"})
 		return
 	}
 	c.JSON(http.StatusOK, res)

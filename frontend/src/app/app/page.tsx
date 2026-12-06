@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getAccountMe } from "@/lib/auth-client";
+import { clearTenantSession } from "@/lib/tenant-session";
 
 export default function AccountAppPage() {
   const router = useRouter();
@@ -26,6 +27,9 @@ export default function AccountAppPage() {
         // Hard redirect: router.replace App Router bisa ketelan setelah
         // session di-clear oleh interceptor 401 → user stuck di pesan ini.
         // window.location.replace dijamin pindah (pola sama dgn api.ts).
+        // Bersihkan sesi dulu: kalau cookie basi tetap ada, proxy mengembalikan
+        // /login → /app lagi (loop).
+        clearTenantSession();
         window.location.replace("/login?next=/app/workspaces");
       }
     }
