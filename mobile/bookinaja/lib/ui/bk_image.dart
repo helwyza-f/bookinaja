@@ -7,7 +7,7 @@ import '../utils/cdn_image.dart';
 /// Gambar jaringan dengan **cache disk** (cached_network_image) + transform CDN
 /// ([cdnImage]) + placeholder/fallback seragam. Ganti `Image.network` di seluruh
 /// app: `Image.network` TIDAK punya cache disk sehingga gambar di-download ulang
-/// tiap scroll/rebuild — biang "lag & kedip" di daftar (Discover, galeri, menu).
+/// tiap scroll/rebuild - biang "lag & kedip" di daftar (Discover, galeri, menu).
 class BkImage extends StatelessWidget {
   const BkImage(
     this.url, {

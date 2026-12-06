@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, Check, Edit, Gift, Lock, Plus, QrCode, Users } from "lucide-react";
+import { Award, Check, Edit, Gift, Lock, Plus, Users } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -59,18 +59,18 @@ function activityLabel(a: Activity, unit: string): { text: string; icon: typeof 
   const green = "text-emerald-600 dark:text-emerald-400";
   switch (a.reason) {
     case "redeem_points":
-      return { text: `${who} — tukar ${unit} (${amt})`, icon: Gift, cls: gold };
+      return { text: `${who}: tukar ${unit} (${amt})`, icon: Gift, cls: gold };
     case "redeem_reward":
-      return { text: `${who} — tebus hadiah`, icon: Gift, cls: gold };
+      return { text: `${who}: tebus hadiah`, icon: Gift, cls: gold };
     case "earn_booking":
     case "earn_sale":
-      return { text: `${who} — dapat ${unit} dari transaksi (${amt})`, icon: Plus, cls: green };
+      return { text: `${who}: dapat ${unit} dari transaksi (${amt})`, icon: Plus, cls: green };
     case "earn_manual":
-      return { text: `${who} — dapat ${unit} dari kasir (${amt})`, icon: Plus, cls: green };
+      return { text: `${who}: dapat ${unit} dari kasir (${amt})`, icon: Plus, cls: green };
     case "reverse":
-      return { text: `${who} — ${pos ? `${unit} dikembalikan` : `${unit} ditarik`} (${amt})`, icon: Plus, cls: pos ? green : "text-slate-400" };
+      return { text: `${who}: ${pos ? `${unit} dikembalikan` : `${unit} ditarik`} (${amt})`, icon: Plus, cls: pos ? green : "text-slate-400" };
     default:
-      return { text: `${who} — ${amt}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+      return { text: `${who}: ${amt}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
   }
 }
 
@@ -118,7 +118,7 @@ export default function LoyaltyDashboardPage() {
   }, [featureLocked]);
 
   const goSetup = () => router.push(`/admin/settings/loyalty/setup`);
-  const goScan = () => router.push(`/admin/loyalty/scan`);
+  const goCards = () => router.push(`/admin/loyalty/cards`);
 
   const program = data?.program ?? null;
   const stats = data?.stats;
@@ -260,18 +260,30 @@ export default function LoyaltyDashboardPage() {
               { label: "Pemegang", value: stats?.cardholders ?? 0 },
               { label: program.kind === "points" ? "Poin/bln" : "Stempel/bln", value: stats?.stamps_month ?? 0 },
               { label: program.kind === "points" ? "Ditukar" : "Ditebus", value: stats?.redeemed_total ?? 0 },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/[0.03]">
-                <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
-                <div className="text-xl font-semibold text-slate-950 dark:text-white">{s.value}</div>
-              </div>
-            ))}
+            ].map((s, i) =>
+              i === 0 ? (
+                // Pemegang → daftar pemegang kartu.
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={goCards}
+                  className="rounded-xl bg-slate-50 p-3 text-left transition hover:bg-slate-100 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                >
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{s.label} ›</div>
+                  <div className="text-xl font-semibold text-slate-950 dark:text-white">{s.value}</div>
+                </button>
+              ) : (
+                <div key={s.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/[0.03]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
+                  <div className="text-xl font-semibold text-slate-950 dark:text-white">{s.value}</div>
+                </div>
+              ),
+            )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            <QuickAction icon={Edit} label="Edit" onClick={goSetup} />
-            <QuickAction icon={QrCode} label="Scan" onClick={goScan} />
-            <QuickAction icon={Users} label="Kartu" onClick={() => router.push(`/admin/loyalty/scan`)} />
+          <div className="grid grid-cols-2 gap-2.5">
+            <QuickAction icon={Edit} label="Edit program" onClick={goSetup} />
+            <QuickAction icon={Users} label="Pemegang kartu" onClick={goCards} />
           </div>
 
           <div>

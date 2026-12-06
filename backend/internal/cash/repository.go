@@ -54,7 +54,7 @@ func (r *Repository) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, code 
 
 // OwnerPasswordHash mengambil hash password pemilik untuk verifikasi reset PIN.
 // Prioritas accountID (login akun bisnis); fallback userID (users per-tenant).
-// Return "" (tanpa error) bila tak ada baris/hash — ditangani pemanggil.
+// Return "" (tanpa error) bila tak ada baris/hash - ditangani pemanggil.
 func (r *Repository) OwnerPasswordHash(ctx context.Context, accountID, userID *uuid.UUID) (string, error) {
 	var hash string
 	if accountID != nil {
@@ -182,7 +182,7 @@ func (r *Repository) CloseSession(ctx context.Context, tenantID, id uuid.UUID, c
 }
 
 // AdjustCount membetulkan hitung fisik (counted) & variance pada shift yang
-// SUDAH DITUTUP — mis. owner salah ketik uang laci saat closing. Expected tak
+// SUDAH DITUTUP - mis. owner salah ketik uang laci saat closing. Expected tak
 // diubah (itu angka server-authoritative dari movements). Catatan ditimpa bila
 // diberikan.
 func (r *Repository) AdjustCount(ctx context.Context, tenantID, id uuid.UUID, counted, variance int64, note string) error {
@@ -229,7 +229,7 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 
 // SessionCashReceipts = total penerimaan TUNAI pada rentang [start,end) dari
 // order/booking yang MASIH HIDUP (deleted_at IS NULL). Ini sumber kebenaran
-// untuk "penjualan tunai" laci — menggantikan SUM(cash_movements kind='sale')
+// untuk "penjualan tunai" laci - menggantikan SUM(cash_movements kind='sale')
 // yang tak mengenal penghapusan. Konsekuensinya: order yang dihapus dianggap
 // TAK PERNAH masuk kas (tak dihitung di "kas seharusnya", tanpa ledger keluar),
 // konsisten dengan Laporan & per-metode yang juga memfilter deleted_at IS NULL.
@@ -305,7 +305,7 @@ func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start
 
 // SessionPayments = penerimaan shift PER METODE pada rentang [start,end).
 // Menyatukan pembayaran POS (sales_order_events) & booking (booking_payment_
-// attempts terverifikasi) — sama sumber dgn Laporan, tapi di-scope ke shift.
+// attempts terverifikasi) - sama sumber dgn Laporan, tapi di-scope ke shift.
 func (r *Repository) SessionPayments(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]PaymentLine, error) {
 	lines := []PaymentLine{}
 	if err := r.db.SelectContext(ctx, &lines, `
@@ -361,7 +361,7 @@ func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL
 
 // SessionMovements = feed "Riwayat Mutasi" shift. Mutasi laci asli (kas
 // masuk/keluar, buka laci) dari cash_movements; baris "Penjualan" DISINTESIS
-// dari penerimaan tunai order HIDUP (deleted_at IS NULL) pada window shift —
+// dari penerimaan tunai order HIDUP (deleted_at IS NULL) pada window shift -
 // bukan dari cash_movements kind='sale'. Jadi order dihapus otomatis hilang
 // dari feed, konsisten dgn total "penjualan tunai" (lihat SessionCashReceipts).
 func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Movement, error) {
@@ -562,7 +562,7 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 	return rep, nil
 }
 
-// OpenBills — order kasir yang masih terbuka (open / menunggu bayar / sudah
+// OpenBills - order kasir yang masih terbuka (open / menunggu bayar / sudah
 // dibayar tapi belum ditutup) + jumlah pembayaran yang menunggu verifikasi.
 func (r *Repository) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
 	out := OpenBillsSummary{Items: []OpenBill{}}

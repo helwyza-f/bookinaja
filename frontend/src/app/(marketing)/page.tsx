@@ -7,7 +7,7 @@ import LandingPage from "./page.client";
 export const metadata: Metadata = {
   title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
   description:
-    "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
+    "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   keywords: [
     "bookinaja",
     "aplikasi booking online",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
     url: "https://bookinaja.com/",
     type: "website",
   },
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
     description:
-      "Satu sistem untuk booking, kasir/POS, atau keduanya — untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
+      "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   },
 };
 
@@ -78,7 +78,7 @@ export default async function BisnisLandingPage() {
       url: "https://bookinaja.com/",
       inLanguage: "id-ID",
       description:
-        "Aplikasi booking dan kasir (POS) untuk bisnis Indonesia — reservasi, pembayaran QRIS, stok, loyalti, dan laporan dalam satu sistem.",
+        "Aplikasi booking dan kasir (POS) untuk bisnis Indonesia, reservasi, pembayaran QRIS, stok, loyalti, dan laporan dalam satu sistem.",
       audience: {
         "@type": "Audience",
         audienceType: "Pemilik cafe, resto, toko, studio, venue, dan bisnis berbasis jadwal",

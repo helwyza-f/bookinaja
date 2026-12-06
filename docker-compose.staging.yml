@@ -1,5 +1,5 @@
 # =============================================================================
-# docker-compose.staging.yml — STAGING co-located di VPS production.
+# docker-compose.staging.yml - STAGING co-located di VPS production.
 #
 # Prinsip keamanan (lihat catatan RAM/mitigasi):
 #   1. Project & volume TERPISAH dari prod (name: bookinaja-staging) → tidak

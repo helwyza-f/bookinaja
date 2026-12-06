@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  BarChart3,
   Brush,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
@@ -15,6 +17,7 @@ import {
   IdCard,
   LayoutDashboard,
   LayoutGrid,
+  ListChecks,
   Lock,
   Maximize2,
   Palette,
@@ -37,6 +40,9 @@ import { LandingContentSection } from "./sections/landing-content-section";
 import { MediaSection } from "./sections/media-section";
 import { OperationsSection } from "./sections/operations-section";
 import { SeoSection } from "./sections/seo-section";
+import { AnalyticsSection } from "./sections/analytics-section";
+import PageBuilderPage from "../page-builder/page";
+import BookingQuestionsPage from "../booking-questions/page";
 import {
   defaultTenantProfile,
   type TenantProfile,
@@ -61,7 +67,7 @@ type OnboardingSummaryResponse = {
 };
 
 // Hub Profil Bisnis (mirror business_profile_hub mobile): tile per *intent*,
-// urutan & label mengikuti mobile. Phase 1 — wire ke editor web yang sudah ada;
+// urutan & label mengikuti mobile. Phase 1 - wire ke editor web yang sudah ada;
 // Tema & Syarat/Privasi (preset/radius & legal) menyusul di Phase 2.
 type Tile = {
   // sectionId = buka editor in-page (reuse komponen). href = navigasi route.
@@ -69,6 +75,8 @@ type Tile = {
   sectionId?: string;
   href?: string;
   soon?: boolean;
+  // Hanya untuk usaha yang menerima booking (bukan mode kasir saja).
+  bookingOnly?: boolean;
   doneKey?: string;
   title: string;
   sub: string;
@@ -76,15 +84,17 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
-  { sectionId: "business-info", doneKey: "business-info", title: "Informasi Usaha", sub: "Nama, bidang usaha, wilayah, lokasi & pemilik", icon: Store },
-  { sectionId: "landing-header", doneKey: "landing-header", title: "Identitas dasar", sub: "Slogan, tentang, kontak, hero & keunggulan", icon: IdCard },
-  { sectionId: "contact-location", doneKey: "contact-location", title: "Konten halaman", sub: "Tombol booking, media sosial, galeri & section", icon: LayoutGrid },
-  { sectionId: "media-gallery", doneKey: "media-gallery", title: "Branding", sub: "Logo & banner", icon: Palette },
-  { sectionId: "operations", doneKey: "operations", title: "Jam operasional", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
-  { sectionId: "theme", doneKey: "theme", title: "Tema", sub: "Preset, warna aksen, sudut tampilan", icon: Brush },
-  { href: "/admin/page-builder", title: "Halaman landing", sub: "Susun & atur section booking site", icon: LayoutDashboard },
-  { sectionId: "legal", title: "Syarat & Privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
-  { sectionId: "seo", doneKey: "seo", title: "Biar ditemukan", sub: "Judul & deskripsi biar ditemukan", icon: Compass },
+  { sectionId: "analytics", title: "Analitik", sub: "Pengunjung, asal pengunjung & booking dari website", icon: BarChart3 },
+  { sectionId: "business-info", doneKey: "business-info", title: "Info usaha", sub: "Nama, bidang usaha, wilayah & titik lokasi", icon: Store },
+  { sectionId: "theme", doneKey: "theme", title: "Warna & tema", sub: "Preset tampilan, warna aksen & sudut", icon: Brush },
+  { sectionId: "media-gallery", doneKey: "media-gallery", title: "Logo & foto", sub: "Logo, foto banner & galeri", icon: Palette },
+  { sectionId: "landing-header", doneKey: "landing-header", title: "Hero & tentang", sub: "Slogan, headline, cerita usaha & keunggulan", icon: IdCard },
+  { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout tiap section & pratinjau", icon: LayoutDashboard },
+  { sectionId: "booking-form", bookingOnly: true, title: "Form booking", sub: "Pertanyaan yang diisi pelanggan saat booking", icon: ListChecks },
+  { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
+  { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
+  { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
+  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional: kosong = ikut kebijakan Bookinaja", icon: Scale },
 ];
 
 export default function BusinessSettingsPage() {
@@ -95,7 +105,12 @@ export default function BusinessSettingsPage() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   // null = tampilkan hub; id section = layar fokus.
-  const [active, setActive] = useState<string | null>(null);
+  // Tab/section terbuka. Awalnya dari ?section= (id tab ATAU id langkah
+  // onboarding, mis. dari kartu "Siapkan usahamu" di dashboard).
+  const [rawActive, setActive] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("section"),
+  );
+  const isDesktop = useIsDesktop();
 
   const fetchData = useCallback(async (mode: "initial" | "refresh" = "initial") => {
     if (mode === "refresh") {
@@ -236,6 +251,12 @@ export default function BusinessSettingsPage() {
           return <SeoSection {...common} saving={savingKey === "seo"} onSave={(patch) => void saveSection("seo", patch)} />;
         case "theme":
           return <ThemeSection {...common} saving={savingKey === "theme"} onSave={(patch) => void saveSection("theme", patch)} />;
+        case "analytics":
+          return <AnalyticsSection />;
+        case "booking-form":
+          return <BookingQuestionsPage />;
+        case "builder":
+          return <PageBuilderPage />;
         case "legal":
           return <LegalSection {...common} saving={false} onSave={() => {}} />;
         default:
@@ -245,15 +266,162 @@ export default function BusinessSettingsPage() {
     [profile, savingKey, saveSection, fetchData],
   );
 
+  const tiles = TILES.filter(
+    (t) => !t.bookingOnly || profile.booking_form_config?.app_mode !== "pos_only",
+  );
+
+  // Progress langkah wajib (dari onboarding-summary) - strip tipis di atas.
+  const requiredSteps = (summary?.steps || []).filter((s) => s.required);
+  const doneSteps = requiredSteps.filter((s) => s.complete).length;
+  const nextStep = requiredSteps.find((s) => !s.complete);
+  // Id langkah onboarding (backend) → tab. "identity" = deskripsi + kontak WA:
+  // buka Kontak dulu bila kontak belum lengkap, selain itu Hero & tentang.
+  const tileForStep = (id?: string | null): string | undefined => {
+    if (!id) return undefined;
+    const mapped =
+      id === "business_info"
+        ? "business-info"
+        : id === "visual"
+          ? "media-gallery"
+          : id === "identity"
+            ? doneById["contact-location"]
+              ? "landing-header"
+              : "contact-location"
+            : id;
+    return tiles.find((t) => t.sectionId === mapped || t.doneKey === mapped)?.sectionId;
+  };
+  const active = rawActive ? (tileForStep(rawActive) ?? null) : null;
+  const progress =
+    requiredSteps.length > 0 && !(isPublished && doneSteps === requiredSteps.length) ? (
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-slate-500 dark:text-slate-400">
+            {doneSteps}/{requiredSteps.length} langkah wajib
+            {nextStep ? (
+              <>
+                {" · Berikutnya: "}
+                {tileForStep(nextStep.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => setActive(tileForStep(nextStep.id)!)}
+                    className="font-medium text-[var(--bookinaja-700)] hover:underline dark:text-[var(--bookinaja-200)]"
+                  >
+                    {nextStep.label}
+                  </button>
+                ) : (
+                  <Link href={nextStep.href} className="font-medium text-[var(--bookinaja-700)] hover:underline dark:text-[var(--bookinaja-200)]">
+                    {nextStep.label}
+                  </Link>
+                )}
+              </>
+            ) : canPublish && !isPublished ? (
+              " · Siap diterbitkan"
+            ) : null}
+          </span>
+          <span className="tabular-nums text-slate-400">
+            {Math.round((doneSteps / requiredSteps.length) * 100)}%
+          </span>
+        </div>
+        <div
+          className="h-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-white/10"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={requiredSteps.length}
+          aria-valuenow={doneSteps}
+          aria-label="Progress langkah wajib"
+        >
+          <div
+            className="h-full rounded-full bg-[var(--bookinaja-500)] transition-[width]"
+            style={{ width: `${(doneSteps / requiredSteps.length) * 100}%` }}
+          />
+        </div>
+      </div>
+    ) : null;
+
   if (loading) {
     return <BusinessSettingsSkeleton />;
   }
 
+  // --- Desktop (≥1024px): tab satu baris (geser + panah) + konten ---
+  if (isDesktop) {
+    // Belum tayang → buka langkah wajib pertama yang belum lengkap, bukan Analitik.
+    const firstIncomplete = tiles.find((t) => t.doneKey && !doneById[t.doneKey])?.sectionId;
+    const current = active ?? (isPublished ? "analytics" : firstIncomplete || "analytics");
+    const meta = tiles.find((t) => t.sectionId === current);
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-16 pt-2 lg:px-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Website</h1>
+            <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
+              {publicUrl ? publicUrl.replace("https://", "") : "Atur bagaimana bisnismu tampil & ditemukan pelanggan."}
+              {" · "}
+              {isPublished ? "Tayang" : "Belum tayang"}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {canPublish && publicUrl ? (
+              <Button asChild variant="outline" size="sm" className="h-9 rounded-xl">
+                <a href={`${publicUrl}?preview=1`} target="_blank" rel="noreferrer">
+                  Pratinjau <Eye className="ml-1.5 h-4 w-4" />
+                </a>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={isPublished ? "outline" : "default"}
+              className="h-9 rounded-xl"
+              onClick={() => void togglePublish()}
+              disabled={publishing || (!isPublished && !canPublish)}
+              title={!isPublished && !canPublish ? "Lengkapi semua area wajib dulu" : undefined}
+            >
+              {publishing ? "Memproses…" : isPublished ? "Sembunyikan" : "Terbitkan"}
+              {isPublished ? <EyeOff className="ml-1.5 h-4 w-4" /> : <Send className="ml-1.5 h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+        {progress}
+        <ScrollTabs activeKey={current}>
+          {tiles.filter((t) => t.sectionId).map((t) => {
+            const selected = t.sectionId === current;
+            const done = t.doneKey ? doneById[t.doneKey] : false;
+            const todo = Boolean(t.doneKey) && !done;
+            return (
+              <button
+                key={t.sectionId}
+                type="button"
+                role="tab"
+                data-tab-key={t.sectionId}
+                aria-selected={selected}
+                onClick={() => setActive(t.sectionId!)}
+                className={cn(
+                  "-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm transition",
+                  selected
+                    ? "border-[var(--bookinaja-600)] font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]"
+                    : "border-transparent text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white",
+                )}
+              >
+                {t.title}
+                {done ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-label="lengkap" /> : null}
+                {todo ? <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-label="belum lengkap" /> : null}
+              </button>
+            );
+          })}
+        </ScrollTabs>
+        {meta ? <p className="text-sm text-slate-500 dark:text-slate-400">{meta.sub}</p> : null}
+        <div role="tabpanel" className={current === "builder" ? "" : "max-w-3xl"}>
+          {renderSection(current)}
+        </div>
+      </div>
+    );
+  }
+
   // --- Layar fokus (detail satu area) ---
-  const activeMeta = active ? TILES.find((t) => t.sectionId === active) : null;
+  const activeMeta = active ? tiles.find((t) => t.sectionId === active) : null;
   if (activeMeta && active) {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -261,7 +429,7 @@ export default function BusinessSettingsPage() {
             size="icon"
             onClick={() => setActive(null)}
             className="h-9 w-9 shrink-0 rounded-xl"
-            aria-label="Kembali ke Profil Bisnis"
+            aria-label="Kembali ke Website"
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -277,7 +445,7 @@ export default function BusinessSettingsPage() {
     );
   }
 
-  // --- Hub (daftar tile) — mirror business_profile_hub mobile ---
+  // --- Hub (daftar tile) - mirror business_profile_hub mobile ---
   // Pratinjau aktif (gradient, bisa diklik) hanya bila profil wajib lengkap
   // (can_publish). Sebelum itu grey & tak bisa dibuka.
   const canPreview = canPublish;
@@ -285,18 +453,18 @@ export default function BusinessSettingsPage() {
   // Publikasi kecil (tak ada di hub mobile tapi penting di web) + Page Builder
   // dipindah ke tile "Halaman landing".
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
       {/* Header ringkas (mirror mobile): judul + subtitle. */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-            Profil Bisnis
+            Website
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             Atur bagaimana bisnismu tampil & ditemukan pelanggan.
           </p>
         </div>
-        {/* Terbitkan/Sembunyikan — kontrol ringkas (fungsi web, dipertahankan). */}
+        {/* Terbitkan/Sembunyikan - kontrol ringkas (fungsi web, dipertahankan). */}
         <Button
           type="button"
           variant="outline"
@@ -311,7 +479,9 @@ export default function BusinessSettingsPage() {
         </Button>
       </div>
 
-      {/* Kartu Pratinjau halaman — gradient saat siap, grey saat belum. */}
+      {progress}
+
+      {/* Kartu Pratinjau halaman - gradient saat siap, grey saat belum. */}
       {canPreview && publicUrl ? (
         <a
           href={`${publicUrl}?preview=1`}
@@ -345,7 +515,7 @@ export default function BusinessSettingsPage() {
       )}
 
       <div className="grid gap-2.5">
-        {TILES.map((t) => {
+        {tiles.map((t) => {
           const Icon = t.icon;
           const done = t.doneKey ? doneById[t.doneKey] : false;
           const inner = (
@@ -411,7 +581,7 @@ export default function BusinessSettingsPage() {
 
 function BusinessSettingsSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
       <Skeleton className="h-32 rounded-2xl" />
       <div className="grid gap-2.5">
         <Skeleton className="h-20 rounded-2xl" />
@@ -421,6 +591,83 @@ function BusinessSettingsSkeleton() {
         <Skeleton className="h-20 rounded-2xl" />
         <Skeleton className="h-20 rounded-2xl" />
       </div>
+    </div>
+  );
+}
+
+// true di layar ≥1024px → tampilan tab; di bawahnya hub daftar → layar fokus.
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return desktop;
+}
+
+// Tab satu baris yang bisa digeser (seperti BookPhoto), plus panah ‹ › dan
+// efek pudar di tepi supaya jelas masih ada tab lain. Tab aktif digeser ke
+// area terlihat otomatis.
+function ScrollTabs({ activeKey, children }: { activeKey: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setEdges({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, [update]);
+
+  useEffect(() => {
+    const tab = ref.current?.querySelector<HTMLElement>(`[data-tab-key="${activeKey}"]`);
+    tab?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [activeKey]);
+
+  const nudge = (dir: 1 | -1) =>
+    ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.6, behavior: "smooth" });
+
+  const arrow =
+    "absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:text-slate-950 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300";
+
+  return (
+    <div className="relative border-b border-slate-200 dark:border-white/10">
+      {edges.left ? (
+        <>
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-[5] w-16 bg-gradient-to-r from-[var(--admin-page)] to-transparent" />
+          <button type="button" aria-label="Tab sebelumnya" onClick={() => nudge(-1)} className={cn(arrow, "left-0")}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </>
+      ) : null}
+      <div ref={ref} role="tablist" aria-label="Bagian website" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {children}
+      </div>
+      {edges.right ? (
+        <>
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-16 bg-gradient-to-l from-[var(--admin-page)] to-transparent" />
+          <button type="button" aria-label="Tab berikutnya" onClick={() => nudge(1)} className={cn(arrow, "right-0")}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -157,7 +157,7 @@ func (r *Repository) ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 
 // EarnBookingTx menambah progress stempel dari booking yang eligible. Eligible =
 // status 'completed' DAN payment 'settled'/'paid' (per spec D6). Dipanggil dari
-// dua titik (saat completed & saat settle) — idempoten, urutan apa pun aman.
+// dua titik (saat completed & saat settle) - idempoten, urutan apa pun aman.
 // No-op bila tanpa pelanggan / belum eligible / sudah earn.
 func (r *Repository) EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
 	var bk struct {
@@ -284,7 +284,7 @@ func (r *Repository) reverse(ctx context.Context, tx *sqlx.Tx, tenantID, custome
 	if err != nil || !earned {
 		return err
 	}
-	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseReversed, -1, "Pembatalan transaksi — stempel dibalik", nil)
+	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseReversed, -1, "Pembatalan transaksi, stempel dibalik", nil)
 	if err != nil || !inserted {
 		return err
 	}
@@ -484,7 +484,7 @@ func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID, limit,
 }
 
 // LedgerForCustomer mengembalikan histori stempel satu membership MILIK customer
-// tsb (guard kepemilikan via customer_id) — untuk detail kartu di app pelanggan.
+// tsb (guard kepemilikan via customer_id) - untuk detail kartu di app pelanggan.
 func (r *Repository) LedgerForCustomer(ctx context.Context, membershipID, customerID uuid.UUID, limit int) ([]LedgerEntry, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -572,7 +572,7 @@ var (
 
 // PrepareRewardForOrder memvalidasi kelayakan tebus reward untuk (tenant, customer)
 // dan menghitung nilai diskon reward (dibatasi max_discount_amount & subtotal
-// efektif). Tidak mengubah wallet — reserve dilakukan terpisah dalam tx.
+// efektif). Tidak mengubah wallet - reserve dilakukan terpisah dalam tx.
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (amount int64, membershipID uuid.UUID, err error) {
 	prog, err := r.GetProgram(ctx, tenantID)
 	if err != nil {

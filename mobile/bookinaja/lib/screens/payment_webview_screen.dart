@@ -6,7 +6,7 @@ import '../theme.dart';
 /// Membuka halaman pembayaran hosted (Midtrans Snap) di dalam
 /// app. Menutup otomatis & mengembalikan `true` saat WebView kembali ke halaman
 /// sukses billing kita, atau saat gateway menandai pembayaran selesai. Caller
-/// wajib me-refresh status langganan setelah pop (hasil bisa `true`/`false` —
+/// wajib me-refresh status langganan setelah pop (hasil bisa `true`/`false` -
 /// keduanya memicu refresh karena status final ditentukan callback server).
 class PaymentWebViewScreen extends StatefulWidget {
   final String url;
@@ -51,7 +51,7 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
 
   /// Deteksi kembali ke halaman sukses. Kita redirect gateway ke
   /// `/admin/settings/billing`; Midtrans juga bisa mampir ke halaman
-  /// status internal — cocokkan pola yang aman.
+  /// status internal - cocokkan pola yang aman.
   bool _isSuccessUrl(String url) {
     final u = url.toLowerCase();
     return u.contains('settings/billing') ||

@@ -15,7 +15,7 @@ func (s *Service) SeedFromEnv(ctx context.Context) {
 	token := strings.TrimSpace(os.Getenv("WHATSAPP_ACCESS_TOKEN"))
 	pnid := strings.TrimSpace(os.Getenv("WHATSAPP_PHONE_NUMBER_ID"))
 	if token == "" || pnid == "" {
-		return // tak dikonfigurasi lewat env — biarkan lewat UI admin.
+		return // tak dikonfigurasi lewat env - biarkan lewat UI admin.
 	}
 	if !MasterKeyReady() {
 		log.Printf("[whatsapp] seed env dilewati: master key (PAYMENT_SECRET_KEY/WHATSAPP_SECRET_KEY) belum siap")

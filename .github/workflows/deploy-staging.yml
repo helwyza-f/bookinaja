@@ -41,8 +41,17 @@ jobs:
             sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' backend/.env.staging
             printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" >> backend/.env.staging
           fi
+          # Firebase Web (notifikasi browser dashboard) - nilai publik, dari repo variables.
+          for k in API_KEY PROJECT_ID SENDER_ID APP_ID VAPID_KEY; do sed -i "/^FIREBASE_WEB_${k}=/d" backend/.env.staging; done
+          {
+            printf 'FIREBASE_WEB_API_KEY=%s\n' "${{ vars.FIREBASE_WEB_API_KEY }}"
+            printf 'FIREBASE_WEB_PROJECT_ID=%s\n' "${{ vars.FIREBASE_WEB_PROJECT_ID }}"
+            printf 'FIREBASE_WEB_SENDER_ID=%s\n' "${{ vars.FIREBASE_WEB_SENDER_ID }}"
+            printf 'FIREBASE_WEB_APP_ID=%s\n' "${{ vars.FIREBASE_WEB_APP_ID }}"
+            printf 'FIREBASE_WEB_VAPID_KEY=%s\n' "${{ vars.FIREBASE_WEB_VAPID_KEY }}"
+          } >> backend/.env.staging
 
-      # --- 2. BUILD BACKEND (Go) — branch develop ---
+      # --- 2. BUILD BACKEND (Go) - branch develop ---
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -54,7 +63,7 @@ jobs:
           cd backend
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o main cmd/api/main.go
 
-      # --- 3. BUILD FRONTEND (Next.js) — API URL diarahkan ke STAGING ---
+      # --- 3. BUILD FRONTEND (Next.js) - API URL diarahkan ke STAGING ---
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -72,7 +81,7 @@ jobs:
           npm ci --prefer-offline --no-audit --no-fund
           npm run build
 
-      # --- 3b. BUILD ADMIN (Next.js) — API URL STAGING ---
+      # --- 3b. BUILD ADMIN (Next.js) - API URL STAGING ---
       - name: Build Admin Standalone (staging)
         env:
           NEXT_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}

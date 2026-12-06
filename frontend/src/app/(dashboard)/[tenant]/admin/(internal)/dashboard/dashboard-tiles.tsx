@@ -1,6 +1,6 @@
 "use client";
 
-// Tile & klasifikasi "Perlu ditindak" bersama — dipakai Beranda dan halaman
+// Tile & klasifikasi "Perlu ditindak" bersama - dipakai Beranda dan halaman
 // daftar per kategori (/admin/dashboard/perlu-ditindak?kind=…). Paritas
 // _LiveRow / _UpcomingRow / _ActionListScreen di dashboard.dart mobile.
 import Link from "next/link";
@@ -31,7 +31,7 @@ export const ACTION_META: Record<ActionKind, { label: string; detail: string }> 
   overtime: { label: "Sesi lewat waktu", detail: "Sudah melewati jam selesai, cek untuk closing." },
   overdue: {
     label: "Lewat jadwal",
-    detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
+    detail: "Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.",
   },
   unpaid: { label: "Belum lunas", detail: "Booking sudah selesai tapi masih ada tagihan." },
   refund: { label: "Perlu refund", detail: "Pelanggan sudah bayar tapi booking tidak berlaku." },
@@ -51,7 +51,7 @@ export const remainingMinOf = (s: DashSession, now = Date.now()) => {
 const byStart = (a: DashBooking, b: DashBooking) =>
   (parse(a.start_time)?.getTime() || 0) - (parse(b.start_time)?.getTime() || 0);
 
-/** Pembagian kategori — RUMUS SAMA dgn DashboardController.load mobile. */
+/** Pembagian kategori - RUMUS SAMA dgn DashboardController.load mobile. */
 export function classifyActions(sessions: DashSession[], bookings: DashBooking[], now = Date.now()) {
   // /bookings/pos/active juga mengirim booking SELESAI yg belum lunas (agar bisa
   // ditagih dari POS). Itu piutang, bukan sesi berjalan → pisahkan.
@@ -61,7 +61,7 @@ export function classifyActions(sessions: DashSession[], bookings: DashBooking[]
     .sort((a, b) => (parse(a.start_time)?.getTime() || 0) - (parse(b.start_time)?.getTime() || 0));
   const withMin = sessions.filter(isRunning).map((s) => ({ s, m: remainingMinOf(s, now) }));
   // Lewat waktu = semua sesi berjalan yg melewati jam selesai, berapa pun
-  // lamanya (dulu dipecah >24 jam "Belum ditutup" — digabung, sama saja).
+  // lamanya (dulu dipecah >24 jam "Belum ditutup" - digabung, sama saja).
   const active = withMin
     .sort((a, b) => (a.m ?? Number.POSITIVE_INFINITY) - (b.m ?? Number.POSITIVE_INFINITY))
     .map((x) => x.s);

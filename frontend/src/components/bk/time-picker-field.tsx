@@ -1,6 +1,6 @@
 "use client";
 
-// Pemilih jam custom (pengganti <input type="time"> native) — gaya sama dgn
+// Pemilih jam custom (pengganti <input type="time"> native) - gaya sama dgn
 // showBkTimePicker mobile: tampilan jam besar, grid jam 00–23 lalu grid menit
 // (kelipatan 5). Selalu 24 jam. Nilai "HH:MM" (string kosong = belum diisi).
 import { useState } from "react";

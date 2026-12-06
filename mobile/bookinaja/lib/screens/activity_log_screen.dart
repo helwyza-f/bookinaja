@@ -5,7 +5,7 @@ import '../models/activity.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 
-/// Log Aktivitas (owner) — siapa melakukan apa & kapan. Membaca
+/// Log Aktivitas (owner) - siapa melakukan apa & kapan. Membaca
 /// /admin/settings/activity (tenant_audit_logs): perubahan staff, peran,
 /// pengaturan, publish. Akuntabilitas tindakan tim.
 class ActivityLogScreen extends StatefulWidget {

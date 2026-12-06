@@ -9,7 +9,7 @@ import (
 
 // Account = satu WABA (WhatsApp Business Account). OwnerType 'platform' (Bookinaja
 // sendiri, Fase 1) atau 'tenant' (Model B). Kredensial terenkripsi tak pernah
-// diserialisasi ke JSON — hanya flag *Set yang bocor ke klien.
+// diserialisasi ke JSON - hanya flag *Set yang bocor ke klien.
 type Account struct {
 	ID             uuid.UUID  `db:"id" json:"id"`
 	OwnerType      string     `db:"owner_type" json:"owner_type"`

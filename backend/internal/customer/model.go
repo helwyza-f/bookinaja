@@ -93,7 +93,7 @@ type UpdateProfileReq struct {
 	MarketingOptIn *bool   `json:"marketing_opt_in"`
 }
 
-// AdminUpsertCustomerReq — payload create/update customer dari sisi admin/owner
+// AdminUpsertCustomerReq - payload create/update customer dari sisi admin/owner
 // (CRM). Termasuk tier & notes yang TIDAK boleh diubah customer sendiri.
 type AdminUpsertCustomerReq struct {
 	Name           string  `json:"name"`
@@ -254,7 +254,7 @@ type RecentHistoryDTO struct {
 	Status        string     `json:"status" db:"status"`
 	PaymentStatus string     `json:"payment_status" db:"payment_status"`
 	PaymentMethod string     `json:"payment_method" db:"payment_method"`
-	// Khusus self-order (dine-in/takeaway) — kosong untuk booking. Dipakai layar
+	// Khusus self-order (dine-in/takeaway) - kosong untuk booking. Dipakai layar
 	// customer menampilkan konteks meja & progres penyiapan tanpa buka detail.
 	Channel           string `json:"channel" db:"channel"`
 	TableLabel        string `json:"table_label" db:"table_label"`

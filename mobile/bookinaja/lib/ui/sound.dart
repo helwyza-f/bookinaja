@@ -1,7 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import '../data/feedback_settings.dart';
 
-/// Event SFX — nama = file di `assets/sound/<event>.mp3`.
+/// Event SFX - nama = file di `assets/sound/<event>.mp3`.
 enum BkSoundEvent {
   success('success'),
   error('error'),

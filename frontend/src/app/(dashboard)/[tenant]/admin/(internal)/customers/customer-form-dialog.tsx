@@ -116,7 +116,7 @@ export function CustomerFormDialog({
               <b>hanya berlaku di bisnismu</b>
               {customer?.global_name ? (
                 <>
-                  {" "}— nama di akunnya tetap <b>{customer.global_name}</b>
+                  {" "}- nama di akunnya tetap <b>{customer.global_name}</b>
                 </>
               ) : null}
               . No. WhatsApp tidak bisa diubah.

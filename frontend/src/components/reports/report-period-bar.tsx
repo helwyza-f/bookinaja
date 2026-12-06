@@ -1,6 +1,6 @@
 "use client";
 
-// Bar periode laporan — mirror _PeriodHeader mobile: pil label (buka pemilih
+// Bar periode laporan - mirror _PeriodHeader mobile: pil label (buka pemilih
 // preset + rentang khusus) + panah mundur/maju dengan span yang sama.
 import { useState } from "react";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -71,7 +71,7 @@ export function ReportPeriodBar({ period, className }: { period: ReportPeriodSta
               ))}
             </div>
 
-            {/* Rentang khusus — kalender custom (bukan input native) */}
+            {/* Rentang khusus - kalender custom (bukan input native) */}
             <div className="w-full p-3 sm:w-[300px]">
               <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Rentang khusus

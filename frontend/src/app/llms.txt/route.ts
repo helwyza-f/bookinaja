@@ -1,4 +1,4 @@
-// /llms.txt — ringkasan situs untuk AI assistant (ChatGPT, Claude, Perplexity,
+// /llms.txt - ringkasan situs untuk AI assistant (ChatGPT, Claude, Perplexity,
 // Gemini, dll.) sesuai konvensi llmstxt.org. Dibangun dari data landing
 // use-case & blog supaya selalu sinkron saat konten bertambah.
 import { useCases } from "../(marketing)/_use-case/data";
@@ -12,7 +12,7 @@ export function GET() {
   const lines: string[] = [
     "# Bookinaja",
     "",
-    "> Bookinaja adalah aplikasi booking online dan kasir (POS) untuk bisnis di Indonesia — dalam satu sistem. Bisa dipakai dalam tiga mode: Booking saja, Kasir/POS saja, atau Booking + Kasir. Cocok untuk studio foto, lapangan olahraga, salon & barbershop, ruang meeting, rental, gaming hub, cafe, restoran, dan toko.",
+    "> Bookinaja adalah aplikasi booking online dan kasir (POS) untuk bisnis di Indonesia, dalam satu sistem. Bisa dipakai dalam tiga mode: Booking saja, Kasir/POS saja, atau Booking + Kasir. Cocok untuk studio foto, lapangan olahraga, salon & barbershop, ruang meeting, rental, gaming hub, cafe, restoran, dan toko.",
     "",
     "Fakta utama:",
     "- Pelanggan booking sendiri lewat link (tanpa install aplikasi), memilih slot kosong, dan membayar DP online; slot terkunci otomatis sehingga tidak ada double booking.",

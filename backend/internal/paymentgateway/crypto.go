@@ -35,7 +35,7 @@ func masterKey() ([]byte, error) {
 	return nil, fmt.Errorf("PAYMENT_SECRET_KEY harus 32 byte (base64 dari 32 byte, atau string 32 karakter)")
 }
 
-// MasterKeyReady melaporkan apakah master key tersedia & valid — dipakai untuk
+// MasterKeyReady melaporkan apakah master key tersedia & valid - dipakai untuk
 // gating fitur BYO di boot/health.
 func MasterKeyReady() bool {
 	_, err := masterKey()

@@ -116,7 +116,7 @@ export default function WorkspacesSettingsPage() {
                 </div>
               </div>
               {active ? <Check className="h-4 w-4 shrink-0 text-slate-950 dark:text-white" /> : null}
-              {/* Workspace yg sedang dibuka tak bisa diarsip — pindah dulu. */}
+              {/* Workspace yg sedang dibuka tak bisa diarsip - pindah dulu. */}
               {!active && workspace.id && (!workspace.role || workspace.role === "owner") ? (
                 <span
                   role="button"

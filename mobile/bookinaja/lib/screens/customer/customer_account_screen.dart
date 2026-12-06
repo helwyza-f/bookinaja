@@ -98,7 +98,7 @@ class CustomerAccountScreen extends StatelessWidget {
     );
   }
 
-  // --- Hapus akun (ireversibel — konfirmasi ketik-ulang) ---
+  // --- Hapus akun (ireversibel - konfirmasi ketik-ulang) ---
   void _confirmDelete(BuildContext context) {
     final auth = context.read<AuthController>();
     final confirmCtrl = TextEditingController();

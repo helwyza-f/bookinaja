@@ -1,9 +1,9 @@
 "use client";
 
-// Kontrol sesi kas (shift) untuk Kasir web — parity penuh `cash_session_sheet.dart`
+// Kontrol sesi kas (shift) untuk Kasir web - parity penuh `cash_session_sheet.dart`
 // mobile (_CashBody/_CashSheet/CashScreen). Backend (/admin/cash/*) dipakai bersama.
 // Beda hardware: web tak menggerakkan printer/laci fisik, jadi "Buka laci" di sini
-// hanya MENCATAT peristiwa (audit "cash_drawer_opened" + mutasi "Laci dibuka") —
+// hanya MENCATAT peristiwa (audit "cash_drawer_opened" + mutasi "Laci dibuka") -
 // buka laci fisik tetap dari aplikasi mobile yang terhubung printer.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -78,7 +78,7 @@ const fmtClock = (iso?: string | null) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-// "2 Nov, 16:43" — selaras _fmtDateTime mobile.
+// "2 Nov, 16:43" - selaras _fmtDateTime mobile.
 const fmtDateTime = (iso?: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -169,7 +169,7 @@ export function CashSessionButton({ cash }: { cash: CashSessionState }) {
   );
 }
 
-/** Banner "sesi kemarin belum ditutup" — mirror bottom-bar AppBar mobile. */
+/** Banner "sesi kemarin belum ditutup" - mirror bottom-bar AppBar mobile. */
 export function CashStaleBanner({ cash }: { cash: CashSessionState }) {
   if (!cash.session?.stale) return null;
   return (
@@ -237,7 +237,7 @@ export function CashSessionDialog({
   useEffect(() => {
     if (open && step === "body" && session) void loadMoves(session.id);
     if (!session) setMoves([]);
-    // Muat ulang saat total berubah (mutasi baru) — tanda tangan sesi+total.
+    // Muat ulang saat total berubah (mutasi baru) - tanda tangan sesi+total.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step, session?.id, session?.totals.sales, session?.totals.cash_in, session?.totals.cash_out]);
 
@@ -331,7 +331,7 @@ export function CashSessionDialog({
                 <DialogTitle>Kas</DialogTitle>
               </DialogHeader>
               <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-0.5">
-                {/* Buka laci (hardware) — parity mobile; web mencatat saja */}
+                {/* Buka laci (hardware) - parity mobile; web mencatat saja */}
                 {drawerEnabled ? (
                   <Button
                     variant="outline"

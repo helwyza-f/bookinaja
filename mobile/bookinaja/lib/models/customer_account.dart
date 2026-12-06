@@ -1,4 +1,4 @@
-/// Identitas customer (pelanggan) — berbeda dari [Account] staff tenant.
+/// Identitas customer (pelanggan) - berbeda dari [Account] staff tenant.
 /// Dibedakan di backend lewat JWT claim `customer_id`.
 class CustomerAccount {
   final String id;

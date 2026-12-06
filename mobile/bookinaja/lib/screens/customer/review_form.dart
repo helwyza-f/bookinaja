@@ -136,7 +136,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
   }
 }
 
-/// Daftar booking selesai yang belum diulas — pintu masuk cepat memberi ulasan.
+/// Daftar booking selesai yang belum diulas - pintu masuk cepat memberi ulasan.
 class CustomerPendingReviewsScreen extends StatefulWidget {
   const CustomerPendingReviewsScreen({super.key});
 

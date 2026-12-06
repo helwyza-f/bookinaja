@@ -243,10 +243,10 @@ export function ImportLeadsDialog({
                     }
                   >
                     <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder="— kolom —" />
+                      <SelectValue placeholder="- kolom -" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>— tidak dipetakan —</SelectItem>
+                      <SelectItem value={NONE}>- tidak dipetakan -</SelectItem>
                       {parsed.headers.map((h) => (
                         <SelectItem key={h} value={h}>
                           {h}
@@ -288,11 +288,11 @@ export function ImportLeadsDialog({
                   <tbody>
                     {preview.map((r, i) => (
                       <tr key={i} className="border-t">
-                        <td className="p-1.5">{r.name || "—"}</td>
-                        <td className="p-1.5">{r.phone || "—"}</td>
-                        <td className="p-1.5">{r.business_category || "—"}</td>
-                        <td className="p-1.5">{r.city || "—"}</td>
-                        <td className="p-1.5">{r.fit || "—"}</td>
+                        <td className="p-1.5">{r.name || "-"}</td>
+                        <td className="p-1.5">{r.phone || "-"}</td>
+                        <td className="p-1.5">{r.business_category || "-"}</td>
+                        <td className="p-1.5">{r.city || "-"}</td>
+                        <td className="p-1.5">{r.fit || "-"}</td>
                       </tr>
                     ))}
                   </tbody>

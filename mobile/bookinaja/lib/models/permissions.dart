@@ -1,4 +1,4 @@
-/// Kunci izin kanonik — cermin backend (internal/tenant/permissions.go).
+/// Kunci izin kanonik - cermin backend (internal/tenant/permissions.go).
 /// Dipakai untuk gating UI sadar-izin via AuthController.can()/canAny().
 class Perm {
   Perm._();
@@ -89,7 +89,7 @@ class Perm {
   static const reportsCashier = 'reports.cashier';
   /// Laporan booking saja: Penjualan, Transaksi, Uang Masuk kanal booking.
   static const reportsBooking = 'reports.booking';
-  /// Laporan keuangan & operasional (laba rugi, biaya, piutang, dst.) —
+  /// Laporan keuangan & operasional (laba rugi, biaya, piutang, dst.) -
   /// mencakup laporan penjualan booking & kasir. reports.read = alias lama.
   static const reportsFinance = 'reports.finance';
 

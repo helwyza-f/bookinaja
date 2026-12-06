@@ -41,7 +41,7 @@ interface FnbItemDialogProps {
   onOpenChange: (open: boolean) => void;
   editingItem: FnbItem | null;
   onSuccess: () => void;
-  // Hapus item (mode edit) — konfirmasi ditangani di dialog, mirror mobile.
+  // Hapus item (mode edit) - konfirmasi ditangani di dialog, mirror mobile.
   onDelete?: (id: string) => void | Promise<void>;
   // Istilah adaptif ke jenis bisnis (lihat catalogLabels). F&B → kategori
   // Makanan/Minuman/Snack; non-F&B → kategori bebas + kata "produk".
@@ -75,7 +75,7 @@ export type FnbItem = {
   // stok sendiri.
   has_recipe?: boolean;
   recipe_portions?: number;
-  // Grup opsi yg berlaku (overlay server) — utk ringkasan di daftar.
+  // Grup opsi yg berlaku (overlay server) - utk ringkasan di daftar.
   option_groups?: { id: string; name: string; choices?: { id: string; price_delta: number }[] }[];
   // Varian (Fase 3): ≥2 termasuk menu ini (default).
   variants?: MenuVariant[];
@@ -83,7 +83,7 @@ export type FnbItem = {
 
 type DraftVariant = { id?: string; name: string; price: string; available: boolean; track: boolean; hasRecipe?: boolean };
 
-// Kategori F&B kanonik (label Indonesia) — SAMA dgn mobile (fnb_category.dart)
+// Kategori F&B kanonik (label Indonesia) - SAMA dgn mobile (fnb_category.dart)
 // agar item web & app masuk grup yang sama di kasir.
 const FNB_CANONICAL = ["Makanan", "Minuman", "Snack"];
 const CATEGORY_ALIASES: Record<string, string> = {
@@ -182,7 +182,7 @@ export function FnbItemDialog({
         const hasRecipe = Boolean(editingItem.has_recipe);
         setHadRecipe(hasRecipe);
         setRecipeMode(hasRecipe);
-        // Item berbasis resep tidak melacak stok satuan sendiri — tapi toggle
+        // Item berbasis resep tidak melacak stok satuan sendiri - tapi toggle
         // "Lacak stok" tetap menyala agar pemilih tipe terlihat (mirror mobile).
         setTrackStock(Boolean(editingItem.track_stock) || hasRecipe);
       }
@@ -358,7 +358,7 @@ export function FnbItemDialog({
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {/* Foto + ajakan — kotak kecil di atas (mirror mobile). */}
+            {/* Foto + ajakan - kotak kecil di atas (mirror mobile). */}
             <div className="flex items-center gap-4">
               <div className="w-24 shrink-0">
                 <SingleImageUpload
@@ -416,7 +416,7 @@ export function FnbItemDialog({
                   </div>
                 </div>
 
-                {/* Kategori — chips (kanonik + existing + "+ Baru"), mirror mobile. */}
+                {/* Kategori - chips (kanonik + existing + "+ Baru"), mirror mobile. */}
                 <div className="space-y-2">
                   <Label className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Kategori
@@ -487,7 +487,7 @@ export function FnbItemDialog({
                   />
                 </div>
 
-                {/* Varian (ukuran/jenis) — harga, stok & resep per varian; paritas mobile. */}
+                {/* Varian (ukuran/jenis) - harga, stok & resep per varian; paritas mobile. */}
                 <VariantsSection
                   draft={
                     variantDraft ?? {
@@ -516,7 +516,7 @@ export function FnbItemDialog({
                   }
                 />
 
-                {/* Opsi (Wadah, gula, extra…) — grup bersama; paritas mobile. */}
+                {/* Opsi (Wadah, gula, extra…) - grup bersama; paritas mobile. */}
                 {optCatalog ? (
                   <ItemOptionsSection
                     catalog={optCatalog}
@@ -532,8 +532,8 @@ export function FnbItemDialog({
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
                   <div className="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">
                     {available
-                      ? "Ready — tersedia dijual"
-                      : "Habis — disembunyikan dari kasir"}
+                      ? "Ready: tersedia dijual"
+                      : "Habis: disembunyikan dari kasir"}
                   </div>
                   <Switch
                     checked={available}
@@ -542,7 +542,7 @@ export function FnbItemDialog({
                   />
                 </div>
 
-                {/* Lacak stok — hanya bila modul Inventory aktif (mirror mobile). */}
+                {/* Lacak stok - hanya bila modul Inventory aktif (mirror mobile). */}
                 {inventoryEnabled ? (
                   <div className="rounded-xl border border-slate-200 p-3.5 dark:border-white/10">
                     <div className="flex items-center gap-3">
@@ -575,7 +575,7 @@ export function FnbItemDialog({
                     </div>
                     {trackStock ? (
                       <div className="mt-3 space-y-3">
-                        {/* Pemilih tipe stok — satuan vs berbasis resep (mirror mobile). */}
+                        {/* Pemilih tipe stok - satuan vs berbasis resep (mirror mobile). */}
                         <div>
                           <Label className="ml-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             Tipe stok
@@ -638,7 +638,7 @@ export function FnbItemDialog({
                                 ? editingItem.recipe_portions != null &&
                                   editingItem.recipe_portions >= 0
                                   ? `Cukup untuk ${Math.floor(editingItem.recipe_portions)} porsi (dari stok bahan).`
-                                  : "Menu olahan — stok dihitung dari bahan baku."
+                                  : "Menu olahan, stok dihitung dari bahan baku."
                                 : "Belum ada resep. Tambahkan bahan baku & takarannya."}
                             </p>
                             <button
@@ -711,7 +711,7 @@ export function FnbItemDialog({
       />
     ) : null}
 
-    {/* Editor resep/BOM — hanya untuk item tersimpan dalam mode "Berbasis resep". */}
+    {/* Editor resep/BOM - hanya untuk item tersimpan dalam mode "Berbasis resep". */}
     {recipeOpen && editingItem ? (
       <RecipeEditorDialog
         itemId={editingItem.id}
@@ -729,7 +729,7 @@ export function FnbItemDialog({
   );
 }
 
-// Kartu pilihan tipe stok (satuan vs resep) — mirror _typeCard mobile.
+// Kartu pilihan tipe stok (satuan vs resep) - mirror _typeCard mobile.
 function StockTypeCard({
   selected,
   icon,
@@ -876,7 +876,7 @@ function ItemOptionsSection({
   );
 }
 
-// Harga khusus per menu — tertutup default (link ringkas), paritas _overrideBlock mobile.
+// Harga khusus per menu - tertutup default (link ringkas), paritas _overrideBlock mobile.
 function OverrideBlock({
   group: g,
   variants,
@@ -956,7 +956,7 @@ function OverrideBlock({
 }
 
 // Varian per menu (ukuran/jenis): menu ini = varian default; tiap varian lain
-// punya harga, stok & resep sendiri — paritas _variantsSection mobile.
+// punya harga, stok & resep sendiri - paritas _variantsSection mobile.
 function VariantsSection({
   draft,
   onChange,

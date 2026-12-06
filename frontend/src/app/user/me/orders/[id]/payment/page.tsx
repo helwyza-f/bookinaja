@@ -1,6 +1,6 @@
 "use client";
 
-// Halaman pembayaran terpisah dihapus — pembayaran kini inline di detail order
+// Halaman pembayaran terpisah dihapus - pembayaran kini inline di detail order
 // (mirror mobile). Route ini dipertahankan sebagai redirect agar tautan lama /
 // alur verify tidak 404.
 

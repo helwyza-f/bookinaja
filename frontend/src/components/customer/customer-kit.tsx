@@ -1,6 +1,6 @@
 "use client";
 
-// Design-kit sisi customer web — mirror langsung palet & primitive app mobile
+// Design-kit sisi customer web - mirror langsung palet & primitive app mobile
 // (theme.dart: BK.* + BKCard + Pill) supaya detail booking/order di web terasa
 // SAMA & konsisten dengan mobile. Palet: accent #2F6BFF, live #12B76A,
 // pend #F5A524, crit #F04438, makan #F5730A, ink #0D1526/#475069/#8A93A8,
@@ -88,7 +88,7 @@ export function SectionTitle({
   );
 }
 
-/** Baris key–value (label kiri, nilai kanan) — mirror _row mobile. */
+/** Baris key–value (label kiri, nilai kanan) - mirror _row mobile. */
 export function KVRow({
   label,
   value,

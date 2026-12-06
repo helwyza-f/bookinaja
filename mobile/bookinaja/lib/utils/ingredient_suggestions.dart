@@ -1,4 +1,4 @@
-/// Saran bahan baku per kategori usaha untuk wizard setup stok — PARITAS
+/// Saran bahan baku per kategori usaha untuk wizard setup stok - PARITAS
 /// `ingredientSuggestions` di web (frontend/src/lib/inventory.ts).
 typedef IngredientSuggestion = ({String name, String unit});
 
@@ -88,7 +88,7 @@ List<String> matchedIngredients(String menuName, List<String> ingredients) {
   return out;
 }
 
-// ---- Saran takaran per porsi (perkiraan umum) — paritas web `suggestedDose`.
+// ---- Saran takaran per porsi (perkiraan umum) - paritas web `suggestedDose`.
 final _doseHints = <(RegExp, Map<String, double>)>[
   (RegExp(r'kopi|espresso|coffee', caseSensitive: false), {'g': 18}),
   (RegExp(r'susu|milk', caseSensitive: false), {'ml': 150}),
@@ -111,6 +111,6 @@ double? suggestedDose(String name, String unit) {
   return null;
 }
 
-/// Bahan kemasan (cup, sedotan, box…) — sering lupa dimasukkan ke resep.
+/// Bahan kemasan (cup, sedotan, box…) - sering lupa dimasukkan ke resep.
 final packagingRe = RegExp(r'\b(cup|gelas|tutup|sedotan|straw|box|kemasan|paper bag|kantong|plastik|lid)\b',
     caseSensitive: false);

@@ -158,7 +158,7 @@ export function TenantInsightPanel({ tenantId }: { tenantId: string }) {
                   <TableCell className="capitalize text-muted-foreground">{s.role}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatNumber(n(s.actions_7d))}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatNumber(n(s.actions_30d))}</TableCell>
-                  <TableCell>{s.last_active_at ? formatDateTime(s.last_active_at) : "—"}</TableCell>
+                  <TableCell>{s.last_active_at ? formatDateTime(s.last_active_at) : "-"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

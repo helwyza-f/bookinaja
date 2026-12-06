@@ -163,7 +163,7 @@ class BookingDetailController extends ChangeNotifier {
       _act(() => _repo.reschedule(bookingId, startLocal: start, endLocal: end, reason: reason));
   Future<bool> updateNote(String note) => _act(() => _repo.updateNote(bookingId, note));
 
-  /// Hapus booking (soft-delete). Tak reload detail — pemanggil menutup layar.
+  /// Hapus booking (soft-delete). Tak reload detail - pemanggil menutup layar.
   Future<bool> deleteBooking({required String reason}) async {
     acting = true;
     actionError = null;

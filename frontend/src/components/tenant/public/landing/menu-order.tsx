@@ -21,7 +21,7 @@ export type MenuOrderingConfig = {
   tenantId: string;
   tenantSlug?: string;
   tableToken?: string;
-  /** Label meja hasil resolve QR (mis. "Meja 1") — konteks dine-in yang tampil. */
+  /** Label meja hasil resolve QR (mis. "Meja 1") - konteks dine-in yang tampil. */
   tableLabel?: string;
 };
 
@@ -45,7 +45,7 @@ export function useMenuCart() {
 type CartLine = { item: BuilderMenuItem; qty: number; choiceIds?: string[]; options?: string[]; unitPrice?: number };
 const lineUnit = (l: CartLine) => l.unitPrice ?? Number(l.item.price || 0);
 
-// Harga efektif keranjang (aturan harga fleksibel — happy hour/peak). Server
+// Harga efektif keranjang (aturan harga fleksibel - happy hour/peak). Server
 // authoritative: klien tak menghitung rule sendiri, hanya menampilkan hasil.
 type PricePreview = {
   base_subtotal: number;
@@ -208,7 +208,7 @@ export function MenuOrderProvider({
   }, [guestPhone, loggedIn]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
-  // belum login kami arahkan ke halaman login lalu balik ke landing — tanpa
+  // belum login kami arahkan ke halaman login lalu balik ke landing - tanpa
   // persist, keranjang (state React) hilang & customer "balik ke awal". Simpan
   // ke localStorage per-tenant; saat kembali dengan ?resume_order=1, pulihkan
   // isi keranjang + buka lagi ringkasan pesanan ("lanjut dari tadi").
@@ -361,7 +361,7 @@ export function MenuOrderProvider({
   const submit = async () => {
     if (count <= 0 || submitting) return;
     const token = String(getCookie("customer_auth") || "").trim();
-    // Tamu (belum login): butuh nama + nomor WA — TANPA OTP. Pesan langsung,
+    // Tamu (belum login): butuh nama + nomor WA - TANPA OTP. Pesan langsung,
     // bayar di kasir. Ini menghapus friksi login di alur scan QR meja.
     if (!token) {
       const cleanedPhone = guestPhone.replace(/\D/g, "");
@@ -428,7 +428,7 @@ export function MenuOrderProvider({
       setNotes("");
       setSheetOpen(false);
       // Detail order ada di portal customer (apex). Dari subdomain tenant,
-      // proxy me-redirect /user/* ke apex — jadi WAJIB hard-nav (seperti
+      // proxy me-redirect /user/* ke apex - jadi WAJIB hard-nav (seperti
       // goLogin): soft router.push memicu RSC fetch lintas-origin yg bisa
       // gagal (CORS) & user nyangkut di landing walau order sukses.
       if (orderId) window.location.assign(`/user/me/orders/${orderId}`);
@@ -442,7 +442,7 @@ export function MenuOrderProvider({
     }
   };
 
-  // Opsi: masuk dengan akun (bila sudah punya) — bukan syarat memesan.
+  // Opsi: masuk dengan akun (bila sudah punya) - bukan syarat memesan.
   const goLogin = () => {
     const path = currentPath();
     const next = `${path}${path.includes("?") ? "&" : "?"}resume_order=1`;
@@ -649,7 +649,7 @@ export function MenuOrderProvider({
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{phoneError}</p>
                   ) : phoneKnown === true ? (
                     <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""} — nama sudah kami isi.
+                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""}: nama sudah kami isi.
                     </p>
                   ) : null}
                 </div>

@@ -1,6 +1,6 @@
 "use client";
 
-// Pemilih opsi menu di kasir (Wadah, gula, extra…) — PARITAS _OptionPickerSheet
+// Pemilih opsi menu di kasir (Wadah, gula, extra…) - PARITAS _OptionPickerSheet
 // mobile (kasir.dart). Default grup wajib sudah terpilih; harga ikut terhitung.
 import { useState } from "react";
 import { Check, Minus, Plus } from "lucide-react";
@@ -17,7 +17,7 @@ import {
 
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
-// variants (Fase 3): pilih ukuran/jenis dulu — harga ikut varian; id hasil =
+// variants (Fase 3): pilih ukuran/jenis dulu - harga ikut varian; id hasil =
 // id varian (baris item sendiri). Kosong = menu tanpa varian.
 export type PickerVariant = {
   id: string;

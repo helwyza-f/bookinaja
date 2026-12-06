@@ -22,7 +22,7 @@ type Service struct {
 	realtime realtimeBroadcaster
 }
 
-// NewService — realtime opsional (varargs supaya pemanggil lama tetap valid).
+// NewService - realtime opsional (varargs supaya pemanggil lama tetap valid).
 func NewService(repo *Repository, realtime ...realtimeBroadcaster) *Service {
 	var rt realtimeBroadcaster
 	if len(realtime) > 0 {
@@ -68,7 +68,7 @@ func (s *Service) AddItem(ctx context.Context, tenantID uuid.UUID, req UpsertIte
 
 // emitMenuChanged memberi tahu klien (kasir) bahwa katalog F&B berubah, supaya
 // menu di-refresh realtime. Dikirim di channel dashboard & orders yang sudah
-// di-subscribe shell/kasir. Best-effort — kegagalan diabaikan.
+// di-subscribe shell/kasir. Best-effort - kegagalan diabaikan.
 func (s *Service) emitMenuChanged(tenantID uuid.UUID) {
 	if s.realtime == nil {
 		return

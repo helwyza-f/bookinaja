@@ -201,7 +201,7 @@ class SummaryTile {
   const SummaryTile(this.label, this.value, this.color);
 }
 
-/// Baris tile ringkasan ber-tint (mis. Total / Dibayar / Sisa) — glanceable &
+/// Baris tile ringkasan ber-tint (mis. Total / Dibayar / Sisa) - glanceable &
 /// konsisten di kedua layar detail.
 class SummaryTiles extends StatelessWidget {
   final List<SummaryTile> tiles;
@@ -326,7 +326,7 @@ class _DetailTimelineState extends State<DetailTimeline> {
             padding: EdgeInsets.only(bottom: last ? 0 : 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // Baris judul dibuat setinggi node (36) & di-center vertikal, jadi
-              // judul selalu sejajar dgn titik timeline — baik entri 1 baris
+              // judul selalu sejajar dgn titik timeline - baik entri 1 baris
               // (tanpa subtitle) maupun yg bersubtitle, tanpa tampak "naik".
               SizedBox(
                 height: 36,

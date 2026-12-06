@@ -1,6 +1,6 @@
 import api from "@/lib/api";
 
-// Bookinaja Pay — QRIS dinamis akun platform (pelanggan bayar, lunas otomatis),
+// Bookinaja Pay - QRIS dinamis akun platform (pelanggan bayar, lunas otomatis),
 // dana dicatat sebagai saldo tenant lalu disalurkan. Paritas mobile
 // lib/repositories/bookinaja_pay_repository.dart.
 

@@ -28,7 +28,7 @@ const emptyForm: PICMemberInput = {
 };
 
 function formatMinutes(value: number) {
-  if (!value) return "—";
+  if (!value) return "-";
   if (value < 60) return `${Math.round(value)} mnt`;
   return `${(value / 60).toFixed(1)} jam`;
 }
@@ -110,7 +110,7 @@ export default function CRMTeamPage() {
               <TableCell><Badge variant={member.status === "active" ? "default" : "secondary"}>{member.status === "active" ? "Aktif" : member.status === "leave" ? "Cuti" : "Nonaktif"}</Badge>{member.round_robin_enabled && member.status === "active" && <div className="mt-1 text-[10px] text-emerald-600">Round-robin</div>}</TableCell>
               <TableCell>{stat?.active_leads ?? 0}<span className="text-xs text-muted-foreground"> aktif</span></TableCell>
               <TableCell>{stat?.followups_this_month ?? 0}<span className="text-xs text-muted-foreground"> bulan ini</span></TableCell>
-              <TableCell><div className="text-sm">{stat?.won_this_month ?? 0} / {member.monthly_target || "—"}</div>{member.monthly_target > 0 && <div className="mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div>}</TableCell>
+              <TableCell><div className="text-sm">{stat?.won_this_month ?? 0} / {member.monthly_target || "-"}</div>{member.monthly_target > 0 && <div className="mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div>}</TableCell>
               <TableCell>{(stat?.conversion_rate ?? 0).toFixed(1)}%</TableCell>
               <TableCell>{formatMinutes(stat?.avg_response_minutes ?? 0)}</TableCell>
               <TableCell className="text-right"><Button asChild variant="ghost" size="icon" title={`Lihat lead ${member.name}`}><Link href={`/leads?pic=${encodeURIComponent(member.email)}`}><ListChecks className="h-4 w-4" /></Link></Button><Button variant="ghost" size="icon" onClick={() => setEditing(member)}><Pencil className="h-4 w-4" /></Button>{member.status !== "inactive" && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => archive(member)}>Nonaktifkan</Button>}</TableCell>

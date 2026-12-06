@@ -106,7 +106,7 @@ type BookingPaymentAttempt struct {
 
 type BookingPaymentManualSubmitReq struct {
 	// Opsional di body: handler mengisi dari path param (:id) bila kosong.
-	// Jangan `required` — customer web hanya mengirim {method,note,proof_url,scope}.
+	// Jangan `required` - customer web hanya mengirim {method,note,proof_url,scope}.
 	BookingID string `json:"booking_id"`
 	Scope     string `json:"scope"`
 	Method    string `json:"method" binding:"required"`
@@ -256,7 +256,7 @@ type ReportQuery struct {
 	Method   string
 	Source   string
 	Search   string
-	// PrevFrom/PrevTo (opsional) — bila diisi, summary revenue menyertakan
+	// PrevFrom/PrevTo (opsional) - bila diisi, summary revenue menyertakan
 	// prev_summary (ringkasan periode sebelumnya) untuk Δ% tanpa request kedua.
 	PrevFrom string
 	PrevTo   string
@@ -273,24 +273,24 @@ type ReportQuery struct {
 	// promo; "any" = ada potongan apa pun (promo/reward/poin/lainnya).
 	Discount string
 	// Promo (opsional) = kode promo; hanya transaksi yang memakai kode itu.
-	// Legacy/rapuh thd rename — utamakan PromoID.
+	// Legacy/rapuh thd rename - utamakan PromoID.
 	Promo string
 	// PromoID (opsional) = id promo (kunci stabil); hanya transaksi promo itu.
 	PromoID string
 	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
-	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
+	// diinterpretasi pada zona ini - kolom waktu disimpan TIMESTAMPTZ (UTC),
 	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut
 	// malam WIB terbuang dari laporan). Default via reportTZ().
 	Timezone string
 }
 
-// TenantSeriesRes — hasil endpoint agregat tanpa pagination (timeseries,
+// TenantSeriesRes - hasil endpoint agregat tanpa pagination (timeseries,
 // product-mix, payment-breakdown). Items berisi seluruh baris.
 type TenantSeriesRes struct {
 	Items []map[string]any `json:"items"`
 }
 
-// ProfitLossRes — laporan Laba-Rugi (basis omzet/akrual) satu periode:
+// ProfitLossRes - laporan Laba-Rugi (basis omzet/akrual) satu periode:
 // penjualan kotor − diskon = penjualan bersih; − HPP = laba kotor;
 // − biaya operasional − susut stok = laba bersih. Trend = 6 bulan terakhir.
 type ProfitLossRes struct {
@@ -308,24 +308,24 @@ type ProfitLossRes struct {
 	ItemsWithoutCost  int              `json:"items_without_cost"` // item terjual tanpa harga beli
 	ExpenseByCategory []map[string]any `json:"expense_by_category"`
 	// StockPurchases = belanja stok periode ini (info arus kas, BUKAN pengurang
-	// laba — biayanya sudah masuk HPP saat barang terjual).
+	// laba - biayanya sudah masuk HPP saat barang terjual).
 	StockPurchases float64          `json:"stock_purchases"`
 	Trend          []map[string]any `json:"trend,omitempty"`
 }
 
-// TransactionFilterOptionsRes — pilihan filter dinamis daftar transaksi.
+// TransactionFilterOptionsRes - pilihan filter dinamis daftar transaksi.
 type TransactionFilterOptionsRes struct {
 	Kasir   []string         `json:"kasir"`
 	Methods []map[string]any `json:"methods"`
 }
 
-// CancellationInsightRes — ringkasan alasan batal & pelanggan no-show.
+// CancellationInsightRes - ringkasan alasan batal & pelanggan no-show.
 type CancellationInsightRes struct {
 	Reasons         []map[string]any `json:"reasons"`
 	NoShowCustomers []map[string]any `json:"noshow_customers"`
 }
 
-// SalesInsightRes — gabungan tiga agregat section Penjualan dalam satu respons
+// SalesInsightRes - gabungan tiga agregat section Penjualan dalam satu respons
 // (dulu 3 request terpisah dari mobile: timeseries + payment-breakdown +
 // product-mix). Dijalankan paralel di server → satu round-trip untuk klien.
 type SalesInsightRes struct {
@@ -336,7 +336,7 @@ type SalesInsightRes struct {
 	OptionMix TenantSeriesRes `json:"option_mix"`
 }
 
-// SalesBreakdownRes — gabungan breakdown dimensi (kanal, kasir, jam) untuk
+// SalesBreakdownRes - gabungan breakdown dimensi (kanal, kasir, jam) untuk
 // drill-down Ringkasan Penjualan dalam satu respons.
 type SalesBreakdownRes struct {
 	ByChannel TenantSeriesRes `json:"by_channel"`
@@ -344,7 +344,7 @@ type SalesBreakdownRes struct {
 	ByHour    TenantSeriesRes `json:"by_hour"`
 }
 
-// UtilizationRes — okupansi per resource (booking) & per meja (POS dine-in).
+// UtilizationRes - okupansi per resource (booking) & per meja (POS dine-in).
 type UtilizationRes struct {
 	ByResource TenantSeriesRes `json:"by_resource"`
 	ByTable    TenantSeriesRes `json:"by_table"`

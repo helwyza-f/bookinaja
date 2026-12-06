@@ -4,7 +4,7 @@ import '../api/api_client.dart';
 import '../models/staff.dart';
 import '../repositories/settings_repository.dart';
 
-/// State layar Staff & akses — memuat staff + peran sekaligus (keduanya dipakai
+/// State layar Staff & akses - memuat staff + peran sekaligus (keduanya dipakai
 /// bersamaan: kartu staff menampilkan peran, form staff memilih peran).
 class StaffController extends ChangeNotifier {
   final SettingsRepository _repo;

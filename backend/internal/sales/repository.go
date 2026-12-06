@@ -139,7 +139,7 @@ func (r *Repository) applyLoyaltyTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 // tukar poin + tebus reward + finalisasi promo). Idempoten (hook dalam dedupe via
 // ledger/penanda) & self-gating: hanya berefek bila order sudah LUNAS. Dirancang
 // untuk dipanggil dari JALUR PEMBAYARAN mana pun yang melunasi order di luar tx
-// settle internal — khususnya gateway (midtrans/xendit) yang settle via SQL
+// settle internal - khususnya gateway (midtrans/xendit) yang settle via SQL
 // sendiri tanpa lewat applyLoyaltyTx. Aman dipanggil berulang/terlalu sering.
 func (r *Repository) AccrueOrderRewards(ctx context.Context, orderID uuid.UUID) {
 	var settled bool
@@ -213,7 +213,7 @@ type FnbItemSnapshot struct {
 }
 
 // GetTenantFnbItem mengambil satu item menu milik tenant (untuk snapshot harga
-// saat membuat order menu — harga dari server, bukan dari client).
+// saat membuat order menu - harga dari server, bukan dari client).
 func (r *Repository) GetTenantFnbItem(ctx context.Context, tenantID, itemID uuid.UUID) (*FnbItemSnapshot, error) {
 	var item FnbItemSnapshot
 	err := r.db.GetContext(ctx, &item, `
@@ -469,7 +469,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, limit
 }
 
 // HistoryPage = satu halaman Riwayat kasir + ringkasan seluruh rentang
-// (bukan cuma halaman yang dimuat) — supaya jumlah & total di layar benar.
+// (bukan cuma halaman yang dimuat) - supaya jumlah & total di layar benar.
 type HistoryPage struct {
 	Items       []Order `json:"items"`
 	Total       int     `json:"total"`
@@ -703,7 +703,7 @@ func (r *Repository) UpdateCheckout(ctx context.Context, tenantID, orderID uuid.
 
 // completesOnSettleSQL bernilai true bila pelunasan boleh langsung menutup bon:
 // order menu yang BUKAN self-order yang masih disiapkan. Self-order
-// (dine-in/takeaway) baru "completed" saat Lunas DAN Siap — bila dibayar sebelum
+// (dine-in/takeaway) baru "completed" saat Lunas DAN Siap - bila dibayar sebelum
 // dapur menandai 'ready', order berhenti di 'paid' (bon terbuka) dan penutupan
 // menyusul lewat SetFulfillmentStatus saat status penyiapan mencapai 'ready'.
 const completesOnSettleSQL = `order_kind = 'menu' AND (channel NOT IN ('dinein', 'takeaway') OR fulfillment_status = 'ready')`
@@ -712,9 +712,9 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 	// Walk-in tunai (F&B menu & direct-sale) tidak punya tahap pelunasan
 	// berikutnya: bayar = selesai. Langsung tutup ke 'completed' dalam satu
 	// transaksi agar tidak menggantung di 'paid' (lihat POS action feed).
-	// Order booking/public tetap berhenti di 'paid' — penutupannya lewat Close.
+	// Order booking/public tetap berhenti di 'paid' - penutupannya lewat Close.
 	//
-	// keepOpen=true (prabayar bon berjalan): catat pelunasan tapi jangan tutup —
+	// keepOpen=true (prabayar bon berjalan): catat pelunasan tapi jangan tutup -
 	// status dibiarkan apa adanya (open/pending_payment) agar item masih bisa
 	// ditambah; penutupan menyusul lewat Close setelah tagihan akhir lunas.
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -748,14 +748,14 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 			return err
 		}
 	}
-	// Accrue CRM/loyalty pelanggan (kunjungan/belanja/tier) — idempoten, best-effort.
+	// Accrue CRM/loyalty pelanggan (kunjungan/belanja/tier) - idempoten, best-effort.
 	if err := r.applyLoyaltyTx(ctx, tx, orderID); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// Cancel membatalkan order yang belum terbayar (open/pending_payment) — mis.
+// Cancel membatalkan order yang belum terbayar (open/pending_payment) - mis.
 // pembayaran manual ditolak atau kasir membatalkan. Tidak menyentuh order yang
 // sudah paid/completed (uang sudah masuk).
 func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error {
@@ -787,7 +787,7 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 	return tx.Commit()
 }
 
-// SoftDelete menandai order terhapus (deleted_at) — TERSARING dari semua laporan
+// SoftDelete menandai order terhapus (deleted_at) - TERSARING dari semua laporan
 // & daftar, tapi baris tetap ada (rekap kas konsisten, bisa dipulihkan, audit).
 // Berlaku untuk status apa pun (termasuk selesai/paid), berbeda dari Cancel yang
 // hanya untuk order belum terbayar.
@@ -804,7 +804,7 @@ func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID
 	if err != nil {
 		return err
 	}
-	// Kembalikan stok yang sudah terpotong (bila order pernah settled) — idempoten,
+	// Kembalikan stok yang sudah terpotong (bila order pernah settled) - idempoten,
 	// hanya item yang benar-benar terpotong yang dikembalikan.
 	if n, _ := res.RowsAffected(); n > 0 {
 		if r.stock != nil {
@@ -1134,7 +1134,7 @@ func (r *Repository) GetPendingManualAttempt(ctx context.Context, orderID uuid.U
 }
 
 // VoidPendingManualAttempts membatalkan (status 'cancelled') semua attempt manual
-// yang masih menunggu verifikasi pada order — dipakai saat order sudah lunas lewat
+// yang masih menunggu verifikasi pada order - dipakai saat order sudah lunas lewat
 // jalur lain (mis. tunai di kasir) agar attempt basi tak keliru diverifikasi &
 // menghasilkan pembayaran dobel. excludeID (boleh uuid.Nil) melewati satu attempt
 // (mis. attempt kasir sendiri yang sedang diproses).
@@ -1892,7 +1892,7 @@ func (r *Repository) TenantUsesKitchenFlow(ctx context.Context, tenantID uuid.UU
 
 // optionExtraSQL → ekspresi SQL total tambahan opsi menu (metadata.options
 // price_delta × qty) untuk order [orderRef]. Tambahan opsi (mis. Cup +2.750)
-// dikecualikan dari aturan harga & promo — tetap dibayar utuh.
+// dikecualikan dari aturan harga & promo - tetap dibayar utuh.
 func optionExtraSQL(orderRef string) string {
 	return `COALESCE((SELECT SUM(soi.quantity * COALESCE((
 			SELECT SUM((o->>'price_delta')::numeric)

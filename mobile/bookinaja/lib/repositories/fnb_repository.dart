@@ -28,7 +28,7 @@ class FnbRepository {
     return FnbItem.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
-  /// Katalog opsi bersama (semua grup + tautan) — GET /fnb/option-groups.
+  /// Katalog opsi bersama (semua grup + tautan) - GET /fnb/option-groups.
   Future<MenuOptionCatalog> optionCatalog() async {
     final res = await _api.get('/fnb/option-groups');
     return MenuOptionCatalog.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
@@ -65,7 +65,7 @@ class FnbRepository {
     await _api.delete('/fnb/$id');
   }
 
-  /// Upload foto item — kembalikan URL publik. Reuse endpoint media umum.
+  /// Upload foto item - kembalikan URL publik. Reuse endpoint media umum.
   Future<String> uploadImage(String filePath) async {
     final res = await _api.uploadFile('/admin/upload-media', filePath);
     if (res is Map && res['url'] != null) return '${res['url']}';

@@ -4,13 +4,13 @@ import { getCookie, deleteCookie } from "cookies-next";
 // Nama cookie sengaja dibedakan dari webapp (auth_token) agar tidak bentrok
 // saat berbagi domain induk .bookinaja.com.
 export const PLATFORM_TOKEN_COOKIE = "platform_token";
-// Email admin yang login — dipakai sebagai label PIC ("Saya" / filter "Lead saya").
+// Email admin yang login - dipakai sebagai label PIC ("Saya" / filter "Lead saya").
 // Bukan data sensitif; token yang sebenarnya mengotorisasi request.
 export const PLATFORM_EMAIL_COOKIE = "platform_email";
 // Peran akun yang login: "platform_admin" (owner) atau "crm_pic" (anggota CRM).
 export const PLATFORM_ROLE_COOKIE = "platform_role";
 // Permission PIC (CSV) untuk menyembunyikan menu/aksi yang tak diizinkan.
-// Bukan batas keamanan — enforcement sebenarnya ada di backend per-rute.
+// Bukan batas keamanan - enforcement sebenarnya ada di backend per-rute.
 export const PLATFORM_PERMS_COOKIE = "platform_perms";
 
 const baseURL =

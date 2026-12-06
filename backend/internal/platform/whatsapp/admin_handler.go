@@ -594,7 +594,7 @@ func (h *AdminHandler) Reply(c *gin.Context) {
 	}
 
 	if errors.Is(err, ErrWindowClosed) {
-		c.JSON(http.StatusConflict, gin.H{"error": "di luar 24 jam window — gunakan template", "code": "window_closed"})
+		c.JSON(http.StatusConflict, gin.H{"error": "di luar 24 jam window, gunakan template", "code": "window_closed"})
 		return
 	}
 	if err != nil {

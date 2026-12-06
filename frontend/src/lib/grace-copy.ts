@@ -1,4 +1,4 @@
-// Teks fase grace (langganan/trial non-aktif) — paritas GraceCopy mobile
+// Teks fase grace (langganan/trial non-aktif) - paritas GraceCopy mobile
 // (lib/models/subscription_view.dart). Mode-aware: hanya menyebut yg ada di
 // mode tenant (POS only = menu & kasir; booking only = unit & booking). Trial
 // yg habis disebut "Masa coba", langganan berbayar "Langganan".

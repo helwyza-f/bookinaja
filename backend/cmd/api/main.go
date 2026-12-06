@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/demoreset"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -43,6 +44,7 @@ import (
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
+	"github.com/helwiza/backend/internal/siteanalytics"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
@@ -144,6 +146,7 @@ func main() {
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
+	opsnotify.Init(db) // notif grup WA tim (setelan di panel platform)
 	platformRepo := platformadmin.NewRepository(db, rdb)
 	midtransRepo := midtranssvc.NewRepository(db, rdb)
 	smartDeviceRepo := smartdevice.NewRepository(db)
@@ -279,7 +282,7 @@ func main() {
 	gcalSvc := gcalendar.NewService(db)
 	reservationSvc.SetCalendarKicker(gcalSvc)
 	gcalSvc.StartWorker(2 * time.Minute)
-	// Nomor WA pengirim per tenant — memasang resolver token di paket fonnte.
+	// Nomor WA pengirim per tenant - memasang resolver token di paket fonnte.
 	waSenderSvc := wasender.NewService(db)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).
@@ -314,6 +317,8 @@ func main() {
 			"unread_in":    c.UnreadIn,
 		}
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
+		// Notif ke grup WA tim (Fonnte), dibatasi per kontak.
+		opsnotify.NotifyWABAInbound(c.ID.String(), c.ProfileName, c.WAPhone, preview)
 	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	// OTP: WABA jadi jalur utama (kredibilitas), dibatasi cap harian; di atas cap
@@ -357,6 +362,7 @@ func main() {
 		FavoriteHandler:       favoriteHdl,
 		NotificationHandler:   notificationHdl,
 		ReviewHandler:         reviewHdl,
+		SiteAnalyticsHandler:  siteanalytics.NewHandler(db),
 	}
 
 	r := http.NewRouter(routerConfig, db, rdb)

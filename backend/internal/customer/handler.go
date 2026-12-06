@@ -25,7 +25,7 @@ func NewHandler(s *Service) *Handler {
 	return &Handler{service: s}
 }
 
-// SetRefreshIssuer menyematkan penerbit refresh token. Opsional — nil = login
+// SetRefreshIssuer menyematkan penerbit refresh token. Opsional - nil = login
 // tetap jalan tanpa refresh_token (klien lama aman).
 func (h *Handler) SetRefreshIssuer(r *auth.RefreshService) { h.refresh = r }
 
@@ -67,7 +67,7 @@ func (h *Handler) RequestOTP(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Kode verifikasi sudah dikirim ke WhatsApp kamu"})
 }
 
-// Identify — cek nomor WA sudah terdaftar (untuk auto-isi nama di checkout).
+// Identify - cek nomor WA sudah terdaftar (untuk auto-isi nama di checkout).
 func (h *Handler) Identify(c *gin.Context) {
 	var req LoginReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -733,7 +733,7 @@ func (h *Handler) ListLegacyContacts(c *gin.Context) {
 }
 
 // List database pelanggan untuk Admin CRM (Sorted by Spending)
-// List — GET /customers. Dengan ?limit= (opsional ?offset=, ?q=) → halaman
+// List - GET /customers. Dengan ?limit= (opsional ?offset=, ?q=) → halaman
 // {items, total, summary}; tanpa itu → array (kompat klien lama, maks 2000).
 func (h *Handler) List(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
@@ -798,7 +798,7 @@ func (h *Handler) GetByID(c *gin.Context) {
 	c.JSON(http.StatusOK, cust)
 }
 
-// CreateByTenant — tambah customer manual (owner/CRM). POST /customers
+// CreateByTenant - tambah customer manual (owner/CRM). POST /customers
 func (h *Handler) CreateByTenant(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	var req AdminUpsertCustomerReq
@@ -814,7 +814,7 @@ func (h *Handler) CreateByTenant(c *gin.Context) {
 	c.JSON(http.StatusCreated, cust)
 }
 
-// UpdateByTenant — edit customer (owner/CRM). PUT /customers/:id
+// UpdateByTenant - edit customer (owner/CRM). PUT /customers/:id
 func (h *Handler) UpdateByTenant(c *gin.Context) {
 	id := c.Param("id")
 	tenantID := c.MustGet("tenantID").(string)
@@ -856,9 +856,9 @@ func (h *Handler) GetPoints(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"balance": 0, "earned_at_tenant": 0, "earning_rule_label": "", "activity": []any{}})
 }
 
-// GetMyPoints GET /user/me/points — riwayat poin lintas-tenant customer login.
+// GetMyPoints GET /user/me/points - riwayat poin lintas-tenant customer login.
 func (h *Handler) GetMyPoints(c *gin.Context) {
-	// Poin global lama dipensiunkan — kosong utk klien lama.
+	// Poin global lama dipensiunkan - kosong utk klien lama.
 	c.JSON(http.StatusOK, gin.H{"items": []any{}})
 }
 
@@ -881,7 +881,7 @@ func (h *Handler) SearchByPhone(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Customer belum terdaftar"})
 		return
 	}
-	// Tampilkan versi tenant (alias) bila ada — admin mengisi form booking
+	// Tampilkan versi tenant (alias) bila ada - admin mengisi form booking
 	// dengan nama yang dikenal tenant itu.
 	if tid, ok := c.Get("tenantID"); ok {
 		if tenantCust, err := h.service.GetForTenant(c.Request.Context(), cust.ID, fmt.Sprint(tid)); err == nil && tenantCust != nil {

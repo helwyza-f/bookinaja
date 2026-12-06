@@ -14,7 +14,7 @@ import 'cash_pin_sheet.dart';
 import 'manager_pin_screen.dart';
 import 'cash_session_sheet.dart' show CashScreen;
 
-/// Setelan Cash Drawer & Sesi Kas. Sepenuhnya opt-in — default MATI. Ditemukan
+/// Setelan Cash Drawer & Sesi Kas. Sepenuhnya opt-in - default MATI. Ditemukan
 /// lewat Setelan, bukan dipaksakan; tak muncul di mana-mana kalau tak diaktifkan.
 class CashDrawerSettingsScreen extends StatefulWidget {
   const CashDrawerSettingsScreen({super.key});
@@ -111,7 +111,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
     }
   }
 
-  // Auto-cetak Z-Report = preferensi PERANGKAT (lokal), bukan setelan server —
+  // Auto-cetak Z-Report = preferensi PERANGKAT (lokal), bukan setelan server -
   // printing device-bound & tiap tenant/perangkat beda printer. Dipisah dari
   // _save() CashSettings.
   Future<void> _loadZAutoPrint() async {
@@ -365,7 +365,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
     );
   }
 
-  /// PIN pindah ke layar global "PIN Manajer" — di sini cukup status + tautan.
+  /// PIN pindah ke layar global "PIN Manajer" - di sini cukup status + tautan.
   Widget _pinLink() {
     final on = _ctrl.drawerPinRequired;
     return BKCard(

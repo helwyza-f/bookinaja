@@ -24,7 +24,7 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID) (*AdminView, erro
 	return s.repo.GetAdminView(ctx, tenantID)
 }
 
-// errXenditRetired: Xendit dipensiunkan (2026-11) — tak bisa disimpan/diaktifkan lagi.
+// errXenditRetired: Xendit dipensiunkan (2026-11) - tak bisa disimpan/diaktifkan lagi.
 var errXenditRetired = errors.New("Xendit tidak lagi didukung. Gunakan QRIS otomatis (Bookinaja Pay)")
 
 func (s *Service) Save(ctx context.Context, tenantID uuid.UUID, in UpsertInput) (*AdminView, error) {

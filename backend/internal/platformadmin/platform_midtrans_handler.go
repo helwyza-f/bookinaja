@@ -13,12 +13,12 @@ import (
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
 )
 
-// GET /platform/payment-gateway/midtrans — key sandbox/prod (tersamar) + mode.
+// GET /platform/payment-gateway/midtrans - key sandbox/prod (tersamar) + mode.
 func (h *Handler) GetPlatformMidtrans(c *gin.Context) {
 	respondData(c, platformmidtrans.GetView(c.Request.Context(), h.repo.db))
 }
 
-// PUT /platform/payment-gateway/midtrans — simpan key & / atau ganti mode.
+// PUT /platform/payment-gateway/midtrans - simpan key & / atau ganti mode.
 func (h *Handler) UpdatePlatformMidtrans(c *gin.Context) {
 	var in platformmidtrans.UpdateInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -74,7 +74,7 @@ func (h *Handler) TestPlatformMidtrans(c *gin.Context) {
 	text := string(body)
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || strings.Contains(text, "Unauthorized") || strings.Contains(text, `"401"`):
-		respondData(c, gin.H{"ok": false, "message": "Key ditolak Midtrans " + mode + " — salah key atau beda environment"})
+		respondData(c, gin.H{"ok": false, "message": "Key ditolak Midtrans " + mode + ", salah key atau beda environment"})
 	default:
 		respondData(c, gin.H{"ok": true, "message": "Key valid untuk Midtrans " + mode})
 	}

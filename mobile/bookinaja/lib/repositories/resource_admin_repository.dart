@@ -7,7 +7,7 @@ class ResourceAdminRepository {
   ResourceAdminRepository(this._api);
   final ApiClient _api;
 
-  /// Daftar ringkas untuk list — termasuk jumlah opsi & addon.
+  /// Daftar ringkas untuk list - termasuk jumlah opsi & addon.
   Future<List<ResourceListItem>> list() async {
     final res = await _api.get('/admin/resources/list');
     final items = (res is Map && res['items'] is List)
@@ -25,7 +25,7 @@ class ResourceAdminRepository {
     return AdminResource.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
-  /// Buat resource baru — hanya butuh nama; sisanya opsional.
+  /// Buat resource baru - hanya butuh nama; sisanya opsional.
   Future<AdminResource> create({
     required String name,
     String category = '',
@@ -62,7 +62,7 @@ class ResourceAdminRepository {
     await _api.delete('/resources-all/$id');
   }
 
-  /// Ubah status cepat (Aktif/Nonaktif) tanpa mengirim seluruh objek besar —
+  /// Ubah status cepat (Aktif/Nonaktif) tanpa mengirim seluruh objek besar -
   /// tetap lewat PUT data utama agar konsisten dengan backend.
   Future<void> setStatus(AdminResource resource, String status) async {
     await update(resource.copyWith(status: status));
@@ -83,7 +83,7 @@ class ResourceAdminRepository {
     await _api.delete('/resources-all/items/$itemId');
   }
 
-  /// Upload foto cover — kembalikan URL.
+  /// Upload foto cover - kembalikan URL.
   Future<String> uploadCover(String filePath) async {
     final res = await _api.uploadFile('/resources-all/upload-cover', filePath);
     if (res is Map && res['url'] != null) return '${res['url']}';

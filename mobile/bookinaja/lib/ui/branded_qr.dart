@@ -5,7 +5,7 @@ import '../theme.dart';
 import '../utils/table_qr_poster.dart' show kPoweredBy;
 
 /// QR meja polos (hitam-putih, tanpa logo di tengah → paling andal di-scan).
-/// [wordmark] menambah baris kecil "powered by Bookinaja" di bawahnya — sama
+/// [wordmark] menambah baris kecil "powered by Bookinaja" di bawahnya - sama
 /// spt nota. Ukuran mengikuti ruang tersedia bila [size] null.
 class BrandedQr extends StatelessWidget {
   final String data;

@@ -1,4 +1,4 @@
-# WhatsApp Templates — Panduan (Fase 1)
+# WhatsApp Templates - Panduan (Fase 1)
 
 Status: aktif · Tanggal: 2026-09-24 · Lihat juga `whatsapp-crm-leads-spec.md`
 
@@ -23,14 +23,14 @@ ulang otomatis dan tombol **Template** di admin inbox bisa memuat daftar.
 ## Membuat template di Meta
 WhatsApp Manager → **Message templates → Create template**.
 
-### Template #1 — sapaan/follow-up lead (Utility, tanpa parameter)
+### Template #1 - sapaan/follow-up lead (Utility, tanpa parameter)
 - **Name:** `sapaan_bookinaja`
 - **Category:** Utility · **Language:** Indonesian (id)
 - **Body:**
   > Halo! Terima kasih sudah menghubungi Bookinaja. Tim kami akan segera
   > membantu kebutuhan booking & kasir POS Anda. Ada yang bisa kami bantu?
 
-### Template #2 — konfirmasi (Utility, berparameter) — untuk notif nanti
+### Template #2 - konfirmasi (Utility, berparameter) - untuk notif nanti
 - **Name:** `konfirmasi_booking`
 - **Category:** Utility · **Language:** id
 - **Body:**
@@ -47,11 +47,11 @@ admin.bookinaja.com → **WhatsApp Inbox** → buka percakapan → tombol **Temp
 ({{1}}…) bila ada → **Kirim**. Berlaku juga saat window tertutup.
 
 ## Endpoint terkait (sudah ada)
-- `GET  /api/v1/platform/wa/templates` — daftar template approved
+- `GET  /api/v1/platform/wa/templates` - daftar template approved
 - `POST /api/v1/platform/wa/threads/:contactId/reply` dengan
   `{ "kind":"template", "template":"<name>", "lang":"id", "params":["…"] }`
 
 ## Langkah berikutnya (belum diimplement)
-Auto-kirim `konfirmasi_booking` saat booking dibuat/dikonfirmasi — hook di alur
+Auto-kirim `konfirmasi_booking` saat booking dibuat/dikonfirmasi - hook di alur
 reservation memanggil `whatsapp.Service.SendTemplate`. Nanti reuse untuk order &
 reminder. Ini pintu masuk ke notifikasi transaksional otomatis.

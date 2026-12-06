@@ -20,7 +20,7 @@ const (
 	PermissionPosCashSettle = "pos.cash.settle"
 	PermissionPosCashDrawer = "pos.cash.drawer" // buka laci kas manual
 
-	// Aksi transaksi order (POS) yang sensitif — granular & terpisah dari
+	// Aksi transaksi order (POS) yang sensitif - granular & terpisah dari
 	// checkout/order.add. Default MATI di semua preset (owner-only).
 	PermissionOrdersEdit   = "orders.edit"   // ubah item order setelah dibuat
 	PermissionOrdersCancel = "orders.cancel" // batalkan order

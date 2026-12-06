@@ -37,7 +37,7 @@ class AppRuntimeConfig {
         }
       }
     } catch (_) {
-      // Abaikan — pakai fallback default build.
+      // Abaikan - pakai fallback default build.
     }
   }
 }

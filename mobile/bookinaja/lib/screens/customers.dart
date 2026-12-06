@@ -141,7 +141,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 }
 
-// Tier pelanggan (VIP/Gold/…) dipensiunkan — loyalti lewat Kartu Stempel.
+// Tier pelanggan (VIP/Gold/…) dipensiunkan - loyalti lewat Kartu Stempel.
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t).inDays;
   if (d <= 0) return 'Hari ini';

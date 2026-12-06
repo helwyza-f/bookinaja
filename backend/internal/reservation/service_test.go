@@ -279,3 +279,22 @@ func TestWaPaymentReceivedMessageUsesReadableSummary(t *testing.T) {
 		}
 	}
 }
+
+func TestLifecycleForPolicyNominalDeposit(t *testing.T) {
+	p := DepositPolicy{Mode: "partial", Percentage: 40, Nominal: 50000, HoldMinutes: 30}
+	_, deposit, _, balance, _, _ := lifecycleForPolicy(200000, p)
+	if deposit != 50000 || balance != 150000 {
+		t.Fatalf("nominal DP: deposit=%v balance=%v, want 50000/150000", deposit, balance)
+	}
+	// DP nominal lebih besar dari total → dibatasi total.
+	_, deposit, _, balance, _, _ = lifecycleForPolicy(30000, p)
+	if deposit != 30000 || balance != 0 {
+		t.Fatalf("capped DP: deposit=%v balance=%v, want 30000/0", deposit, balance)
+	}
+	// Tanpa nominal → tetap persentase.
+	p.Nominal = 0
+	_, deposit, _, _, _, _ = lifecycleForPolicy(200000, p)
+	if deposit != 80000 {
+		t.Fatalf("percent DP: deposit=%v, want 80000", deposit)
+	}
+}

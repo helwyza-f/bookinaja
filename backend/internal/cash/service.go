@@ -147,7 +147,7 @@ func (s *Service) VerifyDrawerPin(ctx context.Context, tenantID uuid.UUID, pin s
 	return ErrWrongPin
 }
 
-// ResetDrawerPin menghapus PIN laci setelah verifikasi password pemilik — jalur
+// ResetDrawerPin menghapus PIN laci setelah verifikasi password pemilik - jalur
 // "lupa PIN". Hanya dipanggil untuk role owner (gerbang di handler). [accountID]
 // (login akun) diprioritaskan; fallback [userID] (login staf/owner per-tenant).
 func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor, accountID, userID *uuid.UUID, password string) error {
@@ -174,10 +174,10 @@ func (s *Service) ResetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor,
 }
 
 // SetDrawerPin menetapkan PIN laci kas (atau menghapusnya bila pin kosong).
-// PIN di-hash "saltHex:sha256Hex(salt||pin)" — verifikasi di perangkat agar buka
+// PIN di-hash "saltHex:sha256Hex(salt||pin)" - verifikasi di perangkat agar buka
 // laci tetap jalan saat offline. PIN hanya angka 4–6 digit.
 func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, pin, currentPin string) error {
-	// Bila PIN sudah ada, ubah/hapus WAJIB menyertakan PIN lama yang benar —
+	// Bila PIN sudah ada, ubah/hapus WAJIB menyertakan PIN lama yang benar -
 	// diverifikasi di server (bukan di perangkat) agar tak bisa dibypass via API.
 	if err := s.VerifyDrawerPin(ctx, tenantID, currentPin); err != nil {
 		return err
@@ -204,7 +204,7 @@ func (s *Service) SetDrawerPin(ctx context.Context, tenantID uuid.UUID, actor *u
 	}
 	salt := hex.EncodeToString(saltBytes)
 	sum := sha256.Sum256([]byte(salt + pin))
-	// Format "len:salt:hash" — len (4/6) dipakai klien untuk auto-submit saat
+	// Format "len:salt:hash" - len (4/6) dipakai klien untuk auto-submit saat
 	// digit penuh (tanpa tombol OK).
 	code := strconv.Itoa(len(pin)) + ":" + salt + ":" + hex.EncodeToString(sum[:])
 	if err := s.repo.SetDrawerPin(ctx, tenantID, code); err != nil {
@@ -336,7 +336,7 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 }
 
 // unrecordedCashSales: total penerimaan TUNAI pada celah [tutup sesi
-// sebelumnya, buka sesi ini) — penjualan tunai saat tak ada sesi terbuka, yang
+// sebelumnya, buka sesi ini) - penjualan tunai saat tak ada sesi terbuka, yang
 // tak menjadi cash_movement. Diatribusikan ke tutup buku sesi ini.
 func (s *Service) unrecordedCashSales(ctx context.Context, sess *Session) int64 {
 	prev, err := s.repo.PreviousSessionClose(ctx, sess.TenantID, sess.OpenedAt)
@@ -436,7 +436,7 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	// Penjualan tunai otoritatif (order hidup), konsisten dgn buildView — order
+	// Penjualan tunai otoritatif (order hidup), konsisten dgn buildView - order
 	// yg dihapus tak dihitung masuk kas. Window = [opened_at, sekarang) krn sesi
 	// baru akan ditutup (closed_at di-set oleh repo.CloseSession setelah ini).
 	cashSales, err := s.repo.SessionCashReceipts(ctx, sess.TenantID, sess.OpenedAt, time.Now())
@@ -464,13 +464,13 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	return s.buildView(ctx, closed)
 }
 
-// OpenBills — peringatan pra-tutup shift (bon terbuka & pembayaran menunggu verifikasi).
+// OpenBills - peringatan pra-tutup shift (bon terbuka & pembayaran menunggu verifikasi).
 func (s *Service) OpenBills(ctx context.Context, tenantID uuid.UUID) (OpenBillsSummary, error) {
 	return s.repo.OpenBills(ctx, tenantID)
 }
 
 // AdjustClosedCount membetulkan hitung fisik (counted) sebuah shift yang SUDAH
-// ditutup — mis. owner salah ketik uang laci saat closing. Hanya counted & note
+// ditutup - mis. owner salah ketik uang laci saat closing. Hanya counted & note
 // yang berubah; expected tetap (angka server-authoritative). Variance dihitung
 // ulang dari expected tersimpan. Semua perubahan diaudit.
 func (s *Service) AdjustClosedCount(ctx context.Context, tenantID, actor, sessionID uuid.UUID, countedAmount int64, note string) (*SessionView, error) {

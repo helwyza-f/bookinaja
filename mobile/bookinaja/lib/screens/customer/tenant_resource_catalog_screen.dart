@@ -7,7 +7,7 @@ import '../../ui/mascot.dart';
 import '../../ui/scroll_hide_header.dart';
 import 'resource_detail_screen.dart';
 
-/// Katalog SEMUA unit/resource tenant — pencarian + filter kategori. Dibuka dari
+/// Katalog SEMUA unit/resource tenant - pencarian + filter kategori. Dibuka dari
 /// "Lihat semua" pada section Resource di profil tenant. Tap kartu → detail.
 class TenantResourceCatalogScreen extends StatefulWidget {
   const TenantResourceCatalogScreen({super.key, required this.tenant});
@@ -168,7 +168,7 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
               child: AspectRatio(
-                aspectRatio: 1, // gambar persegi — proporsi seperti katalog menu
+                aspectRatio: 1, // gambar persegi - proporsi seperti katalog menu
                 child: Stack(
                   fit: StackFit.expand,
                   children: [

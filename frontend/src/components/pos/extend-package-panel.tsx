@@ -120,7 +120,7 @@ export function ExtendPackagePanel({
         </div>
       ) : null}
 
-      {/* Satu scroll saja (milik sheet) — daftar tak punya scroll sendiri. */}
+      {/* Satu scroll saja (milik sheet) - daftar tak punya scroll sendiri. */}
       <div className="space-y-2">
         {rows.map(({ p, max, reason, current }) => {
           const on = sel?.p.id === p.id;

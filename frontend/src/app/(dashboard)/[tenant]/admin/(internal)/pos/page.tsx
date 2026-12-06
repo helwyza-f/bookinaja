@@ -70,7 +70,7 @@ type POSFeedItem = {
 
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
 
-// Baris Riwayat (mirror tab "Riwayat" kasir_open_orders mobile) — transaksi
+// Baris Riwayat (mirror tab "Riwayat" kasir_open_orders mobile) - transaksi
 // kasir final (lunas/selesai). Sumber data: GET /sales-orders (kind=menu),
 // sama dgn hub /admin/kasir/pesanan.
 type HistoryRow = {
@@ -86,7 +86,7 @@ type HistoryRow = {
   created_at?: string | null;
 };
 
-// Badge bayar Riwayat — paritas _payBadge kasir_history mobile.
+// Badge bayar Riwayat - paritas _payBadge kasir_history mobile.
 function historyPayBadge(r: HistoryRow): { label: string; cls: string } {
   const s = String(r.payment_status || "").toLowerCase();
   if (s === "settled" || s === "paid")
@@ -189,7 +189,7 @@ const idrFmt = (n: number) => new Intl.NumberFormat("id-ID").format(Math.round(n
 const hhmm = (iso?: string | null) => (iso ? formatTenantTime(iso, "Asia/Jakarta", "HH:mm") : "");
 const ddmm = (iso?: string | null) => (iso ? formatTenantTime(iso, "Asia/Jakarta", "dd/MM") : "");
 
-// Nada & label status — paritas _statusMeta mobile (booking = nada agenda
+// Nada & label status - paritas _statusMeta mobile (booking = nada agenda
 // Booking: berlangsung biru · akan datang kuning · lunas hijau · lewat & belum
 // lunas merah).
 function toneOf(item: POSFeedItem, now: Date): { label: string; tone: BookingTone } {
@@ -831,7 +831,7 @@ export default function POSPage() {
     (it) => kindFilter === "all" || (kindFilter === "sales") === isSalesOrderItem(it),
   );
 
-  // Riwayat gabungan (order kasir + booking final), terurut terbaru —
+  // Riwayat gabungan (order kasir + booking final), terurut terbaru -
   // paritas KasirHistoryList mobile (includeBookings).
   type HistoryItem = {
     key: string;
@@ -1226,7 +1226,7 @@ export default function POSPage() {
         </div>
       ) : (
         <>
-          {/* Label filter aktif — pilihan diubah lewat ikon filter. */}
+          {/* Label filter aktif - pilihan diubah lewat ikon filter. */}
           <div className="flex items-center gap-2 px-0.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">{currentLane.label}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10">

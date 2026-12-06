@@ -17,12 +17,12 @@ import 'resources_screen.dart';
 import 'fnb_menu_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 
-/// Guided Setup Flow (Lapis A) — walkthrough terpandu pasca create workspace.
+/// Guided Setup Flow (Lapis A) - walkthrough terpandu pasca create workspace.
 /// Satu langkah per waktu: mini-form inline untuk langkah berbasis teks
 /// (Informasi Usaha, Identitas) via saveProfile; langkah berat (visual,
 /// resource, pembayaran, verifikasi) membuka layar terkait lalu auto-cek &
 /// maju. Progres hidup + Terbitkan + tandai selesai (server-side). Paritas
-/// dengan web /admin/onboarding — kontrak onboarding-summary yang sama.
+/// dengan web /admin/onboarding - kontrak onboarding-summary yang sama.
 class GuidedSetupScreen extends StatelessWidget {
   const GuidedSetupScreen({super.key});
 
@@ -361,7 +361,7 @@ class _GuidedViewState extends State<_GuidedView> {
         children: [
           Text(
             allDone
-                ? 'Semua langkah wajib beres — terbitkan sekarang!'
+                ? 'Semua langkah wajib beres, terbitkan sekarang!'
                 : 'Selesaikan langkah wajib untuk bisa terbit',
             style: BKText.bodyStrong,
           ),
@@ -660,7 +660,7 @@ class _DeepLinkEditor extends StatelessWidget {
         Center(
           child: TextButton(
             onPressed: onRecheck,
-            child: const Text('Saya sudah selesai — cek ulang'),
+            child: const Text('Saya sudah selesai, cek ulang'),
           ),
         ),
       ],

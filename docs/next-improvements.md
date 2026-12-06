@@ -11,18 +11,18 @@ detail page. Use this to point the next cycle at the core loop:
 
 ## Shipped this cycle (context)
 
-- **Booking DP disclosure** — the real "pay now" amount + total/remaining shown before commit (was three hedging badges).
-- **Onboarding** — ends on a shareable booking link (copy + WhatsApp), captures operating hours, and replaces "duration in minutes" with human choices (per jam / per sesi / per hari + duration chips).
-- **Tenant 404** — customer-facing "page unavailable", no session/cache internals leaked.
-- **Booking ask** — "Nama" (not "Nama Sesuai KTP"), no force-uppercase, tamed auto-scroll, optional promo, clearer WhatsApp validation.
-- **Dashboard revamp** — hero with revenue vs-yesterday delta, Live-now floor view, consolidated action queue; owner + staff.
-- **Scope discipline** — deleted the orphaned second welcome flow, dead nav export; gated Discovery behind a flag; gated Smart-Point as a Pro/Scale feature.
-- **Resource detail page** (`/resources/[id]`) — gallery, package comparison, info, sticky Book CTA; card split-affordance (learn vs quick-book).
-- **Resource item dialog** — pola-jual cards + human duration chips (matches onboarding); surfaces real save errors.
+- **Booking DP disclosure** - the real "pay now" amount + total/remaining shown before commit (was three hedging badges).
+- **Onboarding** - ends on a shareable booking link (copy + WhatsApp), captures operating hours, and replaces "duration in minutes" with human choices (per jam / per sesi / per hari + duration chips).
+- **Tenant 404** - customer-facing "page unavailable", no session/cache internals leaked.
+- **Booking ask** - "Nama" (not "Nama Sesuai KTP"), no force-uppercase, tamed auto-scroll, optional promo, clearer WhatsApp validation.
+- **Dashboard revamp** - hero with revenue vs-yesterday delta, Live-now floor view, consolidated action queue; owner + staff.
+- **Scope discipline** - deleted the orphaned second welcome flow, dead nav export; gated Discovery behind a flag; gated Smart-Point as a Pro/Scale feature.
+- **Resource detail page** (`/resources/[id]`) - gallery, package comparison, info, sticky Book CTA; card split-affordance (learn vs quick-book).
+- **Resource item dialog** - pola-jual cards + human duration chips (matches onboarding); surfaces real save errors.
 
 ---
 
-## Priority 1 — Trust & correctness on the money path
+## Priority 1 - Trust & correctness on the money path
 
 ### 1.1 Server-authoritative total + DP preview
 Today the booking screen computes the DP client-side by mirroring the backend
@@ -34,13 +34,13 @@ selection + promo. Removes any chance of client/server drift at the point of sal
 
 ### 1.2 Allow free items / add-ons
 `AddItem` marks `price` as `binding:"required"`, which Go rejects on a **zero**
-value — so a free add-on or promo item fails with a generic error. Relax the
+value - so a free add-on or promo item fails with a generic error. Relax the
 binding (accept `>= 0`) and keep validation in the service.
 - **Value:** medium. **Effort:** tiny.
 
 ---
 
-## Priority 2 — Explore → book (finish the PDP pattern)
+## Priority 2 - Explore → book (finish the PDP pattern)
 
 ### 2.1 "Unit lain" comparison strip on the detail page
 Add a bottom strip of other resources on `/resources/[id]` so a customer can jump
@@ -48,7 +48,7 @@ between options without going back to the grid. Cheap, big comparison payoff.
 
 ### 2.2 Quick-view sheet from the catalog (optional)
 A bottom-sheet peek from the grid (gallery + packages + Book CTA) for effortless
-in-grid comparison — layers on top of the detail page without replacing it.
+in-grid comparison - layers on top of the detail page without replacing it.
 
 ### 2.3 Inline booking on the detail page (bigger)
 Eventually fold the booking flow into the detail page as its final section (one
@@ -57,7 +57,7 @@ revisit once the detail page proves itself.
 
 ---
 
-## Priority 3 — Operational rollout of gated features
+## Priority 3 - Operational rollout of gated features
 
 ### 3.1 Smart-Point plan-matrix self-heal
 Existing environments seeded `platform_feature_settings` **before** `smart_device`
@@ -72,7 +72,7 @@ the "Jelajah" marketing links. Consider server-driving the flag instead of a con
 
 ---
 
-## Priority 4 — Polish & consistency
+## Priority 4 - Polish & consistency
 
 - **Onboarding:** pre-select the first duration for `per jam` so the Continue
   button is valid on load without an extra click.
@@ -92,4 +92,4 @@ the "Jelajah" marketing links. Consider server-driving the flag instead of a con
 - Every change should serve the **core loop** above; gate or defer anything that
   doesn't, rather than letting surface area accrete.
 - Keep customer-facing pages free of internal/plumbing language (see the 404 fix).
-- Keep the owner's mental model human — no raw minutes, no unexplained DP.
+- Keep the owner's mental model human - no raw minutes, no unexplained DP.

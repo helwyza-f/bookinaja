@@ -655,6 +655,7 @@ func (r *Repository) GetOneWithItems(ctx context.Context, id uuid.UUID) (*Resour
 			COALESCE(dep.override_enabled, dep.tenant_enabled, true) AS dp_enabled,
 			COALESCE(dep.override_percentage, dep.tenant_percentage, 40) AS dp_percentage,
 			COALESCE(dep.override_mode, dep.tenant_mode, 'partial') AS payment_mode,
+			CASE WHEN dep.override_mode IS NULL AND COALESCE(dep.tenant_mode, '') = 'partial' THEN COALESCE(dep.tenant_nominal, 0) ELSE 0 END AS dp_nominal,
 			r.metadata,
 			r.created_at
 		FROM resources r
@@ -665,7 +666,8 @@ func (r *Repository) GetOneWithItems(ctx context.Context, id uuid.UUID) (*Resour
 				CASE WHEN tro.override_dp THEN tro.payment_mode ELSE NULL END AS override_mode,
 				tds.dp_enabled AS tenant_enabled,
 				tds.dp_percentage AS tenant_percentage,
-				tds.payment_mode AS tenant_mode
+				tds.payment_mode AS tenant_mode,
+				tds.dp_nominal AS tenant_nominal
 			FROM tenant_deposit_settings tds
 			LEFT JOIN tenant_resource_deposit_overrides tro
 				ON tro.tenant_id = r.tenant_id

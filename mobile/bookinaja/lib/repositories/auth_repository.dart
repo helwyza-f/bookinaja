@@ -11,15 +11,15 @@ class RestoredSession {
   const RestoredSession(this.account, this.workspace);
 }
 
-/// Konfigurasi "Mode Aplikasi" tenant aktif — menentukan gating booking/kasir.
+/// Konfigurasi "Mode Aplikasi" tenant aktif - menentukan gating booking/kasir.
 ///
 /// - [appMode]: `booking_pos` (booking + kasir) · `booking_only` (booking saja)
 ///   · `pos_only` (kasir saja, booking hilang dari app).
 /// - [posStandalone]: kasir walk-in/customer berdiri sendiri (Kasir A). Hanya
 ///   berarti saat `booking_pos`; di `pos_only` selalu aktif.
-/// - [posOnSession]: F&B nempel ke sesi booking — tombol "Tambah F&B" di detail
+/// - [posOnSession]: F&B nempel ke sesi booking - tombol "Tambah F&B" di detail
 ///   booking (Kasir B). Hanya berarti saat `booking_pos`.
-/// - [posAddonOnSession]: Add-on/layanan resource nempel ke sesi — tombol
+/// - [posAddonOnSession]: Add-on/layanan resource nempel ke sesi - tombol
 ///   "Add-on" di detail booking. Hanya berarti saat `booking_pos`.
 class AppModeConfig {
   final String appMode;
@@ -198,7 +198,7 @@ class AuthRepository {
   final ApiClient _api;
   final TokenStore _store;
 
-  /// Langkah 1 — POST /auth/login {email,password} → token account.
+  /// Langkah 1 - POST /auth/login {email,password} → token account.
   Future<Account> login({required String email, required String password}) async {
     final res = await _api.post('/auth/login', body: {'email': email, 'password': password});
     final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
@@ -208,7 +208,7 @@ class AuthRepository {
     return result.account;
   }
 
-  /// Login Google (account) — POST /auth/google {id_token} → token account.
+  /// Login Google (account) - POST /auth/google {id_token} → token account.
   /// idToken dari GoogleAuthService. Sama seperti [login], set token & simpan.
   Future<Account> loginWithGoogle(String idToken) async {
     final res = await _api.post('/auth/google', body: {'id_token': idToken});
@@ -219,7 +219,7 @@ class AuthRepository {
     return result.account;
   }
 
-  /// Daftar akun baru — POST /auth/signup {name,email,password}. Verifikasi
+  /// Daftar akun baru - POST /auth/signup {name,email,password}. Verifikasi
   /// DITUNDA: backend menerbitkan token langsung → user langsung masuk (email
   /// verifikasi tetap dikirim, dipakai sebelum Terbitkan). Set token & simpan
   /// akun seperti [login]. Mengembalikan Account bila masuk; null bila backend
@@ -242,29 +242,29 @@ class AuthRepository {
     return result.account;
   }
 
-  /// Kirim ulang email verifikasi akun — POST /auth/email/verify/request {email}.
+  /// Kirim ulang email verifikasi akun - POST /auth/email/verify/request {email}.
   Future<void> resendEmailVerification(String email) =>
       _api.post('/auth/email/verify/request', body: {'email': email.trim()});
 
-  /// Minta reset password akun (owner & staff) — POST /auth/password/reset/request
+  /// Minta reset password akun (owner & staff) - POST /auth/password/reset/request
   /// {email}. Backend kirim link ke email; respons sukses-samar (anti-enumerasi).
   Future<void> requestPasswordReset(String email) =>
       _api.post('/auth/password/reset/request', body: {'email': email.trim()});
 
-  /// Deep-link: set password akun baru pakai token dari link email —
+  /// Deep-link: set password akun baru pakai token dari link email -
   /// POST /auth/password/reset/verify {token, new_password}.
   Future<void> verifyPasswordReset({required String token, required String newPassword}) =>
       _api.post('/auth/password/reset/verify', body: {'token': token, 'new_password': newPassword});
 
-  /// Deep-link: verifikasi email akun via token — POST /auth/email/verify {token}.
+  /// Deep-link: verifikasi email akun via token - POST /auth/email/verify {token}.
   Future<void> verifyAccountEmail(String token) =>
       _api.post('/auth/email/verify', body: {'token': token});
 
-  /// Deep-link: verifikasi email owner via token — POST /admin/email/verify {token}.
+  /// Deep-link: verifikasi email owner via token - POST /admin/email/verify {token}.
   Future<void> verifyOwnerEmail(String token) =>
       _api.post('/admin/email/verify', body: {'token': token});
 
-  /// Langkah 2 — GET /app/workspaces (bearer account token) → {items:[...]}.
+  /// Langkah 2 - GET /app/workspaces (bearer account token) → {items:[...]}.
   Future<List<Workspace>> workspaces() async {
     final res = await _api.get('/app/workspaces');
     final list = (res is Map && res['items'] is List)
@@ -291,7 +291,7 @@ class AuthRepository {
     return '${ws['slug'] ?? ''}';
   }
 
-  /// POST /app/workspaces/:id/archive — owner mengarsipkan workspace tak
+  /// POST /app/workspaces/:id/archive - owner mengarsipkan workspace tak
   /// terpakai. [confirmName] = nama workspace yang diketik ulang.
   Future<void> archiveWorkspace(String workspaceId, String confirmName) async {
     await _api.post('/app/workspaces/$workspaceId/archive', body: {'confirm_name': confirmName.trim()});
@@ -303,14 +303,14 @@ class AuthRepository {
     await _api.put('/admin/tenant/self-order', body: {'enabled': enabled});
   }
 
-  /// Langkah 3 — pilih workspace: set konteks tenant untuk request admin.
+  /// Langkah 3 - pilih workspace: set konteks tenant untuk request admin.
   Future<void> selectWorkspace(Workspace w) async {
     _api.setTenant(w.slug); // token account tetap dipakai
     RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
     await _store.saveWorkspace(slug: w.slug, name: w.name, role: w.role);
   }
 
-  /// POST /app/account/password — ganti password akun (owner/staff). Butuh
+  /// POST /app/account/password - ganti password akun (owner/staff). Butuh
   /// password lama. Login app memakai accounts.password_hash.
   Future<void> changeAccountPassword({required String oldPassword, required String newPassword}) =>
       _api.post('/app/account/password', body: {
@@ -318,14 +318,14 @@ class AuthRepository {
         'new_password': newPassword,
       });
 
-  /// POST /app/account/phone — lengkapi No. WhatsApp akun (wajib utk akun bisnis).
+  /// POST /app/account/phone - lengkapi No. WhatsApp akun (wajib utk akun bisnis).
   Future<void> updateAccountPhone(String phone) =>
       _api.post('/app/account/phone', body: {'phone': phone});
 
   /// Slug workspace terakhir yang dibuka (buat auto-pilih saat login).
   Future<String?> lastWorkspaceSlug() => _store.lastWorkspaceSlug();
 
-  /// Cek ketersediaan alamat (slug) — GET /app/slug-check?slug=...
+  /// Cek ketersediaan alamat (slug) - GET /app/slug-check?slug=...
   /// → {slug, valid, available, suggestion, reason}.
   Future<SlugCheck> checkSlug(String slug) async {
     final res = await _api.get('/app/slug-check?slug=${Uri.encodeQueryComponent(slug.trim())}');
@@ -339,7 +339,7 @@ class AuthRepository {
     );
   }
 
-  /// GET /admin/me/bootstrap — ambil fitur tenant aktif untuk menentukan
+  /// GET /admin/me/bootstrap - ambil fitur tenant aktif untuk menentukan
   /// gating Mode Aplikasi (booking / kasir A / kasir B). Default [AppModeConfig.fallback]
   /// bila gagal (backend lama / offline) agar app tetap penuh, bukan tiba-tiba
   /// kehilangan booking/kasir.
@@ -395,7 +395,7 @@ class AuthRepository {
 
   /// Best-effort: cabut refresh token di server. Hanya untuk logout yang
   /// diinisiasi user (bukan force-logout 401, yang harus bebas-jaringan). Semua
-  /// error didiamkan — logout lokal tak boleh gagal karena server.
+  /// error didiamkan - logout lokal tak boleh gagal karena server.
   Future<void> revokeServerSession() async {
     final rt = await _store.refreshToken();
     if (rt == null || rt.isEmpty) return;

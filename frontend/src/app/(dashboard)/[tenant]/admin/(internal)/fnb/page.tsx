@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-// Halaman Menu/Katalog admin web — KELOLA KATALOG SAJA (mirror mobile
+// Halaman Menu/Katalog admin web - KELOLA KATALOG SAJA (mirror mobile
 // fnb_menu_screen.dart). Jualan pindah ke Kasir (/admin/kasir) & POS booking
 // (/admin/pos); daftar transaksi ke Pesanan (/admin/pos) & Laporan.
 // Istilah adaptif jenis bisnis via catalogLabels (Menu vs Produk/Katalog).
@@ -142,7 +142,7 @@ export default function FnbManagementPage() {
     });
   }, [items, searchQuery, categoryFilter]);
 
-  // Kelompokkan per kategori (urut sesuai kemunculan) — mirror grouped mobile.
+  // Kelompokkan per kategori (urut sesuai kemunculan) - mirror grouped mobile.
   const grouped = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
     for (const item of filteredItems) {
@@ -249,7 +249,7 @@ export default function FnbManagementPage() {
         <div className="space-y-4 animate-in slide-in-from-bottom-2 duration-500">
           {grouped.map(([cat, group]) => (
             <div key={cat}>
-              {/* Header grup kategori — mirror section mobile. */}
+              {/* Header grup kategori - mirror section mobile. */}
               <div className="mb-2 flex items-center gap-2 px-1">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
                   {cat}

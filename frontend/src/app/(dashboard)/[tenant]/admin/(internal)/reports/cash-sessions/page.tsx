@@ -1,6 +1,6 @@
 "use client";
 
-// Rekap Kas & Shift — riwayat sesi kas per bulan, dikelompokkan per tanggal.
+// Rekap Kas & Shift - riwayat sesi kas per bulan, dikelompokkan per tanggal.
 // Mirror `rekap_kas_screen.dart` mobile. GET /admin/cash/sessions?month=YYYY-MM.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -243,7 +243,7 @@ export default function CashSessionsPage() {
   );
 }
 
-// Dokumen export Rekap Kas — sama persis dgn mobile (cashSessionsDoc di
+// Dokumen export Rekap Kas - sama persis dgn mobile (cashSessionsDoc di
 // report_section_export.dart): satu baris per sesi pada bulan terpilih.
 function cashSessionsDoc(month: Date, rows: SessionRow[]): ReportDoc {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

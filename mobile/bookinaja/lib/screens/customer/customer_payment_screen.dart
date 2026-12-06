@@ -64,7 +64,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         c.contains('qr');
   }
 
-  /// Bayar di tempat (cash) — diterima langsung kasir tenant, tanpa bukti.
+  /// Bayar di tempat (cash) - diterima langsung kasir tenant, tanpa bukti.
   bool _isPayAtLocation(PayMethod m) {
     final c = '${m.category} ${m.code}'.toLowerCase();
     return c.contains('cash') ||
@@ -236,11 +236,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         context,
         'Pembayaran terkirim',
         subtitle: m.isBookinajaManaged
-            ? 'Sedang diverifikasi tim Bookinaja — tidak instan. Cek status di "Booking Saya".'
+            ? 'Sedang diverifikasi tim Bookinaja, tidak instan. Cek status di "Booking Saya".'
             : 'Menunggu verifikasi admin. Cek status di "Booking Saya".',
       );
       // Tutup stack flow+pembayaran ke shell, buka tab "Booking Saya", lalu
-      // langsung tumpuk detail booking di atasnya — back dari detail kembali ke
+      // langsung tumpuk detail booking di atasnya - back dari detail kembali ke
       // list, bukan ke form/pembayaran.
       final nav = Navigator.of(context);
       final bookingId = widget.bookingId;
@@ -337,7 +337,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                         const Padding(
                           padding: EdgeInsets.only(top: 2, left: 2),
                           child: Text(
-                            'Bayar di tempat (cash) tidak tersedia untuk DP — DP dibayar di muka via transfer/QRIS.',
+                            'Bayar di tempat (cash) tidak tersedia untuk DP, DP dibayar di muka via transfer/QRIS.',
                             style: BKText.hintN,
                           ),
                         ),
@@ -483,7 +483,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'QRIS Bookinaja — verifikasi manual',
+              'QRIS Bookinaja, verifikasi manual',
               style: BKText.bodySmN.copyWith(
                 fontWeight: FontWeight.w700,
                 color: BK.accent,

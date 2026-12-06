@@ -1,6 +1,6 @@
 "use client";
 
-// Pertanyaan booking — owner menyusun pertanyaan yang dijawab customer sebelum
+// Pertanyaan booking - owner menyusun pertanyaan yang dijawab customer sebelum
 // booking (mis. "Jenis Pemotretan"). Generik utk semua jenis bisnis.
 
 import { useEffect, useState } from "react";
@@ -140,7 +140,7 @@ export default function BookingQuestionsPage() {
       <div>
         <h1 className="text-xl font-bold text-slate-950 dark:text-white">Pertanyaan booking</h1>
         {items.length > 0 && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Tanyakan hal penting ke customer sebelum booking — mis. jenis acara atau jumlah orang. Jawaban muncul di
+          Tanyakan hal penting ke customer sebelum booking, mis. jenis acara atau jumlah orang. Jawaban muncul di
           detail booking.
         </p>}
       </div>
@@ -159,7 +159,7 @@ export default function BookingQuestionsPage() {
             </div>
             <h2 className="mt-3 text-lg font-bold text-slate-950 dark:text-white">Tanya customer sebelum booking</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Kumpulkan info penting sejak awal — mis. jenis acara atau jumlah orang. Selama belum diisi, form booking
+              Kumpulkan info penting sejak awal, mis. jenis acara atau jumlah orang. Selama belum diisi, form booking
               tetap seperti biasa.
             </p>
             <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
@@ -497,7 +497,7 @@ function ResourceScope({
         )
       ) : null}
       {some && value.length === 0 && resources.length > 0 ? (
-        <p className="text-xs text-amber-600">Belum ada resource dipilih — pertanyaan berlaku untuk semua.</p>
+        <p className="text-xs text-amber-600">Belum ada resource dipilih, pertanyaan berlaku untuk semua.</p>
       ) : null}
     </div>
   );

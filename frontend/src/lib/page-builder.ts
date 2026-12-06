@@ -74,7 +74,7 @@ export type BuilderProfile = {
   whatsapp_number?: string;
   phone?: string;
   business_email?: string;
-  /** Sosial lain [{platform,handle}] — ditampilkan di footer landing. */
+  /** Sosial lain [{platform,handle}] - ditampilkan di footer landing. */
   socials?: { platform?: string; handle?: string }[];
   map_iframe_url?: string;
   latitude?: number | null;
@@ -122,14 +122,14 @@ export type BuilderMenuItem = {
   price: number;
   image_url?: string;
   is_available: boolean;
-  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — pemilih di pesan-di-meja.
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) - pemilih di pesan-di-meja.
   option_groups?: MenuOptionGroup[];
   // Varian (Fase 3) & penanda baris varian di keranjang (id induk).
   variants?: MenuVariant[];
   parent_id?: string;
 };
 
-// extractBuilderMenuPayload — mirror extractBuilderResourcesPayload untuk endpoint
+// extractBuilderMenuPayload - mirror extractBuilderResourcesPayload untuk endpoint
 // GET /public/tenants/:id/menu (fnb.GetPublicMenu). Endpoint mengembalikan array
 // item mentah; toleran juga terhadap bentuk {items:[...]}.
 export function extractBuilderMenuPayload(data: unknown): BuilderMenuItem[] {
@@ -221,7 +221,7 @@ const FALLBACK_ASSETS: Record<string, FallbackAsset> = {
   },
 };
 
-// Fallback F&B (cafe/resto/dll) — framing menu, bukan booking.
+// Fallback F&B (cafe/resto/dll) - framing menu, bukan booking.
 const FNB_FALLBACK: FallbackAsset = {
   banner:
     "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=2070",
@@ -230,7 +230,7 @@ const FNB_FALLBACK: FallbackAsset = {
   features: ["Menu lengkap", "Harga jelas", "Pesan praktis", "Layanan ramah"],
 };
 
-// Fallback katalog-only (bengkel/cuci motor/retail — tak terima pesanan online):
+// Fallback katalog-only (bengkel/cuci motor/retail - tak terima pesanan online):
 // netral, TANPA framing booking/menu yang menyesatkan.
 const CATALOG_FALLBACK: FallbackAsset = {
   banner:
@@ -240,7 +240,7 @@ const CATALOG_FALLBACK: FallbackAsset = {
   features: ["Layanan lengkap", "Harga jelas", "Pelayanan cepat", "Kualitas terjaga"],
 };
 
-// Section default individual — sumber komposisi mode-aware. Blok commerce
+// Section default individual - sumber komposisi mode-aware. Blok commerce
 // (catalog untuk booking, menu untuk F&B) dipilih per app_mode di
 // defaultPageBuilderConfig. Lihat docs/landing-menu-section-spec.md.
 const HERO_SECTION: BuilderSection = {
@@ -289,7 +289,7 @@ const MENU_SECTION: BuilderSection = {
   props: {
     show_unavailable: true, // tampilkan item Habis (badge) atau sembunyikan
     show_prices: true,
-    order_hint: "app", // Fase 1: "app" | "none" — cara pesan (banner)
+    order_hint: "app", // Fase 1: "app" | "none" - cara pesan (banner)
   },
 };
 
@@ -355,7 +355,7 @@ export function appModeFromConfig(input?: { app_mode?: unknown } | null): string
   return "booking_pos";
 }
 
-/** Susun default config per app_mode: blok commerce mengikuti model bisnis —
+/** Susun default config per app_mode: blok commerce mengikuti model bisnis -
  *  booking_only → catalog; pos_only → menu; booking_pos → catalog + menu. */
 export function defaultPageBuilderConfig(appMode?: string): LandingPageConfig {
   const mode = appModeFromConfig({ app_mode: appMode });

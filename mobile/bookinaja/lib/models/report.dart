@@ -1,6 +1,6 @@
 // Model laporan tenant. Endpoint: /reports/{revenue,expenses,transactions,customers}.
 // Backend mengembalikan {items:[...], total, summary:{...}} dengan nilai
-// numerik sering berupa string (numeric Postgres) — parsing di sini defensif.
+// numerik sering berupa string (numeric Postgres) - parsing di sini defensif.
 
 int _money(dynamic v) {
   if (v is num) return v.round();
@@ -285,7 +285,7 @@ class UtilTableLine {
 class UtilizationData {
   final List<UtilResourceLine> byResource;
   final List<UtilTableLine> byTable;
-  /// Laporan Booking (ringkasan, okupansi %, heatmap) — null bila gagal/ tak relevan.
+  /// Laporan Booking (ringkasan, okupansi %, heatmap) - null bila gagal/ tak relevan.
   final BookingInsightData? booking;
   const UtilizationData({this.byResource = const [], this.byTable = const [], this.booking});
 
@@ -330,7 +330,7 @@ class BookingResourceUsage {
   const BookingResourceUsage({required this.name, required this.bookings, required this.hours, required this.revenue, required this.pct});
 }
 
-/// `/reports/booking-insight` — ringkasan & funnel booking, okupansi %, heatmap
+/// `/reports/booking-insight` - ringkasan & funnel booking, okupansi %, heatmap
 /// hari × jam berdasarkan jam main.
 class BookingInsightData {
   final int total, completed, active, upcoming, cancelled, noShow, valid, revenue, avgValue;
@@ -340,7 +340,7 @@ class BookingInsightData {
   final List<BookingResourceUsage> resources;
   /// heatmap[weekday 0=Minggu..6][jam 0..23].
   final List<List<int>> heatmap;
-  /// Blok tambahan (Fase 2) — map mentah: pipeline/sources/customers/extras.
+  /// Blok tambahan (Fase 2) - map mentah: pipeline/sources/customers/extras.
   final Map<String, dynamic> pipeline, sources, customers, extras;
   final List<Map<String, dynamic>> overdue;
 
@@ -562,7 +562,7 @@ class DeletedTxnData {
   }
 }
 
-/// Umur piutang (aging) dari server — akurat seluruh tenant, bukan per halaman.
+/// Umur piutang (aging) dari server - akurat seluruh tenant, bukan per halaman.
 /// Dari `/reports/aging`: items bucket '0_7' | '8_30' | '30_plus'.
 class AgingSummary {
   final int count0, count1, count2; // jumlah nota per bucket
@@ -626,7 +626,7 @@ class MethodLine {
   const MethodLine({this.code = '', this.label = '', this.amount = 0, this.count = 0});
 }
 
-/// Pilihan opsi menu terlaris (option_mix) — paritas OptLine web.
+/// Pilihan opsi menu terlaris (option_mix) - paritas OptLine web.
 class OptionMixLine {
   final String group;
   final String name;
@@ -689,7 +689,7 @@ class ReportBundle {
   final int piutang; // sisa tagihan
   final int transaksi; // jumlah transaksi
   final int biaya; // total biaya (termasuk pembelian stok)
-  final int biayaStok; // bagian biaya dari pembelian stok (restock) — sudah via HPP
+  final int biayaStok; // bagian biaya dari pembelian stok (restock) - sudah via HPP
   final int bookingRevenue; // by_channel (Fase 2)
   final int posRevenue; // by_channel (Fase 2)
   final int customersCount; // pelanggan unik (Fase 2)
@@ -741,7 +741,7 @@ class ReportBundle {
   int get biayaOperasional => biaya - biayaStok;
 
   /// Laba kotor = pendapatan diterima − biaya operasional (pembelian stok tak
-  /// dikurangkan — biayanya masuk HPP saat barang terjual).
+  /// dikurangkan - biayanya masuk HPP saat barang terjual).
   int get laba => diterima - biayaOperasional;
 
   /// Nilai rata-rata transaksi (AOV). Pakai nilai server bila ada; else hitung
@@ -787,7 +787,7 @@ class ReportBundle {
   }
 
   /// Delta persen antara nilai [current] dan [previous]. Null bila basis 0
-  /// (tampilkan "—", jangan NaN/-100%).
+  /// (tampilkan "-", jangan NaN/-100%).
   static double? deltaPct(int current, int previous) {
     if (previous == 0) return null;
     return (current - previous) / previous * 100;
@@ -812,7 +812,7 @@ class ReportBundle {
 
 /// Satu baris pemakaian promo per kode (`/reports/promo-usage`).
 class PromoUsageRow {
-  final String id; // promo_id — kunci stabil utk drill (bukan kode/nama)
+  final String id; // promo_id - kunci stabil utk drill (bukan kode/nama)
   final String code;
   final String name;
   final int orders;
@@ -850,7 +850,7 @@ class PromoUsageRow {
 }
 
 /// Baris agregat insight laporan (piutang per pelanggan, alasan batal, pelanggan
-/// no-show, dihapus per staf) — bentuk umum: label + jumlah + nilai.
+/// no-show, dihapus per staf) - bentuk umum: label + jumlah + nilai.
 class InsightRow {
   final String id;
   final String label;

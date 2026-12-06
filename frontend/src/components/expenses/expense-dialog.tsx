@@ -59,7 +59,7 @@ type ExpenseDialogProps = {
   onSuccess: () => void;
 };
 
-// Saran kategori (bebas diisi — mirror field kategori free-text di mobile).
+// Saran kategori (bebas diisi - mirror field kategori free-text di mobile).
 const categoryOptions = [
   "Operasional",
   "Gaji",
@@ -71,7 +71,7 @@ const categoryOptions = [
   "Lainnya",
 ];
 
-// Metode bayar — selaras daftar mobile.
+// Metode bayar - selaras daftar mobile.
 const paymentMethods = ["Cash", "Transfer", "QRIS", "Kartu", "Lainnya"];
 
 const formatMoneyInput = (value: string) => {
@@ -192,7 +192,7 @@ export function ExpenseDialog({
       } else {
         await api.post("/expenses", payload);
         // Mode-aware: bila dipilih, catat juga sebagai Kas keluar di shift
-        // berjalan. Best-effort — laci & biaya dua ledger terpisah, kegagalan
+        // berjalan. Best-effort - laci & biaya dua ledger terpisah, kegagalan
         // tak membatalkan biaya yang sudah tersimpan (mirror mobile).
         if (alsoCashOut && paymentMethod === "Cash" && parsedAmount > 0) {
           try {

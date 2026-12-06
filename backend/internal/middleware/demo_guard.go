@@ -10,7 +10,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// demoWritable: awalan path yg boleh diubah di tenant demo — hanya alur
+// demoWritable: awalan path yg boleh diubah di tenant demo - hanya alur
 // transaksi (booking, kasir, kas). Data ini dibersihkan reset harian.
 var demoWritable = []string{
 	"/api/v1/bookings",
@@ -75,7 +75,7 @@ func DemoGuard(db *sqlx.DB) gin.HandlerFunc {
 			}
 		}
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-			"error": "Mode demo: pengaturan tidak bisa diubah. Coba buat booking atau transaksi kasir — semuanya direset tiap malam.",
+			"error": "Mode demo: pengaturan tidak bisa diubah. Coba buat booking atau transaksi kasir, semuanya direset tiap malam.",
 		})
 	}
 }

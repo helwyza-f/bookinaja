@@ -51,7 +51,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "1. Satukan jadwal di satu tempat" },
       {
         type: "p",
-        text: "Masalah dobel booking hampir selalu berasal dari jadwal yang tersebar — ada yang di chat, ada di buku, ada di kepala. Langkah pertama adalah memindahkan semua sesi ke satu kalender yang bisa dilihat seluruh tim secara real-time.",
+        text: "Masalah dobel booking hampir selalu berasal dari jadwal yang tersebar, ada yang di chat, ada di buku, ada di kepala. Langkah pertama adalah memindahkan semua sesi ke satu kalender yang bisa dilihat seluruh tim secara real-time.",
       },
       { type: "h2", text: "2. Wajibkan DP saat memesan" },
       {
@@ -118,7 +118,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Manajemen menu yang fleksibel" },
       {
         type: "p",
-        text: "Menu cafe sering berubah — ada menu musiman, promo, dan add-on. Pastikan kamu bisa menambah atau mengubah menu dan harga sendiri tanpa ribet.",
+        text: "Menu cafe sering berubah, ada menu musiman, promo, dan add-on. Pastikan kamu bisa menambah atau mengubah menu dan harga sendiri tanpa ribet.",
       },
       { type: "h2", text: "Sesi kas & laporan penjualan" },
       {
@@ -158,7 +158,7 @@ export const blogPosts: BlogPost[] = [
     slug: "booking-kasir-atau-keduanya",
     title: "Booking, Kasir, atau Keduanya? Cara Menentukan Mode Bisnismu",
     description:
-      "Bingung pilih aplikasi booking atau kasir? Panduan menentukan mode yang tepat untuk bisnismu — reservasi saja, kasir saja, atau booking + kasir.",
+      "Bingung pilih aplikasi booking atau kasir? Panduan menentukan mode yang tepat untuk bisnismu, reservasi saja, kasir saja, atau booking + kasir.",
     keywords: [
       "aplikasi booking atau kasir",
       "booking dan kasir jadi satu",
@@ -200,7 +200,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Tidak yakin? Mulai dari yang paling dibutuhkan" },
       {
         type: "p",
-        text: "Kamu tidak harus memutuskan selamanya. Di Bookinaja, mode bisa diubah seiring bisnis berkembang — mulai dari satu mode, lalu aktifkan yang lain saat dibutuhkan.",
+        text: "Kamu tidak harus memutuskan selamanya. Di Bookinaja, mode bisa diubah seiring bisnis berkembang, mulai dari satu mode, lalu aktifkan yang lain saat dibutuhkan.",
       },
     ],
     faqs: [
@@ -235,7 +235,7 @@ export const blogPosts: BlogPost[] = [
     body: [
       {
         type: "p",
-        text: "Aplikasi booking studio foto adalah sistem yang membuat pelanggan bisa melihat jadwal kosong, memilih sesi, mengisi data, dan membayar DP sendiri — tanpa harus chat admin. Bagi studio, aplikasi ini menggantikan buku jadwal, spreadsheet, dan rekap transfer manual.",
+        text: "Aplikasi booking studio foto adalah sistem yang membuat pelanggan bisa melihat jadwal kosong, memilih sesi, mengisi data, dan membayar DP sendiri, tanpa harus chat admin. Bagi studio, aplikasi ini menggantikan buku jadwal, spreadsheet, dan rekap transfer manual.",
       },
       { type: "h2", text: "Kenapa studio foto butuh aplikasi booking khusus" },
       {
@@ -246,14 +246,14 @@ export const blogPosts: BlogPost[] = [
       {
         type: "ul",
         items: [
-          "Jadwal per ruang — setiap ruang studio punya kalender sendiri sehingga tidak saling tabrakan.",
-          "Paket sesi yang fleksibel — durasi dan harga berbeda per paket, termasuk paket yang hanya tersedia di jam tertentu (misalnya sesi pagi).",
-          "Booking & DP online mandiri — pelanggan membayar DP saat memesan sehingga slot langsung terkunci.",
-          "Anti dobel booking — begitu sesi terkonfirmasi, jam tersebut tertutup untuk pelanggan lain.",
-          "Pertanyaan saat booking — misalnya jenis pemotretan (prewedding, wisuda, keluarga) atau jumlah orang, supaya tim bisa bersiap.",
-          "Pengingat otomatis — ke pelanggan sebelum sesi, dan ke tim studio supaya ruang siap tepat waktu.",
-          "Kasir untuk pelunasan & tambahan — biaya tambahan per jam, cetak foto, atau sewa properti tercatat di satu nota.",
-          "Laporan okupansi — ruang mana paling laku dan jam mana paling ramai.",
+          "Jadwal per ruang, setiap ruang studio punya kalender sendiri sehingga tidak saling tabrakan.",
+          "Paket sesi yang fleksibel, durasi dan harga berbeda per paket, termasuk paket yang hanya tersedia di jam tertentu (misalnya sesi pagi).",
+          "Booking & DP online mandiri, pelanggan membayar DP saat memesan sehingga slot langsung terkunci.",
+          "Anti dobel booking, begitu sesi terkonfirmasi, jam tersebut tertutup untuk pelanggan lain.",
+          "Pertanyaan saat booking, misalnya jenis pemotretan (prewedding, wisuda, keluarga) atau jumlah orang, supaya tim bisa bersiap.",
+          "Pengingat otomatis, ke pelanggan sebelum sesi, dan ke tim studio supaya ruang siap tepat waktu.",
+          "Kasir untuk pelunasan & tambahan, biaya tambahan per jam, cetak foto, atau sewa properti tercatat di satu nota.",
+          "Laporan okupansi, ruang mana paling laku dan jam mana paling ramai.",
         ],
       },
       { type: "h2", text: "Contoh alur booking yang rapi" },
@@ -319,7 +319,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Kenapa form Google saja tidak cukup" },
       {
         type: "p",
-        text: "Form biasa hanya mengumpulkan data — tidak tahu jam mana yang sudah terisi. Akibatnya admin tetap harus mengecek manual dan membalas satu per satu, dan risiko dobel booking tetap ada. Link booking yang baik terhubung langsung ke jadwal sehingga jam yang sudah dipesan otomatis tidak bisa dipilih lagi.",
+        text: "Form biasa hanya mengumpulkan data, tidak tahu jam mana yang sudah terisi. Akibatnya admin tetap harus mengecek manual dan membalas satu per satu, dan risiko dobel booking tetap ada. Link booking yang baik terhubung langsung ke jadwal sehingga jam yang sudah dipesan otomatis tidak bisa dipilih lagi.",
       },
       { type: "h2", text: "Isi halaman booking yang ideal" },
       {
@@ -379,7 +379,7 @@ export const blogPosts: BlogPost[] = [
     body: [
       {
         type: "p",
-        text: "No-show adalah pelanggan yang sudah memesan tapi tidak datang tanpa kabar. Untuk bisnis berbasis jadwal — studio foto, lapangan, salon, ruang meeting — setiap no-show adalah pendapatan yang hilang karena slot itu bisa saja dijual ke orang lain.",
+        text: "No-show adalah pelanggan yang sudah memesan tapi tidak datang tanpa kabar. Untuk bisnis berbasis jadwal, studio foto, lapangan, salon, ruang meeting, setiap no-show adalah pendapatan yang hilang karena slot itu bisa saja dijual ke orang lain.",
       },
       { type: "h2", text: "1. Wajibkan DP saat booking" },
       {
@@ -453,7 +453,7 @@ export const blogPosts: BlogPost[] = [
     body: [
       {
         type: "p",
-        text: "Double booking adalah kondisi ketika satu unit — lapangan, ruang studio, atau ruang meeting — dijanjikan ke dua pelanggan di jam yang sama. Akibatnya bukan hanya pelanggan kecewa, tapi juga reputasi bisnis ikut turun.",
+        text: "Double booking adalah kondisi ketika satu unit, lapangan, ruang studio, atau ruang meeting, dijanjikan ke dua pelanggan di jam yang sama. Akibatnya bukan hanya pelanggan kecewa, tapi juga reputasi bisnis ikut turun.",
       },
       { type: "h2", text: "Penyebab paling umum" },
       {
@@ -478,7 +478,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Cara Bookinaja mengunci slot" },
       {
         type: "p",
-        text: "Di Bookinaja, booking yang masih menunggu pembayaran tidak memblokir slot selamanya. Begitu sebuah booking terkonfirmasi, database menolak booking lain yang beririsan di unit yang sama — sehingga dobel booking tidak mungkin terjadi, bahkan jika dua pelanggan menekan tombol bayar di detik yang sama.",
+        text: "Di Bookinaja, booking yang masih menunggu pembayaran tidak memblokir slot selamanya. Begitu sebuah booking terkonfirmasi, database menolak booking lain yang beririsan di unit yang sama, sehingga dobel booking tidak mungkin terjadi, bahkan jika dua pelanggan menekan tombol bayar di detik yang sama.",
       },
     ],
     faqs: [
@@ -513,7 +513,7 @@ export const blogPosts: BlogPost[] = [
     body: [
       {
         type: "p",
-        text: "HPP (harga pokok penjualan) menu adalah total biaya bahan yang dipakai untuk membuat satu porsi. Tanpa tahu HPP, harga jual hanya tebakan — dan menu yang ramai belum tentu menguntungkan.",
+        text: "HPP (harga pokok penjualan) menu adalah total biaya bahan yang dipakai untuk membuat satu porsi. Tanpa tahu HPP, harga jual hanya tebakan, dan menu yang ramai belum tentu menguntungkan.",
       },
       { type: "h2", text: "Langkah menghitung HPP per menu" },
       {
@@ -522,7 +522,7 @@ export const blogPosts: BlogPost[] = [
           "Tulis resep per porsi: bahan apa saja dan berapa takarannya.",
           "Hitung harga per satuan bahan, misalnya harga per gram atau per ml.",
           "Kalikan takaran dengan harga per satuan untuk setiap bahan.",
-          "Jumlahkan semua bahan — itulah HPP per porsi.",
+          "Jumlahkan semua bahan, itulah HPP per porsi.",
         ],
       },
       { type: "h2", text: "Contoh: kopi susu gula aren" },
@@ -579,7 +579,7 @@ export const blogPosts: BlogPost[] = [
     datePublished: "2026-11-14",
     readingMinutes: 5,
     excerpt:
-      "QRIS memudahkan pelanggan membayar dari aplikasi bank atau e-wallet apa pun. Tantangannya ada di pencatatan — ini cara agar setiap pembayaran langsung tercatat.",
+      "QRIS memudahkan pelanggan membayar dari aplikasi bank atau e-wallet apa pun. Tantangannya ada di pencatatan, ini cara agar setiap pembayaran langsung tercatat.",
     body: [
       {
         type: "p",
@@ -602,7 +602,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Mencatat QRIS otomatis" },
       {
         type: "p",
-        text: "Bookinaja mencatat metode pembayaran di setiap transaksi kasir dan booking — tunai, transfer, maupun QRIS — sehingga laporan harian langsung menunjukkan total per metode, dan status DP booking terlihat tanpa rekap manual.",
+        text: "Bookinaja mencatat metode pembayaran di setiap transaksi kasir dan booking, tunai, transfer, maupun QRIS, sehingga laporan harian langsung menunjukkan total per metode, dan status DP booking terlihat tanpa rekap manual.",
       },
     ],
     faqs: [
@@ -751,7 +751,7 @@ export const blogPosts: BlogPost[] = [
     body: [
       {
         type: "p",
-        text: "Harga sewa per jam yang sehat harus menutup biaya tetap (sewa tempat, listrik, gaji, cicilan alat) pada tingkat okupansi yang realistis — bukan asumsi studio selalu penuh.",
+        text: "Harga sewa per jam yang sehat harus menutup biaya tetap (sewa tempat, listrik, gaji, cicilan alat) pada tingkat okupansi yang realistis, bukan asumsi studio selalu penuh.",
       },
       { type: "h2", text: "Rumus sederhana" },
       {
@@ -766,7 +766,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Susun paket, bukan hanya harga per jam" },
       {
         type: "p",
-        text: "Pelanggan lebih mudah memilih paket: sesi 1 jam, 2 jam, setengah hari (pagi/siang/malam), dan full day. Paket panjang biasanya diberi harga per jam yang lebih murah untuk mendorong durasi lebih lama. Urutkan paket secara logis — misalnya dari durasi pendek ke panjang — supaya pelanggan tidak bingung.",
+        text: "Pelanggan lebih mudah memilih paket: sesi 1 jam, 2 jam, setengah hari (pagi/siang/malam), dan full day. Paket panjang biasanya diberi harga per jam yang lebih murah untuk mendorong durasi lebih lama. Urutkan paket secara logis, misalnya dari durasi pendek ke panjang, supaya pelanggan tidak bingung.",
       },
       { type: "h2", text: "Bedakan jam sibuk dan jam sepi" },
       {

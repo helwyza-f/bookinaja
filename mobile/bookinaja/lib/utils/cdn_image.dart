@@ -2,7 +2,7 @@ import '../config.dart';
 
 /// Bungkus URL aset (Cloudflare R2 + custom domain) dengan **Image
 /// Transformations** (`/cdn-cgi/image/...`) agar diserve **WebP** + di-resize
-/// di edge — mengecilkan payload gambar tanpa pipeline server & tanpa simpan
+/// di edge - mengecilkan payload gambar tanpa pipeline server & tanpa simpan
 /// varian. Transform terjadi di CDN, jadi manfaatnya terasa di app (Image.network
 /// cukup memuat URL hasil).
 ///
@@ -24,7 +24,7 @@ String cdnImage(
   if (raw.isEmpty) return raw;
   // Opt-in: transform hanya bila CDN_HOST diset (menandakan Image
   // Transformations sudah AKTIF di Cloudflare). Tanpa itu, `/cdn-cgi/image/`
-  // justru error—bukan fallback—jadi kembalikan URL asli agar tak merusak.
+  // justru error-bukan fallback-jadi kembalikan URL asli agar tak merusak.
   final host = AppConfig.cdnHost;
   if (host.isEmpty) return raw;
   final uri = Uri.tryParse(raw);

@@ -417,7 +417,7 @@ func RequireActiveSubscription(db *sqlx.DB) gin.HandlerFunc {
 // RequireTransactionsAllowed memblokir pembuatan TRANSAKSI/booking/order baru
 // hanya saat langganan sudah lama non-aktif (fase lock operasional, hari ke-15+
 // default). Ini "opsi terakhir" eskalasi grace: fase soft & friksi tetap boleh
-// bertransaksi — tenant harus bisa menjalankan bisnis selama masih dalam
+// bertransaksi - tenant harus bisa menjalankan bisnis selama masih dalam
 // jangkauan tekanan yang lebih lunak. Status dibaca LIVE dari DB.
 func RequireTransactionsAllowed(db *sqlx.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -514,7 +514,7 @@ func RequirePermission(required ...string) gin.HandlerFunc {
 // RequireBookingInsight menggerbang ringkasan analitik booking (omzet & statistik
 // booking) untuk beranda: boleh dgn analytics.read, atau dashboard.read SELAMA
 // staf tak terkunci ke laporan kanal kasir saja (reports.cashier tanpa
-// reports.booking) — kalau tidak, omzet booking bocor ke staf kasir lewat
+// reports.booking) - kalau tidak, omzet booking bocor ke staf kasir lewat
 // beranda. Owner selalu lolos.
 func RequireBookingInsight() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -541,7 +541,7 @@ func RequireAnyTenantFeature(db *sqlx.DB, features ...access.Feature) gin.Handle
 		}
 
 		// Fast-path: bila snapshot JWT MENGANDUNG fitur, langsung lolos. Bila TIDAK,
-		// JANGAN langsung tolak — snapshot bisa basi (fitur ditambah setelah token
+		// JANGAN langsung tolak - snapshot bisa basi (fitur ditambah setelah token
 		// terbit). Jatuh ke pemeriksaan DB (otoritatif) di bawah agar fitur baru
 		// berlaku tanpa perlu re-login.
 		if rawFeatures, exists := c.Get("planFeatures"); exists {
@@ -632,7 +632,7 @@ func RequireBookingStatusPermission() gin.HandlerFunc {
 		var req struct {
 			Status string `json:"status"`
 			Reason string `json:"reason"`
-			// Refund: pilihan admin saat batal booking yg sudah dibayar —
+			// Refund: pilihan admin saat batal booking yg sudah dibayar -
 			// "full" (kembalikan dana) | "forfeit" (hangus). Kosong = kebijakan tenant.
 			Refund string `json:"refund"`
 		}

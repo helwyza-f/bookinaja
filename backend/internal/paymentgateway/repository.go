@@ -262,7 +262,7 @@ func (r *Repository) GetAdminViewByProvider(ctx context.Context, tenantID uuid.U
 	return r.toAdminView(rw), nil
 }
 
-// ListAdminViews: semua provider tersimpan (mobile — kelola berdampingan).
+// ListAdminViews: semua provider tersimpan (mobile - kelola berdampingan).
 func (r *Repository) ListAdminViews(ctx context.Context, tenantID uuid.UUID) ([]AdminView, error) {
 	rows, err := r.listRows(ctx, tenantID)
 	if err != nil {

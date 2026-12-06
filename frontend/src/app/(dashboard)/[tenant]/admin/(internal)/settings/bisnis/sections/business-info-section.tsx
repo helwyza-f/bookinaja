@@ -1,6 +1,6 @@
 "use client";
 
-// Informasi Usaha — mirror business_info_screen mobile: nama pemilik (readonly),
+// Informasi Usaha - mirror business_info_screen mobile: nama pemilik (readonly),
 // nama usaha, bidang usaha, umur usaha, wilayah (Provinsi → Kota → Kecamatan,
 // dari /data/id_regions.json), alamat, catatan lokasi, dan titik peta.
 import { useEffect, useMemo, useState } from "react";
@@ -158,7 +158,7 @@ export function BusinessInfoSection({ profile, saving, onSave }: SectionProps) {
           </div>
         </Field>
 
-        {/* Wilayah — Provinsi → Kota/Kabupaten → Kecamatan (cascading). */}
+        {/* Wilayah - Provinsi → Kota/Kabupaten → Kecamatan (cascading). */}
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Provinsi">
             <RegionSelect

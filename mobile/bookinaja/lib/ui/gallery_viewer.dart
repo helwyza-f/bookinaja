@@ -5,7 +5,7 @@ import '../utils/cdn_image.dart';
 
 /// Penampil galeri layar-penuh yang bisa DI-SWIPE antar foto (PageView) +
 /// zoom (InteractiveViewer) + penghitung "i / n". Pengganti lightbox 1-gambar
-/// yang lama. Reusable — dipakai di halaman tenant, detail resource, dst.
+/// yang lama. Reusable - dipakai di halaman tenant, detail resource, dst.
 ///
 /// Pakai: `GalleryViewer.open(context, images, index: i)`.
 class GalleryViewer extends StatefulWidget {

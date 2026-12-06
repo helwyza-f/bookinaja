@@ -1,6 +1,6 @@
 // Package audit menyediakan penulis log aktivitas terpusat ke tabel
 // tenant_audit_logs. Dipakai lintas modul (reservation, sales, expense, tenant)
-// agar feed "Log aktivitas" menampilkan siapa melakukan apa — termasuk aksi
+// agar feed "Log aktivitas" menampilkan siapa melakukan apa - termasuk aksi
 // operasional staff, bukan hanya perubahan area owner.
 package audit
 

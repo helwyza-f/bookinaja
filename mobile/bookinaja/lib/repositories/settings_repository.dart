@@ -153,7 +153,7 @@ class SettingsRepository {
     return PaymentGateway.fromJson(data);
   }
 
-  /// PUT /admin/payment-gateway — simpan kredensial. Kosongkan field rahasia
+  /// PUT /admin/payment-gateway - simpan kredensial. Kosongkan field rahasia
   /// yang tak diubah (server mempertahankan yang lama).
   Future<PaymentGateway> savePaymentGateway({
     required String provider,
@@ -194,18 +194,18 @@ class SettingsRepository {
     return (items: items, activeProvider: active);
   }
 
-  /// POST /admin/payment-gateway/activate — pilih provider aktif tanpa isi ulang.
+  /// POST /admin/payment-gateway/activate - pilih provider aktif tanpa isi ulang.
   Future<void> setActivePaymentGateway(String provider) => _api.post(
     '/admin/payment-gateway/activate',
     body: {'provider': provider},
   );
 
-  /// POST /admin/payment-gateway/test — cek koneksi. [provider] kosong = aktif.
+  /// POST /admin/payment-gateway/test - cek koneksi. [provider] kosong = aktif.
   Future<void> testPaymentGateway({String provider = ''}) => _api.post(
     '/admin/payment-gateway/test${provider.isEmpty ? '' : '?provider=$provider'}',
   );
 
-  /// DELETE /admin/payment-gateway — hapus konfigurasi. [provider] kosong = semua.
+  /// DELETE /admin/payment-gateway - hapus konfigurasi. [provider] kosong = semua.
   Future<void> deletePaymentGateway({String provider = ''}) => _api.delete(
     '/admin/payment-gateway${provider.isEmpty ? '' : '?provider=$provider'}',
   );
@@ -258,7 +258,7 @@ class SettingsRepository {
     return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
   }
 
-  /// PUT /admin/profile — endpoint menerima objek Tenant UTUH, jadi kirim balik
+  /// PUT /admin/profile - endpoint menerima objek Tenant UTUH, jadi kirim balik
   /// map yang sudah dimodifikasi (pola sama seperti web: merge lalu simpan).
   Future<Map<String, dynamic>> saveProfile(Map<String, dynamic> profile) async {
     final res = await _api.put('/admin/profile', body: profile);
@@ -267,7 +267,7 @@ class SettingsRepository {
         : profile;
   }
 
-  /// PUT /admin/legal — simpan Syarat Layanan & Kebijakan Privasi tenant.
+  /// PUT /admin/legal - simpan Syarat Layanan & Kebijakan Privasi tenant.
   /// Endpoint khusus (bukan /admin/profile) agar tak perlu kirim objek Tenant
   /// utuh & tak berisiko menol-kan field lain. Nilai dibaca dari getProfile().
   Future<void> saveLegal({required String terms, required String privacy}) async {
@@ -306,7 +306,7 @@ class SettingsRepository {
     );
   }
 
-  /// PUT /admin/operating-hours — aktifkan/nonaktifkan jadwal per-hari.
+  /// PUT /admin/operating-hours - aktifkan/nonaktifkan jadwal per-hari.
   /// enabled=false → hapus jadwal per-hari (kembali ke jam tetap global).
   Future<void> saveWeeklyHours(bool enabled, List<Map<String, dynamic>> weekly) async {
     await _api.put('/admin/operating-hours', body: {
@@ -315,7 +315,7 @@ class SettingsRepository {
     });
   }
 
-  /// POST /admin/operating-hours/overrides — simpan/timpa pengecualian tanggal.
+  /// POST /admin/operating-hours/overrides - simpan/timpa pengecualian tanggal.
   Future<void> saveDateOverride(Map<String, dynamic> override) async {
     await _api.post('/admin/operating-hours/overrides', body: override);
   }
@@ -334,7 +334,7 @@ class SettingsRepository {
     return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
   }
 
-  /// PUT /admin/page-builder — kirim page (section terurut) + theme + booking_form.
+  /// PUT /admin/page-builder - kirim page (section terurut) + theme + booking_form.
   /// Theme & form dipertahankan apa adanya dari state; hanya page yang berubah.
   Future<void> savePageBuilder({
     required Map<String, dynamic> page,
@@ -551,7 +551,7 @@ class SettingsRepository {
 
   // --- Staff & akses (roles + staff) ---
   // Endpoint owner-only & gated fitur (RolePermissions/StaffAccounts): backend
-  // membalas 403 pada paket yang tak mendukung — biarkan ApiException naik agar
+  // membalas 403 pada paket yang tak mendukung - biarkan ApiException naik agar
   // UI bisa tampilkan upsell.
 
   /// GET /admin/settings/staff → {items:[User]}.

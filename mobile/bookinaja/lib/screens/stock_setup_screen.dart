@@ -27,7 +27,7 @@ class _Row {
   }
 }
 
-/// Wizard setup stok "menu olahan" — PARITAS halaman web /admin/inventory/mulai:
+/// Wizard setup stok "menu olahan" - PARITAS halaman web /admin/inventory/mulai:
 /// 1. Bahan yang kamu beli (saran per kategori usaha, isi banyak sekaligus)
 /// 2. Pasang resep ke menu (porsi & HPP langsung tampil)
 /// 3. Selesai. Pop(true) bila ada perubahan.
@@ -258,7 +258,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     return [
       Text('Bahan apa saja yang kamu beli?', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
       const SizedBox(height: 4),
-      Text('Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul — isi sesuai satuan saat membeli (mis. per kg), sistem yang mengonversi.',
+      Text('Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul, isi sesuai satuan saat membeli (mis. per kg), sistem yang mengonversi.',
           style: BKText.bodyMdN.copyWith(color: BK.ink3)),
       const SizedBox(height: 14),
       Wrap(spacing: 6, runSpacing: 6, children: [
@@ -522,7 +522,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
                           Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
                           Text(
                             m != null
-                                ? '${m.portions < 0 ? '—' : 'Cukup ${m.portions.toStringAsFixed(0)} porsi'}${m.hppPerPortion > 0 ? ' · Modal Rp${rupiah(m.hppPerPortion)}' : ''}'
+                                ? '${m.portions < 0 ? '-' : 'Cukup ${m.portions.toStringAsFixed(0)} porsi'}${m.hppPerPortion > 0 ? ' · Modal Rp${rupiah(m.hppPerPortion)}' : ''}'
                                 : [
                                     if (it.category.isNotEmpty) it.category,
                                     if (matchOf[it.id]!.isNotEmpty) 'Cocok: ${matchOf[it.id]!.join(', ')}',
@@ -592,7 +592,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     ];
   }
 
-  /// Isi cepat bahan stok 0 — tanpa ini stok bahan jadi minus saat dijual
+  /// Isi cepat bahan stok 0 - tanpa ini stok bahan jadi minus saat dijual
   /// & HPP 0. Restock dgn unit_cost juga mengisi harga beli (HPP).
   Widget _zeroStockPanel() {
     final zero = _ingredients.where((e) => e.stockQty <= 0).toList();

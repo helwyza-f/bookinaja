@@ -7,7 +7,7 @@ import { graceCopy } from "@/lib/grace-copy";
 
 /**
  * Layar penghalang fase lock (langganan non-aktif hari lock+): dipasang di
- * halaman pembuat transaksi baru (booking baru, kasir) — paritas
+ * halaman pembuat transaksi baru (booking baru, kasir) - paritas
  * guardCanTransact mobile yg memblokir sebelum layar dibuka, bukan baru
  * ditolak server saat simpan.
  */

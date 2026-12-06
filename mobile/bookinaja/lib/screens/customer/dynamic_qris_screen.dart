@@ -14,7 +14,7 @@ import '../../theme.dart';
 import '../../ui/toast.dart';
 
 /// QRIS dinamis "Bookinaja Pay" (Midtrans Core API, akun platform) untuk
-/// pembayaran customer→tenant — PARITAS web `DynamicQrisView`. QR bernominal
+/// pembayaran customer→tenant - PARITAS web `DynamicQrisView`. QR bernominal
 /// pas, lunas OTOMATIS via webhook (tanpa unggah bukti). Layar ini polling
 /// [statusProbe] tiap 4 dtk; begitu nilainya berubah dari awal → lunas → pop(true).
 class DynamicQrisScreen extends StatefulWidget {
@@ -104,7 +104,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
         if (mounted) Navigator.of(context).pop(true);
       }
     } catch (_) {
-      // jaringan putus sesaat — coba lagi di tick berikutnya
+      // jaringan putus sesaat - coba lagi di tick berikutnya
     }
   }
 
@@ -350,7 +350,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
   Widget _steps() {
     const steps = [
       'Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.',
-      'Scan QR di atas — nominal sudah terisi otomatis.',
+      'Scan QR di atas, nominal sudah terisi otomatis.',
       'Selesaikan pembayaran. Status berubah lunas sendiri.',
     ];
     return Column(

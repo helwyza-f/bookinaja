@@ -80,7 +80,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   /// Rapikan alamat: buang prefix Plus Code (mis. "4327+M6W, ") yang teknis dan
-  /// tak berguna bagi pelanggan — sisakan alamat jalan/area yang bisa dibaca.
+  /// tak berguna bagi pelanggan - sisakan alamat jalan/area yang bisa dibaca.
   static String _cleanAddress(String raw) {
     final s = raw.trim().replaceFirst(RegExp(r'^[A-Z0-9]{4,6}\+[A-Z0-9]{2,3},?\s*'), '');
     return s.trim();
@@ -91,7 +91,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
   }
 
-  /// Jadwalkan reverse-geocode setelah peta diam — HEMAT BIAYA:
+  /// Jadwalkan reverse-geocode setelah peta diam - HEMAT BIAYA:
   /// (1) debounce 700ms agar geseran beruntun jadi satu panggilan,
   /// (2) lewati bila titik bergerak < 20 m dari titik terakhir yang dialamatkan.
   void _scheduleGeocode() {
@@ -129,7 +129,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         }
       }
     } catch (_) {
-      // Diabaikan — owner tetap bisa mengetik alamat manual di layar sebelumnya.
+      // Diabaikan - owner tetap bisa mengetik alamat manual di layar sebelumnya.
     } finally {
       if (mounted) setState(() => _resolving = false);
     }
@@ -293,7 +293,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return Scaffold(
       backgroundColor: BK.bg,
       body: Stack(children: [
-        // Peta Google — memenuhi layar.
+        // Peta Google - memenuhi layar.
         Positioned.fill(
           child: GoogleMap(
             initialCameraPosition: CameraPosition(
@@ -348,7 +348,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ]),
           ),
         ),
-        // Kontrol mengambang — di atas panel bawah supaya tak tertutup.
+        // Kontrol mengambang - di atas panel bawah supaya tak tertutup.
         Positioned(
           right: 16,
           bottom: 210,

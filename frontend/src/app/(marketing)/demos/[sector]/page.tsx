@@ -436,7 +436,7 @@ function FinalCta({ sector }: { sector: DemoSector }) {
           </h2>
           <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-white/55">
             Buka website booking seperti pelanggan, lalu masuk dashboard
-            owner untuk melihat jadwal, kasir, dan laporan. Tanpa daftar —
+            owner untuk melihat jadwal, kasir, dan laporan. Tanpa daftar -
             data demo direset tiap malam.
           </p>
         </div>

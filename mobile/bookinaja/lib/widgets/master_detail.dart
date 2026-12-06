@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Indireksi untuk membuka layar "detail" dari layar list. Saat ini selalu
-/// push fullscreen ke root Navigator (HP maupun tablet) — layout tablet memakai
+/// push fullscreen ke root Navigator (HP maupun tablet) - layout tablet memakai
 /// rail + konten ter-center, bukan master-detail dua panel. Abstraksi ini tetap
 /// dipertahankan agar mudah diubah lagi bila perlu.
 class DetailScope extends InheritedWidget {

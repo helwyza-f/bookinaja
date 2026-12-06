@@ -31,7 +31,7 @@ type Sender struct {
 
 func NewSenderFromEnv() *Sender {
 	raw := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_JSON"))
-	// Base64 dari JSON — paling praktis untuk secret satu-baris (Docker/.env).
+	// Base64 dari JSON - paling praktis untuk secret satu-baris (Docker/.env).
 	if raw == "" {
 		if b64 := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")); b64 != "" {
 			if dec, err := base64.StdEncoding.DecodeString(b64); err == nil {
@@ -94,6 +94,12 @@ func (s *Sender) Send(ctx context.Context, tokens []string, title, body string, 
 				"android":      map[string]any{"priority": "high", "notification": map[string]any{"sound": "default"}},
 				"apns": map[string]any{
 					"payload": map[string]any{"aps": map[string]any{"sound": "default"}},
+				},
+				// Token web (dashboard browser): ikon + urgensi tinggi. Klik
+				// ditangani service worker frontend dari field data.
+				"webpush": map[string]any{
+					"headers":      map[string]any{"Urgency": "high"},
+					"notification": map[string]any{"icon": "/android-chrome-192x192.png", "badge": "/favicon-32x32.png"},
 				},
 			},
 		}

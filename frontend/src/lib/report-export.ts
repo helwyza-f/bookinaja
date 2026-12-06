@@ -1,4 +1,4 @@
-// Export laporan sisi-klien — mirror report_section_export.dart mobile:
+// Export laporan sisi-klien - mirror report_section_export.dart mobile:
 // CSV (sudah ada sebelumnya), Excel (.xlsx via SheetJS), & PDF (jspdf +
 // autotable). Kolom uang ditulis sebagai angka mentah di XLSX (agar bisa
 // dihitung) tapi diformat "Rp x.xxx" di PDF; kolom tanggal diformat ringkas.
@@ -24,7 +24,7 @@ const exportedAt = () =>
 
 // Baris identitas di atas tabel Excel (judul, periode, waktu ekspor) + baris kosong.
 const xlsxInfoRows = (title: string, periodLabel: string | undefined, businessName?: string) => [
-  [`${businessName?.trim() ? `${businessName.trim()} — ` : ""}${title}`],
+  [`${businessName?.trim() ? `${businessName.trim()}: ` : ""}${title}`],
   [`Periode: ${periodLabel || "Semua periode"}`],
   [`Diekspor: ${exportedAt()}`],
   [],
@@ -33,12 +33,12 @@ const xlsxInfoRows = (title: string, periodLabel: string | undefined, businessNa
 const formatIDR = (value: unknown) =>
   `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
 
-// Font standar jsPDF (Helvetica) hanya mendukung Latin-1 — karakter seperti
+// Font standar jsPDF (Helvetica) hanya mendukung Latin-1 - karakter seperti
 // en/em-dash, tanda minus matematis (−), bullet, kutip pintar & elipsis muncul
 // sebagai kotak "tofu" di PDF. Petakan ke ASCII sebelum ditulis.
 const pdfSafe = (s: unknown): string =>
   String(s ?? "")
-    .replace(/[‒–—―−]/g, "-")
+    .replace(/[‒–-―−]/g, "-")
     .replace(/[‘’‛′]/g, "'")
     .replace(/[“”″]/g, '"')
     .replace(/…/g, "...")
@@ -68,7 +68,7 @@ const headerLabel = (col: string) =>
 // Nama file tanpa ekstensi dari base; ditambah ekstensi oleh pemanggil.
 const fileBase = (base: string) => base.replace(/\.(csv|xlsx|pdf)$/i, "");
 
-/** Unduh CSV — dipertahankan apa adanya (kolom mentah, tanpa format). */
+/** Unduh CSV - dipertahankan apa adanya (kolom mentah, tanpa format). */
 export function exportReportCsv(
   rows: Record<string, unknown>[],
   meta: ReportExportMeta,
@@ -85,7 +85,7 @@ export function exportReportCsv(
   triggerDownload(blob, `${fileBase(meta.filenameBase)}.csv`);
 }
 
-/** Unduh Excel (.xlsx) — uang sebagai angka mentah, tanggal diformat ringkas. */
+/** Unduh Excel (.xlsx) - uang sebagai angka mentah, tanggal diformat ringkas. */
 export function exportReportXlsx(
   rows: Record<string, unknown>[],
   meta: ReportExportMeta,
@@ -168,7 +168,7 @@ export type ReportDoc = {
   businessName?: string;
   sectionLabel: string; // mis. "Penjualan" → judul "Laporan Penjualan"
   periodLabel: string;
-  filenameBase?: string; // diabaikan — nama file seragam dari section + periode + tanggal
+  filenameBase?: string; // diabaikan - nama file seragam dari section + periode + tanggal
   tables: ReportDocTable[];
 };
 
@@ -187,7 +187,7 @@ const ymd = (v: string) => {
 };
 
 /**
- * Label periode export — format sama dgn ReportRange.exportLabel mobile:
+ * Label periode export - format sama dgn ReportRange.exportLabel mobile:
  * "2 Nov 2026", "1–7 Nov 2026", "28 Okt – 2 Nov 2026", "30 Des 2025 – 2 Jan 2026".
  * from/to = YYYY-MM-DD; kosong → "Semua periode".
  */
@@ -214,7 +214,7 @@ export function reportAsOfLabel(): string {
   return `Per ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** Sel tanggal export — format sama dgn mobile: "2026-11-02 14:42". */
+/** Sel tanggal export - format sama dgn mobile: "2026-11-02 14:42". */
 export function reportDateCell(v: unknown): string {
   const d = new Date(String(v ?? ""));
   if (!v || Number.isNaN(d.getTime())) return "";
@@ -222,7 +222,7 @@ export function reportDateCell(v: unknown): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** Label status bayar export — sama dgn pill mobile (Lunas / DP / Belum bayar). */
+/** Label status bayar export - sama dgn pill mobile (Lunas / DP / Belum bayar). */
 export function reportPayLabel(v: unknown): string {
   const s = String(v ?? "").trim().toLowerCase();
   if (["settled", "paid", "lunas", "completed"].includes(s)) return "Lunas";

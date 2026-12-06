@@ -77,10 +77,10 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   bool? _lastBookingEnabled;
 
   // Speed-dial menu tombol tengah (mode reservasi+kasir, ≥2 aksi). Mengembang
-  // dari tombol, tanpa overlay gelap — bukan bottom sheet.
+  // dari tombol, tanpa overlay gelap - bukan bottom sheet.
   late final AnimationController _menuCtrl;
   bool _menuOpen = false;
-  // State floating nav (dock/collapse) — dibagi ke layar (reserve dinamis) &
+  // State floating nav (dock/collapse) - dibagi ke layar (reserve dinamis) &
   // dipakai memosisikan speed-dial mengikuti tombol +.
   final FloatingNavController _navCtrl = FloatingNavController();
 
@@ -88,7 +88,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     // Animasi speed-dial diisolasi (AnimatedBuilder), TIDAK me-rebuild seluruh
-    // shell tiap frame — dulu itu menggoyang/flash rail nav saat menu dibuka.
+    // shell tiap frame - dulu itu menggoyang/flash rail nav saat menu dibuka.
     // StatusListener hanya me-rebuild sekali saat menu benar-benar tertutup
     // (untuk melepas layer-nya).
     _menuCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))
@@ -170,9 +170,9 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
         ),
       // Mode booking (booking_only / booking_pos): papan operasional gabungan
       // (booking + order). Saat berjualan (booking_pos) ini = hub "Pesanan"
-      // (Aktif + Riwayat) — satu nama dengan web & pos_only, label "POS" yang
+      // (Aktif + Riwayat) - satu nama dengan web & pos_only, label "POS" yang
       // ambigu dibuang. Booking murni (tanpa penjualan) tetap "Operasi".
-      // Di pos_only papan ini TIDAK dipakai — diganti hub "Pesanan" di bawah.
+      // Di pos_only papan ini TIDAK dipakai - diganti hub "Pesanan" di bawah.
       if (auth.bookingEnabled && showOps)
         _Dest(
           icon: auth.hasPosActivity ? Icons.receipt_long_outlined : Icons.sensors_outlined,
@@ -181,7 +181,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           body: () => const OperationsScreen(),
         ),
       // Mode POS-only: hub "Pesanan" pakai OperationsScreen yang sama dengan
-      // booking_pos — permukaan konsisten, panel lengkap (cari + scan + chip
+      // booking_pos - permukaan konsisten, panel lengkap (cari + scan + chip
       // filter lane). OperationsScreen adaptif: di pos_only lane Live/Siap
       // disembunyikan, hanya Prioritas & Transaksi yang tampil.
       if (!auth.bookingEnabled && showOps)
@@ -191,7 +191,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           label: 'Pesanan',
           body: () => const OperationsScreen(),
         ),
-      // Mode POS-only: Laporan dinaikkan jadi destinasi (bukan aksi cepat) —
+      // Mode POS-only: Laporan dinaikkan jadi destinasi (bukan aksi cepat) -
       // sekaligus menyeimbangkan nav jadi 2+2 mengapit tombol tengah. Selalu
       // tampil (walau tanpa izin) supaya nav tetap seimbang; ReportsScreen
       // sendiri menampilkan state "belum punya izin" bila tak berizin.
@@ -245,7 +245,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   }
 
   void _pickAction(BuildContext context, _Action a) {
-    // Tutup penuh (reset _menuOpen + animasi), bukan sekadar reverse — kalau
+    // Tutup penuh (reset _menuOpen + animasi), bukan sekadar reverse - kalau
     // hanya reverse, ikon FAB (centerExpanded bergantung _menuOpen) tetap "X"
     // setelah balik dari halaman aksi.
     _closeMenu();
@@ -253,7 +253,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   }
 
   /// Overlay speed-dial: kartu aksi mengembang dari tombol tengah ke atas.
-  /// Tanpa scrim gelap — hanya penangkap ketukan transparan untuk menutup.
+  /// Tanpa scrim gelap - hanya penangkap ketukan transparan untuk menutup.
   /// [bottomOffset] = ruang dari tepi bawah sampai di atas pill.
   Widget _speedDial(BuildContext context, List<_Action> actions, double bottomOffset) {
     final t = _menuCtrl.value;
@@ -262,7 +262,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     final collapsed = _menuCollapsed;
 
     // Susunan item: menumpuk ke atas (dock bawah / collapsed), atau ke samping
-    // tombol + saat dock kiri/kanan — mengikuti posisi tombol tambah.
+    // tombol + saat dock kiri/kanan - mengikuti posisi tombol tambah.
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: dock == NavDock.right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -310,7 +310,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     final start = (order * 0.05).clamp(0.0, 0.4);
     final local = ((t - start) / (1 - start)).clamp(0.0, 1.0);
     // Halus & tak menarik perhatian: easeOut (tanpa overshoot), geser & skala
-    // tipis — cukup untuk terasa mulus, tak "pop".
+    // tipis - cukup untuk terasa mulus, tak "pop".
     final eased = Curves.easeOut.transform(local);
     final scale = 0.97 + 0.03 * eased;
     return Opacity(
@@ -377,7 +377,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     final rawContent = IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]);
 
     // Floating pill sama di semua ukuran; di layar lebar dibatasi lebarnya.
-    // Posisi (bawah-tengah) ditentukan Align di Stack — JANGAN pakai Center di
+    // Posisi (bawah-tengah) ditentukan Align di Stack - JANGAN pakai Center di
     // sini karena Center mengisi penuh & ikut memusatkan vertikal.
     // Menu ekstra hanya relevan saat ≥2 aksi. Bila berubah, pastikan tertutup.
     if (actions.length < 2 && (_menuOpen || _menuCtrl.value > 0)) {
@@ -442,7 +442,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
                 builder: (_, _) => _speedDial(context, actions, MediaQuery.of(context).viewPadding.bottom + 90),
               ),
             // Saat keyboard terbuka (mis. ketik pencarian), pill diluncurkan
-            // turun & dinonaktifkan — navigasi tak relevan saat mengetik, dan
+            // turun & dinonaktifkan - navigasi tak relevan saat mengetik, dan
             // pill mengambang di atas keyboard menutupi konten.
             Positioned.fill(
               child: FloatingNavHost(

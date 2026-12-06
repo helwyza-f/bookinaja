@@ -19,7 +19,7 @@ import (
 
 // moduleState = setelan + apakah modul EFEKTIF aktif (opt-in tenant AND plan
 // punya fitur inventory). Setting boleh dinyalakan di plan apa pun, tapi efek
-// (potong stok, blokir) hanya berlaku bila plan mendukung — selebihnya inert.
+// (potong stok, blokir) hanya berlaku bila plan mendukung - selebihnya inert.
 type moduleState struct {
 	Enabled        bool       `db:"inventory_enabled"`
 	AllowNegative  bool       `db:"inventory_allow_negative"`
@@ -48,7 +48,7 @@ var ErrInsufficientStock = errors.New("stok tidak mencukupi")
 // ErrItemNotTracked dikembalikan bila mencoba mutasi item yang tak dilacak stok.
 var ErrItemNotTracked = errors.New("item tidak dilacak stok")
 
-// ErrIngredientInUse: bahan masih dipakai resep menu — hapus dari resep dulu.
+// ErrIngredientInUse: bahan masih dipakai resep menu - hapus dari resep dulu.
 var ErrIngredientInUse = errors.New("bahan masih dipakai di resep")
 
 type Repository struct {
@@ -312,7 +312,7 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 }
 
 // SetTracking menyalakan/mematikan pelacakan stok + konfigurasi ringkas (satuan,
-// ambang) satu item — dipakai dari layar Inventory. Stok qty tak diubah di sini.
+// ambang) satu item - dipakai dari layar Inventory. Stok qty tak diubah di sini.
 func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID, req SetTrackingReq) (Item, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE fnb_items
@@ -889,7 +889,7 @@ func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenan
 }
 
 // ReturnBookingItemTx mengembalikan sebagian (fraction 0..1) stok bersih yang
-// terpotong untuk satu baris order_item booking — dipakai saat pesanan
+// terpotong untuk satu baris order_item booking - dipakai saat pesanan
 // dikurangi/dihapus dari rincian. Dicatat ber-ref order_item + void_return,
 // sehingga ReturnBookingSaleTx (batal booking) menghitung bersih & tak dobel.
 func (r *Repository) ReturnBookingItemTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID uuid.UUID, fraction float64, actorID *uuid.UUID) error {
@@ -1047,7 +1047,7 @@ func insertPurchaseExpenseTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID 
 	}
 	notes := "Stok masuk " + qty
 	if n := strings.TrimSpace(req.Note); n != "" {
-		notes += " — " + n
+		notes += ", " + n
 	}
 	id := uuid.New()
 	_, err := tx.ExecContext(ctx, `
@@ -1073,7 +1073,7 @@ func (r *Repository) DeleteIngredient(ctx context.Context, tenantID, itemID uuid
 		return false, nil, err
 	}
 	if sellable {
-		return false, nil, fmt.Errorf("item ini menu/produk — hapus dari halaman Menu")
+		return false, nil, fmt.Errorf("item ini menu/produk, hapus dari halaman Menu")
 	}
 	if err := r.db.SelectContext(ctx, &menus, `
 		SELECT DISTINCT fi.name FROM recipe_lines rl

@@ -30,10 +30,10 @@ import '../../state/auth_controller.dart';
 import '../../ui/mascot.dart';
 import '../../ui/analytics.dart';
 
-/// Tab **Jelajah** — satu feed gabungan tenant Booking & Makan, diurut terdekat
+/// Tab **Jelajah** - satu feed gabungan tenant Booking & Makan, diurut terdekat
 /// (Fase 1 rombak discovery ala app on-demand): location bar di atas, baris
 /// ikon kategori sbg pintasan by-intent, lalu feed kartu horizontal dengan
-/// badge jenis. Tanpa segmented Booking/Makan — jenis cukup dari badge kartu.
+/// badge jenis. Tanpa segmented Booking/Makan - jenis cukup dari badge kartu.
 /// Lihat docs/kategori-bisnis-taxonomy.md.
 class DiscoverScreen extends StatefulWidget {
   /// [isGuest] = dibuka dari Landing tanpa login (browse pra-login). Fitur yg
@@ -65,7 +65,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
       if (c.state.data == null) c.load();
-      // Aktivitas (authed) hanya untuk sesi login — guest tak punya akun.
+      // Aktivitas (authed) hanya untuk sesi login - guest tak punya akun.
       if (!widget.isGuest) {
         final mb = context.read<MyBookingsController>();
         if (mb.active.data == null) mb.loadActive();
@@ -94,7 +94,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   /// Ambil posisi untuk urutkan terdekat. [ask]=false (saat buka tab) TIDAK
-  /// memunculkan dialog izin — hanya pakai izin yang sudah diberikan, jadi tab
+  /// memunculkan dialog izin - hanya pakai izin yang sudah diberikan, jadi tab
   /// tak terasa "menyergap" izin. [ask]=true (tap location bar) baru minta izin
   /// secara eksplisit atas aksi user.
   Future<void> _ensurePosition({bool ask = false}) async {
@@ -254,7 +254,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   /// Feed v2 (arah premium): header bersih (avatar+sapaan+search, ikut scroll)
   /// + kategori sticky + blok konteks (kartu aktivitas, banner scan, judul
-  /// seksi) + daftar kartu tenant. Latar terang, kartu putih — tanpa hero band.
+  /// seksi) + daftar kartu tenant. Latar terang, kartu putih - tanpa hero band.
   Widget _feedScroll(
     bool tablet,
     List<TenantDirectoryItem> list,
@@ -268,7 +268,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(child: _topBar(context)),
-        // Filter kategori — sticky (nge-pin di bawah header saat scroll).
+        // Filter kategori - sticky (nge-pin di bawah header saat scroll).
         if (categories.isNotEmpty)
           SliverPersistentHeader(
             pinned: true,
@@ -414,7 +414,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             children: [
               Expanded(child: _searchFieldV2()),
               const SizedBox(width: 10),
-              // Scan QR meja — aksi sekunder (situasional, tak semua konteks),
+              // Scan QR meja - aksi sekunder (situasional, tak semua konteks),
               // jadi gaya ringan (card + aksen), bukan FAB dominan.
               InkWell(
                 borderRadius: BorderRadius.circular(BK.r16),
@@ -473,7 +473,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Search pill v2 — putih, rounded, shadow lembut.
+  /// Search pill v2 - putih, rounded, shadow lembut.
   Widget _searchFieldV2() => SizedBox(
         height: 48,
         child: DecoratedBox(
@@ -592,7 +592,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Seksi loyalti ringkas — hanya SATU kartu paling relevan (siap-tukar/paling
+  /// Seksi loyalti ringkas - hanya SATU kartu paling relevan (siap-tukar/paling
   /// dekat hadiah) + chip "+N kartu lain". Seluruh seksi → layar Kartu Loyalti.
   /// Ringkas & skalabel: tak menumpuk semua kartu di home.
   Widget _loyaltyStrip(BuildContext context) {
@@ -631,7 +631,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Kartu loyalti ringkas (satu, full-width) — kind-aware (stempel: progress &
+  /// Kartu loyalti ringkas (satu, full-width) - kind-aware (stempel: progress &
   /// sisa hadiah; poin: saldo poin). Footer: chip "+N kartu lain" bila ada.
   Widget _loyaltyCardFull(
       BuildContext context, LoyaltyCardView c, int more, VoidCallback openAll) {
@@ -713,13 +713,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Isi kartu aktivitas (tanpa margin luar) — dipakai single & carousel. Tap →
+  /// Isi kartu aktivitas (tanpa margin luar) - dipakai single & carousel. Tap →
   /// pindah ke tab Aktivitas (detail penuh di sana).
   Widget _activityCardBody(BuildContext context, CustomerBookingItem b) {
     final t = b.date;
     final timeStr = t != null
         ? '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'
-        : '—';
+        : '-';
     final eyebrow = b.isOrder ? 'PESANAN AKTIF' : 'BOOKING AKTIF';
     final title = b.tenantName.isNotEmpty ? b.tenantName : 'Aktivitasmu';
     final subParts = <String>[];
@@ -738,7 +738,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           child: Row(
             children: [
-              // Jam besar + label (gaya boarding-pass) — dipisah garis tipis.
+              // Jam besar + label (gaya boarding-pass) - dipisah garis tipis.
               if (t != null) ...[
                 Column(
                   mainAxisSize: MainAxisSize.min,
@@ -835,7 +835,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   /// First-run jujur saat direktori benar-benar kosong: bukan menyalahkan user
   /// ("coba kata kunci lain"), tapi menjelaskan & mengarahkan ke jalur utama
-  /// B2B2C — buka lewat QR/link dari tempatnya.
+  /// B2B2C - buka lewat QR/link dari tempatnya.
   Widget _firstRunEmpty(BuildContext context) {
     return StateView(
       mascot: MascotPose.happy,
@@ -888,7 +888,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return list;
   }
 
-  /// Baris pintasan kategori — pill inline (ikon + label sejajar), konsisten
+  /// Baris pintasan kategori - pill inline (ikon + label sejajar), konsisten
   /// dengan sisi web. "Semua" di depan mereset filter. Ikon & warna diturunkan
   /// dari kategori kanonik (booking=biru, makan=oranye).
   Widget _categoryRow(List<String> categories) {
@@ -918,7 +918,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  // Chip filter rounded-rect (sudut rSm/12) — ramping & flat, bukan kapsul
+  // Chip filter rounded-rect (sudut rSm/12) - ramping & flat, bukan kapsul
   // bulat. Inaktif: putih + garis tipis, ikon beraksen, teks ink2. Aktif:
   // terisi aksen penuh, ikon+teks putih, bayangan aksen lembut.
   Widget _catPill({
@@ -1010,7 +1010,7 @@ IconData _catIcon(String key) {
   }
 }
 
-/// Label pendek untuk pintasan (chip icon row) — beda dari label kanonik panjang.
+/// Label pendek untuk pintasan (chip icon row) - beda dari label kanonik panjang.
 String _catShortLabel(String key) {
   switch (key) {
     case 'gaming_hub':
@@ -1065,7 +1065,7 @@ bool? _isOpenNow(String openTime, String closeTime) {
   return close <= open ? (cur >= open || cur < close) : (cur >= open && cur < close);
 }
 
-/// Lonceng notifikasi di header — badge unread. Entry utama ke pusat notifikasi
+/// Lonceng notifikasi di header - badge unread. Entry utama ke pusat notifikasi
 /// dari home, menggantikan badge di tab Profil yang sulit ditemukan.
 class _NotificationBell extends StatelessWidget {
   final int unread;
@@ -1088,7 +1088,7 @@ class _NotificationBell extends StatelessWidget {
   }
 }
 
-/// Bar sticky tinggi tetap (filter kategori / judul seksi) — nge-pin di bawah
+/// Bar sticky tinggi tetap (filter kategori / judul seksi) - nge-pin di bawah
 /// hero sehingga hanya daftar kartu yang menggulung.
 class _PinnedBar extends SliverPersistentHeaderDelegate {
   final double height;
@@ -1109,7 +1109,7 @@ class _PinnedBar extends SliverPersistentHeaderDelegate {
 }
 
 /// Kartu tenant horizontal (Fase 1 rombak): thumbnail kiri + info kanan, badge
-/// jenis + rating + jarak + status buka. Padat, cepat dipindai — pengganti kartu
+/// jenis + rating + jarak + status buka. Padat, cepat dipindai - pengganti kartu
 /// gambar-atas 16:9.
 class _TenantCard extends StatelessWidget {
   final TenantDirectoryItem t;
@@ -1281,7 +1281,7 @@ class _TenantCard extends StatelessWidget {
         child: Text(label, style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
       );
 
-  /// Chip kapabilitas — apa yang bisa dilakukan customer di tempat ini
+  /// Chip kapabilitas - apa yang bisa dilakukan customer di tempat ini
   /// (Booking / Pesan di meja / Pesan online), diturunkan dari field asli
   /// direktori. Biru = booking, oranye = makan (F&B).
   List<Widget> _capabilityChips() {

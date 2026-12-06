@@ -5,7 +5,7 @@ import 'responsive.dart';
 
 /// Penyaji modal adaptif: di HP tampil sebagai bottom sheet (jangkauan jempol),
 /// di TABLET/desktop tampil sebagai dialog ter-center dgn lebar terbatas (bottom
-/// sheet yg melebar penuh terasa janggal di layar lebar — ikut Material 3).
+/// sheet yg melebar penuh terasa janggal di layar lebar - ikut Material 3).
 ///
 /// API-nya meniru [showModalBottomSheet] agar bisa drop-in: cukup ganti nama
 /// pemanggilan. Argumen khusus sheet (shape/enableDrag/dll) diabaikan di jalur
@@ -43,7 +43,7 @@ Future<T?> showAdaptiveSheet<T>({
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxH),
           // Keyboard sudah ditangani oleh Dialog (menambah viewInsets ke
-          // insetPadding-nya). JANGAN menambah padding lagi di sini — dulu bikin
+          // insetPadding-nya). JANGAN menambah padding lagi di sini - dulu bikin
           // isi terdorong dobel tinggi keyboard (field & tombol janggal/ketutup).
           child: builder(ctx),
         ),

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MIGRATION: 000129_loyalty_fase1_pos.up.sql
--- DESCRIPTION: Loyalty/CRM Fase 1 — sambungkan CRM stats + promo ke POS.
+-- DESCRIPTION: Loyalty/CRM Fase 1 - sambungkan CRM stats + promo ke POS.
 --   (a) Guard idempotensi accrual CRM (visit/spend/tier) dari transaksi POS.
 --   (b) Promo bisa ditebus dari sales_orders (bukan cuma booking).
 -- Lihat docs/loyalty-crm-retention-spec.md (Fase 1).

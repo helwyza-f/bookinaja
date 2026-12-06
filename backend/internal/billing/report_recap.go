@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// MonthlyRecap — kartu "Rekap Bulanan" yang layak dibagikan ke media sosial.
+// MonthlyRecap - kartu "Rekap Bulanan" yang layak dibagikan ke media sosial.
 // Satu bulan kalender di zona tenant. Booking dihitung per jadwal (start_time),
 // order kasir per created_at; batal/ditolak/void tak dihitung.
 type MonthlyRecap struct {
@@ -156,7 +156,7 @@ func (s *Service) MonthlyRecap(ctx context.Context, tenantID uuid.UUID, month st
 	return s.repo.MonthlyRecap(ctx, tenantID, month)
 }
 
-// GetMonthlyRecap — GET /reports/monthly-recap?month=YYYY-MM (default bulan ini).
+// GetMonthlyRecap - GET /reports/monthly-recap?month=YYYY-MM (default bulan ini).
 func (h *Handler) GetMonthlyRecap(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {

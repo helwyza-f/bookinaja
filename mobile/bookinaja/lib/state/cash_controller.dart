@@ -22,7 +22,7 @@ class CashController extends ChangeNotifier {
   String? _boundSlug; // workspace yang setelan/sesinya sedang dimuat
 
   /// Ikat ke workspace aktif. Bila berpindah workspace, buang state lama supaya
-  /// `ensureLoaded` menarik ulang setelan & sesi milik tenant baru — bukan sisa
+  /// `ensureLoaded` menarik ulang setelan & sesi milik tenant baru - bukan sisa
   /// tenant sebelumnya (CashController global sepanjang umur app).
   void bindTenant(String slug) {
     if (slug == _boundSlug) return;
@@ -40,7 +40,7 @@ class CashController extends ChangeNotifier {
   bool get pinEnabled => settingsLoaded && settings.hasPin;
   // Buka laci manual butuh PIN: PIN aktif & aksi drawer_open dilindungi.
   bool get drawerPinRequired => pinEnabled && settings.drawerProtected;
-  // PIN terakhir yang lolos verifikasi/diset — dikirim sbg current_pin saat ubah/hapus.
+  // PIN terakhir yang lolos verifikasi/diset - dikirim sbg current_pin saat ubah/hapus.
   String _knownPin = '';
 
   /// Verifikasi PIN di server. Return null bila benar, atau pesan error
@@ -62,7 +62,7 @@ class CashController extends ChangeNotifier {
     }
   }
   bool get sessionEnabled => settingsLoaded && settings.sessionEnabled;
-  // Hanya true bila setelan SUDAH termuat dari server — supaya UI (menu Kas,
+  // Hanya true bila setelan SUDAH termuat dari server - supaya UI (menu Kas,
   // tombol kasir) tak pernah dirender dari default pra-load lalu berkedip.
   bool get anyFeatureOn => settingsLoaded && (settings.drawerEnabled || settings.sessionEnabled);
 
@@ -70,7 +70,7 @@ class CashController extends ChangeNotifier {
   ///
   /// Dedupe via [_inflight]: panggilan non-force ikut menumpang load yang sedang
   /// berjalan. `force` WAJIB menghasilkan load selesai (tunggu yang berjalan lalu
-  /// muat ulang) — penting agar `ensureLoaded(force:true)` saat ganti workspace
+  /// muat ulang) - penting agar `ensureLoaded(force:true)` saat ganti workspace
   /// benar-benar menuntaskan settingsLoaded=true (kalau tidak, _AuthGate kedip
   /// splash karena mengira setelan belum termuat).
   Future<void> ensureLoaded({bool force = false}) async {
@@ -193,7 +193,7 @@ class CashController extends ChangeNotifier {
   Future<bool> openDrawerManual({String reason = 'manual'}) async {
     if (!settings.drawerEnabled) return false;
     final ok = await _printer.openDrawer(pin: settings.drawerPin);
-    // Jejak audit + refresh sesi di latar (best-effort) — jangan menahan
+    // Jejak audit + refresh sesi di latar (best-effort) - jangan menahan
     // umpan balik "Laci dibuka" menunggu round-trip server.
     unawaited(() async {
       try {
@@ -208,7 +208,7 @@ class CashController extends ChangeNotifier {
     return ok;
   }
 
-  /// Panaskan koneksi printer (Bluetooth) di latar — dipanggil saat sheet PIN
+  /// Panaskan koneksi printer (Bluetooth) di latar - dipanggil saat sheet PIN
   /// dibuka supaya begitu PIN benar, laci langsung terbuka tanpa menunggu
   /// sambung-ulang.
   void warmUpDrawer() {
@@ -218,7 +218,7 @@ class CashController extends ChangeNotifier {
 
   /// Dipanggil setelah pembayaran TUNAI sukses di POS. Best-effort & senyap:
   /// - refresh sesi (penjualan tunai dihitung server dari order, lihat backend
-  ///   cash.SessionCashReceipts) — TAK perlu catat 'sale' ke cash_movements
+  ///   cash.SessionCashReceipts) - TAK perlu catat 'sale' ke cash_movements
   ///   lagi; order yg dihapus otomatis keluar dari laci & feed.
   /// - pop laci bila diaktifkan
   /// Tak pernah melempar error yang bisa mengganggu alur checkout.

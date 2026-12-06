@@ -1,6 +1,6 @@
 -- Hapus mode "Direct sale"/"Hybrid": resource kini selalu "timed" (booking
 -- berbasis slot/jadwal). Barang yang dijual langsung tanpa jadwal masuk lewat
--- Menu (fnb), bukan resource — mirror kasir yang cuma jual satu jenis katalog.
+-- Menu (fnb), bukan resource - mirror kasir yang cuma jual satu jenis katalog.
 UPDATE resources
 SET operating_mode = 'timed'
 WHERE operating_mode <> 'timed';

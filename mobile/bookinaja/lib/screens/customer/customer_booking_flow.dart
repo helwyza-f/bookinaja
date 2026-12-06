@@ -22,7 +22,7 @@ import '../../ui/responsive.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
-/// (create_booking.dart), kecuali input data customer — customer sudah login,
+/// (create_booking.dart), kecuali input data customer - customer sudah login,
 /// jadi nama/nomor diambil dari akun.
 class CustomerBookingFlow extends StatefulWidget {
   final TenantProfile tenant;
@@ -49,7 +49,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   static const double _dateItemExtent = 62 + 8; // lebar chip + separator
 
-  // Auto-scroll ke step yang baru terungkap — hanya reveal pertama (mengikuti
+  // Auto-scroll ke step yang baru terungkap - hanya reveal pertama (mengikuti
   // admin), supaya mengubah pilihan lama tidak menyentak halaman.
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
@@ -257,7 +257,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     var cust = context.read<AuthController>().customer;
     if (cust == null) {
       // Guest boleh menyusun booking sampai sini; login digate di titik commit
-      // (bukan di depan) — memberi akun untuk retensi & mengisi nama/telepon.
+      // (bukan di depan) - memberi akun untuk retensi & mengisi nama/telepon.
       AnalyticsService.instance.log('auth_gate_shown', {'flow': 'booking'});
       await Navigator.of(
         context,
@@ -278,7 +278,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     if (created == null || created.id.isEmpty) {
       final err = _c.submitException;
       if (isSlotConflict(err)) {
-        // Slot keburu diambil orang lain — segarkan ketersediaan (setDate juga
+        // Slot keburu diambil orang lain - segarkan ketersediaan (setDate juga
         // mereset pilihan slot) lalu minta customer pilih ulang.
         await _c.setDate(_c.date);
         if (!mounted) return;
@@ -296,7 +296,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       );
       return;
     }
-    // Funnel TTFV: nilai pertama tercapai — booking terkonfirmasi dari app
+    // Funnel TTFV: nilai pertama tercapai - booking terkonfirmasi dari app
     // customer (dibedakan dari booking sisi admin via source).
     AnalyticsService.instance.log('order_confirmed', {
       'type': 'booking',
@@ -306,7 +306,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     unawaited(myBookings.loadAll());
     // Hanya tenant dengan tagihan di muka (DP/lunas: mode partial/full) yang
     // butuh bayar sekarang. Mode "none" (tanpa DP, bayar di tempat) langsung ke
-    // detail booking — pelunasan baru tersedia setelah sesi selesai.
+    // detail booking - pelunasan baru tersedia setelah sesi selesai.
     final mode = _c.preview?.paymentMode.toLowerCase() ?? '';
     final payNow = mode == 'partial' || mode == 'full';
     // Booking sudah dibuat → bersihkan stack flow (resource detail + form) & buka
@@ -426,7 +426,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     );
   }
 
-  // Judul seksi seragam (PAKET, JADWAL, SLOT MULAI, DURASI, dst) — satu gaya
+  // Judul seksi seragam (PAKET, JADWAL, SLOT MULAI, DURASI, dst) - satu gaya
   // agar hierarki tak "campur" antara step bernomor & label polos.
   Widget _label(String t) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
@@ -565,7 +565,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     if (picked != null) c.setDate(picked);
   }
 
-  // Skeleton saat memuat ketersediaan — tinggi mirip picker (tab + label + grid)
+  // Skeleton saat memuat ketersediaan - tinggi mirip picker (tab + label + grid)
   // supaya ganti tanggal tak menyentak (selaras admin).
   Widget _slotSkeleton() {
     Widget box(double h, {double w = double.infinity, double r = BK.rSm}) =>
@@ -655,9 +655,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     final maxDur = c.maxDuration;
     final reason = c.maxDurationCapReason;
     final capHint = reason == 'busy'
-        ? 'Maks $maxDur ${c.unitLabel} — dibatasi jadwal yang sudah terisi setelahnya.'
+        ? 'Maks $maxDur ${c.unitLabel}, dibatasi jadwal yang sudah terisi setelahnya.'
         : (reason == 'close' && maxDur <= 3)
-        ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
+        ? 'Maks $maxDur ${c.unitLabel}, sampai jam tutup.'
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1046,7 +1046,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           Expanded(
             child: Text(
               payLater
-                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka — bayar di tempat saat datang.'
+                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka, bayar di tempat saat datang.'
                   : 'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
             ),
@@ -1180,7 +1180,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     }
   }
 
-  /// Tebus hadiah stempel — kartu penuh → diskon ber-cap (XOR promo/poin).
+  /// Tebus hadiah stempel - kartu penuh → diskon ber-cap (XOR promo/poin).
   Widget _rewardRow(CustomerBookingController c) {
     if (c.hasReward) {
       return Container(
@@ -1388,7 +1388,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   // Penjelasan cara kerja promo BOGO (beli N gratis M lintas-booking). Dibuka
   // dari badge agar customer paham: promonya otomatis saat pesan >1 lapangan di
-  // slot yang sama — bukan tombol/kode.
+  // slot yang sama - bukan tombol/kode.
   void _showBogoExplainer(String label) {
     showModalBottomSheet<void>(
       context: context,
@@ -1446,7 +1446,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   'sama persis (lapangan boleh beda).'),
               _bogoStep(
                   3,
-                  'Lapangan berikutnya otomatis GRATIS — potongan muncul di '
+                  'Lapangan berikutnya otomatis GRATIS, potongan muncul di '
                   'ringkasan sebelum bayar. Tak perlu kode.'),
               const SizedBox(height: 10),
               Container(
@@ -1538,7 +1538,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   child: Text(
                     c.preview!.bogoPromoName.trim().isEmpty
                         ? 'Lapangan ini GRATIS (promo beli 1 gratis 1)'
-                        : 'Lapangan ini GRATIS — ${c.preview!.bogoPromoName}',
+                        : 'Lapangan ini GRATIS: ${c.preview!.bogoPromoName}',
                     style: BKText.bodySm.copyWith(
                       color: BK.live,
                       fontWeight: FontWeight.w800,

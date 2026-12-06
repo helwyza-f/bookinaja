@@ -54,7 +54,7 @@ export type AdminNavItem = {
   // Batasi item ke app_mode tertentu. Kosong/undefined = tampil di semua mode.
   modes?: AppMode[];
   // Kasir A (walk-in/customer) harus aktif (mirror auth_controller mobile
-  // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
+  // `kasirEnabled`) - beda dari `modes`: di `booking_pos` ikut toggle
   // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
   requiresKasir?: boolean;
   // true → fitur self-order (Pesan di Meja/Mandiri). Hanya untuk bisnis
@@ -101,19 +101,18 @@ export const MAIN_NAV_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; la
 export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
   // Kalender & Okupansi kini jadi tab di dalam layar Bookings (satu halaman,
-  // paritas mobile) — tak lagi entri nav terpisah.
+  // paritas mobile) - tak lagi entri nav terpisah.
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
   // "Pesanan" = papan order terbuka; "Kasir" = alur buat order. Keduanya nav
   // harian (tombol "Order baru" di board Pesanan tetap ada sbg shortcut).
   { label: "Pesanan", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
-  // --- "Lainnya" (collapsible) — dipakai sesekali, bukan tiap menit ---
+  // --- "Lainnya" (collapsible) - dipakai sesekali, bukan tiap menit ---
   { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true, hint: "Unit yang bisa dibooking" },
   { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Kelola item & harga jual" },
   { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
-  { label: "Scan Loyalti", icon: QrCode, href: "/admin/loyalty/scan", group: "manage", secondary: true, hint: "Tambah stempel / tebus hadiah pelanggan" },
   { label: "Analitik lanjutan", icon: BarChart3, href: "/admin/analytics", group: "finance", modes: ["booking_only", "booking_pos", "pos_only"], secondary: true, hint: "Jam ramai, unit & menu laku, pelanggan yang hilang" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
@@ -143,8 +142,7 @@ export const simpleOwnerUtilityNavKeys: WorkspaceUtilityNavItem["key"][] = [
 export const workspaceUtilityNavItems: WorkspaceUtilityNavItem[] = [
   { key: "upgrade", label: "Upgrade", icon: CreditCard, kind: "upgrade" },
   // Masuk "Lainnya" (dipakai sesekali, bukan harian):
-  { key: "business", label: "Profil bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route", lainnya: true, hint: "Identitas, jam, branding, landing" },
-  { key: "page_builder", label: "Page Builder", icon: Wand2, href: "/admin/page-builder", kind: "route", lainnya: true, hint: "Susun halaman bisnis" },
+  { key: "business", label: "Website", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route", lainnya: true, hint: "Analitik, profil, tampilan & halaman" },
   { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route", lainnya: true, hint: "Ajak teman, dapat bonus" },
   // Pinned paling bawah (pintu lanjutan):
   { key: "guide", label: "Bantuan", icon: LifeBuoy, href: "/admin/help", kind: "route" },
@@ -208,7 +206,7 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Staf & hak akses",
     group: "system",
   },
-  // CRM disembunyikan sementara (belum matang) — lihat CRM_RETENTION_VISIBLE.
+  // CRM disembunyikan sementara (belum matang) - lihat CRM_RETENTION_VISIBLE.
   ...(CRM_RETENTION_VISIBLE
     ? [
         {
@@ -221,7 +219,7 @@ export const settingsNavItems: AdminNavItem[] = [
       ]
     : []),
   {
-    // Master switch fnb_published (mirror dinein_publish_screen mobile) — hanya
+    // Master switch fnb_published (mirror dinein_publish_screen mobile) - hanya
     // relevan saat mode jual F&B (kasir / hibrida).
     label: "Halaman & pesanan online",
     href: "/admin/settings/terima-pesanan",
@@ -256,17 +254,17 @@ export const settingsNavItems: AdminNavItem[] = [
     group: "system",
   },
   {
-    // Hub pembayaran (mirror payment_settings_hub mobile) — kolaps metode,
+    // Hub pembayaran (mirror payment_settings_hub mobile) - kolaps metode,
     // gateway, nota, kebijakan bayar & pembatalan jadi satu pintu.
     label: "Pembayaran & kebijakan",
     href: "/admin/settings/pembayaran",
     icon: Wallet,
-    hint: "Metode, gateway, nota & kebijakan",
+    hint: "Metode bayar, DP & pembatalan",
     group: "finance",
   },
   {
     // Promo berlaku juga di kasir (apply-promo di order POS), jadi tampil di
-    // semua mode — mirror more_hub mobile (cukup izin promos.read).
+    // semua mode - mirror more_hub mobile (cukup izin promos.read).
     label: "Promo & voucher",
     href: "/admin/settings/promo",
     icon: TicketPercent,
@@ -275,7 +273,7 @@ export const settingsNavItems: AdminNavItem[] = [
     modes: ["booking_only", "booking_pos", "pos_only"],
   },
   {
-    // Aturan harga fleksibel (Pro) — mirror pricing_rules_screen mobile.
+    // Aturan harga fleksibel (Pro) - mirror pricing_rules_screen mobile.
     // Happy hour / peak berbasis hari & jam; relevan saat booking aktif.
     label: "Aturan harga",
     href: "/admin/settings/pricing-rules",
@@ -285,11 +283,11 @@ export const settingsNavItems: AdminNavItem[] = [
     modes: ["booking_only", "booking_pos"],
   },
   {
-    // Pertanyaan booking kustom (opsional) — tanpa entri ini header jatuh ke "Akun".
+    // Pertanyaan booking kustom (opsional) - tanpa entri ini header jatuh ke "Akun".
     label: "Pertanyaan booking",
     href: "/admin/settings/booking-questions",
     icon: ListChecks,
-    hint: "Opsional — tanya customer sebelum booking",
+    hint: "Opsional: tanya customer sebelum booking",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },
@@ -303,7 +301,7 @@ export const settingsNavItems: AdminNavItem[] = [
     modes: ["booking_only", "booking_pos"],
   },
   {
-    // Promo BOGO (beli 1 gratis 1 di jam sama) — hanya relevan untuk booking.
+    // Promo BOGO (beli 1 gratis 1 di jam sama) - hanya relevan untuk booking.
     label: "Promo BOGO",
     href: "/admin/settings/bogo-promos",
     icon: Gift,
@@ -328,7 +326,7 @@ export const settingsNavItems: AdminNavItem[] = [
     group: "system",
   },
   {
-    // Log aktivitas tenant (mirror activity_log_screen mobile) — akuntabilitas tim.
+    // Log aktivitas tenant (mirror activity_log_screen mobile) - akuntabilitas tim.
     label: "Log aktivitas",
     href: "/admin/settings/log-aktivitas",
     icon: History,

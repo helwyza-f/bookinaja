@@ -10,7 +10,7 @@ export type StatListRow = {
   valueClass?: string;
 };
 
-/** Paritas StatListCard mobile: pengganti "3 kotak sejajar" — satu kartu
+/** Paritas StatListCard mobile: pengganti "3 kotak sejajar" - satu kartu
  *  bergaris, label kiri & nilai kanan (tak terpotong di layar sempit). */
 export function StatList({ rows, className }: { rows: StatListRow[]; className?: string }) {
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-// Laporan Uang Masuk — paritas ReportKind.cashIn mobile. Semua pembayaran yang
+// Laporan Uang Masuk - paritas ReportKind.cashIn mobile. Semua pembayaran yang
 // benar-benar DITERIMA, per TANGGAL BAYAR (beda dgn Laporan Penjualan yang per
 // tanggal jadwal). DP hari ini utk booking minggu depan masuk di sini hari ini.
 // Sumber: /reports/cash-in → { items, total, summary: { total, entries,
@@ -205,7 +205,7 @@ export default function CashInReportPage() {
       <p className="px-1 text-xs text-slate-400">
         {ch.channel === "pos"
           ? "Pembayaran order kasir, dihitung saat uang diterima."
-          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
+          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini, beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
       </p>
 
       {loading ? (

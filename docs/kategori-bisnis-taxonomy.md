@@ -1,4 +1,4 @@
-# Taksonomi Kategori Bisnis — Booking vs Makan (Spec)
+# Taksonomi Kategori Bisnis - Booking vs Makan (Spec)
 
 > Status: **v1.0 locked** · Sumber tunggal kategori bisnis untuk onboarding, discovery, & seeding · Stack: **Go · Flutter · Next.js · Postgres**
 
@@ -14,7 +14,7 @@ Dokumen ini mengunci daftar kategori kanonik + mekanisme kategori custom.
   Kategori custom karena itu tak pernah nyasar ke segmen salah.
 - Tiap kategori kanonik punya 4 atribut: `key` (stabil, snake_case), `label`
   (tampilan), `model` (`booking` \| `fnb`), `icon`.
-- `key` **tidak pernah berubah** — dipakai untuk mapping ikon/warna & seeding
+- `key` **tidak pernah berubah** - dipakai untuk mapping ikon/warna & seeding
   template. `label` boleh disesuaikan.
 - `business_category` di DB tetap `VARCHAR(50)` bebas → kategori custom disimpan
   di kolom yang sama, tanpa migrasi.
@@ -31,7 +31,7 @@ Dokumen ini mengunci daftar kategori kanonik + mekanisme kategori custom.
 
 ---
 
-## 3. Kategori kanonik — Model Booking
+## 3. Kategori kanonik - Model Booking
 
 Empat kategori existing dipertahankan (sudah dipakai seeding di
 `internal/tenant/service.go` & web onboarding).
@@ -45,7 +45,7 @@ Empat kategori existing dipertahankan (sudah dipakai seeding di
 
 ---
 
-## 4. Kategori kanonik — Model Makan (F&B) · BARU
+## 4. Kategori kanonik - Model Makan (F&B) · BARU
 
 | key | label | icon | model |
 |---|---|---|---|
@@ -90,7 +90,7 @@ ke chip **"Lainnya"** / diurut terdekat. Kolom `fnb_category` terpisah **ditunda
 
 Kanonik didefinisikan **sekali** dan di-share, jangan hardcode berulang.
 
-- **Backend** — paket konstanta, mis. `internal/tenant/category.go`:
+- **Backend** - paket konstanta, mis. `internal/tenant/category.go`:
   ```go
   type BizCategory struct{ Key, Label, Model, Icon string }
   var CanonicalCategories = []BizCategory{ ... }  // 4 booking + 6 fnb
@@ -98,11 +98,11 @@ Kanonik didefinisikan **sekali** dan di-share, jangan hardcode berulang.
   func NormalizeCustomCategory(raw string) string
   ```
   Dipakai untuk: validasi onboarding, seeding template, & expose ke discovery.
-- **Endpoint publik** — `GET /public/business-categories` → kedua set + atribut,
+- **Endpoint publik** - `GET /public/business-categories` → kedua set + atribut,
   supaya mobile & web tak menyalin daftar.
-- **Mobile** — hapus daftar hardcode di `business_identity_screen.dart`; ambil
+- **Mobile** - hapus daftar hardcode di `business_identity_screen.dart`; ambil
   dari endpoint / cache. Chip discovery per-segmen dibangun dari set relevan.
-- **Web** — ganti array lokal di `workspaces/new/page.tsx` dengan endpoint yang sama.
+- **Web** - ganti array lokal di `workspaces/new/page.tsx` dengan endpoint yang sama.
 
 ---
 
@@ -111,20 +111,20 @@ Kanonik didefinisikan **sekali** dan di-share, jangan hardcode berulang.
 Taksonomi ini prasyarat untuk **Discover mode A** (segmen Booking/Makan).
 
 **Sudah dikerjakan:**
-- ✅ `internal/tenant/category.go` — konstanta kanonik + `CategoriesForMode`,
+- ✅ `internal/tenant/category.go` - konstanta kanonik + `CategoriesForMode`,
   `ModelForAppMode`, `NormalizeCustomCategory`, `CategoryLabel`, `CategoryIcon`.
-- ✅ `GET /public/business-categories[?mode=]` — sumber tunggal.
+- ✅ `GET /public/business-categories[?mode=]` - sumber tunggal.
 - ✅ Seeding default copy sadar-model (F&B dapat tagline "Pesan lebih cepat…" +
   warna oranye), `service.go` di `CreateTenant`.
 - ✅ Normalisasi kategori custom saat create (web "other" → key stabil).
 - ✅ `DineInFeedItem` + query menambah `business_category` & `category_label`.
-- ✅ Mobile: Discover **mode A** segmented (Booking/Makan) — `discover_screen.dart`.
+- ✅ Mobile: Discover **mode A** segmented (Booking/Makan) - `discover_screen.dart`.
 - ✅ Mobile onboarding: picker kategori Booking/Makan + "Lainnya" custom
   (`business_identity_screen.dart`).
 - ✅ Web onboarding: 6 kategori F&B + "other" (`workspaces/new/page.tsx`).
 
 **Belum (mengikuti Pendekatan "dua feed"):**
-- Segmen Booking memakai `/public/tenants` (urut prioritas) — **"terdekat" untuk
+- Segmen Booking memakai `/public/tenants` (urut prioritas) - **"terdekat" untuk
   booking belum ada** (perlu lat/lng di `/public/tenants`). Segmen Makan sudah
   urut-terdekat via `/public/discover/dinein`.
 - Konsumen endpoint `/public/business-categories` belum dipakai (mobile/web masih
@@ -138,5 +138,5 @@ Taksonomi ini prasyarat untuk **Discover mode A** (segmen Booking/Makan).
   cukup lewat custom?
 - **[?]** Batasi jumlah kategori custom unik per platform (moderasi) agar chip
   discovery tak meledak jadi ratusan nilai typo-an?
-- **[!]** Migrasi data existing: tenant lama tanpa kategori valid F&B — biarkan
+- **[!]** Migrasi data existing: tenant lama tanpa kategori valid F&B - biarkan
   apa adanya (fallback "Lainnya") atau minta admin set ulang saat login.

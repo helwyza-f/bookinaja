@@ -207,7 +207,7 @@ class _StaffNote extends StatelessWidget {
   }
 }
 
-/// Kartu status paket aktif — pill status + hitung mundur, dipakai di layar
+/// Kartu status paket aktif - pill status + hitung mundur, dipakai di layar
 /// langganan (juga bisa dipakai ulang di tempat lain).
 class SubscriptionStatusCard extends StatelessWidget {
   final SubscriptionInfo? sub;

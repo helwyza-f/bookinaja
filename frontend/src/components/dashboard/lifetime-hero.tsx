@@ -1,4 +1,4 @@
-// Hero Lifetime Deal — mirror _LifetimeHero mobile: gradasi hero brand
+// Hero Lifetime Deal - mirror _LifetimeHero mobile: gradasi hero brand
 // (biru → navy) + aksen emas, ikon ∞, dan ringkasan benefit.
 import Link from "next/link";
 import { Award, CheckCircle2, Infinity as InfinityIcon } from "lucide-react";
@@ -32,7 +32,7 @@ export function LifetimeHero({
         href ? "transition active:scale-[0.99]" : "",
       )}
     >
-      {/* Watermark ∞ besar di pojok — penanda "selamanya". */}
+      {/* Watermark ∞ besar di pojok - penanda "selamanya". */}
       <InfinityIcon
         aria-hidden
         className="pointer-events-none absolute -bottom-10 -right-4 h-36 w-36 text-amber-200/10"

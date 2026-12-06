@@ -10,13 +10,13 @@ device-simulator/.env
 device-simulator/*.exe
 device-simulator/device-simulator
 
-# Secrets produksi — jangan commit (pakai GitHub Secrets)
+# Secrets produksi - jangan commit (pakai GitHub Secrets)
 backend/.env.prod
 
 # Flutter Android build artifacts
 mobile/bookinaja/android/build/
 
-# Signing keys & sertifikat — JANGAN commit (private key material)
+# Signing keys & sertifikat - JANGAN commit (private key material)
 docs/bookinaja-signing-backup.zip
 docs/certificates.zip
 docs/*.der

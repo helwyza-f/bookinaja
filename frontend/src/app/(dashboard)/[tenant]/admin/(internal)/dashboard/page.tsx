@@ -22,11 +22,9 @@ import {
   Sparkles,
   Store,
   Wallet,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -36,6 +34,7 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { CashSessionDialog, useCashSession } from "@/components/pos/cash-session-button";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
+import { PasswordSetupBanner } from "@/components/dashboard/password-setup-banner";
 import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
 import {
   AdminSurfaceError,
@@ -51,6 +50,7 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
+import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import { DASH_ROWS } from "./dashboard-tile";
 import { BookingTile, LiveSessionTile, classifyActions } from "./dashboard-tiles";
@@ -161,7 +161,7 @@ const PRODUCT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-// Order kasir terbuka (bon berjalan / belum bayar / verifikasi bukti) —
+// Order kasir terbuka (bon berjalan / belum bayar / verifikasi bukti) -
 // sumber sama dgn mobile (GET /sales-orders/open → posActionOrders).
 type OpenOrderRow = { id: string };
 
@@ -223,7 +223,7 @@ const formatIDR = (value?: number) =>
 // Sembunyikan angka: ganti semua digit & pemisah dengan '*' (paritas _mask mobile).
 const maskDigits = (v: string) => v.replace(/[\d.,]/g, "*");
 
-// Rupiah ringkas untuk tile stat hero (mis. "Rp3,1jt", "Rp45rb") — paritas
+// Rupiah ringkas untuk tile stat hero (mis. "Rp3,1jt", "Rp45rb") - paritas
 // _rpShort mobile agar angka tak terpotong di panel sempit.
 const formatRpShort = (value?: number) => {
   const v = Number(value || 0);
@@ -256,7 +256,7 @@ const isSameDay = (date: string | undefined, target: Date) => {
     : false;
 };
 
-// Warna ikon aksi cepat — selaras aksen mobile (_QuickAction).
+// Warna ikon aksi cepat - selaras aksen mobile (_QuickAction).
 const QUICK_ACTION_TONES: Record<"blue" | "green" | "amber" | "indigo" | "red", string> = {
   blue: "bg-blue-50 text-[var(--bookinaja-600)] dark:bg-blue-500/15 dark:text-blue-300",
   green: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -284,13 +284,13 @@ export default function DashboardPage() {
   );
   const [onboardingSummary, setOnboardingSummary] =
     useState<OnboardingSummaryResponse | null>(null);
-  // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
+  // Transaksi kasir terakhir (mode pos_only) - paritas section "TRANSAKSI
   // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
   const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
-  // Transaksi/bon yang butuh perhatian (piutang / belum lunas) — paritas
+  // Transaksi/bon yang butuh perhatian (piutang / belum lunas) - paritas
   // section "BUTUH PERHATIAN" home kasir mobile.
   const [attentionTxns, setAttentionTxns] = useState<RecentTxnRow[]>([]);
-  // Sembunyikan omzet (ikon mata) — paritas _HeroShell mobile. Disimpan di
+  // Sembunyikan omzet (ikon mata) - paritas _HeroShell mobile. Disimpan di
   // localStorage (key sama 'home_omzet_hidden') agar konsisten antar kunjungan.
   const [omzetHidden, setOmzetHidden] = useState(false);
   useEffect(() => {
@@ -312,7 +312,7 @@ export default function DashboardPage() {
     });
   }, []);
   // Omzet hari ini mengikuti laporan revenue (sales_orders: booking + POS +
-  // self-order), BUKAN sekadar turunan /bookings — supaya sinkron dgn beranda
+  // self-order), BUKAN sekadar turunan /bookings - supaya sinkron dgn beranda
   // mobile untuk tenant pos_only/self-order yang penjualannya lewat kasir.
   const [revenueToday, setRevenueToday] = useState<{
     total: number;
@@ -368,7 +368,7 @@ export default function DashboardPage() {
         // (backend mengunci kanalnya).
         const allowReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
         // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
-        // laporan — selaras home kasir mobile.
+        // laporan - selaras home kasir mobile.
         const allowRecentTxns = appMode === "pos_only" && allowReports;
 
         const ymd = (d: Date) =>
@@ -396,7 +396,7 @@ export default function DashboardPage() {
             ? api.get("/bookings/pos/active")
             : Promise.resolve(null),
           // Jendela 60 hari ke belakang (lewat jadwal / perlu refund / kemarin)
-          // s.d. 30 hari ke depan (agenda berikutnya) — bukan seluruh histori.
+          // s.d. 30 hari ke depan (agenda berikutnya) - bukan seluruh histori.
           allowBookings
             ? api.get("/bookings", {
                 params: { from: ymd(new Date(Date.now() - 60 * 86400000)), to: ymd(new Date(Date.now() + 30 * 86400000)) },
@@ -653,11 +653,11 @@ export default function DashboardPage() {
     };
   }, [bookings, resources, sessions, subscription, revenueToday]);
 
-  // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
+  // Agenda "Berikutnya" (mirror dash.upcoming mobile) - booking yang jam
   // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
   const upcomingBookings = useMemo(() => {
     const nowMs = Date.now();
-    // Sesi yang dimulai lebih awal dari jadwal sudah ada di Sesi aktif —
+    // Sesi yang dimulai lebih awal dari jadwal sudah ada di Sesi aktif -
     // jangan tampil dua kali (paritas mobile).
     const liveIds = new Set(sessions.map((s) => s.id));
     return bookings
@@ -703,7 +703,7 @@ export default function DashboardPage() {
     [],
   );
 
-  // Chip trial/grace di header — hanya owner (billing area owner), paritas chip
+  // Chip trial/grace di header - hanya owner (billing area owner), paritas chip
   // trial/grace di _Header mobile.
   const trialChip = useMemo<{ label: string; tone: "grace" | "trial" } | null>(() => {
     if (!ownerOnly || !trialInfo) return null;
@@ -741,7 +741,7 @@ export default function DashboardPage() {
     return { yesterdayRevenue, delta, percent };
   }, [bookings, metrics.todayRevenue, revenueToday]);
 
-  // Pembagian kategori bersama (dashboard-tiles.ts) — sama dgn mobile.
+  // Pembagian kategori bersama (dashboard-tiles.ts) - sama dgn mobile.
   const classified = useMemo(() => classifyActions(sessions, bookings), [sessions, bookings]);
   const activeLive = classified.active;
   const overtimeSessions = classified.overtime.length;
@@ -787,14 +787,14 @@ export default function DashboardPage() {
       items.push({
         label: "Lewat jadwal",
         value: String(overdueCount),
-        detail: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
+        detail: "Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.",
         href: "/admin/dashboard/perlu-ditindak?kind=overdue",
         icon: CalendarClock,
         tone: "amber",
       });
     }
 
-    // Selesai tapi masih ada tagihan (piutang) — dulu salah masuk "Belum ditutup".
+    // Selesai tapi masih ada tagihan (piutang) - dulu salah masuk "Belum ditutup".
     if (canReadBookings && classified.unpaid.length > 0) {
       items.push({
         label: "Belum lunas",
@@ -834,7 +834,7 @@ export default function DashboardPage() {
     [actionQueue],
   );
 
-  // Trio stat hero — persis mobile (dashboard.dart): booking → Booking /
+  // Trio stat hero - persis mobile (dashboard.dart): booking → Booking /
   // Berlangsung / Akan datang; kasir (pos_only) → Transaksi / Diterima /
   // Piutang. TANPA tile "Customer" (mobile hero tak punya).
   const heroStats = useMemo<{ label: string; value: string }[]>(() => {
@@ -847,9 +847,9 @@ export default function DashboardPage() {
     }
     if (canManagePos) {
       return [
-        { label: "Transaksi", value: revenueToday ? String(revenueToday.entries) : "—" },
-        { label: "Diterima", value: revenueToday ? formatRpShort(revenueToday.paid) : "—" },
-        { label: "Piutang", value: revenueToday ? formatRpShort(revenueToday.outstanding) : "—" },
+        { label: "Transaksi", value: revenueToday ? String(revenueToday.entries) : "-" },
+        { label: "Diterima", value: revenueToday ? formatRpShort(revenueToday.paid) : "-" },
+        { label: "Piutang", value: revenueToday ? formatRpShort(revenueToday.outstanding) : "-" },
       ];
     }
     return [];
@@ -863,7 +863,7 @@ export default function DashboardPage() {
     upcomingBookings.length,
   ]);
 
-  // Badge hero — booking: "N perlu aksi"/"Semua beres"; kasir: "N struk"
+  // Badge hero - booking: "N perlu aksi"/"Semua beres"; kasir: "N struk"
   // (jumlah transaksi hari ini), paritas mobile.
   const heroBadge = useMemo<{ label: string; ok: boolean } | null>(() => {
     if (!bookingEnabled && canManagePos) {
@@ -934,12 +934,12 @@ export default function DashboardPage() {
 
   // Aksi cepat gaya mobile (_bookingQuick): Booking · Kasir · Kas · Laporan ·
   // Biaya, masing-masing kartu ikon berwarna. Tampil utk semua peran (termasuk
-  // owner) & digerbang per izin/fitur — menggantikan tombol "Baru" di toolbar.
+  // owner) & digerbang per izin/fitur - menggantikan tombol "Baru" di toolbar.
   const scope = { role, permission_keys: permissions };
   const canCreateBookings = ownerOnly || hasPermission(scope, "bookings.create");
   const canReadReports = ownerOnly || hasPermission(scope, ["reports.cashier", "reports.booking"]);
   // "Kas" buka dialog sesi kas in-place (paritas CashScreen mobile), bukan
-  // pindah halaman — hanya saat fitur sesi kas menyala untuk tenant ini.
+  // pindah halaman - hanya saat fitur sesi kas menyala untuk tenant ini.
   const cash = useCashSession();
   const quickActions = (
     [
@@ -970,6 +970,7 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
+      {ownerOnly ? <PasswordSetupBanner /> : null}
       {ownerOnly ? (
         <ProductTour
           active={Boolean(onboardingSummary?.is_published) && onboardingSummary?.tour_done === false}
@@ -1018,6 +1019,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {ownerOnly && showOnboarding && onboardingSteps.length ? (
+        <SetupChecklist
+          steps={onboardingSteps}
+          onDismiss={() => {
+            if (onboardingDismissKey) window.localStorage.setItem(onboardingDismissKey, "1");
+            setShowOnboarding(false);
+          }}
+        />
+      ) : null}
       {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
           badge perlu-aksi, panel stat trio. */}
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
@@ -1101,7 +1111,7 @@ export default function DashboardPage() {
           ) : null}
         </div>
 
-        {/* Panel stat trio (glass) — paritas _HeroStatPanel mobile. */}
+        {/* Panel stat trio (glass) - paritas _HeroStatPanel mobile. */}
         {heroStats.length ? (
           <div className="mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-white/16 bg-white/10">
             {heroStats.map((stat, index) => (
@@ -1128,7 +1138,7 @@ export default function DashboardPage() {
         ) : null}
       </section>
 
-      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) — kartu ikon berwarna. */}
+      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) - kartu ikon berwarna. */}
       {quickActions.length ? (
         <section className="space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
@@ -1167,7 +1177,7 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
-      {/* Dialog sesi kas (buka/tutup shift & kas masuk/keluar) — dipicu tile "Kas". */}
+      {/* Dialog sesi kas (buka/tutup shift & kas masuk/keluar) - dipicu tile "Kas". */}
       {cash.sessionEnabled || cash.drawerEnabled ? (
         <CashSessionDialog
           open={cash.dialogOpen}
@@ -1176,129 +1186,6 @@ export default function DashboardPage() {
         />
       ) : null}
 
-      {ownerOnly && showOnboarding && onboardingSteps.length ? (
-        <DashboardPanel
-          eyebrow="Onboarding owner"
-          title="Tenant baru kamu belum selesai disiapkan"
-          description="Checklist pendek untuk menuntaskan setup tenant."
-          actions={
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-lg"
-              onClick={() => {
-                if (onboardingDismissKey) {
-                  window.localStorage.setItem(onboardingDismissKey, "1");
-                }
-                setShowOnboarding(false);
-              }}
-            >
-              <X className="mr-2 h-4 w-4" />
-              Sembunyikan
-            </Button>
-          }
-        >
-          <div className="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                    Progress
-                  </div>
-                  <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                    {onboardingProgress}%
-                  </div>
-                </div>
-                <Badge className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-medium uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                  {completedOnboardingSteps}/{onboardingSteps.length} selesai
-                </Badge>
-              </div>
-              <div className="mt-4 h-2 rounded-full bg-slate-200 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-[var(--bookinaja-600)]"
-                  style={{ width: `${Math.max(onboardingProgress, 6)}%` }}
-                />
-              </div>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                <p>
-                  Fokus dulu ke identitas bisnis dan katalog resource. Dua area
-                  ini paling berpengaruh ke rasa “siap live”.
-                </p>
-                <p>
-                  Begitu itu rapi, owner biasanya jauh lebih enak lanjut ke
-                  metode bayar dan page builder.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {onboardingSteps.map((step, index) => (
-                <div
-                  key={step.id}
-                  className={cn(
-                    "rounded-lg border p-4 transition-colors",
-                    step.complete
-                      ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                      : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={cn(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                        step.complete
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200",
-                      )}
-                    >
-                      {step.complete ? (
-                        <CheckCircle2 className="h-5 w-5" />
-                      ) : (
-                        <step.icon className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                          Step {index + 1}
-                        </div>
-                        {step.required ? (
-                          <Badge className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium uppercase text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                            Prioritas
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                        {step.label}
-                      </div>
-                      <div className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                        {step.description}
-                      </div>
-                      <div className="mt-3">
-                        <Button
-                          asChild
-                          size="sm"
-                          className={cn(
-                            "rounded-lg",
-                            step.complete
-                              ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                              : "bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]",
-                          )}
-                        >
-                          <Link href={step.href} prefetch={false}>
-                            {step.complete ? "Review lagi" : "Lanjut setup"}
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </DashboardPanel>
-      ) : null}
 
       {loadError && !hasLoadedRef.current ? (
         <AdminSurfaceError
@@ -1316,7 +1203,7 @@ export default function DashboardPage() {
         />
       ) : (
         <>
-          {/* Perlu ditindak — paritas section "PERLU DITINDAK / BUTUH PERHATIAN"
+          {/* Perlu ditindak - paritas section "PERLU DITINDAK / BUTUH PERHATIAN"
               mobile (prioritas paling atas). */}
           {(bookingEnabled && canReadBookings) || canManagePos ? (
             <DashboardPanel
@@ -1398,7 +1285,7 @@ export default function DashboardPage() {
             </DashboardPanel>
           ) : null}
 
-          {/* Sesi aktif — paritas section "SESI AKTIF" mobile. */}
+          {/* Sesi aktif - paritas section "SESI AKTIF" mobile. */}
           {bookingEnabled && canReadBookings ? (
             <DashboardPanel
               eyebrow="Operasional"
@@ -1429,7 +1316,7 @@ export default function DashboardPage() {
             </DashboardPanel>
           ) : null}
 
-          {/* Transaksi terakhir — paritas section "TRANSAKSI TERAKHIR" home
+          {/* Transaksi terakhir - paritas section "TRANSAKSI TERAKHIR" home
               kasir mobile (hanya pos_only). */}
           {appMode === "pos_only" && canManagePos ? (
             <DashboardPanel
@@ -1512,7 +1399,7 @@ export default function DashboardPage() {
             </DashboardPanel>
           ) : null}
 
-          {/* BERIKUTNYA — agenda booking mendatang (mirror section "Berikutnya"
+          {/* BERIKUTNYA - agenda booking mendatang (mirror section "Berikutnya"
               dashboard mobile). Panel analitik (tren, leaderboard, transaksi
               terbaru) sengaja tak ditaruh di sini: pindah ke Analitik/Laporan
               agar dashboard seringkas mobile. */}

@@ -11,7 +11,7 @@ import 'package:flutter/widgets.dart';
 class TourTargets {
   TourTargets._();
 
-  /// Bar navigasi (floating pill) — dock bawah HP.
+  /// Bar navigasi (floating pill) - dock bawah HP.
   static final GlobalKey navKey = GlobalKey(debugLabel: 'tour_nav');
 
   /// Seksi ringkasan/omzet di dashboard.

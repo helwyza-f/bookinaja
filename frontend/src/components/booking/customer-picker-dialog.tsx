@@ -1,6 +1,6 @@
 "use client";
 
-// Pemilih pelanggan dari daftar CRM (cari nama/nomor) — paritas
+// Pemilih pelanggan dari daftar CRM (cari nama/nomor) - paritas
 // _CustomerPickerSheet mobile. Dipakai di Booking baru & Kasir.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -94,7 +94,7 @@ export function CustomerPickerDialog({
   const [sort, setSort] = useState<SortKey>("frequent");
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  // Cari & urut di server (halaman 50 teratas) — tak memuat semua pelanggan.
+  // Cari & urut di server (halaman 50 teratas) - tak memuat semua pelanggan.
   const [result, setResult] = useState<{ key: string; rows: PickableCustomer[]; total: number } | null>(null);
   const reqKey = `${query.trim()}|${sort}`;
   const loading = open && result?.key !== reqKey;

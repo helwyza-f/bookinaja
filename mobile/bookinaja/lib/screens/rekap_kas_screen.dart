@@ -12,7 +12,7 @@ import 'z_report_screen.dart';
 
 const _kMon = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const _kMonShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-/// Bar bulan sebagai AppBar bottom (pil + panah) — lebar-penuh, selaras dgn
+/// Bar bulan sebagai AppBar bottom (pil + panah) - lebar-penuh, selaras dgn
 /// header periode di layar Laporan lain.
 class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
   final String label;
@@ -61,7 +61,7 @@ class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
       );
 }
 
-/// Rekap Kas & Shift — riwayat sesi kas dikelompokkan per tanggal, tiap baris =
+/// Rekap Kas & Shift - riwayat sesi kas dikelompokkan per tanggal, tiap baris =
 /// satu sesi (shift). Label Pagi/Malam & kasir diturunkan dari data sesi. Ketuk
 /// → Z-Report sesi itu. Pemilih bulan di header (bukan periode omzet).
 class RekapKasScreen extends StatefulWidget {

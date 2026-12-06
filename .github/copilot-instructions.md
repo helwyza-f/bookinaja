@@ -186,12 +186,12 @@ docker-compose up -d
 
 ## Critical Implementation Notes
 
-- **Next.js Version**: Running Next.js 16.2.1 (very recent) — check `node_modules/next/dist/docs/` if APIs seem unfamiliar
+- **Next.js Version**: Running Next.js 16.2.1 (very recent) - check `node_modules/next/dist/docs/` if APIs seem unfamiliar
 - **React Version**: React 19.2.4 with new JSX transform
-- **TypeScript**: Strict mode enabled — all code must be type-safe
+- **TypeScript**: Strict mode enabled - all code must be type-safe
 - **Output Mode**: Frontend configured as `standalone` for Docker deployment
 - **Database Retry**: Backend retries 5 times before failing (handles migration timing)
-- **React Compiler**: Enabled in production — do not disable without cause
+- **React Compiler**: Enabled in production - do not disable without cause
 
 ## Development Workflow
 

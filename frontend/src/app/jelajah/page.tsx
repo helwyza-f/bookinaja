@@ -12,7 +12,7 @@ export const revalidate = 0;
 export const metadata: Metadata = {
   title: "Jelajah tempat, booking & pesan online | Bookinaja",
   description:
-    "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja — tanpa perlu login dulu.",
+    "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja, tanpa perlu login dulu.",
   alternates: { canonical: "/jelajah" },
   openGraph: {
     title: "Jelajah tempat, booking & pesan online | Bookinaja",
@@ -43,7 +43,7 @@ async function getInitialDiscoveryFeed(): Promise<DiscoveryFeedResponse | null> 
 }
 
 // Halaman jelajah = koleksi tempat (marketplace). Data organisasi & aplikasi
-// untuk bisnis ada di landing root `/` — tak diduplikasi di sini.
+// untuk bisnis ada di landing root `/` - tak diduplikasi di sini.
 const structuredData = [
   {
     "@context": "https://schema.org",
@@ -52,7 +52,7 @@ const structuredData = [
     url: "https://bookinaja.com/jelajah",
     inLanguage: "id-ID",
     description:
-      "Jelajah cafe, tempat, dan jasa di sekitarmu — booking & pesan online lewat Bookinaja.",
+      "Jelajah cafe, tempat, dan jasa di sekitarmu, booking & pesan online lewat Bookinaja.",
     isPartOf: { "@type": "WebSite", name: "Bookinaja", url: "https://bookinaja.com/" },
     breadcrumb: {
       "@type": "BreadcrumbList",

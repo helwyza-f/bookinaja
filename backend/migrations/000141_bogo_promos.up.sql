@@ -1,5 +1,5 @@
 -- BOGO beneran (blocker GOR/sport-center): "beli 1 lapangan GRATIS 1 di jam sama".
--- Jalur A — promo lintas-booking: tiap booking tetap 1 lapangan/1 transaksi, tapi
+-- Jalur A - promo lintas-booking: tiap booking tetap 1 lapangan/1 transaksi, tapi
 -- di antara booking customer yg sama pada (tanggal + jam mulai + durasi) yang sama
 -- dalam window promo → tiap (buy+get) lapangan, `get` lapangan terakhir GRATIS.
 -- buy=1,get=1 → ke-1 bayar, ke-2 gratis, dst. Mesin pairing ada di service.

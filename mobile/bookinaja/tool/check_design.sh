@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# check_design.sh — pagar design system Bookinaja mobile.
+# check_design.sh - pagar design system Bookinaja mobile.
 #
 # Tujuan: seluruh app pakai TOKEN (BK.* / BKText.*) dari lib/theme.dart, supaya
 # ganti tema/warna/bentuk cukup di satu tempat.
@@ -34,8 +34,8 @@ text_n=$(grep -rl --include='*.dart' 'TextStyle(fontSize' "$LIB" \
   | xargs grep -c 'TextStyle(fontSize' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
 
 echo "── Design guard ──────────────────────────────────────────────"
-printf "  radius literal  : %s  (warn — target BK.r*)\n" "$radius_n"
-printf "  TextStyle inline: %s  (warn — target BKText.*)\n" "$text_n"
+printf "  radius literal  : %s  (warn - target BK.r*)\n" "$radius_n"
+printf "  TextStyle inline: %s  (warn - target BKText.*)\n" "$text_n"
 
 if [ -n "$color_viol" ]; then
   cviol_n=$(printf '%s\n' "$color_viol" | wc -l | tr -d ' ')
@@ -51,4 +51,4 @@ fi
 
 printf "  warna mentah    : 0  \033[32m(OK)\033[0m\n"
 echo "──────────────────────────────────────────────────────────────"
-echo "OK — tidak ada warna mentah tak-bertoken."
+echo "OK - tidak ada warna mentah tak-bertoken."

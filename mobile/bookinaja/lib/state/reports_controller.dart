@@ -67,7 +67,7 @@ class _RangeState {
   List<InsightRow>? deletedByStaff; // dihapus per staf
 }
 
-/// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
+/// Hub Laporan v2 - mengelola rentang aktif + cache per-rentang. Section dimuat
 /// malas (lazy) agar buka tab tak menarik semua data sekaligus.
 class ReportsController extends ChangeNotifier {
   /// [autoLoad] false → jangan fetch/berlangganan realtime (dipakai dashboard
@@ -315,7 +315,7 @@ class ReportsController extends ChangeNotifier {
     notifyListeners();
     try {
       // Insight murni (series/metode/produk). Omzet per kanal TIDAK di-inject di
-      // sini — diambil UI dari bundle overview agar section tak tergantung urutan
+      // sini - diambil UI dari bundle overview agar section tak tergantung urutan
       // muat (dulu: skeleton menggantung bila ganti periode saat tab Penjualan).
       final data = await _repo.salesInsight(from: r.from, to: r.to);
       _state(r).sales = AsyncValue.data(data);
@@ -446,7 +446,7 @@ class ReportsController extends ChangeNotifier {
     _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
       // Segarkan overview rentang aktif. Section lazy yang SUDAH termuat ikut
       // di-refetch (bukan sekadar di-null-kan) agar tak tersangkut skeleton bila
-      // sedang ditampilkan — mis. tab Kas terbuka saat shift dibuka/ditutup.
+      // sedang ditampilkan - mis. tab Kas terbuka saat shift dibuka/ditutup.
       final st = _cur;
       final hadSales = st.sales?.hasData == true;
       final hadBreakdown = st.breakdown?.hasData == true;

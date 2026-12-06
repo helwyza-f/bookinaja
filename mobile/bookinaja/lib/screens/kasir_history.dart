@@ -52,7 +52,7 @@ class KasirHistoryScreen extends StatelessWidget {
   }
 }
 
-/// Daftar riwayat transaksi kasir (tanpa Scaffold) — bisa disematkan sebagai tab
+/// Daftar riwayat transaksi kasir (tanpa Scaffold) - bisa disematkan sebagai tab
 /// atau di dalam layar lain.
 class KasirHistoryList extends StatefulWidget {
   /// Padding kiri/kanan isi daftar. Default 16 untuk pemakaian berdiri sendiri
@@ -330,7 +330,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     });
   }
 
-  // Ringkasan: jumlah transaksi (terfilter) + total nominal — memberi bobot agar
+  // Ringkasan: jumlah transaksi (terfilter) + total nominal - memberi bobot agar
   // daftar tak terasa kosong/polos walau isinya sedikit.
   Widget _summary(int count, int total) {
     return Container(
@@ -354,7 +354,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   }
 
   // Kartu bergaya agenda (strip status · jam · nomor & kanal · status &
-  // nominal) — sama dgn tab Aktif & agenda Booking.
+  // nominal) - sama dgn tab Aktif & agenda Booking.
   Widget _row(BuildContext context, PosOrder o) {
     final st = _payStatus(o);
     final paid = _isPaid(o);
@@ -407,7 +407,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   }
 
 
-  // Booking final — gaya & warna sama dgn agenda layar Booking (bookingTone).
+  // Booking final - gaya & warna sama dgn agenda layar Booking (bookingTone).
   Widget _bookingRow(BuildContext context, Booking b) {
     final (soft, color) = bookingToneColors(bookingTone(b));
     String two(int n) => n.toString().padLeft(2, '0');

@@ -156,7 +156,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
                           child: Text('Gagal memuat promo: $_loadError',
                               style: BKText.captionN.copyWith(color: BK.crit)),
                         ),
-                      // Kotak cari hanya saat promonya banyak — biar nggak perlu
+                      // Kotak cari hanya saat promonya banyak - biar nggak perlu
                       // scroll panjang mencari satu kode.
                       if (_items.length > 6) ...[
                         _searchField(),
@@ -216,7 +216,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
         const SizedBox(height: 2),
         Text(
           _canCreate
-              ? 'Buat promo (diskon % atau nominal) — langsung bisa dipakai di order ini.'
+              ? 'Buat promo (diskon % atau nominal), langsung bisa dipakai di order ini.'
               : 'Belum ada promo yang berlaku untuk transaksi ini.',
           textAlign: TextAlign.center,
           style: BKText.hintN,
@@ -234,7 +234,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
     );
   }
 
-  /// Placeholder saat memuat — sebentuk dgn baris promo (badge + 2 garis +
+  /// Placeholder saat memuat - sebentuk dgn baris promo (badge + 2 garis +
   /// nominal) supaya sheet buka langsung seukuran kontennya & tak "loncat"
   /// mengecil setelah data datang.
   Widget _skeleton() {

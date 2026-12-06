@@ -1,6 +1,6 @@
 "use client";
 
-// Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan") — dipakai form
+// Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan") - dipakai form
 // booking publik & booking manual admin. Generik: pilih satu / beberapa /
 // isian singkat, opsional "Lain-lain (isi sendiri)".
 

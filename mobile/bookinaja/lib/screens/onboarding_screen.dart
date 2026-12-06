@@ -24,18 +24,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _controller = PageController();
   int _page = 0;
 
-  // Dua slide, fokus OUTCOME (bukan daftar fitur). Pitch bisnis TIDAK di sini —
+  // Dua slide, fokus OUTCOME (bukan daftar fitur). Pitch bisnis TIDAK di sini -
   // ada link "Punya bisnis?" di Landing. Onboarding consumer harus 1 fokus.
   static const _slides = <_OnboardingSlide>[
     _OnboardingSlide(
       asset: 'assets/mascot/onboard_discover.webp',
       title: 'Temukan & pesan\ntanpa antre',
-      body: 'Scan QR di meja atau buka link tempatnya — pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
+      body: 'Scan QR di meja atau buka link tempatnya, pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
     ),
     _OnboardingSlide(
       asset: 'assets/mascot/onboard_book.webp',
       title: 'Semua langgananmu,\nsatu tempat',
-      body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi — tinggal pesan lagi sekali ketuk.',
+      body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi, tinggal pesan lagi sekali ketuk.',
     ),
   ];
 
@@ -95,7 +95,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ),
-              // Lewati — pojok kanan atas, pil halus (tak shouty).
+              // Lewati - pojok kanan atas, pil halus (tak shouty).
               Positioned(
                 top: 14,
                 right: 24,
@@ -122,7 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-        // Teks — tipografi lebih halus (bobot 800, bukan 900 "berteriak").
+        // Teks - tipografi lebih halus (bobot 800, bukan 900 "berteriak").
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 28, 32, 0),
           child: Column(

@@ -18,7 +18,7 @@ import (
 
 // Handler memegang rahasia webhook dari environment. verifyToken = rahasia yang
 // dicocokkan Meta saat verifikasi; appSecret = App Secret Meta untuk memvalidasi
-// tanda tangan X-Hub-Signature-256 (opsional — bila kosong, validasi dilewati).
+// tanda tangan X-Hub-Signature-256 (opsional - bila kosong, validasi dilewati).
 type Handler struct {
 	verifyToken string
 	appSecret   string
@@ -65,7 +65,7 @@ func (h *Handler) Verify(c *gin.Context) {
 
 // Receive menangani POST event dari Meta (pesan masuk & status pengiriman).
 // Fase 1: validasi tanda tangan (bila appSecret ada), catat ringkas, lalu ack 200
-// cepat — Meta akan retry bila tak dapat 2xx. Pemrosesan lanjutan menyusul.
+// cepat - Meta akan retry bila tak dapat 2xx. Pemrosesan lanjutan menyusul.
 func (h *Handler) Receive(c *gin.Context) {
 	body, err := c.GetRawData()
 	if err != nil {
@@ -76,7 +76,7 @@ func (h *Handler) Receive(c *gin.Context) {
 
 	if h.appSecret != "" {
 		if !validSignature(h.appSecret, c.GetHeader("X-Hub-Signature-256"), body) {
-			log.Printf("[whatsapp] tanda tangan tidak valid — event diabaikan")
+			log.Printf("[whatsapp] tanda tangan tidak valid, event diabaikan")
 			c.Status(http.StatusUnauthorized)
 			return
 		}

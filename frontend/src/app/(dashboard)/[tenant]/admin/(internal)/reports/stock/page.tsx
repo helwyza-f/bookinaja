@@ -1,6 +1,6 @@
 "use client";
 
-// Laporan Stok (posisi saat ini) — PARITAS _StokSection reports_screen.dart
+// Laporan Stok (posisi saat ini) - PARITAS _StokSection reports_screen.dart
 // mobile: hero nilai stok, daftar item dilacak, HPP & untung per menu, riwayat
 // opname (dgn rincian selisih). Dulu web menaruhnya sbg tab di halaman Stok.
 import { useEffect, useState } from "react";
@@ -156,7 +156,7 @@ export default function StockReportPage() {
                             hour: "2-digit",
                             minute: "2-digit",
                           })
-                        : "—"}
+                        : "-"}
                     </span>
                     <span
                       className={cn(

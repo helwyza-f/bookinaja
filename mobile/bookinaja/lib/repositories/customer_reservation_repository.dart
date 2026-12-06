@@ -78,7 +78,7 @@ class BookingPreview {
 
 /// Format waktu sebagai wall-clock lokal tanpa suffix zona ("YYYY-MM-DDTHH:mm:ss").
 /// Backend menafsirkannya di timezone tenant (ParseInLocation), jadi jam yang
-/// dipilih customer = jam tenant — tanpa perlu database tz di sisi mobile.
+/// dipilih customer = jam tenant - tanpa perlu database tz di sisi mobile.
 String _isoWallClock(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}'
@@ -86,7 +86,7 @@ String _isoWallClock(DateTime d) {
 }
 
 /// Reservasi sisi customer lewat endpoint publik. Customer app selalu dalam
-/// keadaan login saat booking, jadi tak perlu alur guest→exchange — booking
+/// keadaan login saat booking, jadi tak perlu alur guest→exchange - booking
 /// dibuat langsung atas nama/nomor customer & auto-terhubung ke akunnya.
 class CustomerReservationRepository {
   CustomerReservationRepository(this._api);
@@ -129,7 +129,7 @@ class CustomerReservationRepository {
     );
   }
 
-  /// POST /public/promos/preview — validasi kode promo untuk booking.
+  /// POST /public/promos/preview - validasi kode promo untuk booking.
   Future<({bool valid, int discount, int finalAmount, String label, String message})> promoPreview({
     required String code,
     required String tenantId,
@@ -158,7 +158,7 @@ class CustomerReservationRepository {
     );
   }
 
-  /// GET /public/promos/active — daftar promo aktif tenant (opsional resource).
+  /// GET /public/promos/active - daftar promo aktif tenant (opsional resource).
   /// Dipakai untuk "lihat promo tersedia" agar customer tinggal pilih kodenya.
   Future<List<({String code, String name, String description, String label})>> activePromos({
     required String tenantId,
@@ -180,7 +180,7 @@ class CustomerReservationRepository {
     }).toList();
   }
 
-  /// GET /public/bogo-promos?tenant_id= — label promo BOGO aktif tenant (badge).
+  /// GET /public/bogo-promos?tenant_id= - label promo BOGO aktif tenant (badge).
   /// Best-effort; kembalikan kosong bila gagal.
   Future<List<String>> activeBogoLabels(String tenantId) async {
     try {
@@ -198,7 +198,7 @@ class CustomerReservationRepository {
     }
   }
 
-  /// GET /public/bogo-promos?tenant_id= — promo BOGO aktif lengkap (nama + window)
+  /// GET /public/bogo-promos?tenant_id= - promo BOGO aktif lengkap (nama + window)
   /// untuk explainer. Best-effort; kembalikan kosong bila gagal.
   Future<List<BogoPromo>> activeBogoPromos(String tenantId) async {
     try {
@@ -213,7 +213,7 @@ class CustomerReservationRepository {
     }
   }
 
-  /// POST /public/bookings/preview — total + DP server-authoritative untuk
+  /// POST /public/bookings/preview - total + DP server-authoritative untuk
   /// pilihan saat ini (tanpa membuat booking).
   Future<BookingPreview> preview({
     required String resourceId,
@@ -271,7 +271,7 @@ class CustomerReservationRepository {
     }
   }
 
-  /// POST `/public/bookings?slug=<tenantSlug>` — buat booking. Tenant di-resolve
+  /// POST `/public/bookings?slug=<tenantSlug>` - buat booking. Tenant di-resolve
   /// dari query slug (TenantIdentifier). Status default backend: pending.
   Future<CreatedBooking> createBooking({
     required String tenantSlug,

@@ -1,6 +1,6 @@
 "use client";
 
-// Panel Filter daftar booking — paritas _BookingFilterPanel mobile.
+// Panel Filter daftar booking - paritas _BookingFilterPanel mobile.
 // Layar ≥768px: dialog di tengah; layar sempit (HP/potret): bottom sheet.
 // Perubahan langsung berlaku; footer Reset + "Tampilkan N booking".
 
@@ -31,7 +31,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 /**
- * Label rentang tanggal (inklusif) — sama dgn bookingRangeLabel mobile:
+ * Label rentang tanggal (inklusif) - sama dgn bookingRangeLabel mobile:
  * 1 hari → "Rab, 18 Nov"; bulan sama → "18–24 Nov"; beda → "28 Nov – 4 Des".
  */
 export function bookingRangeLabel(r?: { from: Date; to: Date }): string {

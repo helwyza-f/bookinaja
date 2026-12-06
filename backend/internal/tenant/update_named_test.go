@@ -8,7 +8,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// Regresi: query Update memakai named param sqlx — titik dua di komentar SQL
+// Regresi: query Update memakai named param sqlx - titik dua di komentar SQL
 // ("kosong: klien") dibaca sbg param kosong → SEMUA simpan profil 500.
 func TestUpdateQueryNamedParamsBind(t *testing.T) {
 	src, err := os.ReadFile("repository.go")

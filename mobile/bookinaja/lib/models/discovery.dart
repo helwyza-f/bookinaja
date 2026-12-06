@@ -299,7 +299,7 @@ class TenantResource {
   final List<String> gallery;
   final List<TenantPackage> packages;
 
-  /// Add-on/F&B (itemType add_on) milik resource — bisa dipilih bersama paket
+  /// Add-on/F&B (itemType add_on) milik resource - bisa dipilih bersama paket
   /// utama. Dipisah dari [packages] karena bukan paket bookable mandiri.
   final List<TenantPackage> addons;
 

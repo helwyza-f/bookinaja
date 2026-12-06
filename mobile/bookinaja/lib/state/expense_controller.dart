@@ -3,7 +3,7 @@ import '../models/expense.dart';
 import '../repositories/expense_repository.dart';
 import 'async_value.dart';
 
-/// State layar Biaya Operasional — muat daftar + ringkasan dengan filter
+/// State layar Biaya Operasional - muat daftar + ringkasan dengan filter
 /// (kategori & rentang tanggal), pencarian lokal, plus tambah/edit/hapus.
 class ExpenseController extends ChangeNotifier {
   ExpenseController(this._repo) {
@@ -26,7 +26,7 @@ class ExpenseController extends ChangeNotifier {
   List<Expense> get items => state.data ?? const [];
 
   /// Kategori yang benar-benar dipakai dalam rentang termuat (untuk chip filter
-  /// dinamis) — bukan daftar tetap. Urut alfabet.
+  /// dinamis) - bukan daftar tetap. Urut alfabet.
   List<String> get usedCategories {
     final set = items
         .map((e) => e.category.trim())
@@ -37,7 +37,7 @@ class ExpenseController extends ChangeNotifier {
     return set;
   }
 
-  /// Filter kategori + pencarian (judul/kategori/vendor/catatan) — keduanya
+  /// Filter kategori + pencarian (judul/kategori/vendor/catatan) - keduanya
   /// LOKAL agar chip stabil (tak ikut menyusut saat satu kategori dipilih) &
   /// ganti kategori instan tanpa round-trip. Urut tanggal terbaru dulu.
   List<Expense> get filtered {
@@ -59,7 +59,7 @@ class ExpenseController extends ChangeNotifier {
     return list;
   }
 
-  /// Total pengeluaran untuk hasil terfilter saat ini (lokal — sadar kategori).
+  /// Total pengeluaran untuk hasil terfilter saat ini (lokal - sadar kategori).
   int get totalAmount => filtered.fold(0, (a, e) => a + e.amount);
 
   bool get isFilterActive =>
@@ -81,7 +81,7 @@ class ExpenseController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Total per kategori (hasil filter pencarian, abaikan filter kategori) —
+  /// Total per kategori (hasil filter pencarian, abaikan filter kategori) -
   /// untuk ringkasan "Per kategori". Urut nominal terbesar.
   List<(String, int, int)> get byCategory {
     final m = <String, (int, int)>{};
@@ -104,7 +104,7 @@ class ExpenseController extends ChangeNotifier {
   void setCategory(String c) {
     if (c == category) return;
     category = c;
-    notifyListeners(); // filter lokal — tak perlu muat ulang dari server.
+    notifyListeners(); // filter lokal - tak perlu muat ulang dari server.
   }
 
   void setRange(DateTime f, DateTime t) {

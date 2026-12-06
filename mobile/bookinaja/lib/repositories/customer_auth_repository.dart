@@ -18,7 +18,7 @@ class GoogleLoginOutcome {
 }
 
 /// Autentikasi pelanggan (customer) lewat endpoint `/public/customer/*`.
-/// Token yang diterbitkan membawa claim `customer_id` — backend memisahkan
+/// Token yang diterbitkan membawa claim `customer_id` - backend memisahkan
 /// customer dari staff berdasarkan claim ini. Tidak perlu memilih tenant:
 /// tenant di-resolve dari klaim/aksi berikutnya.
 class CustomerAuthRepository {
@@ -66,12 +66,12 @@ class CustomerAuthRepository {
     await _api.post('/public/customer/register/resend', body: {'phone': phone.trim()});
   }
 
-  /// Lupa password (WA OTP) — minta kode. POST /public/customer/password/reset/request.
+  /// Lupa password (WA OTP) - minta kode. POST /public/customer/password/reset/request.
   Future<void> requestPasswordResetOtp(String phone) async {
     await _api.post('/public/customer/password/reset/request', body: {'phone': phone.trim()});
   }
 
-  /// Lupa password (WA OTP) — verifikasi kode + set password baru.
+  /// Lupa password (WA OTP) - verifikasi kode + set password baru.
   /// POST /public/customer/password/reset/verify {phone, code, new_password}.
   Future<void> verifyPasswordResetOtp({required String phone, required String code, required String newPassword}) async {
     await _api.post('/public/customer/password/reset/verify', body: {
@@ -81,7 +81,7 @@ class CustomerAuthRepository {
     });
   }
 
-  /// Login Google (customer) — POST /public/customer/google/login {id_token}.
+  /// Login Google (customer) - POST /public/customer/google/login {id_token}.
   /// Dua kemungkinan:
   ///   - status 'authenticated' → token + profil; sesi disimpan, siap masuk.
   ///   - status 'needs_phone'   → belum tertaut; balik claimToken + profil.
@@ -103,7 +103,7 @@ class CustomerAuthRepository {
     );
   }
 
-  /// Tautkan akun Google ke nomor WA — POST /public/customer/google/claim
+  /// Tautkan akun Google ke nomor WA - POST /public/customer/google/claim
   /// {claim_token, phone, name?}. Backend mengirim OTP ke WA; lanjut [verifyOtp].
   Future<void> claimGoogle({required String claimToken, required String phone, String? name}) async {
     await _api.post('/public/customer/google/claim', body: {

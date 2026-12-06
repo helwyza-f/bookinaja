@@ -1,4 +1,4 @@
-# Cash Drawer Integration — Design Plan
+# Cash Drawer Integration - Design Plan
 
 Rencana integrasi laci kas (cash drawer) untuk Bookinaja POS/Kasir. Ditulis
 untuk skenario hardware **campur** (sebagian tenant punya laci nyambung ke
@@ -7,13 +7,13 @@ fallback yang aman.
 
 Dua lapisan dibedakan tegas:
 
-1. **Hardware layer** — cara laci fisik terbuka (pop). Kecil, mobile-only.
-2. **Cash-management layer** — sesi kas / shift (float, cash in/out, variance,
+1. **Hardware layer** - cara laci fisik terbuka (pop). Kecil, mobile-only.
+2. **Cash-management layer** - sesi kas / shift (float, cash in/out, variance,
    Z-report). Ini nilai bisnis sebenarnya; perlu backend.
 
 ---
 
-## STATUS IMPLEMENTASI (Fase 1 + 2 — selesai)
+## STATUS IMPLEMENTASI (Fase 1 + 2 - selesai)
 
 Backend & mobile sudah diimplementasikan mengikuti rencana ini.
 
@@ -41,7 +41,7 @@ tunai dari **booking** belum memicu pop/sale otomatis (bisa ditambah menyusul).
 
 ---
 
-## PRINSIP UTAMA — opt-in, nol friksi
+## PRINSIP UTAMA - opt-in, nol friksi
 
 **Tidak semua bisnis punya cash drawer** (dan banyak yang tak butuh sesi kas).
 Fitur ini **nice-to-have untuk yang punya saja**. Aturan yang mengikat seluruh
@@ -52,12 +52,12 @@ rencana ini:
   seperti sekarang.
 - **Nol jejak saat mati.** Kalau tidak diaktifkan → **tidak ada** tombol laci,
   banner shift, CTA "Buka shift", langkah checkout tambahan, atau kolom baru di
-  layar mana pun. Bukan tombol abu-abu — benar-benar tidak dirender.
+  layar mana pun. Bukan tombol abu-abu - benar-benar tidak dirender.
 - **Dua lapisan independen.** Bisa pakai pop laci **tanpa** sesi kas, atau sesi
   kas **tanpa** hardware laci (hitung manual). Mengaktifkan satu tak memaksa yang
   lain.
 - **Checkout tak pernah terblok.** Bayar tunai tetap satu ketuk. Sesi
-  kas/shift **tidak wajib** untuk transaksi — kalau shift tak dibuka, penjualan
+  kas/shift **tidak wajib** untuk transaksi - kalau shift tak dibuka, penjualan
   tetap jalan; movement kas hanya dicatat bila kebetulan ada shift terbuka.
 - **Discovery lewat Setelan, bukan dipaksakan.** Fitur ditemukan di
   Setelan → Nota/Printer → "Cash drawer" (kolaps, mati). Tak ada nag, tak ada
@@ -76,18 +76,18 @@ fitur ini ada kecuali mereka mencarinya.
   pakai `esc_pos_utils_plus` (punya `Generator.drawer(pin:)`) +
   `print_bluetooth_thermal` (`writeBytes`). Laci **nebeng koneksi printer ini**.
 - **Setelan nota/printer** disimpan di objek Tenant (`printer_enabled`,
-  `printer_status`, dst) via `/admin/receipt-settings` — laci ikut pola yang sama.
+  `printer_status`, dst) via `/admin/receipt-settings` - laci ikut pola yang sama.
 - **Permission POS** sudah ada: `pos.read`, `pos.order.add`, `pos.checkout`,
   `pos.cash.settle` ([`permissions.dart`](../mobile/bookinaja/lib/models/permissions.dart)
   ⟷ `internal/tenant/permissions.go`).
-- **Expenses** sudah ada (`000007_expenses`) — referensi pola tabel keuangan;
+- **Expenses** sudah ada (`000007_expenses`) - referensi pola tabel keuangan;
   cash-out shift bisa opsional tertaut ke expense.
-- **Audit log** tersedia (dipakai `UpdateReceiptSettings`) — tiap buka laci &
+- **Audit log** tersedia (dipakai `UpdateReceiptSettings`) - tiap buka laci &
   buka/tutup shift dicatat.
 
 ---
 
-## 1. Hardware layer — pop laci
+## 1. Hardware layer - pop laci
 
 ### Mekanisme
 Laci **tidak** terhubung ke HP/tablet. Ia colok ke printer via port RJ11/RJ12
@@ -130,7 +130,7 @@ absen sebagai default (pola sama seperti `receipt_show_addons`).
     return PrintBluetoothThermal.writeBytes(gen.drawer(pin: d));
   }
   ```
-- **Tombol "Buka laci"** manual di Kasir/POS — gated `pos.cash.settle`, tiap
+- **Tombol "Buka laci"** manual di Kasir/POS - gated `pos.cash.settle`, tiap
   tekan → audit log (siapa, kapan, alasan opsional).
 - **Auto-pop**: panggil `openDrawer` saat checkout tunai sukses (jika
   `open_on_cash`) dan/atau saat cetak struk (jika `open_on_print`).
@@ -141,12 +141,12 @@ absen sebagai default (pola sama seperti `receipt_show_addons`).
   - Setelan punya tombol **"Tes buka laci"** (seperti "Cetak tes").
 
 ### Estimasi Fase 1
-Kecil — service + setelan + tombol + audit hook. ~1 hari, tanpa backend selain
+Kecil - service + setelan + tombol + audit hook. ~1 hari, tanpa backend selain
 4 kolom setelan.
 
 ---
 
-## 2. Cash-management layer — sesi kas / shift
+## 2. Cash-management layer - sesi kas / shift
 
 Ini "mekanisme cash drawer" dalam arti POS sesungguhnya: mengikat uang fisik di
 laci ke catatan sistem agar selisih ketahuan.
@@ -154,7 +154,7 @@ laci ke catatan sistem agar selisih ketahuan.
 > **Sepenuhnya opsional & tak memblok.** Lapisan ini hanya muncul bila
 > `cash_session_enabled=true`. Bila mati: tak ada banner shift, tak ada CTA, dan
 > checkout tunai tetap satu ketuk. Bila hidup pun, membuka shift **tidak wajib**
-> untuk bertransaksi — `cash_movements(kind='sale')` hanya ditulis kalau
+> untuk bertransaksi - `cash_movements(kind='sale')` hanya ditulis kalau
 > kebetulan ada shift terbuka; kalau tidak, penjualan tetap jalan tanpa halangan.
 
 ### Alur
@@ -169,7 +169,7 @@ laci ke catatan sistem agar selisih ketahuan.
 | **Buka laci manual** | tanpa transaksi | audit saja |
 | **Tutup shift** | kasir input **kas fisik terhitung** | `variance = counted − expected` |
 
-Non-tunai (QRIS/transfer) **tidak** menyentuh `expected` laci — hanya tunai.
+Non-tunai (QRIS/transfer) **tidak** menyentuh `expected` laci - hanya tunai.
 
 ### Skema DB (migration `000077`, sesuaikan nomor)
 
@@ -220,7 +220,7 @@ CREATE INDEX idx_cash_mov_session ON cash_movements(session_id, created_at);
 | GET | `/admin/cash/session/:id/report` | `reports.read` | Z-report |
 
 `expected_amount` **dihitung server** saat close (float + Σsale_tunai + Σcash_in
-− Σcash_out) — jangan percaya angka dari client. Checkout tunai yang sudah ada
+− Σcash_out) - jangan percaya angka dari client. Checkout tunai yang sudah ada
 otomatis menulis `cash_movements(kind='sale')` ke shift terbuka.
 
 ### Mobile UI
@@ -237,18 +237,18 @@ otomatis menulis `cash_movements(kind='sale')` ke shift terbuka.
 - Z-report muncul di Laporan (`reports.read`).
 
 ### Estimasi Fase 2
-Sedang — 2 tabel + 5 endpoint + service (hitung expected, hook checkout tunai) +
+Sedang - 2 tabel + 5 endpoint + service (hitung expected, hook checkout tunai) +
 3–4 layar mobile. Beberapa hari.
 
 ---
 
 ## 3. Urutan rilis yang disarankan
 
-1. **Fase 1** (hardware pop + setelan + tombol manual + audit) — cepat, langsung
+1. **Fase 1** (hardware pop + setelan + tombol manual + audit) - cepat, langsung
    berguna, tak bergantung backend besar.
-2. **Fase 2** (sesi kas/shift) — dibangun di atas Fase 1; auto-pop saat checkout
+2. **Fase 2** (sesi kas/shift) - dibangun di atas Fase 1; auto-pop saat checkout
    tunai sekalian menulis `cash_movements`.
-3. **Paritas web** (opsional) — halaman POS web ikut tombol laci & shift bila
+3. **Paritas web** (opsional) - halaman POS web ikut tombol laci & shift bila
    diperlukan; hardware pop di web butuh WebUSB/Bluetooth (lebih terbatas),
    jadi kemungkinan web hanya sisi manajemen kas, hardware pop khusus mobile.
 

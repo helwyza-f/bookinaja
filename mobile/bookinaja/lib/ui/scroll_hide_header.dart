@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import '../theme.dart';
 
 /// Header katalog (mis. search + chip filter) yang menyembunyikan diri saat
-/// scroll turun & muncul saat scroll naik / di paling atas — pola kasir.
+/// scroll turun & muncul saat scroll naik / di paling atas - pola kasir.
 ///
 /// Header dirender sebagai overlay mengambang di atas [child] yang scrollable,
 /// jadi hide/show tak menggeser layout. [child] WAJIB diberi padding atas

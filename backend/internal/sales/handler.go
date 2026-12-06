@@ -128,7 +128,7 @@ func userIDFromContext(c *gin.Context) *uuid.UUID {
 }
 
 // pushActorFromContext mengembalikan id pemilik device-token untuk pelaku
-// request — SAMA dengan pemetaan di push.ownerFromContext (account → accountID,
+// request - SAMA dengan pemetaan di push.ownerFromContext (account → accountID,
 // admin/staff → userID). Dipakai agar notifikasi "pesanan baru" TIDAK dikirim
 // balik ke perangkat kasir yang membuatnya. Tak bisa pakai created_by_user_id
 // karena untuk sesi account-first, token terdaftar atas accountID (bukan userID).
@@ -173,7 +173,7 @@ func (h *Handler) CreateMenuOrder(c *gin.Context) {
 	c.JSON(http.StatusCreated, order)
 }
 
-// PreviewPricing — POST /public/pricing/preview {tenant_id, subtotal}. Mengembalikan
+// PreviewPricing - POST /public/pricing/preview {tenant_id, subtotal}. Mengembalikan
 // harga efektif setelah aturan harga fleksibel (untuk keranjang kasir/self-order).
 func (h *Handler) PreviewPricing(c *gin.Context) {
 	var req struct {
@@ -194,7 +194,7 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal, req.OptionExtra))
 }
 
-// PreviewPricingForStaff — POST /sales-orders/pricing-preview {subtotal}. Tenant
+// PreviewPricingForStaff - POST /sales-orders/pricing-preview {subtotal}. Tenant
 // dari konteks (kasir login). Untuk menampilkan harga efektif di keranjang kasir.
 func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -277,7 +277,7 @@ func (h *Handler) GetMyDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// CustomerCancelDineInOrder membatalkan self-order milik customer sendiri —
+// CustomerCancelDineInOrder membatalkan self-order milik customer sendiri -
 // hanya selama penyiapan masih "placed" & belum terbayar (guard di service).
 func (h *Handler) CustomerCancelDineInOrder(c *gin.Context) {
 	customerID, ok := customerIDFromContext(c)
@@ -729,7 +729,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
 }
 
-// POST /sales-orders/:id/apply-promo — terapkan kode promo pada order kasir.
+// POST /sales-orders/:id/apply-promo - terapkan kode promo pada order kasir.
 func (h *Handler) ApplyPromo(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -756,7 +756,7 @@ func (h *Handler) ApplyPromo(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// DELETE /sales-orders/:id/promo — lepas promo dari order kasir.
+// DELETE /sales-orders/:id/promo - lepas promo dari order kasir.
 func (h *Handler) RemovePromo(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -776,7 +776,7 @@ func (h *Handler) RemovePromo(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// POST /sales-orders/:id/apply-reward — tebus reward membership pada order kasir.
+// POST /sales-orders/:id/apply-reward - tebus reward membership pada order kasir.
 func (h *Handler) ApplyReward(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -796,7 +796,7 @@ func (h *Handler) ApplyReward(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// DELETE /sales-orders/:id/reward — lepas reward dari order kasir.
+// DELETE /sales-orders/:id/reward - lepas reward dari order kasir.
 func (h *Handler) RemoveReward(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -816,7 +816,7 @@ func (h *Handler) RemoveReward(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// POST /sales-orders/:id/apply-points — tukar poin loyalti jadi diskon di kasir.
+// POST /sales-orders/:id/apply-points - tukar poin loyalti jadi diskon di kasir.
 func (h *Handler) ApplyPoints(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -843,7 +843,7 @@ func (h *Handler) ApplyPoints(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// DELETE /sales-orders/:id/points — lepas tukar poin dari order kasir.
+// DELETE /sales-orders/:id/points - lepas tukar poin dari order kasir.
 func (h *Handler) RemovePoints(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -863,7 +863,7 @@ func (h *Handler) RemovePoints(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
-// DELETE /sales-orders/:id — soft-delete order (hapus dari laporan/daftar).
+// DELETE /sales-orders/:id - soft-delete order (hapus dari laporan/daftar).
 // Butuh permission orders.delete (owner-only default).
 func (h *Handler) SoftDelete(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -920,10 +920,10 @@ func (h *Handler) SetFulfillment(c *gin.Context) {
 
 // CancelNeedsManagerPin dipakai gerbang PIN Manajer (aksi order_cancel). Draft
 // kasir yang baru dibuat & belum dibayar dibatalkan otomatis oleh klien saat
-// keranjang berubah — itu tak perlu PIN. PIN wajib bila order sudah ada
+// keranjang berubah - itu tak perlu PIN. PIN wajib bila order sudah ada
 // pembayaran ATAU sudah "hidup" > 30 menit (open bill yang sudah jalan).
 // ItemEditNeedsManagerPin: ubah/hapus item bon terbuka butuh PIN (aksi
-// order_cancel) bila sudah ada pembayaran atau pesanan sudah diproses dapur —
+// order_cancel) bila sudah ada pembayaran atau pesanan sudah diproses dapur -
 // cegah item dihapus setelah pelanggan bayar. Bon belum dibayar bebas diedit.
 func (h *Handler) ItemEditNeedsManagerPin(c *gin.Context) bool {
 	tenantID, ok := tenantIDFromContext(c)

@@ -139,7 +139,7 @@ type SessionView struct {
 	// awareness (badge + prompt) agar kasir sadar sesi kemarin belum ditutup.
 	Stale bool `json:"stale"`
 	// Payments = penerimaan shift PER METODE (Tunai/QRIS/dll) pada rentang
-	// [opened_at, closed_at/now) — inti rekonsiliasi (Tunai = yang masuk laci).
+	// [opened_at, closed_at/now) - inti rekonsiliasi (Tunai = yang masuk laci).
 	// Sales = detail item terjual (Produk sales_order_items + Resource bookings),
 	// mode-aware. Keduanya di-scope ke shift, BEDA dari Laporan Penjualan (periode).
 	Payments []PaymentLine     `json:"payments"`
@@ -173,7 +173,7 @@ type OpenBill struct {
 }
 
 // OpenBillsSummary = peringatan sebelum tutup shift: bon terbuka & pembayaran
-// yang masih menunggu verifikasi. Hanya peringatan — shift tetap boleh ditutup.
+// yang masih menunggu verifikasi. Hanya peringatan - shift tetap boleh ditutup.
 type OpenBillsSummary struct {
 	Count               int        `json:"count"`
 	Total               int64      `json:"total"`

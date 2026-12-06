@@ -3,7 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../theme.dart';
 
-/// Preview full-screen landing/booking site tenant — WebView tinggi penuh,
+/// Preview full-screen landing/booking site tenant - WebView tinggi penuh,
 /// bisa di-scroll seluruh halaman. Dipakai dari hub Profil Bisnis & Halaman
 /// landing.
 class LandingPreviewScreen extends StatefulWidget {

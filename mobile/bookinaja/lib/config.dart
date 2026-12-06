@@ -24,7 +24,7 @@ class AppConfig {
 
   /// URL QR "Pesan di Meja" (https universal link, apex). App terpasang → buka
   /// app; tak ada → web `/table/<token>` → redirect ke landing tenant + konteks
-  /// meja. Token cukup — tenant di-resolve server-side.
+  /// meja. Token cukup - tenant di-resolve server-side.
   static String tableQrUrl(String token) => 'https://$linkHost/table/$token';
 
   /// Host CDN aset (Cloudflare custom domain di depan R2), mis. "cdn.bookinaja.com".
@@ -35,21 +35,21 @@ class AppConfig {
   /// menonaktifkan transform: --dart-define=CDN_HOST=
   static const String cdnHost = String.fromEnvironment('CDN_HOST', defaultValue: 'cdn.bookinaja.com');
 
-  /// Google Sign-In — Web client ID (dari Firebase/Google Cloud). Dipakai
+  /// Google Sign-In - Web client ID (dari Firebase/Google Cloud). Dipakai
   /// sebagai `serverClientId` agar idToken ber-audience yang divalidasi backend
   /// (GOOGLE_CLIENT_ID_WEB). Isi lewat:
   ///   --dart-define=GOOGLE_WEB_CLIENT_ID=xxxx.apps.googleusercontent.com
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    // Web client ID (publik, bukan rahasia) — jadi default agar `flutter run`
+    // Web client ID (publik, bukan rahasia) - jadi default agar `flutter run`
     // biasa langsung mengaktifkan Google Sign-In tanpa --dart-define.
     // HARUS = Web client (client_type 3) di google-services.json & backend
-    // GOOGLE_CLIENT_ID_WEB — audience idToken divalidasi ke sini.
+    // GOOGLE_CLIENT_ID_WEB - audience idToken divalidasi ke sini.
     defaultValue:
         '39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com',
   );
 
-  /// Google Sign-In — iOS client ID (dari GoogleService-Info.plist). Opsional;
+  /// Google Sign-In - iOS client ID (dari GoogleService-Info.plist). Opsional;
   /// bila kosong, plugin membaca dari plist.
   ///   --dart-define=GOOGLE_IOS_CLIENT_ID=xxxx.apps.googleusercontent.com
   static const String googleIosClientId = String.fromEnvironment(
@@ -60,7 +60,7 @@ class AppConfig {
   /// True bila Google Sign-In dikonfigurasi (tombol Google ditampilkan).
   static bool get googleEnabled => googleWebClientId.isNotEmpty;
 
-  /// Google Maps Platform API key — dipakai untuk panggilan HTTP Places
+  /// Google Maps Platform API key - dipakai untuk panggilan HTTP Places
   /// Autocomplete (New) & Geocoding di [LocationPickerScreen]. Key SDK peta
   /// (render map) dipasang terpisah di native: AndroidManifest.xml
   /// (com.google.android.geo.API_KEY) & iOS AppDelegate (GMSServices).

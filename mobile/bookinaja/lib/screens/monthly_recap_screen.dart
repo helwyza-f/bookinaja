@@ -12,7 +12,7 @@ import '../repositories/reports_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 
-/// Rekap Bulanan — kartu 9:16 yang layak di-screenshot / dibagikan ke Story.
+/// Rekap Bulanan - kartu 9:16 yang layak di-screenshot / dibagikan ke Story.
 /// Paritas web /admin/reports/recap (desain & isi sama). Sumber:
 /// GET /reports/monthly-recap?month=YYYY-MM.
 class MonthlyRecapScreen extends StatefulWidget {
@@ -261,7 +261,7 @@ class RecapCard extends StatefulWidget {
 
 class RecapCardState extends State<RecapCard>
     with SingleTickerProviderStateMixin {
-  // Animasi hanya intro sekali (1,6 dtk) lalu diam — tak ada loop terus-menerus
+  // Animasi hanya intro sekali (1,6 dtk) lalu diam - tak ada loop terus-menerus
   // supaya ringan di HP kelas bawah. Latar digambar statis sekali.
   late final AnimationController _intro = AnimationController(
     vsync: this,
@@ -330,7 +330,7 @@ class RecapCardState extends State<RecapCard>
       if (bookings > 0 && orders > 0) ('pesanan kasir', orders, false),
     ].take(4).toList();
 
-    // Glyph teks (bukan ikon Material) — sama persis dgn canvas web.
+    // Glyph teks (bukan ikon Material) - sama persis dgn canvas web.
     final highlights = <(String, String, String)>[
       if (_s('top_resource').isNotEmpty)
         ('★', 'Paling diminati', _s('top_resource')),
@@ -678,7 +678,7 @@ class RecapCardState extends State<RecapCard>
   }
 }
 
-/// Kilau: [x, y (fraksi), radius (×u), alpha] — salinan di web recap/page.tsx.
+/// Kilau: [x, y (fraksi), radius (×u), alpha] - salinan di web recap/page.tsx.
 const kRecapSparkles = <List<double>>[
   [0.66, 0.16, 3.5, 0.5],
   [0.9, 0.22, 2.5, 0.35],
@@ -733,7 +733,7 @@ class _RecapBgPainter extends CustomPainter {
       BK.gold.withValues(alpha: 0.22),
     );
 
-    // Posisi kilau tetap (fraksi lebar/tinggi, radius, alpha) — SAMA dgn web.
+    // Posisi kilau tetap (fraksi lebar/tinggi, radius, alpha) - SAMA dgn web.
     for (final k in kRecapSparkles) {
       final p = Offset(size.width * k[0], size.height * k[1]);
       final r = k[2] * u;

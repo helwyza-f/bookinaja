@@ -4,7 +4,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/tour_targets.dart';
 
-/// First-run Product Tour (Lapis B) — versi SPOTLIGHT: melubangi scrim gelap di
+/// First-run Product Tour (Lapis B) - versi SPOTLIGHT: melubangi scrim gelap di
 /// atas widget nyata (via GlobalKey di [TourTargets]) lalu menampilkan tooltip
 /// di dekatnya. Bila target tak terpasang/terlihat (mode/layar lain), langkah
 /// degradasi jadi kartu tengah. Selesai/lewati → markTourDone (server-side).

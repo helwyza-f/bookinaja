@@ -24,7 +24,7 @@ import '../utils/cdn_image.dart';
 import '../ui/mascot.dart';
 import '../ui/scroll_hide_header.dart';
 
-/// Layar admin: kelola menu F&B. Fokus operasional — toggle Ready/Habis cepat
+/// Layar admin: kelola menu F&B. Fokus operasional - toggle Ready/Habis cepat
 /// per item, plus tambah/edit lewat form ringkas.
 class FnbMenuScreen extends StatelessWidget {
   const FnbMenuScreen({super.key});
@@ -39,7 +39,7 @@ class FnbMenuScreen extends StatelessWidget {
 }
 
 /// Buka form "Tambah item menu" dari layar mana pun (mis. Kasir) tanpa pindah
-/// halaman — biar staf tak perlu keluar ke pengelolaan menu saat ada item yang
+/// halaman - biar staf tak perlu keluar ke pengelolaan menu saat ada item yang
 /// belum terdaftar. Membuat [FnbMenuController] transient (auto-load kategori)
 /// dari [FnbRepository] app-wide, menyimpan, lalu dispose. Mengembalikan item
 /// yang berhasil dibuat (null bila batal/gagal); pemanggil me-refresh daftarnya.
@@ -131,7 +131,7 @@ class _View extends StatelessWidget {
 
   Widget _content(BuildContext context, FnbMenuController c) {
     final grouped = c.grouped;
-    // Header (stats + search) auto-hide saat scroll — paritas kasir.
+    // Header (stats + search) auto-hide saat scroll - paritas kasir.
     return ScrollHideHeader(
       background: BK.bg,
       header: _header(context, c),
@@ -224,7 +224,7 @@ class _View extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          // Chip filter kategori (+ Habis) — menggantikan statistik item/habis.
+          // Chip filter kategori (+ Habis) - menggantikan statistik item/habis.
           SizedBox(
             height: 34,
             child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -426,7 +426,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   bool _available = true;
   bool _uploading = false;
   bool _saving = false;
-  // Inventory (stok). Harga beli TIDAK di sini — diisi saat "Terima stok".
+  // Inventory (stok). Harga beli TIDAK di sini - diisi saat "Terima stok".
   bool _track = false; // kelola stok aktif (stok satuan ATAU berbasis resep)
   bool _recipeMode = false; // true → tipe berbasis resep bahan baku
   bool _hadRecipe = false; // status resep saat form dibuka (utk cleanup)
@@ -529,7 +529,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   Future<void> _pickImage() async {
     try {
       // maxWidth 1080: Cloudflare resize di edge menangani downscale per konteks,
-      // jadi original tak perlu besar — hemat upload & storage.
+      // jadi original tak perlu besar - hemat upload & storage.
       final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1080);
       if (x == null) return;
       setState(() {
@@ -581,7 +581,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       isAvailable: _available,
       trackStock: simpleTrack,
       unit: unit,
-      // costPrice tak diubah dari editor — diperbarui saat "Terima stok".
+      // costPrice tak diubah dari editor - diperbarui saat "Terima stok".
       lowStockThreshold: simpleTrack ? threshold : null,
       clearThreshold: !simpleTrack || threshold == null,
     );
@@ -784,7 +784,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   /// aksen) yang jelas mengajak isi foto. Terisi → preview lebar dengan aksi
   /// Ganti / Hapus overlay. Foto berdampak besar di katalog kasir → sengaja
   /// diberi bobot visual paling atas di form.
-  /// Kotak foto (square) — kompak, bukan full-width. Kosong → ajakan aksen;
+  /// Kotak foto (square) - kompak, bukan full-width. Kosong → ajakan aksen;
   /// terisi → preview + badge hapus di pojok, ketuk untuk ganti.
   Widget _imageZone() {
     const size = 88.0;
@@ -885,7 +885,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     ]);
   }
 
-  /// Chip "+ Baru" — buka dialog input kategori kustom.
+  /// Chip "+ Baru" - buka dialog input kategori kustom.
   Widget _addCategoryChip() {
     return GestureDetector(
       onTap: _promptNewCategory,
@@ -982,8 +982,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     );
   }
 
-  /// Bagian Opsi — paritas ItemOptionsSection web.
-  /// Harga khusus per menu: tertutup default — link ringkas; terisi → ringkasan.
+  /// Bagian Opsi - paritas ItemOptionsSection web.
+  /// Harga khusus per menu: tertutup default - link ringkas; terisi → ringkasan.
   Widget _overrideBlock(MenuOptionCatalog cat, MenuOptionGroup g, List<MenuVariant> variants) {
     final ov = _optOverrides ?? _initialOverrides(cat);
     final ids = g.choices.map((c) => c.id).toSet();
@@ -1138,7 +1138,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     );
   }
 
-  /// Bagian Varian — paritas VariantsSection web. Menu ini = varian default;
+  /// Bagian Varian - paritas VariantsSection web. Menu ini = varian default;
   /// tiap varian lain = item sendiri (harga, stok & resep sendiri).
   Widget _variantsSection() {
     final canStock = context.read<AuthController>().hasFeature('inventory');
@@ -1328,7 +1328,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             size: 20, color: _available ? BK.live : BK.pend),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(_available ? 'Ready — tersedia dijual' : 'Habis — disembunyikan dari kasir',
+          child: Text(_available ? 'Ready: tersedia dijual' : 'Habis: disembunyikan dari kasir',
               style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
         ),
         Switch(
@@ -1341,7 +1341,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   }
 
   // Bagian inventory: aktifkan pelacakan stok + satuan, ambang menipis, harga beli.
-  // Jumlah stok TIDAK diedit di sini — via "Terima stok" di layar Inventory.
+  // Jumlah stok TIDAK diedit di sini - via "Terima stok" di layar Inventory.
   Widget _stockSection() {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1471,7 +1471,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           Text(
             _hadRecipe
                 ? (portions == null
-                    ? 'Menu olahan — stok dihitung dari bahan baku.'
+                    ? 'Menu olahan, stok dihitung dari bahan baku.'
                     : 'Cukup untuk $portions porsi (dari stok bahan).')
                 : 'Belum ada resep. Tambahkan bahan baku & takarannya.',
             style: BKText.captionN.copyWith(color: BK.ink3),

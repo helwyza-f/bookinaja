@@ -8,7 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../theme.dart';
 
-/// Satu meja untuk export batch — hanya yang dibutuhkan poster.
+/// Satu meja untuk export batch - hanya yang dibutuhkan poster.
 class TableQrEntry {
   final String url;
   final String tableLabel;
@@ -36,7 +36,7 @@ Future<Uint8List> buildTablesQrPdf({
   return doc.save();
 }
 
-/// Wordmark kecil Bookinaja — sama spt baris "powered by" di nota.
+/// Wordmark kecil Bookinaja - sama spt baris "powered by" di nota.
 const kPoweredBy = 'powered by Bookinaja';
 
 /// Render poster QR meja ke PNG (byte) siap unduh/cetak. Brand tenant di atas,
@@ -105,7 +105,7 @@ Future<Uint8List> buildTableQrPoster({
 
   // --- Instruksi ---
   final instrTp = _text(
-    'Scan untuk lihat menu & pesan langsung dari meja — tanpa antre di kasir.',
+    'Scan untuk lihat menu & pesan langsung dari meja, tanpa antre di kasir.',
     30,
     FontWeight.w500,
     BK.ink3,

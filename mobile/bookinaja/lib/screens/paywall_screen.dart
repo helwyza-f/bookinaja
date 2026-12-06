@@ -9,7 +9,7 @@ import '../theme.dart';
 import '../widgets/plan_cards.dart';
 import '../widgets/subscription_actions.dart';
 
-/// Paywall KONTEKSTUAL berupa bottom sheet — muncul saat menekan aksi terkunci
+/// Paywall KONTEKSTUAL berupa bottom sheet - muncul saat menekan aksi terkunci
 /// (buat item/booking/kasir) atau dari chip/kartu langganan. Header & nada ikut
 /// fase grace. Bisa ditutup (transaksi di fase lock sudah diblokir backend;
 /// paywall hanya penjelas + jalan upgrade). Berbagi [PlanCards] dengan

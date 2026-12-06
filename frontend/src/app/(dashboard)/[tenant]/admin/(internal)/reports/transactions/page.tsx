@@ -4,7 +4,7 @@ type SearchParams = { [key: string]: string | string[] | undefined };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || "";
 
-// ?promo_id=UUID&promo_label=NAMA&from=YYYY-MM-DD&to=YYYY-MM-DD — drill dari
+// ?promo_id=UUID&promo_label=NAMA&from=YYYY-MM-DD&to=YYYY-MM-DD - drill dari
 // "Pemakaian promo" (Penjualan). promo=KODE tetap didukung (tautan lama).
 export default async function TransactionsReportPage({
   searchParams,

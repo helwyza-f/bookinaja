@@ -72,19 +72,19 @@ void main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   // Data format tanggal Bahasa Indonesia (nama bulan/hari) untuk kalender & intl.
   await initializeDateFormatting('id_ID', null);
-  // Tahan native splash tetap di layar sampai app siap (booting selesai) — jadi
+  // Tahan native splash tetap di layar sampai app siap (booting selesai) - jadi
   // TAK ada splash-ganda / kedip: native langsung menyerahkan ke frame app.
   // Dilepas di [_AuthGate] saat booting selesai; ada safety-timeout di bawah
   // supaya tak pernah nyangkut bila bootstrap gagal/lama.
   FlutterNativeSplash.preserve(widgetsBinding: binding);
   Future<void>.delayed(const Duration(seconds: 8), FlutterNativeSplash.remove);
   // Android 15 (targetSdk 35) memaksa edge-to-edge: konten digambar di belakang
-  // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) —
+  // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) -
   // inset bawah ditangani global di MaterialApp.builder agar tak ada konten
   // ketutup nav bawah di layar mana pun.
   //
   // Edge-to-edge diaktifkan eksplisit (juga di Android < 15). Warna bar TIDAK
-  // diset — setStatusBarColor/setNavigationBarColor usang di Android 15 (Play
+  // diset - setStatusBarColor/setNavigationBarColor usang di Android 15 (Play
   // Console: "layar penuh mungkin tidak ditampilkan"); bar transparan otomatis
   // pada mode edge-to-edge. Cukup atur warna ikon.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -125,7 +125,7 @@ void main() async {
         authController.isLoggedIn && !authController.isCustomer,
   );
 
-  // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
+  // Push notification (FCM) - best-effort; gagal init tak menghentikan app.
   PushService.instance.bindApi(api);
   PushService.instance.onMessageReceived = () {
     // Segarkan HANYA inbox yang sesuai peran sesi aktif. Menyegarkan inbox
@@ -143,13 +143,13 @@ void main() async {
   // Analytics (best-effort, setelah Firebase.initializeApp di PushService).
   AnalyticsService.instance.init();
 
-  // Deep-link (app_links + FCM) — router terpusat ke layar.
+  // Deep-link (app_links + FCM) - router terpusat ke layar.
   DeepLinkService.instance.bind(authController);
   await DeepLinkService.instance.init();
 
-  // Cek kontrol update (soft/force) setelah UI siap — best-effort, non-blocking.
+  // Cek kontrol update (soft/force) setelah UI siap - best-effort, non-blocking.
   binding.addPostFrameCallback((_) => AppUpdateService.instance.check());
-  // Muat config runtime (mis. nomor WA support dari admin panel) — best-effort.
+  // Muat config runtime (mis. nomor WA support dari admin panel) - best-effort.
   AppRuntimeConfig.instance.load();
 
   final cashRepo = CashRepository(api);
@@ -356,7 +356,7 @@ class BookinajaAdmin extends StatelessWidget {
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           // Inset bawah global: edge-to-edge (Android 15) menaruh konten di
           // belakang nav bar. SafeArea bawah di sini melindungi SEMUA layar
-          // sekali jalan — tanpa menyentuh status bar/kamera cutout (top/kiri/
+          // sekali jalan - tanpa menyentuh status bar/kamera cutout (top/kiri/
           // kanan dibiarkan agar AppBar & layar full-bleed atas tetap normal).
           // SafeArea bersarang di dalam layar (mis. pill nav, pay bar) tidak
           // dobel karena inset sudah dikonsumsi di sini.
@@ -413,7 +413,7 @@ class _AuthGateState extends State<_AuthGate> {
     // tanpa gate splash (selaras dgn ganti-workspace). Idempoten.
     auth.onWorkspaceReady ??= (slug) async {
       final cash = context.read<CashController>();
-      // Setelan inventory (opt-in) — best-effort, tak menggate splash. Dibaca
+      // Setelan inventory (opt-in) - best-effort, tak menggate splash. Dibaca
       // sebelum await agar tak menyentuh context lintas async gap.
       final inv = context.read<InventoryController>();
       cash.bindTenant(slug);
@@ -427,7 +427,7 @@ class _AuthGateState extends State<_AuthGate> {
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);
     }
-    // Cold-open langsung ke browse (shell customer mode guest) — tanpa tembok
+    // Cold-open langsung ke browse (shell customer mode guest) - tanpa tembok
     // Landing. Login customer via tab Profil/aksi; login tenant/staff juga di
     // tab Profil ("Punya bisnis?"). Onboarding tetap tampil sekali di atas.
     if (!auth.isLoggedIn) return const CustomerHomeShell(guest: true);
@@ -436,7 +436,7 @@ class _AuthGateState extends State<_AuthGate> {
     // Akun bisnis tanpa No. WA (mis. daftar via Google) → lengkapi dulu.
     if (auth.needsPhone) return const AccountPhoneScreen();
     if (!auth.hasWorkspace) return const WorkspacePickerScreen();
-    // Resolve setelan kas SEBELUM HomeShell tampil — supaya gating menu Kas &
+    // Resolve setelan kas SEBELUM HomeShell tampil - supaya gating menu Kas &
     // tombol kasir sudah benar di frame pertama (tak "berkedip" muncul/hilang).
     // Splash Flutter identik native, jadi handoff tetap mulus. ensureLoaded aman
     // dari gagal/menggantung (menandai termuat walau error → pakai default).
@@ -474,7 +474,7 @@ class _HomeShellState extends State<HomeShell> {
       // booking di tenant pos_only (setBookingMode(true) tak memicu reload).
       final dash = context.read<DashboardController>();
       // Sadar-izin: staff dengan peran terbatas tetap dapat Home yang degrade
-      // (bukan "Gagal memuat") — fetch yang tak berizin dilewati.
+      // (bukan "Gagal memuat") - fetch yang tak berizin dilewati.
       dash.setPermissions(
         bookings: auth.can(Perm.bookingsRead),
         // Ringkasan booking beranda (paritas backend RequireBookingInsight):
@@ -536,7 +536,7 @@ class _HomeShellState extends State<HomeShell> {
       ], source: 'shell');
     }
     // Chrome navigasi (floating pill di HP / rail + master-detail di tablet)
-    // ditangani AdminShell — sumber tunggal destinasi & aksi utama per mode.
+    // ditangani AdminShell - sumber tunggal destinasi & aksi utama per mode.
     return const AdminShell();
   }
 }

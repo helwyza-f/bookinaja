@@ -14,7 +14,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/gplaces"
 )
 
-// GooglePlaceStatus — status sambungan profil Google Bisnis tenant.
+// GooglePlaceStatus - status sambungan profil Google Bisnis tenant.
 type GooglePlaceStatus struct {
 	Enabled bool   `json:"enabled"` // pencarian Google tersedia (key server ada)
 	PlaceID string `json:"place_id"`
@@ -89,7 +89,7 @@ func (h *Handler) GetGooglePlace(c *gin.Context) {
 	c.JSON(http.StatusOK, st)
 }
 
-// SearchGooglePlace GET /admin/google-place/search?q= — tanpa q: tebak dari
+// SearchGooglePlace GET /admin/google-place/search?q= - tanpa q: tebak dari
 // nama bisnis + titik pin tenant ("Apakah ini bisnis kamu?").
 func (h *Handler) SearchGooglePlace(c *gin.Context) {
 	tID, ok := ctxTenant(c)

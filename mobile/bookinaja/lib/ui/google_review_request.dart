@@ -8,13 +8,13 @@ import 'toast.dart';
 String googleReviewUrl(String placeId) =>
     'https://search.google.com/local/writereview?placeid=${Uri.encodeQueryComponent(placeId)}';
 
-/// Pesan ajakan ulasan Google — dikirim manual dari WhatsApp tenant sendiri.
+/// Pesan ajakan ulasan Google - dikirim manual dari WhatsApp tenant sendiri.
 String googleReviewMessage(String placeId, {String customerName = '', String tenantName = ''}) {
   final parts = customerName.trim().split(RegExp(r'\s+'));
   final name = parts.first.isNotEmpty ? parts.first : 'kak';
   final biz = tenantName.trim().isNotEmpty ? tenantName.trim() : 'kami';
   return 'Halo $name, terima kasih sudah berkunjung ke $biz 🙏\n\n'
-      'Kalau berkenan, bantu kami dengan ulasan singkat di Google ya — cukup 1 menit:\n'
+      'Kalau berkenan, bantu kami dengan ulasan singkat di Google ya, cukup 1 menit:\n'
       '${googleReviewUrl(placeId)}\n\n'
       'Terima kasih banyak! ⭐';
 }

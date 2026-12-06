@@ -27,7 +27,7 @@ export default function WorkspacesPage() {
         setAccount(me.account);
         setItems(me.workspaces);
         if (me.workspaces.length === 0) {
-          router.replace("/app/workspaces/new");
+          router.replace("/signup");
         }
       } catch {
         if (!alive) return;
@@ -179,7 +179,7 @@ export default function WorkspacesPage() {
   );
 }
 
-// Badge langganan — mirror _subPill mobile (SubView.of): grace didahulukan,
+// Badge langganan - mirror _subPill mobile (SubView.of): grace didahulukan,
 // lalu trial, lalu Lifetime (aktif tanpa tanggal akhir), lalu aktif.
 function SubBadge({ item }: { item: AuthMeResponse["workspaces"][number] }) {
   const status = String(item.subscription_status || "").toLowerCase();

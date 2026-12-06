@@ -1,32 +1,25 @@
 "use client";
 
 // Detail satu kartu loyalti customer (MIRROR app mobile). Poin → tampilan
-// gamified: hero saldo + nilai rupiah + tombol tukar (QR di dialog, terkunci bila
-// di bawah ambang minimum), "Cara kerja", lalu "Riwayat". Stempel → QR + grid
-// stempel + hadiah + "Riwayat".
+// gamified: hero saldo + nilai rupiah + status tukar (terkunci bila di bawah
+// ambang minimum), "Cara kerja", lalu "Riwayat". Stempel → grid stempel +
+// hadiah + "Riwayat". Tanpa QR: poin/hadiah dipakai langsung saat booking
+// (form booking / detail transaksi) atau saat bayar di kasir.
 // Sumber: GET /user/me/loyalty/card?tenant_id= + /user/me/loyalty/ledger?tenant_id=
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
   Gift,
   Lock,
   Plus,
-  QrCode,
   Redo2,
   ShoppingBag,
   Sparkles,
 } from "lucide-react";
 import api from "@/lib/api";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +79,6 @@ export default function LoyaltyCardDetailPage() {
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [ledgerLoading, setLedgerLoading] = useState(true);
-  const [qrOpen, setQrOpen] = useState(false);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -149,19 +141,13 @@ export default function LoyaltyCardDetailPage() {
       </div>
 
       {isPoints ? (
-        <PointsBody card={card} onRedeem={() => setQrOpen(true)} />
+        <PointsBody card={card} />
       ) : (
         <StampBody card={card} />
       )}
 
       <HistorySection loading={ledgerLoading} items={ledger} isPoints={isPoints} />
 
-      <QrDialog
-        open={qrOpen}
-        onOpenChange={setQrOpen}
-        token={card.qr_token}
-        min={card.min_redeem_points ?? 0}
-      />
     </div>
   );
 }
@@ -179,14 +165,14 @@ function BackLink() {
 }
 
 // ---- POIN: gamified --------------------------------------------------------
-function PointsBody({ card, onRedeem }: { card: CardView; onRedeem: () => void }) {
+function PointsBody({ card }: { card: CardView }) {
   const balance = Number(card.primary?.value) || 0;
   const rpPerPoint = card.rp_per_point ?? 0;
   const valueRp = balance * rpPerPoint;
   const min = card.min_redeem_points ?? 0;
   const canRedeem = balance > 0 && balance >= min;
   const redeemLabel = canRedeem
-    ? "Tukar poin"
+    ? "Bisa dipakai saat booking atau bayar di kasir"
     : balance <= 0
       ? "Belum ada poin"
       : `Min. ${min.toLocaleString("id-ID")} poin buat tukar`;
@@ -212,20 +198,15 @@ function PointsBody({ card, onRedeem }: { card: CardView; onRedeem: () => void }
             ? `≈ ${RP(valueRp)} buat diskon`
             : "Belanja untuk mulai kumpulkan poin"}
         </div>
-        <button
-          type="button"
-          onClick={canRedeem ? onRedeem : undefined}
-          disabled={!canRedeem}
+        <div
           className={cn(
-            "mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold transition-colors",
-            canRedeem
-              ? "bg-slate-950 text-white hover:bg-slate-800"
-              : "cursor-not-allowed bg-white/40 text-amber-900/70",
+            "mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-center text-sm font-extrabold",
+            canRedeem ? "bg-slate-950 text-white" : "bg-white/40 text-amber-900/70",
           )}
         >
-          {canRedeem ? <QrCode className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+          {canRedeem ? <Gift className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
           {redeemLabel}
-        </button>
+        </div>
       </div>
 
       {/* Cara kerja */}
@@ -298,11 +279,10 @@ function StampBody({ card }: { card: CardView }) {
             Hadiah siap ditebus
           </span>
         )}
-        <div className="rounded-xl bg-white p-3">
-          <QRCodeSVG value={card.qr_token} size={200} />
-        </div>
         <div className="text-center text-xs text-slate-500 dark:text-slate-400">
-          Tunjukkan ke kasir untuk tambah stempel / tebus hadiah
+          {ready
+            ? "Pakai hadiahnya saat booking berikutnya, di detail transaksi, atau saat bayar di kasir."
+            : "Stempel bertambah otomatis tiap transaksimu selesai & lunas."}
         </div>
       </div>
 
@@ -402,38 +382,5 @@ function HistorySection({
         </div>
       )}
     </div>
-  );
-}
-
-// ---- QR dialog (tukar poin di kasir) ---------------------------------------
-function QrDialog({
-  open,
-  onOpenChange,
-  token,
-  min,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  token: string;
-  min: number;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Tukar poin di kasir</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col items-center gap-4 pb-2">
-          <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            {min > 1
-              ? `Tunjukkan QR ini ke kasir. Minimal ${min.toLocaleString("id-ID")} poin per penukaran.`
-              : "Tunjukkan QR ini ke kasir untuk tukar poin jadi diskon."}
-          </p>
-          <div className="rounded-xl bg-white p-4">
-            <QRCodeSVG value={token} size={220} />
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

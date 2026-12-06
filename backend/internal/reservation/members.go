@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// MemberView — satu anggota (member) tenant + info customer untuk ditampilkan di
+// MemberView - satu anggota (member) tenant + info customer untuk ditampilkan di
 // daftar. Member bersifat per-tenant & penandaan manual oleh admin (Fase 1).
 type MemberView struct {
 	CustomerID uuid.UUID `db:"customer_id" json:"customer_id"`
@@ -31,7 +31,7 @@ var ErrMemberCustomerNotFound = errors.New("customer tidak ditemukan pada tenant
 
 // ── Repository ──────────────────────────────────────────────────────────────
 
-// ListMembers — anggota aktif tenant, terbaru dulu, dengan nama & nomor HP.
+// ListMembers - anggota aktif tenant, terbaru dulu, dengan nama & nomor HP.
 func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]MemberView, error) {
 	out := make([]MemberView, 0, 32)
 	err := r.db.SelectContext(ctx, &out, `
@@ -43,9 +43,9 @@ func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]Mem
 	return out, err
 }
 
-// customerInTenant — pastikan customer memang terkait tenant ini.
+// customerInTenant - pastikan customer memang terkait tenant ini.
 // Customer bersifat GLOBAL (customers.tenant_id sering NULL), jadi keterkaitan
-// ditentukan lewat transaksi (booking/sales_order) di tenant — sama seperti
+// ditentukan lewat transaksi (booking/sales_order) di tenant - sama seperti
 // daftar pelanggan tenant (internal/customer). Cek customers.tenant_id tetap
 // dipertahankan untuk data lama yg sudah ter-set.
 func (r *Repository) customerInTenant(ctx context.Context, tenantID, customerID uuid.UUID) (bool, error) {
@@ -59,7 +59,7 @@ func (r *Repository) customerInTenant(ctx context.Context, tenantID, customerID 
 	return ok, err
 }
 
-// UpsertMember — tandai customer sebagai member (atau aktifkan kembali).
+// UpsertMember - tandai customer sebagai member (atau aktifkan kembali).
 func (r *Repository) UpsertMember(ctx context.Context, tenantID, customerID uuid.UUID, note string) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO tenant_members (tenant_id, customer_id, is_active, note)
@@ -70,7 +70,7 @@ func (r *Repository) UpsertMember(ctx context.Context, tenantID, customerID uuid
 	return err
 }
 
-// DeactivateMember — lepas status member (soft: is_active=false, catatan tetap).
+// DeactivateMember - lepas status member (soft: is_active=false, catatan tetap).
 func (r *Repository) DeactivateMember(ctx context.Context, tenantID, customerID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tenant_members SET is_active = FALSE, updated_at = now()
@@ -119,7 +119,7 @@ func (s *Service) UnsetMember(ctx context.Context, tenantID, customerID string) 
 	return s.repo.DeactivateMember(ctx, tID, cID)
 }
 
-// MemberStatus — true bila customer anggota aktif tenant.
+// MemberStatus - true bila customer anggota aktif tenant.
 func (s *Service) MemberStatus(ctx context.Context, tenantID, customerID string) (bool, error) {
 	tID, err := uuid.Parse(tenantID)
 	if err != nil {

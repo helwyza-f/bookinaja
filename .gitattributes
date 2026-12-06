@@ -12,7 +12,7 @@
 *.sh     text eol=lf
 gradlew  text eol=lf
 
-# Berkas biner — jangan diutak-atik line ending / diff.
+# Berkas biner - jangan diutak-atik line ending / diff.
 *.png   binary
 *.jpg   binary
 *.jpeg  binary

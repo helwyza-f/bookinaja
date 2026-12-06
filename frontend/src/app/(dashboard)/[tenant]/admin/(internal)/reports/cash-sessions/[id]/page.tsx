@@ -1,6 +1,6 @@
 "use client";
 
-// Z-Report satu sesi kas — mirror `z_report_screen.dart` mobile. Dua state:
+// Z-Report satu sesi kas - mirror `z_report_screen.dart` mobile. Dua state:
 // BERJALAN (sesi terbuka, angka live) atau FINAL (tertutup, dgn selisih).
 // GET /admin/cash/session/:id/report. Web tak menggerakkan printer thermal →
 // tombol cetak sengaja dilewati (pola sama dgn settings/cash-drawer).
@@ -161,8 +161,8 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
         {open
           ? "Hitung fisik & selisih muncul setelah tutup buku"
           : variance === 0
-            ? "Kas cocok — selisih Rp0"
-            : `Ada selisih ${variance < 0 ? "-" : ""}${formatIDR(Math.abs(variance))} — perlu ditinjau`}
+            ? "Kas cocok, selisih Rp0"
+            : `Ada selisih ${variance < 0 ? "-" : ""}${formatIDR(Math.abs(variance))}: perlu ditinjau`}
       </div>
 
       {session.payments.length > 0 ? (
@@ -228,7 +228,7 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
               <div key={m.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0">
                   <div className="truncate text-sm text-slate-900 dark:text-white">
-                    {m.created_by_name?.trim() || "—"}
+                    {m.created_by_name?.trim() || "-"}
                   </div>
                   {m.reason ? <div className="truncate text-xs text-slate-400">{m.reason}</div> : null}
                 </div>

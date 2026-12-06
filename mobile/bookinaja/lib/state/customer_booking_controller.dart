@@ -98,7 +98,7 @@ class CustomerBookingController extends ChangeNotifier {
     return rewardValue < sub ? rewardValue : sub;
   }
 
-  /// true bila hadiah menutup penuh tagihan — untuk copy "sesi ini gratis"
+  /// true bila hadiah menutup penuh tagihan - untuk copy "sesi ini gratis"
   /// vs "potongan RpX". Tak bergantung useReward agar tombol pun akurat.
   bool get rewardFullyFree {
     final sub = preview?.grandTotal ?? total;
@@ -120,7 +120,7 @@ class CustomerBookingController extends ChangeNotifier {
   /// Ambang efektif: minimal poin yang valid ditukar sekali (>=1).
   int get effectiveMinRedeem => minRedeemPoints > 0 ? minRedeemPoints : 1;
 
-  /// Benar bila tukar poin benar-benar bisa dipakai di booking ini — saldo &
+  /// Benar bila tukar poin benar-benar bisa dipakai di booking ini - saldo &
   /// tagihan sama-sama memenuhi ambang minimum. Jadi gate tampilnya seksi tukar.
   bool get canRedeemPoints => pointsAvailable && maxRedeemablePoints >= effectiveMinRedeem;
 
@@ -173,7 +173,7 @@ class CustomerBookingController extends ChangeNotifier {
   bool get payNow => paymentMode == 'partial' || paymentMode == 'full';
 
   // Paket customer di sini semuanya berbasis jam/sesi (interday belum didukung
-  // di alur mobile — resource interday tetap bisa dibooking lewat web).
+  // di alur mobile - resource interday tetap bisa dibooking lewat web).
   int get unitMinutes {
     final minutes = pkg?.unitDuration ?? 60;
     return minutes > 0 ? minutes : 60;
@@ -181,7 +181,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   String get unitLabel => pkg?.unitLabel ?? 'jam';
 
-  /// Add-on resource (itemType add_on) — di luar bookablePackages. Bisa dipilih
+  /// Add-on resource (itemType add_on) - di luar bookablePackages. Bisa dipilih
   /// bersama paket utama, seperti sisi admin.
   List<TenantPackage> get addons => resource.addons;
 
@@ -201,7 +201,7 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   /// item_ids untuk booking: paket utama dulu, lalu add-on terpilih (urutan
-  /// penting — backend menganggap indeks 0 sebagai paket utama).
+  /// penting - backend menganggap indeks 0 sebagai paket utama).
   List<String> get _itemIds => [
     if (pkg != null) pkg!.id,
     ...addons.where((a) => selectedAddonIds.contains(a.id)).map((a) => a.id),
@@ -402,7 +402,7 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   /// Pre-select slot yg dibawa dari PDP (peek) sekali availability termuat.
-  /// Hanya bila slotnya benar-benar ada, tersedia & belum lewat — kalau tidak,
+  /// Hanya bila slotnya benar-benar ada, tersedia & belum lewat - kalau tidak,
   /// diam (fallback ke perilaku pilih manual, tanpa regresi).
   void _consumePendingSlot() {
     final target = _pendingStartMin;
@@ -474,7 +474,7 @@ class CustomerBookingController extends ChangeNotifier {
       rewardLabel = info.rewardLabel;
       notifyListeners();
     } catch (_) {
-      // abaikan — opsi tukar poin tak muncul
+      // abaikan - opsi tukar poin tak muncul
     }
   }
 

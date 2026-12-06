@@ -27,6 +27,7 @@ import (
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
+	"github.com/helwiza/backend/internal/siteanalytics"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
@@ -68,4 +69,5 @@ type Config struct {
 	ReviewHandler         *review.Handler
 	MembershipHandler     *membership.Handler
 	LoyaltyHandler        *loyalty.Handler
+	SiteAnalyticsHandler  *siteanalytics.Handler
 }

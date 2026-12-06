@@ -24,19 +24,19 @@ tautan masuk (app_links) **dan** notifikasi FCM ([lib/ui/push_service.dart] →
 
 ## Yang SUDAH jalan tanpa konfigurasi tambahan
 - **Custom scheme `bookinaja://`** (Android intent-filter + iOS CFBundleURLSchemes)
-  — self-contained. FCM deep-link & `bookinaja://order/<id>` langsung berfungsi.
+  - self-contained. FCM deep-link & `bookinaja://order/<id>` langsung berfungsi.
 - **FCM tap** → router yang sama.
 
 ## Yang perlu dituntaskan agar tautan HTTPS (email) buka app
 Tautan email pakai `https://bookinaja.com/...`. Agar membuka app (bukan hanya
 browser), perlu **App Links (Android)** & **Universal Links (iOS)**:
 
-### 1) Host file verifikasi (server web bookinaja.com) — ANDROID
+### 1) Host file verifikasi (server web bookinaja.com) - ANDROID
 `frontend/public/.well-known/assetlinks.json` sudah **terisi fingerprint DEBUG**:
 `B1:11:71:...:67:95`.
 
 > ⚠️ PENTING soal signing: `android/app/build.gradle` saat ini memakai
-> `signingConfig = signingConfigs.getByName("debug")` — semua build (termasuk
+> `signingConfig = signingConfigs.getByName("debug")` - semua build (termasuk
 > "release") ditandatangani key **debug**, jadi fingerprint di atas berlaku
 > untuk build yang kamu bagikan sekarang. **Sebelum publish ke Play Store**,
 > buat release key (atau pakai Play App Signing) lalu **tambahkan** SHA-256-nya
@@ -52,7 +52,7 @@ Deploy frontend, lalu verifikasi live:
 Setelah file live & benar, Android akan `autoVerify` App Links otomatis (mungkin
 perlu re-install app). Tanpa file, custom scheme `bookinaja://` tetap jalan.
 
-### 2) iOS Universal Links — DITUNDA
+### 2) iOS Universal Links - DITUNDA
 `apple-app-site-association` → butuh Apple **Team ID** & akun Apple Developer
 sendiri (saat ini akun masih milik PT). Ditunda; custom scheme `bookinaja://`
 tetap berfungsi di iOS untuk FCM. Isi `REPLACE_WITH_APPLE_TEAM_ID` + sajikan
@@ -63,10 +63,10 @@ Verifikasi live:
 - `https://bookinaja.com/.well-known/apple-app-site-association`
 
 Saat akun Apple siap: tambah capability **Associated Domains** di target Runner
-(`applinks:bookinaja.com`) via Xcode. Android tak perlu langkah tambahan —
+(`applinks:bookinaja.com`) via Xcode. Android tak perlu langkah tambahan -
 `autoVerify="true"` sudah di manifest.
 
-### 3) Tautan email backend — sudah siap
+### 3) Tautan email backend - sudah siap
 Link email sudah `https://bookinaja.com/...` (via `PlatformURL`). Begitu App
 Links (Android) aktif, tautan yang sama otomatis membuka app bila terpasang;
 fallback ke web bila tidak. Tak perlu ubah backend.

@@ -23,7 +23,7 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 
-// Pola jual — mirrors the onboarding resource step so both surfaces speak the
+// Pola jual - mirrors the onboarding resource step so both surfaces speak the
 // same language (per jam / per sesi / per hari), no raw minutes for the owner.
 const PRICE_UNIT_CARDS = [
   ["hour", "Per jam", "PC, PS, room, court"],
@@ -100,7 +100,7 @@ export function ManageItemDialog({
   onSuccess,
   defaultType = "main",
 }: ManageItemDialogProps) {
-  // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) — item
+  // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) - item
   // sekarang cuma jual lewat Menu, bukan resource.
   // Form States
   const [name, setName] = useState("");
@@ -564,7 +564,7 @@ export function ManageItemDialog({
                   </span>
                   <span className="mt-1.5 block text-[10px] font-medium leading-tight text-slate-400">
                     Default paket tersedia semua hari. Aktifkan untuk membedakan
-                    harga weekday vs weekend — mis. paket ini khusus Sabtu–Minggu.
+                    harga weekday vs weekend, mis. paket ini khusus Sabtu–Minggu.
                   </span>
                 </span>
               </label>

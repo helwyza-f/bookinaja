@@ -6,7 +6,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 
-/// "Biar ditemukan" — copy discovery bisnis untuk feed Explore Bookinaja
+/// "Biar ditemukan" - copy discovery bisnis untuk feed Explore Bookinaja
 /// (marketplace), beda dari Identitas & kontak (data resmi di halaman sendiri).
 /// Mengedit subset field profil tenant lewat PUT /admin/profile (objek utuh),
 /// jadi GET dulu, ubah, lalu kirim map balik.
@@ -31,7 +31,7 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
   List<String> _tags = [];
   List<String> _badges = [];
 
-  // Read-only (dikontrol plan/admin) — hanya untuk info.
+  // Read-only (dikontrol plan/admin) - hanya untuk info.
   bool _featured = false;
   bool _promoted = false;
   int _impressions = 0;
@@ -164,7 +164,7 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
                         Icon(Icons.travel_explore_rounded, size: 18, color: BK.accent),
                         SizedBox(width: 10),
                         Expanded(
-                          child: Text('Ini tampil di feed Explore Bookinaja — bikin calon pelanggan yang belum kenal tertarik & mudah menemukanmu.',
+                          child: Text('Ini tampil di feed Explore Bookinaja, bikin calon pelanggan yang belum kenal tertarik & mudah menemukanmu.',
                               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
                         ),
                       ]),
@@ -316,7 +316,7 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
           Text('Status penonjolan', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
         ]),
         const SizedBox(height: 4),
-        const Text('Dikontrol paket & tim Bookinaja — tak bisa diubah di sini.',
+        const Text('Dikontrol paket & tim Bookinaja, tak bisa diubah di sini.',
             style: BKText.hintN),
         const SizedBox(height: 12),
         _statusRow('Ditonjolkan (featured)', _featured),

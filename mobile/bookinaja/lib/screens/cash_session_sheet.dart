@@ -43,7 +43,7 @@ Future<void> showCashSheet(BuildContext context) async {
   );
 }
 
-/// Isi panel kas — dipakai bersama oleh [_CashSheet] (peek cepat di Kasir) &
+/// Isi panel kas - dipakai bersama oleh [_CashSheet] (peek cepat di Kasir) &
 /// [CashScreen] (layar penuh dari dashboard). [fromSheet] menentukan perilaku
 /// tutup-shift: sheet menutup dirinya dulu sebelum membuka Z-Report; layar tetap
 /// terbuka lalu memuat ulang.
@@ -128,7 +128,7 @@ class _CashBody extends StatelessWidget {
               style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
               onPressed: () {
                 // Bila Laporan tersedia sebagai tab (mode pos_only), pindah ke tab
-                // itu agar tampilan konsisten dgn nav — bukan push route duplikat.
+                // itu agar tampilan konsisten dgn nav - bukan push route duplikat.
                 final rootNav = Navigator.of(context, rootNavigator: true);
                 final asTab = ShellNav.instance.hasTab('Laporan');
                 if (asTab) {
@@ -174,7 +174,7 @@ class _CashBody extends StatelessWidget {
 
   Widget _openShift(BuildContext context, CashController ctrl, CashSession s) {
     // Gerbang tutup-dulu (Level 1): sesi yang melewati batas hari & owner
-    // mewajibkan tutup harian hanya boleh DITUTUP — kas masuk/keluar dinonaktifkan
+    // mewajibkan tutup harian hanya boleh DITUTUP - kas masuk/keluar dinonaktifkan
     // sampai sesi kemarin ditutup (menghasilkan Z-report harian). Tidak memblokir
     // penjualan POS; hanya operasi sesi kas.
     final gated = s.needsDailyClose;
@@ -250,10 +250,10 @@ class _CashBody extends StatelessWidget {
     final title = isIn ? 'Kas masuk' : 'Kas keluar';
     final amount = await _askAmount(context, title: title, label: 'Jumlah');
     if (amount == null || amount <= 0 || !context.mounted) return;
-    // Kas keluar wajib beralasan (jejak audit) — kas masuk boleh dilewati.
+    // Kas keluar wajib beralasan (jejak audit) - kas masuk boleh dilewati.
     final reason = await _askText(
       context,
-      title: '$title — alasan',
+      title: '$title: alasan',
       label: 'Contoh: setor tunai / beli galon',
       required: !isIn,
     );
@@ -372,7 +372,7 @@ class _CashBody extends StatelessWidget {
       final closed = await ctrl.closeSession(countedAmount: counted);
       // Setelan nota tenant (logo/alamat/footer) agar Z-Report ber-header identik struk.
       final rs = context.mounted ? await loadReceiptSettings(context) : null;
-      // Auto-cetak Z-Report final (best-effort — no-op bila printer tak terhubung),
+      // Auto-cetak Z-Report final (best-effort - no-op bila printer tak terhubung),
       // hanya bila diaktifkan.
       if (autoPrintZ) {
         unawaited(printSessionZReport(businessName: bizName, session: closed, receipt: rs));
@@ -403,7 +403,7 @@ class _CashBody extends StatelessWidget {
       );
 }
 
-/// Peek cepat kas (bottom sheet) — dipanggil dari header Kasir saat alur POS.
+/// Peek cepat kas (bottom sheet) - dipanggil dari header Kasir saat alur POS.
 class _CashSheet extends StatelessWidget {
   const _CashSheet();
 
@@ -426,7 +426,7 @@ class _CashSheet extends StatelessWidget {
   }
 }
 
-/// Layar Kas penuh — dibuka dari aksi cepat dashboard. Beda dari [_CashSheet]:
+/// Layar Kas penuh - dibuka dari aksi cepat dashboard. Beda dari [_CashSheet]:
 /// punya app bar, riwayat mutasi hari ini, dan ruang lebih. Isi operasi kas
 /// berbagi [_CashBody].
 class CashScreen extends StatefulWidget {
@@ -595,7 +595,7 @@ String _fmtDateTime(DateTime dt) {
 
 /// Dialog input angka (rupiah). Return null bila batal.
 /// Dialog input nominal. Controller dimiliki State (dibuang saat unmount, SETELAH
-/// animasi keluar & keyboard turun) — bukan segera setelah pop, yang memicu
+/// animasi keluar & keyboard turun) - bukan segera setelah pop, yang memicu
 /// "TextEditingController used after disposed" + korupsi tree (_dependents).
 Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) {
   return showDialog<int>(

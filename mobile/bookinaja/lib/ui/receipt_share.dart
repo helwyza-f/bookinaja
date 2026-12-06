@@ -11,7 +11,7 @@ import '../theme.dart';
 import 'adaptive_sheet.dart';
 import 'toast.dart';
 
-/// Nota terstruktur untuk gambar WA WYSIWYG — header/footer sudah di-gate toggle,
+/// Nota terstruktur untuk gambar WA WYSIWYG - header/footer sudah di-gate toggle,
 /// plus logo + perataan + ukuran kertas (ikut setelan, sama dgn cetak & preview).
 class ReceiptShareDoc {
   final List<String> header; // judul/subjudul/alamat (sudah di-gate)

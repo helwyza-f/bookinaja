@@ -39,7 +39,7 @@ type LineDraft = {
 const fmtQty = (n: number) => (n === Math.round(n) ? String(n) : n.toFixed(2));
 
 /**
- * Editor resep/BOM satu menu — TANPA modal bertumpuk: cari / buat bahan
+ * Editor resep/BOM satu menu - TANPA modal bertumpuk: cari / buat bahan
  * dilakukan inline di panel ini. Dipakai halaman penuh (/admin/inventory/resep)
  * dan dialog tunggal (form menu).
  */
@@ -67,7 +67,7 @@ export function RecipeEditorPanel({
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [packaging, setPackaging] = useState<string[]>([]);
 
-  // Bahan kemasan milik tenant (cup, sedotan…) — utk pengingat bila lupa.
+  // Bahan kemasan milik tenant (cup, sedotan…) - utk pengingat bila lupa.
   useEffect(() => {
     let alive = true;
     listIngredients()
@@ -160,7 +160,7 @@ export function RecipeEditorPanel({
       setSaving(true);
       try {
         await deleteRecipe(itemId);
-        // Menu tak lagi memotong bahan — tawarkan lacak sbg barang jadi (stok mulai 0).
+        // Menu tak lagi memotong bahan - tawarkan lacak sbg barang jadi (stok mulai 0).
         toast.success("Resep dihapus", {
           description: `Dijual sebagai barang jadi? Lacak stok ${itemName}.`,
           duration: 10000,
@@ -206,15 +206,15 @@ export function RecipeEditorPanel({
     <div className="space-y-3">
       <StatList
         rows={[
-          { label: "Cukup untuk", value: portions < 0 ? "—" : `${portions} porsi` },
+          { label: "Cukup untuk", value: portions < 0 ? "-" : `${portions} porsi` },
           {
             label: "Modal / porsi",
-            value: lines.length ? formatIDR(hpp) : "—",
+            value: lines.length ? formatIDR(hpp) : "-",
             sub: price > 0 && lines.length > 0 ? `${Math.round((hpp / price) * 100)}% dari harga jual ${formatIDR(price)}` : undefined,
           },
           {
             label: "Untung / porsi",
-            value: price > 0 && lines.length ? formatIDR(margin) : "—",
+            value: price > 0 && lines.length ? formatIDR(margin) : "-",
             valueClass: price > 0 && lines.length ? (margin < 0 ? "text-rose-600" : "text-emerald-600") : undefined,
           },
         ]}
@@ -223,7 +223,7 @@ export function RecipeEditorPanel({
         <div>
           <div className="text-sm font-medium">Resep aktif</div>
           <div className="text-xs text-muted-foreground">
-            {active ? "Tiap terjual memotong bahan baku." : "Nonaktif — menu tak memotong bahan."}
+            {active ? "Tiap terjual memotong bahan baku." : "Nonaktif: menu tak memotong bahan."}
           </div>
         </div>
         <Switch checked={active} onCheckedChange={setActive} />
@@ -328,7 +328,7 @@ export function RecipeEditorPanel({
                         )
                       }
                     >
-                      Biasanya {d} {l.ingredientUnit} — pakai
+                      Biasanya {d} {l.ingredientUnit}, pakai
                     </button>
                   ) : null;
                 })()}
@@ -447,7 +447,7 @@ function IngredientSearch({
               } else setCreating(true);
             }
           }}
-          placeholder="Tambah bahan — ketik untuk cari atau buat baru"
+          placeholder="Tambah bahan, ketik untuk cari atau buat baru"
           className="h-11 pl-9"
         />
         {q && (

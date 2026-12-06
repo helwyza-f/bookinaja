@@ -1,7 +1,7 @@
 "use client";
 
 // QRIS dinamis "Bookinaja Pay" (Midtrans Core API, akun platform): QR nominal
-// pas, lunas OTOMATIS via webhook — tanpa unggah bukti. Komponen ini cukup
+// pas, lunas OTOMATIS via webhook - tanpa unggah bukti. Komponen ini cukup
 // polling detail order/booking sampai pembayaran tercatat, lalu onPaid().
 
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +33,7 @@ function settledSince(base: DetailLike | null, now: DetailLike): boolean {
 
 function parseExpiry(raw?: string): number | null {
   if (!raw) return null;
-  // Midtrans: "2026-11-05 10:30:00" (WIB) — tanpa zona.
+  // Midtrans: "2026-11-05 10:30:00" (WIB) - tanpa zona.
   const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + "+07:00";
   const t = Date.parse(iso);
   return Number.isFinite(t) ? t : null;
@@ -80,7 +80,7 @@ export function DynamicQrisView({
     return () => clearInterval(t);
   }, []);
 
-  // Polling status (tiap 4 dtk) — berhenti saat lunas / kedaluwarsa.
+  // Polling status (tiap 4 dtk) - berhenti saat lunas / kedaluwarsa.
   useEffect(() => {
     if (!detailEndpoint || expired) return;
     let alive = true;
@@ -100,7 +100,7 @@ export function DynamicQrisView({
           setTimeout(() => onPaidRef.current(), 1200);
         }
       } catch {
-        /* jaringan putus sesaat — coba lagi di tick berikutnya */
+        /* jaringan putus sesaat - coba lagi di tick berikutnya */
       }
     };
     void tick();
@@ -195,7 +195,7 @@ export function DynamicQrisView({
       <>
       <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
         <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
-        <li>2. Scan QR di atas — nominal sudah terisi otomatis.</li>
+        <li>2. Scan QR di atas, nominal sudah terisi otomatis.</li>
         <li>3. Selesaikan pembayaran. Status di halaman ini berubah lunas sendiri.</li>
       </ol>
 
@@ -223,7 +223,7 @@ export function DynamicQrisView({
           type="button"
           onClick={() => {
             void navigator.clipboard?.writeText(qris.qr_url || "");
-            toast.success("URL QR (sandbox) disalin — tempel di simulator Midtrans");
+            toast.success("URL QR (sandbox) disalin, tempel di simulator Midtrans");
           }}
           className="w-full text-center text-[11px] font-semibold text-[#2F6BFF] underline"
         >

@@ -1,7 +1,7 @@
 "use client";
 
 // Tombol hubungkan WhatsApp Business. Alur FB SDK TIDAK jalan di sini (subdomain
-// tenant tak terdaftar di Meta) — kita minta tiket ke backend lalu membuka
+// tenant tak terdaftar di Meta) - kita minta tiket ke backend lalu membuka
 // halaman tetap bookinaja.com/connect/whatsapp di jendela baru. Halaman itu
 // mengabari lewat postMessage saat selesai; bila jendela ditutup, status dimuat ulang.
 
@@ -33,7 +33,7 @@ export function WabaEmbeddedSignup({
       if (e.origin !== signupOrigin()) return;
       if (e.data?.type !== WABA_DONE_MESSAGE) return;
       toast.success("WhatsApp Business terhubung", {
-        description: "Template pesan sedang ditinjau Meta — biasanya beberapa menit.",
+        description: "Template pesan sedang ditinjau Meta, biasanya beberapa menit.",
       });
       void onDoneRef.current();
     };

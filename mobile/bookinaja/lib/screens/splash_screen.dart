@@ -26,7 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
   static const Color _taglineInk = Color(0xFF8A93A8); // design-ok: abu lembut one-off utk tagline splash
 
   // --- Geometri (semua dari analisis piksel aset resmi 1254²) ---
-  static const double _markW = 244; // 78% dari 313 — B & native dikecilkan proporsional (handoff tetap mulus, tak melompat).
+  static const double _markW = 244; // 78% dari 313 - B & native dikecilkan proporsional (handoff tetap mulus, tak melompat).
   static const double _scale = _markW / 1254; // 0.2496 logical-px per canvas-px
   // Glyph B pada icon_logo_white_final: rows 301–960 (tinggi 660, center = tengah kanvas).
   static const double _bBottomFromCenter = (960 - 627) * _scale; // tepi bawah B, relatif center layar (+83)
@@ -93,7 +93,7 @@ class _SplashScreenState extends State<SplashScreen>
           builder: (context, _) {
             return Stack(
               children: [
-                // Glow brand halus di belakang B — fade-in (mulai dari latar rata).
+                // Glow brand halus di belakang B - fade-in (mulai dari latar rata).
                 Positioned.fill(
                   child: Opacity(
                     opacity: _glow.value,
@@ -109,7 +109,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ),
-                // Huruf B — STATIS & IDENTIK native: center layar, width 313.
+                // Huruf B - STATIS & IDENTIK native: center layar, width 313.
                 // Tak dianimasikan → tak melompat saat handoff. Varian transparan
                 // (bg di-flood-fill) agar glow menembus mulus tanpa "kotak".
                 const Center(
@@ -121,7 +121,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ),
-                // Wordmark "Bookinaja" — fade + slide-up, TANPA menggeser B.
+                // Wordmark "Bookinaja" - fade + slide-up, TANPA menggeser B.
                 Center(
                   child: Transform.translate(
                     offset: Offset(0, _wordmarkDy + _wordRise.value),
@@ -135,7 +135,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ),
-                // Tagline — fade-in di bawah wordmark.
+                // Tagline - fade-in di bawah wordmark.
                 Center(
                   child: Transform.translate(
                     offset: Offset(0, _taglineDy + _tagRise.value),

@@ -1,6 +1,6 @@
 "use client";
 
-// Kartu loyalti pelanggan (modul loyalti terpadu) — MIRROR app mobile: dompet
+// Kartu loyalti pelanggan (modul loyalti terpadu) - MIRROR app mobile: dompet
 // bertumpuk ringkas (satu kartu per tenant) → ketuk untuk detail (QR + progres +
 // riwayat). Poin tampil ringkas "X poin · ≈ Rp…"; stempel tampil grid dots.
 // Sumber: GET /user/me/loyalty/cards.
@@ -66,7 +66,7 @@ export default function LoyaltyCardsPage() {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        Kumpulkan reward di bisnis yang punya program loyalti — ketuk kartu untuk
+        Kumpulkan reward di bisnis yang punya program loyalti, ketuk kartu untuk
         lihat QR, progres, dan riwayat.
       </p>
       <div className="space-y-2.5">

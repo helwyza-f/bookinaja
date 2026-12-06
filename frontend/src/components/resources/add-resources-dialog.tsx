@@ -101,7 +101,7 @@ export function AddResourceDialog({
 
     try {
       const res = await api.post("/resources-all", payload);
-      toast.success("Resource dibuat — tambahkan opsi harga");
+      toast.success("Resource dibuat, tambahkan opsi harga");
       setOpen(false);
       resetForm();
       onRefresh();
@@ -149,7 +149,7 @@ export function AddResourceDialog({
               Buat resource
             </DialogTitle>
             <DialogDescription className="text-sm leading-relaxed text-slate-500">
-              Unit/tempat yang dibooking. Cukup nama dulu — opsi harga ditambah
+              Unit/tempat yang dibooking. Cukup nama dulu, opsi harga ditambah
               di langkah berikutnya.
             </DialogDescription>
           </DialogHeader>
@@ -214,7 +214,7 @@ export function AddResourceDialog({
                   </>
                 ) : (
                   <>
-                    <span>Lanjut — tambah opsi harga</span>
+                    <span>Lanjut: tambah opsi harga</span>
                     <ChevronRight className="h-4 w-4" />
                   </>
                 )}

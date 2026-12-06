@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/platform/legal-page";
 
 export const metadata: Metadata = {
-  title: "Syarat & Ketentuan — Bookinaja",
+  title: "Syarat & Ketentuan - Bookinaja",
   description:
     "Syarat dan ketentuan penggunaan website, aplikasi, fitur booking, pembayaran, dan layanan operasional Bookinaja.",
   alternates: { canonical: "/terms" },

@@ -71,7 +71,7 @@ class CustomerOrderDetail {
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
   bool get isCancelled => status == 'cancelled' || status == 'canceled' || status == 'void';
 
-  // Metode manual online (transfer/e-wallet/QRIS static) — tanpa tunai & tanpa
+  // Metode manual online (transfer/e-wallet/QRIS static) - tanpa tunai & tanpa
   // metode offline (QRIS/Debit EDC di counter): sheet ini "ajukan pembayaran"
   // dari HP, offline hanya diterima langsung di kasir.
   List<PaymentMethodOption> get manualMethods =>
@@ -81,7 +81,7 @@ class CustomerOrderDetail {
       !isSettled && !isCancelled && balanceDue > 0 && !hasPendingVerification && paymentStatus != 'awaiting_verification';
 
   /// Self-order "bayar di depan" yang belum menerima pembayaran: dapur ditahan
-  /// sampai lunas/DP masuk. State turunan (tak bergantung backend) — dipakai
+  /// sampai lunas/DP masuk. State turunan (tak bergantung backend) - dipakai
   /// tampilan agar tak keliru menampilkan "Pesanan diterima" sebelum dibayar.
   bool get isAwaitingPayment =>
       isSelfOrder &&

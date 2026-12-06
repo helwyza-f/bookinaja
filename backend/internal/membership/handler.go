@@ -106,7 +106,7 @@ func (h *Handler) MemberDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, detail)
 }
 
-// GET /user/me/memberships — kartu stempel pelanggan (app customer).
+// GET /user/me/memberships - kartu stempel pelanggan (app customer).
 func (h *Handler) MyMemberships(c *gin.Context) {
 	raw, ok := c.Get("customerID")
 	if !ok {
@@ -126,7 +126,7 @@ func (h *Handler) MyMemberships(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
-// GET /user/me/memberships/:id/history — histori stempel satu kartu (app customer).
+// GET /user/me/memberships/:id/history - histori stempel satu kartu (app customer).
 func (h *Handler) MyMembershipHistory(c *gin.Context) {
 	raw, ok := c.Get("customerID")
 	if !ok {
@@ -151,7 +151,7 @@ func (h *Handler) MyMembershipHistory(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
-// GET /admin/memberships/customer/:customerId — ringkasan utk detail pelanggan admin.
+// GET /admin/memberships/customer/:customerId - ringkasan utk detail pelanggan admin.
 func (h *Handler) CustomerSummary(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {

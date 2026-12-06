@@ -29,7 +29,7 @@ async function getProfile(slug: string): Promise<SiteProfile | null> {
   try {
     const res = await fetch(`${API_BASE}/public/site`, {
       headers: { "X-Tenant-Slug": slug, Accept: "application/json" },
-      // Konten legal jarang berubah — ISR 5 menit, konsisten dgn landing.
+      // Konten legal jarang berubah - ISR 5 menit, konsisten dgn landing.
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
@@ -58,7 +58,7 @@ export async function legalMetadataTitle(
 ): Promise<string> {
   const p = await getProfile(slug);
   const name = p?.name?.trim() || "Bookinaja";
-  return `${LABEL[kind].title} — ${name}`;
+  return `${LABEL[kind].title}: ${name}`;
 }
 
 export async function TenantLegalPage({

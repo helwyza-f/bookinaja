@@ -36,7 +36,7 @@ func masterKey() ([]byte, error) {
 	return nil, fmt.Errorf("master key harus 32 byte (base64 dari 32 byte, atau string 32 karakter)")
 }
 
-// MasterKeyReady melaporkan apakah master key tersedia — dipakai untuk gating.
+// MasterKeyReady melaporkan apakah master key tersedia - dipakai untuk gating.
 func MasterKeyReady() bool {
 	_, err := masterKey()
 	return err == nil

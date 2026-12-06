@@ -1,4 +1,4 @@
-// No. WhatsApp terformat (0812-3456-7890) + tautan wa.me. Kosong → "—".
+// No. WhatsApp terformat (0812-3456-7890) + tautan wa.me. Kosong → "-".
 import { MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export function formatWa(raw?: string | null) {
 
 export function WaLink({ phone, className, muted }: { phone?: string | null; className?: string; muted?: boolean }) {
   const d = digits(phone);
-  if (!d) return <span className={cn("text-muted-foreground", className)}>—</span>;
+  if (!d) return <span className={cn("text-muted-foreground", className)}>-</span>;
   return (
     <a
       href={`https://wa.me/${d}`}

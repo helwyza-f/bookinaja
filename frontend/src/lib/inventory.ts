@@ -1,4 +1,4 @@
-// Klien & tipe modul Inventory (stok) sisi tenant — mirror mobile
+// Klien & tipe modul Inventory (stok) sisi tenant - mirror mobile
 // lib/models/inventory.dart + lib/repositories/inventory_repository.dart.
 // Endpoint di /admin/inventory/*, gated backend via inventory.read/adjust/opname
 // dan plan Pro+. Endpoint balikan 409 bila modul mati.
@@ -27,7 +27,7 @@ export type InventoryItem = {
   stock_qty: number;
   low_stock_threshold: number | null;
   cost_price: number;
-  /** Harga jual & dijual-tidaknya (dari daftar stok) — untuk untung per menu. */
+  /** Harga jual & dijual-tidaknya (dari daftar stok) - untuk untung per menu. */
   price?: number;
   is_sellable?: boolean;
   /** Satuan beli terakhir yg dipakai (mis. "kg" ×1000); "" = belum pernah. */
@@ -375,7 +375,7 @@ export async function deleteRecipe(itemId: string): Promise<void> {
 }
 
 // Bahan baku untuk picker resep. includeSellable=true ikut menyertakan produk
-// jual yg stoknya dilacak (mis. Mie Goreng jadi bahan M+Telor) — paritas mobile.
+// jual yg stoknya dilacak (mis. Mie Goreng jadi bahan M+Telor) - paritas mobile.
 export async function listIngredients(search = "", includeSellable = false): Promise<InventoryItem[]> {
   const p = new URLSearchParams();
   if (search.trim()) p.set("search", search.trim());
@@ -515,7 +515,7 @@ export function unitOptionLabel(u: string, ingredientUnit: string): string {
   return `${u} (${fmtNum(f)} ${ingredientUnit})`;
 }
 
-/** "= 30 ml" — takaran dikonversi ke satuan bahan; null bila satuan sama/kosong. */
+/** "= 30 ml" - takaran dikonversi ke satuan bahan; null bila satuan sama/kosong. */
 export function conversionHint(qty: number | undefined, u: string, ingredientUnit: string): string | null {
   if (!qty || qty <= 0 || u === ingredientUnit.trim().toLowerCase()) return null;
   return `= ${fmtNum((qty * unitFactor(u)) / unitFactor(ingredientUnit))} ${ingredientUnit}`;
@@ -655,5 +655,5 @@ export function suggestedDose(name: string, unit: string): number | null {
   return null;
 }
 
-/** Bahan kemasan (cup, sedotan, box…) — sering lupa dimasukkan ke resep. */
+/** Bahan kemasan (cup, sedotan, box…) - sering lupa dimasukkan ke resep. */
 export const PACKAGING_RE = /\b(cup|gelas|tutup|sedotan|straw|box|kemasan|paper bag|kantong|plastik|lid)\b/i;

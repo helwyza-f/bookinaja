@@ -63,7 +63,7 @@ func (r *Repository) TokensForOwner(ctx context.Context, ownerType, ownerID stri
 func (r *Repository) TokensForTenant(ctx context.Context, tenantID, excludeOwnerID string) ([]DeviceToken, error) {
 	var out []DeviceToken
 	// Exclude pelaku LINTAS-IDENTITAS: account & user yang sama (owner.demo, dst)
-	// tersambung lewat email — bukan FK. Token bisa terdaftar atas accountID
+	// tersambung lewat email - bukan FK. Token bisa terdaftar atas accountID
 	// sementara aksi datang sebagai userID (account-first split), jadi exclude
 	// by satu id saja bocor. Resolusi: dari $2 (accountID ATAU userID) ambil
 	// email-nya, lalu buang semua token milik account/user ber-email sama.

@@ -142,7 +142,7 @@ services:
         max-size: "10m"
 
   # ---------------------------------------------------------------------------
-  # 5. ADMIN (Next.js) — Platform admin console, container TERPISAH dari webapp.
+  # 5. ADMIN (Next.js) - Platform admin console, container TERPISAH dari webapp.
   # Selalu hidup (tanpa profile blue/green) di port TETAP 3003 → nginx meneruskan
   # admin.bookinaja.com ke sini. Tidak ikut alur deploy-swap frontend/backend.
   # ---------------------------------------------------------------------------

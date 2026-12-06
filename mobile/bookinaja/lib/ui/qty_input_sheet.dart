@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import 'adaptive_sheet.dart';
 
-/// Sheet input jumlah — biar user bisa KETIK qty (mis. 50/100) tanpa menekan
+/// Sheet input jumlah - biar user bisa KETIK qty (mis. 50/100) tanpa menekan
 /// tombol "+" berkali-kali. Bottom sheet di HP, dialog center di tablet.
 /// Mengembalikan jumlah baru (0 = hapus baris) atau null bila dibatalkan.
 Future<int?> showQtyInput(

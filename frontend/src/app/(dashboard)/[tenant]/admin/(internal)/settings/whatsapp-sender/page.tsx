@@ -1,6 +1,6 @@
 "use client";
 
-// Nomor WhatsApp pengirim — WhatsApp Business resmi (Meta) milik tenant via
+// Nomor WhatsApp pengirim - WhatsApp Business resmi (Meta) milik tenant via
 // Embedded Signup. Notifikasi booking ke pelanggan (konfirmasi, pengingat,
 // pembayaran) dikirim dari nomor bisnis tenant setelah template disetujui
 // Meta; selain itu tetap lewat nomor Bookinaja. Mirror mobile
@@ -128,7 +128,7 @@ export default function WhatsAppSenderPage() {
             <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               Konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.{" "}
               {st.customer_auto_notif === false
-                ? "Sedang dimatikan — pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa."
+                ? "Sedang dimatikan, pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa."
                 : "Matikan bila kamu tidak ingin pelanggan menerima pesan otomatis."}
             </p>
           </div>
@@ -178,7 +178,7 @@ export default function WhatsAppSenderPage() {
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   {tmpl === "REJECTED"
-                    ? "Template pesan ditolak Meta. Tim Bookinaja akan membantu — sementara notifikasi lewat nomor Bookinaja."
+                    ? "Template pesan ditolak Meta. Tim Bookinaja akan membantu, sementara notifikasi lewat nomor Bookinaja."
                     : "Template pesan sedang ditinjau Meta (biasanya beberapa menit, maks. 24 jam). Sementara itu notifikasi tetap dikirim lewat nomor Bookinaja."}
                 </span>
               </div>
@@ -213,7 +213,7 @@ export default function WhatsAppSenderPage() {
               <div className="mt-4">
                 <WabaEmbeddedSignup appId={st.waba!.app_id} configId={st.waba!.config_id} onDone={load} />
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Login Facebook, pilih akun bisnis, lalu verifikasi nomor — sekitar 10 menit.
+                  Login Facebook, pilih akun bisnis, lalu verifikasi nomor, sekitar 10 menit.
                 </p>
               </div>
             )}
@@ -231,11 +231,11 @@ export default function WhatsAppSenderPage() {
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Yang perlu diketahui</p>
         <ul className="space-y-1.5">
           {[
-            "Jalur resmi WhatsApp Business dari Meta — aman dari blokir.",
+            "Jalur resmi WhatsApp Business dari Meta, aman dari blokir.",
             "Nomor yang sudah dipakai di aplikasi WhatsApp Business tetap bisa dipakai chat di HP seperti biasa.",
             "Yang dikirim dari nomor ini: konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.",
-            "Biaya pesan dari Meta ditagih langsung ke akun bisnismu — tanpa biaya bulanan tambahan dari Bookinaja.",
-            "Kalau ada kendala pengiriman, notifikasi otomatis lewat nomor Bookinaja — pelanggan tetap menerima.",
+            "Biaya pesan dari Meta ditagih langsung ke akun bisnismu, tanpa biaya bulanan tambahan dari Bookinaja.",
+            "Kalau ada kendala pengiriman, notifikasi otomatis lewat nomor Bookinaja, pelanggan tetap menerima.",
           ].map((t) => (
             <li key={t} className="flex gap-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />

@@ -53,7 +53,7 @@ class MoreHubScreen extends StatelessWidget {
     // Buka layar: fullscreen (HP) / di area konten (tablet) lewat DetailScope.
     void go(Widget page) => DetailScope.open(context, page);
 
-    // KELOLA — data harian yang paling sering dibuka, gated per mode + izin.
+    // KELOLA - data harian yang paling sering dibuka, gated per mode + izin.
     final kelola = <Widget>[
       // Customer relevan di semua mode: kasir pun mengumpulkan pelanggan
       // (opsional saat order + sync CRM). Gating cukup lewat izin, bukan mode.
@@ -90,7 +90,7 @@ class MoreHubScreen extends StatelessWidget {
           () => go(const StaffRemindersScreen()),
         ),
       // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
-      // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
+      // (booking_pos + posOnSession) - kalau tidak, owner tak bisa mengelola item
       // yang justru boleh ditambahkan ke sesi lewat tombol "Tambah F&B".
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) &&
           auth.can(Perm.fnbRead))
@@ -122,7 +122,7 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // OPERASIONAL — cara terima order sehari-hari (self-order). "Terima pesanan"
+    // OPERASIONAL - cara terima order sehari-hari (self-order). "Terima pesanan"
     // selalu tampil untuk bisnis ber-kasir sbg pintu OPT-IN self-order (termasuk
     // non-default spt bengkel/retail). QR hanya muncul saat self-order aktif
     // (efektif). Label fitur netral utk non-F&B ("Pesan Mandiri").
@@ -148,7 +148,7 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // PERTUMBUHAN — tuas pendapatan: promo, loyalty, segmentasi, aturan harga.
+    // PERTUMBUHAN - tuas pendapatan: promo, loyalty, segmentasi, aturan harga.
     final pertumbuhan = <Widget>[
       // Promo di-edit rutin & berdampak langsung ke pendapatan.
       if (auth.can(Perm.promosRead))
@@ -165,11 +165,11 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.workspace_premium_outlined,
           'Program Loyalti',
-          'Kartu loyalti pelanggan — pilih tipe (stempel dst.)',
+          'Kartu loyalti pelanggan, pilih tipe (stempel dst.)',
           () => go(const LoyaltySettingsScreen()),
           proFeatures: const ['membership_enabled'],
         ),
-      // CRM Retensi — segmentasi pelanggan (Loyalty Fase 3, Pro+).
+      // CRM Retensi - segmentasi pelanggan (Loyalty Fase 3, Pro+).
       if (kCrmRetentionVisible && auth.can(Perm.customersRead))
         _tile(
           context,
@@ -197,11 +197,11 @@ class MoreHubScreen extends StatelessWidget {
           () => go(const BogoPromosScreen()),
           proFeatures: const ['pricing_rules_flexible'],
         ),
-      // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
+      // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini - sudah jadi
       // tombol tengah shell di semua mode kasir, jadi tak perlu diulang.
     ];
 
-    // KEUANGAN — laporan, biaya, dan hub pembayaran terkonsolidasi.
+    // KEUANGAN - laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
       if (auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking]))
         _tile(
@@ -231,7 +231,7 @@ class MoreHubScreen extends StatelessWidget {
           () => go(const ExpensesScreen()),
         ),
       // Hub pembayaran: metode, gateway, QRIS, DP & pembatalan. (Nota & cash
-      // drawer dipindah ke PENGATURAN — itu setelan POS/perangkat.)
+      // drawer dipindah ke PENGATURAN - itu setelan POS/perangkat.)
       if (auth.can(Perm.settingsPayments))
         _tile(
           context,
@@ -242,7 +242,7 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // PENGATURAN — setup bisnis & sistem, ditaruh paling bawah (jarang dibuka
+    // PENGATURAN - setup bisnis & sistem, ditaruh paling bawah (jarang dibuka
     // dibanding operasional harian). Gabung profil bisnis + tim + lanjutan.
     final hasAdvanced = owner || auth.can(Perm.staffManage);
     final pengaturan = <Widget>[
@@ -326,8 +326,8 @@ class MoreHubScreen extends StatelessWidget {
           FloatingNavScope.reserveOf(context),
         ),
         children: [
-          // Tanpa judul "Lainnya" — kartu Langganan langsung di paling atas.
-          // Hero Langganan (billing) hanya untuk owner — staff tak punya akses.
+          // Tanpa judul "Lainnya" - kartu Langganan langsung di paling atas.
+          // Hero Langganan (billing) hanya untuk owner - staff tak punya akses.
           if (owner) ...[const LanggananHero(), const SizedBox(height: 18)],
 
           if (kelola.isNotEmpty) ...[
@@ -367,7 +367,7 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // PENGATURAN — setup bisnis + tim + lanjutan (paling bawah).
+          // PENGATURAN - setup bisnis + tim + lanjutan (paling bawah).
           if (pengaturan.isNotEmpty) ...[
             const _SectionLabel('PENGATURAN'),
             ...pengaturan,

@@ -2,7 +2,7 @@
 // Dipakai tenant, billing, & reservation (dulu disalin di 3 tempat).
 //
 // Default sengaja minimal: Tunai aktif + Transfer Bank nonaktif (siap diisi).
-// QRIS otomatis (Bookinaja Pay) tidak disimpan di tabel ini — disisipkan saat
+// QRIS otomatis (Bookinaja Pay) tidak disimpan di tabel ini - disisipkan saat
 // runtime bila tenant aktif. Gateway BYO lama & QRIS statis tak lagi di-seed;
 // QRIS statis tetap bisa ditambah tenant lewat "Tambah metode".
 package paymethods

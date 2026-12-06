@@ -306,7 +306,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			// potongan prorata di checkout). Selain itu perpanjang dari akhir periode.
 			upgrade := cur.Plan == "starter" && cur.Status == "active" && strings.EqualFold(updated.Plan, "pro")
 			// Bayar saat trial: langganan berbayar mulai SEKARANG (sisa trial
-			// hangus) — periode persis sesuai yang dibayar.
+			// hangus) - periode persis sesuai yang dibayar.
 			trial := cur.Status == "trial"
 			if cur.End.Valid && cur.End.Time.After(now) && !upgrade && !trial {
 				start = cur.End.Time
@@ -891,7 +891,7 @@ func (s *Service) HandleXenditNotification(ctx context.Context, payload map[stri
 }
 
 // emitSubscriptionRealtime: kabari layar bayar langganan (mobile/web) bahwa
-// status order berubah — klien cukup cek ulang status, tanpa polling rapat.
+// status order berubah - klien cukup cek ulang status, tanpa polling rapat.
 func (s *Service) emitSubscriptionRealtime(orderID string, order SubscriptionOrder) {
 	if s.realtime == nil {
 		return

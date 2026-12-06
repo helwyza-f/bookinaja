@@ -147,7 +147,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   });
 
   /// Bagikan tenant: salin tautan publik ke clipboard (tanpa plugin share).
-  /// Pola URL = subdomain tenant (`slug.bookinaja.com`) — sama dengan landing
+  /// Pola URL = subdomain tenant (`slug.bookinaja.com`) - sama dengan landing
   /// yang di-resolve proxy. Apex path (`bookinaja.com/slug`) TIDAK di-route ke
   /// halaman tenant, jadi jangan dipakai.
   Future<void> _shareTenant(TenantProfile p) async {
@@ -285,7 +285,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Slogan (eyebrow) — label kecil paling atas,
+                                  // Slogan (eyebrow) - label kecil paling atas,
                                   // selaras urutan hero web. Sembunyikan bila sama
                                   // dengan tagline (hindari duplikasi).
                                   if (p.slogan.trim().isNotEmpty &&
@@ -339,7 +339,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                     spacing: 8,
                                     runSpacing: 8,
                                     children: [
-                                      // Jarak "dari kamu" — diutamakan & disorot.
+                                      // Jarak "dari kamu" - diutamakan & disorot.
                                       if (_distanceLabel(p) != null)
                                         _heroChip('📍 ${_distanceLabel(p)} dari kamu', highlight: true),
                                       if (metrics.openText.isNotEmpty)
@@ -367,7 +367,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Deskripsi tenant dinaikkan ke atas (quick-facts
-                            // dihapus — redundan dgn chip hero: jam & jumlah unit).
+                            // dihapus - redundan dgn chip hero: jam & jumlah unit).
                             if (p.aboutUs.isNotEmpty)
                               _section(
                                 key: _aboutKey,
@@ -396,7 +396,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               const SizedBox(height: 16),
                               _kasirLangsungBanner(),
                             ],
-                            // Banner aturan harga aktif (happy hour/jam sibuk) —
+                            // Banner aturan harga aktif (happy hour/jam sibuk) -
                             // sadar mode: berlaku ke booking maupun menu, jadi
                             // dipasang di level landing tenant ini.
                             if (p.id.isNotEmpty) ...[
@@ -405,7 +405,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             ],
                             // --- Penawaran utama: Pilihan unit (booking/hybrid) ---
                             // Section Resource hanya untuk bisnis booking; tenant
-                            // Makan-saja / pos_only tak menampilkan katalog unit —
+                            // Makan-saja / pos_only tak menampilkan katalog unit -
                             // sadar-mode: pos_only sembunyikan walau resource lama
                             // masih tersimpan (mode di-switch balik dari booking_pos).
                             if (p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty)) ...[
@@ -489,7 +489,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                     ),
                   ],
                 ),
-                // CTA sticky — auto-hide saat scroll turun, muncul saat scroll
+                // CTA sticky - auto-hide saat scroll turun, muncul saat scroll
                 // naik / dekat atas.
                 Positioned(
                   left: 0,
@@ -510,7 +510,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     );
   }
 
-  /// Tenant "kasir langsung": tak menerima pesanan online & tak bisa dibooking —
+  /// Tenant "kasir langsung": tak menerima pesanan online & tak bisa dibooking -
   /// app hanya discovery + info, transaksi di kasir fisik.
   bool _infoOnly(TenantProfile p) {
     // Punya menu (etalase katalog) sudah cukup jadi bahan eksplorasi → bukan
@@ -521,7 +521,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return !offersMakan && !offersBooking;
   }
 
-  /// Banner preventif untuk tenant kasir-langsung — set ekspektasi bahwa tombol
+  /// Banner preventif untuk tenant kasir-langsung - set ekspektasi bahwa tombol
   /// booking memang sengaja tak ada.
   Widget _kasirLangsungBanner() {
     return Container(
@@ -536,7 +536,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Tidak perlu booking — pesan & bayar langsung di kasir saat datang.',
+            'Tidak perlu booking, pesan & bayar langsung di kasir saat datang.',
             style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600, height: 1.4),
           ),
         ),
@@ -544,7 +544,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     );
   }
 
-  /// Bottom bar aksi — mode-aware, dengan SATU aksi utama yang jelas (bukan
+  /// Bottom bar aksi - mode-aware, dengan SATU aksi utama yang jelas (bukan
   /// sekadar scroll). Booking → "Pilih unit untuk booking" (loncat ke katalog,
   /// tempat user memilih unit lalu memesan). Makan → "Lihat menu & pesan" (buka
   /// self-order). Hybrid → keduanya: Menu (sekunder) + Booking (utama).
@@ -643,7 +643,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          // Pusatkan aksi di 720 (bar tetap full-width) — selaras konten.
+          // Pusatkan aksi di 720 (bar tetap full-width) - selaras konten.
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720 - 32),
@@ -758,7 +758,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini. '
+              'Belum terima pesanan online, jelajahi ${catalogLabels(businessCategory).noun} di sini. '
               '${catalogLabels(businessCategory).isFnb ? 'Untuk memesan, datang langsung ke tempat kami.' : 'Untuk membeli, kunjungi atau hubungi kami.'}',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
@@ -876,7 +876,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// Tagline default sadar-mode (dipakai bila tenant belum isi tagline).
   String _defaultTagline(TenantProfile p) {
     if (p.appMode == 'pos_only') return 'Lihat menu & pesan sendiri.';
-    if (p.appMode == 'booking_pos') return 'Booking unit atau pesan menu — semua di sini.';
+    if (p.appMode == 'booking_pos') return 'Booking unit atau pesan menu, semua di sini.';
     return 'Pilih unit yang pas untukmu.';
   }
 

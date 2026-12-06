@@ -4,7 +4,7 @@ export type TenantProfile = {
   slug: string;
   business_category?: string;
   business_type?: string;
-  // Wilayah & info usaha (Informasi Usaha — mirror business_info mobile).
+  // Wilayah & info usaha (Informasi Usaha - mirror business_info mobile).
   province?: string;
   city?: string;
   district?: string;

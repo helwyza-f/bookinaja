@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// cashInReportBaseSQL — "Uang masuk": setiap pembayaran yang benar-benar diterima,
+// cashInReportBaseSQL - "Uang masuk": setiap pembayaran yang benar-benar diterima,
 // dikelompokkan per TANGGAL BAYAR (bukan tanggal jadwal seperti laporan omzet).
 // Sumber sama dengan Z-Report (cash.DailyReport):
 //   - Booking: booking_payment_attempts terverifikasi, waktu = verified_at.
@@ -62,7 +62,7 @@ func (r *Repository) cashInReportBaseSQL() string {
 		)`
 }
 
-// ListTenantCashInReport — baris pembayaran + ringkasan (total, per kanal, per
+// ListTenantCashInReport - baris pembayaran + ringkasan (total, per kanal, per
 // metode, dan porsi yang untuk jadwal booking setelah periode).
 func (r *Repository) ListTenantCashInReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)

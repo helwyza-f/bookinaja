@@ -47,7 +47,7 @@ extension _StatusStyle on BkStatusKind {
   }
 }
 
-/// Sistem status terpusat — sheet/dialog konsisten untuk success/error/warning/
+/// Sistem status terpusat - sheet/dialog konsisten untuk success/error/warning/
 /// info, lengkap dengan maskot (fallback ikon), haptic, & suara sesuai jenis.
 class BkStatus {
   BkStatus._();

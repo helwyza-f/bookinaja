@@ -1,4 +1,4 @@
-// Laporan Piutang (umur piutang) — mirror ReportKind.piutang mobile. Agregat
+// Laporan Piutang (umur piutang) - mirror ReportKind.piutang mobile. Agregat
 // posisi SAAT INI (bukan per periode): jumlah nota & total sisa per bucket umur
 // 0-7 / 8-30 / >30 hari. Endpoint /reports/aging → { items: [{bucket, count,
 // amount}] }. Daftar per pelanggan (+ tagih via WA) dari /reports/receivables-customers.
@@ -152,7 +152,7 @@ export default function ReceivablesReportPage() {
         </Card>
       </ReportSection>
 
-      {/* Per pelanggan — cari + urut Terbesar/Terlama (= mobile). Tagih WA di detail. */}
+      {/* Per pelanggan - cari + urut Terbesar/Terlama (= mobile). Tagih WA di detail. */}
       {!loading && debts.length > 0 ? (
         <ReportSection label="Per pelanggan" count={debts.length}>
           <div className="mb-2 flex gap-2">
@@ -236,7 +236,7 @@ export default function ReceivablesReportPage() {
   );
 }
 
-// Dokumen export Piutang — posisi saat ini (bukan per periode); tabel sama dgn
+// Dokumen export Piutang - posisi saat ini (bukan per periode); tabel sama dgn
 // export mobile: umur piutang & per pelanggan (rincian nota ada di drill pelanggan).
 async function receivablesDoc(byBucket: Map<string, AgingRow>, debts: CustomerDebt[]): Promise<ReportDoc> {
   const money = { numeric: true, money: true };

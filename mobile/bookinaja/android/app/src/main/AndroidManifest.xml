@@ -1,11 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Wajib agar release build bisa memanggil API (debug manifest sudah punya
-         ini otomatis, tapi release TIDAK — tanpa ini login "gagal terhubung"). -->
+         ini otomatis, tapi release TIDAK - tanpa ini login "gagal terhubung"). -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <!-- Firebase Analytics menyuntik izin AD_ID (ID Iklan) otomatis saat merge.
-         Bookinaja TIDAK menayangkan iklan — Analytics hanya untuk ukur funnel,
+         Bookinaja TIDAK menayangkan iklan - Analytics hanya untuk ukur funnel,
          bukan targeting. Hapus izin ini supaya app benar-benar tak mengoleksi
          Advertising ID; di Play Console deklarasi "ID Iklan" jawab "Tidak".
          Analytics tetap berfungsi tanpa izin ini (didukung resmi Google). -->
@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <!-- Lokasi dipakai dua hal: (1) scan BLE printer di Android <=11, dan (2) map
          picker lokasi bisnis (geolocator, semua versi). Karena itu TANPA
-         maxSdkVersion — perlu tetap aktif di Android 12+. -->
+         maxSdkVersion - perlu tetap aktif di Android 12+. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
@@ -39,7 +39,7 @@
         android:label="Bookinaja"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- Google Maps SDK for Android — GANTI value dengan API key kamu
+        <!-- Google Maps SDK for Android - GANTI value dengan API key kamu
              (restrict ke package + SHA-1 di Cloud Console). Key ini shipped di
              app, jadi WAJIB direstrict. -->
         <meta-data
@@ -71,7 +71,7 @@
             </intent-filter>
 
             <!-- Deep-link: custom scheme (self-contained, langsung jalan tanpa
-                 hosting) — mis. bookinaja://order/<id>. -->
+                 hosting) - mis. bookinaja://order/<id>. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

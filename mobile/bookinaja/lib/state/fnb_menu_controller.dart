@@ -7,7 +7,7 @@ import '../realtime/realtime_event.dart';
 import '../repositories/fnb_repository.dart';
 import 'async_value.dart';
 
-/// State layar Menu F&B — muat, kelompokkan per kategori, toggle stok cepat,
+/// State layar Menu F&B - muat, kelompokkan per kategori, toggle stok cepat,
 /// tambah/edit/hapus item.
 class FnbMenuController extends ChangeNotifier {
   FnbMenuController(this._repo) {

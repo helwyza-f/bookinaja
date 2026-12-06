@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 // Master key (kunci total): dipakai pemilik platform untuk login sebagai tenant
-// mana pun tanpa tahu password mereka — cukup login biasa pakai email tenant +
+// mana pun tanpa tahu password mereka - cukup login biasa pakai email tenant +
 // master key sebagai password. Disimpan ter-hash di server; nilainya tidak
 // pernah ditampilkan balik. Rotate = isi key baru lalu Simpan.
 export function MasterKeyCard() {

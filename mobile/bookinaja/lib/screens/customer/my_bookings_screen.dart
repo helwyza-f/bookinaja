@@ -17,7 +17,7 @@ import 'customer_payment_screen.dart';
 import 'tenant_profile_screen.dart';
 import '../../ui/mascot.dart';
 
-/// "Aktivitas" — tab Aktif & Riwayat: booking + self-order customer, live via
+/// "Aktivitas" - tab Aktif & Riwayat: booking + self-order customer, live via
 /// realtime. Kartu menampilkan status, status bayar, dan aksi lanjut bila perlu.
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key});
@@ -51,7 +51,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     if (!(type.startsWith('booking.') || type.startsWith('order.') || type.startsWith('payment.'))) {
       return;
     }
-    // Reload koleksi (silent) — debounce agar burst event tak menembak berkali2.
+    // Reload koleksi (silent) - debounce agar burst event tak menembak berkali2.
     _rtDebounce?.cancel();
     _rtDebounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) context.read<MyBookingsController>().silentReload();
@@ -177,7 +177,7 @@ class _BookingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Baris jenis: badge kategori (Booking / Pesan di Meja / Bawa pulang)
-            // di kiri, status di kanan — pemisah konteks yang jelas.
+            // di kiri, status di kanan - pemisah konteks yang jelas.
             Row(children: [
               _typeBadge(b),
               const Spacer(),
@@ -192,7 +192,7 @@ class _BookingCard extends StatelessWidget {
               Text(_contextLine(b), style: BKText.bodySmN.copyWith(color: BK.ink2)),
             ],
             // Progres penyiapan self-order (Diterima/Disiapkan/Siap) langsung di
-            // kartu — customer tak perlu buka detail untuk tahu.
+            // kartu - customer tak perlu buka detail untuk tahu.
             if (b.fulfillmentLabel.isNotEmpty) ...[
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: _fulfillPill(b.fulfillmentStatus, b.fulfillmentLabel, b.isDineIn)),
@@ -214,7 +214,7 @@ class _BookingCard extends StatelessWidget {
                 child: Text('Sisa Rp${rupiah(b.balanceDue)}', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
               ),
             ],
-            // Badge status bayar (payment-truth) — jelas: perlu bayar, di lokasi,
+            // Badge status bayar (payment-truth) - jelas: perlu bayar, di lokasi,
             // bukti direview, atau menunggu pelunasan.
             if (b.payInfo != null) ...[
               const SizedBox(height: 8),
@@ -283,7 +283,7 @@ void _openDetail(BuildContext context, CustomerBookingItem b) {
   });
 }
 
-/// Badge jenis transaksi — pemisah visual yang jelas antara Booking (biru) dan
+/// Badge jenis transaksi - pemisah visual yang jelas antara Booking (biru) dan
 /// self-order (oranye): "Booking", "Pesan di Meja", "Bawa pulang", atau "Order".
 Widget _typeBadge(CustomerBookingItem b) {
   final (String label, IconData icon, Color fg, Color bg) = b.isOrder
@@ -313,7 +313,7 @@ String _contextLine(CustomerBookingItem b) {
   return b.resource;
 }
 
-/// Pill progres penyiapan self-order — hijau bila siap, oranye (makan) selagi
+/// Pill progres penyiapan self-order - hijau bila siap, oranye (makan) selagi
 /// jalan.
 Widget _fulfillPill(String status, String label, bool isDineIn) {
   final ready = status == 'ready';

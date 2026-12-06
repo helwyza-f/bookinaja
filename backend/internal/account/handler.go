@@ -1,6 +1,7 @@
 package account
 
 import (
+	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
@@ -20,7 +21,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-// SetRefreshIssuer menyematkan penerbit refresh token. Opsional — bila nil,
+// SetRefreshIssuer menyematkan penerbit refresh token. Opsional - bila nil,
 // login tetap jalan tanpa refresh_token (klien lama tak terpengaruh).
 func (h *Handler) SetRefreshIssuer(r *auth.RefreshService) { h.refresh = r }
 
@@ -50,6 +51,10 @@ func (h *Handler) Signup(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	// Daftar = langsung masuk: sertakan refresh token seperti login/Google.
+	if res.Token != "" {
+		res.RefreshToken = h.issueRefresh(c, res.Account.ID)
 	}
 	c.JSON(http.StatusCreated, res)
 }
@@ -158,7 +163,13 @@ func (h *Handler) Me(c *gin.Context) {
 
 	res, err := h.service.Me(c.Request.Context(), accountID)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		// Token sah tapi akunnya sudah tak ada (mis. dihapus) = sesi tak valid →
+		// 401 supaya klien membersihkan sesi (404 bikin /app ↔ /login loop).
+		if errors.Is(err, sql.ErrNoRows) || err.Error() == "akun tidak ditemukan" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak ditemukan, silakan login ulang"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat akun"})
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -185,7 +196,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Password diperbarui"})
 }
 
-// SetupPassword — buat password pertama kali (tanpa password lama). Untuk akun
+// SetupPassword - buat password pertama kali (tanpa password lama). Untuk akun
 // yang login via Google & belum pernah menyetel password sendiri.
 func (h *Handler) SetupPassword(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
@@ -220,7 +231,7 @@ func (h *Handler) ListWorkspaces(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": res.Workspaces})
 }
 
-// CheckSlug — GET /app/workspaces/slug-check?slug=... → validasi format &
+// CheckSlug - GET /app/workspaces/slug-check?slug=... → validasi format &
 // ketersediaan alamat (untuk pratinjau live saat membuat workspace).
 func (h *Handler) CheckSlug(c *gin.Context) {
 	res, err := h.service.CheckSlug(c.Request.Context(), c.Query("slug"))
@@ -340,7 +351,7 @@ func workspaceIDFromParam(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
-// POST /app/workspaces/:workspaceId/archive — body {"confirm_name": "..."}.
+// POST /app/workspaces/:workspaceId/archive - body {"confirm_name": "..."}.
 // Owner mengarsipkan workspace; hilang dari picker, halaman publik offline,
 // data tetap tersimpan (dipulihkan dari admin platform).
 func (h *Handler) ArchiveWorkspace(c *gin.Context) {
@@ -373,7 +384,7 @@ func (h *Handler) ArchiveWorkspace(c *gin.Context) {
 	}
 }
 
-// UpdatePhone — POST /app/account/phone {phone}.
+// UpdatePhone - POST /app/account/phone {phone}.
 func (h *Handler) UpdatePhone(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
 	if !ok {

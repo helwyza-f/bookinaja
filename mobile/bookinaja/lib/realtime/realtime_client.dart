@@ -16,7 +16,7 @@ class RealtimeClient {
   StreamSubscription? _subscription;
   String? _token;
   String? _tenantSlug;
-  // Kredensial (token + slug) yang MEMBANGUN socket aktif — dibaking ke URI saat
+  // Kredensial (token + slug) yang MEMBANGUN socket aktif - dibaking ke URI saat
   // connect. Bila konteks berubah (mis. ganti workspace) socket lama tak sah lagi
   // untuk tenant baru, jadi harus dibangun ulang, bukan dipakai ulang.
   String? _socketToken;
@@ -43,7 +43,7 @@ class RealtimeClient {
       return;
     }
     // Ganti workspace / rotasi token: socket lama dibangun dgn slug/token lama
-    // (dibaking ke URI) sehingga tak sah untuk tenant baru — bangun ulang socket
+    // (dibaking ke URI) sehingga tak sah untuk tenant baru - bangun ulang socket
     // alih-alih memakainya ulang. Tanpa ini, subscribe channel tenant baru ditolak
     // backend & indikator realtime tak pernah hijau sampai reconnect manual.
     if (_channel != null && (_socketToken != _token || _socketSlug != _tenantSlug)) {
@@ -55,7 +55,7 @@ class RealtimeClient {
     }
   }
 
-  /// Tutup socket aktif tanpa menandai "manually closed" — dipakai saat konteks
+  /// Tutup socket aktif tanpa menandai "manually closed" - dipakai saat konteks
   /// berubah dan kita akan langsung menyambung ulang dengan kredensial baru.
   void _dropSocket() {
     _reconnectTimer?.cancel();

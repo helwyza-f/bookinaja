@@ -91,7 +91,7 @@ class PaymentMethodOption {
   final bool isActive;
   final String instructions;
   // Detail dari metadata metode (untuk ditampilkan ke customer saat bayar):
-  final String qrImageUrl; // QRIS statis — gambar QR untuk di-scan
+  final String qrImageUrl; // QRIS statis - gambar QR untuk di-scan
   final String merchantName;
   final String bankName;
   final String accountNumber;
@@ -150,7 +150,7 @@ class PaymentMethodOption {
 }
 
 /// Item pesanan F&B / add-on yang sudah dibeli.
-/// Add-on/layanan resource sederhana (dari `resource_addons` pada detail) —
+/// Add-on/layanan resource sederhana (dari `resource_addons` pada detail) -
 /// dipakai untuk pilihan tambah add-on saat sesi berjalan.
 class ResourceAddonSimple {
   final String id;
@@ -168,7 +168,7 @@ class ResourceAddonSimple {
   }
 }
 
-/// Paket utama resource (dari `resource_extend_options`) — bisa dipakai utk
+/// Paket utama resource (dari `resource_extend_options`) - bisa dipakai utk
 /// perpanjang sesi dgn paket lain (mis. sesi pagi + "Sesi 1 jam").
 class ExtendPackage {
   final String id;
@@ -211,7 +211,7 @@ class OrderLine {
   final String id;
   // Ditambah setelah sesi selesai.
   final bool postSession;
-  // 'option' (booking_options) | 'order' (F&B) — utk endpoint kurangi item.
+  // 'option' (booking_options) | 'order' (F&B) - utk endpoint kurangi item.
   final String kind;
   final String itemType;
   // Unit paket AWAL (tak bisa dikurangi; ganti lewat "Ganti paket").
@@ -248,7 +248,7 @@ class OrderLine {
   factory OrderLine.option(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     final qty = (j['quantity'] is num) ? (j['quantity'] as num).toInt() : 1;
-    // price_at_booking sudah TOTAL baris (unit × durasi) dari backend — jangan
+    // price_at_booking sudah TOTAL baris (unit × durasi) dari backend - jangan
     // dikali qty lagi. Fallback ke unit_price × qty kalau tak ada.
     final subtotal = j['price_at_booking'] != null ? money(j['price_at_booking']) : money(j['unit_price']) * qty;
     return OrderLine(
@@ -327,7 +327,7 @@ class BookingDetail {
   final int rescheduleCount;
   final bool needsRefund; // kalah balapan slot → perlu refund manual
   final String needsRefundReason;
-  // Aksi sah dari server (allowed_actions) — sumber tunggal gating web+mobile.
+  // Aksi sah dari server (allowed_actions) - sumber tunggal gating web+mobile.
   // Null = server lama → fallback ke aturan lokal di bawah.
   final Map<String, bool>? allowed;
   // Link login-otomatis ke detail booking (sama dgn link WA konfirmasi).
@@ -337,11 +337,11 @@ class BookingDetail {
   final List<ResourceAddonSimple> resourceAddons;
   final List<ExtendPackage> extendPackages;
   final String currentExtendItemId;
-  // Gating pembatalan oleh customer (khusus endpoint /user/me/bookings/:id) —
+  // Gating pembatalan oleh customer (khusus endpoint /user/me/bookings/:id) -
   // dihitung backend dari kebijakan tenant (enabled + status + cutoff). Berbeda
   // dari [canCancel] yang gating sisi admin.
   final bool canCustomerCancel;
-  // Gating "Ubah jadwal" oleh customer — dihitung backend (self-service tenant
+  // Gating "Ubah jadwal" oleh customer - dihitung backend (self-service tenant
   // aktif + status pending/confirmed + belum lewat cutoff). Bila false, tombol
   // disembunyikan (dulu tetap muncul lalu gagal saat ditekan).
   final bool canCustomerReschedule;
@@ -427,7 +427,7 @@ class BookingDetail {
   bool get isFinal => statusRaw == 'completed' || statusRaw == 'cancelled';
   bool get hasPaidDp => paymentStatus == 'partial_paid' || paymentStatus == 'paid' || paymentStatus == 'settled' || depositAmount == 0;
   // Tertutup penuh (mis. tebus hadiah/BOGO → total 0, atau dibayar ≥ total) = lunas,
-  // walau balance_due kolom belum ikut nol — cegah chip "Menunggu pelunasan" + Sisa Rp0.
+  // walau balance_due kolom belum ikut nol - cegah chip "Menunggu pelunasan" + Sisa Rp0.
   bool get isPaymentSettled =>
       paymentStatus == 'settled' ||
       ((paymentStatus == 'paid' || paymentStatus == 'partial_paid') &&
@@ -445,7 +445,7 @@ class BookingDetail {
   bool get hasPointsRedeemed => loyaltyPointsUsed > 0 && loyaltyPointsRedeemed;
 
   List<PaymentAttempt> get pendingAttempts => attempts.where((a) => a.isPending).toList();
-  // Riwayat pembayaran (sudah diverifikasi/ditolak) — terbaru dulu.
+  // Riwayat pembayaran (sudah diverifikasi/ditolak) - terbaru dulu.
   List<PaymentAttempt> get historyAttempts {
     final list = attempts.where((a) => !a.isPending).toList();
     list.sort((a, b) => b.stampIso.compareTo(a.stampIso));

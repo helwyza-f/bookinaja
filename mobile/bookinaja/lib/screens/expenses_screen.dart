@@ -91,7 +91,7 @@ class _View extends StatelessWidget {
                   '${items.length} catatan · ${_rangeLabel(c.from, c.to)}',
                   null,
                 ),
-                // Per kategori — hanya bila >1 kategori & belum difilter kategori.
+                // Per kategori - hanya bila >1 kategori & belum difilter kategori.
                 if (c.category == 'all' && cats.length > 1) ...[
                   const SizedBox(height: 18),
                   _label('PER KATEGORI'),
@@ -166,7 +166,7 @@ class _View extends StatelessWidget {
       return;
     }
     // Mode-aware: bila user memilih, catat biaya ini juga sebagai Kas keluar di
-    // shift kas berjalan (best-effort — kegagalan tak membatalkan biaya yang
+    // shift kas berjalan (best-effort - kegagalan tak membatalkan biaya yang
     // sudah tersimpan; laci & biaya adalah dua ledger terpisah).
     final e = result.expense!;
     if (result.alsoCashOut && e.amount > 0) {
@@ -330,7 +330,7 @@ class _CategoryBreakdown extends StatelessWidget {
   }
 }
 
-/// Kolom cari + ikon filter (urutkan & kategori) — pola sama dgn Piutang.
+/// Kolom cari + ikon filter (urutkan & kategori) - pola sama dgn Piutang.
 class _SearchFilter extends StatelessWidget {
   final ExpenseController c;
   const _SearchFilter({required this.c});
@@ -419,7 +419,7 @@ class _ExpenseRow extends StatelessWidget {
   }
 }
 
-/// Detail pengeluaran (mode BACA) — muncul saat kartu ditekan. Read-only + dua
+/// Detail pengeluaran (mode BACA) - muncul saat kartu ditekan. Read-only + dua
 /// aksi: Edit (pop 'edit' → buka form) & Hapus (pop 'delete' → konfirmasi).
 class _ExpenseDetailSheet extends StatelessWidget {
   final Expense expense;
@@ -618,7 +618,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     _title = TextEditingController(text: e?.title ?? '');
     _amount = TextEditingController(text: e != null && e.amount > 0 ? rupiah(e.amount) : '');
     _notes = TextEditingController(text: e?.notes ?? '');
-    // Pertahankan kategori apa adanya (termasuk custom) saat edit — jangan paksa
+    // Pertahankan kategori apa adanya (termasuk custom) saat edit - jangan paksa
     // ke 'Lainnya'. Default catatan baru: 'Operasional'.
     final cat = e?.category.trim() ?? '';
     _category = cat.isEmpty ? 'Operasional' : cat;
@@ -763,7 +763,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     final mq = MediaQuery.of(context);
     final bottomInset = mq.viewInsets.bottom;
     // Tinggi maksimum diukur dari ruang yang TERSISA di atas keyboard, bukan
-    // tinggi layar penuh — mencegah sheet melebihi layar saat keyboard naik
+    // tinggi layar penuh - mencegah sheet melebihi layar saat keyboard naik
     // (penyebab footer/CTA "melompat" & terasa nge-lag). Footer tetap terpaku
     // rapi di atas keyboard.
     final avail = mq.size.height - mq.padding.top - bottomInset;
@@ -962,14 +962,14 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
 
   Future<void> _pickCategory() async {
     // Gabungan preset + kategori yang sudah dipakai tenant (custom) + kategori
-    // aktif saat ini — bukan daftar tetap. Distinct, urutan preset lebih dulu.
+    // aktif saat ini - bukan daftar tetap. Distinct, urutan preset lebih dulu.
     final options = <String>[
       ...kExpenseCategories,
       ...widget.controller.usedCategories,
       _category,
     ].map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
     if (!mounted) return;
-    // Center dialog (bukan bottom sheet) — dipanggil dari dalam form sheet, jadi
+    // Center dialog (bukan bottom sheet) - dipanggil dari dalam form sheet, jadi
     // hindari tumpukan bottom sheet.
     final picked = await showDialog<String>(
       context: context,
@@ -1095,7 +1095,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       else if (hasImage)
         _receiptImage()
       else
-        // Kompak saat belum ada foto — tak makan tempat. Preview besar hanya
+        // Kompak saat belum ada foto - tak makan tempat. Preview besar hanya
         // muncul setelah ada foto.
         OutlinedButton.icon(
           onPressed: _pickReceipt,

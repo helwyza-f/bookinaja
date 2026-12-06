@@ -832,7 +832,7 @@ export function updatePlanPricing(plans: Record<string, PlanPricingEntry>) {
 }
 
 // =============================================================================
-// BILLING LIFECYCLE — durasi trial & ambang eskalasi grace (period/phase)
+// BILLING LIFECYCLE - durasi trial & ambang eskalasi grace (period/phase)
 // =============================================================================
 export type BillingLifecycle = {
   trial_days: number;
@@ -1146,4 +1146,32 @@ export type TenantInsight = {
 
 export function getPlatformTenantInsight(tenantId: string) {
   return safeGet<TenantInsight | null>(`/platform/tenants/${tenantId}/insight`, null);
+}
+
+// Notifikasi grup WhatsApp tim (Fonnte): registrasi, tenant baru, chat WABA.
+export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound";
+export type OpsNotifySettings = {
+  enabled: boolean;
+  group_id: string;
+  events: Record<OpsNotifyEvent, boolean>;
+  waba_cooldown_minutes: number;
+};
+
+export function getOpsNotifySettings() {
+  return safeGet<OpsNotifySettings>("/platform/ops-notify", {
+    enabled: false,
+    group_id: "",
+    events: { register: true, tenant: true, waba_inbound: true },
+    waba_cooldown_minutes: 30,
+  });
+}
+
+export async function updateOpsNotifySettings(payload: OpsNotifySettings) {
+  const res = await api.put("/platform/ops-notify", payload);
+  return res.data as { message: string; settings: OpsNotifySettings };
+}
+
+export async function testOpsNotify(groupId: string) {
+  const res = await api.post("/platform/ops-notify/test", { group_id: groupId });
+  return res.data as { message: string };
 }

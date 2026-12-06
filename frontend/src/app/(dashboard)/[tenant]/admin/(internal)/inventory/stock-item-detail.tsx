@@ -1,6 +1,6 @@
 "use client";
 
-// Detail item stok (produk dilacak / bahan baku) — PARITAS _StockItemScreen
+// Detail item stok (produk dilacak / bahan baku) - PARITAS _StockItemScreen
 // inventory_screen.dart mobile: hero status+stok, aksi cepat (Terima / Rusak /
 // Koreksi), riwayat stok (timeline per hari + saldo berjalan), pengaturan.
 // Aksi memakai dialog yang sama dgn halaman Stok (dirender oleh induk).
@@ -95,7 +95,7 @@ export function StockItemDetail({
   const [total, setTotal] = useState(0);
   // Riwayat lengkap = tampilan sendiri (paritas _StockHistoryScreen mobile).
   const [showAll, setShowAll] = useState(false);
-  // Waktu riwayat dimuat — patokan jendela 7 hari (Date.now() tak boleh di render).
+  // Waktu riwayat dimuat - patokan jendela 7 hari (Date.now() tak boleh di render).
   const [loadedAt, setLoadedAt] = useState(0);
   // Muat ulang riwayat tiap item berubah (objek baru sesudah aksi tersimpan).
   useEffect(() => {
@@ -114,21 +114,21 @@ export function StockItemDetail({
   }, [it]);
 
   const stats: [string, string][] = [
-    ["Harga beli", it.cost_price > 0 ? formatIDR(Math.round(it.cost_price)) : "—"],
+    ["Harga beli", it.cost_price > 0 ? formatIDR(Math.round(it.cost_price)) : "-"],
     ...(hasMargin
       ? ([
           ["Harga jual", formatIDR(price)],
           ["Untung", `${formatIDR(Math.round(margin))} (${Math.round((margin / price) * 100)}%)`],
         ] as [string, string][])
       : ([
-          ["Nilai stok", value > 0 ? formatIDR(Math.round(value)) : "—"],
-          ["Batas menipis", it.low_stock_threshold != null ? `${fmt(it.low_stock_threshold)} ${it.unit}` : "—"],
+          ["Nilai stok", value > 0 ? formatIDR(Math.round(value)) : "-"],
+          ["Batas menipis", it.low_stock_threshold != null ? `${fmt(it.low_stock_threshold)} ${it.unit}` : "-"],
         ] as [string, string][])),
   ];
 
   const preview = (rows ?? []).slice(0, 5);
 
-  // Ringkasan 7 hari — rumus sama dgn _insight mobile.
+  // Ringkasan 7 hari - rumus sama dgn _insight mobile.
   const since = loadedAt - 7 * 86_400_000;
   let sold = 0;
   let inn = 0;
@@ -211,7 +211,7 @@ export function StockItemDetail({
         >
           <Info className="h-4 w-4 shrink-0 text-amber-600" />
           <span className="flex-1">
-            Lengkapi {missing.join(" & ")} —{" "}
+            Lengkapi {missing.join(" & ")} -{" "}
             {it.cost_price > 0 ? "supaya diingatkan sebelum habis" : "untung & nilai stok belum bisa dihitung"}.
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-amber-600" />
@@ -298,7 +298,7 @@ export function StockItemDetail({
         </section>
       ) : null}
 
-      {/* Riwayat terbaru (5) — selengkapnya di tampilan Riwayat stok. */}
+      {/* Riwayat terbaru (5) - selengkapnya di tampilan Riwayat stok. */}
       {!fresh ? (
         <section className="space-y-2">
           <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat terbaru</div>
@@ -377,13 +377,13 @@ function MenuRow({
   );
 }
 
-/** Daftar mutasi per hari — dipakai pratinjau detail & Riwayat stok (= _movementList mobile). */
+/** Daftar mutasi per hari - dipakai pratinjau detail & Riwayat stok (= _movementList mobile). */
 function MovementList({ rows, unit }: { rows: StockMovement[]; unit: string }) {
   return (
     <div className="space-y-2">
       {rows.map((m, i) => {
         const d = m.created_at ? new Date(m.created_at) : null;
-        const day = d ? dayLabel(d) : "—";
+        const day = d ? dayLabel(d) : "-";
         const prev = i > 0 && rows[i - 1].created_at ? dayLabel(new Date(rows[i - 1].created_at!)) : null;
         const r = REASON[m.reason] ?? REASON_DEFAULT;
         const Icon = r.icon;

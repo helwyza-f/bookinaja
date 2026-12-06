@@ -21,8 +21,8 @@ Daftar isi:
 8. Alur end-to-end
 9. Mobile (UI/UX)
 10. Laporan
-11. Fase 2 — Resep/Bahan Baku (BOM)
-12. Fase 3 — Valuasi & HPP
+11. Fase 2 - Resep/Bahan Baku (BOM)
+12. Fase 3 - Valuasi & HPP
 13. Matriks per mode
 14. Edge case & test checklist
 15. Rollout / urutan implementasi
@@ -66,8 +66,8 @@ Referensi kode yang dipakai spec ini:
   **selisih (variance)**; sesuaikan sistem ke fisik. = "Rekap Kas untuk barang".
 
 ### 2.2 Opt-in dua lapis (kunci lintas-mode)
-1. **Modul per tenant** (`inventory_enabled`) — seperti modul cash. Default MATI.
-2. **Flag `track_stock` per item** — hanya item yang dicentang yang dilacak.
+1. **Modul per tenant** (`inventory_enabled`) - seperti modul cash. Default MATI.
+2. **Flag `track_stock` per item** - hanya item yang dicentang yang dilacak.
 
 Item `track_stock=false` → perilaku **persis seperti sekarang** (`is_available`
 Ready/Habis). Zero regresi untuk tenant/booking/jasa.
@@ -75,7 +75,7 @@ Ready/Habis). Zero regresi untuk tenant/booking/jasa.
 ### 2.3 Ledger-based
 Stok = `SUM(delta)` dari `stock_movements`. Kolom cache `fnb_items.stock_qty`
 di-maintain **dalam transaksi yang sama** dengan penulisan movement (bukan trigger,
-agar eksplisit & mudah diuji). Sumber kebenaran tetap ledger — cache bisa
+agar eksplisit & mudah diuji). Sumber kebenaran tetap ledger - cache bisa
 di-rebuild kapan saja: `stock_qty = COALESCE(SUM(delta),0)`.
 
 ---
@@ -94,7 +94,7 @@ berubah:
 
 | # | Topik | Keputusan |
 |---|---|---|
-| D1 | Tipe kuantitas | `NUMERIC(14,3)` — **mendukung pecahan** (kg/ml/timbangan & bahan baku Fase 2). UI boleh membatasi step per item lewat `unit` (mis. `pcs` → step 1). |
+| D1 | Tipe kuantitas | `NUMERIC(14,3)` - **mendukung pecahan** (kg/ml/timbangan & bahan baku Fase 2). UI boleh membatasi step per item lewat `unit` (mis. `pcs` → step 1). |
 | D2 | Titik potong stok (`sale`) | Saat order **menjadi `completed`/`paid`** (bukan saat dibuat). Reuse gate `completesOnSettleSQL` + `SetFulfillmentStatus`. Order gagal-bayar tak menggerus stok. |
 | D3 | Selama opname berjalan | **Tidak** mengunci penjualan. `system_qty` di-snapshot saat baris diisi; `variance` & `opname_adjust` dihitung saat **tutup** terhadap `stock_qty` live (rekonsiliasi via movement bertimestamp). |
 | D4 | Stok habis | **Opsi per tenant** `inventory_allow_negative` (default `false` = blokir jual saat ≤0; `true` = izinkan minus + peringatan). |
@@ -196,7 +196,7 @@ CREATE TABLE IF NOT EXISTS stock_opname_lines (
 
 ### 5.5 Down migration
 Drop tabel opname (lines→sessions), `stock_movements`, kolom `fnb_items`, kolom
-`tenants`. (Data stok hilang saat rollback — dokumentasikan.)
+`tenants`. (Data stok hilang saat rollback - dokumentasikan.)
 
 ---
 
@@ -229,11 +229,11 @@ Saat order/booking dibatalkan **atau** di-soft-delete **setelah** pernah `sale`:
 - Idempoten (ref+item+reason unik). WAJIB, sejalan aturan soft-delete laporan.
 
 ### 6.4 Jalur keluar lain
-- **Booking add-on F&B** (`order_items` terkait booking): perlakukan sama — kurang saat booking terbayar/selesai, kembalikan saat batal.
+- **Booking add-on F&B** (`order_items` terkait booking): perlakukan sama - kurang saat booking terbayar/selesai, kembalikan saat batal.
 - **Order online / self-order**: titik potong = konfirmasi/lunas (D2), bukan saat order dibuat.
 
 ### 6.5 Opname (buka → isi → tutup)
-- **Buka**: buat `stock_opname_sessions` (guard 1 open/tenant). Tak menyalin baris (item bisa banyak) — baris dibuat saat diisi.
+- **Buka**: buat `stock_opname_sessions` (guard 1 open/tenant). Tak menyalin baris (item bisa banyak) - baris dibuat saat diisi.
 - **Isi baris**: untuk tiap item, simpan `system_qty = stock_qty saat itu` + `counted_qty`. Boleh diisi bertahap.
 - **Tutup**: untuk tiap baris berisi `counted_qty`, hitung `variance = counted_qty − stock_qty(live)`; bila `variance ≠ 0` → `applyMovement(delta=variance, reason='opname_adjust', ref_type='opname', ref_id=session.id)`. Set sesi `closed`. (D3: tidak mengunci penjualan; variance dihitung terhadap live saat tutup.)
 - **Batal**: sesi `cancelled`, tanpa movement.
@@ -243,7 +243,7 @@ Saat order/booking dibatalkan **atau** di-soft-delete **setelah** pernah `sale`:
 ## 7. API (endpoint + permission)
 
 Grup baru `adminArea.Group("/inventory")` (mirror `fnbGroup`/`cashGroup`).
-Semua butuh modul aktif (`inventory_enabled`) — middleware/guard kembalikan 409/404
+Semua butuh modul aktif (`inventory_enabled`) - middleware/guard kembalikan 409/404
 bila mati.
 
 | Method | Path | Permission | Fungsi |
@@ -322,7 +322,7 @@ Export PDF/Excel via `report_section_export` yang ada.
 
 ---
 
-## 11. Fase 2 — Resep / Bahan Baku (BOM)
+## 11. Fase 2 - Resep / Bahan Baku (BOM)
 
 Untuk F&B: menu jadi mengurangi **bahan baku**, bukan stok item jual.
 
@@ -350,13 +350,13 @@ CREATE TABLE recipe_lines (
 );
 ```
 - `stock_movements` diperluas dengan kolom opsional `ingredient_id` (atau tabel
-  `ingredient_movements` sejajar — putuskan saat implement; rekomendasi: kolom
+  `ingredient_movements` sejajar - putuskan saat implement; rekomendasi: kolom
   nullable + `item_id` nullable, tepat satu terisi).
 - Saat item ber-resep terjual: untuk tiap `recipe_lines`, kurangi bahan
   `delta = -qty_jual × qty_per_unit` (reason `sale`, ref sales_order).
 - Item bisa **campuran**: `track_stock` sederhana (barang jadi) ATAU punya resep
   (bahan baku). Bila punya resep, `track_stock` item diabaikan; stok efektif =
-  min(floor(bahan/i)) — ditampilkan sebagai "cukup untuk N porsi".
+  min(floor(bahan/i)) - ditampilkan sebagai "cukup untuk N porsi".
 - Alert & opname berlaku untuk bahan baku juga.
 
 Kompleksitas: konversi satuan, waste bahan, resep bertingkat (sub-recipe) →
@@ -364,7 +364,7 @@ di luar Fase 2 awal.
 
 ---
 
-## 12. Fase 3 — Valuasi & HPP
+## 12. Fase 3 - Valuasi & HPP
 
 Tanpa tabel baru signifikan:
 - **Rata-rata bergerak** (D5) di-maintain saat `restock` (§6.1).
@@ -420,7 +420,7 @@ Resource (waktu) **tak pernah** masuk inventory. Hanya `fnb_items`.
 5. API grup `/inventory` + perluas `GET/POST/PUT /fnb` (kolom stok).
 6. Mobile: setelan, editor item (track_stock/unit/threshold/cost + restock),
    badge katalog kasir, layar restock, layar opname, section Laporan "Stok".
-7. Reframe UI Menu→Katalog (mode-aware) — kosmetik, bisa menyusul.
+7. Reframe UI Menu→Katalog (mode-aware) - kosmetik, bisa menyusul.
 
 Fase 2 & 3 menyusul sebagai milestone terpisah (§11–§12).
 
@@ -431,5 +431,5 @@ Fase 2 & 3 menyusul sebagai milestone terpisah (§11–§12).
 - Rename UI "Menu/F&B" → "Katalog/Produk" mode-aware (kosmetik).
 - Multi-outlet (D8) bila dibutuhkan: `location_id` di movements + cache per lokasi.
 - Sub-recipe / konversi satuan bahan baku (Fase 2 lanjutan).
-- Integrasi supplier / PO (pembelian) — belum dicakup; movement `restock`
+- Integrasi supplier / PO (pembelian) - belum dicakup; movement `restock`
   saat ini manual.

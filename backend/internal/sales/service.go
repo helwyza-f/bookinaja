@@ -62,15 +62,15 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 	// Hanya order yang masih bisa dibayar (belum lunas/selesai/batal).
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai — promo tak bisa diterapkan")
+		return nil, errors.New("order sudah lunas/selesai, promo tak bisa diterapkan")
 	}
 	// Reward XOR promo (D9): tak boleh pasang promo bila reward sudah dipakai.
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
-		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk memakai promo")
+		return nil, errors.New("order sudah pakai reward, lepas reward dulu untuk memakai promo")
 	}
 	// Poin XOR promo: lepas tukar poin dulu bila aktif.
 	if octx.LoyaltyPointsUsed > 0 {
-		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai promo")
+		return nil, errors.New("order sudah pakai tukar poin, lepas poin dulu untuk memakai promo")
 	}
 	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
 		TenantID:   tenantID,
@@ -116,16 +116,16 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 	}
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai — reward tak bisa diterapkan")
+		return nil, errors.New("order sudah lunas/selesai, reward tak bisa diterapkan")
 	}
 	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
 		return nil, errors.New("pilih pelanggan dulu untuk memakai reward")
 	}
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
-		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk memakai reward")
+		return nil, errors.New("order sudah pakai promo, lepas promo dulu untuk memakai reward")
 	}
 	if octx.LoyaltyPointsUsed > 0 {
-		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai reward")
+		return nil, errors.New("order sudah pakai tukar poin, lepas poin dulu untuk memakai reward")
 	}
 	if err := s.repo.ApplyReward(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal)); err != nil {
 		return nil, err
@@ -154,16 +154,16 @@ func (s *Service) ApplyPoints(ctx context.Context, tenantID, orderID uuid.UUID, 
 	}
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai — poin tak bisa ditukar")
+		return nil, errors.New("order sudah lunas/selesai, poin tak bisa ditukar")
 	}
 	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
 		return nil, errors.New("pilih pelanggan dulu untuk menukar poin")
 	}
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
-		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk menukar poin")
+		return nil, errors.New("order sudah pakai promo, lepas promo dulu untuk menukar poin")
 	}
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
-		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk menukar poin")
+		return nil, errors.New("order sudah pakai reward, lepas reward dulu untuk menukar poin")
 	}
 	if _, _, err := s.repo.ApplyPoints(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal), points); err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID)
 
 // TableValidator memvalidasi meja dine-in milik tenant & aktif, mengembalikan
 // label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
-// SetTableValidator (opsional — dipakai hanya oleh alur dine-in).
+// SetTableValidator (opsional - dipakai hanya oleh alur dine-in).
 type TableValidator interface {
 	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
 	// ValidateTenantForDineIn mengizinkan order dine-in tanpa meja (takeaway).
@@ -245,7 +245,7 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 // CreateMenuOrder membuat sales order jenis "menu" (kasir F&B standalone) tanpa
 // resource. Item diambil dari katalog fnb tenant; harga di-snapshot dari server.
 // Order ini masuk buku terpisah (source sales_order), lepas dari booking.
-// PricingPreview — hasil hitung harga efektif untuk sebuah subtotal keranjang.
+// PricingPreview - hasil hitung harga efektif untuk sebuah subtotal keranjang.
 type PricingPreview struct {
 	BaseSubtotal        float64           `json:"base_subtotal"`
 	GrandTotal          float64           `json:"grand_total"`
@@ -255,7 +255,7 @@ type PricingPreview struct {
 
 // PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
 // (jam sekarang, tz tenant). Server-authoritative untuk keranjang kasir/self-order.
-// optionExtra = total tambahan opsi menu (Cup dst.) di subtotal — dikecualikan
+// optionExtra = total tambahan opsi menu (Cup dst.) di subtotal - dikecualikan
 // dari aturan harga (happy hour) agar tambahan tetap utuh; sama dgn
 // computeOrderPricingTx.
 func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64) PricingPreview {
@@ -301,7 +301,7 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	}
 
 	// Meja opsional: bila di-set, validasi milik-tenant & aktif lalu snapshot
-	// label. Channel tetap "kasir" — ini order walk-in staff, bukan self-order
+	// label. Channel tetap "kasir" - ini order walk-in staff, bukan self-order
 	// dine-in customer; meja hanya relasi/label untuk operasional & laporan.
 	var tableID *uuid.UUID
 	tableLabel := ""
@@ -322,14 +322,14 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	}
 
 	// Channel: order kasir yang DITAUTKAN ke customer diperlakukan seperti
-	// self-order (muncul di app customer + punya state penyiapan + notif) —
+	// self-order (muncul di app customer + punya state penyiapan + notif) -
 	// kasir bisa membuatkan pesanan atas nama pelanggan. Dengan meja → dinein,
 	// tanpa meja → takeaway. Tanpa customer = walk-in biasa (channel 'kasir',
 	// tanpa alur penyiapan).
 	//
 	// Alur penyiapan (dapur) hanya untuk tenant yang menerima pesanan customer
 	// (fnb_published). Studio/toko non-F&B: order kasir atas nama customer tetap
-	// channel 'kasir' — tak ada "Mulai siapkan", langsung selesai saat lunas.
+	// channel 'kasir' - tak ada "Mulai siapkan", langsung selesai saat lunas.
 	channel := "kasir"
 	if customerID != nil && s.repo.TenantUsesKitchenFlow(ctx, tenantID) {
 		if tableID != nil {
@@ -450,7 +450,7 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		return nil, errors.New("fitur pesan di meja belum aktif")
 	}
 	// Ops-lock: bila langganan tenant kena kunci (fase 15+), transaksi baru
-	// ditolak — konsisten dgn create order staff. Di-cek di service karena request
+	// ditolak - konsisten dgn create order staff. Di-cek di service karena request
 	// customer membawa tenant di body, bukan context.
 	if allowed, err := s.repo.TenantTransactionsAllowed(ctx, tenantID); err == nil && !allowed {
 		return nil, errors.New("bisnis ini sedang tidak menerima pesanan baru")
@@ -557,7 +557,7 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 	// detail order customer auto-refresh, lewat channel realtime yang sudah ada.
 	// order.created → emitOrderRealtime SUDAH push ke staff untuk event ber-"created"
 	// (label meja/takeaway ikut, lihat emitOrderRealtime). Tak perlu push eksplisit
-	// kedua di sini — dulu menyebabkan notifikasi dobel.
+	// kedua di sini - dulu menyebabkan notifikasi dobel.
 	s.notifyOrderChange(ctx, tenantID, order.ID, "order.created", map[string]any{
 		"flow":  channel,
 		"table": tableLabel,
@@ -794,7 +794,7 @@ func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid
 		return err
 	}
 	if items, err := s.repo.ListItemsByOrder(ctx, orderID); err == nil && len(items) <= 1 {
-		return errors.New("item terakhir tak bisa dihapus — batalkan pesanan saja")
+		return errors.New("item terakhir tak bisa dihapus, batalkan pesanan saja")
 	}
 	if err := guardBelowPaid(order, -old.Subtotal); err != nil {
 		return err
@@ -830,7 +830,7 @@ func guardBelowPaid(order *Order, delta float64) error {
 		return nil
 	}
 	if order.GrandTotal+delta < order.PaidAmount-0.5 {
-		return fmt.Errorf("sudah dibayar Rp%s — total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
+		return fmt.Errorf("sudah dibayar Rp%s, total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
 	}
 	return nil
 }
@@ -919,7 +919,7 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		return PaymentCheckoutRes{}, err
 	}
 	// Kalau masih ada attempt gateway yang segar (scope+metode+nominal sama), pakai ulang
-	// alih-alih membuat charge baru — mencegah riwayat pembayaran pending menumpuk.
+	// alih-alih membuat charge baru - mencegah riwayat pembayaran pending menumpuk.
 	if reuse, err := s.repo.FindReusablePendingGatewayAttempt(ctx, orderID, "settlement", method.Code, payAmount, gatewayAttemptTTL); err != nil {
 		return PaymentCheckoutRes{}, err
 	} else if reuse != nil {
@@ -1045,7 +1045,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	}
 	// Metode offline (cash, QRIS/Debit EDC) hanya diterima langsung di lokasi.
 	// Jalur customer (bukan AutoVerify kasir) tak boleh mengajukan pembayaran
-	// online untuk metode offline — pertahanan server bila klien lama masih
+	// online untuk metode offline - pertahanan server bila klien lama masih
 	// menampilkannya. Kasir yang mencatat di counter (AutoVerify) tetap boleh.
 	if !input.AutoVerify && strings.EqualFold(strings.TrimSpace(method.Channel), "offline") {
 		return PaymentCheckoutRes{}, errors.New("metode ini hanya bisa dibayar langsung di kasir")
@@ -1053,7 +1053,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 
 	// Blokir pengajuan ganda hanya untuk jalur customer. Kasir yang mencatat
 	// pembayaran (AutoVerify) boleh menimpa klaim customer yang belum
-	// terverifikasi — attempt basi itu dibatalkan otomatis di bawah.
+	// terverifikasi - attempt basi itu dibatalkan otomatis di bawah.
 	if !input.AutoVerify {
 		exists, err := s.repo.HasPendingManualPaymentAttempt(ctx, orderID)
 		if err != nil {
@@ -1123,7 +1123,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		})
 		s.recordEvent(ctx, tenantID, orderID, "payment", "Pembayaran diterima", int64(order.BalanceDue), method.Code)
 		// Prabayar (keepOpen) tidak menutup bon → jangan emit completed. Self-order
-		// yang dibayar sebelum 'ready' berhenti di 'paid' (belum completed) —
+		// yang dibayar sebelum 'ready' berhenti di 'paid' (belum completed) -
 		// penutupan menyusul saat penyiapan mencapai 'ready'. Cek status aktual.
 		if !input.KeepOpen {
 			if closed, _ := s.repo.GetByID(ctx, tenantID, orderID); closed != nil && closed.Status == "completed" {
@@ -1203,12 +1203,12 @@ func (s *Service) verifyManualPayment(ctx context.Context, tenantID, attemptID u
 		}
 	}
 
-	// Order terkait — dipakai untuk guard "sudah lunas" & penutupan bon menu.
+	// Order terkait - dipakai untuk guard "sudah lunas" & penutupan bon menu.
 	order, _ := s.repo.GetByID(ctx, tenantID, attempt.SalesOrderID)
 
 	adminNote := strings.TrimSpace(notes)
 	// Guard anti dobel: bila order sudah lunas dari jalur lain (mis. tunai kasir)
-	// saat attempt ini masih menggantung, jangan terapkan pembayaran lagi —
+	// saat attempt ini masih menggantung, jangan terapkan pembayaran lagi -
 	// cukup batalkan attempt basi ini.
 	if approve && order != nil && order.BalanceDue <= 0 {
 		staleNote := strings.TrimSpace(adminNote + " (order sudah lunas dari pembayaran lain)")
@@ -1372,7 +1372,7 @@ func (s *Service) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, i
 	// Walk-in tunai langsung tertutup di SettleCash (lihat repo). Emit
 	// order.completed agar POS feed & dashboard membuangnya dari daftar aktif.
 	// Prabayar (keepOpen) tidak menutup bon → jangan emit completed. Self-order
-	// yang dibayar sebelum 'ready' berhenti di 'paid' — penutupan menyusul saat
+	// yang dibayar sebelum 'ready' berhenti di 'paid' - penutupan menyusul saat
 	// penyiapan mencapai 'ready'. Cek status aktual sebelum emit.
 	if !input.KeepOpen {
 		if closed, _ := s.repo.GetByID(ctx, tenantID, orderID); closed != nil && closed.Status == "completed" {
@@ -1387,7 +1387,7 @@ func (s *Service) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, i
 }
 
 // syncCustomerVisit menambah statistik CRM (kunjungan + belanja) SEKALI saat
-// order POS selesai (lunas & bon ditutup) — analog hook booking "completed".
+// order POS selesai (lunas & bon ditutup) - analog hook booking "completed".
 // Best-effort & hanya untuk order yang tertaut pelanggan; transisi "completed"
 // bersifat sekali per order sehingga tak terjadi hitung ganda.
 func (s *Service) syncCustomerVisit(ctx context.Context, order *Order) {
@@ -1451,7 +1451,7 @@ func (s *Service) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, r
 		return nil // sudah terhapus
 	}
 	s.recordEvent(ctx, tenantID, orderID, "deleted", "Pesanan dihapus dari laporan", 0, reason)
-	// Log ke audit umum (Log Aktivitas) — hapus order = aksi sensitif (menyangkut
+	// Log ke audit umum (Log Aktivitas) - hapus order = aksi sensitif (menyangkut
 	// uang & laporan). Melengkapi layar "Transaksi Dihapus" (detail nominal).
 	var actor *uuid.UUID
 	if id, perr := uuid.Parse(deletedBy); perr == nil {
@@ -1468,7 +1468,7 @@ func (s *Service) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, r
 // CancelForCustomer membatalkan self-order milik customer dari aplikasi.
 // Guard: order milik customer ybs, self-order (dinein/takeaway), penyiapan masih
 // "placed" (dapur belum mulai) & belum terbayar. Setelah preparing tak bisa lagi
-// dibatalkan sendiri — customer harus bicara ke kasir.
+// dibatalkan sendiri - customer harus bicara ke kasir.
 func (s *Service) CancelForCustomer(ctx context.Context, tenantID *uuid.UUID, orderID, customerID uuid.UUID) error {
 	var (
 		order *Order
@@ -1486,7 +1486,7 @@ func (s *Service) CancelForCustomer(ctx context.Context, tenantID *uuid.UUID, or
 		return errors.New("hanya pesanan self-order yang bisa dibatalkan dari aplikasi")
 	}
 	if order.FulfillmentStatus != FulfillmentPlaced {
-		return errors.New("pesanan sudah mulai disiapkan — hubungi kasir untuk membatalkan")
+		return errors.New("pesanan sudah mulai disiapkan, hubungi kasir untuk membatalkan")
 	}
 	if order.Status != "open" && order.Status != "pending_payment" {
 		return errors.New("hanya pesanan yang belum terbayar bisa dibatalkan")
@@ -1507,7 +1507,7 @@ func (s *Service) CancelForCustomer(ctx context.Context, tenantID *uuid.UUID, or
 	return nil
 }
 
-// Status penyiapan (fulfillment) self-order menu — terpisah dari status bayar.
+// Status penyiapan (fulfillment) self-order menu - terpisah dari status bayar.
 const (
 	FulfillmentPlaced    = "placed"    // Diterima (default saat order masuk)
 	FulfillmentPreparing = "preparing" // Sedang disiapkan dapur
@@ -1533,7 +1533,7 @@ func validFulfillmentStatus(s string) bool {
 	return ok
 }
 
-// paymentStarted true bila order sudah menerima pembayaran (penuh/sebagian) —
+// paymentStarted true bila order sudah menerima pembayaran (penuh/sebagian) -
 // lewat jalur mana pun (kasir tunai, settle manual, gateway). Dipakai sebagai
 // gerbang tunggal agar tak bergantung pada state tersimpan yang bisa nyangkut.
 func paymentStarted(o *Order) bool {
@@ -1580,7 +1580,7 @@ func (s *Service) projectAwaitingForStaff(ctx context.Context, o *Order) {
 
 // GetByIDForStaff = GetByID + proyeksi 'awaiting_payment' untuk tampilan staff.
 // Memakai s.GetByID (bukan repo.GetByID) agar PaymentAttempts & PaymentMethods
-// ikut ter-hydrate — tanpa ini detail staff tak menampilkan bukti pembayaran
+// ikut ter-hydrate - tanpa ini detail staff tak menampilkan bukti pembayaran
 // yang customer ajukan (tak bisa diverifikasi dari layar kasir).
 func (s *Service) GetByIDForStaff(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
 	order, err := s.GetByID(ctx, tenantID, orderID)
@@ -1632,7 +1632,7 @@ func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uu
 	// Saat pesanan 'siap': JANGAN auto-tutup bon. 'Siap' adalah state istirahat
 	// (siap diambil/diantar) agar customer sempat melihat "tunjukkan ke kasir /
 	// ambil pesanan" dan staff menyerahkannya. Penutupan bon dilakukan eksplisit
-	// oleh staff (Close/"Bayar & tutup") saat sudah diserahkan — atau lewat
+	// oleh staff (Close/"Bayar & tutup") saat sudah diserahkan - atau lewat
 	// SettleCash untuk order yang belum lunas. Dulu ready+lunas langsung completed
 	// sehingga state "Siap" hilang seketika.
 	if next == FulfillmentReady && s.custNotifier != nil && order.CustomerID != nil {
@@ -1715,7 +1715,7 @@ func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.U
 		if parsed, err := uuid.Parse(raw); err == nil {
 			fnbItemID = &parsed
 			// Opsi menu (Wadah/Cup dst.): bila menu punya grup opsi, harga baris =
-			// harga katalog + tambahan pilihan — dihitung server, bukan klien.
+			// harga katalog + tambahan pilihan - dihitung server, bukan klien.
 			if input.Metadata == nil {
 				if snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, parsed); err == nil {
 					price, meta, err := s.resolveFnbOptions(ctx, tenantID, parsed, snap.Price, input.ChoiceIDs)
@@ -1796,7 +1796,7 @@ func (s *Service) recordEvent(ctx context.Context, tenantID, orderID uuid.UUID, 
 
 // notifyOrderChange menyegarkan realtime + (untuk event "created") push staff.
 // [excludePushOwner] opsional: id pemilik device-token pelaku (accountID/userID)
-// yang TIDAK ingin dipush balik — mis. kasir yang membuat order. Kosongkan untuk
+// yang TIDAK ingin dipush balik - mis. kasir yang membuat order. Kosongkan untuk
 // perilaku default (kecualikan created_by_user_id order).
 func (s *Service) notifyOrderChange(ctx context.Context, tenantID, orderID uuid.UUID, eventType string, meta map[string]any, excludePushOwner ...string) {
 	order, err := s.GetByID(ctx, tenantID, orderID)
@@ -1854,8 +1854,8 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 	//
 	// HANYA untuk self-order customer (order.created). Order bikinan KASIR
 	// (order.menu.created) TIDAK memicu push: order itu dibuat di konter oleh
-	// staf sendiri — sering lazy (saat cek promo/reward/buka bon) sebelum benar2
-	// dikomit — jadi push "Pesanan baru" prematur & bising. Order kasir tetap
+	// staf sendiri - sering lazy (saat cek promo/reward/buka bon) sebelum benar2
+	// dikomit - jadi push "Pesanan baru" prematur & bising. Order kasir tetap
 	// tampil di POS lane lewat realtime publish di atas.
 	if s.notifier != nil && eventType == "order.created" {
 		title := "Pesanan baru"
@@ -1890,7 +1890,7 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 }
 
 // ListPaymentMethods mengembalikan metode bayar tenant tanpa perlu membuat
-// order lebih dulu — dipakai kasir mobile agar order hanya dibuat saat bayar.
+// order lebih dulu - dipakai kasir mobile agar order hanya dibuat saat bayar.
 func (s *Service) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([]OrderPaymentMethod, error) {
 	methods, err := s.listTenantPaymentMethods(ctx, tenantID)
 	if err != nil {

@@ -72,7 +72,7 @@ type CatalogItem = {
   lowStockThreshold?: number | null;
   hasRecipe?: boolean;
   recipePortions?: number;
-  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas MenuItem.optionGroups mobile.
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) - paritas MenuItem.optionGroups mobile.
   optionGroups?: MenuOptionGroup[];
   // Varian (Fase 3): ≥2 termasuk menu ini (default). parentId diisi pada entri
   // varian non-induk (katalog internal, bukan kartu).
@@ -91,7 +91,7 @@ type CartLine = {
   lineTotal: number;
 };
 
-// Status stok turunan — SAMA dgn MenuItem.stockStatus mobile.
+// Status stok turunan - SAMA dgn MenuItem.stockStatus mobile.
 function stockStatus(m: CatalogItem): "untracked" | "ok" | "low" | "out" {
   const low = m.lowStockThreshold;
   if (m.hasRecipe) {
@@ -108,7 +108,7 @@ function stockStatus(m: CatalogItem): "untracked" | "ok" | "low" | "out" {
   return "ok";
 }
 
-// Sisa yang bisa dijual (null = tak dibatasi) — dipakai mencegah tambah > stok.
+// Sisa yang bisa dijual (null = tak dibatasi) - dipakai mencegah tambah > stok.
 function stockLimit(m: CatalogItem): number | null {
   if (stockStatus(m) === "untracked") return null;
   return Math.max(0, Math.floor(m.hasRecipe ? (m.recipePortions ?? 0) : (m.stockQty ?? 0)));
@@ -153,7 +153,7 @@ function methodIcon(m: Pick<PaymentMethod, "code" | "category" | "verification_t
   if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
   return ReceiptText;
 }
-// QRIS otomatis Bookinaja Pay — QR dinamis tampil di layar kasir, lunas via webhook.
+// QRIS otomatis Bookinaja Pay - QR dinamis tampil di layar kasir, lunas via webhook.
 const AUTO_QRIS_CODE = "bookinaja_qris";
 function isAutoQris(m: Pick<PaymentMethod, "code">) {
   return m.code.toLowerCase() === AUTO_QRIS_CODE;
@@ -162,7 +162,7 @@ function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
   return m.code.toLowerCase() === "cash" || m.verification_type.toLowerCase() === "cash";
 }
 
-// Inisial 1-2 huruf dari nama item — dipakai di placeholder saat tak ada foto,
+// Inisial 1-2 huruf dari nama item - dipakai di placeholder saat tak ada foto,
 // mirror `_placeholderInitials` mobile (kasir.dart).
 function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -193,7 +193,7 @@ export default function KasirPage() {
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [methods, setMethods] = useState<PaymentMethod[]>([CASH_METHOD]);
-  // Sheet pembayaran (mirror PosPaymentSheet mobile) — selalu muncul saat tekan
+  // Sheet pembayaran (mirror PosPaymentSheet mobile) - selalu muncul saat tekan
   // Bayar, walau cuma tunai: pilih metode, nominal cepat/custom, kembalian.
   const [paySheetOpen, setPaySheetOpen] = useState(false);
 
@@ -225,7 +225,7 @@ export default function KasirPage() {
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoOpen, setPromoOpen] = useState(false);
 
-  // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) — cart
+  // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) - cart
   // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
   // selalu pas, bukan angka tetap yang bikin footer (CTA bayar) kepotong & perlu
   // scroll saat header lebih tinggi dari asumsi.
@@ -380,11 +380,11 @@ export default function KasirPage() {
     [cart, catalogById],
   );
   const total = cartLines.reduce((s, l) => s + l.lineTotal, 0);
-  // Tambahan opsi (Cup dst.) — dikecualikan dari aturan harga (server sama).
+  // Tambahan opsi (Cup dst.) - dikecualikan dari aturan harga (server sama).
   const optionExtra = cartLines.reduce((s, l) => s + (l.unitPrice - l.item.price) * l.qty, 0);
   const count = cartLines.reduce((s, l) => s + l.qty, 0);
 
-  // Pricing preview (happy hour/peak) — harga efektif dihitung server; di sini
+  // Pricing preview (happy hour/peak) - harga efektif dihitung server; di sini
   // hanya untuk TAMPILAN agar total tak meleset dari yang dicatat server saat
   // ada aturan harga. Mirror pricingPreview() mobile.
   const [preview, setPreview] = useState<{
@@ -499,7 +499,7 @@ export default function KasirPage() {
     }
   }, [cart, customer]);
 
-  // Cegah tambah melebihi stok (paritas PosController.add mobile) — dulu baru
+  // Cegah tambah melebihi stok (paritas PosController.add mobile) - dulu baru
   // ketahuan saat bayar: 'stok "X" tidak mencukupi'.
   // Jumlah satu menu di keranjang (semua kombinasi opsi).
   const qtyOfItem = (id: string, c: Record<string, number> = cart) =>
@@ -596,7 +596,7 @@ export default function KasirPage() {
     discardPending();
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   };
-  // Set kuantitas absolut (dari dialog input qty) — 0 menghapus baris.
+  // Set kuantitas absolut (dari dialog input qty) - 0 menghapus baris.
   const setKey = (id: string, qty: number) => {
     const item = catalogById[parseCartKey(id).id];
     const limit = item ? stockLimit(item) : null;
@@ -619,7 +619,7 @@ export default function KasirPage() {
     setCart({});
   };
 
-  // Lampirkan / ganti / lepas pelanggan — ikut buang pending order karena order
+  // Lampirkan / ganti / lepas pelanggan - ikut buang pending order karena order
   // dibuat dgn pelanggan saat _ensureOrder (ganti pelanggan = order baru).
   const attachCustomer = (c: CartCustomer) => {
     discardPending();
@@ -629,7 +629,7 @@ export default function KasirPage() {
   const clearCustomer = () => {
     discardPending();
     setCustomer(null);
-    // Reward butuh pelanggan — lepas bila pelanggan dicabut (sudah via discardPending).
+    // Reward butuh pelanggan - lepas bila pelanggan dicabut (sudah via discardPending).
   };
 
   // Buka picker promo + pra-buat pending order di latar belakang. Tanpa ini,
@@ -827,7 +827,7 @@ export default function KasirPage() {
   };
 
   // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
-  // (tak dikirim — settle-cash tak butuh). Mirror PosController.pay* mobile.
+  // (tak dikirim - settle-cash tak butuh). Mirror PosController.pay* mobile.
   const [autoQris, setAutoQris] = useState<{ orderId: string; amount: number; qris: DynamicQris } | null>(null);
 
   const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean; cashReceived: number }) => {
@@ -853,7 +853,7 @@ export default function KasirPage() {
           payment_method: opts.methodCode,
           ...(opts.keepOpen ? { keep_open: true } : {}),
         });
-        toast.success(opts.keepOpen ? "Pembayaran dicatat — bon tetap buka" : `Lunas — ${formatIDR(effectiveTotal)}`);
+        toast.success(opts.keepOpen ? "Pembayaran dicatat, bon tetap buka" : `Lunas: ${formatIDR(effectiveTotal)}`);
         void cash.reload();
       } else {
         await api.post(`/sales-orders/${orderId}/manual-payment`, {
@@ -916,7 +916,7 @@ export default function KasirPage() {
         setSuccessCash(opts.isCash && opts.cashReceived > 0 ? opts.cashReceived : null);
         setLastSale(saleBooking);
         // Auto-print saat lunas bila diaktifkan di setelan nota (best-effort,
-        // senyap — kegagalan printer tak mengganggu alur checkout).
+        // senyap - kegagalan printer tak mengganggu alur checkout).
         if (receiptSettingsRef.current?.printer_auto_print) {
           void printReceiptBluetooth(receiptSettingsRef.current, saleBooking).catch(() => {});
         }
@@ -949,13 +949,13 @@ export default function KasirPage() {
     }
   };
 
-  /** Simpan cart sebagai bon terbuka (belum dibayar) — mirror `_openBon` mobile. */
+  /** Simpan cart sebagai bon terbuka (belum dibayar) - mirror `_openBon` mobile. */
   const openBon = async () => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
       const openedId = await ensureOrder();
-      // Auto-cetak nota open bill ("Belum dibayar") bila diaktifkan — paritas mobile.
+      // Auto-cetak nota open bill ("Belum dibayar") bila diaktifkan - paritas mobile.
       if (receiptSettingsRef.current?.printer_auto_print) {
         const bill: ReceiptBooking = {
           id: openedId,
@@ -983,7 +983,7 @@ export default function KasirPage() {
         void printReceiptBluetooth(receiptSettingsRef.current, bill).catch(() => {});
       }
       toast.success("Pesanan dibuka", { description: "Tersimpan di Pesanan terbuka." });
-      // Order dibiarkan terbuka di server — jangan cancel, cukup lepas referensi lokal.
+      // Order dibiarkan terbuka di server - jangan cancel, cukup lepas referensi lokal.
       afterCheckout();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -993,7 +993,7 @@ export default function KasirPage() {
     }
   };
 
-  // Guard: Kasir A (walk-in/customer) harus aktif — mirror auth_controller
+  // Guard: Kasir A (walk-in/customer) harus aktif - mirror auth_controller
   // mobile `kasirEnabled` (pos_only selalu aktif; booking_pos ikut toggle
   // "Walk-in / customer" di Mode Aplikasi).
   if (opsLocked) return <OperationsLockedWall />;
@@ -1021,7 +1021,7 @@ export default function KasirPage() {
 
   return (
     <div className="font-plus-jakarta">
-      {/* Bar aksi slim — hanya muncul bila ada kontrol kas (sesi kas aktif /
+      {/* Bar aksi slim - hanya muncul bila ada kontrol kas (sesi kas aktif /
           banner stale). Tombol "Pesanan" dihapus: sudah ada di nav samping. */}
       <div
         ref={headerRef}
@@ -1046,7 +1046,7 @@ export default function KasirPage() {
       <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
         {/* Catalog */}
         <div className="min-w-0 px-3 pb-28 pt-3 md:px-5 md:pb-6">
-          {/* Sub-header katalog (search + chip) — auto-hide saat scroll di
+          {/* Sub-header katalog (search + chip) - auto-hide saat scroll di
               mobile/tablet (paritas app), selalu tampil di desktop. */}
           <div
             className={cn(
@@ -1116,7 +1116,7 @@ export default function KasirPage() {
                         : "border-slate-200 dark:border-white/10",
                     )}
                   >
-                    {/* Foto — placeholder gradient + inisial saat tak ada gambar, mirror mobile. */}
+                    {/* Foto - placeholder gradient + inisial saat tak ada gambar, mirror mobile. */}
                     <div className="relative aspect-square w-full bg-slate-100 dark:bg-white/5">
                       {m.imageUrl ? (
                         <Image src={m.imageUrl} alt={m.name} fill sizes="200px" className="object-cover" />
@@ -1125,7 +1125,7 @@ export default function KasirPage() {
                           {initialsOf(m.name)}
                         </div>
                       )}
-                      {/* Badge stok (item dilacak / ber-resep): sisa / menipis / habis — paritas _stockBadge mobile. */}
+                      {/* Badge stok (item dilacak / ber-resep): sisa / menipis / habis - paritas _stockBadge mobile. */}
                       {stockStatus(m) !== "untracked" ? (
                         <span
                           className={cn(
@@ -1136,7 +1136,7 @@ export default function KasirPage() {
                           {stockStatus(m) === "out" ? "Habis" : `Sisa ${qtyLabel(m)}`}
                         </span>
                       ) : null}
-                      {/* Kontrol qty mengambang di sudut gambar — "+" bulat saat 0, stepper saat dipilih. */}
+                      {/* Kontrol qty mengambang di sudut gambar - "+" bulat saat 0, stepper saat dipilih. */}
                       <div className="absolute bottom-1.5 right-1.5" onClick={(e) => e.stopPropagation()}>
                         {qty === 0 ? (
                           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-md">
@@ -1330,9 +1330,9 @@ export default function KasirPage() {
           customerId={customer?.id ?? null}
           blockedReason={
             rewardApplied
-              ? "Reward membership sedang dipakai — lepas reward dulu untuk memakai promo."
+              ? "Reward membership sedang dipakai, lepas reward dulu untuk memakai promo."
               : pointsApplied
-                ? "Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo."
+                ? "Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo."
                 : null
           }
           onClose={() => setPromoOpen(false)}
@@ -1358,7 +1358,7 @@ export default function KasirPage() {
                 );
               }}
               onCancel={() => {
-                // Bon tetap tersimpan (pending order) — kasir bisa pilih metode lain.
+                // Bon tetap tersimpan (pending order) - kasir bisa pilih metode lain.
                 setAutoQris(null);
                 setPaySheetOpen(true);
               }}
@@ -1405,7 +1405,7 @@ export default function KasirPage() {
               {lastSale.payment_status === "Lunas" ? "Pembayaran diterima" : "Pembayaran dicatat"}
             </DialogTitle>
 
-            {/* Rincian: total + (tunai → uang diterima & kembalian) — mirror mobile. */}
+            {/* Rincian: total + (tunai → uang diterima & kembalian) - mirror mobile. */}
             <div className="rounded-xl border border-slate-200 dark:border-white/10">
               <div className="flex items-center justify-between px-4 py-2.5 text-sm">
                 <span className="text-slate-500">Total belanja</span>
@@ -1427,7 +1427,7 @@ export default function KasirPage() {
               ) : null}
             </div>
 
-            {/* Kirim nota via WA pindah ke Detail Pesanan — success screen fokus
+            {/* Kirim nota via WA pindah ke Detail Pesanan - success screen fokus
                 ke konfirmasi + cetak struk. */}
             <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
               {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
@@ -1447,7 +1447,7 @@ export default function KasirPage() {
   );
 }
 
-/** Dialog pilih/tambah pelanggan — mirror `_PosCustomerSheet` mobile. Daftar
+/** Dialog pilih/tambah pelanggan - mirror `_PosCustomerSheet` mobile. Daftar
  *  tersimpan (cari nama/HP) + form pelanggan baru (nama + HP wajib). */
 function CustomerPickerDialog({
   onClose,
@@ -1462,7 +1462,7 @@ function CustomerPickerDialog({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
-  // Cari di server (30 teratas) — tak memuat semua pelanggan.
+  // Cari di server (30 teratas) - tak memuat semua pelanggan.
   useEffect(() => {
     const term = q.trim();
     const t = window.setTimeout(() => {
@@ -1500,7 +1500,7 @@ function CustomerPickerDialog({
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
           <div>
             <div className="text-sm font-bold text-slate-900 dark:text-white">Pelanggan</div>
-            <div className="text-xs text-slate-400">Lampirkan ke pesanan — opsional</div>
+            <div className="text-xs text-slate-400">Lampirkan ke pesanan, opsional</div>
           </div>
           <button
             type="button"
@@ -1593,9 +1593,9 @@ function CustomerPickerDialog({
   );
 }
 
-/** Dialog pilih promo — mirror `_PosPromoSheet` mobile. Validasi di server
+/** Dialog pilih promo - mirror `_PosPromoSheet` mobile. Validasi di server
  *  saat "Terapkan". */
-// Pilih promo tanpa ketik kode (daftar + input manual jadi opsi terakhir) —
+// Pilih promo tanpa ketik kode (daftar + input manual jadi opsi terakhir) -
 // isi daftar memakai PromoPicker bersama. Validasi final di server saat dipasang.
 function PromoDialog({
   busy,
@@ -1815,7 +1815,7 @@ function CartBody({
       <div className="shrink-0 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
         {!empty ? (
           <div className="mb-3 space-y-1.5">
-            {/* Pelanggan (opsional) — ketuk untuk pilih/tambah. */}
+            {/* Pelanggan (opsional) - ketuk untuk pilih/tambah. */}
             <button
               type="button"
               onClick={onOpenCustomer}
@@ -1847,7 +1847,7 @@ function CartBody({
               )}
             </button>
 
-            {/* Promo (opsional). Reward XOR promo — sembunyikan saat reward aktif. */}
+            {/* Promo (opsional). Reward XOR promo - sembunyikan saat reward aktif. */}
             {!rewardApplied ? (
               promoCode ? (
                 <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
@@ -1880,7 +1880,7 @@ function CartBody({
               )
             ) : null}
 
-            {/* Loyalti — TYPE-AWARE sesuai program tenant: poin → Tukar poin;
+            {/* Loyalti - TYPE-AWARE sesuai program tenant: poin → Tukar poin;
                 stempel (kartu penuh) → Tebus hadiah; selain itu → tak ada. */}
             {customer && !promoCode ? (
               pointsApplied ? (
@@ -1979,7 +1979,7 @@ function CartBody({
   );
 }
 
-// Nominal cepat uang diterima — total + pembulatan ke atas 5k/10k/20k/50k/100k,
+// Nominal cepat uang diterima - total + pembulatan ke atas 5k/10k/20k/50k/100k,
 // ambil 4. Mirror `_quickCash` mobile.
 function quickCash(total: number): number[] {
   if (total <= 0) return [];
@@ -1993,7 +1993,7 @@ function quickCash(total: number): number[] {
     .slice(0, 4);
 }
 
-/** Sheet pembayaran kasir — mirror `PosPaymentSheet` mobile. Selalu muncul saat
+/** Sheet pembayaran kasir - mirror `PosPaymentSheet` mobile. Selalu muncul saat
  *  tekan Bayar (walau cuma tunai): pilih metode, nominal cepat/custom + kembalian
  *  (tunai), catatan + bukti (manual), dan switch bon-tetap-buka (prabayar). */
 function PaymentSheet({
@@ -2068,7 +2068,7 @@ function PaymentSheet({
             </div>
           </div>
 
-          {/* Metode pembayaran — tile, selalu tampil walau cuma tunai. */}
+          {/* Metode pembayaran - tile, selalu tampil walau cuma tunai. */}
           <div className="mb-2 mt-4 text-[11px] font-bold uppercase tracking-wide text-slate-400">
             Metode pembayaran
           </div>
@@ -2113,7 +2113,7 @@ function PaymentSheet({
             })}
           </div>
 
-          {/* Instruksi metode (transfer/QRIS) saat dipilih — mirror mobile. */}
+          {/* Instruksi metode (transfer/QRIS) saat dipilih - mirror mobile. */}
           {!isCash && method.instructions.trim() ? (
             <div className="mt-2 whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
               {method.instructions.trim()}
@@ -2218,7 +2218,7 @@ function PaymentSheet({
             </div>
           ) : null}
 
-          {/* Bon tetap buka (prabayar) — tak berlaku utk QRIS otomatis. */}
+          {/* Bon tetap buka (prabayar) - tak berlaku utk QRIS otomatis. */}
           {!autoQris ? (
           <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
             <span className="min-w-0">
@@ -2227,7 +2227,7 @@ function PaymentSheet({
               </span>
               <span className="mt-0.5 block text-[11px] text-slate-400">
                 {keepOpen
-                  ? "Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                  ? "Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
                   : "Bayar & tutup transaksi sekarang."}
               </span>
             </span>

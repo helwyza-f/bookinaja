@@ -1,6 +1,6 @@
 "use client";
 
-// Pelanggan (CRM) — paritas mobile customers.dart + customer_detail.dart:
+// Pelanggan (CRM) - paritas mobile customers.dart + customer_detail.dart:
 // daftar ringkas (nama · kunjungan · WA) → detail: header + status data,
 // KPI 2×2 (kunjungan, belanja, rata-rata, reward), WA/Telepon, member harga
 // khusus, kartu stempel, info, catatan, riwayat. Tanpa tier/poin (dipensiunkan).
@@ -84,7 +84,7 @@ type StampInfo = {
   threshold: number;
   progress: number;
   rewardAvailable: number;
-  counter: number; // stempel mentah (kumulatif) — utk "Atur stempel"
+  counter: number; // stempel mentah (kumulatif) - utk "Atur stempel"
   rewardLabel: string;
   rewardValue: number; // potongan maks saat tebus (0 = manual)
   rewardReserved: number; // terpasang di booking/order belum selesai
@@ -166,7 +166,7 @@ function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg"
   );
 }
 
-/** Penjelasan kepemilikan data pelanggan (tap/klik — ramah layar sentuh). */
+/** Penjelasan kepemilikan data pelanggan (tap/klik - ramah layar sentuh). */
 function OwnershipInfo() {
   return (
     <Popover>
@@ -224,7 +224,7 @@ function OwnershipChip({ scope }: { scope?: string }) {
         {owned ? "Akun milik pelanggan" : "Dikelola bisnismu"}
       </span>
       <span className="text-slate-500 dark:text-slate-400">
-        {owned ? "Kamu hanya bisa ubah nama panggilan & catatan." : "Belum punya akun Bookinaja — data bisa kamu ubah penuh."}{" "}
+        {owned ? "Kamu hanya bisa ubah nama panggilan & catatan." : "Belum punya akun Bookinaja, data bisa kamu ubah penuh."}{" "}
         <OwnershipInfo />
       </span>
     </div>
@@ -280,7 +280,7 @@ export default function CustomersPage() {
   // Muat pertama kartu Member (member + stempel paralel) → satu skeleton, bukan
   // kartu yang muncul bertahap (paritas mobile _memberPending).
   const [memberLoading, setMemberLoading] = useState(false);
-  // Riwayat stempel (ledger) — paritas _StampHistorySheet mobile.
+  // Riwayat stempel (ledger) - paritas _StampHistorySheet mobile.
   type HistRow = {
     id: string;
     delta: number;
@@ -364,7 +364,7 @@ export default function CustomersPage() {
     return () => io.disconnect();
   }, [hasMore, loadingMore, customers.length, fetchPage]);
 
-  // Kartu stempel (Program Loyalti terpadu) — paritas _stampCard mobile.
+  // Kartu stempel (Program Loyalti terpadu) - paritas _stampCard mobile.
   const loadStamp = (id: string) =>
     api
       .get(`/admin/loyalty/customer?customer_id=${id}`)
@@ -455,6 +455,13 @@ export default function CustomersPage() {
   const hasPhone = !!d?.phone?.trim() && d.phone.trim() !== "-";
   const isDesktop = useIsDesktop();
 
+  // Deep link ?id= (mis. dari daftar pemegang kartu) → buka profil itu.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) void fetchDetail(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Desktop: panel profil selalu tampil → pilih pelanggan pertama otomatis.
   useEffect(() => {
     if (isDesktop && !selectedId && filtered.length > 0) void fetchDetail(filtered[0].id);
@@ -502,7 +509,7 @@ export default function CustomersPage() {
         <div className="grid grid-cols-2 gap-2.5">
           <Stat label="Kunjungan" value={String(d.total_visits || 0)} />
           <Stat label="Total belanja" value={shortRp(d.total_spent || 0)} />
-          <Stat label="Rata-rata" value={avg == null ? "—" : shortRp(avg)} />
+          <Stat label="Rata-rata" value={avg == null ? "-" : shortRp(avg)} />
           <Stat
             label="Reward siap"
             value={String(stamp?.rewardAvailable ?? 0)}
@@ -569,7 +576,7 @@ export default function CustomersPage() {
               </div>
             ) : stamp && locked ? (
               <p className="flex items-center gap-2 text-xs text-slate-500">
-                <Stamp className="h-4 w-4 text-slate-400" /> Khusus member — stempel belum terkumpul.
+                <Stamp className="h-4 w-4 text-slate-400" /> Khusus member, stempel belum terkumpul.
               </p>
             ) : null;
           const rewardBox =
@@ -641,17 +648,17 @@ export default function CustomersPage() {
                   <PopoverContent className="w-80 space-y-2.5 text-xs leading-relaxed">
                     <p>
                       Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar
-                      pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.
+                      pendaftaran). Kamu yang menandai, pelanggan tidak bisa menandai sendiri.
                     </p>
                     <p>
-                      <b>Kartu stempel khusus member</b> — bila di Program Loyalti kamu nyalakan &quot;Hanya member
+                      <b>Kartu stempel khusus member</b>: bila di Program Loyalti kamu nyalakan &quot;Hanya member
                       terdaftar&quot;, cuma member yang dapat stempel.
                     </p>
                     <p>
-                      <b>Harga member</b> — aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
+                      <b>Harga member</b>: aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
                     </p>
                     <p>
-                      <b>Kalau dicabut</b> — stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
+                      <b>Kalau dicabut</b>: stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
                       khusus member tidak berlaku lagi.
                     </p>
                   </PopoverContent>
@@ -954,10 +961,10 @@ export default function CustomersPage() {
                       {c.total_visits}
                     </span>
                     <span className="hidden text-right text-sm font-medium tabular-nums text-slate-900 sm:block dark:text-white">
-                      {c.total_spent ? shortRp(c.total_spent) : "—"}
+                      {c.total_spent ? shortRp(c.total_spent) : "-"}
                     </span>
                     <span className="shrink-0 text-right text-xs text-slate-400">
-                      {c.last_visit ? relative(c.last_visit) : <span className="hidden sm:inline">—</span>}
+                      {c.last_visit ? relative(c.last_visit) : <span className="hidden sm:inline">-</span>}
                     </span>
                   </button>
                 );

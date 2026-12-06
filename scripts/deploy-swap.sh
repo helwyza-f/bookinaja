@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# deploy-swap.sh — Zero-downtime blue-green swap untuk Bookinaja
+# deploy-swap.sh - Zero-downtime blue-green swap untuk Bookinaja
 #
 # Alur:
 #   1. Deteksi slot yang sedang LIVE dari file penunjuk nginx (sumber kebenaran).

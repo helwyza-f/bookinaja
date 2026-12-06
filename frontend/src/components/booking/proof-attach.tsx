@@ -1,7 +1,7 @@
 "use client";
 
 // Lampiran foto bukti bayar (opsional) saat admin mencatat pembayaran non-tunai
-// — paritas tombol "Lampirkan bukti (opsional)" sheet catat DP mobile. Upload ke
+// - paritas tombol "Lampirkan bukti (opsional)" sheet catat DP mobile. Upload ke
 // POST /bookings/:id/upload-proof (field "image") → URL disimpan sbg proof_url.
 
 import { useRef, useState } from "react";
@@ -31,7 +31,7 @@ export function ProofAttach({
     }
     setUploading(true);
     try {
-      // Kompres dulu (paritas panel bayar customer) — foto HP sering > 5MB.
+      // Kompres dulu (paritas panel bayar customer) - foto HP sering > 5MB.
       let prepared = await prepareImageForUpload(file, "default").catch(() => null);
       if (!prepared) prepared = await prepareImageForUpload(file, "thumbnail").catch(() => file);
       if (prepared.size > 5 * 1024 * 1024) {

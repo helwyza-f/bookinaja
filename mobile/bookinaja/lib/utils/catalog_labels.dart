@@ -1,4 +1,4 @@
-/// Istilah modul katalog yang adaptif ke jenis bisnis — mirror web
+/// Istilah modul katalog yang adaptif ke jenis bisnis - mirror web
 /// `lib/category-taxonomy.ts` (catalogLabels). F&B → "Menu" + kategori
 /// Makanan/Minuman/Snack; selain itu → "Produk/Katalog" dengan kategori bebas.
 ///
@@ -26,7 +26,7 @@ bool isMakanCategory(String? category) {
   return _makan.contains((category ?? '').trim().toLowerCase());
 }
 
-/// True bila kategori bisnis termasuk F&B — atau KOSONG (tenant belum/transient;
+/// True bila kategori bisnis termasuk F&B - atau KOSONG (tenant belum/transient;
 /// default F&B agar istilah katalog cafe-friendly). Beda dari [isMakanCategory]
 /// pada perlakuan kosong.
 bool isFnbCategory(String? businessCategory) {

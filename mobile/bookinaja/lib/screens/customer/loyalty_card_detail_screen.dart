@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../repositories/loyalty_repository.dart';
 import '../../theme.dart';
@@ -205,13 +204,13 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
     ];
   }
 
-  // Tombol di hero: buka QR tukar poin. Nonaktif bila poin belum cukup
-  // (di bawah minimum / saldo 0) — threshold dari backend (minRedeemPoints).
+  // Status tukar poin di hero (tanpa QR: dipakai saat booking / bayar di kasir). Nonaktif bila poin belum cukup
+  // (di bawah minimum / saldo 0) - threshold dari backend (minRedeemPoints).
   Widget _redeemButton(int bal) {
     final min = card.minRedeemPoints;
     final canRedeem = bal > 0 && bal >= min;
     final label = canRedeem
-        ? 'Tukar poin'
+        ? 'Bisa dipakai saat booking atau bayar di kasir'
         : (bal <= 0 ? 'Belum ada poin' : 'Min. $min poin buat tukar');
     return SizedBox(
       width: double.infinity,
@@ -220,11 +219,11 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
         borderRadius: BorderRadius.circular(BK.rSm),
         child: InkWell(
           borderRadius: BorderRadius.circular(BK.rSm),
-          onTap: canRedeem ? () => _showQrSheet(min) : null,
+          onTap: null,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 13),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(canRedeem ? Icons.qr_code_rounded : Icons.lock_outline_rounded,
+              Icon(canRedeem ? Icons.card_giftcard_rounded : Icons.lock_outline_rounded,
                   size: 18, color: canRedeem ? Colors.white : BK.ink2),
               const SizedBox(width: 8),
               Text(label,
@@ -232,51 +231,6 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
                       color: canRedeem ? Colors.white : BK.ink2, fontWeight: FontWeight.w800)),
             ]),
           ),
-        ),
-      ),
-    );
-  }
-
-  // Bottom sheet berisi QR kartu untuk ditunjukkan ke kasir.
-  void _showQrSheet(int min) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: BK.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
-      ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
-            ),
-            const SizedBox(height: 18),
-            Text('Tukar poin di kasir',
-                style: BKText.h3.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
-            const SizedBox(height: 6),
-            Text(
-              min > 1
-                  ? 'Tunjukkan QR ini ke kasir. Minimal $min poin per penukaran.'
-                  : 'Tunjukkan QR ini ke kasir untuk tukar poin jadi diskon.',
-              textAlign: TextAlign.center,
-              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.45),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
-              child: QrImageView(
-                data: card.qrToken,
-                version: QrVersions.auto,
-                size: 220,
-                backgroundColor: Colors.white,
-              ),
-            ),
-          ]),
         ),
       ),
     );
@@ -305,7 +259,10 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
     final total = (card.progressTarget ?? 1).round().clamp(1, 1 << 30);
     final filled = (card.progressCurrent ?? 0).round().clamp(0, total);
     return [
-      _qrCard('Tunjukkan ke kasir untuk tambah stempel / tebus hadiah',
+      _qrCard(
+          card.rewardReady
+              ? 'Pakai hadiahnya saat booking berikutnya, di detail booking, atau saat bayar di kasir.'
+              : 'Stempel bertambah otomatis tiap transaksimu selesai & lunas.',
           rewardReady: card.rewardReady),
       const SizedBox(height: 20),
       Text('$filled / $total ${card.primaryLabel.toLowerCase()}',
@@ -354,7 +311,7 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
     ];
   }
 
-  // ---- QR card (dipakai kedua kind) ---------------------------------------
+  // ---- Kartu status stempel ---------------------------------------
   Widget _qrCard(String caption, {bool rewardReady = false}) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -376,17 +333,6 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
                   style: BKText.captionN.copyWith(color: BK.live, fontWeight: FontWeight.w800)),
             ]),
           ),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
-          child: QrImageView(
-            data: card.qrToken,
-            version: QrVersions.auto,
-            size: 200,
-            backgroundColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(caption, textAlign: TextAlign.center, style: BKText.captionN.copyWith(color: BK.ink2)),
       ]),
     );

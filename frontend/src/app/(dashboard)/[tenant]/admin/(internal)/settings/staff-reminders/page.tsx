@@ -1,6 +1,6 @@
 "use client";
 
-// Pengingat sesi untuk staff — push ke HP admin/staff (app Bookinaja) N menit
+// Pengingat sesi untuk staff - push ke HP admin/staff (app Bookinaja) N menit
 // sebelum sesi booking mulai. Opt-in per tenant.
 
 import { useEffect, useState } from "react";
@@ -106,7 +106,7 @@ export default function StaffRemindersPage() {
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-950 dark:text-white">Aktifkan pengingat untuk staff</p>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Contoh: &ldquo;Pengingat: Studio 3 1 jam lagi — Mulai 16:00 · Nama customer&rdquo;
+            Contoh: &ldquo;Pengingat: Studio 3 1 jam lagi, Mulai 16:00 · Nama customer&rdquo;
           </p>
         </div>
         <Switch

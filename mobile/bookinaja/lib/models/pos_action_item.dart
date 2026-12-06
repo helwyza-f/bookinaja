@@ -2,7 +2,7 @@
 ///
 /// Beranchor **per transaksi** (booking atau sales-order): bila satu resource
 /// punya 2 booking yang sama-sama perlu ditindak, keduanya muncul sebagai dua
-/// item terpisah — sesuai perilaku POS web.
+/// item terpisah - sesuai perilaku POS web.
 enum PosActionLane { prioritas, live, siap, lainnya }
 
 class PosActionItem {
@@ -59,7 +59,7 @@ class PosActionItem {
   /// Order dari self-order customer (dine-in / bawa pulang), bukan input kasir.
   bool get isSelfOrder => isDineIn || isTakeaway;
 
-  /// Badge penyiapan self-order untuk kartu lane — kosong bila bukan self-order
+  /// Badge penyiapan self-order untuk kartu lane - kosong bila bukan self-order
   /// yang masih berjalan. Label singkat: Diterima / Disiapkan / Siap.
   String get fulfillmentBadge {
     if (!isSelfOrder || !isOpenSalesOrder) return '';
@@ -86,7 +86,7 @@ class PosActionItem {
       isSalesOrder &&
       !const {'completed', 'closed', 'cancelled'}.contains(_status);
 
-  /// Draft order kosong: sales-order `open` tanpa item & tanpa pembayaran —
+  /// Draft order kosong: sales-order `open` tanpa item & tanpa pembayaran -
   /// biasanya dibuat lalu ditinggal (draft POS web / flow non-tunai terputus).
   /// Bukan pekerjaan nyata, jadi disembunyikan dari feed.
   bool get isEmptyDraft =>

@@ -44,7 +44,7 @@ class AnalyticsService {
           clean[k] = v.toString();
         }
       });
-      // logEvent memvalidasi tipe di dalam Future (async) — error sebelum await
+      // logEvent memvalidasi tipe di dalam Future (async) - error sebelum await
       // masuk ke Future, bukan ke try/catch ini. Tangkap via catchError supaya
       // tak jadi unhandled exception yang meng-crash build.
       // ignore: discarded_futures

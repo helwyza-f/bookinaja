@@ -14,7 +14,7 @@ import { graceCopy } from "@/lib/grace-copy";
  *     loyalti, analitik lanjutan) dicabut + hitung mundur menuju lock. Export
  *     & nota WA tetap jalan (data milik tenant). Nada mendesak (orange).
  *   Fase 3 (lock, hari lock+): transaksi/booking/order baru dikunci. Nada
- *     kritis (merah) — "upgrade untuk lanjut operasi".
+ *     kritis (merah) - "upgrade untuk lanjut operasi".
  */
 export function GraceBanner({ onUpgrade }: { onUpgrade?: () => void }) {
   const { trialInfo, appMode } = useAdminSession();

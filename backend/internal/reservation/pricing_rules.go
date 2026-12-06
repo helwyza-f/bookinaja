@@ -13,7 +13,7 @@ import (
 	"github.com/lib/pq"
 )
 
-// PricingRule — aturan harga fleksibel (v1: berbasis waktu). Diterapkan pada
+// PricingRule - aturan harga fleksibel (v1: berbasis waktu). Diterapkan pada
 // subtotal booking SEBELUM promo. Enforcement dorman: hanya diterapkan bila plan
 // tenant punya fitur (dicek terpisah), tapi data tetap tersimpan.
 type PricingRule struct {
@@ -120,7 +120,7 @@ func (r *Repository) validatePricingRuleResource(ctx context.Context, tenantID u
 	return nil
 }
 
-// applyTenantPricingRules — helper terpakai di Preview/Create: delegasi ke engine
+// applyTenantPricingRules - helper terpakai di Preview/Create: delegasi ke engine
 // bersama (internal/pricing). Dorman-aware & aman dipanggil walau tak berhak
 // (kembalikan base apa adanya). Diterapkan pada harga baris booking DASAR saja
 // (bukan add-on/biaya/promo), sesuai kontrak v1.

@@ -7,7 +7,7 @@ import '../utils/cdn_image.dart';
 import '../ui/deep_link_service.dart';
 import '../ui/toast.dart';
 
-/// Detail sebuah notifikasi — dipakai sebagai fallback saat notif tidak menuju
+/// Detail sebuah notifikasi - dipakai sebagai fallback saat notif tidak menuju
 /// screen tertentu (mis. broadcast platform), atau saat notif hanya membawa
 /// tautan web. Menampilkan gambar (opsional), judul, isi, dan tombol aksi.
 class NotificationDetailScreen extends StatelessWidget {

@@ -1,6 +1,6 @@
 "use client";
 
-// Inbox notifikasi tenant (admin/staff) — mirror `admin_notifications_screen.dart`
+// Inbox notifikasi tenant (admin/staff) - mirror `admin_notifications_screen.dart`
 // mobile. Backend /notifications sudah lama dipakai mobile (feed bersama:
 // booking baru, perlu verifikasi, pesanan masuk, ulasan, dll); web sebelumnya
 // tak punya bell/inbox sama sekali.
@@ -85,7 +85,7 @@ export function useAdminNotifications() {
       const res = await api.get("/notifications/unread-count");
       setUnread(Number(res.data?.unread) || 0);
     } catch {
-      // Diam-diam gagal — bell tetap tampil tanpa badge, bukan error blocking.
+      // Diam-diam gagal - bell tetap tampil tanpa badge, bukan error blocking.
     }
   }, []);
 
@@ -112,7 +112,7 @@ export function useAdminNotifications() {
     try {
       await api.post("/notifications/read", { id });
     } catch {
-      // Optimistic — biarkan, list akan koreksi diri saat reload berikutnya.
+      // Optimistic - biarkan, list akan koreksi diri saat reload berikutnya.
     }
   }, []);
 

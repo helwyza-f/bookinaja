@@ -14,7 +14,7 @@ const RESERVED_SLUGS = new Set([
   "public",
   "me",
   "localhost",
-  // Segmen path top-level (bukan tenant) — relevan untuk path-based routing.
+  // Segmen path top-level (bukan tenant) - relevan untuk path-based routing.
   "app",
   "auth",
   "discover",
@@ -124,7 +124,7 @@ export function getTenantUrl(
   // Path-mode (staging): hindari subdomain dua tingkat (SSL tak ter-cover).
   // - Tanpa sub-path  → rute landing publik kanonik `/t/<slug>`.
   // - Dengan sub-path → rute apex `[tenant]` `/<slug><path>` (route yang sama
-  //   yang dilayani middleware rewrite untuk subdomain — mis. /<slug>/admin/...).
+  //   yang dilayani middleware rewrite untuk subdomain - mis. /<slug>/admin/...).
   // Semua di root satu tingkat → SSL Cloudflare gratis tetap valid.
   if (isPathBasedTenantRouting()) {
     const hasSubPath = !!safePath && safePath !== "/";

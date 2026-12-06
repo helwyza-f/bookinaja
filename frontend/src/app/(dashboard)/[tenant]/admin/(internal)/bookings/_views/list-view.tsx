@@ -24,7 +24,7 @@ import {
 } from "./booking-shared";
 
 
-// Avatar inisial customer — paritas kartu booking mobile (accentSoft + accent).
+// Avatar inisial customer - paritas kartu booking mobile (accentSoft + accent).
 function AvatarInitial({ name, className }: { name?: string; className?: string }) {
   const initial = (name || "").trim().charAt(0).toUpperCase() || "?";
   return (
@@ -187,7 +187,7 @@ export function BookingsListView({
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
-      {/* Satu baris: cari + tombol Filter (waktu, urutan, resource di popover) — paritas mobile */}
+      {/* Satu baris: cari + tombol Filter (waktu, urutan, resource di popover) - paritas mobile */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -267,7 +267,7 @@ export function BookingsListView({
         />
       ) : (
         <>
-          {/* Ringkasan filter aktif + rentang tanggal nyata — klik = buka Filter */}
+          {/* Ringkasan filter aktif + rentang tanggal nyata - klik = buka Filter */}
           <button
             type="button"
             onClick={() => setFilterOpen(true)}

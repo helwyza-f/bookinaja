@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 
-/// Rate Your App — dua jalur:
+/// Rate Your App - dua jalur:
 ///  1) [openStoreListing] : tombol eksplisit "Beri Rating" di setelan → buka
 ///     halaman toko.
 ///  2) [maybeAskReview]    : In-App Review API resmi, dipicu setelah user

@@ -14,7 +14,7 @@ import '../state/auth_controller.dart';
 import 'login_screen.dart';
 
 /// Daftar akun staff/owner (account-first). Setelah submit, backend mengirim
-/// link verifikasi ke email — user verifikasi lewat email lalu login. Verifikasi
+/// link verifikasi ke email - user verifikasi lewat email lalu login. Verifikasi
 /// tidak dilakukan di dalam app (berbasis link, bukan OTP).
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -83,7 +83,7 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _submit() async {
-    // Mismatch password kini divalidasi inline di field (validator) — cukup
+    // Mismatch password kini divalidasi inline di field (validator) - cukup
     // panggil validate(); tak ada lagi sheet modal untuk error sepele.
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
@@ -119,7 +119,7 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
-  /// Daftar/masuk pakai Google — akun dibuat instan & sudah pre-verified oleh
+  /// Daftar/masuk pakai Google - akun dibuat instan & sudah pre-verified oleh
   /// Google (tanpa tembok verifikasi email). Sukses → langsung masuk; AuthGate
   /// menampilkan pemilih/pembuatan workspace.
   Future<void> _google() async {
@@ -282,7 +282,7 @@ class _SignupScreenState extends State<SignupScreen> {
             autofillHints: const [AutofillHints.newPassword],
             onSubmitted: _busy ? null : _submit,
             validator: (v) =>
-                (v != _password.text) ? 'Password belum cocok — cek lagi.' : null,
+                (v != _password.text) ? 'Password belum cocok, cek lagi.' : null,
           ),
           const SizedBox(height: 20),
           BkAuthButton(

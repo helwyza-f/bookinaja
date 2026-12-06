@@ -12,7 +12,7 @@ import '../widgets/google_place_card.dart';
 import '../widgets/region_picker.dart';
 import 'location_picker_screen.dart';
 
-/// "Informasi Usaha" — satu halaman di Setup Bisnis: identitas usaha + wilayah +
+/// "Informasi Usaha" - satu halaman di Setup Bisnis: identitas usaha + wilayah +
 /// segmentasi + LOKASI (peta/alamat/patokan, digabung dari layar Lokasi lama).
 /// Nama Pemilik diambil dari akun (read-only, diubah di Akun Owner); sisanya
 /// bagian dari profil tenant. Simpan mengirim profil PENUH (UpdateProfile backend
@@ -25,7 +25,7 @@ class BusinessInfoScreen extends StatefulWidget {
 }
 
 class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
-  // Sama dgn Create Workspace & business_identity — kategori kanonik.
+  // Sama dgn Create Workspace & business_identity - kategori kanonik.
   static const _categories = [
     (value: 'cafe', label: 'Cafe & Coffee'),
     (value: 'restaurant', label: 'Restoran'),
@@ -42,7 +42,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     (value: 'social_space', label: 'Ruang Sosial'),
   ];
 
-  // Lama Beroperasi — segmentasi (opsional).
+  // Lama Beroperasi - segmentasi (opsional).
   static const _ages = [
     (value: 'baru', label: 'Baru memulai usaha'),
     (value: 'lt1', label: 'Kurang dari 1 tahun'),
@@ -210,7 +210,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                       _label('NAMA PEMILIK USAHA'),
                       const SizedBox(height: 8),
                       _readonlyField(
-                        ownerName.isEmpty ? '—' : ownerName,
+                        ownerName.isEmpty ? '-' : ownerName,
                         note: 'Diambil dari akun · ubah di Akun Owner',
                       ),
                       const SizedBox(height: 20),
@@ -230,7 +230,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                       const SizedBox(height: 20),
                       _label('LAMA BEROPERASI'),
                       const SizedBox(height: 4),
-                      Text('Opsional — bantu kami menyesuaikan bantuan setup.',
+                      Text('Opsional: bantu kami menyesuaikan bantuan setup.',
                           style: BKText.captionN),
                       const SizedBox(height: 10),
                       Wrap(spacing: 8, runSpacing: 8, children: [for (final a in _ages) _ageChip(a)]),
@@ -273,7 +273,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                         enabled: !_saving,
                         maxLines: 2,
                         style: BKText.bodyN,
-                        decoration: _dec('Terisi otomatis dari peta — bisa diedit'),
+                        decoration: _dec('Terisi otomatis dari peta, bisa diedit'),
                       ),
                       const SizedBox(height: 16),
                       _label('CATATAN / PATOKAN'),

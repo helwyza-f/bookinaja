@@ -411,7 +411,7 @@ func (h *Handler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// DemoLogin: POST /demo-login {tenant_slug} — login tanpa password ke tenant demo.
+// DemoLogin: POST /demo-login {tenant_slug} - login tanpa password ke tenant demo.
 func (h *Handler) DemoLogin(c *gin.Context) {
 	var req struct {
 		TenantSlug string `json:"tenant_slug"`
@@ -1001,7 +1001,7 @@ func (h *Handler) SetFnbPublished(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
 }
 
-// SetDiscoverListed — POST /admin/tenant/discover-listed {"listed": bool}.
+// SetDiscoverListed - POST /admin/tenant/discover-listed {"listed": bool}.
 func (h *Handler) SetDiscoverListed(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -1333,7 +1333,7 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pengaturan nota diperbarui", "data": updated})
 }
 
-// UpdateLegal — simpan Syarat Layanan & Kebijakan Privasi tenant.
+// UpdateLegal - simpan Syarat Layanan & Kebijakan Privasi tenant.
 // PUT /admin/legal
 func (h *Handler) UpdateLegal(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
@@ -1358,7 +1358,7 @@ func (h *Handler) UpdateLegal(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Syarat & kebijakan privasi diperbarui"})
 }
 
-// GetOperatingHours — jadwal mingguan + pengecualian tanggal mendatang.
+// GetOperatingHours - jadwal mingguan + pengecualian tanggal mendatang.
 func (h *Handler) GetOperatingHours(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -1374,7 +1374,7 @@ func (h *Handler) GetOperatingHours(c *gin.Context) {
 	c.JSON(http.StatusOK, payload)
 }
 
-// UpdateOperatingHours — ganti jadwal mingguan (7 hari 0..6).
+// UpdateOperatingHours - ganti jadwal mingguan (7 hari 0..6).
 func (h *Handler) UpdateOperatingHours(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -1398,7 +1398,7 @@ func (h *Handler) UpdateOperatingHours(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Jam operasional diperbarui"})
 }
 
-// UpsertOperatingHoursOverride — simpan/timpa pengecualian satu tanggal.
+// UpsertOperatingHoursOverride - simpan/timpa pengecualian satu tanggal.
 func (h *Handler) UpsertOperatingHoursOverride(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -1419,7 +1419,7 @@ func (h *Handler) UpsertOperatingHoursOverride(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pengecualian tanggal disimpan"})
 }
 
-// DeleteOperatingHoursOverride — hapus pengecualian satu tanggal (param :date = YYYY-MM-DD).
+// DeleteOperatingHoursOverride - hapus pengecualian satu tanggal (param :date = YYYY-MM-DD).
 func (h *Handler) DeleteOperatingHoursOverride(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -2001,7 +2001,7 @@ func (h *Handler) SetBookingQuestions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"questions": qs})
 }
 
-// GET /public/booking-questions?resource_id=… — utk form booking customer.
+// GET /public/booking-questions?resource_id=… - utk form booking customer.
 func (h *Handler) PublicBookingQuestions(c *gin.Context) {
 	rID, err := uuid.Parse(strings.TrimSpace(c.Query("resource_id")))
 	if err != nil {
@@ -2020,7 +2020,7 @@ func (h *Handler) PublicBookingQuestions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"questions": qs})
 }
 
-// GET /admin/staff-reminders — pengaturan pengingat sesi untuk staff.
+// GET /admin/staff-reminders - pengaturan pengingat sesi untuk staff.
 func (h *Handler) GetStaffReminders(c *gin.Context) {
 	tID, err := uuid.Parse(c.GetString("tenantID"))
 	if err != nil {

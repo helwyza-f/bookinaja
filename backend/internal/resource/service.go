@@ -21,11 +21,11 @@ func NewService(r *Repository) *Service {
 
 // OperatingModeTimed adalah satu-satunya mode resource: unit dipesan untuk
 // rentang waktu tertentu (booking berbasis slot/jadwal). Mode "direct_sale"/
-// "hybrid" (jual langsung tanpa jadwal) sudah dihapus — barang yang dijual
+// "hybrid" (jual langsung tanpa jadwal) sudah dihapus - barang yang dijual
 // langsung tanpa jadwal masuk lewat Menu (fnb), bukan resource.
 const OperatingModeTimed = "timed"
 
-// NormalizeOperatingMode selalu mengembalikan "timed" — dipertahankan sebagai
+// NormalizeOperatingMode selalu mengembalikan "timed" - dipertahankan sebagai
 // titik tunggal penyeragaman nilai kolom (mis. input legacy klien lama yang
 // masih mengirim "direct_sale"/"hybrid").
 func NormalizeOperatingMode(_ string) string {

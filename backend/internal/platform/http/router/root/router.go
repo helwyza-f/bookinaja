@@ -12,7 +12,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		r.POST("/auth/google", cfg.AccountHandler.GoogleAuth)
 		r.POST("/auth/email/verify/request", cfg.AccountHandler.RequestEmailVerification)
 		r.POST("/auth/email/verify", cfg.AccountHandler.VerifyEmail)
-		// Reset password akun (owner & staff) — berbasis accounts, via email link.
+		// Reset password akun (owner & staff) - berbasis accounts, via email link.
 		r.POST("/auth/password/reset/request", cfg.AccountHandler.RequestPasswordReset)
 		r.POST("/auth/password/reset/verify", cfg.AccountHandler.VerifyPasswordReset)
 	}
@@ -25,7 +25,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	r.POST("/admin/password/reset/verify", cfg.TenantHandler.VerifyOwnerPasswordReset)
 	r.POST("/admin/email/verify", cfg.TenantHandler.VerifyOwnerEmail)
 
-	// Refresh token (account staff & customer) — publik: kredensialnya adalah
+	// Refresh token (account staff & customer) - publik: kredensialnya adalah
 	// refresh_token di body, bukan bearer (yang mungkin sudah kedaluwarsa).
 	if cfg.RefreshHandler != nil {
 		r.POST("/auth/refresh", cfg.RefreshHandler.Refresh)

@@ -122,7 +122,7 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	}
 
 	// Saat daftar: kirim email SELAMAT DATANG (akun langsung aktif). Link
-	// verifikasi TIDAK dikirim di sini — dikirim on-demand nanti lewat langkah
+	// verifikasi TIDAK dikirim di sini - dikirim on-demand nanti lewat langkah
 	// "Verifikasi email" di Setup (sebelum Terbitkan). Best-effort.
 	emailSent := true
 	message := "Akun Bookinaja dibuat & aktif. Selamat bergabung!"
@@ -139,7 +139,7 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 
 	return &SignupResponse{
 		Account:              *account,
-		VerificationRequired: true, // masih perlu — tapi sebagai syarat publish, bukan login
+		VerificationRequired: true, // masih perlu - tapi sebagai syarat publish, bukan login
 		EmailSent:            emailSent,
 		Message:              message,
 		Token:                token,
@@ -303,7 +303,7 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) (*EmailVerifica
 }
 
 // RequestPasswordReset mengirim link reset password ke email akun (owner MAUPUN
-// staff — keduanya account). Respons selalu sukses-samar (tak membocorkan
+// staff - keduanya account). Respons selalu sukses-samar (tak membocorkan
 // keterdaftaran email). Link mengarah ke /reset-password?token=… (deep-link app).
 func (s *Service) RequestPasswordReset(ctx context.Context, email string) error {
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -319,7 +319,7 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 		return nil
 	}
 	// Catatan: akun Google (password acak / password_setup_required) TETAP boleh
-	// reset — inilah jalan masuk bagi owner yang kehilangan akses Google untuk
+	// reset - inilah jalan masuk bagi owner yang kehilangan akses Google untuk
 	// menyetel password lalu login via email.
 	token := uuid.NewString()
 	if err := s.storeEmailAction(ctx, accountEmailActionReset, token, map[string]any{
@@ -412,6 +412,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				return nil, err
 			}
 			isNew = true
+			// notif grup dikirim saat bisnis pertama dibuat (registrasi lengkap).
 		}
 	}
 
@@ -550,7 +551,7 @@ func (s *Service) sendVerificationEmail(ctx context.Context, account *Account) e
 }
 
 // sendWelcomeEmail: email sambutan saat daftar. Akun langsung aktif (verifikasi
-// ditunda), jadi TIDAK memuat link verifikasi — hanya menyambut & mengarahkan
+// ditunda), jadi TIDAK memuat link verifikasi - hanya menyambut & mengarahkan
 // masuk aplikasi. Link verifikasi dikirim terpisah via [sendVerificationEmail].
 func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error {
 	if account == nil {
@@ -561,7 +562,7 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 		return fmt.Errorf("email akun belum tersedia")
 	}
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu — atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
 		safeAccountHTML(account.Name),
 	)
 	text := fmt.Sprintf(
@@ -746,7 +747,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		slug = unique
 	}
 
-	// Kategori sengaja dibiarkan kosong bila owner belum memilih — supaya gerbang
+	// Kategori sengaja dibiarkan kosong bila owner belum memilih - supaya gerbang
 	// publikasi bisa mendeteksi "belum pilih kategori" sebagai langkah wajib.
 	// Downstream (discovery/feed) sudah aman: pakai COALESCE/'lainnya' sbagai
 	// fallback. Jangan set default 'gaming_hub' yang menyamarkan pilihan kosong.
@@ -784,7 +785,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		ReferredByTenantID: referredBy,
 	}
 
-	// Mode Aplikasi dipilih owner saat buat workspace — ditulis ke
+	// Mode Aplikasi dipilih owner saat buat workspace - ditulis ke
 	// booking_form_config sejak awal supaya setup & onboarding menyesuaikan.
 	bookingFormConfig := tenant.AppModeConfigJSON(req.AppMode)
 
@@ -793,13 +794,15 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		// Hanya petakan ke pesan slug bila constraint yang bentrok memang soal
 		// slug (nama constraint pg disertakan di err, mis. workspaces_slug_key).
 		// Error unik lain (mis. google_subject, referral_code) JANGAN disamarkan
-		// jadi "slug sudah dipakai" — itu menyesatkan & menyembunyikan bug.
+		// jadi "slug sudah dipakai" - itu menyesatkan & menyembunyikan bug.
 		low := strings.ToLower(err.Error())
 		if strings.Contains(low, "slug") {
 			return nil, fmt.Errorf("slug workspace sudah dipakai")
 		}
 		return nil, err
 	}
+
+	notifyNewWorkspace(ctx, s.repo, accountID, createdWorkspace, req.AppMode)
 
 	// Terbitkan token yang sudah ter-scope ke tenant/workspace baru supaya client
 	// bisa langsung memakai endpoint admin tanpa switch/relogin. Best-effort:
@@ -1029,12 +1032,12 @@ func nextOnboardingStep(current string) string {
 	return "workspace"
 }
 
-// ArchiveWorkspace — owner mengarsipkan workspace tak terpakai (lihat repo).
+// ArchiveWorkspace - owner mengarsipkan workspace tak terpakai (lihat repo).
 func (s *Service) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
 	return s.repo.ArchiveWorkspace(ctx, accountID, workspaceID, confirmName)
 }
 
-// UpdatePhone — lengkapi/ubah No. WhatsApp akun. Akun Google tak pernah ditanya
+// UpdatePhone - lengkapi/ubah No. WhatsApp akun. Akun Google tak pernah ditanya
 // nomor saat daftar, jadi diminta lewat sini sebelum masuk workspace. Nomor dicek
 // aktif di WhatsApp (best-effort: bila layanan cek sedang gangguan, tetap simpan).
 func (s *Service) UpdatePhone(ctx context.Context, accountID uuid.UUID, phone string) error {

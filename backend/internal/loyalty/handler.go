@@ -86,7 +86,7 @@ func (h *Handler) UpsertProgram(c *gin.Context) {
 	c.JSON(http.StatusOK, p)
 }
 
-// GET /admin/loyalty/dashboard — program + metrik + aktivitas terbaru.
+// GET /admin/loyalty/dashboard - program + metrik + aktivitas terbaru.
 func (h *Handler) Dashboard(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {
@@ -138,7 +138,7 @@ func (h *Handler) CardLedger(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
-// GET /admin/loyalty/card?token= — pratinjau kartu kasir (read-only).
+// GET /admin/loyalty/card?token= - pratinjau kartu kasir (read-only).
 func (h *Handler) LookupCard(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {
@@ -162,7 +162,7 @@ func (h *Handler) LookupCard(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/loyalty/points?customer_id= — saldo poin pelanggan utk tukar di kasir.
+// GET /admin/loyalty/points?customer_id= - saldo poin pelanggan utk tukar di kasir.
 func (h *Handler) PointsBalance(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {
@@ -182,7 +182,7 @@ func (h *Handler) PointsBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, info)
 }
 
-// GET /admin/loyalty/customer?customer_id= — kartu pelanggan (detail pelanggan
+// GET /admin/loyalty/customer?customer_id= - kartu pelanggan (detail pelanggan
 // admin). {card:null} bila tak ada program aktif. counter = stempel mentah.
 func (h *Handler) CustomerCard(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
@@ -203,7 +203,7 @@ func (h *Handler) CustomerCard(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"card": v, "counter": counter})
 }
 
-// GET /admin/loyalty/customer/history?customer_id= — riwayat stempel (ledger).
+// GET /admin/loyalty/customer/history?customer_id= - riwayat stempel (ledger).
 func (h *Handler) CustomerHistory(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {
@@ -224,7 +224,7 @@ func (h *Handler) CustomerHistory(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
-// POST /admin/loyalty/cards/set — {customer_id, count}: atur jumlah stempel.
+// POST /admin/loyalty/cards/set - {customer_id, count}: atur jumlah stempel.
 func (h *Handler) SetStamps(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {
@@ -279,7 +279,7 @@ func (h *Handler) Scan(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /user/me/loyalty/cards — kartu loyalti pelanggan lintas tenant.
+// GET /user/me/loyalty/cards - kartu loyalti pelanggan lintas tenant.
 func (h *Handler) MyCards(c *gin.Context) {
 	customerID, ok := customerUUIDFromContext(c)
 	if !ok {
@@ -294,7 +294,7 @@ func (h *Handler) MyCards(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
-// GET /user/me/loyalty/card?tenant_id= — satu kartu pelanggan di tenant tsb.
+// GET /user/me/loyalty/card?tenant_id= - satu kartu pelanggan di tenant tsb.
 // Membuat kartu bila belum ada (lazy) selama tenant punya program aktif.
 func (h *Handler) MyCardAtTenant(c *gin.Context) {
 	customerID, ok := customerUUIDFromContext(c)
@@ -319,7 +319,7 @@ func (h *Handler) MyCardAtTenant(c *gin.Context) {
 	c.JSON(http.StatusOK, view)
 }
 
-// GET /user/me/loyalty/ledger?tenant_id= — riwayat poin/stempel pelanggan di
+// GET /user/me/loyalty/ledger?tenant_id= - riwayat poin/stempel pelanggan di
 // tenant tsb (earn, tukar, pembatalan). Untuk layar detail kartu customer.
 func (h *Handler) MyLedger(c *gin.Context) {
 	customerID, ok := customerUUIDFromContext(c)

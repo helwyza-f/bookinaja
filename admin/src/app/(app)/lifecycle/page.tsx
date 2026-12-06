@@ -154,13 +154,13 @@ export default function LifecyclePage() {
             <span className="font-medium text-foreground">
               Soft (hari 0–{draft.grace_friction_day - 1} setelah lewat):
             </span>{" "}
-            masih fitur penuh — masa tenggang halus.
+            masih fitur penuh, masa tenggang halus.
           </p>
           <p>
             <span className="font-medium text-foreground">
               Friksi (hari {draft.grace_friction_day}–{draft.grace_lock_day - 1}):
             </span>{" "}
-            turun ke Free — tak bisa buat item baru, tapi transaksi masih jalan.
+            turun ke Free, tak bisa buat item baru, tapi transaksi masih jalan.
           </p>
           <p>
             <span className="font-medium text-foreground">

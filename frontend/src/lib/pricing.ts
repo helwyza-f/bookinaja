@@ -19,10 +19,10 @@ export type BillingPlanDefinition = {
 // Harga default = fallback bila fetch /public/plan-catalog gagal. Sumber
 // kebenaran harga = admin (platform_feature_settings 'plan_pricing'), di-overlay
 // via applyPlanPricing(). Fitur per plan dirapikan agar selaras dgn matriks
-// plan_features (admin) — base capability + fitur gated per tier.
+// plan_features (admin) - base capability + fitur gated per tier.
 export const BILLING_PLANS: BillingPlanDefinition[] = [
   {
-    // Bukan paket yang dijual — ini STATE akun setelah trial habis / belum
+    // Bukan paket yang dijual - ini STATE akun setelah trial habis / belum
     // berlangganan. Tidak ditampilkan sebagai kartu di pricing/landing.
     key: "free",
     name: "Nonaktif",
@@ -125,7 +125,7 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
     name: "Lifetime Deal",
     label: "Sekali bayar, selamanya",
     headline: "Semua fitur Pro tanpa biaya bulanan.",
-    note: "Kuota terbatas — hubungi tim kami untuk penawaran.",
+    note: "Kuota terbatas, hubungi tim kami untuk penawaran.",
     monthly: 0,
     annualTotal: 0,
     monthlyBefore: 0,

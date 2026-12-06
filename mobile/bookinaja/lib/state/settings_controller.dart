@@ -5,7 +5,7 @@ import '../models/payment_method.dart';
 import '../repositories/settings_repository.dart';
 import 'async_value.dart';
 
-/// State layar Metode Pembayaran — muat daftar, edit lokal, simpan sekaligus.
+/// State layar Metode Pembayaran - muat daftar, edit lokal, simpan sekaligus.
 class PaymentMethodsController extends ChangeNotifier {
   PaymentMethodsController(this._repo) {
     load();
@@ -75,7 +75,7 @@ class PaymentMethodsController extends ChangeNotifier {
 
   /// Korelasi gateway ⇄ pembayaran online: metode berbasis gateway TIDAK boleh
   /// aktif bila gateway belum di-setup. Backend menyimpan is_active apa adanya,
-  /// jadi gating ditegakkan di sini — dipaksa nonaktif saat gateway tak siap,
+  /// jadi gating ditegakkan di sini - dipaksa nonaktif saat gateway tak siap,
   /// baik untuk tampilan maupun payload simpan.
   List<PaymentMethod> _gated(List<PaymentMethod> list) {
     if (gatewayReady) return list;
@@ -105,7 +105,7 @@ class PaymentMethodsController extends ChangeNotifier {
       PaymentManualKind.transfer => ('transfer_$suffix', 'Transfer Bank', 'bank_transfer'),
       PaymentManualKind.custom => ('custom_$suffix', 'Metode Lainnya', 'custom'),
     };
-    // Metode custom (mis. QRIS/Debit EDC di counter) default OFFLINE — dibayar
+    // Metode custom (mis. QRIS/Debit EDC di counter) default OFFLINE - dibayar
     // langsung di lokasi. Transfer/QRIS static/e-wallet default ONLINE.
     final defaultChannel = kind == PaymentManualKind.custom ? 'offline' : 'online';
     final list = [

@@ -582,7 +582,7 @@ function OwnerAssign({
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="h-7 max-w-[140px] px-2 text-xs">
           <UserRound className="mr-1 h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{selected?.name || legacyValue || "—"}</span>
+          <span className="truncate">{selected?.name || legacyValue || "-"}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-64 overflow-auto">
@@ -695,7 +695,7 @@ function InlineSelect({
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className={`h-7 w-[110px] text-xs ${toneClass ?? ""}`}>
-        <SelectValue placeholder={placeholder ?? "—"} />
+        <SelectValue placeholder={placeholder ?? "-"} />
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (
@@ -968,7 +968,7 @@ function formatActivityTime(iso: string) {
 function activityDetail(activity: LeadActivity) {
   switch (activity.event_type) {
     case "stage_changed":
-      return `${activity.from_value ? stageLabel(activity.from_value) : "—"} → ${stageLabel(activity.to_value)}`;
+      return `${activity.from_value ? stageLabel(activity.from_value) : "-"} → ${stageLabel(activity.to_value)}`;
     case "assigned":
       return activity.to_value ? `Ke ${activity.to_value}` : "Dilepas ke pool";
     case "converted":

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Dialog konfirmasi hapus transaksi (booking/order) — warning tegas +
+/// Dialog konfirmasi hapus transaksi (booking/order) - warning tegas +
 /// alasan wajib. Mengembalikan alasan (trim) bila dikonfirmasi, atau null bila
 /// dibatalkan. Dipakai booking & kasir order detail.
 Future<String?> showDeleteTxnDialog(BuildContext context, {required String label}) {

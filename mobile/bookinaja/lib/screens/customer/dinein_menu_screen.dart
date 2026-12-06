@@ -40,12 +40,12 @@ class DineInMenuScreen extends StatefulWidget {
   /// Entry via scan QR meja.
   final String? qrToken;
 
-  /// Entry via discovery (tanpa scan) — tenant sudah diketahui, meja belum.
+  /// Entry via discovery (tanpa scan) - tenant sudah diketahui, meja belum.
   final String? tenantId;
   final String? tenantName;
 
   /// Mode etalase (katalog-saja): jelajahi menu (foto, harga, cari, kategori)
-  /// tanpa keranjang/checkout — dipakai tenant yang belum menerima pesanan online.
+  /// tanpa keranjang/checkout - dipakai tenant yang belum menerima pesanan online.
   final bool readOnly;
 
   /// Entry dari feed "Makan di tempat" (tanpa scan). [readOnly] true = etalase.
@@ -296,7 +296,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       );
       if (!mounted) return;
       if (orderId.isEmpty) throw Exception('Pesanan gagal dibuat.');
-      // Funnel TTFV: nilai pertama tercapai — order dine-in terkirim.
+      // Funnel TTFV: nilai pertama tercapai - order dine-in terkirim.
       AnalyticsService.instance.log('order_confirmed', {
         'type': 'dinein',
         'source': 'customer',
@@ -318,7 +318,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     }
   }
 
-  /// Route fade sederhana — dipakai saat pindah ke detail order.
+  /// Route fade sederhana - dipakai saat pindah ke detail order.
   PageRoute<T> _fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (_, _, _) => page,
@@ -355,7 +355,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         ),
       ),
       body: (!_loading && _error == null && _menu.isNotEmpty)
-          // Header (search + chip) auto-hide saat scroll — paritas kasir. Header
+          // Header (search + chip) auto-hide saat scroll - paritas kasir. Header
           // mengambang; Listup diberi padding atas agar item pertama tak tertutup.
           ? ScrollHideHeader(
               background: BK.card,
@@ -495,7 +495,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         hint: 'Coba kata kunci atau kategori lain.',
       );
     }
-    // Kelompokkan menu (terfilter) per kategori — header hanya saat "Semua"
+    // Kelompokkan menu (terfilter) per kategori - header hanya saat "Semua"
     // (banyak kategori). Saat satu kategori dipilih → daftar rata tanpa header.
     final groups = <String, List<FnbItem>>{};
     for (final m in _visibleMenu) {
@@ -538,7 +538,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   /// Sheet detail item (mode etalase): foto besar, nama, deskripsi penuh, harga.
-  /// Untuk menjelajah menu sebelum datang — tanpa jalur pesan.
+  /// Untuk menjelajah menu sebelum datang - tanpa jalur pesan.
   void _showItemDetail(FnbItem item) {
     showModalBottomSheet<void>(
       context: context,
@@ -901,7 +901,7 @@ typedef _CheckoutResult = ({
 /// Sheet Ringkasan + checkout inline: item + qty, cara ambil (di tempat + meja /
 /// bawa pulang), catatan, lalu kirim satu tap. [fixedTableLabel] terisi = alur
 /// scan (meja sudah terikat, tak bisa diubah). Tanpa scan (pesan dari app) =
-/// selalu "Ambil di kasir" — customer yg pesan dari app tak tahu meja mana yg
+/// selalu "Ambil di kasir" - customer yg pesan dari app tak tahu meja mana yg
 /// kosong, jadi dine-in dgn nomor meja hanya lewat scan QR di meja.
 class _CartReviewSheet extends StatefulWidget {
   const _CartReviewSheet({
@@ -928,7 +928,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   late final Map<String, int> _cart = Map<String, int>.from(widget.initialCart);
   final _notesCtrl = TextEditingController();
 
-  // Harga efektif keranjang (aturan harga fleksibel) — server-authoritative.
+  // Harga efektif keranjang (aturan harga fleksibel) - server-authoritative.
   CartPricingPreview? _preview;
   Timer? _priceDebounce;
   int _priceVersion = 0;
@@ -995,7 +995,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
 
   int get _total => _cartTotal(widget.menu, _cart);
 
-  /// Boleh kirim? Cukup keranjang tak kosong — scan sudah terikat meja, non-scan
+  /// Boleh kirim? Cukup keranjang tak kosong - scan sudah terikat meja, non-scan
   /// selalu ambil di kasir (tak butuh pilih meja).
   bool get _canSubmit => _lines.isNotEmpty;
 
@@ -1241,7 +1241,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
 
   /// Bagian "cara ambil": scan QR di meja → dine-in (meja terikat). Pesan dari
   /// app (non-scan) → default ambil di kasir; bila tenant punya QR meja aktif,
-  /// tawarkan scan agar diantar ke meja (bukan pilih meja manual — user tak tahu
+  /// tawarkan scan agar diantar ke meja (bukan pilih meja manual - user tak tahu
   /// meja mana yg kosong/terisi).
   Widget _takeSection() {
     if (_isScan) {

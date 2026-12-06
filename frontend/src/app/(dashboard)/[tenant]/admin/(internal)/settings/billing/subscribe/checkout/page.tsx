@@ -17,7 +17,7 @@ import {
 import { QrisPayment, type QrisCharge } from "./qris-payment";
 
 // Checkout langganan: begitu dibuka langsung membuat tagihan QRIS dan
-// menampilkan QR (paritas mobile) — tanpa halaman ringkasan perantara.
+// menampilkan QR (paritas mobile) - tanpa halaman ringkasan perantara.
 export default function SettingsBillingCheckoutPage() {
   const router = useRouter();
   const searchParams = useSearchParams();

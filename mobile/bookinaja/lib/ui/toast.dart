@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Sistem toast global untuk Bookinaja — kartu mengambang (overlay) dengan 5
+/// Sistem toast global untuk Bookinaja - kartu mengambang (overlay) dengan 5
 /// tipe: success, error, warning, info, loading. Auto-hilang, bisa ditumpuk,
 /// tap/geser untuk tutup. Loading bertahan sampai di-dismiss / diganti.
 ///
@@ -22,7 +22,7 @@ class BkToast {
   static void info(BuildContext c, String title, {String? subtitle, Duration? duration}) =>
       _Toaster.instance.show(c, BkToastType.info, title, subtitle, duration);
 
-  /// Toast loading yang bertahan — pakai handle-nya untuk .success()/.error()/.dismiss().
+  /// Toast loading yang bertahan - pakai handle-nya untuk .success()/.error()/.dismiss().
   static ToastHandle loading(BuildContext c, String title, {String? subtitle}) =>
       _Toaster.instance.show(c, BkToastType.loading, title, subtitle, null);
 

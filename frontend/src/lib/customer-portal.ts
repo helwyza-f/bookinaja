@@ -9,7 +9,7 @@ export type CustomerPortalItem = {
   payment_status?: string;
   grand_total?: number;
   balance_due?: number;
-  // Kanal self-order: 'dinein' | 'takeaway' | 'kasir' — untuk badge jenis order.
+  // Kanal self-order: 'dinein' | 'takeaway' | 'kasir' - untuk badge jenis order.
   channel?: string;
   table_label?: string;
 };

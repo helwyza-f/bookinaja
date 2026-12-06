@@ -4,7 +4,7 @@ import 'responsive.dart';
 import '../theme.dart';
 import 'adaptive_sheet.dart';
 
-/// Pemilih jam custom (pengganti showTimePicker Material) — gaya sama dengan
+/// Pemilih jam custom (pengganti showTimePicker Material) - gaya sama dengan
 /// TimePickerField web: tampilan jam besar, grid jam 00–23 & grid menit
 /// (kelipatan 5). Selalu 24 jam. Parameter meniru showTimePicker agar drop-in;
 /// [builder] diabaikan (dulu dipakai utk memaksa format 24 jam).

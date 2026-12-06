@@ -914,7 +914,7 @@ func (s *Service) ImportCustomers(ctx context.Context, actorUserID uuid.UUID, te
 	if err != nil {
 		return nil, fmt.Errorf("service: gagal membaca status subscription: %w", err)
 	}
-	// customer_import saat ini di-hold (deprecated) — tak ada plan yang punya,
+	// customer_import saat ini di-hold (deprecated) - tak ada plan yang punya,
 	// jadi efektif selalu terkunci. Gate yang benar = FeatureCustomerImport
 	// (bukan WhatsAppBroadcast) bila kelak diaktifkan kembali.
 	if !access.HasFeature(plan, status, access.FeatureCustomerImport, periodEnd) {
@@ -1626,11 +1626,11 @@ func (s *Service) GetTransactionHistory(ctx context.Context, id, tenantID string
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	// Riwayat WAJIB difilter per tenant — cegah kebocoran lintas-workspace.
+	// Riwayat WAJIB difilter per tenant - cegah kebocoran lintas-workspace.
 	return s.repo.GetTransactionHistory(ctx, cID, tID, limit)
 }
 
-// AdminCreateCustomer — tambah customer manual (owner/CRM).
+// AdminCreateCustomer - tambah customer manual (owner/CRM).
 func (s *Service) AdminCreateCustomer(ctx context.Context, tenantID string, req AdminUpsertCustomerReq) (*Customer, error) {
 	tID, err := uuid.Parse(strings.TrimSpace(tenantID))
 	if err != nil {
@@ -1656,7 +1656,7 @@ func (s *Service) AdminCreateCustomer(ctx context.Context, tenantID string, req 
 	return s.repo.AdminCreateCustomer(ctx, tID, req)
 }
 
-// AdminUpdateCustomer — edit customer (owner/CRM).
+// AdminUpdateCustomer - edit customer (owner/CRM).
 func (s *Service) AdminUpdateCustomer(ctx context.Context, id, tenantID string, req AdminUpsertCustomerReq) (*Customer, error) {
 	cID, err := uuid.Parse(strings.TrimSpace(id))
 	if err != nil {
@@ -1715,7 +1715,7 @@ func (s *Service) sendOTP(ctx context.Context, key, phone, name, purpose string)
 		otpCode,
 	)
 
-	// Jalur utama: WhatsApp resmi (WABA) demi kredibilitas di sentuhan pertama —
+	// Jalur utama: WhatsApp resmi (WABA) demi kredibilitas di sentuhan pertama -
 	// dibatasi cap harian agar biaya kategori authentication terkendali. Di atas
 	// cap atau bila WABA gagal → fallback ke Fonnte.
 	var (
@@ -2024,7 +2024,7 @@ func localizePhone(phone string) string {
 }
 
 // ensurePhoneNotTenantBusiness menolak nomor yang terdaftar sebagai
-// whatsapp_number tenant manapun — satu nomor HP hanya boleh satu peran, dan
+// whatsapp_number tenant manapun - satu nomor HP hanya boleh satu peran, dan
 // nomor bisnis milik tenant tak boleh dipakai membuat akun customer.
 func (s *Service) ensurePhoneNotTenantBusiness(ctx context.Context, phone string) error {
 	used, err := s.repo.PhoneIsTenantBusinessNumber(ctx, localizePhone(phone))

@@ -1,7 +1,7 @@
 export type SignupPlanKey = "starter" | "pro";
 export type SignupBillingInterval = "monthly" | "annual";
 // Mode operasional yang dipilih di landing (booking, kasir/POS, atau keduanya).
-// Sekadar intent — pemilihan final tetap di create-workspace.
+// Sekadar intent - pemilihan final tetap di create-workspace.
 export type SignupMode = "booking_only" | "pos_only" | "booking_pos";
 
 export type SignupIntent = {

@@ -62,7 +62,7 @@ func (r *Repository) MarkAllRead(ctx context.Context, recipientType string, reci
 }
 
 // ActorEmail mengembalikan email pelaku dari accountID ATAU userID (account &
-// user staff tersambung lewat email, bukan FK) — sama dengan resolusi exclude
+// user staff tersambung lewat email, bukan FK) - sama dengan resolusi exclude
 // push di TokensForTenant, supaya toast web mengecualikan orang yang sama.
 func (r *Repository) ActorEmail(ctx context.Context, id string) string {
 	var email string

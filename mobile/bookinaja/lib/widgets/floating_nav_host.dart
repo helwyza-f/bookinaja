@@ -9,7 +9,7 @@ enum NavDock { bottom, left, right }
 
 /// Sisi-terpendek minimum (px) agar dock sisi (rail vertikal) diizinkan =
 /// breakpoint tablet Material. Pakai shortestSide (bukan lebar) supaya HP di
-/// orientasi LANDSCAPE — yang lebarnya besar tapi TINGGINYA kecil — tetap
+/// orientasi LANDSCAPE - yang lebarnya besar tapi TINGGINYA kecil - tetap
 /// dilarang dock sisi (rail vertikal butuh tinggi, bukan lebar). HP → selalu
 /// dock bawah; tablet → dock sisi boleh (tinggi pasti cukup untuk rail).
 const double kSideDockMinShortestSide = 600;
@@ -192,7 +192,7 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       final dBottom = size.height - local.dy;
       NavDock dock;
       // Gate: dock sisi hanya di KELAS device tablet (sisi terpendek layar >=
-      // 600), orientation-independent — tablet boleh rail di portrait & landscape.
+      // 600), orientation-independent - tablet boleh rail di portrait & landscape.
       // HP (shortestSide < 600) selalu snap ke bawah.
       final sideAllowed = MediaQuery.sizeOf(context).shortestSide >= kSideDockMinShortestSide;
       if (!sideAllowed || (dBottom <= dLeft && dBottom <= dRight)) {

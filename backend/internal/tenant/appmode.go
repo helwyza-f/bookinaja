@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Mode Aplikasi kanonik — menentukan apakah workspace menjalankan booking,
+// Mode Aplikasi kanonik - menentukan apakah workspace menjalankan booking,
 // kasir, atau keduanya. Disimpan di `booking_form_config` (key `app_mode` +
 // flag pos_*). Lihat AdminBootstrapFeatures & GetTenantAppMode.
 const (

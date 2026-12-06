@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 /**
- * Biaya operasional — paritas layar mobile (expenses_screen.dart):
+ * Biaya operasional - paritas layar mobile (expenses_screen.dart):
  * pil rentang tanggal → hero total → per kategori (bar) → cari + ikon filter
  * (urutkan & kategori) → daftar satu kartu. Klik baris → detail (edit/hapus).
  */
@@ -188,7 +188,7 @@ export default function ExpensesPage() {
         loading={loading}
       />
 
-      {/* Per kategori — hanya bila >1 kategori & belum difilter kategori. */}
+      {/* Per kategori - hanya bila >1 kategori & belum difilter kategori. */}
       {!loading && category === "all" && byCategory.length > 1 ? (
         <section>
           <SectionLabel label="Per kategori" />

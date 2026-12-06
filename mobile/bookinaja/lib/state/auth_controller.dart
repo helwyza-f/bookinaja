@@ -54,7 +54,7 @@ class AuthController extends ChangeNotifier {
   String? _error;
   AsyncValue<List<Workspace>> _workspaces = const AsyncValue.loading();
 
-  // Mode Aplikasi tenant aktif — menentukan gating booking & dua jenis kasir.
+  // Mode Aplikasi tenant aktif - menentukan gating booking & dua jenis kasir.
   // Lihat [AppModeConfig].
   AppModeConfig _appMode = AppModeConfig.fallback;
 
@@ -67,7 +67,7 @@ class AuthController extends ChangeNotifier {
   String _plan = '';
   List<String> _planFeatures = const [];
 
-  // Kategori bisnis tenant aktif (dari bootstrap) — menyetir istilah katalog
+  // Kategori bisnis tenant aktif (dari bootstrap) - menyetir istilah katalog
   // (Menu vs Produk). Lihat utils/catalog_labels.dart.
   String _businessCategory = '';
 
@@ -75,7 +75,7 @@ class AuthController extends ChangeNotifier {
   // backend). Gate UI self-order (QR meja, Terima pesanan). Default true agar
   // backend lama tak mengunci.
   bool _offersSelfOrder = true;
-  // Override self-order mentah (null = ikut default kategori) — nilai toggle.
+  // Override self-order mentah (null = ikut default kategori) - nilai toggle.
   bool? _selfOrderEnabled;
 
   // Peran + izin efektif user di workspace aktif (dari bootstrap). Sumber
@@ -91,7 +91,7 @@ class AuthController extends ChangeNotifier {
   Account? get account => _account;
 
   /// Akun bisnis wajib punya No. WhatsApp. Dicek hanya saat login/daftar baru
-  /// (sesi yang di-restore tak menyimpan nomor) — jalur Google tak menanyakannya.
+  /// (sesi yang di-restore tak menyimpan nomor) - jalur Google tak menanyakannya.
   bool _needsPhone = false;
   bool get needsPhone => _needsPhone && isStaff;
 
@@ -111,11 +111,11 @@ class AuthController extends ChangeNotifier {
 
   String get appMode => _appMode.appMode;
 
-  /// Booking aktif — tab Booking, dashboard booking & operations booking tampil.
+  /// Booking aktif - tab Booking, dashboard booking & operations booking tampil.
   /// Mati hanya di mode `pos_only` (kasir saja).
   bool get bookingEnabled => _appMode.appMode != 'pos_only';
 
-  /// Mode punya transaksi kasir (semua selain `booking_only`) — sumbu kanal
+  /// Mode punya transaksi kasir (semua selain `booking_only`) - sumbu kanal
   /// "Kasir" di laporan & izin per kanal. Paritas web `appMode !== "booking_only"`.
   bool get posModeActive => _appMode.appMode != 'booking_only';
 
@@ -139,7 +139,7 @@ class AuthController extends ChangeNotifier {
   /// Ada aktivitas point-of-sale apa pun (kasir standalone / F&B / add-on di
   /// sesi). Dipakai untuk: (a) menampilkan pengelolaan Menu F&B selama F&B boleh
   /// dijual di sesi walau kasir standalone mati, dan (b) memberi label papan
-  /// operasional "POS" hanya bila memang ada penjualan — `booking_only` murni
+  /// operasional "POS" hanya bila memang ada penjualan - `booking_only` murni
   /// reservasi jadi papannya "Operasi", bukan "POS".
   bool get hasPosActivity =>
       kasirEnabled || sessionFnbEnabled || sessionAddonEnabled;
@@ -177,7 +177,7 @@ class AuthController extends ChangeNotifier {
   /// Kategori bisnis tenant aktif (gaming_hub, cafe, dll). Kosong = belum tahu.
   String get businessCategory => _businessCategory;
 
-  /// Kapabilitas self-order efektif — gate UI (QR meja, Terima pesanan).
+  /// Kapabilitas self-order efektif - gate UI (QR meja, Terima pesanan).
   bool get offersSelfOrder => _offersSelfOrder;
 
   /// Override self-order mentah (null = ikut default kategori). Nilai toggle.
@@ -189,7 +189,7 @@ class AuthController extends ChangeNotifier {
     await _refreshAppMode();
   }
 
-  /// Owner workspace aktif — hanya owner yang boleh area owner (billing, profil,
+  /// Owner workspace aktif - hanya owner yang boleh area owner (billing, profil,
   /// pengaturan, staff, publish). Sumber utama = bootstrap (`user.role`), fallback
   /// ke role workspace dari picker sebelum bootstrap selesai.
   bool get isOwner =>
@@ -215,7 +215,7 @@ class AuthController extends ChangeNotifier {
     return d < 0 ? 0 : d;
   }
 
-  /// Deskriptor state langganan — sumber kebenaran untuk hero & kartu status.
+  /// Deskriptor state langganan - sumber kebenaran untuk hero & kartu status.
   SubView get subView => SubView.of(
     grace: graceActive,
     status: subscriptionStatus,
@@ -264,7 +264,7 @@ class AuthController extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_kIntroSeen, true);
     } catch (_) {
-      /* diamkan — cukup untuk sesi ini */
+      /* diamkan - cukup untuk sesi ini */
     }
   }
 
@@ -291,10 +291,10 @@ class AuthController extends ChangeNotifier {
       _workspace = restored.workspace;
       _role = AuthRole.tenantStaff;
     }
-    // Resolve Mode Aplikasi (booking/pos) + izin SEBELUM melepas splash — supaya
+    // Resolve Mode Aplikasi (booking/pos) + izin SEBELUM melepas splash - supaya
     // appshell langsung render dengan nav/menu yang benar, bukan mode fallback
     // yang lalu "berkedip" ke mode asli. Dijaga timeout: jaringan lambat/gagal
-    // tak boleh menahan splash selamanya — fallback appMode dipakai lalu boot
+    // tak boleh menahan splash selamanya - fallback appMode dipakai lalu boot
     // tetap lanjut (mode ter-update saat berikutnya fetch berhasil).
     if (_workspace != null) {
       try {
@@ -302,7 +302,7 @@ class AuthController extends ChangeNotifier {
       } catch (_) {
         // Biarkan _appMode = fallback; boot tetap lanjut.
       }
-      // Muat setelan kas dulu (bila hook sudah terpasang) — HomeShell mendarat
+      // Muat setelan kas dulu (bila hook sudah terpasang) - HomeShell mendarat
       // dengan gating kas benar tanpa gate splash tambahan.
       await _runWorkspaceReady(_workspace!.slug);
     }
@@ -400,7 +400,7 @@ class AuthController extends ChangeNotifier {
   Future<void> resendStaffEmailVerification(String email) =>
       _repo.resendEmailVerification(email);
 
-  /// Minta reset password akun (owner & staff) — kirim link ke email.
+  /// Minta reset password akun (owner & staff) - kirim link ke email.
   Future<void> requestPasswordReset(String email) =>
       _repo.requestPasswordReset(email);
 
@@ -447,7 +447,7 @@ class AuthController extends ChangeNotifier {
         await _runWorkspaceReady(match.first.slug);
       }
     } catch (_) {
-      // Gagal ambil workspace di sini bukan fatal — picker akan coba lagi.
+      // Gagal ambil workspace di sini bukan fatal - picker akan coba lagi.
     }
   }
 
@@ -481,7 +481,7 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Masuk workspace secara MULUS (dipakai pemilih workspace): aktifkan di server
-  /// → muat app_mode → [onReady] (mis. muat setelan kas tenant baru) — SEMUA tanpa
+  /// → muat app_mode → [onReady] (mis. muat setelan kas tenant baru) - SEMUA tanpa
   /// mengubah `_workspace`/notify dulu, supaya UI tetap di picker (bukan lompat ke
   /// splash). Baru setelah semua siap, `_workspace` di-set & satu notify memicu
   /// transisi tunggal ke HomeShell yang sudah benar. Bandingkan [selectWorkspace]
@@ -585,7 +585,7 @@ class AuthController extends ChangeNotifier {
     );
   }
 
-  /// Mulai pendaftaran customer (kirim OTP aktivasi). Tidak langsung masuk —
+  /// Mulai pendaftaran customer (kirim OTP aktivasi). Tidak langsung masuk -
   /// UI lanjut ke layar verifikasi OTP. Lempar exception bila gagal.
   Future<void> startCustomerRegistration({
     required String name,
@@ -604,11 +604,11 @@ class AuthController extends ChangeNotifier {
   Future<void> resendCustomerRegistrationOtp(String phone) =>
       _customerRepo.resendRegistrationOtp(phone);
 
-  /// Lupa password customer (WA OTP) — minta kode.
+  /// Lupa password customer (WA OTP) - minta kode.
   Future<void> requestCustomerPasswordReset(String phone) =>
       _customerRepo.requestPasswordResetOtp(phone);
 
-  /// Lupa password customer (WA OTP) — verifikasi + set password baru.
+  /// Lupa password customer (WA OTP) - verifikasi + set password baru.
   Future<void> verifyCustomerPasswordReset({
     required String phone,
     required String code,

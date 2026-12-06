@@ -3,7 +3,7 @@
 -- Sebelumnya saat daftar via Google, accounts.password_hash diisi hash ACAK
 -- (kolomnya NOT NULL) supaya login email tak bisa ditembus. Efek sampingnya:
 -- app tak bisa membedakan "akun Google yang belum pernah set password" dari
--- "akun yang sudah punya password sungguhan" — keduanya sama-sama non-kosong.
+-- "akun yang sudah punya password sungguhan" - keduanya sama-sama non-kosong.
 --
 -- Flag eksplisit ini menghilangkan ambiguitas tsb (pola yang sama sudah dipakai
 -- di tabel users lewat migrasi 000046). Alur baru: sign-in Google → flag TRUE →

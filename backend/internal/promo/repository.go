@@ -63,7 +63,7 @@ func (r *Repository) List(ctx context.Context, tenantID uuid.UUID, filter ListFi
 }
 
 // loadPromoStatsBatch = loadPromoStats untuk banyak promo dalam 2 query (bukan
-// 2 query per promo) — List dipanggil tiap picker promo kasir dibuka.
+// 2 query per promo) - List dipanggil tiap picker promo kasir dibuka.
 func (r *Repository) loadPromoStatsBatch(ctx context.Context, items []Promo) error {
 	if len(items) == 0 {
 		return nil
@@ -126,7 +126,7 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, promoID uuid.UUID) (
 	return &item, nil
 }
 
-// NameByID mengambil nama promo saja (1 query, tanpa statistik) — untuk label
+// NameByID mengambil nama promo saja (1 query, tanpa statistik) - untuk label
 // tampilan di order. Termasuk promo yang sudah dihapus (histori tetap bernama).
 func (r *Repository) NameByID(ctx context.Context, tenantID, promoID uuid.UUID) (string, error) {
 	var name string
@@ -305,7 +305,7 @@ func (r *Repository) loadPromoStats(ctx context.Context, promoID uuid.UUID) ([]u
 
 // Delete menghapus (soft delete) promo yang belum pernah dipakai. Promo yang
 // sudah punya redemption, atau masih terpasang di order/booking (termasuk order
-// kasir pending yang belum di-redeem), ditolak dengan ErrPromoInUse —
+// kasir pending yang belum di-redeem), ditolak dengan ErrPromoInUse -
 // cukup dinonaktifkan agar histori & laporan tetap utuh.
 func (r *Repository) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
 	var used bool

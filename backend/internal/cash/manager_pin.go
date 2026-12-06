@@ -16,7 +16,7 @@ import (
 
 // PIN Manajer = PIN laci kas yang dinaikkan jadi PIN global per tenant (hash
 // tetap di cash_drawer_pin_code). Satu akun owner sering dipakai bergantian
-// beberapa kasir di satu tablet — role akun tak bisa membedakan siapa yang
+// beberapa kasir di satu tablet - role akun tak bisa membedakan siapa yang
 // pegang, jadi aksi krusial dikunci dgn PIN yang cuma diketahui 1 orang.
 //
 // Aksi yang bisa dilindungi (disimpan koma di tenants.manager_pin_actions):
@@ -92,7 +92,7 @@ func (s *Service) SetManagerPinActions(ctx context.Context, tenantID uuid.UUID, 
 
 // --- HTTP ---
 
-// GET /admin/manager-pin — status PIN + aksi berpelindung (tanpa hash).
+// GET /admin/manager-pin - status PIN + aksi berpelindung (tanpa hash).
 func (h *Handler) GetManagerPin(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {
@@ -112,7 +112,7 @@ func (h *Handler) GetManagerPin(c *gin.Context) {
 	})
 }
 
-// PUT /admin/manager-pin/actions — body {"actions":[...],"pin":"1234"}.
+// PUT /admin/manager-pin/actions - body {"actions":[...],"pin":"1234"}.
 func (h *Handler) SetManagerPinActions(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {

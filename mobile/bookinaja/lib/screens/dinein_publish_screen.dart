@@ -271,7 +271,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       case 'payment_online':
         return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE '
             '(gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. '
-            'Cash saja belum cukup — atau ganti ke "Bayar nanti".';
+            'Cash saja belum cukup, atau ganti ke "Bayar nanti".';
       default:
         return code;
     }
@@ -280,7 +280,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   String _warnLabel(String code) {
     switch (code) {
       case 'tables':
-        return 'Belum ada meja aktif — pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+        return 'Belum ada meja aktif, pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
       default:
         return code;
     }
@@ -316,7 +316,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       body: _loading
           ? const BKSettingsSkeleton()
           // Etalase katalog (is_published) & visibilitas menu/produk (menu_public)
-          // SELALU tampil — beda konteks dari self-order (storefront read-only vs
+          // SELALU tampil - beda konteks dari self-order (storefront read-only vs
           // terima pesanan online). Hanya kontrol self-order (Terima pesanan,
           // timing, meja) yang muncul saat self-order aktif.
           : ListView(
@@ -425,10 +425,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               _selfBusy
                   ? 'Menyimpan…'
                   : on
-                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan — bagian pesanan di bawah disembunyikan.'
+                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan.'
                       : isDefaultCat
                           ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web).'
-                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online — mis. jual makanan/minuman sambil menunggu.',
+                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online, mis. jual makanan/minuman sambil menunggu.',
               style: BKText.captionN.copyWith(height: 1.4),
             ),
           ),
@@ -450,13 +450,13 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           SizedBox(height: 6),
           Text(
             'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
-            'Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
+            'Nonaktif: mode pure kasir, tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
             style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
           ),
         ]),
       );
 
-  // Kartu etalase katalog (is_published) — halaman publik berisi katalog menu
+  // Kartu etalase katalog (is_published) - halaman publik berisi katalog menu
   // tanpa order online. Langkah dasar sebelum menerima self-order. Saat "Terima
   // pesanan customer" aktif, halaman otomatis tayang juga.
   Widget _etalaseCard() {
@@ -546,7 +546,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ? 'Menyimpan…'
                 : _menuPublic
                     ? 'Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer).'
-                    : 'Menu/produk disembunyikan dari halaman publik — tetap bisa dijual di kasir.',
+                    : 'Menu/produk disembunyikan dari halaman publik, tetap bisa dijual di kasir.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
@@ -580,9 +580,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             _busy
                 ? 'Menyimpan…'
                 : _published
-                    ? 'Buka — customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
+                    ? 'Buka: customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
                     : canEnable
-                        ? 'Buka terima pesanan sekarang — bisnismu juga muncul di Jelajah.'
+                        ? 'Buka terima pesanan sekarang, bisnismu juga muncul di Jelajah.'
                         : 'Lengkapi syarat di bawah dulu untuk bisa membuka.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
@@ -592,7 +592,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   }
 
   // Pemilih alur bayar self-order: bayar dulu vs bayar nanti. Terpisah dari
-  // status penyiapan — order tetap "selesai" hanya saat Lunas DAN Siap.
+  // status penyiapan - order tetap "selesai" hanya saat Lunas DAN Siap.
   Widget _timingCard() => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -686,7 +686,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             ),
           if (ctaLabel != null && onCta != null) ...[
             const SizedBox(height: 12),
-            // Tombol jelas (bukan link samar) — accent solid biar menonjol di
+            // Tombol jelas (bukan link samar) - accent solid biar menonjol di
             // atas kartu peringatan & terbaca sebagai aksi utama.
             SizedBox(
               width: double.infinity,

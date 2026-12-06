@@ -133,7 +133,7 @@ export function QrisPayment({
         setPhase("failed");
       }
     } catch {
-      /* jaringan putus sesaat — lanjut polling */
+      /* jaringan putus sesaat - lanjut polling */
     }
   }, [charge.orderId]);
 
@@ -192,7 +192,7 @@ export function QrisPayment({
     try {
       await api.post(`/billing/orders/${encodeURIComponent(charge.orderId)}/cancel`);
     } catch {
-      /* tetap kembali — order pending akan kedaluwarsa sendiri */
+      /* tetap kembali - order pending akan kedaluwarsa sendiri */
     } finally {
       setCancelling(false);
       onCancel();

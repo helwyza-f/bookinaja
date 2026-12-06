@@ -25,11 +25,11 @@ class PosPaymentOutcome {
   const PosPaymentOutcome({required this.keptOpen, this.cashReceived, this.methodLabel = ''});
 }
 
-/// Sheet pembayaran kasir — dipakai dua tempat dengan UI yang sama:
+/// Sheet pembayaran kasir - dipakai dua tempat dengan UI yang sama:
 /// - dari **keranjang** ([orderId] == null): buat order lalu lunasi.
 /// - dari **detail pesanan terbuka** ([orderId] != null): lunasi order yang ada.
 ///
-/// Metode dibatasi ke tunai + manual (butuh/boleh bukti) — metode gateway
+/// Metode dibatasi ke tunai + manual (butuh/boleh bukti) - metode gateway
 /// online tidak ditampilkan di kasir. Menyediakan uang-diterima (tunai) dan
 /// unggah bukti (manual), plus switch "bon tetap terbuka" (prabayar).
 ///
@@ -85,7 +85,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   int get _cashReceived => parseThousands(_cashCtrl.text);
   int get _change => (_cashReceived - widget.total);
 
-  /// Boleh konfirmasi bila metode terpilih dan — khusus tunai bayar-tutup —
+  /// Boleh konfirmasi bila metode terpilih dan - khusus tunai bayar-tutup -
   /// uang yang diketik tidak kurang dari tagihan (kosong = tak dilacak, boleh).
   bool get _canConfirm {
     if (_method == null) return false;
@@ -135,7 +135,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               ? await ctrl.payCash(method: m.code, cashReceived: _cashReceived > 0 ? _cashReceived : null)
               : await ctrl.payManual(method: m.code, proofPath: _proofPath, note: _noteCtrl.text);
         }
-        // Kegagalan jalur cart tak melempar exception (ditangkap _run) —
+        // Kegagalan jalur cart tak melempar exception (ditangkap _run) -
         // ambil pesan spesifik dari controller.
         if (!ok && mounted) BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran gagal');
       }
@@ -175,7 +175,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       return;
     }
     if (!mounted) return;
-    // Tampil di atas kasir (dialog di tablet, sheet di HP) — paritas web.
+    // Tampil di atas kasir (dialog di tablet, sheet di HP) - paritas web.
     final qr = DynamicQrisScreen(
       initial: co,
       amount: co.amount > 0 ? co.amount : widget.total,
@@ -271,11 +271,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   Widget build(BuildContext context) {
     final m = _method;
     // Batasi tinggi sheet & pisahkan konten (scroll) dari CTA (dipatok) agar
-    // tombol "Terima pembayaran" selalu terjangkau — tak ikut ter-scroll saat
+    // tombol "Terima pembayaran" selalu terjangkau - tak ikut ter-scroll saat
     // metode banyak / field terbuka / keyboard naik.
     final maxH = MediaQuery.of(context).size.height * 0.9;
     // Keyboard: di HP (bottom sheet) kita yang mengangkat isi; di TABLET sheet
-    // dirender sebagai Dialog yang sudah mengangkat sendiri — jangan dobel.
+    // dirender sebagai Dialog yang sudah mengangkat sendiri - jangan dobel.
     final kbInset = isTabletDevice(context) ? 0.0 : MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: kbInset),
@@ -391,7 +391,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     return Column(children: rows);
   }
 
-  /// Chip metode ringkas (grid) — ikon + nama, tanpa subtitle (helper di bawah).
+  /// Chip metode ringkas (grid) - ikon + nama, tanpa subtitle (helper di bawah).
   Widget _methodChip(PosPaymentMethod method, bool on) {
     return GestureDetector(
       onTap: () => setState(() => _method = method),
@@ -429,7 +429,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         subtitle: Text(
           _keepOpen
-              ? 'Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
+              ? 'Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
               : 'Bayar & tutup transaksi sekarang.',
           style: BKText.hintN,
         ),
@@ -492,7 +492,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       Text('Uang diterima (opsional)',
           style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      // Input nominal bebas — untuk uang yang tak pas dengan chip cepat (mis.
+      // Input nominal bebas - untuk uang yang tak pas dengan chip cepat (mis.
       // Rp53.000). Chip di bawah hanya jalan pintas yang mengisi field ini.
       TextField(
         controller: _cashCtrl,
@@ -552,7 +552,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     ];
   }
 
-  /// Chip nominal uang diterima — tap untuk pilih, tap lagi untuk batal.
+  /// Chip nominal uang diterima - tap untuk pilih, tap lagi untuk batal.
   Widget _cashChip(int value, bool on) {
     return GestureDetector(
       onTap: () => setState(() => _cashCtrl.text = on ? '' : rupiah(value)),

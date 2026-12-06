@@ -1,6 +1,6 @@
--- Timeline event log untuk sales order (kasir): mencatat tiap transisi —
+-- Timeline event log untuk sales order (kasir): mencatat tiap transisi -
 -- pesanan dibuat, item ditambahkan, pembayaran (tunai/manual), bon ditutup,
--- dibatalkan — agar kasir bisa melacak kronologi (termasuk pembayaran kedua).
+-- dibatalkan - agar kasir bisa melacak kronologi (termasuk pembayaran kedua).
 CREATE TABLE IF NOT EXISTS sales_order_events (
     id             UUID PRIMARY KEY,
     sales_order_id UUID NOT NULL REFERENCES sales_orders(id) ON DELETE CASCADE,

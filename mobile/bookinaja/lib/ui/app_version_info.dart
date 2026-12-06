@@ -2,7 +2,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 /// Versi & build number app, dibaca SEKALI dari [PackageInfo] lalu di-cache.
 /// Dipakai untuk ditampilkan di layar (Profil customer, Setelan owner) supaya
-/// selalu sinkron dgn pubspec `version:` — tak lagi hardcoded/stale.
+/// selalu sinkron dgn pubspec `version:` - tak lagi hardcoded/stale.
 ///
 /// Muat di `main()` via [ensureLoaded] sebelum runApp; setelah itu [display]
 /// bisa dibaca sinkron di mana saja.
@@ -13,7 +13,7 @@ class AppVersionInfo {
   static String _build = '';
   static bool _loaded = false;
 
-  /// Baca dari platform (idempotent). Best-effort — gagal → nilai tetap kosong.
+  /// Baca dari platform (idempotent). Best-effort - gagal → nilai tetap kosong.
   static Future<void> ensureLoaded() async {
     if (_loaded) return;
     try {
@@ -32,7 +32,7 @@ class AppVersionInfo {
   /// Build number, mis. "9" (kosong bila belum termuat).
   static String get build => _build;
 
-  /// Format tampil: "v1.0.1 (9)" — atau "v1.0.1" bila build kosong,
+  /// Format tampil: "v1.0.1 (9)" - atau "v1.0.1" bila build kosong,
   /// atau "" bila versi belum termuat (pemanggil boleh sembunyikan).
   static String get display {
     if (_version.isEmpty) return '';

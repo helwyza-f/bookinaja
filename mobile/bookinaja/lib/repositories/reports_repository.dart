@@ -43,7 +43,7 @@ class ReportsRepository {
         ? '&prev_from=${_fmt(prevFrom)}&prev_to=${_fmt(prevTo)}'
         : '';
     final q = '${_range(from, to)}&page=1&page_size=$pageSize';
-    // Paralel — dulu berurutan (revenue lalu expenses) → 2× latensi tiap ganti periode.
+    // Paralel - dulu berurutan (revenue lalu expenses) → 2× latensi tiap ganti periode.
     final results = await Future.wait([
       _api.get('/reports/revenue?$q$prevQ'),
       // Staf laporan kasir tak boleh baca biaya (403) → lewati.
@@ -88,7 +88,7 @@ class ReportsRepository {
   }
 
   /// Ringkasan beranda (omzet & biaya, TANPA baris) via endpoint yang digating
-  /// `dashboard.read` — dipakai staff yang boleh melihat Home tapi TIDAK boleh
+  /// `dashboard.read` - dipakai staff yang boleh melihat Home tapi TIDAK boleh
   /// membuka modul Laporan (`reports.read`). Tak menembak `/reports/*`.
   Future<ReportBundle> dashboardSummary({
     required DateTime from,
@@ -166,7 +166,7 @@ class ReportsRepository {
     return TxnFilterOptions(kasir: kasir, methods: methods);
   }
 
-  /// Piutang per pelanggan (posisi saat ini) — untuk tagih via WA.
+  /// Piutang per pelanggan (posisi saat ini) - untuk tagih via WA.
   Future<List<InsightRow>> receivablesByCustomer() async {
     final res = await _api.get('/reports/receivables-customers');
     return InsightRow.parse(res is Map ? res['items'] : null, label: 'customer', value: 'amount', extra: 'dp_amount', date: 'oldest');
@@ -194,7 +194,7 @@ class ReportsRepository {
     return InsightRow.parse(res is Map ? res['items'] : null, label: 'deleted_by', value: 'total', extra: 'paid');
   }
 
-  /// Laporan Pembatalan — nota batal/no-show/perlu-refund + ringkasan (Fase 3).
+  /// Laporan Pembatalan - nota batal/no-show/perlu-refund + ringkasan (Fase 3).
   Future<CancellationData> cancellations({
     required DateTime from,
     required DateTime to,
@@ -205,7 +205,7 @@ class ReportsRepository {
     return CancellationData.fromJson(res, page: page);
   }
 
-  /// Laporan Transaksi Dihapus — audit soft-delete (siapa/kapan/alasan/nilai).
+  /// Laporan Transaksi Dihapus - audit soft-delete (siapa/kapan/alasan/nilai).
   /// Rentang mem-filter KAPAN dihapus (deleted_at), bukan kapan transaksi terjadi.
   Future<DeletedTxnData> deletedTransactions({
     required DateTime from,
@@ -226,8 +226,8 @@ class ReportsRepository {
     String? kasir,
     String? hour,
     String? resource,
-    String? discount, // 'promo' | 'any' — hanya transaksi yang kena diskon
-    String? promo, // kode promo (legacy) — utamakan promoId
+    String? discount, // 'promo' | 'any' - hanya transaksi yang kena diskon
+    String? promo, // kode promo (legacy) - utamakan promoId
     String? promoId, // id promo (kunci stabil, tahan rename)
     int limit = 100,
   }) async {
@@ -258,18 +258,18 @@ class ReportsRepository {
     return ReportBundle.parseExpenses(res);
   }
 
-  /// Okupansi/Utilisasi — pemakaian resource (booking) & meja (POS) (Fase 3).
+  /// Okupansi/Utilisasi - pemakaian resource (booking) & meja (POS) (Fase 3).
   Future<UtilizationData> utilization({required DateTime from, required DateTime to}) async {
     final q = _range(from, to);
     final results = await Future.wait<dynamic>([
       _api.get('/reports/utilization?$q'),
-      // Laporan Booking opsional — gagal (mis. tenant POS-only) tak menggagalkan okupansi.
+      // Laporan Booking opsional - gagal (mis. tenant POS-only) tak menggagalkan okupansi.
       _api.get('/reports/booking-insight?$q').catchError((_) => null),
     ]);
     return UtilizationData.fromJson(results[0]).withBooking(BookingInsightData.tryParse(results[1]));
   }
 
-  /// Umur piutang (aging) seluruh tenant — akurat lintas halaman (server-side).
+  /// Umur piutang (aging) seluruh tenant - akurat lintas halaman (server-side).
   Future<AgingSummary> aging({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/aging?${_range(from, to)}');
     return AgingSummary.fromJson(res);
@@ -315,7 +315,7 @@ class ReportsRepository {
     return PromoUsageRow.parse(res);
   }
 
-  /// Layanan/resource terlaris (sisi booking) — padanan product-mix. Memakai
+  /// Layanan/resource terlaris (sisi booking) - padanan product-mix. Memakai
   /// ProductLine yang sama (name=resource, qty=jumlah booking, revenue=omzet).
   Future<List<ProductLine>> resourceMix({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/resource-mix?${_range(from, to)}');
@@ -341,7 +341,7 @@ class ReportsRepository {
   }
 }
 
-/// Laporan Uang Masuk (/reports/cash-in) — pembayaran per TANGGAL BAYAR.
+/// Laporan Uang Masuk (/reports/cash-in) - pembayaran per TANGGAL BAYAR.
 class CashInMethod {
   final String code;
   final String label;

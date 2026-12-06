@@ -23,7 +23,7 @@ class AppNotification {
   /// booking_id yang tertaut (bila ada) untuk navigasi ke detail.
   String get bookingId => '${data['booking_id'] ?? ''}';
 
-  /// order_id yang tertaut (bila ada) — notif terkait self-order/penjualan.
+  /// order_id yang tertaut (bila ada) - notif terkait self-order/penjualan.
   String get orderId => '${data['order_id'] ?? ''}';
 
   /// Tautan tujuan notif (advanced): deep-link internal (`bookinaja://...` atau

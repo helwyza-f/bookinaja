@@ -1,6 +1,6 @@
 "use client";
 
-// Periode laporan — mirror state/report_period.dart mobile (preset, label,
+// Periode laporan - mirror state/report_period.dart mobile (preset, label,
 // geser prev/next dgn span sama). Satu rentang dipakai bersama SEMUA laporan
 // (seperti ReportsController mobile): disimpan di sessionStorage sehingga
 // pindah dari hub ke detail tetap membawa periode yang sama.
@@ -56,7 +56,7 @@ export function customRange(from: string, to: string): ReportRange {
 export const spanDays = (r: { from: string; to: string }) =>
   Math.round((parse(r.to).getTime() - parse(r.from).getTime()) / 86_400_000) + 1;
 
-/** Label absolut ("2 Nov 2026", "1–7 Nov 2026", …) — sama dgn exportLabel mobile. */
+/** Label absolut ("2 Nov 2026", "1–7 Nov 2026", …) - sama dgn exportLabel mobile. */
 export function rangeExportLabel(r: { from: string; to: string }): string {
   const a = parse(r.from);
   const b = parse(r.to);
@@ -108,7 +108,7 @@ function readStored(): ReportRange | null {
 
 /**
  * Periode laporan bersama. [initial] (mis. from/to dari URL drill-down) menang
- * atas periode tersimpan. Default "Hari ini" — sama dgn mobile.
+ * atas periode tersimpan. Default "Hari ini" - sama dgn mobile.
  */
 export function useReportPeriod(initial?: { from?: string; to?: string }) {
   const [range, setRangeState] = useState<ReportRange>(() =>

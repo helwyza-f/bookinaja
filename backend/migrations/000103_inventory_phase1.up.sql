@@ -1,4 +1,4 @@
--- Inventory & Stock Opname — Fase 1 (simple per-item stock).
+-- Inventory & Stock Opname - Fase 1 (simple per-item stock).
 -- Opt-in per tenant + per item; ledger-based (stock_movements), cache stock_qty.
 -- Katalog = fnb_items (katalog jualan tunggal). Resource dikecualikan.
 

@@ -186,7 +186,7 @@ func digitsOnly(s string) string {
 	return b.String()
 }
 
-// GetSupportSetting (platform admin) — baca nomor WA support.
+// GetSupportSetting (platform admin) - baca nomor WA support.
 func (h *Handler) GetSupportSetting(c *gin.Context) {
 	wa, err := h.repo.GetSupportWhatsApp(c.Request.Context())
 	if err != nil {
@@ -196,7 +196,7 @@ func (h *Handler) GetSupportSetting(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"support_whatsapp": wa})
 }
 
-// UpdateSupportSetting (platform admin) — ubah nomor WA support.
+// UpdateSupportSetting (platform admin) - ubah nomor WA support.
 func (h *Handler) UpdateSupportSetting(c *gin.Context) {
 	var req struct {
 		SupportWhatsApp string `json:"support_whatsapp"`
@@ -213,7 +213,7 @@ func (h *Handler) UpdateSupportSetting(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Nomor WhatsApp support diperbarui", "support_whatsapp": wa})
 }
 
-// GetMasterKey (platform admin) — status master key (aktif + kapan di-rotate).
+// GetMasterKey (platform admin) - status master key (aktif + kapan di-rotate).
 // Nilai key tidak pernah dikembalikan.
 func (h *Handler) GetMasterKey(c *gin.Context) {
 	info, err := h.svc.MasterKeyStatus(c.Request.Context())
@@ -224,7 +224,7 @@ func (h *Handler) GetMasterKey(c *gin.Context) {
 	c.JSON(http.StatusOK, info)
 }
 
-// SetMasterKey (platform admin) — set/rotate master key.
+// SetMasterKey (platform admin) - set/rotate master key.
 func (h *Handler) SetMasterKey(c *gin.Context) {
 	var req struct {
 		Key string `json:"key"`
@@ -241,7 +241,7 @@ func (h *Handler) SetMasterKey(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Master key diperbarui", "status": info})
 }
 
-// DisableMasterKey (platform admin) — matikan master key.
+// DisableMasterKey (platform admin) - matikan master key.
 func (h *Handler) DisableMasterKey(c *gin.Context) {
 	if err := h.svc.DisableMasterKey(c.Request.Context()); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menonaktifkan master key"})
@@ -250,7 +250,7 @@ func (h *Handler) DisableMasterKey(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Master key dinonaktifkan"})
 }
 
-// PublicAppConfig (tanpa auth) — konfigurasi app runtime utk klien mobile,
+// PublicAppConfig (tanpa auth) - konfigurasi app runtime utk klien mobile,
 // mis. nomor WA support agar bisa diganti dari admin panel tanpa rebuild app.
 func (h *Handler) PublicAppConfig(c *gin.Context) {
 	wa, _ := h.repo.GetSupportWhatsApp(c.Request.Context())
@@ -763,7 +763,7 @@ func (h *Handler) UpdatePlanPricing(c *gin.Context) {
 }
 
 // =============================================================================
-// BILLING LIFECYCLE — trial & grace (period/phase)
+// BILLING LIFECYCLE - trial & grace (period/phase)
 // =============================================================================
 
 func (h *Handler) GetBillingLifecycle(c *gin.Context) {
@@ -919,7 +919,7 @@ func (h *Handler) Broadcast(c *gin.Context) {
 // APP VERSION (update control)
 // =============================================================================
 
-// PublicAppVersion — dipanggil app mobile saat launch (tanpa auth). Query
+// PublicAppVersion - dipanggil app mobile saat launch (tanpa auth). Query
 // ?platform=android|ios → kembalikan build terbaru/min + store url + pesan.
 func (h *Handler) PublicAppVersion(c *gin.Context) {
 	cfg, err := h.repo.GetAppVersionConfig(c.Request.Context())
@@ -966,7 +966,7 @@ func (h *Handler) UpdateAppVersion(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "versi aplikasi diperbarui", "data": cfg})
 }
 
-// POST /platform/tenants/:tenant_id/unarchive — pulihkan workspace yg diarsipkan.
+// POST /platform/tenants/:tenant_id/unarchive - pulihkan workspace yg diarsipkan.
 func (h *Handler) UnarchiveTenant(c *gin.Context) {
 	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
 	if err != nil {
@@ -980,7 +980,7 @@ func (h *Handler) UnarchiveTenant(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "workspace dipulihkan"})
 }
 
-// PATCH /platform/tenants/:tenant_id/subscription/period — body {"period_end":"YYYY-MM-DD"}
+// PATCH /platform/tenants/:tenant_id/subscription/period - body {"period_end":"YYYY-MM-DD"}
 // (akhir hari itu WIB) atau RFC3339.
 func (h *Handler) SetTenantPeriodEnd(c *gin.Context) {
 	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
@@ -1015,7 +1015,7 @@ func (h *Handler) SetTenantPeriodEnd(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "tanggal berakhir langganan diperbarui"})
 }
 
-// GET /platform/tenants/:tenant_id/subscriptions — riwayat order + perubahan admin.
+// GET /platform/tenants/:tenant_id/subscriptions - riwayat order + perubahan admin.
 func (h *Handler) TenantSubscriptionHistory(c *gin.Context) {
 	tenantID, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
 	if err != nil {

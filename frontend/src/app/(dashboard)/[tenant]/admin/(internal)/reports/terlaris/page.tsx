@@ -1,6 +1,6 @@
 "use client";
 
-// Terlaris — mirror _TerlarisSection mobile: adaptif app_mode (kasir → Produk,
+// Terlaris - mirror _TerlarisSection mobile: adaptif app_mode (kasir → Produk,
 // booking → Layanan, hibrida → tab). Urut jumlah terjual, omzet pemecah seri.
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
@@ -24,7 +24,7 @@ const parse = (res: unknown): Line[] => {
       })
     : [];
 };
-// Pilihan opsi menu terlaris (Wadah: Cup vs Gelas) — paritas _OptionMix mobile.
+// Pilihan opsi menu terlaris (Wadah: Cup vs Gelas) - paritas _OptionMix mobile.
 type OptLine = { group: string; name: string; qty: number; extra: number };
 const parseOpt = (res: unknown): OptLine[] => {
   const items = (res as { items?: unknown[] })?.items;

@@ -699,11 +699,11 @@ type reportFilterOptions struct {
 	ResourceColumn string
 	HourColumn     string
 	CategoryColumn string
-	PromoColumn    string // filter kode promo (?promo=KODE) — legacy, rapuh thd rename
-	PromoIDColumn  string // filter promo_id (?promo_id=UUID) — kunci stabil, utamakan ini
+	PromoColumn    string // filter kode promo (?promo=KODE) - legacy, rapuh thd rename
+	PromoIDColumn  string // filter promo_id (?promo_id=UUID) - kunci stabil, utamakan ini
 }
 
-// defaultReportTZ — pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
+// defaultReportTZ - pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
 // timezone; menjaga batas hari laporan sesuai kalender lokal, bukan UTC.
 const defaultReportTZ = "Asia/Jakarta"
 
@@ -963,7 +963,7 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 	if err != nil {
 		return TenantReportRowsRes{}, err
 	}
-	// prev_summary (opsional) — ringkasan periode sebelumnya untuk Δ% satu request.
+	// prev_summary (opsional) - ringkasan periode sebelumnya untuk Δ% satu request.
 	if q.PrevFrom != "" && q.PrevTo != "" {
 		prevQ := ReportQuery{From: q.PrevFrom, To: q.PrevTo, Status: q.Status, Method: q.Method, Source: q.Source, Search: q.Search}
 		prevWhere, prevArgs := buildReportWhere(prevQ, reportFilterOptions{
@@ -999,7 +999,7 @@ func appendDiscountFilter(whereSQL, mode string) string {
 	return whereSQL + " AND " + cond
 }
 
-// PromoUsage — ringkasan pemakaian promo per kode pada periode: jumlah transaksi,
+// PromoUsage - ringkasan pemakaian promo per kode pada periode: jumlah transaksi,
 // total potongan, penjualan kotor & omzet bersih transaksi yang memakai promo.
 func (r *Repository) PromoUsage(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1012,7 +1012,7 @@ func (r *Repository) PromoUsage(ctx context.Context, tenantID uuid.UUID, q Repor
 		SourceColumn:  "tipe",
 	}, tenantID)
 	whereSQL = appendDiscountFilter(whereSQL, "promo")
-	// Dikelompokkan per promo_id (kunci stabil) — bukan kode/nama — agar promo
+	// Dikelompokkan per promo_id (kunci stabil) - bukan kode/nama - agar promo
 	// yang diubah nama/kodenya lalu dipakai lagi tetap tergabung sebagai satu.
 	// Kode & nama untuk tampilan diambil nilai kanonis (MAX) dalam grup.
 	rows, err := r.db.QueryxContext(ctx, base+` SELECT
@@ -1071,7 +1071,7 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 	return normalizeReportRow(summary), nil
 }
 
-// RevenueTimeseries — deret waktu harian: revenue/received/txn per hari (tanggal::date).
+// RevenueTimeseries - deret waktu harian: revenue/received/txn per hari (tanggal::date).
 func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
@@ -1107,7 +1107,7 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// ResourceUtilization — okupansi sisi booking: jumlah booking & total jam
+// ResourceUtilization - okupansi sisi booking: jumlah booking & total jam
 // terpakai per resource dalam rentang (exclude batal). Untuk melihat resource
 // paling/kurang terpakai.
 func (r *Repository) ResourceUtilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
@@ -1143,7 +1143,7 @@ func (r *Repository) ResourceUtilization(ctx context.Context, tenantID uuid.UUID
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// TableUtilization — okupansi sisi POS dine-in: jumlah order & omzet per meja
+// TableUtilization - okupansi sisi POS dine-in: jumlah order & omzet per meja
 // dalam rentang (exclude batal). Hanya order dine-in (punya meja).
 func (r *Repository) TableUtilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1181,7 +1181,7 @@ func (r *Repository) TableUtilization(ctx context.Context, tenantID uuid.UUID, q
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// cancellationBaseSQL — CTE nota batal / no-show / perlu-refund (kebalikan CTE
+// cancellationBaseSQL - CTE nota batal / no-show / perlu-refund (kebalikan CTE
 // revenue yang justru mengecualikan status batal). Kolom `kind` mengklasifikasi
 // baris, `reason` membawa alasan (booking). POS: hanya status batal.
 func (r *Repository) cancellationBaseSQL() string {
@@ -1240,7 +1240,7 @@ func (r *Repository) cancellationBaseSQL() string {
 		)`
 }
 
-// CancellationReport — daftar + ringkasan nota batal/no-show/perlu-refund pada
+// CancellationReport - daftar + ringkasan nota batal/no-show/perlu-refund pada
 // rentang. Ringkasan memisah jumlah & nilai per kind (cancelled/no_show/refund).
 func (r *Repository) CancellationReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
@@ -1270,10 +1270,10 @@ func (r *Repository) CancellationReport(ctx context.Context, tenantID uuid.UUID,
 	return res, nil
 }
 
-// deletedBaseSQL — CTE transaksi TERHAPUS (soft-delete) booking & sales order:
+// deletedBaseSQL - CTE transaksi TERHAPUS (soft-delete) booking & sales order:
 // kebalikan CTE lain yang justru menyaring deleted_at IS NULL. Membawa siapa yang
 // menghapus (deleted_by), alasan (deleted_reason), kapan (deleted_at), status &
-// nilai terakhir sebelum dihapus — untuk laporan audit "Transaksi Dihapus".
+// nilai terakhir sebelum dihapus - untuk laporan audit "Transaksi Dihapus".
 func (r *Repository) deletedBaseSQL() string {
 	return `
 		WITH report AS (
@@ -1286,7 +1286,7 @@ func (r *Repository) deletedBaseSQL() string {
 				b.status AS status,
 				b.payment_status AS status_bayar,
 				b.payment_method,
-				'—'::text AS kasir,
+				'-'::text AS kasir,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				-- Piutang = total - yg benar-benar dibayar. balance_due booking = "sisa
@@ -1326,7 +1326,7 @@ func (r *Repository) deletedBaseSQL() string {
 		)`
 }
 
-// DeletedTransactionsReport — daftar transaksi terhapus (soft-delete) pada rentang
+// DeletedTransactionsReport - daftar transaksi terhapus (soft-delete) pada rentang
 // (berdasar deleted_at) + ringkasan jumlah/nilai per kanal & total uang yang sudah
 // terbayar pada nota terhapus (indikator perlu-refund manual). Rentang mem-filter
 // KAPAN dihapus, bukan kapan transaksi terjadi.
@@ -1358,7 +1358,7 @@ func (r *Repository) DeletedTransactionsReport(ctx context.Context, tenantID uui
 	return res, nil
 }
 
-// TransactionFilterOptions — pilihan filter dinamis daftar transaksi pada periode:
+// TransactionFilterOptions - pilihan filter dinamis daftar transaksi pada periode:
 // nama kasir yang ada transaksinya & metode bayar yang benar-benar dipakai (bukan
 // daftar statis), agar filter selalu relevan per tenant.
 func (r *Repository) TransactionFilterOptions(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TransactionFilterOptionsRes, error) {
@@ -1386,7 +1386,7 @@ func (r *Repository) TransactionFilterOptions(ctx context.Context, tenantID uuid
 	return out, nil
 }
 
-// ReceivablesByCustomer — piutang (sisa > 0) dikelompokkan per pelanggan: jumlah
+// ReceivablesByCustomer - piutang (sisa > 0) dikelompokkan per pelanggan: jumlah
 // nota, total sisa, sisa nota yang sudah DP (paid > 0) & nota tertua. Posisi saat
 // ini (tanpa rentang periode), konsisten dengan AgingSummary.
 func (r *Repository) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UUID) (TenantSeriesRes, error) {
@@ -1412,7 +1412,7 @@ func (r *Repository) ReceivablesByCustomer(ctx context.Context, tenantID uuid.UU
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// ReceivablesForCustomer — semua nota bersisa (sisa > 0) milik satu pelanggan
+// ReceivablesForCustomer - semua nota bersisa (sisa > 0) milik satu pelanggan
 // (posisi saat ini, lintas periode) untuk drill-down laporan Piutang.
 // customerID "" = nota tanpa pelanggan. Filter/urut dikerjakan klien.
 func (r *Repository) ReceivablesForCustomer(ctx context.Context, tenantID uuid.UUID, customerID string) (TenantSeriesRes, error) {
@@ -1430,7 +1430,7 @@ func (r *Repository) ReceivablesForCustomer(ctx context.Context, tenantID uuid.U
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// CancellationInsight — ringkasan alasan batal/refund & pelanggan yang no-show
+// CancellationInsight - ringkasan alasan batal/refund & pelanggan yang no-show
 // pada periode (bahan keputusan: wajib DP / daftar hitam).
 func (r *Repository) CancellationInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (CancellationInsightRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1468,8 +1468,8 @@ func (r *Repository) CancellationInsight(ctx context.Context, tenantID uuid.UUID
 	return out, nil
 }
 
-// DeletedByStaff — transaksi terhapus pada periode dikelompokkan per penghapus
-// (jumlah nota, nilai, & yang sudah dibayar) — deteksi pola mencurigakan.
+// DeletedByStaff - transaksi terhapus pada periode dikelompokkan per penghapus
+// (jumlah nota, nilai, & yang sudah dibayar) - deteksi pola mencurigakan.
 func (r *Repository) DeletedByStaff(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
@@ -1600,7 +1600,7 @@ func (r *Repository) profitLossCore(ctx context.Context, tenantID uuid.UUID, q R
 	return out, nil
 }
 
-// ProfitLoss — Laba-Rugi periode + tren 6 bulan terakhir (bulan berjalan s/d hari ini).
+// ProfitLoss - Laba-Rugi periode + tren 6 bulan terakhir (bulan berjalan s/d hari ini).
 func (r *Repository) ProfitLoss(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (ProfitLossRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
@@ -1643,7 +1643,7 @@ func (r *Repository) ProfitLoss(ctx context.Context, tenantID uuid.UUID, q Repor
 	return out, nil
 }
 
-// AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &
+// AgingSummary - umur piutang SELURUH tenant (bukan per periode): jumlah nota &
 // total sisa per bucket 0–7 / 8–30 / >30 hari, dihitung dari selisih NOW dan
 // tanggal nota yang masih punya sisa (sisa > 0). Status batal sudah tereksklusi
 // di CTE. Zona waktu tenant dipakai agar batas hari konsisten dgn laporan lain.
@@ -1675,7 +1675,7 @@ func (r *Repository) AgingSummary(ctx context.Context, tenantID uuid.UUID, q Rep
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// ChannelBreakdown — omzet, penerimaan & jumlah transaksi per kanal
+// ChannelBreakdown - omzet, penerimaan & jumlah transaksi per kanal
 // (booking / kasir / dinein / takeaway) dari CTE revenue gabungan.
 func (r *Repository) ChannelBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1703,7 +1703,7 @@ func (r *Repository) ChannelBreakdown(ctx context.Context, tenantID uuid.UUID, q
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// StaffBreakdown — omzet & jumlah transaksi per kasir (created_by_user_id → nama
+// StaffBreakdown - omzet & jumlah transaksi per kasir (created_by_user_id → nama
 // user). Booking: staf pembuat (event booking.created) atau "Online".
 func (r *Repository) StaffBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1731,7 +1731,7 @@ func (r *Repository) StaffBreakdown(ctx context.Context, tenantID uuid.UUID, q R
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// HourlyBreakdown — omzet & jumlah transaksi per jam (0–23) menurut zona tenant,
+// HourlyBreakdown - omzet & jumlah transaksi per jam (0–23) menurut zona tenant,
 // untuk melihat jam ramai.
 func (r *Repository) HourlyBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
@@ -1761,7 +1761,7 @@ func (r *Repository) HourlyBreakdown(ctx context.Context, tenantID uuid.UUID, q 
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// PaymentBreakdown — penerimaan per metode bayar (SUM paid + COUNT) dari revenue.
+// PaymentBreakdown - penerimaan per metode bayar (SUM paid + COUNT) dari revenue.
 func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
@@ -1800,7 +1800,7 @@ func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// ProductMix — produk terjual (POS): qty + omzet per item dalam rentang.
+// ProductMix - produk terjual (POS): qty + omzet per item dalam rentang.
 func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	// Produk terjual = data kasir (sales_order_items) → kosong bila kanal booking.
@@ -1820,7 +1820,7 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 	}
 	// Kelompokkan per identitas produk, bukan teks snapshot nama. Satu produk
 	// katalog (fnb_item_id / resource_item_id) yang pernah di-rename/recase bisa
-	// punya beberapa varian item_name di baris order lama — tanpa ini report
+	// punya beberapa varian item_name di baris order lama - tanpa ini report
 	// memecahnya jadi >1 baris (mis. "BW Classic" vs "BW CLASSIC"). Untuk item
 	// direct-sale tanpa referensi katalog, fallback ke nama ter-normalisasi.
 	// Nama yang ditampilkan dipilih dari varian dengan qty terbanyak (kanonik).
@@ -1869,7 +1869,7 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// OptionMix — pilihan opsi menu terlaris (varian hibrida Fase 2): jumlah porsi
+// OptionMix - pilihan opsi menu terlaris (varian hibrida Fase 2): jumlah porsi
 // & total tambahan harga per (grup, pilihan) dari snapshot metadata.options
 // baris kasir. Mis. Wadah · Cup 312 porsi (+Rp858.000), Wadah · Gelas 540.
 func (r *Repository) OptionMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
@@ -1910,7 +1910,7 @@ func (r *Repository) OptionMix(ctx context.Context, tenantID uuid.UUID, q Report
 	return TenantSeriesRes{Items: items}, nil
 }
 
-// ResourceMix — layanan/resource terlaris (booking): jumlah booking + omzet per
+// ResourceMix - layanan/resource terlaris (booking): jumlah booking + omzet per
 // resource dalam rentang. Padanan [ProductMix] untuk sisi reservasi.
 func (r *Repository) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)

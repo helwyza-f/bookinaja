@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/platform/access"
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/mailer"
@@ -1898,7 +1899,7 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	if c, ok := LookupCategory(req.BusinessCategory); ok {
 		isFnb = c.Model == CategoryModelFnb
 	}
-	// Tagline/Slogan/Tentang SENGAJA tidak di-seed sebagai nilai identitas —
+	// Tagline/Slogan/Tentang SENGAJA tidak di-seed sebagai nilai identitas -
 	// owner mengisinya sendiri di "Identitas dasar" (form mulai kosong, default
 	// tampil sebagai placeholder abu-abu; halaman publik pakai fallback renderer
 	// sampai diisi). Yang di-seed hanya headline discovery (kartu feed), bukan
@@ -1929,7 +1930,7 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Self-order di meja (QR)", "Pesanan langsung ke kasir", "Pembayaran lebih tertata"}
 	default:
 		if isFnb {
-			// Kategori custom + mode jualan (pos_only) — bisa F&B maupun jasa/retail
+			// Kategori custom + mode jualan (pos_only) - bisa F&B maupun jasa/retail
 			// (bengkel, cuci motor, toko). Pakai istilah NETRAL "Katalog" agar tak
 			// menyiratkan "Menu" F&B untuk bisnis katalog-only.
 			defaultColor = "#f5730a"
@@ -2011,6 +2012,11 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 
 	// 4. Seeding Template Asynchronous
 	go s.SeedTemplate(context.Background(), tID, req.BusinessCategory, bootstrapMode, appMode)
+
+	// Kabari grup WA tim (alur daftar lama: akun + tenant sekaligus).
+	opsnotify.Notify(opsnotify.EventTenant, fmt.Sprintf(
+		"🏪 *Tenant baru* (daftar langsung)\nBisnis: %s\nSlug: %s.bookinaja.com\nKategori: %s\nOwner: %s (%s)",
+		tenant.Name, tenant.Slug, tenant.BusinessCategory, user.Name, user.Email))
 
 	return &RegisterResponse{
 		Token:   token,
@@ -2451,7 +2457,7 @@ func (s *Service) ChangeOwnerPassword(ctx context.Context, actorUserID, tenantID
 		return err
 	}
 	// Sinkronkan ke tabel accounts (gerbang login app). Tanpa ini, ganti password
-	// dari pengaturan owner tak mengubah password login app — desync klasik.
+	// dari pengaturan owner tak mengubah password login app - desync klasik.
 	return s.repo.SyncLinkedAccountPassword(ctx, actorUserID, tenantID, string(hashed))
 }
 
@@ -2985,7 +2991,7 @@ func (s *Service) GetReferralPayoutSettings(ctx context.Context, tenantID uuid.U
 
 // paymentReadyForPublish menyatukan definisi "pembayaran siap" dengan payment
 // setup wizard: minimal ada jalur ONLINE yang benar-benar bisa dipakai customer
-// — transfer bank berdetail lengkap / QRIS statis bergambar (manualUsable) ATAU
+// - transfer bank berdetail lengkap / QRIS statis bergambar (manualUsable) ATAU
 // payment gateway terverifikasi (gatewayUsable). Cash TIDAK dihitung karena
 // bukan jalur online. Dipakai gerbang publikasi & checklist onboarding agar
 // tidak "hijau" hanya karena cash aktif dari default.
@@ -3010,8 +3016,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	mode := s.tenantAppMode(ctx, tenantID)
 	catalogStep := TenantOnboardingStep{
 		ID:          "resources",
-		Label:       "Tambah resource dan harga",
-		Description: "Pastikan tenant punya resource aktif dan minimal satu paket harga utama.",
+		Label:       "Tambah layanan & harga",
+		Description: "Apa yang pelanggan booking (lapangan, ruangan, unit, sesi) beserta harganya.",
 		Href:        "/admin/resources",
 		Complete:    snapshot.ResourcesCount > 0 && snapshot.PricePackagesCount > 0,
 		Required:    true,
@@ -3021,7 +3027,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		catalogStep = TenantOnboardingStep{
 			ID:          "kasir_products",
 			Label:       "Tambah menu",
-			Description: "Isi Menu (dipakai kasir & self-order). Minimal 1 item supaya kasir bisa transaksi.",
+			Description: "Isi produk yang kamu jual, minimal 1, supaya kasir bisa mulai mencatat pesanan.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    true,
@@ -3037,26 +3043,26 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// Informasi Usaha di app juga sudah memuat editor lokasi). Titik peta hanya
 	// jadi syarat lengkap untuk mode booking (pelanggan datang ke tempat).
 	infoComplete := snapshot.HasCategory
-	infoDesc := "Nama, bidang usaha, wilayah, dan pemilik."
+	infoDesc := "Nama, bidang usaha, dan kota usahamu."
 	if locationRequired(mode) {
 		infoComplete = infoComplete && snapshot.HasLocation
-		infoDesc = "Nama, bidang usaha, wilayah, dan titik lokasi di peta."
+		infoDesc = "Nama, bidang usaha, dan titik lokasi di peta supaya pelanggan mudah datang."
 	}
 	steps = append(steps, TenantOnboardingStep{
 		ID:          "business_info",
-		Label:       "Informasi Usaha",
+		Label:       "Info usaha & lokasi",
 		Description: infoDesc,
 		Href:        "/admin/settings/bisnis",
 		Complete:    infoComplete,
 		Required:    true,
 	})
 	// Identitas dasar (tagline/slogan/tentang + kontak) wajib SEMUA mode
-	// (landing/etalase harus tampil lengkap) — langkah terpisah dari Info Usaha.
+	// (landing/etalase harus tampil lengkap) - langkah terpisah dari Info Usaha.
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
-			Label:       "Lengkapi identitas bisnis",
-			Description: "Isi tagline, slogan, tentang, dan WhatsApp bisnis.",
+			Label:       "Profil & kontak WhatsApp",
+			Description: "Deskripsi singkat usaha dan nomor WhatsApp yang bisa dihubungi pelanggan.",
 			Href:        "/admin/settings/bisnis",
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
 			Required:    true,
@@ -3066,8 +3072,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// publik yang perlu tampil kredibel.
 	steps = append(steps, TenantOnboardingStep{
 		ID:          "visual",
-		Label:       "Tambah logo atau banner",
-		Description: "Unggah minimal logo atau banner supaya halamanmu tampil kredibel.",
+		Label:       "Logo atau foto usaha",
+		Description: "Unggah logo atau foto tempat supaya halaman booking-mu terlihat meyakinkan.",
 		Href:        "/admin/settings/bisnis",
 		Complete:    snapshot.HasVisualIdentity,
 		Required:    true,
@@ -3082,12 +3088,12 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// halaman). pos_only TAK menampilkannya: kasir walk-in cukup cash, dan
 	// kesiapan bayar untuk "terima pesanan customer" di-enforce saat toggle itu
 	// dinyalakan (SetFnbPublished → DineInPublishReadiness blok "payment"),
-	// BUKAN di onboarding awal — sebab toggle baru ada setelah setup selesai.
+	// BUKAN di onboarding awal - sebab toggle baru ada setelah setup selesai.
 	if paymentRequired {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "payments",
-			Label:       "Review metode pembayaran",
-			Description: "Aktifkan metode bayar yang bisa dipakai customer sejak hari pertama.",
+			Label:       "Atur cara pelanggan bayar",
+			Description: "Pilih QRIS, transfer, atau gateway supaya pelanggan bisa bayar saat booking.",
 			Href:        "/admin/settings/payment-methods",
 			Complete:    snapshot.PaymentReady,
 			Required:    paymentRequired,
@@ -3101,25 +3107,25 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "verify_email",
 			Label:       "Verifikasi email",
-			Description: "Konfirmasi email pemilik lewat link yang kami kirim — wajib sebelum bisnis diterbitkan.",
-			Href:        "/admin/account",
+			Description: "Klik link di email untuk memastikan akunmu aman. Wajib sebelum halaman diterbitkan.",
+			Href:        "/admin/settings/akun",
 			Complete:    false,
 			Required:    true,
 		})
 	}
 	// Catatan: langkah opsional "branding/rapikan landing" sengaja tidak
-	// ditampilkan di Setup Bisnis — sudah tercakup di hub Profil Bisnis
+	// ditampilkan di Setup Bisnis - sudah tercakup di hub Profil Bisnis
 	// (yang dibuka lewat langkah "identity"), jadi tak perlu langkah terpisah.
 
 	// Mode Reservasi + Kasir: booking wajib punya resource+harga, tapi kasir juga
-	// aktif — jadi ingatkan owner menyiapkan produk kasir lewat langkah OPSIONAL
+	// aktif - jadi ingatkan owner menyiapkan produk kasir lewat langkah OPSIONAL
 	// (tak memblokir publish). Mode booking_only tak dapat langkah ini; pos_only
 	// sudah menjadikan produk kasir sebagai langkah katalog wajib di atas.
 	if NormalizeAppMode(mode) == AppModeBookingPos {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "kasir_products",
 			Label:       "Tambah menu",
-			Description: "Isi Menu agar kasir & self-order punya item. Opsional untuk bisnis booking.",
+			Description: "Kalau kamu juga jual makanan, minuman, atau produk di tempat.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    false,
@@ -3244,8 +3250,8 @@ func (s *Service) tenantAppMode(ctx context.Context, tenantID uuid.UUID) string 
 }
 
 // identityRequired: langkah IDENTITAS (tagline/slogan/tentang/kontak) wajib untuk
-// SEMUA mode. Setiap mode punya halaman publik yang harus tampil lengkap —
-// booking = etalase booking, pos_only = landing + katalog menu — jadi identitas
+// SEMUA mode. Setiap mode punya halaman publik yang harus tampil lengkap -
+// booking = etalase booking, pos_only = landing + katalog menu - jadi identitas
 // bisnis selalu diperlukan agar landing tidak tampil kosong.
 func identityRequired(mode string) bool {
 	_ = mode
@@ -3389,7 +3395,7 @@ func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID
 // diizinkan. Mengembalikan reasons blocking bila ditolak.
 // SetSelfOrderEnabled menyetel override kapabilitas self-order tenant.
 // nil = ikut default kategori. Bila dimatikan (efektif false) sementara
-// "Terima pesanan" (fnb_published) menyala, matikan juga agar konsisten —
+// "Terima pesanan" (fnb_published) menyala, matikan juga agar konsisten -
 // percuma tampil bisa-pesan kalau UI self-order disembunyikan.
 func (s *Service) SetSelfOrderEnabled(ctx context.Context, tenantID uuid.UUID, enabled *bool) error {
 	if err := s.repo.SetSelfOrderEnabled(ctx, tenantID, enabled); err != nil {
@@ -3411,7 +3417,7 @@ func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, publi
 			return nil, err
 		}
 		// Menyalakan "Terima pesanan" ikut menayangkan tenant ke publik (discovery,
-		// landing, halaman katalog) — paparan yang sama dengan publish katalog. Jadi
+		// landing, halaman katalog) - paparan yang sama dengan publish katalog. Jadi
 		// wajib lolos gerbang profil yang sama (identitas/kategori/lokasi/visual),
 		// bukan cuma menu+mode. Tanpa ini, terima-pesanan mem-bypass syarat katalog.
 		pubReady, pubBlocking, err := s.TenantPublishReadiness(ctx, tenantID)
@@ -3477,7 +3483,7 @@ func (s *Service) GetReceiptSettings(ctx context.Context, id uuid.UUID) (*Tenant
 	return tenant, nil
 }
 
-// ReceiptShowsWordmark — wordmark Bookinaja tampil di nota kecuali tenant
+// ReceiptShowsWordmark - wordmark Bookinaja tampil di nota kecuali tenant
 // memilih menyembunyikan DAN paketnya punya fitur branding nota (Pro).
 func ReceiptShowsWordmark(hide bool, plan, status string, periodEnd *time.Time) bool {
 	return !(hide && access.HasFeature(plan, status, access.FeatureAdvancedReceiptBranding, periodEnd))
@@ -3681,6 +3687,12 @@ func (s *Service) UpdateDepositSettings(ctx context.Context, id uuid.UUID, req T
 	}
 	// Turunkan mode default + jaga dp_enabled/dp_percentage tetap sinkron.
 	req.PaymentMode, req.DPEnabled, req.DPPercentage = NormalizePaymentMode(req.PaymentMode, req.DPEnabled, req.DPPercentage)
+	if req.DPNominal != nil && *req.DPNominal < 0 {
+		return nil, errors.New("DP nominal tidak boleh negatif")
+	}
+	if req.PaymentHoldMinutes != nil && (*req.PaymentHoldMinutes < 5 || *req.PaymentHoldMinutes > 1440) {
+		return nil, errors.New("batas waktu bayar harus 5 - 1440 menit")
+	}
 
 	for i := range req.ResourceConfigs {
 		item := &req.ResourceConfigs[i]
@@ -3829,7 +3841,7 @@ func (s *Service) ListReferralWithdrawals(ctx context.Context, tenantID uuid.UUI
 }
 
 // keepReceiptToggles mempertahankan toggle tampilan nota (dikelola lewat
-// PUT /receipt-settings) saat endpoint lain menulis ulang baris tenant — body
+// PUT /receipt-settings) saat endpoint lain menulis ulang baris tenant - body
 // tanpa field bool itu ter-bind false dan mematikan toggle diam-diam.
 func keepReceiptToggles(req *Tenant, curr *Tenant) {
 	req.ReceiptShowAddons = curr.ReceiptShowAddons
@@ -4276,7 +4288,7 @@ func (s *Service) UpdateStaffRole(ctx context.Context, tenantID, roleID uuid.UUI
 }
 
 func (s *Service) DeleteStaffRole(ctx context.Context, tenantID, roleID uuid.UUID) error {
-	// Cegah peran dihapus selagi masih dipakai staff — kalau tidak, role_id staff
+	// Cegah peran dihapus selagi masih dipakai staff - kalau tidak, role_id staff
 	// menggantung → izin menjadi kosong (LEFT JOIN staff_roles NULL) → beranda
 	// staff error. Owner harus memindahkan staff ke peran lain lebih dulu.
 	n, err := s.repo.CountStaffByRole(ctx, tenantID, roleID)
@@ -4284,7 +4296,7 @@ func (s *Service) DeleteStaffRole(ctx context.Context, tenantID, roleID uuid.UUI
 		return err
 	}
 	if n > 0 {
-		return fmt.Errorf("peran masih dipakai %d staff — pindahkan staff ke peran lain dulu", n)
+		return fmt.Errorf("peran masih dipakai %d staff, pindahkan staff ke peran lain dulu", n)
 	}
 	return s.repo.DeleteStaffRole(ctx, tenantID, roleID)
 }

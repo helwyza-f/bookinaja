@@ -352,7 +352,7 @@ export function resolvePlanState(input: {
   const status = normalizeSubscriptionStatus(input.subscription_status);
 
   // Efektif: trial yang sudah lewat period_end (atau langganan tidak aktif)
-  // turun ke tier Free — akses advanced mati, booking inti tetap jalan.
+  // turun ke tier Free - akses advanced mati, booking inti tetap jalan.
   const periodEnd = input.current_period_end
     ? new Date(input.current_period_end)
     : null;
@@ -387,7 +387,7 @@ export function resolvePlanState(input: {
 
   const short =
     effectivePlan === "free"
-      ? "Akun nonaktif — data aman, fitur otomatis mati. Berlangganan untuk mengaktifkan."
+      ? "Akun nonaktif, data aman, fitur otomatis mati. Berlangganan untuk mengaktifkan."
       : trialActive
       ? "Sedang mencicipi semua fitur Pro tanpa komitmen."
       : rawPlan === "pro"
@@ -416,7 +416,7 @@ export function resolvePlanState(input: {
 
   const outcome =
     effectivePlan === "free"
-      ? "Kamu di tier Free — booking inti tetap jalan. Upgrade saat butuh staff, POS, laporan, atau analitik."
+      ? "Kamu di tier Free, booking inti tetap jalan. Upgrade saat butuh staff, POS, laporan, atau analitik."
       : trialActive
       ? "Kamu sedang mencicipi Pro. Setelah trial berakhir, akun turun otomatis ke Free (booking inti tetap jalan)."
       : rawPlan === "starter"

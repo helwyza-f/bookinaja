@@ -180,7 +180,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
     ));
   }
 
-  /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
+  /// Tombol pratinjau ringan - buka pratinjau penuh (fullscreen) on-demand,
   /// bukan WebView inline (yang berat saat layar dibuka).
   Widget _previewButton() => InkWell(
         borderRadius: BorderRadius.circular(BK.rSm),
@@ -281,7 +281,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
     );
   }
 
-  /// Pembeda peran untuk section katalog vs menu — untuk bisnis non-F&B
+  /// Pembeda peran untuk section katalog vs menu - untuk bisnis non-F&B
   /// keduanya berlabel "Katalog" sehingga tak bisa dibedakan. Hint ini
   /// menjelaskan mana booking (room/unit) dan mana jualan kasir (snack/menu).
   String? _roleHint(String type) {
@@ -346,7 +346,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
     }
   }
 
-  /// Bottom sheet editor konten section — field dibangun dinamis dari [_fieldsFor].
+  /// Bottom sheet editor konten section - field dibangun dinamis dari [_fieldsFor].
   Future<void> _editSection(_Section s) async {
     final fields = _fieldsFor(s.type);
     if (fields.isEmpty) return;

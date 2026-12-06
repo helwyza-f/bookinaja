@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-// Detail resource — mirror resource_detail_screen.dart mobile: satu kolom,
+// Detail resource - mirror resource_detail_screen.dart mobile: satu kolom,
 // kartu header (thumbnail + nama + kategori + status + toggle Aktif), lalu
 // seksi GALERI / OPSI HARGA / ADDON (baris). Ketuk foto = ganti cover,
 // ketuk nama/pensil = dialog "Edit info", Tambah galeri = langsung pilih foto. Panel
@@ -203,7 +203,7 @@ export default function ResourceDetailPage() {
     };
   }, [resource]);
 
-  // Mode atur urutan paket — urutan ini dipakai di halaman publik & form booking.
+  // Mode atur urutan paket - urutan ini dipakai di halaman publik & form booking.
   // Pola sama dgn halaman Resource: drag pakai pointer events (mouse + sentuh),
   // baris lain bergeser halus (FLIP), urutan disimpan otomatis saat dilepas.
   const [orderDraft, setOrderDraft] = useState<typeof mainItems | null>(null);
@@ -431,7 +431,7 @@ export default function ResourceDetailPage() {
     }
   };
 
-  // Simpan setelan lanjutan (slot & override DP) langsung saat diubah — PUT
+  // Simpan setelan lanjutan (slot & override DP) langsung saat diubah - PUT
   // objek penuh dgn field ditimpa, mirror mobile saveBasics. onDone utk toast.
   const saveAdvanced = async (
     patch: Partial<ResourceDetail>,
@@ -456,7 +456,7 @@ export default function ResourceDetailPage() {
     }
   };
 
-  // Toggle Aktif/Nonaktif — PUT objek penuh dgn status dibalik (mirror mobile).
+  // Toggle Aktif/Nonaktif - PUT objek penuh dgn status dibalik (mirror mobile).
   const active = (resource?.status || "").toLowerCase() === STATUS_ACTIVE;
   const handleToggleActive = async () => {
     if (!resource || togglingActive) return;
@@ -485,7 +485,7 @@ export default function ResourceDetailPage() {
   };
 
   // Hapus seluruh resource (mirror "Hapus resource" di Pengaturan lanjutan
-  // mobile) — tidak bisa dibatalkan.
+  // mobile) - tidak bisa dibatalkan.
   const handleDeleteResource = async () => {
     if (
       !confirm(
@@ -550,7 +550,7 @@ export default function ResourceDetailPage() {
 
   return (
     <div className="mx-auto max-w-[760px] animate-in space-y-4 px-3 pb-24 pt-3 font-plus-jakarta fade-in duration-500 md:px-4">
-      {/* Top bar — back + judul + edit Tampilan. */}
+      {/* Top bar - back + judul + edit Tampilan. */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Button
@@ -575,7 +575,7 @@ export default function ResourceDetailPage() {
         </Button>
       </div>
 
-      {/* Header card — thumbnail + nama + kategori + status + toggle. */}
+      {/* Header card - thumbnail + nama + kategori + status + toggle. */}
       <Card className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
         <div className="flex items-center gap-4">
           <button
@@ -837,7 +837,7 @@ export default function ResourceDetailPage() {
             )}
           </Section>
 
-          {/* PENGATURAN LANJUTAN — info dasar & hapus (mirror mobile). */}
+          {/* PENGATURAN LANJUTAN - info dasar & hapus (mirror mobile). */}
           <section className="space-y-2">
             <div className="flex items-center gap-2 px-1">
               <Settings2 size={14} className="text-slate-400 dark:text-slate-500" />
@@ -849,7 +849,7 @@ export default function ResourceDetailPage() {
               <div className="space-y-1">
                 <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fasilitas</div>
                 <div className="text-sm text-slate-500 dark:text-slate-400">
-                  {description || "—"}
+                  {description || "-"}
                 </div>
               </div>
               {about ? (
@@ -859,7 +859,7 @@ export default function ResourceDetailPage() {
                 </div>
               ) : null}
 
-              {/* Granularitas slot mulai — simpan langsung saat dipilih. */}
+              {/* Granularitas slot mulai - simpan langsung saat dipilih. */}
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Granularitas slot mulai</div>
                 <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
@@ -894,7 +894,7 @@ export default function ResourceDetailPage() {
 
               <div className="h-px bg-slate-100 dark:bg-white/5" />
 
-              {/* Override DP — pakai % custom untuk resource ini (menimpa global). */}
+              {/* Override DP - pakai % custom untuk resource ini (menimpa global). */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">

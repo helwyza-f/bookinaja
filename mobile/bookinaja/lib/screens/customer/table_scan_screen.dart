@@ -4,7 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../theme.dart';
 import 'dinein_menu_screen.dart';
 
-/// Scanner QR meja sisi customer — supaya tak bergantung kamera bawaan OS
+/// Scanner QR meja sisi customer - supaya tak bergantung kamera bawaan OS
 /// (banyak Android tak bisa baca QR dari kamera stok, beda dgn iOS). Buka dari
 /// app → scan → dapat konteks meja langsung, sama seperti scan via kamera OS.
 ///

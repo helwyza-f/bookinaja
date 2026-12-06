@@ -49,7 +49,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Aplikasi kasir (POS) online untuk semua jenis usaha",
     subhead:
-      "Catat pesanan, kelola menu, terima pembayaran, dan pantau penjualan dari satu layar. Jalankan kasir saja — tanpa dipaksa pakai fitur yang tidak kamu butuhkan.",
+      "Catat pesanan, kelola menu, terima pembayaran, dan pantau penjualan dari satu layar. Jalankan kasir saja, tanpa dipaksa pakai fitur yang tidak kamu butuhkan.",
     audience: [
       "Cafe & coffee shop",
       "Restoran & rumah makan",
@@ -67,7 +67,7 @@ export const useCases: UseCase[] = [
       },
       {
         title: "Tidak tahu produk mana yang laku",
-        body: "Laporan penjualan harian menunjukkan item terlaris, jam ramai, dan omzet — jadi keputusan tidak lagi menebak.",
+        body: "Laporan penjualan harian menunjukkan item terlaris, jam ramai, dan omzet, jadi keputusan tidak lagi menebak.",
       },
     ],
     features: [
@@ -113,7 +113,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Aplikasi booking & reservasi online untuk bisnis berbasis jadwal",
     subhead:
-      "Pelanggan pilih jadwal, isi data, dan bayar DP sendiri. Jadwal tiap unit langsung terkunci tanpa bentrok — kamu tinggal terima booking yang siap ditindaklanjuti.",
+      "Pelanggan pilih jadwal, isi data, dan bayar DP sendiri. Jadwal tiap unit langsung terkunci tanpa bentrok, kamu tinggal terima booking yang siap ditindaklanjuti.",
     audience: [
       "Studio foto & creative space",
       "Lapangan & sport center",
@@ -176,7 +176,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Booking dan kasir jalan bersamaan dalam satu aplikasi",
     subhead:
-      "Pelanggan pesan unit lewat booking, lalu belanja makanan & minuman lewat kasir. Semua transaksi masuk ke satu laporan — tanpa dua aplikasi terpisah.",
+      "Pelanggan pesan unit lewat booking, lalu belanja makanan & minuman lewat kasir. Semua transaksi masuk ke satu laporan, tanpa dua aplikasi terpisah.",
     audience: [
       "Gaming hub dengan cafe",
       "Sport center dengan kantin",
@@ -194,7 +194,7 @@ export const useCases: UseCase[] = [
       },
       {
         title: "Butuh fleksibel sesuai musim",
-        body: "Nyalakan booking, kasir, atau keduanya sesuai kebutuhan bisnis — tanpa pindah aplikasi.",
+        body: "Nyalakan booking, kasir, atau keduanya sesuai kebutuhan bisnis, tanpa pindah aplikasi.",
       },
     ],
     features: [
@@ -466,7 +466,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Aplikasi booking & kasir untuk gaming hub",
     subhead:
-      "Kelola durasi main tiap unit, terima booking, dan jual makanan/minuman lewat kasir — semua dalam satu sistem dan satu laporan.",
+      "Kelola durasi main tiap unit, terima booking, dan jual makanan/minuman lewat kasir, semua dalam satu sistem dan satu laporan.",
     audience: [
       "Gaming hub & rental PS",
       "Warnet & PC cafe",
@@ -574,7 +574,7 @@ export const useCases: UseCase[] = [
     slug: "aplikasi-kasir-toko",
     eyebrow: "Aplikasi Kasir Toko",
     signupMode: "pos_only",
-    seoTitle: "Aplikasi Kasir Toko & Retail di HP — Stok, QRIS, Laporan",
+    seoTitle: "Aplikasi Kasir Toko & Retail di HP, Stok, QRIS, Laporan",
     seoDescription:
       "Aplikasi kasir untuk toko, minimarket, dan retail: transaksi cepat di HP, stok otomatis berkurang, pembayaran tunai/QRIS, struk printer thermal, dan laporan harian. Coba gratis.",
     keywords: [
@@ -645,7 +645,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Aplikasi booking ruang meeting & venue",
     subhead:
-      "Tamu memilih ruang dan jam yang masih kosong, membayar DP, dan jadwal langsung terkunci — tanpa bolak-balik konfirmasi lewat chat.",
+      "Tamu memilih ruang dan jam yang masih kosong, membayar DP, dan jadwal langsung terkunci, tanpa bolak-balik konfirmasi lewat chat.",
     audience: [
       "Ruang meeting & coworking",
       "Aula & ballroom",
@@ -692,7 +692,7 @@ export const useCases: UseCase[] = [
     slug: "aplikasi-booking-rental",
     eyebrow: "Aplikasi Rental & Persewaan",
     signupMode: "booking_only",
-    seoTitle: "Aplikasi Rental & Persewaan Online — Kamera, Alat, Kostum",
+    seoTitle: "Aplikasi Rental & Persewaan Online, Kamera, Alat, Kostum",
     seoDescription:
       "Aplikasi untuk bisnis rental & persewaan: kamera, alat outdoor, kostum, sound system, dan lainnya. Pelanggan booking jadwal sewa sendiri, bayar DP, unit tidak dobel. Coba gratis.",
     keywords: [
@@ -763,7 +763,7 @@ export const useCases: UseCase[] = [
     ],
     h1: "Aplikasi pesan di meja dengan QR",
     subhead:
-      "Pelanggan scan QR di meja, melihat menu, dan memesan sendiri. Pesanan langsung masuk ke kasir — pelayan tidak perlu mencatat manual.",
+      "Pelanggan scan QR di meja, melihat menu, dan memesan sendiri. Pesanan langsung masuk ke kasir, pelayan tidak perlu mencatat manual.",
     audience: [
       "Cafe & coffee shop",
       "Restoran & warung makan",

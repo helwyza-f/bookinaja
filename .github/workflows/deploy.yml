@@ -26,6 +26,15 @@ jobs:
             sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' backend/.env
             printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" >> backend/.env
           fi
+          # Firebase Web (notifikasi browser dashboard) - nilai publik, dari repo variables.
+          for k in API_KEY PROJECT_ID SENDER_ID APP_ID VAPID_KEY; do sed -i "/^FIREBASE_WEB_${k}=/d" backend/.env; done
+          {
+            printf 'FIREBASE_WEB_API_KEY=%s\n' "${{ vars.FIREBASE_WEB_API_KEY }}"
+            printf 'FIREBASE_WEB_PROJECT_ID=%s\n' "${{ vars.FIREBASE_WEB_PROJECT_ID }}"
+            printf 'FIREBASE_WEB_SENDER_ID=%s\n' "${{ vars.FIREBASE_WEB_SENDER_ID }}"
+            printf 'FIREBASE_WEB_APP_ID=%s\n' "${{ vars.FIREBASE_WEB_APP_ID }}"
+            printf 'FIREBASE_WEB_VAPID_KEY=%s\n' "${{ vars.FIREBASE_WEB_VAPID_KEY }}"
+          } >> backend/.env
 
       # --- 2. BUILD BACKEND (GO) ---
       - name: Setup Go
@@ -57,7 +66,7 @@ jobs:
           npm ci --prefer-offline --no-audit --no-fund
           npm run build
 
-      # --- 3b. BUILD ADMIN (NEXT.JS) — container terpisah dari webapp ---
+      # --- 3b. BUILD ADMIN (NEXT.JS) - container terpisah dari webapp ---
       - name: Build Admin Standalone
         env:
           NEXT_PUBLIC_API_URL: https://bookinaja.com/api/v1
@@ -116,5 +125,5 @@ jobs:
             chmod +x scripts/deploy-swap.sh
             # Zero-downtime blue-green swap (gating /health/ready + auto-rollback)
             ./scripts/deploy-swap.sh
-            # Admin console (container terpisah, di luar blue-green) — rebuild & restart
+            # Admin console (container terpisah, di luar blue-green) - rebuild & restart
             sudo docker compose up -d --build admin

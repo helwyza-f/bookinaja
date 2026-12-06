@@ -39,10 +39,10 @@ const KINDS: ActionKind[] = ["pos", "overtime", "overdue", "unpaid", "refund"];
 
 const HINT: Record<ActionKind, string> = {
   pos: "Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.",
-  overtime: "Sudah melewati jam selesai — akhiri atau perpanjang sesi.",
-  overdue: "Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.",
-  unpaid: "Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.",
-  refund: "Pelanggan sudah bayar tapi booking tidak berlaku — kembalikan dana.",
+  overtime: "Sudah melewati jam selesai, akhiri atau perpanjang sesi.",
+  overdue: "Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.",
+  unpaid: "Sesi sudah selesai tapi tagihan belum lunas, buka lalu catat pelunasan.",
+  refund: "Pelanggan sudah bayar tapi booking tidak berlaku, kembalikan dana.",
 };
 
 const ymd = (d: Date) =>
@@ -145,7 +145,7 @@ function PerluDitindak() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-          Semua beres — tidak ada yang perlu ditindak di sini.
+          Semua beres, tidak ada yang perlu ditindak di sini.
         </div>
       ) : (
         <div className="space-y-2">{rows}</div>

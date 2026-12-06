@@ -10,7 +10,7 @@ import '../ui/toast.dart';
 
 /// Satuan BELI (kg/liter/lusin, atau kemasan isi N) untuk bahan bersatuan dasar
 /// g/ml/pcs. Stok, harga & ambang diisi dlm satuan beli lalu dikonversi ke
-/// satuan dasar — paritas web `purchaseUnits` + `BuyUnitPicker`.
+/// satuan dasar - paritas web `purchaseUnits` + `BuyUnitPicker`.
 class BuyUnit {
   final String key;
   final String label;
@@ -183,7 +183,7 @@ InputDecoration bkInputDecoration(String hint, {String? prefix, String? suffix})
     );
 
 /// Kolom input standar modul Stok (judul kolom pakai [bkFieldLabel] di atasnya,
-/// bukan hint — hint hilang saat mengetik). number = angka desimal; money =
+/// bukan hint - hint hilang saat mengetik). number = angka desimal; money =
 /// pemisah ribuan (Rp).
 Widget bkTextField(
   TextEditingController c,
@@ -224,9 +224,9 @@ Widget bkFieldLabel(String text, {bool required = false}) => Padding(
       ])),
     );
 
-/// Form bahan baku baru — PARITAS web `IngredientCreateForm`. Wajib: nama +
+/// Form bahan baku baru - PARITAS web `IngredientCreateForm`. Wajib: nama +
 /// "Dipakai di resep dalam". Opsional: "Biasanya beli per", stok, harga,
-/// ambang — diisi dlm satuan beli lalu dikonversi ("= 2.000 g · Rp240/g").
+/// ambang - diisi dlm satuan beli lalu dikonversi ("= 2.000 g · Rp240/g").
 class IngredientCreateForm extends StatefulWidget {
   const IngredientCreateForm({
     super.key,
@@ -402,12 +402,12 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
         ),
         if (!same && _minBase != null) _hint('= ${fmtNum(_minBase!)} $_base'),
         _desc(_minAuto && _minBase != null
-            ? 'Disarankan 20% dari stok sekarang — ubah bila perlu. Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'
+            ? 'Disarankan 20% dari stok sekarang, ubah bila perlu. Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'
             : 'Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'),
         const SizedBox(height: 12),
         if (_stockBase <= 0)
-          _warn('Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.'),
-        if (_costBase <= 0) _warn('Harga beli kosong — HPP & laba belum terhitung untuk bahan ini.', quiet: true),
+          _warn('Stok 0, kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.'),
+        if (_costBase <= 0) _warn('Harga beli kosong, HPP & laba belum terhitung untuk bahan ini.', quiet: true),
         const SizedBox(height: 14),
         Row(children: [
           if (widget.onCancel != null) ...[

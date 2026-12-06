@@ -31,7 +31,7 @@ class ThermalPrinter {
   static const _kName = 'thermal_printer_name';
 
   // Rantai Future untuk menserialkan penulisan ke socket BT. Dua cetak/kick
-  // laci yang beririsan bisa mengacak buffer (byte drop) — jalankan berurutan.
+  // laci yang beririsan bisa mengacak buffer (byte drop) - jalankan berurutan.
   Future<void> _writeChain = Future.value();
 
   // Cache logo yang sudah di-raster hitam-putih, agar tak fetch+olah tiap cetak.
@@ -44,7 +44,7 @@ class ThermalPrinter {
 
   void clearLogoCache() => _logoCache.clear();
 
-  /// Siapkan logo nota lebih awal (unduh + konversi) — best-effort, senyap.
+  /// Siapkan logo nota lebih awal (unduh + konversi) - best-effort, senyap.
   Future<void> preloadLogo(String url, String paperSize) async {
     await _loadMonochromeLogo(url, paperSize);
   }
@@ -122,7 +122,7 @@ class ThermalPrinter {
   /// bila belum pernah dipilih atau sambung-ulang gagal. Idempoten & murah saat
   /// sudah tersambung (jalur cepat), aman dipanggil sebelum tiap cetak.
   // Satu upaya sambung pada satu waktu: warmUp (saat sheet PIN dibuka) dan
-  // openDrawer bisa memanggil bersamaan — yang kedua menumpang hasil pertama.
+  // openDrawer bisa memanggil bersamaan - yang kedua menumpang hasil pertama.
   Future<bool>? _connecting;
 
   Future<bool> ensureConnected() {
@@ -201,9 +201,9 @@ class ThermalPrinter {
     final fAlign = _align(footerAlign);
     List<int> bytes = [];
 
-    // Logo (opsional) — header paling atas, sudah hitam-putih. Raster dibungkus
+    // Logo (opsional) - header paling atas, sudah hitam-putih. Raster dibungkus
     // try/catch: logo yang bermasalah (mis. lebar bukan kelipatan 8) tak boleh
-    // menggagalkan SELURUH struk — lebih baik cetak tanpa logo daripada gagal.
+    // menggagalkan SELURUH struk - lebih baik cetak tanpa logo daripada gagal.
     bool logoOk = false;
     final logo = await _loadMonochromeLogo(logoUrl, paperSize);
     if (logo != null) {
@@ -260,7 +260,7 @@ class ThermalPrinter {
       bytes += txt(w.length > max ? w.substring(0, max) : w, styles: const PosStyles(align: PosAlign.center));
     }
 
-    // Feed pendek agar baris terakhir lewat garis sobek — TANPA gen.cut().
+    // Feed pendek agar baris terakhir lewat garis sobek - TANPA gen.cut().
     // Printer 58mm murah (LITE series) tak punya auto-cutter: perintah cut malah
     // mendorong kertas sejauh jarak head→cutter (gap kosong besar & boros).
     bytes += gen.feed(3);
@@ -283,7 +283,7 @@ class ThermalPrinter {
   }
 
   /// Ambil logo dari [url], konversi ke hitam-putih (grayscale) dan skalakan ke
-  /// lebar cetak (384px @58mm, 576px @80mm). Return null bila kosong/gagal —
+  /// lebar cetak (384px @58mm, 576px @80mm). Return null bila kosong/gagal -
   /// pemanggil melewati logo tanpa error.
   Future<img.Image?> _loadMonochromeLogo(String url, String paperSize) async {
     final u = url.trim();
@@ -309,10 +309,10 @@ class ThermalPrinter {
 
   /// Buka cash drawer yang tersambung ke printer via port RJ11/RJ12 (kirim
   /// ESC/POS kick command). [pin] = 2 atau 5 (beda merek). Return false bila
-  /// printer tak terhubung — pemanggil menangani fallback secara senyap.
+  /// printer tak terhubung - pemanggil menangani fallback secara senyap.
   Future<bool> openDrawer({int pin = 2}) async {
     // Byte kick laci dibuat sekali & di-cache (CapabilityProfile.load mem-parse
-    // aset JSON — lambat bila diulang tiap buka laci).
+    // aset JSON - lambat bila diulang tiap buka laci).
     final bytes = _drawerBytes[pin] ??= await _buildDrawerBytes(pin);
     if (!await ensureConnected()) return false;
     return _serialize(() => _writeWithRetry(bytes));

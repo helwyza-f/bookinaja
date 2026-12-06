@@ -9,7 +9,7 @@ import (
 // kirim dari nomor platform seperti biasa.
 var TenantPreSend func(tenantID, target, message string) bool
 
-// SendForTenant: notifikasi pelanggan milik tenant — dari nomor WABA tenant
+// SendForTenant: notifikasi pelanggan milik tenant - dari nomor WABA tenant
 // bila tersambung, selain itu (atau bila gagal) dari nomor platform.
 func SendForTenant(tenantID, target, message string) (bool, error) {
 	tenantID = strings.TrimSpace(tenantID)
@@ -31,7 +31,7 @@ var TenantIsDemo func(tenantID string) bool
 var TenantAutoMuted func(tenantID string) bool
 
 // SendAutoForTenant: notifikasi OTOMATIS ke pelanggan (konfirmasi, pengingat,
-// sesi dimulai, pembayaran). Dilewati — dianggap terkirim agar tak di-retry —
+// sesi dimulai, pembayaran). Dilewati - dianggap terkirim agar tak di-retry -
 // bila tenant mematikannya. Aksi manual (kirim nota, broadcast) pakai
 // SendForTenant.
 func SendAutoForTenant(tenantID, target, message string) (bool, error) {

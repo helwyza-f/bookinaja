@@ -1,6 +1,6 @@
 "use client";
 
-// Staff & akses — paritas mobile (staff_access_screen.dart): satu layar dua
+// Staff & akses - paritas mobile (staff_access_screen.dart): satu layar dua
 // segmen (Tim / Peran), daftar kartu, form staff + editor peran dengan izin
 // berkelompok bertoggle, preset, dan katalog yang disaring per mode workspace.
 
@@ -553,7 +553,7 @@ function StaffFormDialog({
   );
 }
 
-// ── Editor peran (tambah / ubah) — izin berkelompok bertoggle ────────────────
+// ── Editor peran (tambah / ubah) - izin berkelompok bertoggle ────────────────
 function RoleEditorDialog({
   open,
   existing,

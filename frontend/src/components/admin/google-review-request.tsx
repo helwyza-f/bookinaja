@@ -11,13 +11,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { googleReviewUrl } from "@/lib/utils";
 
-/** Pesan ajakan ulasan Google — dikirim manual dari WhatsApp tenant sendiri. */
+/** Pesan ajakan ulasan Google - dikirim manual dari WhatsApp tenant sendiri. */
 export function buildGoogleReviewMessage(placeId: string, customerName?: string, tenantName?: string) {
   const name = (customerName || "").trim().split(/\s+/)[0] || "kak";
   const biz = (tenantName || "").trim() || "kami";
   return (
     `Halo ${name}, terima kasih sudah berkunjung ke ${biz} 🙏\n\n` +
-    `Kalau berkenan, bantu kami dengan ulasan singkat di Google ya — cukup 1 menit:\n` +
+    `Kalau berkenan, bantu kami dengan ulasan singkat di Google ya, cukup 1 menit:\n` +
     `${googleReviewUrl(placeId)}\n\n` +
     `Terima kasih banyak! ⭐`
   );

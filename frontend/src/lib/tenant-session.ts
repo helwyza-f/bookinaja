@@ -25,7 +25,7 @@ export function syncTenantCookies(tenantSlug?: string | null) {
 }
 
 // Cookie token admin/akun hidup selama refresh token (60 hari): JWT di dalamnya
-// boleh kedaluwarsa (7 hari) — interceptor memperbaruinya via refresh. Dulu
+// boleh kedaluwarsa (7 hari) - interceptor memperbaruinya via refresh. Dulu
 // cookie 7/30 hari ≠ JWT 7 hari → cookie basi lolos middleware lalu API 401
 // menendang pengguna ke login di tengah pemakaian.
 export function setAdminAuthCookie(token: string) {

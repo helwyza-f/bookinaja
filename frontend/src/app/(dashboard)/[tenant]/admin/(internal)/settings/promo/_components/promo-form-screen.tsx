@@ -322,7 +322,7 @@ export function PromoFormScreen({
     }
   };
 
-  // Editor aturan (dialog) — mirror bottom sheet mobile: ubah draf langsung
+  // Editor aturan (dialog) - mirror bottom sheet mobile: ubah draf langsung
   // pada form, "Batal" mengembalikan snapshot saat dibuka.
   const [editing, setEditing] = useState<null | "max" | "period" | "daytime" | "resource" | "quota">(null);
   const [snapshot, setSnapshot] = useState<PromoForm | null>(null);
@@ -343,7 +343,7 @@ export function PromoFormScreen({
 
   const valueNum = Number(form.discount_value || 0);
   const discountLabel =
-    valueNum > 0 ? (form.discount_type === "percentage" ? `${valueNum}%` : formatIDR(valueNum)) : "—";
+    valueNum > 0 ? (form.discount_type === "percentage" ? `${valueNum}%` : formatIDR(valueNum)) : "-";
   const fmtDate = (v: string) => (v ? format(new Date(`${v}T00:00:00`), "d MMM yyyy", { locale: idLocale }) : "…");
   const periodSummary =
     !form.starts_at && !form.ends_at ? "Tanpa batas" : `${fmtDate(form.starts_at)} – ${fmtDate(form.ends_at)}`;
@@ -382,7 +382,7 @@ export function PromoFormScreen({
         <h1 className="text-lg font-bold text-slate-950 dark:text-white">{promoId ? "Edit Promo" : "Promo Baru"}</h1>
       </div>
 
-      {/* Preview voucher (tiket) — mirror _voucherPreview mobile */}
+      {/* Preview voucher (tiket) - mirror _voucherPreview mobile */}
       <div className="flex overflow-hidden rounded-[18px] bg-gradient-to-br from-[#2F6BFF] to-[#5B8BFF] text-white shadow-[0_8px_18px_rgba(47,107,255,0.25)]">
         <div className="min-w-0 flex-1 p-[18px]">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/70">
@@ -453,8 +453,8 @@ export function PromoFormScreen({
                 <span className="block text-sm font-bold text-slate-950 dark:text-white">Perilaku diskon</span>
                 <span className="block text-xs text-slate-500">
                   {form.discount_behavior === "floating"
-                    ? "Floating — ikut naik bila total bertambah"
-                    : "Locked — dihitung di booking awal"}
+                    ? "Floating: ikut naik bila total bertambah"
+                    : "Locked: dihitung di booking awal"}
                 </span>
               </span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
@@ -528,7 +528,7 @@ export function PromoFormScreen({
       {/* Aturan */}
       <div className="px-1 pt-1">
         <div className="text-sm font-bold text-slate-950 dark:text-white">Aturan</div>
-        <div className="text-xs text-slate-500">Semua opsional — ketuk untuk atur</div>
+        <div className="text-xs text-slate-500">Semua opsional, ketuk untuk atur</div>
       </div>
       <FormCard className="space-y-0 px-2 py-1">
         <RuleRow icon={CalendarClock} label="Periode berlaku" value={periodSummary} onClick={() => openEditor("period")} padded />
@@ -580,7 +580,7 @@ export function PromoFormScreen({
           </FormCard>
           {redemptions.length > 0 ? (
             <p className="px-1 text-xs text-slate-500">
-              Promo ini sudah pernah dipakai, jadi tidak bisa dihapus — nonaktifkan saja.
+              Promo ini sudah pernah dipakai, jadi tidak bisa dihapus, nonaktifkan saja.
             </p>
           ) : (
             <Button
@@ -596,7 +596,7 @@ export function PromoFormScreen({
         </>
       ) : null}
 
-      {/* Tombol simpan menempel bawah — mirror bottomNavigationBar mobile */}
+      {/* Tombol simpan menempel bawah - mirror bottomNavigationBar mobile */}
       <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 p-4 backdrop-blur dark:border-white/10 dark:bg-[#0b0b0b]/95 sm:-mx-6">
         <div>
           <Button

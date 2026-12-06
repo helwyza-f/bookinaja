@@ -1,4 +1,4 @@
-// Opsi bersama menu (varian hibrida Fase 1) — PARITAS frontend/src/lib/menu-options.ts.
+// Opsi bersama menu (varian hibrida Fase 1) - PARITAS frontend/src/lib/menu-options.ts.
 // Grup opsi (mis. Wadah: Gelas +0 / Cup +2.750) berlaku per menu; harga final
 // dihitung server, di app hanya utk tampilan keranjang.
 import 'dart:convert';
@@ -301,7 +301,7 @@ String formatDelta(int v) {
   return '+Rp$s';
 }
 
-/// Varian per menu (Fase 3) — paritas MenuVariant web. Varian = item sendiri
+/// Varian per menu (Fase 3) - paritas MenuVariant web. Varian = item sendiri
 /// (harga/stok/resep sendiri); menu induk = varian default.
 class MenuVariant {
   final String id;

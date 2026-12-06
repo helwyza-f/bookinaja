@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/dialog";
 
 function fmtTime(s?: string) {
-  if (!s) return "—";
+  if (!s) return "-";
   return new Date(s).toLocaleString("id-ID", {
     day: "2-digit",
     month: "short",
@@ -215,7 +215,7 @@ function CreateDialog({ onCreated }: { onCreated: () => void }) {
       return;
     }
     if ((count ?? 0) === 0) {
-      toast.error("Audiens kosong — longgarkan filter");
+      toast.error("Audiens kosong, longgarkan filter");
       return;
     }
     setSaving(true);
@@ -434,7 +434,7 @@ function DetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
                     </Badge>
                   </td>
                   <td className="py-1.5 text-xs text-muted-foreground">
-                    {r.error || "—"}
+                    {r.error || "-"}
                   </td>
                 </tr>
               ))}

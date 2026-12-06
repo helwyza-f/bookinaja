@@ -84,7 +84,10 @@ const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1, r
 
 export default function LoyaltySetupPage() {
   const router = useRouter();
-  const { user } = useAdminSession();
+  const { user, appMode } = useAdminSession();
+  // Kasir saja: tak ada booking → opsi & teks "booking" disembunyikan.
+  const bookingOn = appMode !== "pos_only";
+  const kasirOn = appMode !== "booking_only";
   const planGate = useMemo(
     () => analyzeTenantFeatureAccess(user || {}, { anyFeatures: FEATURE }),
     [user],
@@ -102,6 +105,8 @@ export default function LoyaltySetupPage() {
   const [name, setName] = useState("");
   const [stamp, setStamp] = useState<StampConfig>(DEFAULT_STAMP);
   const [points, setPoints] = useState<PointsConfig>(DEFAULT_POINTS);
+  // Mode kasir saja tak punya booking → pemicu "Per booking" dibaca sebagai "Per transaksi".
+  const trigger: StampConfig["trigger"] = !bookingOn && stamp.trigger === "booking" ? "sale" : stamp.trigger;
 
   useEffect(() => {
     let alive = true;
@@ -147,9 +152,9 @@ export default function LoyaltySetupPage() {
       }
       config = {
         target: stamp.target,
-        trigger: stamp.trigger,
-        min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
-        booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
+        trigger: trigger,
+        min_amount: trigger === "amount" ? stamp.min_amount : 0,
+        booking_min_amount: trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
         members_only: !!stamp.members_only,
         reward_label: stamp.reward_label.trim(),
         reward_value: Math.max(0, stamp.reward_value || 0),
@@ -216,9 +221,9 @@ export default function LoyaltySetupPage() {
     kind === "stamp"
       ? {
           target: stamp.target,
-          trigger: stamp.trigger,
-          min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
-          booking_min_amount: stamp.trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
+          trigger: trigger,
+          min_amount: trigger === "amount" ? stamp.min_amount : 0,
+          booking_min_amount: trigger === "booking" ? stamp.booking_min_amount || 0 : 0,
           members_only: !!stamp.members_only,
           reward_label: stamp.reward_label.trim(),
           reward_value: Math.max(0, stamp.reward_value || 0),
@@ -378,14 +383,14 @@ export default function LoyaltySetupPage() {
 
               <div className="space-y-1.5">
                 <Label>Cara dapat stempel</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className={cn("grid gap-2", bookingOn ? "grid-cols-3" : "grid-cols-2")}>
                   {(
                     [
                       { v: "booking", l: "Per booking" },
                       { v: "sale", l: "Per transaksi" },
                       { v: "amount", l: "Per nominal" },
                     ] as const
-                  ).map((opt) => (
+                  ).filter((opt) => bookingOn || opt.v !== "booking").map((opt) => (
                     <button
                       key={opt.v}
                       type="button"
@@ -393,7 +398,7 @@ export default function LoyaltySetupPage() {
                       onClick={() => setStamp((s) => ({ ...s, trigger: opt.v }))}
                       className={cn(
                         "rounded-lg border py-2 text-xs font-bold transition",
-                        stamp.trigger === opt.v
+                        trigger === opt.v
                           ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-500)] text-white"
                           : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300",
                       )}
@@ -404,7 +409,7 @@ export default function LoyaltySetupPage() {
                 </div>
               </div>
 
-              {stamp.trigger === "amount" && (
+              {trigger === "amount" && (
                 <div className="space-y-1.5">
                   <Label>Nominal per stempel (Rp)</Label>
                   <Input
@@ -420,7 +425,7 @@ export default function LoyaltySetupPage() {
                 </div>
               )}
 
-              {stamp.trigger === "booking" && (
+              {trigger === "booking" && (
                 <div className="space-y-1.5">
                   <Label>Minimal total booking (opsional)</Label>
                   <Input
@@ -470,7 +475,7 @@ export default function LoyaltySetupPage() {
                   value={stamp.reward_label}
                   disabled={featureLocked}
                   onChange={(e) => setStamp((s) => ({ ...s, reward_label: e.target.value }))}
-                  placeholder="mis. Gratis 1 jam / Kopi gratis"
+                  placeholder={bookingOn ? (kasirOn ? "mis. Gratis 1 jam / Kopi gratis" : "mis. Gratis 1 jam") : "mis. Kopi gratis / Diskon Rp20rb"}
                 />
               </div>
 
@@ -486,9 +491,9 @@ export default function LoyaltySetupPage() {
                   placeholder="mis. 50000"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {stamp.trigger === "booking"
-                    ? "Potongan maksimal saat tebus hadiah — otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal supaya sesi itu gratis."
-                    : "Potongan maksimal saat pelanggan menebus (di kasir atau booking). Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual (lewat scan kartu)."}
+                  {trigger === "booking"
+                    ? "Potongan maksimal saat tebus hadiah, otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal supaya sesi itu gratis."
+                    : `Potongan maksimal saat pelanggan menebus ${bookingOn ? (kasirOn ? "(di kasir atau booking)" : "(saat booking)") : "di kasir"}. Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual (lewat scan kartu).`}
                 </p>
               </div>
 
@@ -597,7 +602,7 @@ export default function LoyaltySetupPage() {
         </>
       )}
 
-      {/* Konfirmasi ganti tipe — reset semua progres kartu pelanggan */}
+      {/* Konfirmasi ganti tipe - reset semua progres kartu pelanggan */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

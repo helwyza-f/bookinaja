@@ -23,7 +23,14 @@ export function AccountPhoneGate({ children }: { children: ReactNode }) {
     getAccountMe()
       .then((me) => {
         if (cancelled) return;
-        setState((me.account.phone || "").trim() ? "ok" : "need");
+        const hasPhone = Boolean((me.account.phone || "").trim());
+        // Pendaftaran belum selesai (tanpa WA & tanpa bisnis) → wizard /signup
+        // menangani keduanya dalam satu alur. Gerbang ini untuk akun lama.
+        if (!hasPhone && me.workspaces.length === 0) {
+          window.location.replace("/signup");
+          return;
+        }
+        setState(hasPhone ? "ok" : "need");
       })
       // Gagal baca akun (belum login dll) → biarkan halaman menangani sendiri.
       .catch(() => !cancelled && setState("ok"));

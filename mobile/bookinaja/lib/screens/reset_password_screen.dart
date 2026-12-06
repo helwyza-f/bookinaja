@@ -6,7 +6,7 @@ import '../ui/status.dart';
 import '../state/auth_controller.dart';
 import 'login_screen.dart';
 
-/// Layar set password owner baru — dibuka dari deep-link email reset
+/// Layar set password owner baru - dibuka dari deep-link email reset
 /// (`.../admin/reset-password?token=…`). Token dipakai memanggil
 /// POST /admin/password/reset/verify.
 class ResetPasswordScreen extends StatefulWidget {

@@ -13,7 +13,7 @@ export function cn(...inputs: ClassValue[]) {
  */
 /**
  * Embed peta dari koordinat. Pakai Google Maps Embed (konsisten dgn app) bila
- * `NEXT_PUBLIC_GOOGLE_MAPS_KEY` di-set — key HARUS di-restrict ke HTTP referrer
+ * `NEXT_PUBLIC_GOOGLE_MAPS_KEY` di-set - key HARUS di-restrict ke HTTP referrer
  * `bookinaja.com/*` + Maps Embed API aktif. Bila key kosong, jatuh ke embed
  * OpenStreetMap (tanpa key) supaya peta tetap tampil.
  */

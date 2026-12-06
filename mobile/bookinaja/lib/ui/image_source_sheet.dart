@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../theme.dart';
 import 'center_dialog.dart';
 
-/// Pemilih sumber gambar yang KONSISTEN se-app: dua kartu bersanding — Kamera &
+/// Pemilih sumber gambar yang KONSISTEN se-app: dua kartu bersanding - Kamera &
 /// Galeri. Dirender sebagai CENTER DIALOG (bukan bottom sheet) agar aman dipanggil
 /// dari dalam bottom sheet lain (mis. form pengeluaran, sheet pembayaran) tanpa
 /// menumpuk sheet. Mengembalikan [ImageSource] terpilih atau null bila batal.

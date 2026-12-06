@@ -36,10 +36,10 @@ import {
   verifyDrawerPin,
 } from "@/components/pos/cash-pin-dialog";
 
-// Setelan Cash Drawer & Sesi Kas — mirror mobile `cash_drawer_settings_screen.dart`.
+// Setelan Cash Drawer & Sesi Kas - mirror mobile `cash_drawer_settings_screen.dart`.
 // Sepenuhnya opt-in, default MATI. Tersimpan server-side (GET/PUT /admin/cash/settings)
 // & dipakai POS mobile (buka laci via printer thermal). Web tak menggerakkan hardware,
-// jadi tombol "tes buka laci" tak ada di sini — cukup konfigurasi kebijakan + kelola PIN.
+// jadi tombol "tes buka laci" tak ada di sini - cukup konfigurasi kebijakan + kelola PIN.
 //
 // PIN laci (KEAMANAN): bila aktif, setelan ini terkunci sampai PIN benar (verifikasi
 // di server; hash tak pernah dikirim ke klien). Ubah/hapus PIN mengirim PIN yang
@@ -82,9 +82,9 @@ export default function CashDrawerSettingsPage() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotPw, setForgotPw] = useState("");
   const [forgotBusy, setForgotBusy] = useState(false);
-  // Nilai sesi kas tersimpan terakhir — dipakai mendeteksi "mematikan sesi" saat Simpan.
+  // Nilai sesi kas tersimpan terakhir - dipakai mendeteksi "mematikan sesi" saat Simpan.
   const savedSessionEnabled = useRef(false);
-  // PIN yang terakhir terverifikasi/diset — dikirim sbg current_pin saat ubah/hapus.
+  // PIN yang terakhir terverifikasi/diset - dikirim sbg current_pin saat ubah/hapus.
   const knownPin = useRef("");
   const verifyAndRemember = async (pin: string) => {
     const ok = await verifyDrawerPin(pin);

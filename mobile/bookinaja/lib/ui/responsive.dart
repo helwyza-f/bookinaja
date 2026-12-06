@@ -61,7 +61,7 @@ extension FormFactorContext on BuildContext {
 }
 
 /// Membungkus SELURUH halaman (Scaffold + AppBar) agar dibatasi lebar & di-center
-/// di tablet — meniru cap yang diberikan app-shell ke konten tab. Dipakai layar
+/// di tablet - meniru cap yang diberikan app-shell ke konten tab. Dipakai layar
 /// yang di-PUSH berdiri sendiri (mis. detail Laporan) supaya konsisten dgn tab.
 /// Di HP: passthrough. Gutter diisi [background] agar tak menembus route bawah.
 class TabletCentered extends StatelessWidget {

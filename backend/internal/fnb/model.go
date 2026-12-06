@@ -38,7 +38,7 @@ type Item struct {
 	// IsSellable=false → bahan baku (inventory Fase 2), disembunyikan dari katalog.
 	IsSellable bool `db:"is_sellable" json:"is_sellable"`
 
-	// Overlay resep (Fase 2, transient — bukan kolom). HasRecipe=true → item
+	// Overlay resep (Fase 2, transient - bukan kolom). HasRecipe=true → item
 	// dipotong dari bahan baku; RecipePortions = "cukup untuk N porsi" (-1 = n/a).
 	HasRecipe      bool    `db:"-" json:"has_recipe"`
 	RecipePortions float64 `db:"-" json:"recipe_portions"`

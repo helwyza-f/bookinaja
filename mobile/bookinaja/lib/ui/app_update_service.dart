@@ -130,7 +130,7 @@ class AppUpdateService {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Maskot — soft (ceria) / force (tegas). Fallback ikon bila aset hilang.
+                  // Maskot - soft (ceria) / force (tegas). Fallback ikon bila aset hilang.
                   Image.asset(
                     mascot,
                     height: 132,

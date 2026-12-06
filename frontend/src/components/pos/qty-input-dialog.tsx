@@ -1,6 +1,6 @@
 "use client";
 
-// Dialog input jumlah item — biar user bisa KETIK qty (mis. 50/100) tanpa klik
+// Dialog input jumlah item - biar user bisa KETIK qty (mis. 50/100) tanpa klik
 // "+" berkali-kali. Konsisten dengan sheet input qty di mobile
 // (lib/ui/qty_input_sheet.dart): field angka besar + stepper + preset cepat.
 import { useEffect, useRef, useState } from "react";

@@ -69,7 +69,7 @@ String unitOptionLabel(String u, String ingredientUnit) {
   return '$u (${_fmtConv(unitFactor(u) / unitFactor(ingredientUnit))} $ingredientUnit)';
 }
 
-/// "= 30 ml" — takaran dikonversi ke satuan bahan; null bila sama/kosong.
+/// "= 30 ml" - takaran dikonversi ke satuan bahan; null bila sama/kosong.
 String? conversionHint(double qty, String u, String ingredientUnit) {
   if (qty <= 0 || u == ingredientUnit.trim().toLowerCase()) return null;
   return '= ${_fmtConv(qty * unitFactor(u) / unitFactor(ingredientUnit))} $ingredientUnit';

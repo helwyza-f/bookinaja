@@ -1,6 +1,6 @@
 "use client";
 
-// Editor catatan internal — PARITAS _NoteDialog booking_detail.dart mobile:
+// Editor catatan internal - PARITAS _NoteDialog booking_detail.dart mobile:
 // judul + gembok "Hanya terlihat tim", textarea fokus otomatis, penghitung
 // 0/500, Simpan aktif hanya bila berubah, "Hapus catatan" bila sudah ada isi.
 // Dipakai detail booking & POS control hub (satu desain, satu perilaku).

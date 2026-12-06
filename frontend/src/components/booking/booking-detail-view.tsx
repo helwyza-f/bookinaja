@@ -172,7 +172,7 @@ type BookingPaymentAttempt = {
 
 type BookingDetail = {
   id: string;
-  // Aksi sah dari server — sumber tunggal gating web + mobile.
+  // Aksi sah dari server - sumber tunggal gating web + mobile.
   allowed_actions?: Record<string, boolean>;
   customer_link?: string;
   needs_refund?: boolean;
@@ -302,7 +302,7 @@ function formatShortTime(value?: string | null) {
   return format(parsed, "HH:mm");
 }
 
-// Parsing & saran nominal uang tunai — paritas _ManualPaySheet mobile.
+// Parsing & saran nominal uang tunai - paritas _ManualPaySheet mobile.
 function parseThousands(value: string) {
   return Number(String(value).replace(/[^\d]/g, "")) || 0;
 }
@@ -318,7 +318,7 @@ function quickCashAmounts(total: number) {
     .slice(0, 4);
 }
 
-// Ikon per metode bayar — paritas _methodIcon mobile.
+// Ikon per metode bayar - paritas _methodIcon mobile.
 function paymentMethodIcon(code?: string): LucideIcon {
   const normalized = String(code || "").toLowerCase();
   if (normalized === "cash") return Wallet;
@@ -444,7 +444,7 @@ function ActionSheet({
 
 /**
  * Ikon + warna event timeline, di-infer dari judul. Urutan & kata kunci SAMA
- * dengan _bookingEntry di mobile (booking_detail.dart) — jaga paritas.
+ * dengan _bookingEntry di mobile (booking_detail.dart) - jaga paritas.
  */
 function timelineMeta(title: string): { icon: LucideIcon; className: string } {
   const t = title.toLowerCase();
@@ -795,7 +795,7 @@ export function BookingDetailView({
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
-  // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile — tak buka tab baru.
+  // Pratinjau bukti bayar in-place (modal + zoom), paritas mobile - tak buka tab baru.
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
   // Sheet aksi per baris item (ganti paket / kurangi) + dialog terkontrolnya.
@@ -835,13 +835,13 @@ export function BookingDetailView({
     .map((rule) => String(rule?.name || "").trim())
     .filter(Boolean)
     .join(" • ");
-  // Riwayat pembayaran — attempt final (diverifikasi / ditolak), paritas mobile.
+  // Riwayat pembayaran - attempt final (diverifikasi / ditolak), paritas mobile.
   const historyPaymentAttempts = (booking?.payment_attempts || []).filter((item) =>
     ["verified", "approved", "settled", "paid", "rejected", "failed"].includes(
       String(item.status || "").toLowerCase(),
     ),
   );
-  // Metode pelunasan (sheet) — paritas sheet bayar mobile.
+  // Metode pelunasan (sheet) - paritas sheet bayar mobile.
   const settleMethods = (booking?.payment_methods || []).filter(
     (item) => item.is_active !== false,
   );
@@ -1118,7 +1118,7 @@ export function BookingDetailView({
       tone: "dark",
     });
   }
-  // Aksi koreksi — ditampilkan langsung (paritas mobile), bukan dibungkus menu.
+  // Aksi koreksi - ditampilkan langsung (paritas mobile), bukan dibungkus menu.
   // Catatan internal tak jadi aksi (sudah ada kartu "Catatan internal" sendiri).
   // Hapus permanen dipindah ke menu titik-3 header (khusus booking final).
   if (canReschedule) {
@@ -1362,7 +1362,7 @@ export function BookingDetailView({
 
             {String(attempt.method_code || "").toLowerCase() === "bookinaja_qris_static" ? (
               <div className="mt-3 rounded-xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-xs leading-5 text-[var(--bookinaja-700)] dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)] dark:text-[var(--bookinaja-200)]">
-                Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia.
+                Diverifikasi oleh tim Bookinaja, verifikasi manual tidak tersedia.
               </div>
             ) : (
               <div className="mt-3 flex gap-2">
@@ -1407,7 +1407,7 @@ export function BookingDetailView({
   };
 
   // Prefill nominal DP asli setiap dialog dibuka (dialog dibuka lewat state,
-  // bukan onOpenChange) — override hanya lewat ikon pensil.
+  // bukan onOpenChange) - override hanya lewat ikon pensil.
   useEffect(() => {
     if (!recordDepositDialogOpen) return;
     setDepositAmountInput(formatIDR(Number(booking?.deposit_amount || 0)));
@@ -1471,7 +1471,7 @@ export function BookingDetailView({
     setSettleSheetOpen(true);
   };
 
-  // Pelunasan via sheet — paritas sheet bayar mobile. Cash → settle-cash;
+  // Pelunasan via sheet - paritas sheet bayar mobile. Cash → settle-cash;
   // manual (transfer/QRIS) → manual-payment (scope settlement) lalu verifikasi
   // di section "Perlu verifikasi"; gateway (auto) → halaman /payment (Snap).
   const handleSettlePayment = async () => {
@@ -1708,7 +1708,7 @@ export function BookingDetailView({
           </div>
         </div>
 
-        {/* Hero gradient biru brand — paritas DetailHero mobile: chip status,
+        {/* Hero gradient biru brand - paritas DetailHero mobile: chip status,
             nama pelanggan, unit·telp, tile Tanggal/Jam, footer countdown. */}
         <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
           <div className="flex flex-wrap items-center gap-2">
@@ -1791,7 +1791,7 @@ export function BookingDetailView({
             Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0) > 0 ? (
               <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                 Masih ada sisa tagihan Rp
-                {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))} — lunasi
+                {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))}, lunasi
                 di bawah.
               </p>
             ) : null}
@@ -1932,7 +1932,7 @@ export function BookingDetailView({
                 </div>
               ) : null}
 
-              {/* Banner DP (paritas _waitingDpBanner mobile) — di atas tombol utama. */}
+              {/* Banner DP (paritas _waitingDpBanner mobile) - di atas tombol utama. */}
               {Number(booking?.deposit_amount || 0) > 0 && !hasPaidDp && (status === "pending" || status === "confirmed") && !hasDepositOverride ? (
                 <div className="mb-3 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm dark:bg-amber-500/10">
                   {status === "confirmed" ? (
@@ -1957,7 +1957,7 @@ export function BookingDetailView({
                     paymentStatus !== "awaiting_verification" ? (
                       <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                         <Clock className="mt-0.5 size-3.5 shrink-0" />
-                        Auto-batal bila belum dibayar sampai {format(parseISO(booking.hold_until), "HH:mm")} — lewat itu slot kembali kosong.
+                        Auto-batal bila belum dibayar sampai {format(parseISO(booking.hold_until), "HH:mm")}: lewat itu slot kembali kosong.
                       </p>
                     ) : null}
                   </div>
@@ -2042,7 +2042,7 @@ export function BookingDetailView({
 
       {/* 2. KONTEN (satu-scroll ala mobile) */}
       <div className="space-y-3">
-        {/* Tambah item — grid satu tap, di atas kartu Tagihan (paritas mobile). */}
+        {/* Tambah item - grid satu tap, di atas kartu Tagihan (paritas mobile). */}
         {canEditItems ? (
               <BookingItemAdder
                 bookingId={booking.id}
@@ -2060,7 +2060,7 @@ export function BookingDetailView({
               />
         ) : null}
 
-        {/* Tagihan — satu kartu gaya struk: item → promo → Total → Dibayar → Sisa. */}
+        {/* Tagihan - satu kartu gaya struk: item → promo → Total → Dibayar → Sisa. */}
         <div>
           <p className="mb-2 mt-1 px-0.5 text-sm font-semibold text-slate-950 dark:text-white">Tagihan</p>
           <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
@@ -2200,7 +2200,7 @@ export function BookingDetailView({
           onChanged={() => fetchDetail("background")}
         />
 
-        {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
+        {/* Catatan internal - paritas _notesCard mobile (komunikasi antar-shift). */}
         <Card
           onClick={canEditNote ? openNoteDialog : undefined}
           className={cn(
@@ -2236,7 +2236,7 @@ export function BookingDetailView({
           </p>
         </Card>
 
-        {/* Riwayat pembayaran — attempt final (terverifikasi / ditolak). */}
+        {/* Riwayat pembayaran - attempt final (terverifikasi / ditolak). */}
         {historyPaymentAttempts.length > 0 ? (
           <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
             <p className="text-sm font-semibold text-slate-950 dark:text-white">
@@ -2314,7 +2314,7 @@ export function BookingDetailView({
           </Card>
         ) : null}
 
-          {/* Aturan harga fleksibel (happy hour / peak) — snapshot booking. */}
+          {/* Aturan harga fleksibel (happy hour / peak) - snapshot booking. */}
           {pricingRuleDiscount !== 0 && pricingRuleNames ? (
             <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
               <p className="text-sm font-semibold text-slate-950 dark:text-white">
@@ -2342,7 +2342,7 @@ export function BookingDetailView({
           <div>
             {timelineSection}
           </div>
-          {/* Sheet catat pembayaran (DP) — paritas _ManualPaySheet mobile:
+          {/* Sheet catat pembayaran (DP) - paritas _ManualPaySheet mobile:
               total tagihan, metode (tunai), uang diterima + kembalian, catatan. */}
           <Dialog
             open={recordDepositDialogOpen}
@@ -2424,7 +2424,7 @@ export function BookingDetailView({
                         </p>
                       </div>
 
-                      {/* Metode pembayaran — paritas sheet catat DP mobile */}
+                      {/* Metode pembayaran - paritas sheet catat DP mobile */}
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                           Metode pembayaran
@@ -2468,7 +2468,7 @@ export function BookingDetailView({
                         </div>
                       </div>
 
-                      {/* Uang diterima + kembalian (opsional, display-only) — tunai saja */}
+                      {/* Uang diterima + kembalian (opsional, display-only) - tunai saja */}
                       {isCashDp ? (
                       <div className="space-y-2">
                         <label className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -2737,7 +2737,7 @@ export function BookingDetailView({
             onSave={handleUpdateNote}
           />
 
-          {/* Lightbox bukti bayar — tampil in-place + zoom (paritas InteractiveViewer
+          {/* Lightbox bukti bayar - tampil in-place + zoom (paritas InteractiveViewer
               mobile), tanpa pindah halaman/tab. */}
           <Dialog open={!!historyDetail} onOpenChange={(open) => !open && setHistoryDetail(null)}>
             <DialogContent className="rounded-2xl sm:max-w-sm">
@@ -2829,7 +2829,7 @@ export function BookingDetailView({
             </DialogContent>
           </Dialog>
 
-          {/* Sheet Pelunasan — paritas sheet bayar mobile: Total tagihan, metode
+          {/* Sheet Pelunasan - paritas sheet bayar mobile: Total tagihan, metode
               (Tunai dulu), uang diterima + kembalian (cash), detail metode, CTA. */}
           <Dialog
             open={settleSheetOpen}
@@ -3079,7 +3079,7 @@ export function BookingDetailView({
   );
 }
 
-// Pasang / lepas hadiah stempel pada booking yang belum selesai — hadiah tak
+// Pasang / lepas hadiah stempel pada booking yang belum selesai - hadiah tak
 // harus dipilih saat create, dan bisa dipindah ke booking lain tanpa membatalkan.
 function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; onChanged: () => void }) {
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
@@ -3119,7 +3119,7 @@ function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; 
     try {
       if (attach) await api.post(`/bookings/${booking.id}/loyalty-reward`, {});
       else await api.delete(`/bookings/${booking.id}/loyalty-reward`);
-      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas — bisa dipakai di booking lain");
+      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas, bisa dipakai di booking lain");
       setConfirm(null);
       onChanged();
     } catch (error) {

@@ -129,7 +129,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     if (ok) {
       _popToRoot();
     } else {
-      // Error inline (kotak merah + pesan) — konsep layar kode.
+      // Error inline (kotak merah + pesan) - konsep layar kode.
       setState(() => _otpError = true);
     }
   }
@@ -169,7 +169,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       subtitle: _view == _AuthView.hub
           ? 'Pilih cara yang paling gampang buat kamu.'
           : _view == _AuthView.wa
-              ? 'Lewat nomor WhatsApp — otomatis kenal kamu.'
+              ? 'Lewat nomor WhatsApp, otomatis kenal kamu.'
               : 'Pakai email & password akunmu.',
       showBack: true,
       fields: _view == _AuthView.hub
@@ -444,7 +444,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
       _err('Nama & nomor WhatsApp wajib diisi');
       return;
     }
-    // Email opsional — validasi hanya bila diisi.
+    // Email opsional - validasi hanya bila diisi.
     final emailErr = bkValidateEmail(_email.text, required: false);
     if (emailErr != null) {
       _err(emailErr);
@@ -494,7 +494,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
       title: _sent ? 'Verifikasi nomor' : 'Buat akun',
       subtitle: _sent
           ? 'Kode OTP dikirim ke ${_phone.text.trim()}.'
-          : 'Cukup nama & WhatsApp — 30 detik selesai.',
+          : 'Cukup nama & WhatsApp, 30 detik selesai.',
       showBack: true,
       compactHeader: true,
       footer: _sent
@@ -651,7 +651,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   }
 }
 
-/// Label seksi form (mis. "Wajib") dengan garis halus mengisi sisa lebar —
+/// Label seksi form (mis. "Wajib") dengan garis halus mengisi sisa lebar -
 /// penanda kelompok field yang ringan, bukan kartu.
 class _GroupLabel extends StatelessWidget {
   const _GroupLabel(this.text);
@@ -992,7 +992,7 @@ class _CustomerForgotPasswordScreenState
   }
 }
 
-/// Tombol "Lanjutkan dengan Google" pelanggan yang mandiri — mengelola loading
+/// Tombol "Lanjutkan dengan Google" pelanggan yang mandiri - mengelola loading
 /// & seluruh alur (sign-in → login/daftar → claim WA bila akun baru). Dipakai
 /// di CustomerAuthScreen maupun Landing. Google **login = register**: akun baru
 /// otomatis dibuat backend saat pertama kali.

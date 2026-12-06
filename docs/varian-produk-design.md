@@ -1,7 +1,7 @@
 # Rancangan: Varian & Opsi Produk (model hibrida)
 
 Status: Fase 1–3 DIBANGUN (2026-12-02)
-Pemicu: BW Coffee — mulai Desember, minuman pakai **Cup +Rp2.750** dan **Gelas** tetap harga lama, pelanggan yang memilih.
+Pemicu: BW Coffee - mulai Desember, minuman pakai **Cup +Rp2.750** dan **Gelas** tetap harga lama, pelanggan yang memilih.
 Data uji: tenant staging `bw-coffee` (clone prod, akun helwyza).
 
 ## 1. Dua jenis "varian"
@@ -15,7 +15,7 @@ Data uji: tenant staging `bw-coffee` (clone prod, akun helwyza).
 
 **Keputusan:** hibrida. A dibangun di Fase 1. B dibangun di Fase 3. Bundling/combo ditunda, item bundling tetap seperti sekarang.
 
-## 2. Fase 1 — Opsi bersama (SUDAH DIBANGUN)
+## 2. Fase 1 - Opsi bersama (SUDAH DIBANGUN)
 
 ### Skema (migrasi 000183)
 
@@ -92,7 +92,7 @@ Aturan tambahan:
 
 Belum: harga khusus per menu untuk satu pilihan (override Δ). Ditunda ke Fase 3.
 
-## 4. Fase 3 — Varian per menu (SUDAH DIBANGUN)
+## 4. Fase 3 - Varian per menu (SUDAH DIBANGUN)
 
 Model (migrasi 000185):
 - **Tiap varian = baris `fnb_items` sendiri**, ditautkan lewat `fnb_item_variants(variant_item_id, parent_item_id, name, sort_order)`.

@@ -1,6 +1,6 @@
 <id-ID>
 Yang baru di versi ini:
-• Warna booking di kalender & okupansi kini seragam: berlangsung biru, akan datang kuning, lunas hijau, belum lunas merah — lengkap dengan keterangan warna
+• Warna booking di kalender & okupansi kini seragam: berlangsung biru, akan datang kuning, lunas hijau, belum lunas merah - lengkap dengan keterangan warna
 • Rincian booking & nota urut seperti struk: paket, add-on, F&B, biaya lain, lalu tambahan setelah sesi
 • Riwayat kasir: bisa cari pesanan, filter rentang tanggal, total akurat & muat lebih banyak saat digulir
 </id-ID>

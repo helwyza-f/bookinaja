@@ -19,7 +19,7 @@ import { BookingsListView } from "./_views/list-view";
 import { BookingsOccupancyView } from "./_views/occupancy-view";
 import { BookingsCalendarView } from "./_views/calendar-view";
 
-// Layar Booking tunggal — paritas bookings.dart mobile: satu halaman, tiga panel
+// Layar Booking tunggal - paritas bookings.dart mobile: satu halaman, tiga panel
 // (Kalender | Okupansi | List) yang ditukar via toggle slider, bukan rute terpisah.
 
 type BookingView = "calendar" | "occupancy" | "list";

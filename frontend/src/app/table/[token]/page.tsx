@@ -10,7 +10,7 @@ import TableQrClientFallback from "./table-qr-client";
 /// web, Fase 2). `t_label` dioper agar landing tak perlu resolve token lagi.
 ///
 /// Bila resolve server gagal (mis. Next server tak menjangkau API saat SSR),
-/// jatuh ke <TableQrClientFallback> yang resolve di browser — tanpa regresi.
+/// jatuh ke <TableQrClientFallback> yang resolve di browser - tanpa regresi.
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 

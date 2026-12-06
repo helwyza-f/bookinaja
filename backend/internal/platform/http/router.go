@@ -81,11 +81,11 @@ func NewRouter(cfg routecfg.Config, db *sqlx.DB, rdb *redis.Client) *gin.Engine 
 	}
 	r.POST("/api/webhooks/midtrans", cfg.MidtransHandler.Webhook)
 	r.POST("/api/webhooks/xendit", cfg.MidtransHandler.XenditWebhook)
-	// Embedded Signup WABA dari halaman tetap di domain utama (tiket HMAC) — lihat wasender/ticket.go.
+	// Embedded Signup WABA dari halaman tetap di domain utama (tiket HMAC) - lihat wasender/ticket.go.
 	if cfg.WASenderHandler != nil {
 		r.POST("/api/v1/integrations/whatsapp-signup/complete", cfg.WASenderHandler.CompleteSignup)
 	}
-	// Google Calendar OAuth callback (publik, tanpa tenant) — lihat gcalendar.
+	// Google Calendar OAuth callback (publik, tanpa tenant) - lihat gcalendar.
 	if cfg.GCalHandler != nil {
 		r.GET("/api/v1/integrations/google-calendar/callback", cfg.GCalHandler.Callback)
 	}

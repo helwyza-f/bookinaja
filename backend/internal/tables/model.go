@@ -25,7 +25,7 @@ type UpsertTableReq struct {
 }
 
 // PublicTable adalah meja aktif untuk picker customer (alur "di tempat" tanpa
-// scan). Sengaja TANPA qr_token — token hanya untuk QR fisik, bukan dibagikan.
+// scan). Sengaja TANPA qr_token - token hanya untuk QR fisik, bukan dibagikan.
 type PublicTable struct {
 	ID    uuid.UUID `db:"id" json:"id"`
 	Label string    `db:"label" json:"label"`

@@ -1,6 +1,6 @@
 "use client";
 
-// Keypad PIN Manajer global — dipasang sekali di layout admin. Saat server
+// Keypad PIN Manajer global - dipasang sekali di layout admin. Saat server
 // menolak aksi berpelindung (403 MANAGER_PIN_REQUIRED), interceptor api memanggil
 // prompter di sini → keypad muncul → PIN diverifikasi ke server → request diulang
 // otomatis dgn header X-Manager-Pin. Lihat lib/manager-pin.ts.

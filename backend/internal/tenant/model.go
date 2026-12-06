@@ -376,13 +376,16 @@ func NormalizePaymentMode(mode string, dpEnabled bool, percentage float64) (stri
 }
 
 type TenantDepositSetting struct {
-	TenantID        uuid.UUID                 `db:"tenant_id" json:"tenant_id"`
-	PaymentMode     string                    `db:"payment_mode" json:"payment_mode"`
-	DPEnabled       bool                      `db:"dp_enabled" json:"dp_enabled"`
-	DPPercentage    float64                   `db:"dp_percentage" json:"dp_percentage"`
-	CreatedAt       time.Time                 `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time                 `db:"updated_at" json:"updated_at"`
-	ResourceConfigs []ResourceDepositOverride `json:"resource_configs,omitempty"`
+	TenantID     uuid.UUID `db:"tenant_id" json:"tenant_id"`
+	PaymentMode  string    `db:"payment_mode" json:"payment_mode"`
+	DPEnabled    bool      `db:"dp_enabled" json:"dp_enabled"`
+	DPPercentage float64   `db:"dp_percentage" json:"dp_percentage"`
+	// DPNominal > 0 (mode partial) = DP nominal tetap (Rp), menggantikan persentase.
+	DPNominal          float64                   `db:"dp_nominal" json:"dp_nominal"`
+	PaymentHoldMinutes int                       `db:"payment_hold_minutes" json:"payment_hold_minutes"`
+	CreatedAt          time.Time                 `db:"created_at" json:"created_at"`
+	UpdatedAt          time.Time                 `db:"updated_at" json:"updated_at"`
+	ResourceConfigs    []ResourceDepositOverride `json:"resource_configs,omitempty"`
 }
 
 type ResourceDepositOverride struct {
@@ -407,10 +410,13 @@ type ResourceDepositOverrideInput struct {
 }
 
 type TenantDepositSettingUpdateReq struct {
-	PaymentMode     string                         `json:"payment_mode"`
-	DPEnabled       bool                           `json:"dp_enabled"`
-	DPPercentage    float64                        `json:"dp_percentage"`
-	ResourceConfigs []ResourceDepositOverrideInput `json:"resource_configs"`
+	PaymentMode  string  `json:"payment_mode"`
+	DPEnabled    bool    `json:"dp_enabled"`
+	DPPercentage float64 `json:"dp_percentage"`
+	// Opsional (nil = tak diubah) agar klien lama (app mobile) tak mereset nilainya.
+	DPNominal          *float64                       `json:"dp_nominal"`
+	PaymentHoldMinutes *int                           `json:"payment_hold_minutes"`
+	ResourceConfigs    []ResourceDepositOverrideInput `json:"resource_configs"`
 }
 
 // TenantCancellationSetting menyimpan kebijakan pembatalan per tenant.
@@ -460,7 +466,7 @@ type AdminBootstrapTenant struct {
 	LogoURL          string    `json:"logo_url"`
 	BusinessCategory string    `json:"business_category"`
 	// SelfOrderEnabled: override opt-in mentah (NULL = ikut default kategori).
-	// OffersSelfOrder: nilai EFEKTIF (sudah memperhitungkan default kategori) —
+	// OffersSelfOrder: nilai EFEKTIF (sudah memperhitungkan default kategori) -
 	// klien pakai ini untuk gate UI self-order.
 	SelfOrderEnabled *bool      `json:"self_order_enabled"`
 	OffersSelfOrder  bool       `json:"offers_self_order"`
@@ -535,7 +541,7 @@ type TenantIdentity struct {
 	Timezone         string    `db:"timezone" json:"timezone"`
 }
 
-// WeeklyHour — jam operasional satu hari (weekday 0=Minggu .. 6=Sabtu).
+// WeeklyHour - jam operasional satu hari (weekday 0=Minggu .. 6=Sabtu).
 // OpenTime/CloseTime "HH:MM" (kosong bila tutup/24 jam).
 type WeeklyHour struct {
 	Weekday   int    `db:"weekday" json:"weekday"`
@@ -545,7 +551,7 @@ type WeeklyHour struct {
 	CloseTime string `db:"close_time" json:"close_time"`
 }
 
-// DateOverride — pengecualian jam untuk satu tanggal (libur/event). OnDate "YYYY-MM-DD".
+// DateOverride - pengecualian jam untuk satu tanggal (libur/event). OnDate "YYYY-MM-DD".
 type DateOverride struct {
 	OnDate    string `db:"on_date" json:"on_date"`
 	IsClosed  bool   `db:"is_closed" json:"is_closed"`
@@ -555,7 +561,7 @@ type DateOverride struct {
 	Note      string `db:"note" json:"note"`
 }
 
-// OperatingHoursPayload — gabungan jadwal mingguan + pengecualian tanggal mendatang.
+// OperatingHoursPayload - gabungan jadwal mingguan + pengecualian tanggal mendatang.
 // PerDayEnabled=false → tenant memakai jam tetap global; Weekly saat itu hanya
 // pratinjau turunan dari jam global (belum tersimpan).
 type OperatingHoursPayload struct {
@@ -650,7 +656,7 @@ type Tenant struct {
 	Features pq.StringArray `db:"features" json:"features"` // List keunggulan (RTX 4090, 1Gbps, dll)
 	// Syarat & Kebijakan Privasi milik tenant (opsional, migration 000135).
 	// Kosong → web fallback ke kebijakan platform Bookinaja. WAJIB dipetakan di
-	// struct ini: GetByID pakai SELECT * mode aman — kolom tanpa field menggagalkan scan.
+	// struct ini: GetByID pakai SELECT * mode aman - kolom tanpa field menggagalkan scan.
 	TermsContent   string `db:"terms_content" json:"terms_content"`
 	PrivacyContent string `db:"privacy_content" json:"privacy_content"`
 
@@ -710,7 +716,7 @@ type Tenant struct {
 	Timezone  string `db:"timezone" json:"timezone"`
 
 	// --- INFORMASI USAHA (wilayah terstruktur + segmentasi; migration 000094) ---
-	// WAJIB ada di sini: pembacaan profil pakai `SELECT *` mode aman — kolom
+	// WAJIB ada di sini: pembacaan profil pakai `SELECT *` mode aman - kolom
 	// tanpa field tujuan menggagalkan seluruh scan.
 	Province    string `db:"province" json:"province"`
 	City        string `db:"city" json:"city"`
@@ -732,10 +738,10 @@ type Tenant struct {
 	ReceiptShowAddress  bool  `db:"receipt_show_address" json:"receipt_show_address"`
 	ReceiptShowFooter   bool  `db:"receipt_show_footer" json:"receipt_show_footer"`
 	// Nama tenant (dari tenants.name, read-only) tampil di header nota. Toggle
-	// on/off saja — nilainya tak bisa diubah dari setelan nota (migration 000151).
+	// on/off saja - nilainya tak bisa diubah dari setelan nota (migration 000151).
 	ReceiptShowTenantName bool `db:"receipt_show_tenant_name" json:"receipt_show_tenant_name"`
 	// Sembunyikan wordmark Bookinaja di bawah nota (migration 000152). Hanya
-	// berefek untuk paket Pro — lihat ReceiptShowWordmark (nilai efektif).
+	// berefek untuk paket Pro - lihat ReceiptShowWordmark (nilai efektif).
 	ReceiptHideWordmark bool `db:"receipt_hide_wordmark" json:"receipt_hide_wordmark"`
 	// ReceiptShowWordmark = efektif (dihitung server): tampil kecuali hide && Pro.
 	ReceiptShowWordmark bool       `db:"-" json:"receipt_show_wordmark"`
@@ -761,7 +767,7 @@ type Tenant struct {
 	PaymentSetupSnoozedAt *time.Time `db:"payment_setup_snoozed_at" json:"payment_setup_snoozed_at,omitempty"`
 
 	// Cash drawer & sesi kas (migration 000076). WAJIB dipetakan: GetByID memakai
-	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field
+	// `SELECT * FROM tenants` dan sqlx berjalan mode aman - kolom tanpa field
 	// tujuan membuat seluruh scan gagal ("missing destination name
 	// cash_drawer_enabled"), jadi /admin/profile 404 untuk tenant yang belum
 	// ter-cache (mis. onboarding workspace baru).
@@ -770,7 +776,7 @@ type Tenant struct {
 	CashDrawerOpenOnCash  bool  `db:"cash_drawer_open_on_cash" json:"cash_drawer_open_on_cash"`
 	CashDrawerOpenOnPrint bool  `db:"cash_drawer_open_on_print" json:"cash_drawer_open_on_print"`
 	CashSessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
-	// Wajib tutup buku (tutup sesi kas) tiap hari — migration 000080.
+	// Wajib tutup buku (tutup sesi kas) tiap hari - migration 000080.
 	CashSessionRequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
 	// PIN laci kas ter-hash "saltHex:sha256Hex" (migration 000150); '' = tanpa PIN.
 	// WAJIB dipetakan (sqlx safe-mode, lihat catatan cash_drawer_enabled di atas).
@@ -779,12 +785,12 @@ type Tenant struct {
 	ManagerPinActions string `db:"manager_pin_actions" json:"-"`
 
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
-	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field
+	// `SELECT * FROM tenants` dan sqlx berjalan mode aman - kolom tanpa field
 	// tujuan membuat seluruh scan gagal ("missing destination name is_published").
 	IsPublished bool `db:"is_published" json:"is_published"`
 
 	// Discoverability "Makan di tempat" (migration 000085). WAJIB dipetakan:
-	// GetByID memakai `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field
+	// GetByID memakai `SELECT * FROM tenants` + sqlx mode aman - kolom tanpa field
 	// tujuan menggagalkan seluruh scan.
 	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
 	// MenuPublic = tampilkan section menu/produk di halaman publik. Terpisah dari
@@ -799,24 +805,24 @@ type Tenant struct {
 	IsDemo bool `db:"is_demo" json:"is_demo"`
 
 	// Alur bayar self-order (migration 000088): 'pay_first' (default) | 'pay_later'.
-	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.
+	// WAJIB dipetakan - `SELECT *` + sqlx mode aman.
 	SelfOrderPaymentTiming string `db:"self_order_payment_timing" json:"self_order_payment_timing"`
 
 	// Modul stok/inventory (migration 000103). WAJIB dipetakan: GetByID memakai
-	// `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field tujuan
+	// `SELECT * FROM tenants` + sqlx mode aman - kolom tanpa field tujuan
 	// menggagalkan seluruh scan sehingga /admin/profile 404.
-	InventoryEnabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+	InventoryEnabled bool `db:"inventory_enabled" json:"inventory_enabled"`
 
 	// Pertanyaan booking kustom (migration 000175). WAJIB dipetakan (SELECT *).
 	BookingQuestions JSONB `db:"booking_questions" json:"booking_questions"`
 
 	// Pengingat sesi untuk staff (migration 000176). WAJIB dipetakan (SELECT *).
-	StaffReminderSettings JSONB `db:"staff_reminder_settings" json:"staff_reminder_settings"`
-	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
-	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
+	StaffReminderSettings   JSONB `db:"staff_reminder_settings" json:"staff_reminder_settings"`
+	InventoryAllowNegative  bool  `db:"inventory_allow_negative" json:"inventory_allow_negative"`
+	InventoryAutoOutOfStock bool  `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
 
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
-	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya — `SELECT *` +
+	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya - `SELECT *` +
 	// sqlx mode aman: kolom tanpa field tujuan menggagalkan seluruh scan.
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 }
@@ -872,7 +878,7 @@ type PublicTenantProfile struct {
 	BusinessEmail    string         `db:"business_email" json:"business_email"`
 	InstagramURL     string         `db:"instagram_url" json:"instagram_url"`
 	TiktokURL        string         `db:"tiktok_url" json:"tiktok_url"`
-	// Sosial lain [{platform,handle}] (migration 000096) — ditampilkan di footer.
+	// Sosial lain [{platform,handle}] (migration 000096) - ditampilkan di footer.
 	Socials            JSONB  `db:"socials" json:"socials"`
 	MapIframeURL       string `db:"map_iframe_url" json:"map_iframe_url"`
 	GooglePlaceID      string `db:"google_place_id" json:"google_place_id"`
@@ -906,7 +912,7 @@ func menuLandingSection() LandingBuilderSection {
 }
 
 // DefaultLandingPageConfigForMode menyusun default landing sesuai app_mode: blok
-// commerce mengikuti model bisnis — booking_only → catalog, pos_only → menu,
+// commerce mengikuti model bisnis - booking_only → catalog, pos_only → menu,
 // booking_pos → keduanya. Selaras dgn frontend defaultPageBuilderConfig.
 func DefaultLandingPageConfigForMode(appMode string) LandingPageConfig {
 	var commerce []LandingBuilderSection
@@ -942,7 +948,7 @@ func DefaultLandingPageConfigForMode(appMode string) LandingPageConfig {
 	return LandingPageConfig{Version: 1, Sections: sections}
 }
 
-// DefaultLandingPageConfig — superset (booking_pos) untuk pemanggil lama.
+// DefaultLandingPageConfig - superset (booking_pos) untuk pemanggil lama.
 func DefaultLandingPageConfig() LandingPageConfig {
 	return DefaultLandingPageConfigForMode(AppModeBookingPos)
 }
@@ -1080,7 +1086,7 @@ func cloneLandingBuilderSection(section LandingBuilderSection) LandingBuilderSec
 
 // NormalizeLandingPageConfig menormalkan config landing dengan default & filter
 // mode-aware (appMode dari booking_form_config). pos_only membuang blok catalog,
-// booking_only membuang blok menu — analog contact/booking_form yang dipensiunkan.
+// booking_only membuang blok menu - analog contact/booking_form yang dipensiunkan.
 func NormalizeLandingPageConfig(input LandingPageConfig, appMode string) LandingPageConfig {
 	mode := NormalizeAppMode(appMode)
 	defaultConfig := DefaultLandingPageConfigForMode(mode)

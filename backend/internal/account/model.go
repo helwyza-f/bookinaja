@@ -146,7 +146,8 @@ type SignupResponse struct {
 	// Token sesi diterbitkan langsung saat daftar (verifikasi DITUNDA): owner
 	// bisa langsung masuk & menyiapkan bisnis; verifikasi email menjadi syarat
 	// sebelum Terbitkan, bukan tembok di depan.
-	Token string `json:"token,omitempty"`
+	Token        string `json:"token,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
 }
 
 type LoginReq struct {

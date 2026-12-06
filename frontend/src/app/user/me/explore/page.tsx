@@ -2,7 +2,7 @@
 
 // Jelajah berbasis lokasi (pintu "peta" dari Jelajah). Feed discover tidak
 // menyertakan koordinat, jadi surface ini menampilkan tempat yang dikelompokkan
-// per kota/area + pencarian — padanan web yang jujur untuk explore_map mobile.
+// per kota/area + pencarian - padanan web yang jujur untuk explore_map mobile.
 // Sumber: GET /user/me/discover/feed.
 
 import { useEffect, useMemo, useState } from "react";

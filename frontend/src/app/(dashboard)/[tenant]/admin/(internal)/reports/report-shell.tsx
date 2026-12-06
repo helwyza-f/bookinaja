@@ -1,6 +1,6 @@
 "use client";
 
-// Kerangka bersama SEMUA laporan web — mirror struktur reports_screen.dart mobile:
+// Kerangka bersama SEMUA laporan web - mirror struktur reports_screen.dart mobile:
 //   1. ReportHeader : ← Laporan · judul · aksi (export, dsb.)
 //   2. periode      : ReportPeriodBar (rentang) atau ReportAsOf (posisi kini)
 //   3. ReportHero   : SATU angka utama + baris konteks + Δ vs periode lalu
@@ -133,7 +133,7 @@ export function ReportCard({ children, className }: { children: ReactNode; class
   );
 }
 
-/** Δ% vs periode sebelumnya — sama dgn ReportBundle.deltaPct mobile (null bila tak bermakna). */
+/** Δ% vs periode sebelumnya - sama dgn ReportBundle.deltaPct mobile (null bila tak bermakna). */
 export function deltaPct(cur: number, prev: number): number | null {
   if (!prev) return null;
   return ((cur - prev) / Math.abs(prev)) * 100;

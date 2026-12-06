@@ -66,7 +66,7 @@ class DashboardScreen extends StatelessWidget {
               _quickStrip(quick),
             ]),
           );
-    // Pengingat sesi kas — kini juga di Home mode booking_pos (bukan hanya
+    // Pengingat sesi kas - kini juga di Home mode booking_pos (bukan hanya
     // pos_only). Hanya relevan saat kasir + sesi kas aktif; muat setelan/sesi
     // (opt-in) di post-frame agar tak memicu notify di tengah build.
     final cash = context.watch<CashController>();
@@ -79,13 +79,13 @@ class DashboardScreen extends StatelessWidget {
     }
     final needsShift = auth.kasirEnabled && cash.sessionEnabled && cash.session == null;
     final shiftBlock = needsShift ? const _OpenShiftCard() : null;
-    // Kartu setup — hanya owner (publish & setup = area owner).
+    // Kartu setup - hanya owner (publish & setup = area owner).
     final setupBlock = auth.isOwner ? const _SetupStatusCard() : null;
     final listsBlock = _listsBlock(context, dash);
 
     final tablet = context.isTablet;
-    // Tablet/landscape: dua kolom — kiri aksi & setup, kanan daftar sesi/agenda
-    // — supaya lebar termanfaatkan (bukan sekadar konten ter-center).
+    // Tablet/landscape: dua kolom - kiri aksi & setup, kanan daftar sesi/agenda
+    // - supaya lebar termanfaatkan (bukan sekadar konten ter-center).
     final Widget lower = tablet
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +132,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// Blok daftar (sesi aktif + berikutnya) — dipakai satu-kolom (HP) atau kolom
+  /// Blok daftar (sesi aktif + berikutnya) - dipakai satu-kolom (HP) atau kolom
   /// kanan (tablet). Menangani state loading/error/data.
   Widget _listsBlock(BuildContext context, DashboardController dash) {
     if (dash.error != null && !dash.loading) {
@@ -148,8 +148,8 @@ class DashboardScreen extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // Mode booking_pos: order kasir yang perlu ditindak (bon terbuka / belum
       // bayar / verifikasi bukti) ikut tampil di Home dengan baris aktual yang
-      // bisa langsung ditap — bukan hanya di tab POS.
-      // Kategori "Perlu ditindak" — urutan, teks & sumber SAMA dgn actionQueue
+      // bisa langsung ditap - bukan hanya di tab POS.
+      // Kategori "Perlu ditindak" - urutan, teks & sumber SAMA dgn actionQueue
       // web: order kasir terbuka / belum ditutup / lewat waktu / lewat jadwal /
       // perlu refund. Jumlah count = needsActionTotal (badge hero).
       if (_actions(dash).isNotEmpty) ...[
@@ -206,7 +206,7 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// Chip langganan mungil di header saat grace aktif — tenang, bisa diabaikan,
+/// Chip langganan mungil di header saat grace aktif - tenang, bisa diabaikan,
 /// warna ikut fase (Berakhir/Dibatasi/Terkunci). Tap → paywall kontekstual.
 class _GraceChip extends StatelessWidget {
   final SubView view;
@@ -236,7 +236,7 @@ class _GraceChip extends StatelessWidget {
   }
 }
 
-/// Kartu setup di dashboard — tampil hanya selama bisnis BELUM tayang. Memuat
+/// Kartu setup di dashboard - tampil hanya selama bisnis BELUM tayang. Memuat
 /// ringkasan onboarding sekali; begitu tenant diterbitkan, kartu ini hilang.
 class _SetupStatusCard extends StatefulWidget {
   const _SetupStatusCard();
@@ -280,7 +280,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     final repo = context.read<SettingsRepository>();
     final kasir = context.read<AuthController>().kasirEnabled;
     _wsSlug = context.read<AuthController>().workspace?.slug;
-    // Status "tutup ajakan" per-workspace — best-effort dari prefs.
+    // Status "tutup ajakan" per-workspace - best-effort dari prefs.
     if (_wsSlug != null) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -295,14 +295,14 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       final progress = OnboardingProgress.fromJson(res);
       if (mounted) setState(() => _p = progress);
       // First-run Product Tour (Lapis B): setelah bisnis terbit & belum pernah
-      // tour. Sekali per sesi app (guard statis) — flag server mencegah muncul
+      // tour. Sekali per sesi app (guard statis) - flag server mencegah muncul
       // lagi lintas device/sesi berikutnya.
       if (mounted && progress.isPublished && !progress.tourDone && !_tourShownThisSession) {
         _tourShownThisSession = true;
         await maybeShowProductTour(context, repo, shouldShow: true);
       }
     } catch (_) {}
-    // Status tayang "Makan di tempat" — untuk next-best-action pos_only setelah
+    // Status tayang "Makan di tempat" - untuk next-best-action pos_only setelah
     // kasir siap. Best-effort; hanya relevan untuk tenant kasir.
     if (kasir) {
       try {
@@ -330,7 +330,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   @override
   Widget build(BuildContext context) {
     // Buka app saat offline → progres gagal/kosong. Begitu Beranda berhasil
-    // dimuat ulang (koneksi kembali), muat ulang progres juga — dulu kartu
+    // dimuat ulang (koneksi kembali), muat ulang progres juga - dulu kartu
     // "Bisnismu belum tayang · 0/0" tertinggal sampai app ditutup.
     final dash = context.watch<DashboardController>();
     final p = _p;
@@ -368,7 +368,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
 
     // Next-best-action pos_only: kasir siap tapi belum terima order customer.
-    // Hanya untuk bisnis ber-tempat-duduk (self-order) — no-seating tak ditawari.
+    // Hanya untuk bisnis ber-tempat-duduk (self-order) - no-seating tak ditawari.
     final offersSelf = context.read<AuthController>().offersSelfOrder;
     if (offersSelf && kasirSetupDone && !_fnbPublished) {
       return Padding(
@@ -394,7 +394,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
                 ]),
               ),
               const Icon(Icons.arrow_forward_ios, size: 16, color: BK.ink3),
-              // Tutup ajakan (owner sengaja kasir-only) — tak muncul lagi.
+              // Tutup ajakan (owner sengaja kasir-only) - tak muncul lagi.
               GestureDetector(
                 onTap: _dismissKasirNudge,
                 behavior: HitTestBehavior.opaque,
@@ -418,7 +418,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       subtitle = 'Lengkapi $done/$total langkah: ${labels.noun} & pembayaran';
     } else if (ready) {
       icon = Icons.rocket_launch_outlined;
-      title = 'Siap terbit — bisnismu belum tayang';
+      title = 'Siap terbit, bisnismu belum tayang';
       subtitle = 'Terbitkan agar muncul ke pelanggan';
     } else {
       icon = Icons.storefront_outlined;
@@ -528,7 +528,7 @@ class _Header extends StatelessWidget {
             ],
           ]),
         ),
-        // Chip langganan di header — billing = urusan owner, staff tak lihat.
+        // Chip langganan di header - billing = urusan owner, staff tak lihat.
         // Grace (fase-aware) didahulukan; kalau tidak, tampilkan nudge trial.
         if (auth.isOwner && auth.graceActive) ...[
           _GraceChip(view: auth.subView),
@@ -574,7 +574,7 @@ class _RealtimeDot extends StatelessWidget {
           RealtimeConnectionState.connected => (BK.live, 'Realtime aktif'),
           RealtimeConnectionState.connecting => (BK.pend, 'Menyambung…'),
           RealtimeConnectionState.reconnecting => (BK.pend, 'Menyambung ulang…'),
-          RealtimeConnectionState.idle => (BK.ink3, 'Realtime mati — ketuk untuk sambung'),
+          RealtimeConnectionState.idle => (BK.ink3, 'Realtime mati, ketuk untuk sambung'),
         };
         return Tooltip(
           message: label,
@@ -646,7 +646,7 @@ class _HeroBadge extends StatelessWidget {
   }
 }
 
-/// Panel "kaca" berisi 3 stat sejajar dengan pembatas — nilai & label
+/// Panel "kaca" berisi 3 stat sejajar dengan pembatas - nilai & label
 /// ellipsis-safe (tak pernah terpotong). value null = skeleton.
 class _HeroStatPanel extends StatelessWidget {
   final List<(String label, String? value)> stats;
@@ -705,7 +705,7 @@ class _HeroShell extends StatefulWidget {
   // nilai hero (omzet). Pilihan disimpan di prefs (shared key home_omzet_hidden)
   // agar konsisten antar mode & antar sesi.
   final bool maskable;
-  // Bila true: saat disembunyikan, nilai stat panel ikut di-mask (hero kasir —
+  // Bila true: saat disembunyikan, nilai stat panel ikut di-mask (hero kasir -
   // Transaksi/Diterima/Piutang bersifat finansial). Hero booking (stat operasional)
   // biarkan false agar hitungan booking tetap terlihat.
   final bool maskStats;
@@ -812,7 +812,7 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loading = dash.loading;
-    // Sesi live yang sudah lewat waktu ikut dihitung "perlu aksi" — kalau tidak,
+    // Sesi live yang sudah lewat waktu ikut dihitung "perlu aksi" - kalau tidak,
     // hero bisa bilang "Semua beres" padahal ada sesi overtime menganga.
     final needs = dash.needsActionTotal;
     return _HeroShell(
@@ -840,7 +840,7 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// Aksi cepat: kartu lebar-tetap dalam strip horizontal yang bisa di-scroll —
+/// Aksi cepat: kartu lebar-tetap dalam strip horizontal yang bisa di-scroll -
 /// berapa pun jumlahnya tak pernah terpotong (beda dari row sama-lebar dulu).
 class _QuickAction extends StatelessWidget {
   final IconData icon;
@@ -941,7 +941,7 @@ class _LiveRow extends StatelessWidget {
 }
 
 /// Tile dashboard: kartu sendiri dgn strip warna penuh di kiri (status waktu)
-/// — padanan `border-l-4` + kartu berjarak di web.
+/// - padanan `border-l-4` + kartu berjarak di web.
 class _TileCard extends StatelessWidget {
   final Color strip;
   final VoidCallback? onTap;
@@ -971,14 +971,14 @@ class _TileCard extends StatelessWidget {
 
 typedef _Act = ({String kind, String label, int count, String detail, IconData icon, Color color});
 
-/// Item "Perlu ditindak" — urutan & teks sama dgn actionQueue web.
+/// Item "Perlu ditindak" - urutan & teks sama dgn actionQueue web.
 List<_Act> _actions(DashboardController d) => [
       if (d.posNeedsAction > 0)
         (kind: 'pos', label: 'Order kasir terbuka', count: d.posNeedsAction, detail: 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.', icon: Icons.schedule_rounded, color: BK.accent),
       if (d.overtimeCount > 0)
         (kind: 'overtime', label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
       if (d.overdueCount > 0)
-        (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
+        (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
       if (d.unpaidCount > 0)
         (kind: 'unpaid', label: 'Belum lunas', count: d.unpaidCount, detail: 'Booking sudah selesai tapi masih ada tagihan.', icon: Icons.account_balance_wallet_outlined, color: BK.pend),
       if (d.refundCount > 0)
@@ -996,10 +996,10 @@ class _ActionListScreen extends StatelessWidget {
 
   static const _hints = {
     'pos': 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.',
-    'overtime': 'Sudah melewati jam selesai — akhiri atau perpanjang sesi.',
-    'overdue': 'Belum dimulai padahal jadwal sudah lewat — tandai tidak hadir, mulai, atau batalkan.',
-    'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas — buka lalu catat pelunasan.',
-    'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku — kembalikan dana.',
+    'overtime': 'Sudah melewati jam selesai, akhiri atau perpanjang sesi.',
+    'overdue': 'Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.',
+    'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas, buka lalu catat pelunasan.',
+    'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku, kembalikan dana.',
   };
 
   @override
@@ -1375,7 +1375,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       final isSwitch = _boundSlug != null; // bukan mount pertama
       final auth = context.read<AuthController>();
       _boundSlug = slug;
-      // Muat hanya yang berizin — staff tanpa reports.read/pos.read tetap dapat
+      // Muat hanya yang berizin - staff tanpa reports.read/pos.read tetap dapat
       // dashboard terbatas, bukan 403.
       _yesterday = (auth.canAny(const [Perm.reportsBooking, Perm.reportsCashier]) || auth.can(Perm.dashboardRead))
           ? _loadYesterday()
@@ -1385,7 +1385,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
         context.read<ReportsController>().refresh();
       }
     }
-    // Setelan/sesi kas (opt-in) — supaya dashboard bisa mengingatkan bila fitur
+    // Setelan/sesi kas (opt-in) - supaya dashboard bisa mengingatkan bila fitur
     // sesi kas aktif tapi belum ada shift dibuka hari ini. bindTenant membuang
     // state kas milik workspace lama saat berpindah.
     context.read<CashController>().bindTenant(slug);
@@ -1439,7 +1439,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     // Tanpa float awal, kas fisik mustahil direkonsiliasi di tutup buku.
     final needsShift = cash.sessionEnabled && cash.session == null;
     // Aksi cepat kasir gated per izin peran (owner selalu lolos). "Kasir" (buat
-    // order), "Pesanan", & "Laporan" sudah jadi tombol tengah / destinasi nav —
+    // order), "Pesanan", & "Laporan" sudah jadi tombol tengah / destinasi nav -
     // tak diulang di sini agar tak redundan. Sisakan yang tak ada di nav: Menu
     // F&B (sering diubah kasir) & Biaya.
     final catLabels = catalogLabels(auth.businessCategory);
@@ -1582,13 +1582,13 @@ class _KasirHero extends StatelessWidget {
         shadow: BK.shadowHero,
         label: 'OMZET HARI INI',
         value: 'Perlu izin laporan',
-        stats: [('Transaksi', '—'), ('Diterima', '—'), ('Piutang', '—')],
+        stats: [('Transaksi', '-'), ('Diterima', '-'), ('Piutang', '-')],
       );
     }
     final b = state.data;
     final loading = state.isLoading;
     final ready = !loading && b != null;
-    // Tren omzet vs kemarin (data sudah ada di kasir) — jadi sub-label hero.
+    // Tren omzet vs kemarin (data sudah ada di kasir) - jadi sub-label hero.
     final Widget? sub = !ready
         ? null
         : FutureBuilder<ReportBundle>(
@@ -1623,7 +1623,7 @@ class _KasirHero extends StatelessWidget {
             },
           );
     return _HeroShell(
-      // Satu bahasa visual dengan hero booking (heroGradient tinta) — mode
+      // Satu bahasa visual dengan hero booking (heroGradient tinta) - mode
       // dibedakan lewat nama workspace, nav, & label stat, bukan warna hero.
       gradient: BK.heroGradient,
       shadow: BK.shadowHero,
@@ -1646,7 +1646,7 @@ class _KasirHero extends StatelessWidget {
   }
 }
 
-/// Ajakan buka shift kas — tampil di dashboard kasir saat fitur sesi kas aktif
+/// Ajakan buka shift kas - tampil di dashboard kasir saat fitur sesi kas aktif
 /// tapi belum ada shift dibuka hari ini. Tap → buka sheet kas (buka shift).
 class _OpenShiftCard extends StatelessWidget {
   const _OpenShiftCard();
@@ -1865,7 +1865,7 @@ class _AttentionOrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Judul: nama pemesan bila ada; kalau tidak, nomor bon ringkas ("Bon #F9F586")
-    // — bukan nomor SO panjang yang teknis.
+    // - bukan nomor SO panjang yang teknis.
     final customer = _cleanLabel(order.customerName);
     final num = _cleanLabel(order.orderNumber);
     final shortNum = num.contains('-') ? num.split('-').last : num;
@@ -1873,7 +1873,7 @@ class _AttentionOrderRow extends StatelessWidget {
         ? customer
         : (shortNum.isNotEmpty ? 'Bon #$shortNum' : 'Bon terbuka');
     // Status ringkas + warnanya sesuai keadaan aktual (perlu verifikasi vs bon
-    // terbuka vs lunas-tapi-terbuka) — tak lagi selalu "Bon terbuka".
+    // terbuka vs lunas-tapi-terbuka) - tak lagi selalu "Bon terbuka".
     final needsVerify = order.attempts.any((a) => a.isPending);
     final (String stateLabel, Color stateColor) = needsVerify
         ? ('Perlu verifikasi', BK.pend)
@@ -1953,6 +1953,6 @@ String _humanClock(DateTime d) {
 String _cleanLabel(String raw) {
   final s = raw.trim();
   if (s.isEmpty) return '';
-  if (s == '-' || s.toLowerCase() == 'null' || s == '—') return '';
+  if (s == '-' || s.toLowerCase() == 'null' || s == '-') return '';
   return s;
 }

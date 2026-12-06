@@ -185,7 +185,7 @@ export default function PricingPage({
               Semua paket bisa dipakai untuk{" "}
               <strong className="font-semibold text-foreground">Booking</strong>,{" "}
               <strong className="font-semibold text-foreground">Kasir/POS</strong>,
-              atau keduanya. Harga mengikuti kebutuhan tim & fitur — bukan modenya.
+              atau keduanya. Harga mengikuti kebutuhan tim & fitur, bukan modenya.
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               {[
@@ -226,7 +226,7 @@ export default function PricingPage({
                     </span>
                     <span className="hidden sm:inline">
                       Trial membuka fitur Pro selama 30 hari. Kalau belum
-                      berlangganan, data & booking berjalan tetap aman — tapi
+                      berlangganan, data & booking berjalan tetap aman, tapi
                       fitur otomatis (kasir, pembayaran online, laporan)
                       nonaktif sampai kamu memilih paket.
                     </span>
@@ -370,7 +370,7 @@ export default function PricingPage({
                         </span>
                       </div>
                       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                        Harga khusus & kuota terbatas — tanya tim kami via WhatsApp.
+                        Harga khusus & kuota terbatas, tanya tim kami via WhatsApp.
                       </p>
                     </>
                   ) : (

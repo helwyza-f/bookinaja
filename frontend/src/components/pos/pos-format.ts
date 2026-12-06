@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 
 // Helper format & waktu murni untuk POS control hub. Diekstrak dari
-// pos-control-hub.tsx (pecah file raksasa) — tanpa perubahan logika.
+// pos-control-hub.tsx (pecah file raksasa) - tanpa perubahan logika.
 
 export function formatIDR(value: number) {
   return new Intl.NumberFormat("id-ID").format(Number(value || 0));
@@ -47,14 +47,14 @@ export function getPaymentStatusLabel(status: string, balanceDue: number) {
 }
 
 // Warna semantik BK (disalin dari mobile theme.dart) agar chip identik.
-// Catatan: state "menunggu" tak lagi oranye — disatukan ke biru brand Bookinaja
+// Catatan: state "menunggu" tak lagi oranye - disatukan ke biru brand Bookinaja
 // (lihat theme.dart: oranye sudah dipensiunkan). Hijau=lunas, merah=gagal/batal.
 const BK_ACCENT = "#2F6BFF";
 const BK_LIVE = "#12B76A";
 const BK_CRIT = "#F04438";
 const BK_INK3 = "#8A93A8";
 
-// Label status sales order (kasir) — identik mobile kasir_order_detail._statusLabel.
+// Label status sales order (kasir) - identik mobile kasir_order_detail._statusLabel.
 export function getSalesOrderStatusLabel(status: string) {
   switch (status) {
     case "open":
@@ -72,7 +72,7 @@ export function getSalesOrderStatusLabel(status: string) {
   }
 }
 
-// Warna dot status order — identik mobile _statusColor.
+// Warna dot status order - identik mobile _statusColor.
 export function getSalesOrderStatusColor(status: string) {
   switch (status) {
     case "open":
@@ -88,7 +88,7 @@ export function getSalesOrderStatusColor(status: string) {
   }
 }
 
-// Label status pembayaran kasir — identik mobile _payLabel.
+// Label status pembayaran kasir - identik mobile _payLabel.
 export function getKasirPayLabel(status: string) {
   switch (status) {
     case "settled":
@@ -113,7 +113,7 @@ export function getKasirPayLabel(status: string) {
   }
 }
 
-// Warna dot status pembayaran kasir — identik mobile _paymentColor.
+// Warna dot status pembayaran kasir - identik mobile _paymentColor.
 export function getKasirPayColor(status: string) {
   switch (status) {
     case "settled":
@@ -129,7 +129,7 @@ export function getKasirPayColor(status: string) {
   }
 }
 
-// Label metode bayar ramah — identik mobile _methodLabel.
+// Label metode bayar ramah - identik mobile _methodLabel.
 export function getKasirMethodLabel(method: string, label = "") {
   const k = (method || "").toLowerCase().trim();
   if (!k) return "-";

@@ -8,7 +8,7 @@ import (
 // Konversi satuan sederhana per-keluarga (baked-in, bukan per tenant).
 // Stok bahan disimpan dalam satuan DASAR keluarga: berat=g, volume=ml, hitung=pcs.
 // Konversi lintas-keluarga ditolak. Satuan tak dikenal diperlakukan sebagai
-// keluarga tunggal atas dirinya sendiri (faktor 1) — aman, tak memblokir data lama.
+// keluarga tunggal atas dirinya sendiri (faktor 1) - aman, tak memblokir data lama.
 
 type unitDef struct {
 	base   string
@@ -60,7 +60,7 @@ func unitInfo(u string) unitDef {
 // baseUnitOf mengembalikan satuan dasar dari keluarga satuan tsb.
 func baseUnitOf(u string) string { return unitInfo(u).base }
 
-// ConvertToBase (ekspor) — dipakai modul lain (mis. fnb catalog overlay).
+// ConvertToBase (ekspor) - dipakai modul lain (mis. fnb catalog overlay).
 func ConvertToBase(qty float64, fromUnit string) float64 { return convertToBase(qty, fromUnit) }
 
 // SameUnitFamily = ekspor sameFamily (validasi satuan efek stok opsi menu).

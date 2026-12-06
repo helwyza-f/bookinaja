@@ -2,7 +2,7 @@
 ///
 /// Data lama bisa berisi nilai campur ("Drink", "FOOD", "SNACK", "makanan").
 /// Fungsi ini menyeragamkan tampilan di semua layar (menu admin & kasir) tanpa
-/// perlu migrasi data — nilai mentah dipetakan saat render.
+/// perlu migrasi data - nilai mentah dipetakan saat render.
 library;
 
 /// Tiga kategori kanonik yang dipakai selector di form menu.

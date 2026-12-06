@@ -70,7 +70,7 @@ export default function OwnerDetailPage({ params }: { params: Promise<{ id: stri
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
-          {/* Level 1 — Owner: ringkas, satu kartu. */}
+          {/* Level 1 - Owner: ringkas, satu kartu. */}
           <Card>
             <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 p-5 text-sm">
               <Info label="WhatsApp" node={<WaLink phone={a.phone} />} />
@@ -81,7 +81,7 @@ export default function OwnerDetailPage({ params }: { params: Promise<{ id: stri
             </CardContent>
           </Card>
 
-          {/* Level 2 — Bisnis, Level 3 — Staff di dalamnya. */}
+          {/* Level 2 - Bisnis, Level 3 - Staff di dalamnya. */}
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-muted-foreground">Bisnis</h3>
             {workspaces.length === 0 && (

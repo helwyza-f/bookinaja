@@ -32,7 +32,7 @@ import 'tenant_profile_screen.dart';
 import 'review_widgets.dart';
 
 /// Detail satu booking milik customer: jadwal, rincian pesanan, status & riwayat
-/// pembayaran, plus aksi — lanjut bayar / batalkan / reschedule, dan live-session
+/// pembayaran, plus aksi - lanjut bayar / batalkan / reschedule, dan live-session
 /// (mulai/selesai/perpanjang, tambah F&B & add-on) saat sesi berjalan. Live via
 /// realtime channel booking customer.
 class CustomerBookingDetailScreen extends StatefulWidget {
@@ -244,7 +244,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   _sectionLabel('Riwayat pembayaran'),
                   _attemptsCard(d),
                 ],
-                // Timeline aktivitas — komponen bersama (paritas admin): ikon/warna
+                // Timeline aktivitas - komponen bersama (paritas admin): ikon/warna
                 // per-event + lipat kejadian lama. Dulu hanya ada di web & admin.
                 if (d.events.isNotEmpty) ...[
                   _sectionLabel('Timeline'),
@@ -327,7 +327,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }
   }
 
-  // Baris petunjuk ringkas (satu kalimat) — pengganti kartu Langkah.
+  // Baris petunjuk ringkas (satu kalimat) - pengganti kartu Langkah.
   Widget _hintLine(IconData icon, String text) => Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
@@ -434,7 +434,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }, success: '$n add-on ditambahkan');
   }
 
-  // Kalimat langkah berikutnya — mirror resolveNextStep, disesuaikan mobile
+  // Kalimat langkah berikutnya - mirror resolveNextStep, disesuaikan mobile
   // (aksi inline di layar ini, bukan halaman live terpisah).
   String _nextStep(BookingDetail d) {
     final p = d.paymentStatus;
@@ -460,7 +460,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       final online = p == 'pending' || p == 'partial_paid' || p == 'failed' || p == 'expired';
       return online
           ? 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.'
-          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(due)} — lunasi di tempat/kasir.';
+          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(due)}, lunasi di tempat/kasir.';
     }
     if (s == 'completed') {
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
@@ -469,7 +469,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   // --- Banner batas waktu hold (pending belum bayar) ---
-  // Slot tak lagi "akan dilepas otomatis" bila admin sudah override DP —
+  // Slot tak lagi "akan dilepas otomatis" bila admin sudah override DP -
   // sesi diizinkan mulai tanpa bayar, backend pun tak meng-expire hold-nya.
   bool _holdActive(BookingDetail d) =>
       d.statusRaw == 'pending' &&
@@ -645,7 +645,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }
   }
 
-  // Label seksi seragam (detail_kit) — dipakai di atas kartu.
+  // Label seksi seragam (detail_kit) - dipakai di atas kartu.
   bool _canAddToCalendar(BookingDetail d) {
     if (const ['cancelled', 'completed', 'expired', 'no_show'].contains(d.statusRaw)) return false;
     final end = DateTime.tryParse(d.endTime);
@@ -799,11 +799,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     );
   }
 
-  // Kalimat penjelas status bayar — port paymentStatusMeta.hint di web.
+  // Kalimat penjelas status bayar - port paymentStatusMeta.hint di web.
   String _paymentHint(BookingDetail d) {
     if (d.isPaymentSettled) return 'Pembayaran booking sudah masuk di sistem.';
     // Booking terminal (batal/no-show/kedaluwarsa): tak ada tagihan tersisa untuk
-    // dibayar — jangan ajak bayar.
+    // dibayar - jangan ajak bayar.
     if (d.statusRaw == 'cancelled' || d.statusRaw == 'canceled') {
       return 'Booking dibatalkan. Tidak ada pembayaran yang perlu diselesaikan.';
     }
@@ -835,7 +835,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       default:
         // Bayar di tempat (mode none) & belum lunas → beri tahu sisa tagihannya.
         if (d.balanceDue > 0) {
-          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)} — bayar langsung di tempat/kasir saat datang.';
+          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)}, bayar langsung di tempat/kasir saat datang.';
         }
         return 'Status pembayaran berubah otomatis setelah kamu bayar atau admin memverifikasi.';
     }
@@ -876,7 +876,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Thumbnail bukti sebagai leading (ketuk perbesar) — di luar area teks
+          // Thumbnail bukti sebagai leading (ketuk perbesar) - di luar area teks
           // agar tak berebut lebar dengan pill status.
           if (a.hasProof) ...[
             GestureDetector(
@@ -1205,7 +1205,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     // mengikuti kebijakan tenant.
     final unpaid = d.paidAmount <= 0;
     final consequence = unpaid
-        ? 'Booking ini belum dibayar — pembatalan gratis, tanpa biaya.'
+        ? 'Booking ini belum dibayar, pembatalan gratis, tanpa biaya.'
         : 'Kamu sudah membayar Rp${rupiah(d.paidAmount)}. Pengembalian dana mengikuti kebijakan tenant.';
     final ctrl = TextEditingController();
     return showDialog<String>(
@@ -1266,7 +1266,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         ],
       );
 
-  // Map TimelineEvent → entry (ikon/warna per jenis) — selaras timeline admin.
+  // Map TimelineEvent → entry (ikon/warna per jenis) - selaras timeline admin.
   DetailTimelineEntry _bookingEntry(TimelineEvent e) {
     final t = e.title.toLowerCase();
     IconData icon;

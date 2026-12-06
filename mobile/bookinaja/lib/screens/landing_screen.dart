@@ -17,7 +17,7 @@ class LandingScreen extends StatelessWidget {
   void _openBrowse(BuildContext context) => Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const DiscoverScreen(isGuest: true)));
 
-  /// Semua opsi masuk/daftar dikumpulkan di satu sheet — Landing tetap tenang.
+  /// Semua opsi masuk/daftar dikumpulkan di satu sheet - Landing tetap tenang.
   void _openAuthSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -71,7 +71,7 @@ class LandingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BkAuthScaffold(
       title: 'Pesan tempat & makanan,\ntanpa antre',
-      subtitle: 'Lihat tempat, pesan slot atau menu, bayar — semua dari sini.',
+      subtitle: 'Lihat tempat, pesan slot atau menu, bayar, semua dari sini.',
       mascotSize: 112,
       fields: [
         // Aksi utama tunggal: langsung ke nilai (browse) tanpa daftar.
@@ -103,7 +103,7 @@ class LandingScreen extends StatelessWidget {
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: BK.ink3),
             // Arahkan ke DAFTAR bisnis (Signup: Google + email). Owner lama tinggal
-            // ketuk "Masuk" di footer Signup — tak perlu dua pintu di Landing.
+            // ketuk "Masuk" di footer Signup - tak perlu dua pintu di Landing.
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SignupScreen())),
             icon: const Icon(Icons.store_mall_directory_outlined, size: 16),

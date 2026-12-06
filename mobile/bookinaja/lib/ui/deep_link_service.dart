@@ -20,7 +20,7 @@ import 'nav_key.dart';
 import 'app_shell.dart';
 import 'toast.dart';
 
-/// Router deep-link terpusat — SATU tempat memetakan tautan/notifikasi ke
+/// Router deep-link terpusat - SATU tempat memetakan tautan/notifikasi ke
 /// layar. Sumbernya dua: (1) tautan masuk (app_links: custom scheme `bookinaja://`
 /// & App/Universal Links `https://bookinaja.com/...`), (2) data payload FCM
 /// (dari [PushService]). Keduanya diarahkan ke [handleUri].
@@ -194,7 +194,7 @@ class DeepLinkService {
     }
 
     // Tenant landing (pintu utama B2B2C): `bookinaja://tenant/<slug>` atau
-    // `.../t/<slug>`. Guest boleh browse & menyusun booking/order — auth digate
+    // `.../t/<slug>`. Guest boleh browse & menyusun booking/order - auth digate
     // saat commit (Book / kirim), bukan di sini.
     final tni = segs.contains('tenant')
         ? segs.indexOf('tenant')
@@ -208,7 +208,7 @@ class DeepLinkService {
       return;
     }
 
-    // Detail order — sesi staff (punya workspace) → layar kasir; sesi customer
+    // Detail order - sesi staff (punya workspace) → layar kasir; sesi customer
     // → layar detail order customer. Sebelumnya selalu mendarat di layar kasir.
     final oi = segs.indexOf('order');
     if (oi >= 0 && oi + 1 < segs.length) {
@@ -229,7 +229,7 @@ class DeepLinkService {
       return;
     }
 
-    // Detail booking — sesi admin (punya workspace) → layar admin; selain itu
+    // Detail booking - sesi admin (punya workspace) → layar admin; selain itu
     // → layar customer. Ini memperbaiki tap notif staff yang dulu selalu
     // mendarat di layar customer.
     final bi = segs.indexOf('booking');
@@ -263,7 +263,7 @@ class DeepLinkService {
     }
 
     // Tidak cocok pola internal apa pun. Bila ini tautan web (http/https),
-    // buka di browser eksternal — mendukung notif broadcast yg menautkan web.
+    // buka di browser eksternal - mendukung notif broadcast yg menautkan web.
     if (uri.scheme == 'http' || uri.scheme == 'https') {
       // ignore: discarded_futures
       launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -41,7 +41,7 @@ class ExpenseRepository {
     return res is Map ? Expense.fromJson(Map<String, dynamic>.from(res)) : e;
   }
 
-  /// PUT hanya mengembalikan pesan sukses, bukan objek — pemanggil sebaiknya
+  /// PUT hanya mengembalikan pesan sukses, bukan objek - pemanggil sebaiknya
   /// memuat ulang daftar.
   Future<void> update(String id, Expense e) async {
     await _api.put('/expenses/$id', body: e.toInput());

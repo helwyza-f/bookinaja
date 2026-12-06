@@ -20,7 +20,7 @@ type customerPusher interface {
 	PushToCustomer(ctx context.Context, customerID, title, body string, data map[string]string)
 }
 
-// staffPusher dipenuhi oleh push.Service — push ke seluruh token staff tenant.
+// staffPusher dipenuhi oleh push.Service - push ke seluruh token staff tenant.
 type staffPusher interface {
 	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
 }

@@ -1,6 +1,6 @@
 "use client";
 
-// Promo BOGO (beli 1 gratis 1 lintas-booking) — Jalur A. Booking tetap 1
+// Promo BOGO (beli 1 gratis 1 lintas-booking) - Jalur A. Booking tetap 1
 // lapangan/1 transaksi; sistem memasangkan booking customer yang sama pada
 // jam & durasi yang sama di dalam window promo, lalu menggratiskan tiap
 // (buy+get) lapangan sebanyak `get`. Kontrak: GET/POST /admin/bogo-promos,

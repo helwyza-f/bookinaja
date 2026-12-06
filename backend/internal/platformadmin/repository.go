@@ -27,7 +27,7 @@ type DiscoveryFeedSetting struct {
 }
 
 // SetTenantPlan menetapkan (plan, status, period) yang koheren untuk sebuah
-// tenant — dipakai platform admin untuk menguji tiap tier tanpa lewat bayar.
+// tenant - dipakai platform admin untuk menguji tiap tier tanpa lewat bayar.
 func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choice string) error {
 	var plan, status string
 	days := 0
@@ -44,7 +44,7 @@ func (r *Repository) SetTenantPlan(ctx context.Context, tenantID uuid.UUID, choi
 		plan, status, days = "scale", "active", 30
 	case "lifetime":
 		// Lifetime Deal = fitur Pro, aktif TANPA tanggal berakhir. Penanda
-		// lifetime diturunkan dari (status active + period_end NULL) — jalur
+		// lifetime diturunkan dari (status active + period_end NULL) - jalur
 		// bayar langganan biasa selalu mengisi period_end.
 		_, err := r.db.ExecContext(ctx, `
 			UPDATE tenants
@@ -2068,7 +2068,7 @@ func mustJSON(value any) string {
 }
 
 // =============================================================================
-// PLAN PRICING — harga langganan (bulanan/tahunan) tersimpan di
+// PLAN PRICING - harga langganan (bulanan/tahunan) tersimpan di
 // platform_feature_settings key 'plan_pricing'. Admin bisa ubah tanpa deploy.
 // =============================================================================
 
@@ -2132,7 +2132,7 @@ func (r *Repository) UpdatePlanPricing(ctx context.Context, plans map[string]Pla
 }
 
 // =============================================================================
-// BILLING LIFECYCLE — durasi trial & ambang eskalasi grace (period/phase).
+// BILLING LIFECYCLE - durasi trial & ambang eskalasi grace (period/phase).
 // Disimpan di platform_feature_settings key 'billing_lifecycle'.
 // =============================================================================
 
@@ -2193,7 +2193,7 @@ func (r *Repository) UpdateBillingLifecycle(ctx context.Context, cfg BillingLife
 }
 
 // =============================================================================
-// OTP LOGS — audit pengiriman OTP (metadata saja, tanpa kode).
+// OTP LOGS - audit pengiriman OTP (metadata saja, tanpa kode).
 // =============================================================================
 
 type OtpLog struct {
@@ -2273,7 +2273,7 @@ func (r *Repository) ListOtpLogs(ctx context.Context, status, q string, page, pa
 }
 
 // =============================================================================
-// BROADCAST TARGETS — daftar id untuk kirim notifikasi massal.
+// BROADCAST TARGETS - daftar id untuk kirim notifikasi massal.
 // =============================================================================
 
 // ListActiveTenantIDs mengembalikan id tenant yang tidak suspended.
@@ -2298,7 +2298,7 @@ func (r *Repository) ListCustomerIDs(ctx context.Context, tenantID string) ([]st
 }
 
 // =============================================================================
-// APP VERSION — kontrol update (soft/force) di platform_feature_settings key
+// APP VERSION - kontrol update (soft/force) di platform_feature_settings key
 // 'app_version'. App mobile cek build number-nya vs latest/min per platform.
 // =============================================================================
 
@@ -2404,7 +2404,7 @@ func (r *Repository) SetTenantPeriodEnd(ctx context.Context, tenantID uuid.UUID,
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return errors.New("tenant tidak ditemukan atau masih paket Free — ubah paket dulu")
+		return errors.New("tenant tidak ditemukan atau masih paket Free, ubah paket dulu")
 	}
 	return nil
 }

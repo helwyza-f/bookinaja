@@ -1,4 +1,4 @@
-// Contoh pertanyaan booking per jenis bisnis — mirror mobile
+// Contoh pertanyaan booking per jenis bisnis - mirror mobile
 // lib/utils/booking_question_templates.dart. Kategori kanonik + fallback kata
 // kunci utk kategori teks bebas ("STUDIO PHOTOGRAPHY", "studio_makeup", …).
 import type { BookingQuestion } from "@/components/booking/booking-questions";

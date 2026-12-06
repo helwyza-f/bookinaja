@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Notifier ringan untuk memindah tab [CustomerHomeShell] dari luar tanpa
-/// menyimpan referensi state — mis. setelah pembayaran sukses, lompat ke
+/// menyimpan referensi state - mis. setelah pembayaran sukses, lompat ke
 /// "Booking Saya" agar customer langsung melihat booking yang baru dibuat.
 class CustomerShellTab {
   CustomerShellTab._();
@@ -9,7 +9,7 @@ class CustomerShellTab {
   static final ValueNotifier<int> index = ValueNotifier<int>(discover);
 
   // Feed Jelajah kini gabungan (booking + makan) → tab Makan dihapus.
-  // Scan (self-order QR) BUKAN tab (tak punya halaman di IndexedStack) — ia aksi
+  // Scan (self-order QR) BUKAN tab (tak punya halaman di IndexedStack) - ia aksi
   // FAB tengah di nav yang membuka TableScanScreen, jadi tak diberi index di sini.
   static const int discover = 0; // Jelajah (booking + makan)
   static const int bookings = 1; // Aktivitas (booking & pesanan saya)

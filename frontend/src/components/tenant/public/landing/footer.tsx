@@ -129,7 +129,7 @@ function socialDisplay(platform: string, raw: string) {
   return p === "instagram" || p === "tiktok" ? `@${bare}` : (t.startsWith("@") ? t : bare);
 }
 
-/** Slot kosong bertanda data-field untuk pratinjau owner — dashed, redup,
+/** Slot kosong bertanda data-field untuk pratinjau owner - dashed, redup,
  *  jadi "Lihat di halaman" tetap punya target walau field belum diisi. */
 function FieldPlaceholder({
   field,
@@ -408,7 +408,7 @@ export function TenantFooter({
                     </p>
                     <p className={cn("text-sm font-semibold leading-relaxed", bodyTextClass)}>
                       {profile.open_time && profile.close_time
-                        ? `${profile.open_time} — ${profile.close_time}`
+                        ? `${profile.open_time} - ${profile.close_time}`
                         : "Jam buka akan tampil di sini."}
                     </p>
                     <p className={cn("text-xs", lowContrastTextClass)}>

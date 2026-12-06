@@ -251,7 +251,7 @@ func (h *Handler) GetAnalyticsSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, summary)
 }
 
-// GetAdvancedAnalytics — analitik lanjutan (fitur Pro, di-gate di router):
+// GetAdvancedAnalytics - analitik lanjutan (fitur Pro, di-gate di router):
 // jam sibuk, hari sibuk, retensi (baru vs kembali).
 func (h *Handler) GetAdvancedAnalytics(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
@@ -932,7 +932,7 @@ func (h *Handler) SendReceiptWhatsApp(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// MarkRefunded POST /bookings/:id/refunded — tandai refund manual sudah dilakukan.
+// MarkRefunded POST /bookings/:id/refunded - tandai refund manual sudah dilakukan.
 func (h *Handler) MarkRefunded(c *gin.Context) {
 	var req struct {
 		Note string `json:"note"`
@@ -945,7 +945,7 @@ func (h *Handler) MarkRefunded(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "REFUND DITANDAI SELESAI"})
 }
 
-// POST /bookings/:id/items — tambah item ke rincian (paket/add-on/menu/biaya lain).
+// POST /bookings/:id/items - tambah item ke rincian (paket/add-on/menu/biaya lain).
 func (h *Handler) AddBookingItem(c *gin.Context) {
 	var req AddBookingItemReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -959,7 +959,7 @@ func (h *Handler) AddBookingItem(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "ITEM DITAMBAHKAN"})
 }
 
-// DELETE /bookings/:id/items/:kind/:item_id — kurangi 1 unit (kind: option|order).
+// DELETE /bookings/:id/items/:kind/:item_id - kurangi 1 unit (kind: option|order).
 // PIN manajer bila tenant mengaktifkannya.
 func (h *Handler) ReduceBookingItem(c *gin.Context) {
 	if err := h.service.ReduceBookingItem(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string),
@@ -970,7 +970,7 @@ func (h *Handler) ReduceBookingItem(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "ITEM DIKURANGI"})
 }
 
-// PUT /bookings/:id/package-swap/:item_id — ganti paket awal (PIN manajer bila aktif).
+// PUT /bookings/:id/package-swap/:item_id - ganti paket awal (PIN manajer bila aktif).
 func (h *Handler) SwapBookingPackage(c *gin.Context) {
 	var req struct {
 		ItemID string `json:"item_id"`
@@ -987,7 +987,7 @@ func (h *Handler) SwapBookingPackage(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "PAKET DIGANTI"})
 }
 
-// PUT /bookings/:id/form-answers — admin mengubah jawaban pertanyaan booking.
+// PUT /bookings/:id/form-answers - admin mengubah jawaban pertanyaan booking.
 func (h *Handler) UpdateFormAnswers(c *gin.Context) {
 	var req struct {
 		FormAnswers []bookingform.AnswerInput `json:"form_answers"`
@@ -1004,7 +1004,7 @@ func (h *Handler) UpdateFormAnswers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"form_answers": answers})
 }
 
-// AttachLoyaltyReward POST /bookings/:id/loyalty-reward — pasang hadiah stempel.
+// AttachLoyaltyReward POST /bookings/:id/loyalty-reward - pasang hadiah stempel.
 func (h *Handler) AttachLoyaltyReward(c *gin.Context) {
 	if err := h.service.SetLoyaltyReward(c.Request.Context(), c.MustGet("tenantID").(string), c.Param("id"), true, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
@@ -1013,11 +1013,29 @@ func (h *Handler) AttachLoyaltyReward(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "HADIAH DIPASANG"})
 }
 
-// DetachLoyaltyReward DELETE /bookings/:id/loyalty-reward — lepas hadiah stempel.
+// DetachLoyaltyReward DELETE /bookings/:id/loyalty-reward - lepas hadiah stempel.
 func (h *Handler) DetachLoyaltyReward(c *gin.Context) {
 	if err := h.service.SetLoyaltyReward(c.Request.Context(), c.MustGet("tenantID").(string), c.Param("id"), false, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "HADIAH DILEPAS"})
+}
+
+// CustomerLoyaltyReward POST/DELETE /user/me/bookings/:id/loyalty-reward -
+// customer pasang (POST) / lepas (DELETE) hadiah stempel di booking miliknya.
+func (h *Handler) CustomerLoyaltyReward(c *gin.Context) {
+	customerID, ok := c.Get("customerID")
+	cid, isStr := customerID.(string)
+	if !ok || !isStr {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	attach := c.Request.Method == http.MethodPost
+	booking, err := h.service.SetLoyaltyRewardForCustomer(c.Request.Context(), c.Param("id"), optionalTenantID(c), cid, attach)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, booking)
 }

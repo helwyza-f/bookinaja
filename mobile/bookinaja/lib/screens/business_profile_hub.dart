@@ -17,12 +17,12 @@ import 'operating_hours_screen.dart';
 import 'landing_preview_screen.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Hub Profil Bisnis — pintu ke pengaturan presence tenant, disusun per *intent*
+/// Hub Profil Bisnis - pintu ke pengaturan presence tenant, disusun per *intent*
 /// (bukan meniru section web). Pratinjau landing dibuka on-demand fullscreen
 /// (bukan WebView inline) supaya layar hub ringan & instan saat dibuka.
 ///
 /// Pratinjau hanya bisa dibuka setelah profil wajib (Identitas & Branding)
-/// terisi — `can_publish` dari onboarding-summary. Sebelum itu kartunya grey &
+/// terisi - `can_publish` dari onboarding-summary. Sebelum itu kartunya grey &
 /// tak bisa ditekan, mengarahkan owner mengisi Identitas + Branding dulu.
 class BusinessProfileHubScreen extends StatefulWidget {
   const BusinessProfileHubScreen({super.key});
@@ -46,7 +46,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
     final repo = context.read<SettingsRepository>();
     try {
       final o = await repo.getOnboardingProgress();
-      // Pratinjau butuh Identitas & kontak + Branding benar-benar terisi —
+      // Pratinjau butuh Identitas & kontak + Branding benar-benar terisi -
       // pakai flag top-level summary (selalu ada, tak tergantung mode/steps).
       // Default false bila key tak ada (mis. gagal muat) → aman: jangan buka
       // pratinjau halaman dengan placeholder awal ke customer.
@@ -63,7 +63,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
     }
   }
 
-  /// Buka layar anak lalu muat ulang status — supaya kartu pratinjau ter-un-grey
+  /// Buka layar anak lalu muat ulang status - supaya kartu pratinjau ter-un-grey
   /// begitu Identitas/Branding wajib selesai diisi.
   Future<void> _go(Widget screen) async {
     await Navigator.of(context).push(adaptiveRoute(screen));
@@ -72,7 +72,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
 
   /// URL pratinjau publik (mode owner) = pola kanonik SUBDOMAIN
   /// `slug.host?preview=1` (mis. slug.bookinaja.com), bukan path
-  /// `host/slug` — sesuai resolusi tenant lewat subdomain (backend PreviewURL).
+  /// `host/slug` - sesuai resolusi tenant lewat subdomain (backend PreviewURL).
   /// Dihitung dari slug workspace aktif tanpa panggilan API.
   String? _previewUrl() {
     final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
@@ -141,7 +141,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia
-          // syarat wajib yang membuka pratinjau — jadi didahulukan.
+          // syarat wajib yang membuka pratinjau - jadi didahulukan.
           _tile(
             context,
             icon: Icons.palette_outlined,
@@ -174,7 +174,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.gavel_outlined,
             title: 'Syarat & Privasi',
-            sub: 'Opsional — kosong = ikut kebijakan Bookinaja',
+            sub: 'Opsional: kosong = ikut kebijakan Bookinaja',
             onTap: () => _go(const LegalSettingsScreen()),
           ),
           // TODO: aktifkan (buang soon + wire ke BusinessDiscoveryScreen) begitu
@@ -194,7 +194,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
 
   /// Kartu pratinjau. Aktif (gradient, bisa ditekan) hanya bila profil wajib
   /// sudah lengkap; sebelum itu grey & tak bisa ditekan dengan arahan mengisi
-  /// Identitas + Branding — jadi pratinjau dibuka "dari dalam" setelah diisi.
+  /// Identitas + Branding - jadi pratinjau dibuka "dari dalam" setelah diisi.
   Widget _previewCard() {
     if (!_canPreview) {
       return Container(

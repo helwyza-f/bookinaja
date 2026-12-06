@@ -112,7 +112,7 @@ export default function RegisterClient() {
       const res = await api.post("/public/customer/register", {
         name: name.trim(),
         phone: cleanedPhone,
-        // Email & password opsional (bisa dilewati) — kirim hanya bila diisi.
+        // Email & password opsional (bisa dilewati) - kirim hanya bila diisi.
         ...(email.trim() ? { email: email.trim() } : {}),
         ...(password ? { password } : {}),
       });
@@ -235,7 +235,7 @@ export default function RegisterClient() {
               {step === "form" ? (
                 <form onSubmit={handleRegister} className="space-y-5">
                   <p className="text-sm leading-6 text-[#334155] dark:text-slate-400">
-                    Cukup nama &amp; nomor WhatsApp — kami kirim OTP untuk aktivasi.
+                    Cukup nama &amp; nomor WhatsApp, kami kirim OTP untuk aktivasi.
                   </p>
 
                   <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#1d4ed8] dark:text-sky-300">

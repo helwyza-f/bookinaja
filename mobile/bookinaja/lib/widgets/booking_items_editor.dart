@@ -196,7 +196,7 @@ class BookingItemsAdder extends StatelessWidget {
       Text(
         d.isActive
             ? 'Bisa diubah sampai lunas. Tambah durasi memundurkan jam selesai.'
-            : 'Sesi selesai — tambahan hanya menambah tagihan, jadwal tidak berubah.',
+            : 'Sesi selesai, tambahan hanya menambah tagihan, jadwal tidak berubah.',
         style: BKText.captionN,
       ),
     ]);
@@ -479,7 +479,7 @@ class _SwapSheetState extends State<_SwapSheet> {
             const SizedBox(height: 4),
             Text(
               '${widget.line.name} ($units unit) diganti paket lain. '
-              '${widget.d.isActive ? 'Jam selesai dihitung ulang dari jam mulai.' : 'Sesi sudah selesai — hanya harga yang berubah.'}',
+              '${widget.d.isActive ? 'Jam selesai dihitung ulang dari jam mulai.' : 'Sesi sudah selesai, hanya harga yang berubah.'}',
               style: BKText.captionN,
             ),
             const SizedBox(height: 14),

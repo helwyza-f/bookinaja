@@ -95,9 +95,9 @@ class Booking {
     );
   }
 
-  /// Badge status pembayaran untuk kartu luar (list/dashboard) — label eksplisit
+  /// Badge status pembayaran untuk kartu luar (list/dashboard) - label eksplisit
   /// ("Verifikasi bukti", "Menunggu DP", dst). null = tak perlu ditampilkan
-  /// (mis. sudah lunas / booking batal — sudah jelas dari pill status).
+  /// (mis. sudah lunas / booking batal - sudah jelas dari pill status).
   BookingPayInfo? get payInfo {
     if (status == BookingStatus.cancelled || status == BookingStatus.noShow) return null;
     final p = payStatus.toLowerCase();
@@ -118,7 +118,7 @@ class Booking {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     final total = money(j['grand_total'] ?? j['total'] ?? j['total_price']);
     final paid = money(j['paid_amount'] ?? j['paid'] ?? j['deposit_amount']);
-    // id HARUS UUID asli (dipakai GET /bookings/:id & aksi) — jangan fallback ke
+    // id HARUS UUID asli (dipakai GET /bookings/:id & aksi) - jangan fallback ke
     // kode BKN, itu bikin 404. code hanya untuk tampilan.
     final id = '${j['id'] ?? ''}';
     final rawCode = '${j['booking_code'] ?? j['code'] ?? ''}';

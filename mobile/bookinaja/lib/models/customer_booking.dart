@@ -23,7 +23,7 @@ class CustomerBookingItem {
   final String status;
   final String paymentStatus;
   final String paymentMethod;
-  // Self-order (dine-in/takeaway) — kosong untuk booking.
+  // Self-order (dine-in/takeaway) - kosong untuk booking.
   final String channel;
   final String tableLabel;
   final String fulfillmentStatus; // placed | preparing | ready

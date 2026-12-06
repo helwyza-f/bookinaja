@@ -51,7 +51,7 @@ String priceUnitLabel(String unit) {
   }
 }
 
-/// Baris daftar resource (ringkas) — dari /admin/resources/list.
+/// Baris daftar resource (ringkas) - dari /admin/resources/list.
 class ResourceListItem {
   final String id;
   final String name;

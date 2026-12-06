@@ -2,7 +2,7 @@ package platformadmin
 
 // Akun owner (accounts) di admin platform: daftar, detail (workspace yang
 // dimiliki), hapus tenant permanen, & hapus akun owner beserta tenant yang ia
-// miliki sendirian. Hapus = PERMANEN (bukan arsip) — UI wajib konfirmasi ketik.
+// miliki sendirian. Hapus = PERMANEN (bukan arsip) - UI wajib konfirmasi ketik.
 
 import (
 	"context"
@@ -156,7 +156,7 @@ func (r *Repository) GetOwnerAccount(ctx context.Context, accountID uuid.UUID) (
 
 // deleteTenantTx menghapus tenant & seluruh datanya. Sebagian FK anak tak
 // CASCADE (NO ACTION/RESTRICT) → baris penghalang dihapus dulu. Pelanggan global
-// (customers.tenant_id NULL) tak ikut — mereka lintas tenant.
+// (customers.tenant_id NULL) tak ikut - mereka lintas tenant.
 func deleteTenantTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (string, error) {
 	var slug string
 	if err := tx.GetContext(ctx, &slug, `SELECT slug FROM tenants WHERE id = $1 FOR UPDATE`, tenantID); err != nil {
@@ -214,7 +214,7 @@ func (r *Repository) DeleteTenantPermanently(ctx context.Context, tenantID uuid.
 		return errors.New("tenant tidak ditemukan")
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirm), slug) {
-		return errors.New("konfirmasi tidak cocok — ketik slug tenant")
+		return errors.New("konfirmasi tidak cocok, ketik slug tenant")
 	}
 	if _, err := deleteTenantTx(ctx, tx, tenantID); err != nil {
 		return err
@@ -240,7 +240,7 @@ func (r *Repository) DeleteOwnerAccount(ctx context.Context, accountID uuid.UUID
 		return nil, errors.New("akun tidak ditemukan")
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirm), email) {
-		return nil, errors.New("konfirmasi tidak cocok — ketik email akun")
+		return nil, errors.New("konfirmasi tidak cocok, ketik email akun")
 	}
 	var ws []OwnerWorkspace
 	if err := tx.SelectContext(ctx, &ws, ownerWorkspacesSQL, accountID); err != nil {
@@ -291,7 +291,7 @@ type TenantStaff struct {
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	AccountID       *string    `db:"account_id" json:"account_id"`
-	// No. WA dari akun login (accounts.phone) — kontak cadangan bila owner
+	// No. WA dari akun login (accounts.phone) - kontak cadangan bila owner
 	// tak bisa dihubungi.
 	Phone string `db:"phone" json:"phone"`
 }
@@ -350,7 +350,7 @@ func (h *Handler) OwnerAccountDetail(c *gin.Context) {
 	respondData(c, a)
 }
 
-// DELETE /platform/tenants/:tenant_id — body {"confirm":"<slug>"}
+// DELETE /platform/tenants/:tenant_id - body {"confirm":"<slug>"}
 func (h *Handler) DeleteTenant(c *gin.Context) {
 	id, err := uuid.Parse(strings.TrimSpace(c.Param("tenant_id")))
 	if err != nil {
@@ -369,7 +369,7 @@ func (h *Handler) DeleteTenant(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "tenant dihapus permanen"})
 }
 
-// DELETE /platform/owners/:account_id — body {"confirm":"<email>"}
+// DELETE /platform/owners/:account_id - body {"confirm":"<email>"}
 func (h *Handler) DeleteOwnerAccount(c *gin.Context) {
 	id, err := uuid.Parse(strings.TrimSpace(c.Param("account_id")))
 	if err != nil {

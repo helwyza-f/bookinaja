@@ -25,7 +25,7 @@ const NAV: NavItem[] = [
     href: "/user/me/active",
     label: "Aktivitas",
     icon: ReceiptText,
-    // Detail booking & order adalah turunan Aktivitas — jaga tab tetap aktif di
+    // Detail booking & order adalah turunan Aktivitas - jaga tab tetap aktif di
     // sana agar nav tak "kosong" (semua ikon kecil tanpa yang aktif).
     match: (p) =>
       p.startsWith("/user/me/active") ||

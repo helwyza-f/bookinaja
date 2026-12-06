@@ -1,7 +1,7 @@
 package bpay
 
 // Paket netral "Bookinaja Pay" (QRIS dinamis Midtrans akun platform, skema
-// Aggregator) — dipakai billing, sales, & webhook midtrans tanpa siklus import.
+// Aggregator) - dipakai billing, sales, & webhook midtrans tanpa siklus import.
 //
 // Diatur dari platform_feature_settings key 'bookinaja_pay':
 //
@@ -27,7 +27,7 @@ import (
 const Method = "bookinaja_qris"
 
 // Source type ledger utk dana Bookinaja Pay (dipisah dari BYO lama yg
-// tercatat 'booking_payment'/'sales_order_payment' — dana BYO bukan saldo kita).
+// tercatat 'booking_payment'/'sales_order_payment' - dana BYO bukan saldo kita).
 const (
 	LedgerSourceBooking = "bpay_booking"
 	LedgerSourceOrder   = "bpay_order"
@@ -37,10 +37,10 @@ type Config struct {
 	Enabled     bool     `json:"enabled"`
 	AllTenants  bool     `json:"all_tenants"`
 	TenantIDs   []string `json:"tenant_ids"`
-	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI) — default 70 = 0,7%
-	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja — default 30 = 0,3%
-	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N — default 1
-	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik — default 50.000
+	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI), default 70 = 0,7%
+	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja, default 30 = 0,3%
+	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N, default 1
+	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik, default 50.000
 }
 
 func (c Config) withDefaults() Config {

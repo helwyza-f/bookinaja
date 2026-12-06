@@ -55,7 +55,7 @@ export type DiscoveryTenant = {
   banner_url?: string;
   open_time?: string;
   close_time?: string;
-  // Wilayah manusiawi (kartu Jelajah) — biar customer scan lokasi tanpa buka profil.
+  // Wilayah manusiawi (kartu Jelajah) - biar customer scan lokasi tanpa buka profil.
   district?: string;
   city?: string;
   province?: string;

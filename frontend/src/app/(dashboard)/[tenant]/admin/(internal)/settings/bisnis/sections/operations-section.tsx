@@ -15,7 +15,7 @@ export function OperationsSection({ profile, saving, onSave }: SectionProps) {
     close_time: profile.close_time || "21:00",
     timezone: profile.timezone || "Asia/Jakarta",
     primary_color: profile.primary_color || "#3b82f6",
-    // Pertahankan config (fnb_mode & controller_features) apa adanya — dikelola
+    // Pertahankan config (fnb_mode & controller_features) apa adanya - dikelola
     // di Settings → Mode F&B, jangan sampai tertimpa saat simpan bagian ini.
     booking_form_config: {
       ...(profile.booking_form_config || {}),

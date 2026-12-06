@@ -148,8 +148,8 @@ export function WeeklyHoursEditor() {
           <p className="text-sm font-semibold text-slate-950 dark:text-white">Atur jam berbeda tiap hari</p>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {perDay
-              ? "Jadwal per hari aktif — menggantikan jam tetap di atas untuk perhitungan slot."
-              : "Nonaktif — tenant memakai jam tetap di atas untuk semua hari."}
+              ? "Jadwal per hari aktif, menggantikan jam tetap di atas untuk perhitungan slot."
+              : "Nonaktif: tenant memakai jam tetap di atas untuk semua hari."}
           </p>
         </div>
         <Switch checked={perDay} onCheckedChange={setPerDay} />

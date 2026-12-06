@@ -21,7 +21,7 @@ import (
 )
 
 // LostReason default untuk booking yang kalah balapan slot.
-const LostReason = "Slot keburu diambil booking lain — pembayaran perlu direfund."
+const LostReason = "Slot keburu diambil booking lain, pembayaran perlu direfund."
 
 // CommittedOverlapSQL adalah predikat SQL `EXISTS(...)` yang bernilai true bila
 // ADA booking committed LAIN yang overlap dengan baris `bookings` yang sedang

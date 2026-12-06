@@ -23,7 +23,7 @@ enum MascotPose {
 }
 
 /// Menampilkan maskot untuk sebuah pose. Bila aset belum ada (folder/file
-/// belum di-drop), otomatis fallback ke ikon garis — jadi UI tak pernah rusak
+/// belum di-drop), otomatis fallback ke ikon garis - jadi UI tak pernah rusak
 /// sebelum ilustrasi jadi. Warna [tint] hanya dipakai fallback ikon.
 class Mascot extends StatelessWidget {
   const Mascot({super.key, required this.pose, this.size = 96, this.tint = const Color(0xFF8A93A8)}); // design-ok: aksen varian one-off

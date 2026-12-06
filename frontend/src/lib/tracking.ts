@@ -147,7 +147,7 @@ function fbq(): Fbq | null {
   return typeof w.fbq === "function" ? w.fbq : null;
 }
 
-// trackPageView dipanggil tiap perpindahan route (SPA) — base Pixel sudah kirim
+// trackPageView dipanggil tiap perpindahan route (SPA) - base Pixel sudah kirim
 // PageView pertama saat load.
 export function trackPageView(): void {
   fbq()?.("track", "PageView");
@@ -168,11 +168,17 @@ export function trackLead(): void {
 }
 
 // trackCompleteRegistration = registrasi BERHASIL (akun/bisnis dibuat). Jalankan
-// hanya setelah backend memastikan sukses. Mengembalikan eventID yang dipakai —
+// hanya setelah backend memastikan sukses. Mengembalikan eventID yang dipakai -
 // simpan/kirim ke server bila nanti CAPI mengirim event yang sama (dedup).
 export function trackCompleteRegistration(): string {
   const eventID = randomEventID();
   fbq()?.("track", "CompleteRegistration", {}, { eventID });
   gtag("event", "sign_up");
   return eventID;
+}
+
+// trackSignupStep = progres wizard daftar (akun → whatsapp → bisnis), untuk
+// melihat di langkah mana calon user berhenti. Hanya GA (bukan konversi Pixel).
+export function trackSignupStep(step: "account" | "whatsapp" | "business"): void {
+  gtag("event", "signup_step", { step });
 }
