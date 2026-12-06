@@ -31,7 +31,7 @@ export function RecipeEditorDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="truncate">Resep - {itemName}</DialogTitle>
+          <DialogTitle className="truncate">Resep: {itemName}</DialogTitle>
           <DialogDescription>
             Tiap terjual memotong stok bahan baku. Porsi tersedia dihitung otomatis dari bahan.
           </DialogDescription>

@@ -137,7 +137,7 @@ class _ManagerPinScreenState extends State<ManagerPinScreen> {
         backgroundColor: BK.card,
         title: const Text('Reset PIN Manajer', style: BKText.title),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Masukkan password akun pemilik. PIN akan dihapus - buat PIN baru setelahnya.',
+          Text('Masukkan password akun pemilik. PIN akan dihapus, buat PIN baru setelahnya.',
               style: BKText.bodySmN.copyWith(height: 1.4)),
           const SizedBox(height: 14),
           TextField(
@@ -255,7 +255,7 @@ class _ManagerPinScreenState extends State<ManagerPinScreen> {
             const SizedBox(height: 4),
             Text(
               on
-                  ? 'Aksi penting di kasir butuh PIN ini. Cukup owner/manajer yang tahu - kasir lain tak perlu.'
+                  ? 'Aksi penting di kasir butuh PIN ini. Cukup owner/manajer yang tahu, kasir lain tak perlu.'
                   : 'Satu tablet dipakai beberapa kasir? Kunci hapus & batal transaksi dengan PIN '
                       'yang cuma diketahui owner/manajer.',
               style: BKText.bodySmN.copyWith(height: 1.4),

@@ -853,7 +853,7 @@ export default function KasirPage() {
           payment_method: opts.methodCode,
           ...(opts.keepOpen ? { keep_open: true } : {}),
         });
-        toast.success(opts.keepOpen ? "Pembayaran dicatat - bon tetap buka" : `Lunas - ${formatIDR(effectiveTotal)}`);
+        toast.success(opts.keepOpen ? "Pembayaran dicatat, bon tetap buka" : `Lunas: ${formatIDR(effectiveTotal)}`);
         void cash.reload();
       } else {
         await api.post(`/sales-orders/${orderId}/manual-payment`, {
@@ -1330,9 +1330,9 @@ export default function KasirPage() {
           customerId={customer?.id ?? null}
           blockedReason={
             rewardApplied
-              ? "Reward membership sedang dipakai - lepas reward dulu untuk memakai promo."
+              ? "Reward membership sedang dipakai, lepas reward dulu untuk memakai promo."
               : pointsApplied
-                ? "Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo."
+                ? "Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo."
                 : null
           }
           onClose={() => setPromoOpen(false)}
@@ -1500,7 +1500,7 @@ function CustomerPickerDialog({
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
           <div>
             <div className="text-sm font-bold text-slate-900 dark:text-white">Pelanggan</div>
-            <div className="text-xs text-slate-400">Lampirkan ke pesanan - opsional</div>
+            <div className="text-xs text-slate-400">Lampirkan ke pesanan, opsional</div>
           </div>
           <button
             type="button"
@@ -2227,7 +2227,7 @@ function PaymentSheet({
               </span>
               <span className="mt-0.5 block text-[11px] text-slate-400">
                 {keepOpen
-                  ? "Prabayar - item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                  ? "Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
                   : "Bayar & tutup transaksi sekarang."}
               </span>
             </span>

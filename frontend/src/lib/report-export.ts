@@ -24,7 +24,7 @@ const exportedAt = () =>
 
 // Baris identitas di atas tabel Excel (judul, periode, waktu ekspor) + baris kosong.
 const xlsxInfoRows = (title: string, periodLabel: string | undefined, businessName?: string) => [
-  [`${businessName?.trim() ? `${businessName.trim()} - ` : ""}${title}`],
+  [`${businessName?.trim() ? `${businessName.trim()}: ` : ""}${title}`],
   [`Periode: ${periodLabel || "Semua periode"}`],
   [`Diekspor: ${exportedAt()}`],
   [],

@@ -66,7 +66,7 @@ export default function LoyaltyCardsPage() {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        Kumpulkan reward di bisnis yang punya program loyalti - ketuk kartu untuk
+        Kumpulkan reward di bisnis yang punya program loyalti, ketuk kartu untuk
         lihat QR, progres, dan riwayat.
       </p>
       <div className="space-y-2.5">

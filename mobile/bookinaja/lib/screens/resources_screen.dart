@@ -87,7 +87,7 @@ class _View extends StatelessWidget {
                 icon: Icons.storefront_outlined,
                 color: BK.ink3,
                 title: 'Belum ada resource',
-                hint: 'Resource adalah unit/tempat yang dibooking - mis. ruangan, lapangan, atau konsol.',
+                hint: 'Resource adalah unit/tempat yang dibooking, mis. ruangan, lapangan, atau konsol.',
                 action: canCreate
                     ? FilledButton.icon(
                         style: FilledButton.styleFrom(backgroundColor: BK.accent),
@@ -339,7 +339,7 @@ class _ResourceCard extends StatelessWidget {
                   Icon(Icons.info_outline, size: 15, color: BK.pend),
                   SizedBox(width: 7),
                   Expanded(
-                    child: Text('Belum bisa dibooking - tambahkan minimal 1 opsi harga.',
+                    child: Text('Belum bisa dibooking, tambahkan minimal 1 opsi harga.',
                         style: BKText.hint.copyWith(color: BK.pend)),
                   ),
                 ]),
@@ -454,7 +454,7 @@ class _CreateSheetState extends State<_CreateSheet> {
                 const Text('Buat resource',
                     style: BKText.h2),
                 const SizedBox(height: 4),
-                Text('Unit/tempat yang dibooking. Cukup nama dulu - opsi harga ditambah di langkah berikutnya.',
+                Text('Unit/tempat yang dibooking. Cukup nama dulu, opsi harga ditambah di langkah berikutnya.',
                     style: BKText.bodySmN.copyWith(height: 1.35)),
                 const SizedBox(height: 16),
                 _field('Nama resource', _name, hint: 'mis. Ruang Meeting A / Lapangan 1 / PS5 #2'),
@@ -477,7 +477,7 @@ class _CreateSheetState extends State<_CreateSheet> {
                     onPressed: _saving ? null : _submit,
                     child: _saving
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Text('Lanjut - tambah opsi harga', style: TextStyle(fontWeight: FontWeight.w700)),
+                        : const Text('Lanjut: tambah opsi harga', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

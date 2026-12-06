@@ -56,7 +56,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // Kartu loyalti per-bisnis (reward yang bisa ditebus).
-          Text('Kumpulkan reward di bisnis yang punya program loyalti - tiap kartu penuh, dapat hadiah.',
+          Text('Kumpulkan reward di bisnis yang punya program loyalti, tiap kartu penuh, dapat hadiah.',
               style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.5)),
           const SizedBox(height: 14),
           if (_loadingCards)
@@ -185,8 +185,8 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
           const SizedBox(height: 8),
           Text(
               card.kind == 'points'
-                  ? '${card.primaryValue} poin - ketuk untuk QR & detail'
-                  : '$filled / $total stempel - ketuk untuk QR & detail',
+                  ? '${card.primaryValue} poin, ketuk untuk QR & detail'
+                  : '$filled / $total stempel, ketuk untuk QR & detail',
               style: BKText.captionN),
         ],
       ),

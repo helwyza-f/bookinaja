@@ -125,7 +125,7 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
     name: "Lifetime Deal",
     label: "Sekali bayar, selamanya",
     headline: "Semua fitur Pro tanpa biaya bulanan.",
-    note: "Kuota terbatas - hubungi tim kami untuk penawaran.",
+    note: "Kuota terbatas, hubungi tim kami untuk penawaran.",
     monthly: 0,
     annualTotal: 0,
     monthlyBefore: 0,

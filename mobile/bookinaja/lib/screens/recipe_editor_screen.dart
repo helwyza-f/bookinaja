@@ -169,7 +169,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         title: Text('Lacak ${widget.itemName} sebagai barang jadi?', style: BKText.title),
         content: Text(
             'Menu ini tak lagi memotong bahan. Bila dijual sebagai barang jadi (mis. minuman botol), '
-            'lacak stoknya - mulai dari 0, isi lewat Terima stok.',
+            'lacak stoknya, mulai dari 0, isi lewat Terima stok.',
             style: BKText.bodyN.copyWith(height: 1.4)),
         actions: [
           TextButton(
@@ -297,7 +297,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             const Icon(Icons.search_rounded, size: 20, color: BK.ink3),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('Tambah bahan - cari atau buat baru',
+              child: Text('Tambah bahan, cari atau buat baru',
                   style: BKText.bodyMdN.copyWith(color: BK.ink3)),
             ),
             const Icon(Icons.add_circle_outline_rounded, size: 20, color: BK.accent),
@@ -324,7 +324,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           onChanged: (v) => setState(() => _active = v),
           title: Text('Resep aktif', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
           subtitle: Text(
-            _active ? 'Tiap terjual memotong bahan baku.' : 'Nonaktif - menu tak memotong bahan.',
+            _active ? 'Tiap terjual memotong bahan baku.' : 'Nonaktif: menu tak memotong bahan.',
             style: BKText.captionN.copyWith(color: BK.ink3),
           ),
         ),
@@ -379,7 +379,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Resep - ${widget.itemName}',
+                Text('Resep: ${widget.itemName}',
                     style: BKText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text('Tiap porsi terjual memotong bahan di bawah.',
                     style: BKText.micro.copyWith(color: BK.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -556,7 +556,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                   l.unit = l.ingredientUnit;
                 }),
                 child: Text(
-                  'Biasanya ${_fmt(suggestedDose(l.name, l.ingredientUnit)!)} ${l.ingredientUnit} - pakai',
+                  'Biasanya ${_fmt(suggestedDose(l.name, l.ingredientUnit)!)} ${l.ingredientUnit}, pakai',
                   style: BKText.micro.copyWith(color: BK.accent, fontWeight: FontWeight.w700),
                 ),
               ),

@@ -360,7 +360,7 @@ export default function ReceiptSettingsPage() {
               <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             </div>
             <p className="mt-1 text-[11px] text-slate-400">
-              Diambil dari profil bisnis - ubah di Profil, di sini cukup tampil/sembunyi.
+              Diambil dari profil bisnis, ubah di Profil, di sini cukup tampil/sembunyi.
             </p>
           </FieldRow>
           {/* Wordmark Bookinaja - menyembunyikan = fitur Pro. */}

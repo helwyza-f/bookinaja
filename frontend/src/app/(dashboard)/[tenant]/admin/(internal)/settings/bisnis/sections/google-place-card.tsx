@@ -133,7 +133,7 @@ export function GooglePlaceCard({ hasPin, onLocationChanged }: { hasPin: boolean
                 onClick={() =>
                   void navigator.clipboard
                     .writeText(`https://search.google.com/local/writereview?placeid=${status.place_id}`)
-                    .then(() => toast.success("Link ulasan disalin - tempel di WA, IG bio, atau struk"))
+                    .then(() => toast.success("Link ulasan disalin, tempel di WA, IG bio, atau struk"))
                     .catch(() => toast.error("Gagal menyalin"))
                 }
               >
@@ -174,7 +174,7 @@ export function GooglePlaceCard({ hasPin, onLocationChanged }: { hasPin: boolean
         <>
           {!hasPin && (
             <p className="text-xs text-muted-foreground">
-              Cari nama bisnismu di Google - titik lokasi & alamat ikut terisi otomatis.
+              Cari nama bisnismu di Google, titik lokasi & alamat ikut terisi otomatis.
             </p>
           )}
           {(mode === "search" || mode === "link" || (mode === "guess" && !hasPin)) && (

@@ -351,7 +351,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     final bytes = File(path).lengthSync();
     if (bytes > _maxImageBytes) {
       final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
-      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB - file kamu $mb MB.');
+      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB, file kamu $mb MB.');
       return false;
     }
     return true;
@@ -510,7 +510,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             ),
           ],
         ]),
-        Text('Opsional - foto pendukung di section "Tentang".',
+        Text('Opsional: foto pendukung di section "Tentang".',
             style: BKText.hintN.copyWith(height: 1.35)),
       ]),
     );
@@ -741,7 +741,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                               ]),
                               const SizedBox(height: 4),
                               Text(
-                                'Opsional - bisa kamu lengkapi nanti. Tidak memengaruhi syarat wajib di atas untuk menayangkan halaman.',
+                                'Opsional: bisa kamu lengkapi nanti. Tidak memengaruhi syarat wajib di atas untuk menayangkan halaman.',
                                 style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
                               ),
                             ],
@@ -905,7 +905,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           _LegendRow(
             icon: Icons.visibility_outlined,
             title: '"Lihat di halaman" 👁',
-            body: 'Ketuk untuk membuka pratinjau - field itu otomatis di-scroll & disorot biru, jadi kamu tahu persis tempatnya.',
+            body: 'Ketuk untuk membuka pratinjau, field itu otomatis di-scroll & disorot biru, jadi kamu tahu persis tempatnya.',
           ),
           SizedBox(height: 14),
           _LegendRow(
@@ -965,7 +965,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _dirty = true;
     });
     if (!mounted) return;
-    BkToast.info(context, 'Semua isian dikosongkan - tekan Simpan untuk menerapkan');
+    BkToast.info(context, 'Semua isian dikosongkan, tekan Simpan untuk menerapkan');
   }
 
   Future<bool> _confirmDiscard() async {

@@ -1332,7 +1332,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
 	// 1. Database Update
 	query := `
         UPDATE tenants SET 
-            -- Nama & kategori tak boleh tertimpa kosong - klien yg mengirim
+            -- Nama & kategori tak boleh tertimpa kosong, klien yg mengirim
             -- profil parsial / state basi (mis. token masih ter-scope ke
             -- workspace lama) pernah mengosongkan nama tenant aktif.
             name=COALESCE(NULLIF(BTRIM(:name), ''), name), slogan=:slogan, tagline=:tagline, about_us=:about_us, 

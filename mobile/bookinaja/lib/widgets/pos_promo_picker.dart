@@ -216,7 +216,7 @@ class _PosPromoPickerState extends State<PosPromoPicker> {
         const SizedBox(height: 2),
         Text(
           _canCreate
-              ? 'Buat promo (diskon % atau nominal) - langsung bisa dipakai di order ini.'
+              ? 'Buat promo (diskon % atau nominal), langsung bisa dipakai di order ini.'
               : 'Belum ada promo yang berlaku untuk transaksi ini.',
           textAlign: TextAlign.center,
           style: BKText.hintN,

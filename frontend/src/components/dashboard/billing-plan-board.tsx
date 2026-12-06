@@ -146,7 +146,7 @@ export function BillingPlanBoard({
   const meaning = lifetimeDue
     ? "Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya."
     : planState.isLifetime
-    ? "Semua fitur Pro aktif selamanya - tanpa perpanjangan dan tanpa tagihan bulanan."
+    ? "Semua fitur Pro aktif selamanya, tanpa perpanjangan dan tanpa tagihan bulanan."
     : planState.isFree
     ? "Booking inti tetap jalan tanpa batas waktu. Upgrade untuk staff, POS, laporan & analitik."
     : planState.isTrial

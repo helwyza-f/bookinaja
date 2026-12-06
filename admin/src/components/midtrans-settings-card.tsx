@@ -72,7 +72,7 @@ export function MidtransSettingsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <KeyRound className="h-4 w-4" />
-          Midtrans - Pembayaran Langganan
+          Midtrans: Pembayaran Langganan
         </CardTitle>
         <CardDescription>
           Key akun Midtrans Bookinaja untuk menagih langganan tenant (QRIS). Isi key Sandbox dan
@@ -90,7 +90,7 @@ export function MidtransSettingsCard() {
           <>
             {!data.encryption_ready ? (
               <Notice tone="danger">
-                PAYMENT_SECRET_KEY belum diset di server - key tidak bisa disimpan.
+                PAYMENT_SECRET_KEY belum diset di server, key tidak bisa disimpan.
               </Notice>
             ) : null}
             {data.active_source === "env" ? (
@@ -150,7 +150,7 @@ export function MidtransSettingsCard() {
 
             <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground">
               <div>
-                Payment Notification URL server ini - isi di dashboard Midtrans (Sandbox &amp; Production):
+                Payment Notification URL server ini, isi di dashboard Midtrans (Sandbox &amp; Production):
               </div>
               <div className="flex items-center gap-2">
                 <code className="break-all font-mono text-foreground">{webhookURL}</code>

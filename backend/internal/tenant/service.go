@@ -4296,7 +4296,7 @@ func (s *Service) DeleteStaffRole(ctx context.Context, tenantID, roleID uuid.UUI
 		return err
 	}
 	if n > 0 {
-		return fmt.Errorf("peran masih dipakai %d staff - pindahkan staff ke peran lain dulu", n)
+		return fmt.Errorf("peran masih dipakai %d staff, pindahkan staff ke peran lain dulu", n)
 	}
 	return s.repo.DeleteStaffRole(ctx, tenantID, roleID)
 }

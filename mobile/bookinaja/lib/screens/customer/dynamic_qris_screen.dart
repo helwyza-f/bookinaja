@@ -350,7 +350,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
   Widget _steps() {
     const steps = [
       'Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.',
-      'Scan QR di atas - nominal sudah terisi otomatis.',
+      'Scan QR di atas, nominal sudah terisi otomatis.',
       'Selesaikan pembayaran. Status berubah lunas sendiri.',
     ];
     return Column(

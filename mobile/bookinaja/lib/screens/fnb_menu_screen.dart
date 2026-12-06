@@ -1328,7 +1328,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             size: 20, color: _available ? BK.live : BK.pend),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(_available ? 'Ready - tersedia dijual' : 'Habis - disembunyikan dari kasir',
+          child: Text(_available ? 'Ready: tersedia dijual' : 'Habis: disembunyikan dari kasir',
               style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
         ),
         Switch(
@@ -1471,7 +1471,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           Text(
             _hadRecipe
                 ? (portions == null
-                    ? 'Menu olahan - stok dihitung dari bahan baku.'
+                    ? 'Menu olahan, stok dihitung dari bahan baku.'
                     : 'Cukup untuk $portions porsi (dari stok bahan).')
                 : 'Belum ada resep. Tambahkan bahan baku & takarannya.',
             style: BKText.captionN.copyWith(color: BK.ink3),

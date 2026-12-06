@@ -889,7 +889,7 @@ export default function CustomerBookingDetail() {
         ) : null}
 
         {/* Aksi sesi (paritas mobile): hanya saat sesi aktif, tanpa kartu
-            pembungkus - baris tombol Tambah Menu + Add-on. Perpanjang & Selesai
+            pembungkus: baris tombol Tambah Menu + Add-on. Perpanjang & Selesai
             sesi ada di sticky action bar bawah. */}
         {hasPaidDp && isActiveStatus ? (
           <BookingLiveController
@@ -1324,7 +1324,7 @@ export default function CustomerBookingDetail() {
             <DialogTitle>Batalkan booking?</DialogTitle>
             <DialogDescription>
               {paidAmount <= 0
-                ? "Booking ini belum dibayar - pembatalan gratis, tanpa biaya."
+                ? "Booking ini belum dibayar, pembatalan gratis, tanpa biaya."
                 : `Kamu sudah membayar Rp ${paidAmount.toLocaleString("id-ID")}. Pengembalian dana mengikuti kebijakan tenant.`}{" "}
               Tindakan ini tidak bisa diurungkan.
             </DialogDescription>

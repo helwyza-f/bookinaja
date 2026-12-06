@@ -216,7 +216,7 @@ type UpdateInput struct {
 }
 
 var (
-	ErrNoEncryption    = errors.New("PAYMENT_SECRET_KEY belum diset di server - key tak bisa disimpan aman")
+	ErrNoEncryption    = errors.New("PAYMENT_SECRET_KEY belum diset di server, key tak bisa disimpan aman")
 	ErrModeNotReady    = errors.New("key untuk mode itu belum diisi")
 	ErrInvalidMode     = errors.New("mode harus sandbox atau production")
 	ErrInvalidKeyShape = errors.New("format key tidak dikenali (server key diawali 'Mid-server-' / 'SB-Mid-server-')")

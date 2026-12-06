@@ -142,7 +142,7 @@ export default function GoogleCalendarSettingsPage() {
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {st.connected
                 ? `Booking disinkronkan otomatis ke kalender "Bookinaja" di akun Google di bawah. Bagikan kalender itu ke staf dari Google Calendar supaya semua bisa melihat jadwal.`
-                : "Setiap booking baru, jadwal ulang, atau batal langsung muncul di Google Calendar dalam hitungan detik. Bookinaja membuat kalender khusus - kalender pribadimu tidak disentuh."}
+                : "Setiap booking baru, jadwal ulang, atau batal langsung muncul di Google Calendar dalam hitungan detik. Bookinaja membuat kalender khusus, kalender pribadimu tidak disentuh."}
             </p>
 
             {st.connected && st.google_email && (
@@ -214,7 +214,7 @@ export default function GoogleCalendarSettingsPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Booking yang akan datang (hingga 4 bulan ke depan) muncul sebagai event: [nama resource] nama pelanggan.</li>
           <li>Jadwal ulang ikut berpindah; booking batal atau dihapus otomatis hilang dari kalender.</li>
-          <li>Ubah booking dari Bookinaja, bukan dari Google - perubahan di Google akan tertimpa saat sinkron.</li>
+          <li>Ubah booking dari Bookinaja, bukan dari Google, perubahan di Google akan tertimpa saat sinkron.</li>
           <li>Pelanggan juga bisa menyimpan jadwalnya sendiri lewat tombol &quot;Simpan ke Google Calendar&quot; di detail booking.</li>
         </ul>
       </Card>

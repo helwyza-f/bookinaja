@@ -193,7 +193,7 @@ export default function ReportsIndexPage() {
     {
       title: "Uang Masuk",
       description:
-        "Semua pembayaran yang diterima per tanggal bayar - termasuk DP untuk jadwal mendatang.",
+        "Semua pembayaran yang diterima per tanggal bayar, termasuk DP untuk jadwal mendatang.",
       href: "/admin/reports/cash-in",
       icon: ArrowDownToLine,
     },
@@ -208,7 +208,7 @@ export default function ReportsIndexPage() {
           {
             title: "Rekap Kas & Shift",
             description:
-              "Riwayat sesi kas (shift) per hari - modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
+              "Riwayat sesi kas (shift) per hari, modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
             href: "/admin/reports/cash-sessions",
             icon: Calculator,
           } satisfies ReportMenu,

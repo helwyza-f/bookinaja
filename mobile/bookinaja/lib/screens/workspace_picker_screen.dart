@@ -502,7 +502,7 @@ class _ArchiveDialogState extends State<_ArchiveDialog> {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           '${widget.expected} akan hilang dari daftar workspace dan halaman publiknya offline. '
-          'Data booking & transaksi tetap tersimpan - hubungi admin Bookinaja bila ingin memulihkannya.',
+          'Data booking & transaksi tetap tersimpan, hubungi admin Bookinaja bila ingin memulihkannya.',
           style: BKText.bodyN.copyWith(height: 1.4),
         ),
         const SizedBox(height: 14),

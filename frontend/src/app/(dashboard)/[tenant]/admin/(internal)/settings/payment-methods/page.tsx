@@ -99,7 +99,7 @@ const incompleteReason = (m: Method): string | null => {
 
 const ADD_OPTIONS: { kind: ManualKind; icon: LucideIcon; title: string; sub: string }[] = [
   { kind: "transfer", icon: Landmark, title: "Transfer bank", sub: "Rekening tujuan transfer pelanggan" },
-  { kind: "qris", icon: QrCode, title: "QRIS statis", sub: "QR cetak milikmu - pelanggan unggah bukti" },
+  { kind: "qris", icon: QrCode, title: "QRIS statis", sub: "QR cetak milikmu, pelanggan unggah bukti" },
   { kind: "ewallet", icon: Wallet, title: "E-wallet", sub: "DANA / GoPay / OVO / ShopeePay" },
   { kind: "custom", icon: SlidersHorizontal, title: "Mesin EDC / lainnya", sub: "QRIS EDC, Debit, Kartu kredit di kasir" },
 ];
@@ -323,7 +323,7 @@ export default function PaymentMethodsSettingsPage() {
                 <span className="block text-xs text-slate-500">
                   {bpayActive
                     ? "Online & kasir · lunas tercatat sendiri, dana masuk saldo"
-                    : "Pelanggan scan QRIS, lunas otomatis - tanpa cek bukti transfer"}
+                    : "Pelanggan scan QRIS, lunas otomatis, tanpa cek bukti transfer"}
                 </span>
               </span>
               <ChevronRight className="h-5 w-5 text-slate-400" />
@@ -337,7 +337,7 @@ export default function PaymentMethodsSettingsPage() {
           </div>
 
           <div className="space-y-2">
-            <Section label="Transfer & QRIS manual" sub="Pelanggan transfer lalu unggah bukti - kamu verifikasi" />
+            <Section label="Transfer & QRIS manual" sub="Pelanggan transfer lalu unggah bukti, kamu verifikasi" />
             {manual.length ? group(manual) : null}
             <Button
               variant="outline"
@@ -351,7 +351,7 @@ export default function PaymentMethodsSettingsPage() {
 
           {legacy.length ? (
             <div className="space-y-2">
-              <Section label="Gateway lama" sub="Akan dipensiunkan - beralih ke QRIS otomatis" />
+              <Section label="Gateway lama" sub="Akan dipensiunkan, beralih ke QRIS otomatis" />
               {group(legacy)}
             </div>
           ) : null}
@@ -363,7 +363,7 @@ export default function PaymentMethodsSettingsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Tambah metode</DialogTitle>
-            <DialogDescription>Pilih jenis - detailnya diisi di langkah berikut.</DialogDescription>
+            <DialogDescription>Pilih jenis, detailnya diisi di langkah berikut.</DialogDescription>
           </DialogHeader>
           <div className="-mx-2 space-y-0.5">
             {ADD_OPTIONS.map((o) => (
@@ -491,7 +491,7 @@ function MethodRow({
         ? (m.channel || "").toLowerCase() === "offline" ? "Dicatat di kasir" : "Dibayar dari HP pelanggan"
         : [t(meta.bank_name), t(meta.account_number), t(meta.account_name) && `a.n. ${t(meta.account_name)}`].filter(Boolean).join(" · ") ||
           "Aktif";
-  const sub = reason ? `Belum lengkap - ${reason}` : !m.is_active ? "Nonaktif" : summary;
+  const sub = reason ? `Belum lengkap: ${reason}` : !m.is_active ? "Nonaktif" : summary;
   return (
     <div
       role={onEdit ? "button" : undefined}

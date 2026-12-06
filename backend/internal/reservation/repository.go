@@ -1670,7 +1670,7 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			needs_refund_reason = CASE
 				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
 					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
-				THEN 'Booking dibatalkan - dana dikembalikan sesuai kebijakan pembatalan.'
+				THEN 'Booking dibatalkan, dana dikembalikan sesuai kebijakan pembatalan.'
 				ELSE needs_refund_reason
 			END
 		WHERE id = $2 AND tenant_id = $3`
@@ -2277,7 +2277,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		SET status = 'cancelled',
 			cancelled_at = NOW(),
 			cancelled_by = 'system',
-			cancellation_reason = 'Hold kedaluwarsa - belum dibayar dalam batas waktu.',
+			cancellation_reason = 'Hold kedaluwarsa, belum dibayar dalam batas waktu.',
 			payment_status = CASE
 				WHEN COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
 				ELSE payment_status
@@ -2964,7 +2964,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 		unitPrice = row.Price / float64(row.Qty)
 	}
 	if isMain && row.Qty-1 < row.Base {
-		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI - GUNAKAN GANTI PAKET")
+		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI, GUNAKAN GANTI PAKET")
 	}
 	if isMain {
 		var mainQty int
@@ -2975,7 +2975,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 			return err
 		}
 		if mainQty <= 1 {
-			return errors.New("PAKET UTAMA TIDAK BISA DIHAPUS - MINIMAL 1 UNIT")
+			return errors.New("PAKET UTAMA TIDAK BISA DIHAPUS, MINIMAL 1 UNIT")
 		}
 	}
 	if isMain && row.Qty > 1 {
@@ -3106,7 +3106,7 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 			return err
 		}
 		if count > 0 {
-			return errors.New("SLOT WAKTU SUDAH TERISI - PAKET BARU MENABRAK BOOKING LAIN")
+			return errors.New("SLOT WAKTU SUDAH TERISI, PAKET BARU MENABRAK BOOKING LAIN")
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE bookings SET end_time = $2 WHERE id = $1`, bookingID, *newEnd); err != nil {
 			return err
@@ -3207,7 +3207,7 @@ func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingI
 		return fmt.Errorf("HADIAH SUDAH TERPASANG DI BOOKING INI")
 	}
 	if b.PromoID != nil || b.LoyaltyPointsUsed > 0 || b.DiscountAmount > 0 {
-		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN - LEPAS DULU UNTUK MEMAKAI HADIAH")
+		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN, LEPAS DULU UNTUK MEMAKAI HADIAH")
 	}
 	var gross float64
 	if err := tx.GetContext(ctx, &gross, `
@@ -3287,7 +3287,7 @@ func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingI
 		return fmt.Errorf("BOOKING INI TIDAK MEMAKAI HADIAH")
 	}
 	if b.LoyaltyRewardRedeemedAt != nil || b.Status == "completed" {
-		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI) - TIDAK BISA DILEPAS")
+		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI), TIDAK BISA DILEPAS")
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings

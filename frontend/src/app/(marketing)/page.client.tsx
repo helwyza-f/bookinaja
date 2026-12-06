@@ -320,7 +320,7 @@ function ModePicker() {
         <SectionHeader
           eyebrow="Pilih cara pakai"
           title={<>Satu produk, <Mark>tiga cara pakai</Mark></>}
-          description="Bookinaja menyesuaikan diri dengan model bisnismu - mau booking, kasir/POS, atau keduanya. Pilih modenya saat daftar, ganti kapan saja."
+          description="Bookinaja menyesuaikan diri dengan model bisnismu, mau booking, kasir/POS, atau keduanya. Pilih modenya saat daftar, ganti kapan saja."
         />
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
@@ -380,7 +380,7 @@ function ModePicker() {
           })}
         </div>
         <p className="mt-6 text-center text-[12px] font-medium text-slate-500 dark:text-slate-400">
-          Belum yakin? Mulai gratis 30 hari - modenya bisa diubah kapan saja di pengaturan.
+          Belum yakin? Mulai gratis 30 hari, modenya bisa diubah kapan saja di pengaturan.
         </p>
       </div>
     </section>
@@ -692,7 +692,7 @@ function KasirPanel() {
           <div className="text-sm font-bold text-white">
             Customer scan QR meja
             <div className="mt-0.5 text-[11px] font-medium text-white/50">
-              Pesan sendiri tanpa antre - langsung masuk kasir
+              Pesan sendiri tanpa antre, langsung masuk kasir
             </div>
           </div>
         </div>
@@ -1518,7 +1518,7 @@ const useCases: Record<
   cafe: {
     label: "Cafe & Resto",
     title: "Kasir cepat, menu digital, dan pesan di meja lewat QR.",
-    desc: "Untuk cafe, resto, kedai, dan bakery - kasir, menu, dan laporan shift tanpa reservasi.",
+    desc: "Untuk cafe, resto, kedai, dan bakery, kasir, menu, dan laporan shift tanpa reservasi.",
     features: ["Kasir cepat", "Menu digital", "Pesan di Meja", "Laporan shift"],
     icon: <Coffee className="h-4 w-4" />,
     mockup: {
@@ -1539,7 +1539,7 @@ const useCases: Record<
   retail: {
     label: "Toko & Retail",
     title: "POS toko dengan stok, varian, dan laporan penjualan.",
-    desc: "Untuk toko, minimarket, dan retail - kasir, kelola stok, dan pantau penjualan harian.",
+    desc: "Untuk toko, minimarket, dan retail, kasir, kelola stok, dan pantau penjualan harian.",
     features: ["Kasir barcode", "Kelola stok", "Varian produk", "Laporan harian"],
     icon: <ShoppingBag className="h-4 w-4" />,
     mockup: {
@@ -1821,7 +1821,7 @@ const moreFeatures: Array<{ title: string; desc: string; icon: LucideIcon; tag?:
   },
   {
     title: "Pengingat WhatsApp",
-    desc: "Pelanggan diingatkan otomatis sebelum sesi dimulai - mengurangi no-show.",
+    desc: "Pelanggan diingatkan otomatis sebelum sesi dimulai, mengurangi no-show.",
     icon: MessageCircle,
   },
   {
@@ -1831,7 +1831,7 @@ const moreFeatures: Array<{ title: string; desc: string; icon: LucideIcon; tag?:
   },
   {
     title: "Pertanyaan booking",
-    desc: "Tanyakan hal penting saat booking - jenis acara, jumlah orang - jawabannya ikut tersimpan.",
+    desc: "Tanyakan hal penting saat booking, jenis acara, jumlah orang, jawabannya ikut tersimpan.",
     icon: ClipboardList,
   },
   {
@@ -1846,7 +1846,7 @@ const moreFeatures: Array<{ title: string; desc: string; icon: LucideIcon; tag?:
   },
   {
     title: "Aplikasi Android",
-    desc: "Owner & staff kelola booking, kasir, dan laporan dari HP - sudah di Play Store.",
+    desc: "Owner & staff kelola booking, kasir, dan laporan dari HP, sudah di Play Store.",
     icon: Smartphone,
   },
 ];
@@ -1866,7 +1866,7 @@ function AllFeatures() {
                 <span className="text-blue-600 dark:text-blue-300">kalender.</span>
               </>
             }
-            description="Semua yang biasanya butuh beberapa aplikasi terpisah - sudah ada di satu sistem dan saling terhubung."
+            description="Semua yang biasanya butuh beberapa aplikasi terpisah, sudah ada di satu sistem dan saling terhubung."
           />
         </div>
         <div
@@ -1911,7 +1911,7 @@ const steps: Array<{ title: string; desc: string; icon: LucideIcon }> = [
   },
   {
     title: "Bagikan link & mulai jualan",
-    desc: "Sebar link booking ke WhatsApp, Instagram, atau Google Business - kasir siap dipakai hari itu juga.",
+    desc: "Sebar link booking ke WhatsApp, Instagram, atau Google Business, kasir siap dipakai hari itu juga.",
     icon: Share2,
   },
 ];
@@ -1931,7 +1931,7 @@ function HowItWorks() {
                 <span className="text-blue-600 dark:text-blue-300">dalam 3 langkah.</span>
               </>
             }
-            description="Tanpa instalasi rumit, tanpa perangkat khusus - cukup HP atau laptop yang sudah ada."
+            description="Tanpa instalasi rumit, tanpa perangkat khusus, cukup HP atau laptop yang sudah ada."
           />
         </div>
         <ol className="mt-12 grid gap-4 md:grid-cols-3" style={revealStyle(visible, 0.12)}>
@@ -2074,20 +2074,20 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
     }
   > = {
     starter: {
-      desc: "Untuk owner yang jalan sendiri - kasir & booking rapi tanpa catatan manual.",
+      desc: "Untuk owner yang jalan sendiri, kasir & booking rapi tanpa catatan manual.",
       cta: "Pilih Starter",
       note: "Booking + Kasir",
       href: "/signup?plan=starter",
     },
     pro: {
-      desc: "Untuk bisnis dengan tim - akun staf, stok & resep, loyalti, dan harga fleksibel.",
+      desc: "Untuk bisnis dengan tim, akun staf, stok & resep, loyalti, dan harga fleksibel.",
       cta: "Pilih Pro",
       note: "Operasional Tim",
       href: "/signup?plan=pro",
       popular: true,
     },
     scale: {
-      desc: "Semua fitur Pro dengan sekali bayar - tanpa biaya bulanan, tanpa perpanjangan.",
+      desc: "Semua fitur Pro dengan sekali bayar, tanpa biaya bulanan, tanpa perpanjangan.",
       cta: "Konsultasi via WhatsApp",
       note: "Kuota Terbatas",
       href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal."),
@@ -2322,7 +2322,7 @@ function Faq() {
     ],
     [
       "Pembayaran apa saja yang didukung?",
-      "Tunai, transfer, dan QRIS. Untuk booking bisa pakai DP lalu pelunasan - semuanya tercatat otomatis di laporan.",
+      "Tunai, transfer, dan QRIS. Untuk booking bisa pakai DP lalu pelunasan, semuanya tercatat otomatis di laporan.",
     ],
     [
       "Apakah ada aplikasi di HP?",
@@ -2334,7 +2334,7 @@ function Faq() {
     ],
     [
       "Kalau butuh bantuan setup gimana?",
-      "Tim kami bantu lewat WhatsApp - dari isi unit/menu sampai alur pembayaran - supaya bisnismu bisa langsung jalan.",
+      "Tim kami bantu lewat WhatsApp, dari isi unit/menu sampai alur pembayaran, supaya bisnismu bisa langsung jalan.",
     ],
     [
       "Di mana saya bisa belajar lebih detail?",
@@ -2418,7 +2418,7 @@ function FinalCta() {
               Lihat langsung untuk bisnismu.
             </h2>
             <p className="mt-4 max-w-xl text-sm font-medium leading-6 text-blue-50/70 sm:text-base">
-              Jadwalkan demo singkat lewat WhatsApp - kami tunjukkan cara
+              Jadwalkan demo singkat lewat WhatsApp, kami tunjukkan cara
               Bookinaja jalan untuk mode bisnismu (booking, kasir/POS, atau
               keduanya). Atau langsung coba gratis 30 hari.
             </p>
@@ -2539,7 +2539,7 @@ export default function LandingPage({
             {/* Aplikasi mobile sudah tayang di Google Play. */}
             <div className="flex flex-col items-center justify-center gap-2.5 sm:flex-row">
               <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                Kelola dari HP - sudah di Play Store
+                Kelola dari HP, sudah di Play Store
               </span>
               <PlayStoreBadge />
             </div>

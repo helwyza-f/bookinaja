@@ -107,7 +107,7 @@ export function AppVersionCard() {
         <CardDescription>
           App membandingkan <b>versi</b> dulu, lalu <b>build number</b> bila versi
           sama. Isi <b>build</b> saja (versi dibiarkan) untuk memaksa update
-          walau versi tetap <code>1.0.1</code> - cocok untuk Android sekarang.
+          walau versi tetap <code>1.0.1</code>, cocok untuk Android sekarang.
           Di bawah <b>minimum</b> → wajib (blokir); di bawah <b>terbaru</b> →
           tersedia. Kosong/0 = diabaikan.
         </CardDescription>

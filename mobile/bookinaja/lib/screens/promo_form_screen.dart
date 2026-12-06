@@ -202,7 +202,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 const SizedBox(height: 14),
                 _activeCard(),
                 const SizedBox(height: 14),
-                _sectionTitle('Aturan', 'Semua opsional - ketuk untuk atur'),
+                _sectionTitle('Aturan', 'Semua opsional, ketuk untuk atur'),
                 _rulesCard(),
                 if (widget.isEdit) ...[
                   const SizedBox(height: 14),
@@ -363,7 +363,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Perilaku diskon',
                   style: BKText.bodyStrong),
-              Text(floating ? 'Floating - ikut naik bila total bertambah' : 'Locked - dihitung di booking awal',
+              Text(floating ? 'Floating: ikut naik bila total bertambah' : 'Locked: dihitung di booking awal',
                   style: BKText.smallN),
             ]),
           ),
@@ -503,7 +503,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     if (_redemptions.isNotEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 14),
-        child: Text('Promo ini sudah pernah dipakai, jadi tidak bisa dihapus - nonaktifkan saja.',
+        child: Text('Promo ini sudah pernah dipakai, jadi tidak bisa dihapus, nonaktifkan saja.',
             style: BKText.smallN),
       );
     }

@@ -649,7 +649,7 @@ export function MenuOrderProvider({
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{phoneError}</p>
                   ) : phoneKnown === true ? (
                     <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""} - nama sudah kami isi.
+                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""}: nama sudah kami isi.
                     </p>
                   ) : null}
                 </div>

@@ -226,7 +226,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
           subject: 'QR $_spotCap ${t.label}',
-          text: 'QR $_board - ${t.label}',
+          text: 'QR $_board: ${t.label}',
         ),
       );
     } catch (e) {
@@ -267,7 +267,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: 'QR $_spotCap - ${_tables.length} $_spot',
+          subject: 'QR $_spotCap: ${_tables.length} $_spot',
           text: 'Kumpulan QR $_board',
         ),
       );
@@ -580,7 +580,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
           _step(
             2,
             'Cetak & tempel QR',
-            'Satu QR per $_spot - unduh semua jadi satu PDF.',
+            'Satu QR per $_spot, unduh semua jadi satu PDF.',
             s1,
             s1 ? ('Unduh PDF', _downloadAllQr) : null,
           ),

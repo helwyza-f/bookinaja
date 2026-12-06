@@ -245,7 +245,7 @@ class _DangerZone extends StatelessWidget {
           Text('Zona berbahaya', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
         ]),
         const SizedBox(height: 6),
-        Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi - permanen.',
+        Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi, permanen.',
             style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
         const SizedBox(height: 12),
         SizedBox(
@@ -494,7 +494,7 @@ class _EditIdentityScreenState extends State<_EditIdentityScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Email login berubah - pastikan email baru aktif & bisa kamu akses.',
+                    'Email login berubah, pastikan email baru aktif & bisa kamu akses.',
                     style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
                   ),
                 ),

@@ -1119,7 +1119,7 @@ export default function NewManualBookingPage() {
                 {!isInterday && (packageTimeWindow || packageDayLock) ? (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                     {!dayLockAllowed
-                      ? `Paket ini tidak berlaku di hari ini - hanya ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`
+                      ? `Paket ini tidak berlaku di hari ini, hanya ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`
                       : `Paket ini berlaku${packageTimeWindow ? ` jam ${packageTimeWindow.label}` : ""}${packageDayLock ? ` · hari ${packageDayLock.map((d) => LOCK_DAY_NAMES[d]).join(", ")}` : ""}.`}
                   </div>
                 ) : null}
@@ -1128,7 +1128,7 @@ export default function NewManualBookingPage() {
                   <div className="flex items-center gap-3 rounded-xl bg-[var(--bookinaja-50)] p-3 dark:bg-[var(--bookinaja-600)]/10">
                     <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
                     <p className="text-xs font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant - tanpa pilih slot jam.
+                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant, tanpa pilih slot jam.
                     </p>
                   </div>
                 ) : (

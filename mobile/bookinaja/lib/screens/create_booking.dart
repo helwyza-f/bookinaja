@@ -287,7 +287,7 @@ class _FlowState extends State<_Flow> {
             color: BK.ink3,
             title: 'Belum ada resource',
             hint:
-                'Buat dulu resource yang bisa dibooking - mis. ruangan, lapangan, atau konsol.',
+                'Buat dulu resource yang bisa dibooking, mis. ruangan, lapangan, atau konsol.',
             action: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: BK.accent),
               onPressed: () async {
@@ -573,7 +573,7 @@ class _FlowState extends State<_Flow> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant - tanpa pilih slot jam.',
+                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant, tanpa pilih slot jam.',
                         style: BKText.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: BK.accent,
@@ -977,7 +977,7 @@ class _FlowState extends State<_Flow> {
 
   Future<void> _openPromoPicker(CreateBookingController c) async {
     // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
-    final blocked = c.hasPoints ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.' : null;
+    final blocked = c.hasPoints ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.' : null;
     Widget picker(bool dialog) => PosPromoPicker(
           dialog: dialog,
           blockedReason: blocked,
@@ -1509,9 +1509,9 @@ class _FlowState extends State<_Flow> {
     // maxDuration sudah menahan konflik; hint ini menjelaskan batasnya.
     final reason = c.maxDurationCapReason;
     final capHint = reason == 'busy'
-        ? 'Maks $maxDur ${c.unitLabel} - dibatasi jadwal yang sudah terisi setelahnya.'
+        ? 'Maks $maxDur ${c.unitLabel}, dibatasi jadwal yang sudah terisi setelahnya.'
         : (reason == 'close' && maxDur <= 3)
-        ? 'Maks $maxDur ${c.unitLabel} - sampai jam tutup.'
+        ? 'Maks $maxDur ${c.unitLabel}, sampai jam tutup.'
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -184,7 +184,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         const SizedBox(height: 6),
         row('Pembayaran online pelanggan', 'Saat pelanggan bayar booking/pesanan dari HP.', _online,
             (v) => _saveChannels(v, _kasir)),
-        row('Kasir', 'Opsi QRIS di sheet pembayaran kasir - QR tampil di layar.', _kasir,
+        row('Kasir', 'Opsi QRIS di sheet pembayaran kasir, QR tampil di layar.', _kasir,
             (v) => _saveChannels(_online, v)),
       ]),
     );
@@ -213,13 +213,13 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       headline = 'Data sedang diverifikasi';
       body = 'Tim Bookinaja memeriksa data & rekeningmu (biasanya 1–2 hari kerja). Kami kabari setelah selesai.';
     } else if (st == 'verified') {
-      headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi - menunggu aktivasi';
+      headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi: menunggu aktivasi';
       final where = [if (_online) 'pembayaran online pelanggan', if (_kasir) 'kasir'];
       body = ov.active
           ? (where.isEmpty
               ? 'QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan.'
               : 'QRIS tampil di ${where.join(' & ')}. Pembayaran tercatat otomatis.')
-          : 'Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu - kamu akan dikabari.';
+          : 'Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu, kamu akan dikabari.';
     } else if (st == 'rejected') {
       headline = 'Data perlu diperbaiki';
       body = ov.account.rejectionReason.isNotEmpty

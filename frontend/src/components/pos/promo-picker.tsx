@@ -122,7 +122,7 @@ export function PromoPicker({
           <div className="mt-2 text-sm font-bold text-slate-900 dark:text-white">Belum ada promo aktif</div>
           <p className="mt-0.5 text-xs text-slate-400">
             {canCreate
-              ? "Buat promo (diskon % atau nominal) - langsung bisa dipakai di order ini."
+              ? "Buat promo (diskon % atau nominal), langsung bisa dipakai di order ini."
               : "Belum ada promo yang berlaku untuk transaksi ini."}
           </p>
           {canCreate ? (

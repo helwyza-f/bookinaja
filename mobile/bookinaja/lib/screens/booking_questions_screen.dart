@@ -231,7 +231,7 @@ class _BookingQuestionsScreenState extends State<BookingQuestionsScreen> {
           const Text('Tanya customer sebelum booking', style: BKText.h2),
           const SizedBox(height: 4),
           const Text(
-            'Kumpulkan info penting sejak awal - mis. jenis acara atau jumlah orang. Selama belum diisi, form booking tetap seperti biasa.',
+            'Kumpulkan info penting sejak awal, mis. jenis acara atau jumlah orang. Selama belum diisi, form booking tetap seperti biasa.',
             style: BKText.bodySmN,
           ),
           const SizedBox(height: 14),
@@ -756,7 +756,7 @@ class _ResourceScopeState extends State<_ResourceScope> {
         if (v.isEmpty && widget.resources.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Belum ada yang dipilih - pertanyaan berlaku untuk semua.',
+            child: Text('Belum ada yang dipilih, pertanyaan berlaku untuk semua.',
                 style: BKText.captionN.copyWith(color: BK.pend)),
           ),
       ],

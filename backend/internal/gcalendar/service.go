@@ -196,7 +196,7 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 		return st.ReturnTo, ErrCalendarNotGranted
 	}
 	if tok.RefreshToken == "" {
-		return st.ReturnTo, errors.New("Google tak mengirim refresh token - coba hubungkan ulang")
+		return st.ReturnTo, errors.New("Google tak mengirim refresh token, coba hubungkan ulang")
 	}
 	client := cfg.Client(ctx, tok)
 	email := fetchEmail(ctx, client)
@@ -223,7 +223,7 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 	if calID == "" {
 		cal, err := svc.Calendars.Insert(&calendar.Calendar{
 			Summary:     "Bookinaja – " + strings.TrimSpace(tenantName),
-			Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini - ubah dari aplikasi Bookinaja.",
+			Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini, ubah dari aplikasi Bookinaja.",
 			TimeZone:    tz,
 		}).Context(ctx).Do()
 		if err != nil {
@@ -392,7 +392,7 @@ func (b bookingRow) payLabel() string {
 	case b.paid():
 		return "Lunas"
 	case b.PaymentStatus != "" && b.PaymentStatus != "unpaid" && b.PaymentStatus != "pending":
-		return "DP masuk - sisa " + wamsg.Rupiah(b.BalanceDue)
+		return "DP masuk, sisa " + wamsg.Rupiah(b.BalanceDue)
 	}
 	return "Belum bayar"
 }
@@ -601,7 +601,7 @@ func (s *Service) recreateCalendar(ctx context.Context, svc *calendar.Service, t
 	_ = s.db.QueryRowxContext(ctx, `SELECT name, COALESCE(NULLIF(timezone,''),'Asia/Jakarta') FROM tenants WHERE id=$1`, tenantID).Scan(&name, &tz)
 	cal, err := svc.Calendars.Insert(&calendar.Calendar{
 		Summary:     "Bookinaja – " + strings.TrimSpace(name),
-		Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini - ubah dari aplikasi Bookinaja.",
+		Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini, ubah dari aplikasi Bookinaja.",
 		TimeZone:    tz,
 	}).Context(ctx).Do()
 	if err != nil {
@@ -618,9 +618,9 @@ func (s *Service) handleAPIErr(ctx context.Context, tenantID uuid.UUID, err erro
 	msg := err.Error()
 	var rerr *oauth2.RetrieveError
 	if errors.As(err, &rerr) || strings.Contains(msg, "invalid_grant") {
-		msg = "Akses Google dicabut atau kedaluwarsa - hubungkan ulang Google Calendar."
+		msg = "Akses Google dicabut atau kedaluwarsa, hubungkan ulang Google Calendar."
 	} else if isGone(err) {
-		msg = "Kalender Bookinaja tidak ditemukan di Google (mungkin dihapus) - hubungkan ulang."
+		msg = "Kalender Bookinaja tidak ditemukan di Google (mungkin dihapus), hubungkan ulang."
 	}
 	return s.fail(ctx, tenantID, msg)
 }

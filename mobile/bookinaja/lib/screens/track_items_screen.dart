@@ -288,7 +288,7 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
         Expanded(
           child: Text.rich(
             TextSpan(children: [
-              TextSpan(text: '$title - ', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              TextSpan(text: '$title: ', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
               TextSpan(text: body, style: BKText.bodySmN.copyWith(color: BK.ink2)),
             ]),
           ),

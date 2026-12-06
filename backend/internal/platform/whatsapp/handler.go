@@ -76,7 +76,7 @@ func (h *Handler) Receive(c *gin.Context) {
 
 	if h.appSecret != "" {
 		if !validSignature(h.appSecret, c.GetHeader("X-Hub-Signature-256"), body) {
-			log.Printf("[whatsapp] tanda tangan tidak valid - event diabaikan")
+			log.Printf("[whatsapp] tanda tangan tidak valid, event diabaikan")
 			c.Status(http.StatusUnauthorized)
 			return
 		}

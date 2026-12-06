@@ -128,7 +128,7 @@ func formatRupiah(v int64) string {
 }
 
 // ErrPromoInUse: promo sudah pernah dipakai, tak boleh dihapus (hanya nonaktif).
-var ErrPromoInUse = errors.New("promo sudah pernah dipakai, tidak bisa dihapus - nonaktifkan saja")
+var ErrPromoInUse = errors.New("promo sudah pernah dipakai, tidak bisa dihapus, nonaktifkan saja")
 
 func (s *Service) Delete(ctx context.Context, tenantID, promoID uuid.UUID, actorID *uuid.UUID) error {
 	return s.repo.Delete(ctx, tenantID, promoID, actorID)

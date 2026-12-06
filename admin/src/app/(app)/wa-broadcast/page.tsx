@@ -215,7 +215,7 @@ function CreateDialog({ onCreated }: { onCreated: () => void }) {
       return;
     }
     if ((count ?? 0) === 0) {
-      toast.error("Audiens kosong - longgarkan filter");
+      toast.error("Audiens kosong, longgarkan filter");
       return;
     }
     setSaving(true);

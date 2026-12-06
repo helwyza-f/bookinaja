@@ -133,7 +133,7 @@ export function AnalyticsSection() {
           <Card title="Perjalanan pengunjung">
             {visits === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Belum ada kunjungan di periode ini. Bagikan link websitemu di bio Instagram & status WhatsApp - angka akan muncul di sini.
+                Belum ada kunjungan di periode ini. Bagikan link websitemu di bio Instagram & status WhatsApp, angka akan muncul di sini.
               </p>
             ) : (
               <ol className="space-y-3">

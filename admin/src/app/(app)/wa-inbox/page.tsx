@@ -408,7 +408,7 @@ function Conversation({
       const err = e as { response?: { data?: { code?: string; error?: string } } };
       if (err?.response?.data?.code === "window_closed") {
         toast.error(
-          "Di luar 24 jam window - pelanggan harus chat dulu, atau kirim template.",
+          "Di luar 24 jam window, pelanggan harus chat dulu, atau kirim template.",
         );
       } else {
         toast.error(err?.response?.data?.error || "Gagal mengirim pesan");
@@ -583,7 +583,7 @@ function Conversation({
       <div className="border-t p-3">
         {!windowOpen && (
           <p className="mb-2 text-xs text-amber-600">
-            Di luar 24 jam window - kirim teks bebas akan ditolak. Gunakan
+            Di luar 24 jam window, kirim teks bebas akan ditolak. Gunakan
             template untuk memulai/melanjutkan percakapan.
           </p>
         )}
@@ -947,7 +947,7 @@ function TemplateDialog({
             </Button>
             {approved.length === 0 && pending.length === 0 ? (
               <div className="pt-1 text-sm text-muted-foreground">
-                Belum ada template. Buat lewat tombol di atas - approval Meta
+                Belum ada template. Buat lewat tombol di atas, approval Meta
                 beberapa menit–jam.
               </div>
             ) : (

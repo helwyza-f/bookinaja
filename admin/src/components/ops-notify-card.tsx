@@ -77,7 +77,7 @@ export function OpsNotifyCard() {
     setTesting(true);
     try {
       await testOpsNotify(f.group_id.trim());
-      toast.success("Pesan tes terkirim - cek grup WhatsApp");
+      toast.success("Pesan tes terkirim, cek grup WhatsApp");
     } catch (err) {
       toast.error(errMsg(err, "Gagal kirim tes"));
     } finally {
@@ -136,7 +136,7 @@ export function OpsNotifyCard() {
               <p className={`text-xs ${groupValid ? "text-muted-foreground" : "text-destructive"}`}>
                 {groupValid
                   ? "Ambil ID grup dari dashboard Fonnte (menu Group), formatnya diakhiri @g.us."
-                  : "ID grup biasanya diakhiri @g.us - pastikan bukan nomor biasa."}
+                  : "ID grup biasanya diakhiri @g.us, pastikan bukan nomor biasa."}
               </p>
             </div>
 

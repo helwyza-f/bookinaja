@@ -193,7 +193,7 @@ export default function ManagerPinPage() {
           <DialogHeader>
             <DialogTitle>Reset PIN Manajer</DialogTitle>
             <DialogDescription>
-              Masukkan password akun pemilik. PIN akan dihapus - buat PIN baru setelahnya.
+              Masukkan password akun pemilik. PIN akan dihapus, buat PIN baru setelahnya.
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -277,7 +277,7 @@ export default function ManagerPinPage() {
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {st.pinSet
-                ? "Aksi penting di kasir butuh PIN ini. Cukup owner/manajer yang tahu - kasir lain tak perlu."
+                ? "Aksi penting di kasir butuh PIN ini. Cukup owner/manajer yang tahu, kasir lain tak perlu."
                 : "Satu tablet dipakai beberapa kasir? Kunci aksi penting seperti hapus & batal transaksi dengan PIN yang cuma diketahui owner/manajer."}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -418,7 +418,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       subtitle = 'Lengkapi $done/$total langkah: ${labels.noun} & pembayaran';
     } else if (ready) {
       icon = Icons.rocket_launch_outlined;
-      title = 'Siap terbit - bisnismu belum tayang';
+      title = 'Siap terbit, bisnismu belum tayang';
       subtitle = 'Terbitkan agar muncul ke pelanggan';
     } else {
       icon = Icons.storefront_outlined;
@@ -574,7 +574,7 @@ class _RealtimeDot extends StatelessWidget {
           RealtimeConnectionState.connected => (BK.live, 'Realtime aktif'),
           RealtimeConnectionState.connecting => (BK.pend, 'Menyambung…'),
           RealtimeConnectionState.reconnecting => (BK.pend, 'Menyambung ulang…'),
-          RealtimeConnectionState.idle => (BK.ink3, 'Realtime mati - ketuk untuk sambung'),
+          RealtimeConnectionState.idle => (BK.ink3, 'Realtime mati, ketuk untuk sambung'),
         };
         return Tooltip(
           message: label,
@@ -978,7 +978,7 @@ List<_Act> _actions(DashboardController d) => [
       if (d.overtimeCount > 0)
         (kind: 'overtime', label: 'Sesi lewat waktu', count: d.overtimeCount, detail: 'Sudah melewati jam selesai, cek untuk closing.', icon: Icons.error_outline, color: BK.crit),
       if (d.overdueCount > 0)
-        (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat - tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
+        (kind: 'overdue', label: 'Lewat jadwal', count: d.overdueCount, detail: 'Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.', icon: Icons.event_busy_outlined, color: BK.pend),
       if (d.unpaidCount > 0)
         (kind: 'unpaid', label: 'Belum lunas', count: d.unpaidCount, detail: 'Booking sudah selesai tapi masih ada tagihan.', icon: Icons.account_balance_wallet_outlined, color: BK.pend),
       if (d.refundCount > 0)
@@ -996,10 +996,10 @@ class _ActionListScreen extends StatelessWidget {
 
   static const _hints = {
     'pos': 'Bon berjalan, belum dibayar, atau bukti bayar menunggu dicek.',
-    'overtime': 'Sudah melewati jam selesai - akhiri atau perpanjang sesi.',
-    'overdue': 'Belum dimulai padahal jadwal sudah lewat - tandai tidak hadir, mulai, atau batalkan.',
-    'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas - buka lalu catat pelunasan.',
-    'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku - kembalikan dana.',
+    'overtime': 'Sudah melewati jam selesai, akhiri atau perpanjang sesi.',
+    'overdue': 'Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.',
+    'unpaid': 'Sesi sudah selesai tapi tagihan belum lunas, buka lalu catat pelunasan.',
+    'refund': 'Pelanggan sudah bayar tapi booking tidak berlaku, kembalikan dana.',
   };
 
   @override

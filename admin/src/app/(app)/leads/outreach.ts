@@ -3,7 +3,7 @@ import type { Lead } from "@/lib/wa-crm";
 const TEMPLATE_KEY = "leads_outreach_template";
 
 export const DEFAULT_OUTREACH_TEMPLATE =
-  "Halo {nama} 👋 Saya dari Bookinaja. Kami bantu bisnis {usaha} kelola booking, kasir & pembayaran dalam satu aplikasi - rapi tanpa ribet. Boleh saya kirim info singkatnya?";
+  "Halo {nama} 👋 Saya dari Bookinaja. Kami bantu bisnis {usaha} kelola booking, kasir & pembayaran dalam satu aplikasi, rapi tanpa ribet. Boleh saya kirim info singkatnya?";
 
 // getOutreachTemplate membaca template pesan dari localStorage (fallback default).
 export function getOutreachTemplate(): string {

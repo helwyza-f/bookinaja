@@ -304,8 +304,8 @@ class CustomerProfileScreen extends StatelessWidget {
           footer: 'Versi ${AppVersionInfo.plain}',
           sections: const [
             InfoSection(
-              body: 'Bookinaja adalah platform pemesanan yang menghubungkan kamu dengan berbagai tenant - '
-                  'mulai dari lapangan olahraga, studio, hingga tempat usaha lainnya - dalam satu aplikasi.',
+              body: 'Bookinaja adalah platform pemesanan yang menghubungkan kamu dengan berbagai tenant, '
+                  'mulai dari lapangan olahraga, studio, hingga tempat usaha lainnya, dalam satu aplikasi.',
             ),
             InfoSection(
               heading: 'Misi kami',

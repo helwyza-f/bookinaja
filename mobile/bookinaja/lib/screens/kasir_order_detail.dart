@@ -443,7 +443,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   Future<void> _openPromoSheet(PosOrder order) async {
     final pos = context.read<PosController>();
     final blocked = order.loyaltyPointsUsed > 0
-        ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.'
+        ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.'
         : null;
     final applied = await showAdaptiveSheet<bool>(
       context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
@@ -1056,7 +1056,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Text(
-                'Diverifikasi oleh tim Bookinaja - verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                'Diverifikasi oleh tim Bookinaja, verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
               ),
             ),
@@ -1346,7 +1346,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               Icons.lock_clock_rounded,
               BK.crit,
               'Menunggu pembayaran',
-              'Kebijakan bayar di depan - selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
+              'Kebijakan bayar di depan, selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
             );
       return Container(
         padding: const EdgeInsets.all(14),

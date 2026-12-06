@@ -271,7 +271,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       case 'payment_online':
         return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE '
             '(gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. '
-            'Cash saja belum cukup - atau ganti ke "Bayar nanti".';
+            'Cash saja belum cukup, atau ganti ke "Bayar nanti".';
       default:
         return code;
     }
@@ -280,7 +280,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   String _warnLabel(String code) {
     switch (code) {
       case 'tables':
-        return 'Belum ada meja aktif - pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+        return 'Belum ada meja aktif, pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
       default:
         return code;
     }
@@ -425,10 +425,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               _selfBusy
                   ? 'Menyimpan…'
                   : on
-                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan - bagian pesanan di bawah disembunyikan.'
+                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan.'
                       : isDefaultCat
                           ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web).'
-                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online - mis. jual makanan/minuman sambil menunggu.',
+                          : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online, mis. jual makanan/minuman sambil menunggu.',
               style: BKText.captionN.copyWith(height: 1.4),
             ),
           ),
@@ -450,7 +450,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           SizedBox(height: 6),
           Text(
             'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
-            'Nonaktif: mode pure kasir - tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
+            'Nonaktif: mode pure kasir, tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
             style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
           ),
         ]),
@@ -546,7 +546,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ? 'Menyimpan…'
                 : _menuPublic
                     ? 'Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer).'
-                    : 'Menu/produk disembunyikan dari halaman publik - tetap bisa dijual di kasir.',
+                    : 'Menu/produk disembunyikan dari halaman publik, tetap bisa dijual di kasir.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
@@ -580,9 +580,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             _busy
                 ? 'Menyimpan…'
                 : _published
-                    ? 'Buka - customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
+                    ? 'Buka: customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan.'
                     : canEnable
-                        ? 'Buka terima pesanan sekarang - bisnismu juga muncul di Jelajah.'
+                        ? 'Buka terima pesanan sekarang, bisnismu juga muncul di Jelajah.'
                         : 'Lengkapi syarat di bawah dulu untuk bisa membuka.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),

@@ -564,7 +564,7 @@ export function ManageItemDialog({
                   </span>
                   <span className="mt-1.5 block text-[10px] font-medium leading-tight text-slate-400">
                     Default paket tersedia semua hari. Aktifkan untuk membedakan
-                    harga weekday vs weekend - mis. paket ini khusus Sabtu–Minggu.
+                    harga weekday vs weekend, mis. paket ini khusus Sabtu–Minggu.
                   </span>
                 </span>
               </label>

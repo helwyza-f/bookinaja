@@ -228,7 +228,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 onPressed: _openReceive,
                 icon: const Icon(Icons.move_to_inbox_outlined),
                 label: const Text('Terima barang'),
-                tooltip: 'Catat barang masuk - stok bertambah',
+                tooltip: 'Catat barang masuk, stok bertambah',
               )
             : null,
         body: RefreshIndicator(
@@ -389,7 +389,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 const Icon(Icons.fact_check_outlined, size: 18, color: BK.pend),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Hitung stok sedang berjalan - lanjutkan',
+                  child: Text('Hitung stok sedang berjalan, lanjutkan',
                       style: BKText.bodyStrong.copyWith(color: BK.pend)),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: BK.pend),
@@ -408,8 +408,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Text(
           switch (_filter) {
-            'low' => 'Sudah di bawah batas minimum - saatnya belanja.',
-            'out' => 'Stok 0 atau minus - segera isi ulang.',
+            'low' => 'Sudah di bawah batas minimum, saatnya belanja.',
+            'out' => 'Stok 0 atau minus, segera isi ulang.',
             _ => 'Ketuk item untuk lihat riwayat & ubah stok.',
           },
           style: BKText.captionN.copyWith(color: BK.ink3),
@@ -1152,9 +1152,9 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
   // (mg/ons/kg, sdt/sdm/cup/l, buah/lusin, dst) tersedia otomatis di editor
   // resep & sheet stok sesuai keluarga yang dipilih di sini.
   static const _unitOpts = [
-    ('g', 'Berat - gram (mg, ons, kg)'),
-    ('ml', 'Volume - ml (sdt, sdm, cup, liter)'),
-    ('pcs', 'Hitungan - pcs (buah, butir, lusin)'),
+    ('g', 'Berat: gram (mg, ons, kg)'),
+    ('ml', 'Volume: ml (sdt, sdm, cup, liter)'),
+    ('pcs', 'Hitungan: pcs (buah, butir, lusin)'),
     ('lembar', 'Lembar'),
     ('sachet', 'Sachet'),
     ('pack', 'Pack'),
@@ -1499,7 +1499,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             const SizedBox(height: 4),
             Text(
               changes.isEmpty
-                  ? 'Semua cocok - tidak ada selisih. Stok tetap.'
+                  ? 'Semua cocok, tidak ada selisih. Stok tetap.'
                   : '${changes.length} item disesuaikan ke hasil hitung fisik:',
               style: BKText.hintN,
             ),
@@ -1730,7 +1730,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             const SizedBox(height: 6),
             Text(
               'Sistem akan mencatat stok saat ini sebagai pembanding. Kamu tetap bisa '
-              'berjualan selama opname - selisih dihitung saat ditutup.',
+              'berjualan selama opname, selisih dihitung saat ditutup.',
               textAlign: TextAlign.center,
               style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
             ),
@@ -2423,7 +2423,7 @@ class _StockItemScreenState extends State<_StockItemScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Lengkapi ${missing.join(' & ')} - ${_it.costPrice <= 0 ? 'untung & nilai stok belum bisa dihitung' : 'supaya diingatkan sebelum habis'}.',
+                  'Lengkapi ${missing.join(' & ')}: ${_it.costPrice <= 0 ? 'untung & nilai stok belum bisa dihitung' : 'supaya diingatkan sebelum habis'}.',
                   style: BKText.captionN.copyWith(color: BK.ink, height: 1.35),
                 ),
               ),
@@ -2821,7 +2821,7 @@ class _StockHistoryScreenState extends State<_StockHistoryScreen> {
                 const BKInlineListSkeleton(rows: 5)
               else if (_rows.isEmpty && _error)
                 Center(
-                  child: TextButton(onPressed: _reload, child: const Text('Gagal memuat - coba lagi')),
+                  child: TextButton(onPressed: _reload, child: const Text('Gagal memuat, coba lagi')),
                 )
               else if (_rows.isEmpty)
                 Padding(
@@ -3008,7 +3008,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
               ]),
             ),
             const SizedBox(height: 6),
-            Text('Harga beli opsional - dipakai untuk hitung modal per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
+            Text('Harga beli opsional, dipakai untuk hitung modal per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
           ],
         ),
         bottomNavigationBar: SafeArea(

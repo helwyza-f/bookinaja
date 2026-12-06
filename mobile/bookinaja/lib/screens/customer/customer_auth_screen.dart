@@ -169,7 +169,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       subtitle: _view == _AuthView.hub
           ? 'Pilih cara yang paling gampang buat kamu.'
           : _view == _AuthView.wa
-              ? 'Lewat nomor WhatsApp - otomatis kenal kamu.'
+              ? 'Lewat nomor WhatsApp, otomatis kenal kamu.'
               : 'Pakai email & password akunmu.',
       showBack: true,
       fields: _view == _AuthView.hub
@@ -494,7 +494,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
       title: _sent ? 'Verifikasi nomor' : 'Buat akun',
       subtitle: _sent
           ? 'Kode OTP dikirim ke ${_phone.text.trim()}.'
-          : 'Cukup nama & WhatsApp - 30 detik selesai.',
+          : 'Cukup nama & WhatsApp, 30 detik selesai.',
       showBack: true,
       compactHeader: true,
       footer: _sent

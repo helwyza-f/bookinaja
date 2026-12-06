@@ -655,11 +655,11 @@ export default function ResourceDetailPage() {
                     {peekDayStatus === "open" ? (
                       <span className="font-semibold" style={{ color: activeTheme.primary_color }}>Tersedia</span>
                     ) : peekDayStatus === "booked" ? (
-                      "Sudah ada booking di tanggal ini - cek detailnya di langkah booking"
+                      "Sudah ada booking di tanggal ini, cek detailnya di langkah booking"
                     ) : peekDayStatus === "closed" ? (
                       "Tutup"
                     ) : (
-                      "Sudah lewat jam operasional - coba hari lain"
+                      "Sudah lewat jam operasional, coba hari lain"
                     )}
                   </span>
                 </div>
@@ -668,7 +668,7 @@ export default function ResourceDetailPage() {
                   <CalendarDays className={cn("mt-0.5 h-4 w-4 shrink-0", themeVisuals.mutedClass)} />
                   <span className={themeVisuals.bodyClass}>
                     {peekWindow.isClosed
-                      ? `Tutup pada ${format(peekDate, "EEEE, d MMM", { locale: idLocale })} - coba hari lain`
+                      ? `Tutup pada ${format(peekDate, "EEEE, d MMM", { locale: idLocale })}, coba hari lain`
                       : "Tidak ada slot yang muat di jam operasional. Lanjut ke booking untuk cek jadwal."}
                   </span>
                 </div>
@@ -683,7 +683,7 @@ export default function ResourceDetailPage() {
                       </span>
                     ) : (
                       <span className={themeVisuals.mutedClass}>
-                        Tidak ada slot untuk {format(peekDate, "EEEE, d MMM", { locale: idLocale })} - coba hari lain
+                        Tidak ada slot untuk {format(peekDate, "EEEE, d MMM", { locale: idLocale })}, coba hari lain
                       </span>
                     )}
                   </div>

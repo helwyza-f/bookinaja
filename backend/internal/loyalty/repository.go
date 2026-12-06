@@ -547,7 +547,7 @@ func (r *Repository) PendingRewards(ctx context.Context, q sqlx.QueryerContext, 
 }
 
 // ErrRewardInUse: hadiah sudah dipakai booking/order lain yang belum selesai.
-var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai - selesaikan atau batalkan dulu")
+var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai, selesaikan atau batalkan dulu")
 
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
 	prog, err := r.GetProgram(ctx, tenantID)
@@ -559,7 +559,7 @@ func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, custom
 	}
 	cfg := ParseStampConfig(prog.Config)
 	if cfg.RewardValue <= 0 {
-		return 0, uuid.Nil, errors.New("nilai hadiah belum diset - atur di pengaturan loyalti")
+		return 0, uuid.Nil, errors.New("nilai hadiah belum diset, atur di pengaturan loyalti")
 	}
 	card, err := r.GetCard(ctx, tenantID, customerID)
 	if err != nil {

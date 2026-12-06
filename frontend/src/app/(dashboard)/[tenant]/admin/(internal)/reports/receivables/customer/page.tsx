@@ -225,7 +225,7 @@ function ReceivablesCustomer() {
             </div>
           ) : view.length === 0 ? (
             <p className="px-2 py-10 text-center text-sm text-slate-500">
-              {rows.length === 0 ? "Tidak ada piutang - semua nota sudah lunas." : "Tidak ada nota yang cocok dengan filter."}
+              {rows.length === 0 ? "Tidak ada piutang, semua nota sudah lunas." : "Tidak ada nota yang cocok dengan filter."}
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-white/10">

@@ -286,7 +286,7 @@ func buildAnalyticsInsights(heat []AnalyticsHeatCell, util []AnalyticsUtilizatio
 			}
 		}
 		if quiet >= 0 {
-			out = append(out, fmt.Sprintf("%s paling sepi (%s) - coba happy hour atau promo di hari itu.", dowNames[quiet], formatRp(qv)))
+			out = append(out, fmt.Sprintf("%s paling sepi (%s), coba happy hour atau promo di hari itu.", dowNames[quiet], formatRp(qv)))
 		}
 	}
 	if len(util) > 1 {
@@ -294,14 +294,14 @@ func buildAnalyticsInsights(heat []AnalyticsHeatCell, util []AnalyticsUtilizatio
 		sort.Slice(sorted, func(i, j int) bool { return sorted[i].Rate < sorted[j].Rate })
 		low := sorted[0]
 		if low.OpenHours > 0 && low.Rate < 0.3 {
-			out = append(out, fmt.Sprintf("%s baru terisi %.0f%% dari jam buka - pertimbangkan harga khusus jam sepi.", low.Name, low.Rate*100))
+			out = append(out, fmt.Sprintf("%s baru terisi %.0f%% dari jam buka, pertimbangkan harga khusus jam sepi.", low.Name, low.Rate*100))
 		}
 	}
 	if len(menu) > 0 && menu[0].Share >= 0.15 {
-		out = append(out, fmt.Sprintf("%s menyumbang %.0f%% omzet menu - pastikan stoknya aman.", menu[0].Name, menu[0].Share*100))
+		out = append(out, fmt.Sprintf("%s menyumbang %.0f%% omzet menu, pastikan stoknya aman.", menu[0].Name, menu[0].Share*100))
 	}
 	if len(risk) > 0 {
-		out = append(out, fmt.Sprintf("%d pelanggan rutin belum kembali lebih dari 30 hari - sapa lewat WhatsApp.", len(risk)))
+		out = append(out, fmt.Sprintf("%d pelanggan rutin belum kembali lebih dari 30 hari, sapa lewat WhatsApp.", len(risk)))
 	}
 	return out
 }

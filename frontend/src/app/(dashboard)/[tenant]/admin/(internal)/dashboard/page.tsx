@@ -786,7 +786,7 @@ export default function DashboardPage() {
       items.push({
         label: "Lewat jadwal",
         value: String(overdueCount),
-        detail: "Belum dimulai padahal jadwal sudah lewat - tandai tidak hadir, mulai, atau batalkan.",
+        detail: "Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.",
         href: "/admin/dashboard/perlu-ditindak?kind=overdue",
         icon: CalendarClock,
         tone: "amber",

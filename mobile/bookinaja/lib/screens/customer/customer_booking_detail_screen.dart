@@ -460,7 +460,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       final online = p == 'pending' || p == 'partial_paid' || p == 'failed' || p == 'expired';
       return online
           ? 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.'
-          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(due)} - lunasi di tempat/kasir.';
+          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(due)}, lunasi di tempat/kasir.';
     }
     if (s == 'completed') {
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
@@ -835,7 +835,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       default:
         // Bayar di tempat (mode none) & belum lunas → beri tahu sisa tagihannya.
         if (d.balanceDue > 0) {
-          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)} - bayar langsung di tempat/kasir saat datang.';
+          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)}, bayar langsung di tempat/kasir saat datang.';
         }
         return 'Status pembayaran berubah otomatis setelah kamu bayar atau admin memverifikasi.';
     }
@@ -1205,7 +1205,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     // mengikuti kebijakan tenant.
     final unpaid = d.paidAmount <= 0;
     final consequence = unpaid
-        ? 'Booking ini belum dibayar - pembatalan gratis, tanpa biaya.'
+        ? 'Booking ini belum dibayar, pembatalan gratis, tanpa biaya.'
         : 'Kamu sudah membayar Rp${rupiah(d.paidAmount)}. Pengembalian dana mengikuti kebijakan tenant.';
     final ctrl = TextEditingController();
     return showDialog<String>(

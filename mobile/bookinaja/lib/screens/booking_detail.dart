@@ -228,7 +228,7 @@ class _DetailView extends StatelessWidget {
       if (!closed && d.customerLink.isNotEmpty)
         ('Salin link pelanggan', Icons.link_rounded, false, () async {
           await Clipboard.setData(ClipboardData(text: d.customerLink));
-          if (context.mounted) BkToast.success(context, 'Link disalin - tempel di chat WhatsApp pelanggan');
+          if (context.mounted) BkToast.success(context, 'Link disalin, tempel di chat WhatsApp pelanggan');
         }),
       if (!closed && d.canReschedule && auth.can(Perm.bookingsUpdate))
         ('Jadwalkan ulang', Icons.event_repeat_rounded, false, () => _rescheduleSheet(context, d)),
@@ -419,7 +419,7 @@ class _DetailView extends StatelessWidget {
                     padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                     child: Text(
-                      'Diverifikasi oleh tim Bookinaja - verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                      'Diverifikasi oleh tim Bookinaja, verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
                       style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
                     ),
                   )
@@ -462,7 +462,7 @@ class _DetailView extends StatelessWidget {
               ],
               if (d.statusRaw == 'completed' && d.hasBalance) ...[
                 const SizedBox(height: 8),
-                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} - lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
+                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}, lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
               if (d.statusRaw == 'completed')
                 GoogleReviewRequest(
@@ -526,7 +526,7 @@ class _DetailView extends StatelessWidget {
             if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
               link('Akhiri tanpa lunasi', () => _run(context, c.end, 'Sesi diakhiri')),
             if (d.canRecordDeposit && d.canConfirm && auth.can(Perm.bookingsConfirm))
-              link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci - ${d.depositTerm} tetap ditagih')),
+              link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci: ${d.depositTerm} tetap ditagih')),
             if (d.canOverrideDeposit && auth.can(Perm.sessionsStart))
               link('Mulai tanpa ${d.depositTerm}', () => _overrideDeposit(context)),
           ];
@@ -805,7 +805,7 @@ class _DetailView extends StatelessWidget {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Tandai tidak hadir?'),
-        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah - pakai ini kalau customer tidak datang tanpa kabar.', style: BKText.bodyMdN),
+        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah, pakai ini kalau customer tidak datang tanpa kabar.', style: BKText.bodyMdN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Kembali')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, true), child: const Text('Ya, tandai')),
@@ -1143,7 +1143,7 @@ class _DetailView extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(
-                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)} - lewat itu slot kembali kosong.',
+                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)}, lewat itu slot kembali kosong.',
                         style: BKText.small.copyWith(color: BK.pend))),
               ]),
             ],
@@ -1258,7 +1258,7 @@ class _DetailView extends StatelessWidget {
       confirmLabel: 'Ya, mulai tanpa DP',
       confirmColor: BK.pend,
     );
-    if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif - sesi bisa dimulai');
+    if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif, sesi bisa dimulai');
   }
 
   // Catat DP / pembayaran muka: langsung cash kalau tak ada metode manual,
@@ -2139,7 +2139,7 @@ class _RewardControlState extends State<_RewardControl> {
         await repo.detachLoyaltyReward(widget.d.id);
       }
       await widget.reload();
-      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas - bisa dipakai di booking lain');
+      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas, bisa dipakai di booking lain');
     } catch (e) {
       final s = '$e';
       toast.error(s.startsWith('Exception: ') ? s.substring(11) : s);

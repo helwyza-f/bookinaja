@@ -461,7 +461,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Batalkan pesanan?'),
         content: const Text(
-          'Pesanan ini belum dibayar - pembatalan gratis, tanpa biaya. '
+          'Pesanan ini belum dibayar, pembatalan gratis, tanpa biaya. '
           'Hanya bisa dilakukan sebelum dapur mulai menyiapkan.',
         ),
         actions: [
@@ -581,8 +581,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 Expanded(
                   child: Text(
                     o.isPayFirst
-                        ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan - lewat tombol Bayar di bawah, atau di kasir.'
-                        : 'Bayar lewat tombol Bayar di bawah, atau langsung di kasir. Pilih salah satu - jangan keduanya.',
+                        ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan, lewat tombol Bayar di bawah, atau di kasir.'
+                        : 'Bayar lewat tombol Bayar di bawah, atau langsung di kasir. Pilih salah satu, jangan keduanya.',
                     style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35),
                   ),
                 ),
@@ -1072,7 +1072,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         context,
         'Pembayaran diajukan',
         subtitle: byBookinaja
-            ? 'Sedang diverifikasi tim Bookinaja - tidak instan.'
+            ? 'Sedang diverifikasi tim Bookinaja, tidak instan.'
             : 'Menunggu verifikasi tenant.',
       );
       await _refresh();

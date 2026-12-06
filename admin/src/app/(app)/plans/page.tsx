@@ -59,7 +59,7 @@ export default function PlansPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          Klik sel <b>tier awal</b> tiap fitur - kolom di kanannya ikut aktif
+          Klik sel <b>tier awal</b> tiap fitur, kolom di kanannya ikut aktif
           (tangga). Klik sel aktif lagi untuk menonaktifkan.{" "}
           <span className="font-medium text-foreground">Trial = Pro.</span>
         </p>

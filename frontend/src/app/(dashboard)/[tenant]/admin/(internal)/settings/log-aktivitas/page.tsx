@@ -126,7 +126,7 @@ export default function ActivityLogPage() {
       <div>
         <h1 className="text-lg font-semibold text-slate-950 dark:text-white">Log aktivitas</h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Siapa mengubah apa &amp; kapan - perubahan staff, peran, pengaturan, dan publikasi.
+          Siapa mengubah apa &amp; kapan, perubahan staff, peran, pengaturan, dan publikasi.
         </p>
       </div>
 

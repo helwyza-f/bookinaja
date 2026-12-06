@@ -301,7 +301,7 @@ function HeatmapCard({ data }: { data: BookingInsight }) {
                   return (
                     <td
                       key={h}
-                      title={`${DAY_LABELS[d]} ${String(h).padStart(2, "0")}.00 - ${n} jam terisi`}
+                      title={`${DAY_LABELS[d]} ${String(h).padStart(2, "0")}.00: ${n} jam terisi`}
                       className="h-6 w-7 rounded bg-slate-100 dark:bg-white/[0.06]"
                       style={n > 0 ? { backgroundColor: `rgba(37, 99, 235, ${0.15 + (0.85 * n) / max})` } : undefined}
                     />
@@ -500,7 +500,7 @@ export default function OccupancyReportPage() {
       {showResource && !insight ? (
         <UtilizationTable
           title="Pemakaian resource"
-          description="Booking per unit - jumlah booking, total jam, dan pendapatan."
+          description="Booking per unit, jumlah booking, total jam, dan pendapatan."
           columns={[
             { key: "name", label: "Resource" },
             { key: "bookings", label: "Booking" },
@@ -515,7 +515,7 @@ export default function OccupancyReportPage() {
       {showTable ? (
         <UtilizationTable
           title="Pemakaian meja"
-          description="Pesanan per meja - jumlah pesanan dan pendapatan."
+          description="Pesanan per meja, jumlah pesanan dan pendapatan."
           columns={[
             { key: "label", label: "Meja" },
             { key: "orders", label: "Pesanan" },

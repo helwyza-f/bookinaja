@@ -165,7 +165,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.workspace_premium_outlined,
           'Program Loyalti',
-          'Kartu loyalti pelanggan - pilih tipe (stempel dst.)',
+          'Kartu loyalti pelanggan, pilih tipe (stempel dst.)',
           () => go(const LoyaltySettingsScreen()),
           proFeatures: const ['membership_enabled'],
         ),

@@ -308,7 +308,7 @@ export default function ResourcesPage() {
                 {labels.title}
               </h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Unit/tempat yang dibooking - mis. ruangan, lapangan, atau konsol.
+                Unit/tempat yang dibooking, mis. ruangan, lapangan, atau konsol.
               </p>
             </div>
           </div>
@@ -381,7 +381,7 @@ export default function ResourcesPage() {
       ) : resources.length === 0 ? (
         <AdminSurfaceEmpty
           title="Belum ada resource"
-          description="Resource adalah unit/tempat yang dibooking - mis. ruangan, lapangan, atau konsol. Tambahkan yang pertama untuk mulai."
+          description="Resource adalah unit/tempat yang dibooking, mis. ruangan, lapangan, atau konsol. Tambahkan yang pertama untuk mulai."
           action={
             <AddResourceDialog
               category={businessCategory}
@@ -531,7 +531,7 @@ export default function ResourcesPage() {
                   <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-2 dark:bg-amber-400/10">
                     <Info size={15} className="shrink-0 text-amber-600 dark:text-amber-300" />
                     <span className="text-xs font-medium text-amber-700 dark:text-amber-200">
-                      Belum bisa dibooking - tambahkan minimal 1 opsi harga.
+                      Belum bisa dibooking, tambahkan minimal 1 opsi harga.
                     </span>
                   </div>
                 ) : null}

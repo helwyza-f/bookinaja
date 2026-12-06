@@ -1593,7 +1593,7 @@ export default function ResourceBookingDetail() {
                     ) : phoneStatus === "valid" && isReturning ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor dikenali - selamat datang kembali.
+                        Nomor dikenali, selamat datang kembali.
                       </p>
                     ) : phoneStatus === "valid" ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
@@ -1837,7 +1837,7 @@ export default function ResourceBookingDetail() {
                       <span className="flex-1 text-xs font-bold leading-5 text-emerald-800 dark:text-emerald-200">
                         {bogoFree
                           ? bogoPromoName
-                            ? `Lapangan ini GRATIS - ${bogoPromoName}`
+                            ? `Lapangan ini GRATIS: ${bogoPromoName}`
                             : "Lapangan ini GRATIS (promo beli 1 gratis 1)"
                           : "Pesan 1 lapangan lagi di tanggal, jam & durasi yang sama → lapangan itu GRATIS 🎉"}
                       </span>

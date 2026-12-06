@@ -473,7 +473,7 @@ function AccountDialog({
           <DialogTitle>{acc?.tenant_name || "Memuat…"}</DialogTitle>
           <DialogDescription>
             {a ? ACCOUNT_STATUS_LABEL[a.status] || a.status : ""}
-            {a?.rejection_reason ? ` - ${a.rejection_reason}` : ""}
+            {a?.rejection_reason ? `: ${a.rejection_reason}` : ""}
           </DialogDescription>
         </DialogHeader>
         {!acc ? (

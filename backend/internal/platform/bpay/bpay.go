@@ -37,10 +37,10 @@ type Config struct {
 	Enabled     bool     `json:"enabled"`
 	AllTenants  bool     `json:"all_tenants"`
 	TenantIDs   []string `json:"tenant_ids"`
-	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI) - default 70 = 0,7%
-	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja - default 30 = 0,3%
-	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N - default 1
-	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik - default 50.000
+	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI), default 70 = 0,7%
+	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja, default 30 = 0,3%
+	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N, default 1
+	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik, default 50.000
 }
 
 func (c Config) withDefaults() Config {

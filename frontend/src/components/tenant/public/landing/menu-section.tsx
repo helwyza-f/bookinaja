@@ -99,9 +99,9 @@ export function MenuSectionBody({
   const tableName = tableLabel?.trim() || "";
   const bannerCopy =
     orderHint === "app"
-      ? "Pratinjau - di halaman asli customer bisa pesan langsung dari sini, lewat app Bookinaja, atau scan QR di meja."
+      ? "Pratinjau: di halaman asli customer bisa pesan langsung dari sini, lewat app Bookinaja, atau scan QR di meja."
       : orderHint === "table_off"
-        ? `${tableName ? `${tableName} - ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
+        ? `${tableName ? `${tableName}: ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
         : orderHint === "catalog"
           ? (catalogNoticeText?.trim() ||
             "Katalog kami. Untuk memesan, silakan kunjungi atau hubungi kami.")

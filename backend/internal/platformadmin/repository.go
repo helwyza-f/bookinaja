@@ -2404,7 +2404,7 @@ func (r *Repository) SetTenantPeriodEnd(ctx context.Context, tenantID uuid.UUID,
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return errors.New("tenant tidak ditemukan atau masih paket Free - ubah paket dulu")
+		return errors.New("tenant tidak ditemukan atau masih paket Free, ubah paket dulu")
 	}
 	return nil
 }

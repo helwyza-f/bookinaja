@@ -105,7 +105,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text('Kartu stempel', style: BKText.bodyStrong),
           const SizedBox(height: 4),
           if (locked && _stampCounter == 0)
-            Text('Khusus member - stempel belum terkumpul.', style: BKText.captionN.copyWith(color: BK.ink3))
+            Text('Khusus member, stempel belum terkumpul.', style: BKText.captionN.copyWith(color: BK.ink3))
           else ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -380,7 +380,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         Text(
           owned
               ? 'Kamu hanya bisa ubah nama panggilan & catatan.'
-              : 'Belum punya akun Bookinaja - data bisa kamu ubah penuh.',
+              : 'Belum punya akun Bookinaja, data bisa kamu ubah penuh.',
           textAlign: TextAlign.center,
           style: BKText.captionN,
         ),
@@ -610,7 +610,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text('Member', style: BKText.title),
           const SizedBox(height: 8),
           Text(
-            'Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai - pelanggan tidak bisa menandai sendiri.',
+            'Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai, pelanggan tidak bisa menandai sendiri.',
             style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
           ),
           const SizedBox(height: 16),
@@ -999,7 +999,7 @@ class _StampEditDialogState extends State<_StampEditDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Atur stempel', style: BKText.title),
           const SizedBox(height: 6),
-          Text('Isi jumlah stempel pelanggan sekarang - untuk catatan lama atau koreksi.',
+          Text('Isi jumlah stempel pelanggan sekarang, untuk catatan lama atau koreksi.',
               style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4)),
           const SizedBox(height: 16),
           TextField(

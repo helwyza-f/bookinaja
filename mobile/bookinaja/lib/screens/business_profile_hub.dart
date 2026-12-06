@@ -174,7 +174,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.gavel_outlined,
             title: 'Syarat & Privasi',
-            sub: 'Opsional - kosong = ikut kebijakan Bookinaja',
+            sub: 'Opsional: kosong = ikut kebijakan Bookinaja',
             onTap: () => _go(const LegalSettingsScreen()),
           ),
           // TODO: aktifkan (buang soon + wire ke BusinessDiscoveryScreen) begitu

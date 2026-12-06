@@ -32,7 +32,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni - tanpa kasir atau menu.',
+      desc: 'Booking murni, tanpa kasir atau menu.',
       icon: Icons.event_available_rounded,
     ),
     (
@@ -298,7 +298,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu - bisa diubah nanti.',
+        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu, bisa diubah nanti.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 26),
@@ -572,7 +572,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Setup & langkah persiapan menyesuaikan pilihan ini - bisa diubah nanti di Pengaturan.',
+        Text('Setup & langkah persiapan menyesuaikan pilihan ini, bisa diubah nanti di Pengaturan.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 24),
@@ -598,7 +598,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                         text: 'Setup Bisnis',
                         style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
                     TextSpan(
-                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar - lalu terbitkan.'),
+                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar, lalu terbitkan.'),
                   ],
                 ),
               ),

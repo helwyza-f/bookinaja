@@ -5,7 +5,7 @@ import { HppCalculator } from "./calculator";
 export const metadata: Metadata = {
   title: "Kalkulator HPP Menu Cafe & Resto Gratis | Bookinaja",
   description:
-    "Hitung HPP (harga pokok) per porsi dari resep, lihat food cost & margin, dan dapatkan saran harga jual. Gratis, tanpa daftar - untuk cafe, resto, dan kedai.",
+    "Hitung HPP (harga pokok) per porsi dari resep, lihat food cost & margin, dan dapatkan saran harga jual. Gratis, tanpa daftar, untuk cafe, resto, dan kedai.",
   keywords: [
     "kalkulator hpp",
     "cara menghitung hpp menu",
@@ -22,14 +22,14 @@ export const metadata: Metadata = {
     siteName: "Bookinaja",
     title: "Kalkulator HPP Menu Cafe & Resto Gratis",
     description:
-      "Hitung HPP per porsi dari resep, food cost, margin, dan saran harga jual - gratis.",
+      "Hitung HPP per porsi dari resep, food cost, margin, dan saran harga jual, gratis.",
   },
 };
 
 const FAQ = [
   {
     q: "Apa itu HPP menu?",
-    a: "HPP (harga pokok penjualan) menu adalah total biaya bahan untuk membuat satu porsi. Misalnya kopi susu: biji kopi 18 g, susu 150 ml, gula aren 20 g, dan cup - semuanya dihitung dari harga beli bahan.",
+    a: "HPP (harga pokok penjualan) menu adalah total biaya bahan untuk membuat satu porsi. Misalnya kopi susu: biji kopi 18 g, susu 150 ml, gula aren 20 g, dan cup, semuanya dihitung dari harga beli bahan.",
   },
   {
     q: "Berapa food cost yang ideal?",
@@ -70,7 +70,7 @@ export default function KalkulatorHppPage() {
           Kalkulator HPP menu
         </h1>
         <p className="mt-3 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-          Masukkan bahan dan takaran per porsi - langsung keluar modal per
+          Masukkan bahan dan takaran per porsi, langsung keluar modal per
           porsi, food cost, margin, dan saran harga jual. Tanpa daftar.
         </p>
 

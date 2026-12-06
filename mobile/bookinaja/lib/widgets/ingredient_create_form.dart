@@ -402,12 +402,12 @@ class _IngredientCreateFormState extends State<IngredientCreateForm> {
         ),
         if (!same && _minBase != null) _hint('= ${fmtNum(_minBase!)} $_base'),
         _desc(_minAuto && _minBase != null
-            ? 'Disarankan 20% dari stok sekarang - ubah bila perlu. Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'
+            ? 'Disarankan 20% dari stok sekarang, ubah bila perlu. Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'
             : 'Di bawah angka ini bahan ditandai "Menipis" & masuk daftar belanja.'),
         const SizedBox(height: 12),
         if (_stockBase <= 0)
-          _warn('Stok 0 - kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.'),
-        if (_costBase <= 0) _warn('Harga beli kosong - HPP & laba belum terhitung untuk bahan ini.', quiet: true),
+          _warn('Stok 0, kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.'),
+        if (_costBase <= 0) _warn('Harga beli kosong, HPP & laba belum terhitung untuk bahan ini.', quiet: true),
         const SizedBox(height: 14),
         Row(children: [
           if (widget.onCancel != null) ...[

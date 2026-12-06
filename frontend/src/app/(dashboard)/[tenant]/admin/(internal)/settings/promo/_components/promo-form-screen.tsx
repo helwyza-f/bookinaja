@@ -453,8 +453,8 @@ export function PromoFormScreen({
                 <span className="block text-sm font-bold text-slate-950 dark:text-white">Perilaku diskon</span>
                 <span className="block text-xs text-slate-500">
                   {form.discount_behavior === "floating"
-                    ? "Floating - ikut naik bila total bertambah"
-                    : "Locked - dihitung di booking awal"}
+                    ? "Floating: ikut naik bila total bertambah"
+                    : "Locked: dihitung di booking awal"}
                 </span>
               </span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
@@ -528,7 +528,7 @@ export function PromoFormScreen({
       {/* Aturan */}
       <div className="px-1 pt-1">
         <div className="text-sm font-bold text-slate-950 dark:text-white">Aturan</div>
-        <div className="text-xs text-slate-500">Semua opsional - ketuk untuk atur</div>
+        <div className="text-xs text-slate-500">Semua opsional, ketuk untuk atur</div>
       </div>
       <FormCard className="space-y-0 px-2 py-1">
         <RuleRow icon={CalendarClock} label="Periode berlaku" value={periodSummary} onClick={() => openEditor("period")} padded />
@@ -580,7 +580,7 @@ export function PromoFormScreen({
           </FormCard>
           {redemptions.length > 0 ? (
             <p className="px-1 text-xs text-slate-500">
-              Promo ini sudah pernah dipakai, jadi tidak bisa dihapus - nonaktifkan saja.
+              Promo ini sudah pernah dipakai, jadi tidak bisa dihapus, nonaktifkan saja.
             </p>
           ) : (
             <Button

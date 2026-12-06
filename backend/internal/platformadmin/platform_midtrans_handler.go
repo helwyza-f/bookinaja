@@ -74,7 +74,7 @@ func (h *Handler) TestPlatformMidtrans(c *gin.Context) {
 	text := string(body)
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || strings.Contains(text, "Unauthorized") || strings.Contains(text, `"401"`):
-		respondData(c, gin.H{"ok": false, "message": "Key ditolak Midtrans " + mode + " - salah key atau beda environment"})
+		respondData(c, gin.H{"ok": false, "message": "Key ditolak Midtrans " + mode + ", salah key atau beda environment"})
 	default:
 		respondData(c, gin.H{"ok": true, "message": "Key valid untuk Midtrans " + mode})
 	}

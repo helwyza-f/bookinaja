@@ -361,7 +361,7 @@ class _GuidedViewState extends State<_GuidedView> {
         children: [
           Text(
             allDone
-                ? 'Semua langkah wajib beres - terbitkan sekarang!'
+                ? 'Semua langkah wajib beres, terbitkan sekarang!'
                 : 'Selesaikan langkah wajib untuk bisa terbit',
             style: BKText.bodyStrong,
           ),
@@ -660,7 +660,7 @@ class _DeepLinkEditor extends StatelessWidget {
         Center(
           child: TextButton(
             onPressed: onRecheck,
-            child: const Text('Saya sudah selesai - cek ulang'),
+            child: const Text('Saya sudah selesai, cek ulang'),
           ),
         ),
       ],

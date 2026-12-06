@@ -686,7 +686,7 @@ class _DetailState extends State<_Detail> {
                 if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
                 if (b.ruleAdjust != 0)
                   [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
-                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir) - sisa tak ditagih', -b.noshowForfeit],
+                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir), sisa tak ditagih', -b.noshowForfeit],
                 ['Omzet bersih', b.omzet],
               ],
             ),
@@ -2953,7 +2953,7 @@ class _DihapusSection extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Ada uang yang sudah masuk pada nota yang dihapus. Menghapus TIDAK me-refund otomatis - kembalikan manual bila perlu.',
+                      'Ada uang yang sudah masuk pada nota yang dihapus. Menghapus TIDAK me-refund otomatis, kembalikan manual bila perlu.',
                       style: BKText.hintN,
                     ),
                   ),
@@ -3333,7 +3333,7 @@ class _LabaRugiSection extends StatelessWidget {
                     child: Text(
                       !pl.inventoryEnabled
                           ? 'Modul stok belum aktif, jadi HPP belum dihitung. Aktifkan stok & isi harga beli agar margin akurat.'
-                          : '${pl.itemsWithoutCost} item terjual belum punya harga beli - HPP-nya dihitung Rp 0.',
+                          : '${pl.itemsWithoutCost} item terjual belum punya harga beli, HPP-nya dihitung Rp 0.',
                       style: BKText.hintN,
                     ),
                   ),
@@ -4678,7 +4678,7 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
                   ]),
                   const SizedBox(height: 8),
                   if (rows.isEmpty)
-                    _empty(all.isEmpty ? 'Tidak ada piutang - semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
+                    _empty(all.isEmpty ? 'Tidak ada piutang, semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
                   else
                     BKCard(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -4838,7 +4838,7 @@ class _CashInSectionState extends State<_CashInSection> {
           Text(
             context.watch<ReportsController>().channel == 'pos'
                 ? 'Pembayaran order kasir, dihitung saat uang diterima.'
-                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini - beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
+                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini, beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
             style: BKText.hintN,
           ),
           const SizedBox(height: 16),

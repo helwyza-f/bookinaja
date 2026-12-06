@@ -210,7 +210,7 @@ Future<void> exportSectionXlsx(BuildContext context, ReportExportDoc doc) async 
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
-        subject: 'Laporan ${doc.sectionLabel} - ${doc.periodLabel}',
+        subject: 'Laporan ${doc.sectionLabel}: ${doc.periodLabel}',
       ),
     );
   } catch (e) {
@@ -369,7 +369,7 @@ String _sheet(ReportTable t, ReportExportDoc doc, String exportedAt) {
 
   // Baris 1-3: identitas laporan (bisnis + judul, periode, waktu ekspor); baris 4 kosong.
   final info = [
-    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()} - '}Laporan ${doc.sectionLabel} · ${t.title}',
+    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()}: '}Laporan ${doc.sectionLabel} · ${t.title}',
     'Periode: ${doc.periodLabel}',
     'Diekspor: $exportedAt',
   ];

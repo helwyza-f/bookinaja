@@ -1047,7 +1047,7 @@ func insertPurchaseExpenseTx(ctx context.Context, tx *sqlx.Tx, tenantID, itemID 
 	}
 	notes := "Stok masuk " + qty
 	if n := strings.TrimSpace(req.Note); n != "" {
-		notes += " - " + n
+		notes += ", " + n
 	}
 	id := uuid.New()
 	_, err := tx.ExecContext(ctx, `
@@ -1073,7 +1073,7 @@ func (r *Repository) DeleteIngredient(ctx context.Context, tenantID, itemID uuid
 		return false, nil, err
 	}
 	if sellable {
-		return false, nil, fmt.Errorf("item ini menu/produk - hapus dari halaman Menu")
+		return false, nil, fmt.Errorf("item ini menu/produk, hapus dari halaman Menu")
 	}
 	if err := r.db.SelectContext(ctx, &menus, `
 		SELECT DISTINCT fi.name FROM recipe_lines rl

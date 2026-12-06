@@ -177,7 +177,7 @@ export function SlotPicker({
       {/* Pil ringkas slot lewat (ganti puluhan chip coret) */}
       {allPast ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs font-semibold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-          Jam paket ini untuk hari ini sudah lewat - pilih tanggal lain.
+          Jam paket ini untuk hari ini sudah lewat, pilih tanggal lain.
         </div>
       ) : pastCount > 0 && (
         <div className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-center text-[11px] font-semibold text-slate-400 dark:border-white/5 dark:bg-white/5 dark:text-slate-500">
@@ -241,7 +241,7 @@ export function SlotPicker({
           }}
         >
           <span className="flex-1">
-            Tak ada slot di {activeGroup.name.toLowerCase()} - lompat ke{" "}
+            Tak ada slot di {activeGroup.name.toLowerCase()}, lompat ke{" "}
             {groups[nextAvailable].name} (
             {groups[nextAvailable].slots.filter((s) => s.available).length}{" "}
             tersedia)

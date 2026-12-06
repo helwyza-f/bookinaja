@@ -358,7 +358,7 @@ export default function UserLoginClient() {
                   {view === "hub"
                     ? "Pilih cara yang paling gampang buat kamu."
                     : view === "wa"
-                      ? "Lewat nomor WhatsApp - otomatis kenal kamu."
+                      ? "Lewat nomor WhatsApp, otomatis kenal kamu."
                       : "Pakai email & password akunmu."}
                 </p>
               </header>
@@ -402,7 +402,7 @@ export default function UserLoginClient() {
                 <div className="space-y-4">
                   <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
                     {waStep === "phone"
-                      ? "Masukkan nomor WhatsApp - kami kenali otomatis, masuk atau daftar."
+                      ? "Masukkan nomor WhatsApp, kami kenali otomatis, masuk atau daftar."
                       : waStep === "register"
                         ? "Nomor ini belum punya akun. Isi nama untuk buat akun cepat."
                         : "Masukkan kode OTP 6 digit yang dikirim ke WhatsApp kamu."}

@@ -214,7 +214,7 @@ func (r *Repository) DeleteTenantPermanently(ctx context.Context, tenantID uuid.
 		return errors.New("tenant tidak ditemukan")
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirm), slug) {
-		return errors.New("konfirmasi tidak cocok - ketik slug tenant")
+		return errors.New("konfirmasi tidak cocok, ketik slug tenant")
 	}
 	if _, err := deleteTenantTx(ctx, tx, tenantID); err != nil {
 		return err
@@ -240,7 +240,7 @@ func (r *Repository) DeleteOwnerAccount(ctx context.Context, accountID uuid.UUID
 		return nil, errors.New("akun tidak ditemukan")
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirm), email) {
-		return nil, errors.New("konfirmasi tidak cocok - ketik email akun")
+		return nil, errors.New("konfirmasi tidak cocok, ketik email akun")
 	}
 	var ws []OwnerWorkspace
 	if err := tx.SelectContext(ctx, &ws, ownerWorkspacesSQL, accountID); err != nil {

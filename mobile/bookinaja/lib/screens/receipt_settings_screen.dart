@@ -911,7 +911,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         ),
       ),
       const SizedBox(height: 4),
-      Text('Diambil dari profil bisnis - ubah di Profil, di sini cukup tampil/sembunyi.',
+      Text('Diambil dari profil bisnis, ubah di Profil, di sini cukup tampil/sembunyi.',
           style: BKText.micro.copyWith(color: BK.ink3)),
     ]);
   }

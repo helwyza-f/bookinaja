@@ -320,7 +320,7 @@ export default function SalesInsightPage() {
       if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
       if (summary.ruleAdjust !== 0)
         r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
-      if (summary.noshowForfeit > 0) r.push(["Hangus (batal / tidak hadir) - sisa tak ditagih", -summary.noshowForfeit]);
+      if (summary.noshowForfeit > 0) r.push(["Hangus (batal / tidak hadir), sisa tak ditagih", -summary.noshowForfeit]);
       r.push(["Omzet bersih", summary.total]);
       tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
     }

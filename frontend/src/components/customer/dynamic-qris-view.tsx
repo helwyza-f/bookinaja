@@ -195,7 +195,7 @@ export function DynamicQrisView({
       <>
       <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
         <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
-        <li>2. Scan QR di atas - nominal sudah terisi otomatis.</li>
+        <li>2. Scan QR di atas, nominal sudah terisi otomatis.</li>
         <li>3. Selesaikan pembayaran. Status di halaman ini berubah lunas sendiri.</li>
       </ol>
 
@@ -223,7 +223,7 @@ export function DynamicQrisView({
           type="button"
           onClick={() => {
             void navigator.clipboard?.writeText(qris.qr_url || "");
-            toast.success("URL QR (sandbox) disalin - tempel di simulator Midtrans");
+            toast.success("URL QR (sandbox) disalin, tempel di simulator Midtrans");
           }}
           className="w-full text-center text-[11px] font-semibold text-[#2F6BFF] underline"
         >

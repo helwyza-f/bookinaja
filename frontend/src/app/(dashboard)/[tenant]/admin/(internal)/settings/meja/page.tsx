@@ -295,7 +295,7 @@ function TablesAdminInner() {
               <div className="mt-3 space-y-3">
                 <SetupStep n={1} done={step1} title={`Tambah ${spot}`} sub={`Buat semua ${spot} sekaligus, mis. 1–10.`}
                   action={step1 ? undefined : { label: "Tambah", onClick: () => setAddOpen(true) }} />
-                <SetupStep n={2} done={step1} title="Cetak & tempel QR" sub={`Satu QR per ${spot} - unduh semua jadi satu PDF.`}
+                <SetupStep n={2} done={step1} title="Cetak & tempel QR" sub={`Satu QR per ${spot}, unduh semua jadi satu PDF.`}
                   action={step1 ? { label: "Unduh PDF", onClick: printAll } : undefined} />
                 <SetupStep n={3} done={fnbPublished} title="Nyalakan terima pesanan" sub="QR baru berfungsi setelah ini aktif."
                   action={fnbPublished ? undefined : { label: "Aktifkan", href: "/admin/settings/terima-pesanan" }} />
@@ -396,7 +396,7 @@ function TablesAdminInner() {
             <div className="q">
               <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" />
             </div>
-            <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot} - tanpa antre di kasir.</div>
+            <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot}, tanpa antre di kasir.</div>
             <div className="b">{POWERED_BY}</div>
           </div>
         ))}
@@ -635,7 +635,7 @@ function QrDialog({
     y = cardY + cardW + 56;
     center(`${spotCap} ${table.label}`.trim(), y, 76, 900, "#0D1526");
     y += 104;
-    center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()} - tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
+    center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()}, tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
     center(POWERED_BY, H - 80, 26, 600, "#8A93A8");
 
     const safe = (table.label.trim() || table.id).replace(/[^A-Za-z0-9_-]+/g, "-");

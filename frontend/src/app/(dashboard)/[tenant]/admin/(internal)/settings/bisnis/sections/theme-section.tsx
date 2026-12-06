@@ -70,7 +70,7 @@ export function ThemeSection({ profile, saving, onSave }: SectionProps) {
   return (
     <SectionShell
       title="Tema"
-      description="Preset tampilan, warna aksen, dan sudut - diterapkan ke halaman publik."
+      description="Preset tampilan, warna aksen, dan sudut, diterapkan ke halaman publik."
       icon={Brush}
       saving={saving}
       editing={editing}

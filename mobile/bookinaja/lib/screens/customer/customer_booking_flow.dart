@@ -655,9 +655,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     final maxDur = c.maxDuration;
     final reason = c.maxDurationCapReason;
     final capHint = reason == 'busy'
-        ? 'Maks $maxDur ${c.unitLabel} - dibatasi jadwal yang sudah terisi setelahnya.'
+        ? 'Maks $maxDur ${c.unitLabel}, dibatasi jadwal yang sudah terisi setelahnya.'
         : (reason == 'close' && maxDur <= 3)
-        ? 'Maks $maxDur ${c.unitLabel} - sampai jam tutup.'
+        ? 'Maks $maxDur ${c.unitLabel}, sampai jam tutup.'
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1046,7 +1046,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           Expanded(
             child: Text(
               payLater
-                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka - bayar di tempat saat datang.'
+                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka, bayar di tempat saat datang.'
                   : 'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
             ),
@@ -1446,7 +1446,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   'sama persis (lapangan boleh beda).'),
               _bogoStep(
                   3,
-                  'Lapangan berikutnya otomatis GRATIS - potongan muncul di '
+                  'Lapangan berikutnya otomatis GRATIS, potongan muncul di '
                   'ringkasan sebelum bayar. Tak perlu kode.'),
               const SizedBox(height: 10),
               Container(
@@ -1538,7 +1538,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   child: Text(
                     c.preview!.bogoPromoName.trim().isEmpty
                         ? 'Lapangan ini GRATIS (promo beli 1 gratis 1)'
-                        : 'Lapangan ini GRATIS - ${c.preview!.bogoPromoName}',
+                        : 'Lapangan ini GRATIS: ${c.preview!.bogoPromoName}',
                     style: BKText.bodySm.copyWith(
                       color: BK.live,
                       fontWeight: FontWeight.w800,

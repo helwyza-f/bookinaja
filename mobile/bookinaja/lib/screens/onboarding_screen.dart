@@ -30,12 +30,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingSlide(
       asset: 'assets/mascot/onboard_discover.webp',
       title: 'Temukan & pesan\ntanpa antre',
-      body: 'Scan QR di meja atau buka link tempatnya - pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
+      body: 'Scan QR di meja atau buka link tempatnya, pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
     ),
     _OnboardingSlide(
       asset: 'assets/mascot/onboard_book.webp',
       title: 'Semua langgananmu,\nsatu tempat',
-      body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi - tinggal pesan lagi sekali ketuk.',
+      body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi, tinggal pesan lagi sekali ketuk.',
     ),
   ];
 

@@ -1362,7 +1362,7 @@ export function BookingDetailView({
 
             {String(attempt.method_code || "").toLowerCase() === "bookinaja_qris_static" ? (
               <div className="mt-3 rounded-xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-xs leading-5 text-[var(--bookinaja-700)] dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)] dark:text-[var(--bookinaja-200)]">
-                Diverifikasi oleh tim Bookinaja - verifikasi manual tidak tersedia.
+                Diverifikasi oleh tim Bookinaja, verifikasi manual tidak tersedia.
               </div>
             ) : (
               <div className="mt-3 flex gap-2">
@@ -1791,7 +1791,7 @@ export function BookingDetailView({
             Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0) > 0 ? (
               <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                 Masih ada sisa tagihan Rp
-                {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))} - lunasi
+                {formatIDR(Math.max(Number(booking.grand_total || 0) - Number(booking.paid_amount || 0), 0))}, lunasi
                 di bawah.
               </p>
             ) : null}
@@ -1957,7 +1957,7 @@ export function BookingDetailView({
                     paymentStatus !== "awaiting_verification" ? (
                       <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                         <Clock className="mt-0.5 size-3.5 shrink-0" />
-                        Auto-batal bila belum dibayar sampai {format(parseISO(booking.hold_until), "HH:mm")} - lewat itu slot kembali kosong.
+                        Auto-batal bila belum dibayar sampai {format(parseISO(booking.hold_until), "HH:mm")}: lewat itu slot kembali kosong.
                       </p>
                     ) : null}
                   </div>
@@ -3119,7 +3119,7 @@ function BookingRewardControl({ booking, onChanged }: { booking: BookingDetail; 
     try {
       if (attach) await api.post(`/bookings/${booking.id}/loyalty-reward`, {});
       else await api.delete(`/bookings/${booking.id}/loyalty-reward`);
-      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas - bisa dipakai di booking lain");
+      toast.success(attach ? "Hadiah stempel dipakai" : "Hadiah dilepas, bisa dipakai di booking lain");
       setConfirm(null);
       onChanged();
     } catch (error) {

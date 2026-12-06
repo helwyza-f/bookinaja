@@ -284,7 +284,7 @@ func (r *Repository) reverse(ctx context.Context, tx *sqlx.Tx, tenantID, custome
 	if err != nil || !earned {
 		return err
 	}
-	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseReversed, -1, "Pembatalan transaksi - stempel dibalik", nil)
+	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseReversed, -1, "Pembatalan transaksi, stempel dibalik", nil)
 	if err != nil || !inserted {
 		return err
 	}

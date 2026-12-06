@@ -105,7 +105,7 @@ Future<Uint8List> buildTableQrPoster({
 
   // --- Instruksi ---
   final instrTp = _text(
-    'Scan untuk lihat menu & pesan langsung dari meja - tanpa antre di kasir.',
+    'Scan untuk lihat menu & pesan langsung dari meja, tanpa antre di kasir.',
     30,
     FontWeight.w500,
     BK.ink3,

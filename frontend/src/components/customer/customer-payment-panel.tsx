@@ -257,10 +257,10 @@ export function PaymentPanel({
         </div>
         <p className="mt-0.5 text-[12px] text-[#8A93A8] dark:text-slate-500">
           {method?.code === BPAY_QRIS
-            ? "Scan QRIS dari e-wallet/m-banking - status lunas otomatis, tanpa unggah bukti."
+            ? "Scan QRIS dari e-wallet/m-banking, status lunas otomatis, tanpa unggah bukti."
             : isBookinaja
-              ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan - diverifikasi tim Bookinaja."
-              : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan - diverifikasi tenant."}
+              ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan, diverifikasi tim Bookinaja."
+              : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan, diverifikasi tenant."}
         </p>
       </div>
 
@@ -371,7 +371,7 @@ export function PaymentPanel({
 
       {isBookinaja ? (
         <div className="rounded-[0.9rem] border border-[#2F6BFF]/25 bg-[#E7EFFF]/60 px-3 py-2.5 text-[12px] leading-snug text-[#1f3a8a] dark:border-[#2F6BFF]/30 dark:bg-[#2F6BFF]/10 dark:text-[#a9c2ff]">
-          <span className="font-bold">QRIS Bookinaja - verifikasi manual.</span>{" "}
+          <span className="font-bold">QRIS Bookinaja, verifikasi manual.</span>{" "}
           Pembayaran diverifikasi oleh tim Bookinaja (bukan tenant), mohon tunggu -
           tidak instan. Kode referensi muncul setelah pembayaran diajukan.
           {method?.metadata?.merchant_name

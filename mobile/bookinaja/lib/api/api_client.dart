@@ -231,7 +231,7 @@ class ApiClient {
         _recentPinAt = DateTime.now();
         return _request(method, path, body: body, allowRefresh: allowRefresh, skipManagerPin: true, managerPin: pin);
       }
-      throw ApiException(403, 'Dibatalkan - butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');
+      throw ApiException(403, 'Dibatalkan: butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');
     }
     if (code == 'MANAGER_PIN_REQUIRED' || code == 'WRONG_PIN') {
       throw ApiException(res.statusCode, msg, code: code);

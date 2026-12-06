@@ -205,7 +205,7 @@ export default function CashInReportPage() {
       <p className="px-1 text-xs text-slate-400">
         {ch.channel === "pos"
           ? "Pembayaran order kasir, dihitung saat uang diterima."
-          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini - beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
+          : "Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini, beda dengan Laporan Penjualan yang mengikuti tanggal jadwal."}
       </p>
 
       {loading ? (

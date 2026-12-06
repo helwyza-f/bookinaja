@@ -429,7 +429,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         subtitle: Text(
           _keepOpen
-              ? 'Prabayar - item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
+              ? 'Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
               : 'Bayar & tutup transaksi sekarang.',
           style: BKText.hintN,
         ),

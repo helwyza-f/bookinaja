@@ -99,7 +99,7 @@ func statusAfterPayment(p Payment) string {
 // dibuat, belum ada pembayaran). Tak pernah "lunas".
 func statusAtCreation(p Payment) string {
 	if p.Deposit > 0 {
-		return "Status pembayaran: belum dibayar - selesaikan pembayaran dulu agar booking aman."
+		return "Status pembayaran: belum dibayar, selesaikan pembayaran dulu agar booking aman."
 	}
 	return "Status pembayaran: bayar di tempat saat sesi berlangsung."
 }

@@ -118,7 +118,7 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 	}
 
 	if !fonnte.ServerReceiptAllowed(tenantID.String()) {
-		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan - kirim nota dari WhatsApp kamu sendiri")
+		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan, kirim nota dari WhatsApp kamu sendiri")
 	}
 	receipt, err := s.repo.GetReceiptContext(ctx, bookingID, tenantID)
 	if err != nil {
@@ -1154,7 +1154,7 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 		return err
 	}
 	if status == "no_show" && time.Now().Before(booking.StartTime) {
-		return errors.New("BELUM WAKTUNYA - JADWAL BOOKING BELUM LEWAT")
+		return errors.New("BELUM WAKTUNYA, JADWAL BOOKING BELUM LEWAT")
 	}
 
 	if err := s.repo.UpdateStatus(ctx, bID, tID, status, actor); err != nil {
@@ -2785,7 +2785,7 @@ func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID stri
 	if err != nil {
 		return
 	}
-	reason := "Booking dibatalkan admin - dana dikembalikan ke pelanggan."
+	reason := "Booking dibatalkan admin, dana dikembalikan ke pelanggan."
 	_, _ = s.repo.db.ExecContext(ctx, `UPDATE bookings
 		SET needs_refund = $3,
 			needs_refund_reason = CASE WHEN $3 THEN $4 ELSE NULL END,
@@ -2805,7 +2805,7 @@ func (s *Service) ensureItemsEditable(ctx context.Context, bID, tID uuid.UUID) (
 		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
 	}
 	if !computeAllowedActions(detail, time.Now(), false).EditItems {
-		return nil, errors.New("RINCIAN TERKUNCI - BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
+		return nil, errors.New("RINCIAN TERKUNCI, BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
 	}
 	return detail, nil
 }

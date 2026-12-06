@@ -98,7 +98,7 @@ class SubView {
         headline: 'Lifetime Deal · Pro',
         meaning: due
             ? 'Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya.'
-            : 'Semua fitur Pro aktif selamanya - tanpa perpanjangan.',
+            : 'Semua fitur Pro aktif selamanya, tanpa perpanjangan.',
         countdown: due ? 'Pelunasan s/d ${_fmtDate(periodEnd)}' : 'Tanpa batas waktu',
         cta: 'Lihat langganan',
         lifetime: true,

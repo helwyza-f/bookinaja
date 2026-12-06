@@ -153,13 +153,13 @@ export default function TrackItemsPage() {
           <div className="flex items-start gap-2 rounded-xl border p-3">
             <Package className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <span>
-              <b className="text-foreground">Per unit</b> - beli jadi, jual jadi (botol, snack, kue titipan).
+              <b className="text-foreground">Per unit</b>: beli jadi, jual jadi (botol, snack, kue titipan).
             </span>
           </div>
           <div className="flex items-start gap-2 rounded-xl border p-3">
             <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <span>
-              <b className="text-foreground">Pakai resep</b> - menu olahan (kopi, dll); tiap terjual memotong bahan baku.
+              <b className="text-foreground">Pakai resep</b>: menu olahan (kopi, dll); tiap terjual memotong bahan baku.
             </span>
           </div>
         </div>

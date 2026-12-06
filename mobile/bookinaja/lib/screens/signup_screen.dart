@@ -282,7 +282,7 @@ class _SignupScreenState extends State<SignupScreen> {
             autofillHints: const [AutofillHints.newPassword],
             onSubmitted: _busy ? null : _submit,
             validator: (v) =>
-                (v != _password.text) ? 'Password belum cocok - cek lagi.' : null,
+                (v != _password.text) ? 'Password belum cocok, cek lagi.' : null,
           ),
           const SizedBox(height: 20),
           BkAuthButton(

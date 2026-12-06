@@ -62,15 +62,15 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 	// Hanya order yang masih bisa dibayar (belum lunas/selesai/batal).
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai - promo tak bisa diterapkan")
+		return nil, errors.New("order sudah lunas/selesai, promo tak bisa diterapkan")
 	}
 	// Reward XOR promo (D9): tak boleh pasang promo bila reward sudah dipakai.
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
-		return nil, errors.New("order sudah pakai reward - lepas reward dulu untuk memakai promo")
+		return nil, errors.New("order sudah pakai reward, lepas reward dulu untuk memakai promo")
 	}
 	// Poin XOR promo: lepas tukar poin dulu bila aktif.
 	if octx.LoyaltyPointsUsed > 0 {
-		return nil, errors.New("order sudah pakai tukar poin - lepas poin dulu untuk memakai promo")
+		return nil, errors.New("order sudah pakai tukar poin, lepas poin dulu untuk memakai promo")
 	}
 	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
 		TenantID:   tenantID,
@@ -116,16 +116,16 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 	}
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai - reward tak bisa diterapkan")
+		return nil, errors.New("order sudah lunas/selesai, reward tak bisa diterapkan")
 	}
 	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
 		return nil, errors.New("pilih pelanggan dulu untuk memakai reward")
 	}
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
-		return nil, errors.New("order sudah pakai promo - lepas promo dulu untuk memakai reward")
+		return nil, errors.New("order sudah pakai promo, lepas promo dulu untuk memakai reward")
 	}
 	if octx.LoyaltyPointsUsed > 0 {
-		return nil, errors.New("order sudah pakai tukar poin - lepas poin dulu untuk memakai reward")
+		return nil, errors.New("order sudah pakai tukar poin, lepas poin dulu untuk memakai reward")
 	}
 	if err := s.repo.ApplyReward(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal)); err != nil {
 		return nil, err
@@ -154,16 +154,16 @@ func (s *Service) ApplyPoints(ctx context.Context, tenantID, orderID uuid.UUID, 
 	}
 	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
 		octx.Status == "paid" || octx.Status == "cancelled" {
-		return nil, errors.New("order sudah lunas/selesai - poin tak bisa ditukar")
+		return nil, errors.New("order sudah lunas/selesai, poin tak bisa ditukar")
 	}
 	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
 		return nil, errors.New("pilih pelanggan dulu untuk menukar poin")
 	}
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
-		return nil, errors.New("order sudah pakai promo - lepas promo dulu untuk menukar poin")
+		return nil, errors.New("order sudah pakai promo, lepas promo dulu untuk menukar poin")
 	}
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
-		return nil, errors.New("order sudah pakai reward - lepas reward dulu untuk menukar poin")
+		return nil, errors.New("order sudah pakai reward, lepas reward dulu untuk menukar poin")
 	}
 	if _, _, err := s.repo.ApplyPoints(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal), points); err != nil {
 		return nil, err
@@ -794,7 +794,7 @@ func (s *Service) DeleteItem(ctx context.Context, tenantID, orderID, itemID uuid
 		return err
 	}
 	if items, err := s.repo.ListItemsByOrder(ctx, orderID); err == nil && len(items) <= 1 {
-		return errors.New("item terakhir tak bisa dihapus - batalkan pesanan saja")
+		return errors.New("item terakhir tak bisa dihapus, batalkan pesanan saja")
 	}
 	if err := guardBelowPaid(order, -old.Subtotal); err != nil {
 		return err
@@ -830,7 +830,7 @@ func guardBelowPaid(order *Order, delta float64) error {
 		return nil
 	}
 	if order.GrandTotal+delta < order.PaidAmount-0.5 {
-		return fmt.Errorf("sudah dibayar Rp%s - total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
+		return fmt.Errorf("sudah dibayar Rp%s, total tak boleh di bawahnya (kurangi lewat refund)", formatThousands(order.PaidAmount))
 	}
 	return nil
 }
@@ -1486,7 +1486,7 @@ func (s *Service) CancelForCustomer(ctx context.Context, tenantID *uuid.UUID, or
 		return errors.New("hanya pesanan self-order yang bisa dibatalkan dari aplikasi")
 	}
 	if order.FulfillmentStatus != FulfillmentPlaced {
-		return errors.New("pesanan sudah mulai disiapkan - hubungi kasir untuk membatalkan")
+		return errors.New("pesanan sudah mulai disiapkan, hubungi kasir untuk membatalkan")
 	}
 	if order.Status != "open" && order.Status != "pending_payment" {
 		return errors.New("hanya pesanan yang belum terbayar bisa dibatalkan")

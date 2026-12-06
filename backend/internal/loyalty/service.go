@@ -364,7 +364,7 @@ func (s *Service) Flush(ctx context.Context, tenantID, customerID uuid.UUID) {
 				fmt.Sprintf("Kartu stempelmu di %s sudah penuh! Tukar %s sekarang.", tenantName, reward), data)
 		} else {
 			s.notifier.NotifyCustomer(ctx, customerID, "loyalty_earned", "Dapat stempel 🎟️",
-				fmt.Sprintf("Kamu dapat %d stempel di %s! %d/%d - %d lagi menuju %s.",
+				fmt.Sprintf("Kamu dapat %d stempel di %s! %d/%d, %d lagi menuju %s.",
 					n, tenantName, counter, cfg.Target, cfg.Target-counter, reward), data)
 		}
 	case KindPoints:
@@ -406,7 +406,7 @@ func (s *Service) WALine(ctx context.Context, tenantID, customerID uuid.UUID) st
 		if counter >= cfg.Target {
 			return fmt.Sprintf("🎉 Kartu stempelmu di %s sudah penuh! Tunjukkan kartu loyalti di app untuk tukar %s.", tenantName, reward)
 		}
-		return fmt.Sprintf("🎟️ Loyalti %s: %d/%d stempel - %d lagi menuju %s. Sampai jumpa lagi!", tenantName, counter, cfg.Target, cfg.Target-counter, reward)
+		return fmt.Sprintf("🎟️ Loyalti %s: %d/%d stempel, %d lagi menuju %s. Sampai jumpa lagi!", tenantName, counter, cfg.Target, cfg.Target-counter, reward)
 	case KindPoints:
 		return fmt.Sprintf("✨ Loyalti %s: kamu punya %d poin. Kumpulkan terus untuk ditukar hadiah!", tenantName, counter)
 	}

@@ -83,7 +83,7 @@ export function BogoExplainerContent({ promo }: { promo?: PublicBogo | null }) {
           pilih yang beda).
         </li>
         <li>
-          3. Yang berikutnya otomatis GRATIS - potongan muncul di ringkasan
+          3. Yang berikutnya otomatis GRATIS, potongan muncul di ringkasan
           sebelum bayar. Tak perlu kode.
         </li>
       </ol>

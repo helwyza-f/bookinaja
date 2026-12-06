@@ -562,7 +562,7 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 		return fmt.Errorf("email akun belum tersedia")
 	}
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu - atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
 		safeAccountHTML(account.Name),
 	)
 	text := fmt.Sprintf(

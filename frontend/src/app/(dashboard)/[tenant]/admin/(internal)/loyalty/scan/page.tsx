@@ -109,7 +109,7 @@ export default function LoyaltyScanPage() {
     <div className="mx-auto max-w-lg space-y-5 pb-16">
       <PlanFeatureCallout
         input={user || {}}
-        title="Loyalti - kasir"
+        title="Loyalti: kasir"
         description="Tambah stempel & tebus hadiah pelanggan. Aktif mulai paket Pro."
         requirement={{ anyFeatures: FEATURE }}
       />

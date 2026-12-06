@@ -225,7 +225,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       if (selectedIsCash) {
         // Tunai (atau metode offline berbasis tunai) → langsung lunas + laci kas.
         await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: methodCode });
-        toast.success(`Lunas - ${formatIDR(order.balance_due || order.grand_total)}`);
+        toast.success(`Lunas: ${formatIDR(order.balance_due || order.grand_total)}`);
       } else {
         // Manual (QRIS statis / transfer) → catat, menunggu verifikasi.
         await api.post(`/sales-orders/${order.id}/manual-payment`, {
@@ -697,7 +697,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                   busy={promoBusy}
                   blockedReason={
                     (order.loyalty_points_used || 0) > 0
-                      ? "Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo."
+                      ? "Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo."
                       : null
                   }
                   onApply={(code) => void applyPromo(code)}

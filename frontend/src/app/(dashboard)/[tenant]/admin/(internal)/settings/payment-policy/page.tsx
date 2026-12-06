@@ -58,7 +58,7 @@ const MODE_EFFECTS: Record<PaymentMode, string[]> = {
     "Booking yang belum bayar DP sampai batas waktu bayar akan batal otomatis.",
   ],
   none: [
-    "Booking langsung terkonfirmasi tanpa bayar di muka - risiko customer tidak datang lebih besar.",
+    "Booking langsung terkonfirmasi tanpa bayar di muka, risiko customer tidak datang lebih besar.",
     "Semua pembayaran dicatat di tempat (kasir).",
   ],
 };

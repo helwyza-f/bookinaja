@@ -71,7 +71,7 @@ func ParseStampConfig(raw []byte) StampConfig {
 type PointsConfig struct {
 	EarnPerAmount   int64 `json:"earn_per_amount"`   // mis. 10000 (tiap Rp10.000)
 	EarnPoints      int   `json:"earn_points"`       // mis. 1 poin
-	RpPerPoint      int64 `json:"rp_per_point"`      // nilai tukar 1 poin (Rp) - dipakai Fase 1b
+	RpPerPoint      int64 `json:"rp_per_point"`      // nilai tukar 1 poin (Rp), dipakai Fase 1b
 	MinRedeemPoints int64 `json:"min_redeem_points"` // minimal poin per penukaran (0 = bebas)
 }
 

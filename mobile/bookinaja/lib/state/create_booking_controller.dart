@@ -239,7 +239,7 @@ class CreateBookingController extends ChangeNotifier {
     if (p == null || p.isInterday) return '';
     const names = {1: 'Senin', 2: 'Selasa', 3: 'Rabu', 4: 'Kamis', 5: 'Jumat', 6: 'Sabtu', 7: 'Minggu'};
     final dayText = p.lockDays?.map((d) => names[d]).join(', ');
-    if (!packageDayAllowed) return 'Paket ini tidak berlaku di hari ini - hanya $dayText.';
+    if (!packageDayAllowed) return 'Paket ini tidak berlaku di hari ini, hanya $dayText.';
     if (!p.hasTimeLock && dayText == null) return '';
     return 'Paket ini berlaku${p.hasTimeLock ? ' jam ${p.timeLockLabel}' : ''}${dayText != null ? ' · hari $dayText' : ''}.';
   }

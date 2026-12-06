@@ -467,7 +467,7 @@ export function KasirPaymentSheet({
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {keepOpen
-                      ? "Prabayar - item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                      ? "Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
                       : "Bayar & tutup transaksi sekarang."}
                   </div>
                 </div>
@@ -483,7 +483,7 @@ export function KasirPaymentSheet({
             <div className="space-y-5">
               {methodIsCash && keepOpen ? (
                 <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Bon tetap terbuka - pembayaran tunai dicatat tanpa hitung
+                  Bon tetap terbuka, pembayaran tunai dicatat tanpa hitung
                   kembalian.
                 </div>
               ) : null}

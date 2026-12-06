@@ -1134,7 +1134,7 @@ var ErrTenantGatewayNotConfigured = errors.New("tenant belum mengatur payment ga
 // ErrDowngradeWhileActive: Pro masih aktif → tak bisa beli Starter.
 var ErrDowngradeWhileActive = errors.New("Paket Pro-mu masih aktif. Kamu bisa memperpanjang Pro, atau beralih ke Starter setelah masa Pro berakhir")
 
-var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal - semua fitur Pro aktif selamanya, tidak perlu membeli paket")
+var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal, semua fitur Pro aktif selamanya, tidak perlu membeli paket")
 
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)
 // dari env. HANYA untuk penagihan subscription (tenant→Bookinaja).

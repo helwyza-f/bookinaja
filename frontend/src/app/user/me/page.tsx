@@ -258,7 +258,7 @@ export default function UserDashboardPage() {
       ) : null}
 
       {/* Header Jelajah (mirror mobile discover): salam + avatar. Points/Tier &
-          quick-links tak lagi di sini - hidup di tab Profil, sama seperti mobile. */}
+          quick-links tak lagi di sini, hidup di tab Profil, sama seperti mobile. */}
       <section className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
@@ -413,7 +413,7 @@ export default function UserDashboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="Belum ada booking aktif - mulai jelajah di bawah." />
+          <EmptyState title="Belum ada booking aktif, mulai jelajah di bawah." />
         )}
       </section>
 

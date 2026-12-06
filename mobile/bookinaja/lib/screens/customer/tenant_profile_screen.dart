@@ -536,7 +536,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            'Tidak perlu booking - pesan & bayar langsung di kasir saat datang.',
+            'Tidak perlu booking, pesan & bayar langsung di kasir saat datang.',
             style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600, height: 1.4),
           ),
         ),
@@ -758,7 +758,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum terima pesanan online - jelajahi ${catalogLabels(businessCategory).noun} di sini. '
+              'Belum terima pesanan online, jelajahi ${catalogLabels(businessCategory).noun} di sini. '
               '${catalogLabels(businessCategory).isFnb ? 'Untuk memesan, datang langsung ke tempat kami.' : 'Untuk membeli, kunjungi atau hubungi kami.'}',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
@@ -876,7 +876,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// Tagline default sadar-mode (dipakai bila tenant belum isi tagline).
   String _defaultTagline(TenantProfile p) {
     if (p.appMode == 'pos_only') return 'Lihat menu & pesan sendiri.';
-    if (p.appMode == 'booking_pos') return 'Booking unit atau pesan menu - semua di sini.';
+    if (p.appMode == 'booking_pos') return 'Booking unit atau pesan menu, semua di sini.';
     return 'Pilih unit yang pas untukmu.';
   }
 

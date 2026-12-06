@@ -1182,7 +1182,7 @@ func generateWorkspaceReferralCode(slug string) string {
 // ErrArchiveNotOwner / ErrArchivePaid: alasan arsip ditolak (dipetakan ke 403/409).
 var (
 	ErrArchiveNotOwner = errors.New("hanya owner yang bisa mengarsipkan workspace")
-	ErrArchivePaid     = errors.New("workspace masih punya langganan berbayar aktif - hubungi admin Bookinaja untuk mengarsipkan")
+	ErrArchivePaid     = errors.New("workspace masih punya langganan berbayar aktif, hubungi admin Bookinaja untuk mengarsipkan")
 	ErrArchiveName     = errors.New("nama konfirmasi tidak cocok")
 )
 

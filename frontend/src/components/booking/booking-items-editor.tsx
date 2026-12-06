@@ -394,7 +394,7 @@ export function SwapPackageButton({
               {currentName} ({units} unit) diganti paket lain.{" "}
               {sessionActive
                 ? "Jam selesai dihitung ulang dari jam mulai."
-                : "Sesi sudah selesai - hanya harga yang berubah."}
+                : "Sesi sudah selesai, hanya harga yang berubah."}
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">

@@ -258,7 +258,7 @@ class _StockSetupScreenState extends State<StockSetupScreen> {
     return [
       Text('Bahan apa saja yang kamu beli?', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
       const SizedBox(height: 4),
-      Text('Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul - isi sesuai satuan saat membeli (mis. per kg), sistem yang mengonversi.',
+      Text('Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul, isi sesuai satuan saat membeli (mis. per kg), sistem yang mengonversi.',
           style: BKText.bodyMdN.copyWith(color: BK.ink3)),
       const SizedBox(height: 14),
       Wrap(spacing: 6, runSpacing: 6, children: [

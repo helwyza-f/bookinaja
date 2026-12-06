@@ -297,7 +297,7 @@ func (r *Repository) ReevaluateBogoFreeAtSlot(ctx context.Context, tenantID, cus
 				status = 'cancelled',
 				cancelled_at = NOW(),
 				cancelled_by = 'system',
-				cancellation_reason = 'Promo batal - booking berbayar pasangannya tidak jadi.',
+				cancellation_reason = 'Promo batal, booking berbayar pasangannya tidak jadi.',
 				last_status_changed_at = NOW()
 			WHERE id = $1 AND tenant_id = $2 AND status IN ('pending','confirmed')`,
 			leg.ID, tenantID)

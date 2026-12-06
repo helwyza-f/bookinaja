@@ -224,7 +224,7 @@ function OwnershipChip({ scope }: { scope?: string }) {
         {owned ? "Akun milik pelanggan" : "Dikelola bisnismu"}
       </span>
       <span className="text-slate-500 dark:text-slate-400">
-        {owned ? "Kamu hanya bisa ubah nama panggilan & catatan." : "Belum punya akun Bookinaja - data bisa kamu ubah penuh."}{" "}
+        {owned ? "Kamu hanya bisa ubah nama panggilan & catatan." : "Belum punya akun Bookinaja, data bisa kamu ubah penuh."}{" "}
         <OwnershipInfo />
       </span>
     </div>
@@ -569,7 +569,7 @@ export default function CustomersPage() {
               </div>
             ) : stamp && locked ? (
               <p className="flex items-center gap-2 text-xs text-slate-500">
-                <Stamp className="h-4 w-4 text-slate-400" /> Khusus member - stempel belum terkumpul.
+                <Stamp className="h-4 w-4 text-slate-400" /> Khusus member, stempel belum terkumpul.
               </p>
             ) : null;
           const rewardBox =
@@ -641,17 +641,17 @@ export default function CustomersPage() {
                   <PopoverContent className="w-80 space-y-2.5 text-xs leading-relaxed">
                     <p>
                       Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar
-                      pendaftaran). Kamu yang menandai - pelanggan tidak bisa menandai sendiri.
+                      pendaftaran). Kamu yang menandai, pelanggan tidak bisa menandai sendiri.
                     </p>
                     <p>
-                      <b>Kartu stempel khusus member</b> - bila di Program Loyalti kamu nyalakan &quot;Hanya member
+                      <b>Kartu stempel khusus member</b>: bila di Program Loyalti kamu nyalakan &quot;Hanya member
                       terdaftar&quot;, cuma member yang dapat stempel.
                     </p>
                     <p>
-                      <b>Harga member</b> - aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
+                      <b>Harga member</b>: aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
                     </p>
                     <p>
-                      <b>Kalau dicabut</b> - stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
+                      <b>Kalau dicabut</b>: stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
                       khusus member tidak berlaku lagi.
                     </p>
                   </PopoverContent>

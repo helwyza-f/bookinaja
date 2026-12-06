@@ -309,8 +309,8 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
               const SizedBox(height: 2),
               Text(
                 _perDay
-                    ? 'Aktif - menggantikan jam tetap di atas untuk perhitungan slot.'
-                    : 'Nonaktif - pakai jam tetap di atas untuk semua hari.',
+                    ? 'Aktif: menggantikan jam tetap di atas untuk perhitungan slot.'
+                    : 'Nonaktif: pakai jam tetap di atas untuk semua hari.',
                 style: BKText.captionN,
               ),
             ]),

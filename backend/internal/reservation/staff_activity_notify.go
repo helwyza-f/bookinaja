@@ -32,7 +32,7 @@ func (s *Service) notifyStaffOfAdminChange(tenantID, bookingID uuid.UUID, actor 
 		parts = append(parts, detail.StartTime.In(loc).Format("02/01 15:04"))
 		body := strings.Join(parts, " · ")
 		if who := strings.TrimSpace(actor.Name); who != "" {
-			body += " - oleh " + who
+			body += ", oleh " + who
 		}
 		data := map[string]string{"type": typ, "booking_id": bookingID.String()}
 		s.staffNotifier.NotifyTenantStaff(ctx, tenantID.String(), actorIDString(actor.UserID), title, body, data)

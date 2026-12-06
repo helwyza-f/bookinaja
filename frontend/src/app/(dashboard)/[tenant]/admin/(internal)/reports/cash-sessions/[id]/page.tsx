@@ -161,8 +161,8 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
         {open
           ? "Hitung fisik & selisih muncul setelah tutup buku"
           : variance === 0
-            ? "Kas cocok - selisih Rp0"
-            : `Ada selisih ${variance < 0 ? "-" : ""}${formatIDR(Math.abs(variance))} - perlu ditinjau`}
+            ? "Kas cocok, selisih Rp0"
+            : `Ada selisih ${variance < 0 ? "-" : ""}${formatIDR(Math.abs(variance))}: perlu ditinjau`}
       </div>
 
       {session.payments.length > 0 ? (

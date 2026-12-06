@@ -163,7 +163,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
     ],
     chooseWhen: [
       "Pilih Pro saat bisnis sudah bukan pekerjaan satu orang lagi.",
-      "Mau bebas biaya bulanan? Tanyakan Lifetime Deal - semua fitur Pro dengan sekali bayar.",
+      "Mau bebas biaya bulanan? Tanyakan Lifetime Deal, semua fitur Pro dengan sekali bayar.",
     ],
     faqs: [
       {
@@ -186,7 +186,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
   scale: {
     badge: "Lifetime Deal",
     hero:
-      "Lifetime Deal memberi semua fitur Pro dengan sekali bayar - tanpa biaya bulanan dan tanpa perpanjangan.",
+      "Lifetime Deal memberi semua fitur Pro dengan sekali bayar, tanpa biaya bulanan dan tanpa perpanjangan.",
     summary:
       "Lifetime Deal untuk bisnis yang sudah yakin dengan Bookinaja dan ingin bebas dari tagihan langganan.",
     outcomes: [
@@ -196,7 +196,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       },
       {
         title: "Semua fitur Pro terbuka",
-        body: "Akun staff, kasir, stok, laporan, dan analitik - sama persis dengan paket Pro.",
+        body: "Akun staff, kasir, stok, laporan, dan analitik, sama persis dengan paket Pro.",
       },
       {
         title: "Ikut menikmati update Pro",
@@ -209,7 +209,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       "Tidak mau repot memperpanjang langganan.",
     ],
     notYet: [
-      "Masih mencoba-coba - mulai dari trial atau Pro bulanan dulu.",
+      "Masih mencoba-coba, mulai dari trial atau Pro bulanan dulu.",
       "Belum yakin alur bisnis cocok dengan Bookinaja.",
     ],
     workdayWins: [
@@ -429,7 +429,7 @@ async function PricingPlanDetailContent({
                     Sekali bayar
                   </div>
                   <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                    Harga khusus & kuota terbatas - hubungi tim kami untuk penawaran.
+                    Harga khusus & kuota terbatas, hubungi tim kami untuk penawaran.
                   </p>
                 </>
               ) : (

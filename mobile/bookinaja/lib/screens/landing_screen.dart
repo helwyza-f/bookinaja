@@ -71,7 +71,7 @@ class LandingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BkAuthScaffold(
       title: 'Pesan tempat & makanan,\ntanpa antre',
-      subtitle: 'Lihat tempat, pesan slot atau menu, bayar - semua dari sini.',
+      subtitle: 'Lihat tempat, pesan slot atau menu, bayar, semua dari sini.',
       mascotSize: 112,
       fields: [
         // Aksi utama tunggal: langsung ke nilai (browse) tanpa daftar.

@@ -94,7 +94,7 @@ const TILES: Tile[] = [
   { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
   { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
   { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
-  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional - kosong = ikut kebijakan Bookinaja", icon: Scale },
+  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional: kosong = ikut kebijakan Bookinaja", icon: Scale },
 ];
 
 export default function BusinessSettingsPage() {

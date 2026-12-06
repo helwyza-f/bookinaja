@@ -324,7 +324,7 @@ export default function GuidedOnboardingPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 {allRequiredDone
-                  ? "Semua langkah wajib beres - terbitkan sekarang!"
+                  ? "Semua langkah wajib beres, terbitkan sekarang!"
                   : "Selesaikan langkah wajib untuk bisa terbit"}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -722,7 +722,7 @@ function DeepLinkEditor({ step, onRecheck }: { step: Step; onRecheck: (id: strin
         Selesaikan di halaman itu, lalu kembali dan tekan “Saya sudah selesai”.
       </p>
       <Button variant="ghost" size="sm" onClick={() => onRecheck(step.id)}>
-        Saya sudah selesai - cek ulang
+        Saya sudah selesai, cek ulang
       </Button>
     </div>
   );

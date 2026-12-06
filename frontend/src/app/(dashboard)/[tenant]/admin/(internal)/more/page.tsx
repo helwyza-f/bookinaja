@@ -117,7 +117,7 @@ function buildTiles(
 
     // ── PERTUMBUHAN ──
     { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent },
-    { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan - pilih tipe (stempel dst.)", icon: Award },
+    { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan, pilih tipe (stempel dst.)", icon: Award },
     // CRM Retensi disembunyikan sementara (belum matang) - lihat CRM_RETENTION_VISIBLE.
     ...(CRM_RETENTION_VISIBLE
       ? [{ section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone } as TileDef]

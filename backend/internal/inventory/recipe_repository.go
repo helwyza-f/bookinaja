@@ -275,7 +275,7 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 			return nil, err
 		}
 		if leftover != 0 {
-			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep - sisa stok dinolkan"}
+			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep, sisa stok dinolkan"}
 			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, false); err != nil {
 				return nil, err
 			}

@@ -33,7 +33,7 @@ export function WabaEmbeddedSignup({
       if (e.origin !== signupOrigin()) return;
       if (e.data?.type !== WABA_DONE_MESSAGE) return;
       toast.success("WhatsApp Business terhubung", {
-        description: "Template pesan sedang ditinjau Meta - biasanya beberapa menit.",
+        description: "Template pesan sedang ditinjau Meta, biasanya beberapa menit.",
       });
       void onDoneRef.current();
     };

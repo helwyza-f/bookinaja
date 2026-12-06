@@ -58,7 +58,7 @@ export async function legalMetadataTitle(
 ): Promise<string> {
   const p = await getProfile(slug);
   const name = p?.name?.trim() || "Bookinaja";
-  return `${LABEL[kind].title} - ${name}`;
+  return `${LABEL[kind].title}: ${name}`;
 }
 
 export async function TenantLegalPage({

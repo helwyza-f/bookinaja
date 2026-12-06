@@ -115,7 +115,7 @@ const configs: Record<ReportKind, ReportConfig> = {
   },
   deleted: {
     title: "Transaksi dihapus",
-    description: "Audit nota yang dihapus (soft-delete) - booking & penjualan langsung.",
+    description: "Audit nota yang dihapus (soft-delete), booking & penjualan langsung.",
     filename: "bookinaja-transaksi-dihapus.csv",
     columns: ["jenis", "nomor", "pelanggan", "status", "total", "dibayar", "tanggal"],
     moneyColumns: ["total", "dibayar"],

@@ -1665,9 +1665,9 @@ class _PosPromoSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
     final blocked = ctrl.hasReward
-        ? 'Reward membership sedang dipakai - lepas reward dulu untuk memakai promo.'
+        ? 'Reward membership sedang dipakai, lepas reward dulu untuk memakai promo.'
         : ctrl.hasPoints
-            ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.'
+            ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.'
             : null;
     return PosPromoPicker(
       dialog: dialog,
@@ -2144,7 +2144,7 @@ class _PosTableSheet extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Lampirkan ke pesanan - opsional',
+                      'Lampirkan ke pesanan, opsional',
                       style: BKText.bodySmN,
                     ),
                   ],
@@ -2466,7 +2466,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                     ),
                     SizedBox(height: 1),
                     Text(
-                      'Lampirkan ke pesanan - opsional',
+                      'Lampirkan ke pesanan, opsional',
                       style: BKText.captionN,
                     ),
                   ],
@@ -2790,7 +2790,7 @@ class _CashAction extends StatelessWidget {
     return IconButton(
       tooltip: stale
           ? 'Sesi kas belum ditutup'
-          : (open ? 'Kas - sesi terbuka' : 'Kas'),
+          : (open ? 'Kas: sesi terbuka' : 'Kas'),
       onPressed: onTap,
       icon: Stack(
         clipBehavior: Clip.none,

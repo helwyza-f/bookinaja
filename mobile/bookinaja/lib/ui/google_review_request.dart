@@ -14,7 +14,7 @@ String googleReviewMessage(String placeId, {String customerName = '', String ten
   final name = parts.first.isNotEmpty ? parts.first : 'kak';
   final biz = tenantName.trim().isNotEmpty ? tenantName.trim() : 'kami';
   return 'Halo $name, terima kasih sudah berkunjung ke $biz 🙏\n\n'
-      'Kalau berkenan, bantu kami dengan ulasan singkat di Google ya - cukup 1 menit:\n'
+      'Kalau berkenan, bantu kami dengan ulasan singkat di Google ya, cukup 1 menit:\n'
       '${googleReviewUrl(placeId)}\n\n'
       'Terima kasih banyak! ⭐';
 }

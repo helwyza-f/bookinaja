@@ -288,7 +288,7 @@ export const settingsNavItems: AdminNavItem[] = [
     label: "Pertanyaan booking",
     href: "/admin/settings/booking-questions",
     icon: ListChecks,
-    hint: "Opsional - tanya customer sebelum booking",
+    hint: "Opsional: tanya customer sebelum booking",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },

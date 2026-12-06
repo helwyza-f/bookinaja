@@ -26,7 +26,7 @@ export default function RecipeEditorPage() {
           <ScrollText className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-semibold leading-tight">Resep - {name}</h1>
+          <h1 className="truncate text-lg font-semibold leading-tight">Resep: {name}</h1>
           <p className="text-xs text-muted-foreground">
             Tiap porsi terjual memotong bahan di bawah. Porsi tersedia dihitung otomatis dari stok bahan.
           </p>

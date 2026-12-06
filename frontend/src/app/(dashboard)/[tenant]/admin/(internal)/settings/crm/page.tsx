@@ -56,7 +56,7 @@ const TEMPLATES: Record<string, string> = {
   loyal:
     "Halo {nama}, makasih ya sering mampir! Ada promo menarik yang sayang dilewatkan.",
   birthday:
-    "Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami - ada hadiah spesial menunggu.",
+    "Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami, ada hadiah spesial menunggu.",
   new: "Halo {nama}, senang kamu sudah mencoba kami! Yuk mampir lagi, ada penawaran buat kunjungan berikutnya.",
 };
 
@@ -310,7 +310,7 @@ export default function AdminCrmPage() {
             Belum ada pelanggan di sini
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Segmen ini kosong untuk saat ini - coba segmen lain.
+            Segmen ini kosong untuk saat ini, coba segmen lain.
           </p>
         </div>
       ) : (

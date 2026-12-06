@@ -223,7 +223,7 @@ export function RecipeEditorPanel({
         <div>
           <div className="text-sm font-medium">Resep aktif</div>
           <div className="text-xs text-muted-foreground">
-            {active ? "Tiap terjual memotong bahan baku." : "Nonaktif - menu tak memotong bahan."}
+            {active ? "Tiap terjual memotong bahan baku." : "Nonaktif: menu tak memotong bahan."}
           </div>
         </div>
         <Switch checked={active} onCheckedChange={setActive} />
@@ -328,7 +328,7 @@ export function RecipeEditorPanel({
                         )
                       }
                     >
-                      Biasanya {d} {l.ingredientUnit} - pakai
+                      Biasanya {d} {l.ingredientUnit}, pakai
                     </button>
                   ) : null;
                 })()}
@@ -447,7 +447,7 @@ function IngredientSearch({
               } else setCreating(true);
             }
           }}
-          placeholder="Tambah bahan - ketik untuk cari atau buat baru"
+          placeholder="Tambah bahan, ketik untuk cari atau buat baru"
           className="h-11 pl-9"
         />
         {q && (

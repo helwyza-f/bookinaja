@@ -363,7 +363,7 @@ export default function InventoryPage() {
         right={
           <div className="flex items-center gap-2">
             {canAdjust && ingredients.length > 0 && view !== "opname" && (
-              <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk - stok bertambah & harga beli tersimpan">
+              <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk, stok bertambah & harga beli tersimpan">
                 <PackagePlus className="mr-2 h-4 w-4" /> Terima barang
               </Button>
             )}
@@ -467,7 +467,7 @@ export default function InventoryPage() {
               onClick={() => setView("opname")}
               className="flex w-full items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
             >
-              <ClipboardCheck className="h-4 w-4" /> Hitung stok sedang berjalan - lanjutkan
+              <ClipboardCheck className="h-4 w-4" /> Hitung stok sedang berjalan, lanjutkan
               <ChevronRight className="ml-auto h-4 w-4" />
             </button>
           )}
@@ -665,9 +665,9 @@ const FILTERS: [StockFilter, string, { on: string; off: string }][] = [
 ];
 const FILTER_HINT: Record<StockFilter, string> = {
   all: "Ketuk item untuk lihat riwayat & ubah stok.",
-  fresh: "Stok awal belum dicatat - isi lewat Terima barang.",
-  low: "Sudah di bawah batas minimum - saatnya belanja.",
-  out: "Stok 0 atau minus - segera isi ulang.",
+  fresh: "Stok awal belum dicatat, isi lewat Terima barang.",
+  low: "Sudah di bawah batas minimum, saatnya belanja.",
+  out: "Stok 0 atau minus, segera isi ulang.",
 };
 
 const HELP_POINTS: [string, string][] = [
@@ -1000,7 +1000,7 @@ function ReceiveDialog({
             );
           })}
         </div>
-        <div className="text-[11px] text-muted-foreground">Harga beli opsional - dipakai untuk hitung modal per porsi.</div>
+        <div className="text-[11px] text-muted-foreground">Harga beli opsional, dipakai untuk hitung modal per porsi.</div>
         <DialogFooter>
           <Button disabled={filled.length === 0 || saving} onClick={save} className="w-full sm:w-auto">
             {saving ? "Menyimpan…" : filled.length ? `Simpan ${filled.length} bahan` : "Simpan"}
@@ -1034,9 +1034,9 @@ function PageHeader({ right }: { right?: React.ReactNode }) {
 
 // ---------- Edit bahan baku (nama, satuan, harga beli, ambang) - mirror mobile _EditIngredientSheet ----------
 const INGREDIENT_UNIT_OPTIONS: { value: string; label: string }[] = [
-  { value: "g", label: "Berat - gram (mg, ons, kg)" },
-  { value: "ml", label: "Volume - ml (sdt, sdm, cup, liter)" },
-  { value: "pcs", label: "Hitungan - pcs (buah, butir, lusin)" },
+  { value: "g", label: "Berat: gram (mg, ons, kg)" },
+  { value: "ml", label: "Volume: ml (sdt, sdm, cup, liter)" },
+  { value: "pcs", label: "Hitungan: pcs (buah, butir, lusin)" },
   { value: "lembar", label: "Lembar" },
   { value: "sachet", label: "Sachet" },
   { value: "pack", label: "Pack" },
@@ -1127,7 +1127,7 @@ function EditIngredientDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit bahan - {item.name}</DialogTitle>
+          <DialogTitle>Edit bahan: {item.name}</DialogTitle>
           <DialogDescription>
             Ubah nama, satuan, harga beli, dan ambang pengingat stok menipis.
           </DialogDescription>
@@ -1383,7 +1383,7 @@ function AdjustDialog({
                   <p className="text-sm font-semibold">Catat sebagai pembelian</p>
                   <p className="text-xs text-muted-foreground">
                     Total <b>Rp{formatIDR(purchaseTotal)}</b> masuk ke Pengeluaran (Pembelian stok). Tidak mengurangi
-                    laba dua kali - biayanya sudah dihitung sebagai HPP saat barang terjual.
+                    laba dua kali, biayanya sudah dihitung sebagai HPP saat barang terjual.
                   </p>
                 </div>
                 <Switch checked={recordPurchase} onCheckedChange={setRecordPurchase} />
@@ -1692,7 +1692,7 @@ function SettingsDialog({
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Menu stok & badge stok akan disembunyikan, dan penjualan berhenti memotong
-                    stok/bahan otomatis. Data stok, resep, dan bahan baku tetap tersimpan - aktif
+                    stok/bahan otomatis. Data stok, resep, dan bahan baku tetap tersimpan, aktif
                     lagi begitu dinyalakan.
                   </div>
                   <div className="flex justify-end gap-2">
@@ -1859,7 +1859,7 @@ function OpnamePanel({
             <h3 className="font-semibold">Mulai sesi opname</h3>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground">
               Sistem akan mencatat stok saat ini sebagai pembanding. Kamu tetap bisa berjualan selama
-              opname - selisih dihitung saat ditutup.
+              opname: selisih dihitung saat ditutup.
             </p>
           </div>
           <Button onClick={start} disabled={busy}>
@@ -1903,7 +1903,7 @@ function OpnamePanel({
               {confirm === "cancel"
                 ? "Hitungan yang sudah kamu masukkan akan dibuang. Stok tidak berubah."
                 : changes.length === 0
-                  ? "Semua cocok - tidak ada selisih. Stok tetap."
+                  ? "Semua cocok, tidak ada selisih. Stok tetap."
                   : `${changes.length} item disesuaikan ke hasil hitung fisik:`}
             </DialogDescription>
           </DialogHeader>

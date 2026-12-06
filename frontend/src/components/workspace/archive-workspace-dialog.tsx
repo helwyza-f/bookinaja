@@ -66,7 +66,7 @@ export function ArchiveWorkspaceDialog({
           <DialogTitle>Arsipkan workspace?</DialogTitle>
           <DialogDescription>
             <span className="font-semibold text-foreground">{expected}</span> akan hilang dari daftar workspace dan
-            halaman publiknya offline. Data booking & transaksi tetap tersimpan - hubungi admin Bookinaja bila ingin
+            halaman publiknya offline. Data booking & transaksi tetap tersimpan, hubungi admin Bookinaja bila ingin
             memulihkannya.
           </DialogDescription>
         </DialogHeader>

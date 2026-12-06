@@ -461,7 +461,7 @@ class _PublishCard extends StatelessWidget {
     if (c.fnbReady) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         divider,
-        headline('Makan di tempat', 'Opsional - tampil di app pelanggan untuk terima pesanan dine-in.'),
+        headline('Makan di tempat', 'Opsional: tampil di app pelanggan untuk terima pesanan dine-in.'),
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,

@@ -31,7 +31,7 @@ export const ACTION_META: Record<ActionKind, { label: string; detail: string }> 
   overtime: { label: "Sesi lewat waktu", detail: "Sudah melewati jam selesai, cek untuk closing." },
   overdue: {
     label: "Lewat jadwal",
-    detail: "Belum dimulai padahal jadwal sudah lewat - tandai tidak hadir, mulai, atau batalkan.",
+    detail: "Belum dimulai padahal jadwal sudah lewat, tandai tidak hadir, mulai, atau batalkan.",
   },
   unpaid: { label: "Belum lunas", detail: "Booking sudah selesai tapi masih ada tagihan." },
   refund: { label: "Perlu refund", detail: "Pelanggan sudah bayar tapi booking tidak berlaku." },

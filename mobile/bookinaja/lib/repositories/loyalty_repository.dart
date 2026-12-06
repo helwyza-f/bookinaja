@@ -308,11 +308,11 @@ class LoyaltyActivity {
     final who = customerName.isEmpty ? 'Pelanggan' : customerName;
     switch (reason) {
       case 'redeem_reward':
-        return '$who - tebus hadiah';
+        return '$who: tebus hadiah';
       case 'reverse':
-        return '$who - stempel dibatalkan';
+        return '$who: stempel dibatalkan';
       default:
-        return '$who - +${delta.round()} stempel';
+        return '$who: +${delta.round()} stempel';
     }
   }
 }

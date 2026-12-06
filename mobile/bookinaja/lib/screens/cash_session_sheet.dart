@@ -253,7 +253,7 @@ class _CashBody extends StatelessWidget {
     // Kas keluar wajib beralasan (jejak audit) - kas masuk boleh dilewati.
     final reason = await _askText(
       context,
-      title: '$title - alasan',
+      title: '$title: alasan',
       label: 'Contoh: setor tunai / beli galon',
       required: !isIn,
     );

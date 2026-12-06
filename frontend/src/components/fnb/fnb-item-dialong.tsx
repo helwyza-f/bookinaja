@@ -532,8 +532,8 @@ export function FnbItemDialog({
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
                   <div className="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">
                     {available
-                      ? "Ready - tersedia dijual"
-                      : "Habis - disembunyikan dari kasir"}
+                      ? "Ready: tersedia dijual"
+                      : "Habis: disembunyikan dari kasir"}
                   </div>
                   <Switch
                     checked={available}
@@ -638,7 +638,7 @@ export function FnbItemDialog({
                                 ? editingItem.recipe_portions != null &&
                                   editingItem.recipe_portions >= 0
                                   ? `Cukup untuk ${Math.floor(editingItem.recipe_portions)} porsi (dari stok bahan).`
-                                  : "Menu olahan - stok dihitung dari bahan baku."
+                                  : "Menu olahan, stok dihitung dari bahan baku."
                                 : "Belum ada resep. Tambahkan bahan baku & takarannya."}
                             </p>
                             <button

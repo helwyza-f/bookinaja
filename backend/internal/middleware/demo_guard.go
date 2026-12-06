@@ -75,7 +75,7 @@ func DemoGuard(db *sqlx.DB) gin.HandlerFunc {
 			}
 		}
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-			"error": "Mode demo: pengaturan tidak bisa diubah. Coba buat booking atau transaksi kasir - semuanya direset tiap malam.",
+			"error": "Mode demo: pengaturan tidak bisa diubah. Coba buat booking atau transaksi kasir, semuanya direset tiap malam.",
 		})
 	}
 }

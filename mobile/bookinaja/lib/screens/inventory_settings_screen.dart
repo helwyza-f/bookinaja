@@ -45,7 +45,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
         content: Text(
           'Menu stok & badge stok akan disembunyikan, dan penjualan berhenti '
           'memotong stok/bahan otomatis. Data stok, resep, dan bahan baku tetap '
-          'tersimpan - aktif lagi begitu dinyalakan.',
+          'tersimpan: aktif lagi begitu dinyalakan.',
           style: BKText.bodyN.copyWith(color: BK.ink2),
         ),
         actions: [
@@ -92,7 +92,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
           children: [
             Text(
               'Lacak stok produk/menu: potong otomatis saat terjual, peringatan '
-              'menipis, dan stock opname. Opsional - item yang tak dilacak tetap '
+              'menipis, dan stock opname. Opsional, item yang tak dilacak tetap '
               'berjalan seperti biasa.',
               style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
             ),

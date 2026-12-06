@@ -182,7 +182,7 @@ export default function DiscoveryPageClient({
             Temukan tempat, booking &amp; pesan online.
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-blue-50 md:text-base">
-            Jelajah cafe, tempat, dan jasa di sekitarmu - lihat, booking, atau
+            Jelajah cafe, tempat, dan jasa di sekitarmu, lihat, booking, atau
             pesan langsung tanpa perlu login dulu.
           </p>
 
@@ -281,7 +281,7 @@ export default function DiscoveryPageClient({
             </nav>
           </div>
           <p className="mt-6 text-center text-xs text-slate-400">
-            © {new Date().getFullYear()} Bookinaja - HELWIZA TEKNOLOGI NUSANTARA.
+            © {new Date().getFullYear()} Bookinaja, HELWIZA TEKNOLOGI NUSANTARA.
             Semua hak dilindungi.
           </p>
         </footer>

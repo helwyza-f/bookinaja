@@ -19,7 +19,7 @@ import (
 // (bookinaja.com/connect/whatsapp). Halaman itu tak punya sesi admin tenant,
 // jadi tenant diwakili tiket HMAC berumur pendek.
 
-var ErrBadTicket = errors.New("tiket tidak valid atau kedaluwarsa - ulangi dari halaman Nomor WhatsApp")
+var ErrBadTicket = errors.New("tiket tidak valid atau kedaluwarsa, ulangi dari halaman Nomor WhatsApp")
 
 type signupTicket struct {
 	TenantID uuid.UUID `json:"t"`
