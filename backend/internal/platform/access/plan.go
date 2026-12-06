@@ -21,16 +21,16 @@ const (
 )
 
 // GracePhase adalah tingkat eskalasi berbasis WAKTU saat langganan non-aktif.
-// Filosofinya: jangan potong transaksi begitu langganan lewat — naikkan friksi
+// Filosofinya: jangan potong transaksi begitu langganan lewat - naikkan friksi
 // bertahap, dan lock operasional hanya sebagai opsi terakhir yang bisa
 // diantisipasi (bukan cap mendadak). Lihat CurrentGracePhase.
 type GracePhase int
 
 const (
-	// GracePhaseActive: langganan aktif (atau trial berjalan) — tanpa batasan.
+	// GracePhaseActive: langganan aktif (atau trial berjalan) - tanpa batasan.
 	GracePhaseActive GracePhase = 0
 	// GracePhaseSoft: grace lunak (hari 0..friction-1). Katalog beku (tak boleh
-	// buat item baru) TAPI fitur plan tetap penuh — transaksi, kasir, export,
+	// buat item baru) TAPI fitur plan tetap penuh - transaksi, kasir, export,
 	// WA, analitik semua jalan. Cuma banner + tombol "＋ Buat" dikunci.
 	GracePhaseSoft GracePhase = 1
 	// GracePhaseFriction: friksi naik (hari friction..lock-1). Tenant turun ke
@@ -39,7 +39,7 @@ const (
 	// interstitial paywall yang bisa ditutup.
 	GracePhaseFriction GracePhase = 2
 	// GracePhaseLocked: lock operasional (hari lock+). Baru di sini transaksi/
-	// booking/order baru diblokir — biner, dengan peringatan berhari-hari
+	// booking/order baru diblokir - biner, dengan peringatan berhari-hari
 	// sebelumnya. Opsi terakhir.
 	GracePhaseLocked GracePhase = 3
 )
@@ -108,7 +108,7 @@ func envInt(key string, fallback int) int {
 	return fallback
 }
 
-// GraceThresholds mengembalikan ambang hari (friction, lock) yang berlaku —
+// GraceThresholds mengembalikan ambang hari (friction, lock) yang berlaku -
 // dipakai klien untuk menampilkan hitung mundur & pesan yang tepat.
 func GraceThresholds() (frictionDay, lockDay int) {
 	return graceBounds()
@@ -145,7 +145,7 @@ func CurrentGracePhase(status string, periodEnd *time.Time) GracePhase {
 	}
 }
 
-// CanCreateNew: boleh membuat item baru (unit/resource/promo/item) — hanya saat
+// CanCreateNew: boleh membuat item baru (unit/resource/promo/item) - hanya saat
 // langganan benar-benar aktif. Grace fase apa pun → katalog beku.
 func CanCreateNew(status string, periodEnd *time.Time) bool {
 	return CurrentGracePhase(status, periodEnd) == GracePhaseActive
@@ -249,7 +249,7 @@ func merge(sets ...map[Feature]struct{}) map[Feature]struct{} {
 }
 
 func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
-	// Model monetisasi: LANGGANAN. Tidak ada "Free" sebagai produk yang dijual —
+	// Model monetisasi: LANGGANAN. Tidak ada "Free" sebagai produk yang dijual -
 	// Free hanya STATE akun non-aktif (trial habis / belum bayar) yang tetap
 	// boleh menerima DP manual & merampungkan booking berjalan, tapi kehilangan
 	// otomasi. Tangga fitur dibuat monoton: Free ⊂ Starter ⊂ Pro ⊂ Scale, dan
@@ -262,7 +262,7 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 	starter := merge(free, setOf(
 		FeaturePosWorkflow,
 		FeatureCrmBasic,
-		// Gateway pembayaran otomatis (BYO — pakai gateway tenant sendiri) turun
+		// Gateway pembayaran otomatis (BYO - pakai gateway tenant sendiri) turun
 		// ke Starter: inti nilai "customer booking + bayar online" harus
 		// terjangkau. Beban biaya gateway ada di tenant, bukan platform.
 		FeaturePaymentMethodManagement,
@@ -282,7 +282,7 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 		FeatureMembershipAnalytics,
 	))
 	// DEPRECATED (di-hold, tak dijual): FeatureWhatsAppBroadcast, FeatureSmartDevice,
-	// FeatureCustomerImport — dikeluarkan dari semua tier. Benefit belum tersedia
+	// FeatureCustomerImport - dikeluarkan dari semua tier. Benefit belum tersedia
 	// utuh di mobile; jangan di-gate+jual. Konstanta dipertahankan agar route yg
 	// masih mereferensikannya tetap kompilasi (efektif selalu 403 = terkunci).
 	scale := merge(pro, setOf(

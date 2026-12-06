@@ -7,7 +7,7 @@
 -- Catatan: kolom additif pada tabel yang DIPERTAHANKAN (verification_owner,
 -- settlement_status, platform_verified_* di *_payment_attempts; provider_fee di
 -- tenant_ledger_entries; payment_method/proof_url/payer_note/review_* di
--- billing_orders) SENGAJA tidak di-drop — sebagian masih dipakai kode dan aman
+-- billing_orders) SENGAJA tidak di-drop - sebagian masih dipakai kode dan aman
 -- dibiarkan bernilai default.
 
 -- 1) Buang metode pembayaran platform-managed yang ter-seed ke tenant.

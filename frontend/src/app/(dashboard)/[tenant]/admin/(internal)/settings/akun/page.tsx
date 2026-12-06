@@ -250,7 +250,7 @@ export default function OwnerAccountSettingsPage() {
             {name.trim() || "Owner"}
           </div>
           <div className="truncate text-sm text-slate-500 dark:text-slate-400">
-            {data.user.email || "—"}
+            {data.user.email || "-"}
           </div>
           <div className="mt-1.5">
             {effectiveEmailVerified ? (
@@ -396,7 +396,7 @@ export default function OwnerAccountSettingsPage() {
             <div className="text-sm font-semibold text-slate-900 dark:text-white">Google</div>
             <div className="truncate text-xs text-slate-500 dark:text-slate-400">
               {data.auth.google_linked
-                ? `Terhubung — ${data.user.email}`
+                ? `Terhubung - ${data.user.email}`
                 : "Belum terhubung ke jalur login owner"}
             </div>
           </div>

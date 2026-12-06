@@ -5,7 +5,7 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 
-/// Akun saya (staff) — profil ringkas + ganti password sendiri. Staff tak punya
+/// Akun saya (staff) - profil ringkas + ganti password sendiri. Staff tak punya
 /// akses ke "Akun owner" (area owner), jadi ini pintu satu-satunya untuk
 /// mengelola kredensial login mereka.
 class StaffAccountScreen extends StatefulWidget {

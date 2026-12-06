@@ -36,7 +36,7 @@ import '../widgets/pos_promo_picker.dart';
 /// Tablet: header satu baris (lebih pendek). Mobile: dua baris.
 double _kGridTop(BuildContext context) => context.isTablet ? 64 : 108;
 
-/// Buka input jumlah (ketik manual / preset) lalu set kuantitas absolut — biar
+/// Buka input jumlah (ketik manual / preset) lalu set kuantitas absolut - biar
 /// tak perlu tap "+" 50–100x. 0 → item dihapus dari keranjang. Fungsi top-level
 /// agar bisa dipakai kartu menu maupun baris keranjang (kelas widget berbeda).
 Future<void> _editCartQty(
@@ -81,7 +81,7 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   /// Muat setelan/sesi kas (opt-in; senyap bila fitur mati). Peringatan sesi
-  /// basi cukup lewat banner appbar persisten + badge dompet — tak perlu dialog
+  /// basi cukup lewat banner appbar persisten + badge dompet - tak perlu dialog
   /// interupsi tiap buka kasir.
   Future<void> _initCash() async {
     final cash = context.read<CashController>();
@@ -221,7 +221,7 @@ class _KasirScreenState extends State<KasirScreen> {
           ctrl,
           Stack(
             children: [
-              // Katalog menu — layer bawah, full. Header mengambang di atasnya jadi
+              // Katalog menu - layer bawah, full. Header mengambang di atasnya jadi
               // hide/show header tidak mengubah layout grid.
               Positioned.fill(
                 child: NotificationListener<UserScrollNotification>(
@@ -257,12 +257,12 @@ class _KasirScreenState extends State<KasirScreen> {
                             _kGridTop(context),
                             16,
                             // +inset keyboard: saat mencari, keyboard naik &
-                            // menutup bagian bawah grid — padding ini membuat
+                            // menutup bagian bawah grid - padding ini membuat
                             // hasil bisa di-scroll ke atas keyboard (tak "ketutup").
                             16 + MediaQuery.of(context).viewInsets.bottom,
                           ),
                           // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
-                          // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
+                          // (maxCrossAxisExtent ~160) supaya katalog lebih padat -
                           // ±4 kolom di tablet standar, lebih di layar besar (setara
                           // POS lain spt Nutapos). Kartu fleksibel (gambar Expanded),
                           // jadi aman menyusut tanpa clip teks.
@@ -280,7 +280,7 @@ class _KasirScreenState extends State<KasirScreen> {
                                   crossAxisSpacing: 12,
                                 ),
                           // Kartu "Tambah menu" (outline putus-putus) sbg item
-                          // TERAKHIR katalog — hanya saat berizin & tidak sedang
+                          // TERAKHIR katalog - hanya saat berizin & tidak sedang
                           // mencari, agar bisa tambah item langsung dari kasir.
                           itemCount: ctrl.visibleMenu.length +
                               ((canAddMenu && ctrl.query.isEmpty) ? 1 : 0),
@@ -458,7 +458,7 @@ class _KasirScreenState extends State<KasirScreen> {
   );
 
   /// Katalog di HP; di tablet katalog + panel cart menetap di kanan (bukan
-  /// bottom sheet) — layout POS tablet yang lebih efisien.
+  /// bottom sheet) - layout POS tablet yang lebih efisien.
   Widget _wrap(BuildContext context, PosController ctrl, Widget catalog) {
     // Dua-panel hanya di tablet + landscape; portrait (termasuk tablet kecil)
     // 1 panel + cart via bilah bawah/sheet agar tak sempit.
@@ -505,7 +505,7 @@ class _KasirScreenState extends State<KasirScreen> {
   Future<void> _openBon(BuildContext context, PosController ctrl) async {
     final ok = await ctrl.openOrder();
     if (!context.mounted) return;
-    // Auto-cetak nota open bill (status "Belum dibayar") bila diaktifkan —
+    // Auto-cetak nota open bill (status "Belum dibayar") bila diaktifkan -
     // paritas jalur bayar. Senyap & non-blok.
     final openedId = ctrl.lastOpenedOrderId;
     if (ok && openedId != null) {
@@ -524,7 +524,7 @@ class _KasirScreenState extends State<KasirScreen> {
 
   Future<void> _openOpenOrders(BuildContext context) async {
     // Buka hub "Pesanan" yang SAMA dengan destinasi nav bawah: OperationsScreen
-    // (Aktif/Riwayat + cari + filter lane) untuk semua mode — OperationsScreen
+    // (Aktif/Riwayat + cari + filter lane) untuk semua mode - OperationsScreen
     // adaptif ke pos_only. Pakai adaptiveRoute (di-cap kContentMaxWidth &
     // ditengahkan) agar lebarnya PERSIS sama dengan saat dibuka dari nav bawah
     // (shell juga meng-cap konten ke kContentMaxWidth), bukan full-width.
@@ -545,7 +545,7 @@ class _KasirScreenState extends State<KasirScreen> {
 
 /// Kotak pencarian menu. TERKONTROL: teks disetir [TextEditingController] yang
 /// disinkronkan dengan [value] (query di PosController). Tanpa ini, TextField
-/// polos menyimpan teksnya sendiri lepas dari state — saat layar rebuild/berganti
+/// polos menyimpan teksnya sendiri lepas dari state - saat layar rebuild/berganti
 /// layout, teks bisa ter-recycle sehingga kotak tampak kosong padahal filter
 /// masih aktif ("nyangkut", grid kosong/sedikit). Sinkron dua arah memungkinkan
 /// reset dari luar (mis. pasca-transaksi) dan tombol "bersihkan".
@@ -617,7 +617,7 @@ class _SearchBarState extends State<_SearchBar> {
                   ),
           ),
           filled: true,
-          // Putih (bukan BK.bg) agar kontras dgn latar halaman — sebelumnya
+          // Putih (bukan BK.bg) agar kontras dgn latar halaman - sebelumnya
           // menyatu & nyaris tak terlihat. Senada kartu & chip kategori.
           fillColor: BK.card,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -640,7 +640,7 @@ class _SearchBarState extends State<_SearchBar> {
 }
 
 /// Skeleton loading yang MENIRU katalog kasir (search + chip + grid kartu),
-/// bukan skeleton list generik — supaya transisi loading→data tak "meloncat".
+/// bukan skeleton list generik - supaya transisi loading→data tak "meloncat".
 /// Padding & grid delegate disamakan dgn layout asli ([_kHeaderHeight], rasio).
 class _MenuGridSkeleton extends StatelessWidget {
   const _MenuGridSkeleton();
@@ -742,7 +742,7 @@ class _MenuCardSkeleton extends StatelessWidget {
   }
 }
 
-/// Kartu "Tambah menu" — item terakhir katalog, outline garis putus-putus.
+/// Kartu "Tambah menu" - item terakhir katalog, outline garis putus-putus.
 /// Tap → form tambah item F&B langsung dari kasir.
 class _AddMenuCard extends StatelessWidget {
   final VoidCallback onTap;
@@ -881,13 +881,13 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Selector: hanya kartu yang qty-nya berubah yang rebuild — bukan seluruh
+    // Selector: hanya kartu yang qty-nya berubah yang rebuild - bukan seluruh
     // grid setiap kali cart berubah (add 1 item tak lagi me-rebuild semua kartu).
     return Selector<PosController, int>(
       selector: (_, c) => c.qtyOfCard(m.id),
       builder: (context, qty, _) {
         final ctrl = context.read<PosController>();
-        // Seluruh kartu adalah tombol tambah — ketuk di mana pun menambah 1.
+        // Seluruh kartu adalah tombol tambah - ketuk di mana pun menambah 1.
         // Kontrol qty ringkas mengambang di sudut gambar (bukan CTA "Tambah"
         // besar yang membuat katalog ramai & tinggi kartu tak seragam).
         return InkWell(
@@ -1008,7 +1008,7 @@ class _MenuCard extends StatelessWidget {
     );
   }
 
-  /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
+  /// "+" bulat mengambang - penanda kartu bisa diketuk untuk menambah.
   Widget _optionCountPill(int qty, VoidCallback onAdd) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onAdd,
@@ -1119,7 +1119,7 @@ class _MenuThumbPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Saat memuat gambar → shimmer (bukan spinner) — lebih halus & konsisten.
+    // Saat memuat gambar → shimmer (bukan spinner) - lebih halus & konsisten.
     if (loading) {
       return const BKSkeleton(
         width: double.infinity,
@@ -1130,7 +1130,7 @@ class _MenuThumbPlaceholder extends StatelessWidget {
     final initials = _placeholderInitials(label);
     return Container(
       // Placeholder biru-muda brand (bukan biru pekat) agar tombol + & harga
-      // tetap menonjol — tenang, on-brand, sementara sampai ada foto asli.
+      // tetap menonjol - tenang, on-brand, sementara sampai ada foto asli.
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1170,7 +1170,7 @@ class _MenuThumbPlaceholder extends StatelessWidget {
 }
 
 /// Sheet review keranjang → lanjut ke pembayaran.
-/// Sheet cart di HP — pembungkus tipis di atas [_CartBody]. Tombol menutup
+/// Sheet cart di HP - pembungkus tipis di atas [_CartBody]. Tombol menutup
 /// sheet dengan hasil ('pay'/'open') yang ditangani KasirScreen.
 class _CartSheet extends StatelessWidget {
   const _CartSheet();
@@ -1190,7 +1190,7 @@ class _CartSheet extends StatelessWidget {
   }
 }
 
-/// Isi cart bersama — dipakai sheet (HP) & panel samping (tablet). [sheet]
+/// Isi cart bersama - dipakai sheet (HP) & panel samping (tablet). [sheet]
 /// menampilkan handle & menumpuk tinggi minimal; panel mengisi tinggi penuh
 /// dengan daftar yang menggulir.
 class _CartBody extends StatelessWidget {
@@ -1371,7 +1371,7 @@ class _CartBody extends StatelessWidget {
           if (!empty && ctrl.hasCustomer && (ctrl.rewardAvailable || ctrl.hasReward))
             _RewardRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
-          // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
+          // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal -
           // harga tetap dikonfirmasi saat pesanan dibuat.
           if (!empty && ctrl.priceCheckFailed)
             Padding(
@@ -1665,9 +1665,9 @@ class _PosPromoSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
     final blocked = ctrl.hasReward
-        ? 'Reward membership sedang dipakai — lepas reward dulu untuk memakai promo.'
+        ? 'Reward membership sedang dipakai - lepas reward dulu untuk memakai promo.'
         : ctrl.hasPoints
-            ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.'
+            ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.'
             : null;
     return PosPromoPicker(
       dialog: dialog,
@@ -1947,7 +1947,7 @@ class _PosPointsSheetState extends State<_PosPointsSheet> {
 }
 
 /// Baris meja opsional di keranjang kasir. Hanya dirender bila tenant punya
-/// minimal satu meja aktif (`/tables`) — tenant tanpa meja tak melihat opsi ini.
+/// minimal satu meja aktif (`/tables`) - tenant tanpa meja tak melihat opsi ini.
 /// Kosong → tombol "Tambah meja"; terisi → chip label meja + tombol hapus.
 class _TableRow extends StatefulWidget {
   const _TableRow({required this.ctrl});
@@ -2088,9 +2088,9 @@ Future<void> _openTablePicker(
   );
 }
 
-/// Sheet pilih meja untuk order kasir — daftar meja aktif tenant. Opsional:
+/// Sheet pilih meja untuk order kasir - daftar meja aktif tenant. Opsional:
 /// bisa ditutup tanpa memilih. Tak ada create di sini (kelola meja di admin).
-/// Sheet pilih meja — baris full-width (tap target lega), tinggi sheet
+/// Sheet pilih meja - baris full-width (tap target lega), tinggi sheet
 /// menyesuaikan isi (tak melompong saat meja sedikit) & scroll bila banyak.
 /// Baris terpilih ter-highlight aksen. Ketuk = pilih & tutup.
 class _PosTableSheet extends StatelessWidget {
@@ -2144,7 +2144,7 @@ class _PosTableSheet extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Lampirkan ke pesanan — opsional',
+                      'Lampirkan ke pesanan - opsional',
                       style: BKText.bodySmN,
                     ),
                   ],
@@ -2172,7 +2172,7 @@ class _PosTableSheet extends StatelessWidget {
                     final t = tables[i];
                     final selected = ctrl.tableId == t.id;
                     return _TableChipTile(
-                      label: t.label.isEmpty ? '—' : t.label,
+                      label: t.label.isEmpty ? '-' : t.label,
                       selected: selected,
                       onTap: () {
                         ctrl.setTable(id: t.id, label: t.label);
@@ -2331,7 +2331,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
     super.dispose();
   }
 
-  // Cari di server (30 teratas) — tak memuat semua pelanggan.
+  // Cari di server (30 teratas) - tak memuat semua pelanggan.
   Future<void> _fetch() async {
     final q = _q;
     try {
@@ -2466,7 +2466,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                     ),
                     SizedBox(height: 1),
                     Text(
-                      'Lampirkan ke pesanan — opsional',
+                      'Lampirkan ke pesanan - opsional',
                       style: BKText.captionN,
                     ),
                   ],
@@ -2666,7 +2666,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
 
 Future<void> _openPayment(BuildContext context, PosController ctrl) async {
   if (ctrl.cartCount == 0) return;
-  // Order belum dibuat di titik ini — dibuat saat konfirmasi bayar, jadi
+  // Order belum dibuat di titik ini - dibuat saat konfirmasi bayar, jadi
   // menutup sheet tanpa bayar tidak meninggalkan order menggantung.
   final outcome = await showAdaptiveSheet<PosPaymentOutcome>(
     context: context,
@@ -2790,7 +2790,7 @@ class _CashAction extends StatelessWidget {
     return IconButton(
       tooltip: stale
           ? 'Sesi kas belum ditutup'
-          : (open ? 'Kas — sesi terbuka' : 'Kas'),
+          : (open ? 'Kas - sesi terbuka' : 'Kas'),
       onPressed: onTap,
       icon: Stack(
         clipBehavior: Clip.none,

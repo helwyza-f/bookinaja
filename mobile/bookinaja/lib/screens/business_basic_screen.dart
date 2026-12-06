@@ -8,10 +8,10 @@ import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import 'landing_preview_screen.dart';
 
-/// Layar fokus "Identitas dasar" — teks identitas publik + kontak + konten hero.
+/// Layar fokus "Identitas dasar" - teks identitas publik + kontak + konten hero.
 /// Slogan, tagline, tentang, WhatsApp (wajib untuk tayang), telepon & email
 /// (opsional), PLUS konten hero halaman: deskripsi hero, fitur (chips), dan
-/// Keunggulan Utama — dipindah ke sini dari "Konten halaman" agar identitas &
+/// Keunggulan Utama - dipindah ke sini dari "Konten halaman" agar identitas &
 /// hero (yang tampil paling atas di landing) dikelola di satu tempat.
 ///
 /// Simpan mengirim profil PENUH (UpdateProfile menimpa) agar field lain tak
@@ -41,7 +41,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
   final _highDesc = TextEditingController();
   final Map<String, String> _secInit = {};
 
-  // Fitur (chips) — bagian dari profil tenant, disimpan bersama saveProfile.
+  // Fitur (chips) - bagian dari profil tenant, disimpan bersama saveProfile.
   final List<String> _features = [];
   final _featureInput = TextEditingController();
 
@@ -87,7 +87,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
         ..addAll((p['features'] is List ? p['features'] as List : const [])
             .map((e) => '$e'.trim())
             .where((e) => e.isNotEmpty));
-      // Konten hero opsional — ambil page-builder, jangan gagalkan seluruh layar.
+      // Konten hero opsional - ambil page-builder, jangan gagalkan seluruh layar.
       try {
         final pb = await repo.getPageBuilder();
         _pb = pb;
@@ -291,7 +291,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
                             'Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.',
                             wajib: true, maxLines: 2, previewField: 'hero_desc'),
                       ],
-                      // Fitur (chips) langsung setelah hero — sesuai urutan di
+                      // Fitur (chips) langsung setelah hero - sesuai urutan di
                       // landing (hero → chips keunggulan), baru kontak & tentang.
                       _featuresLabel(),
                       _featuresEditor(),
@@ -376,7 +376,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
 
   Widget _featuresLabel() => _sectionLabel('FITUR (CHIPS DI ATAS)', previewField: 'features');
 
-  /// Editor chips fitur (keunggulan) — tampil sebagai badge di hero.
+  /// Editor chips fitur (keunggulan) - tampil sebagai badge di hero.
   Widget _featuresEditor() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),

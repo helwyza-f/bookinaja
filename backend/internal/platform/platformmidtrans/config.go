@@ -150,7 +150,7 @@ func Configured(ctx context.Context, db *sqlx.DB) bool {
 }
 
 // VerificationKeys: semua server key platform yang dikenal (sandbox, prod,
-// env) — webhook langganan diverifikasi dengan salah satunya, supaya order
+// env) - webhook langganan diverifikasi dengan salah satunya, supaya order
 // yang dibuat sebelum ganti mode tetap bisa lunas.
 func VerificationKeys(ctx context.Context, db *sqlx.DB) []string {
 	s := load(ctx, db)
@@ -216,7 +216,7 @@ type UpdateInput struct {
 }
 
 var (
-	ErrNoEncryption    = errors.New("PAYMENT_SECRET_KEY belum diset di server — key tak bisa disimpan aman")
+	ErrNoEncryption    = errors.New("PAYMENT_SECRET_KEY belum diset di server - key tak bisa disimpan aman")
 	ErrModeNotReady    = errors.New("key untuk mode itu belum diisi")
 	ErrInvalidMode     = errors.New("mode harus sandbox atau production")
 	ErrInvalidKeyShape = errors.New("format key tidak dikenali (server key diawali 'Mid-server-' / 'SB-Mid-server-')")

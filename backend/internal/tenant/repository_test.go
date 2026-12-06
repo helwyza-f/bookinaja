@@ -26,14 +26,16 @@ func TestUpsertDepositSettingsRejectsForeignResource(t *testing.T) {
 
 	mock.ExpectBegin()
 	mock.ExpectExec(regexp.QuoteMeta(`
-		INSERT INTO tenant_deposit_settings (tenant_id, payment_mode, dp_enabled, dp_percentage, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, NOW(), NOW())
+		INSERT INTO tenant_deposit_settings (tenant_id, payment_mode, dp_enabled, dp_percentage, dp_nominal, payment_hold_minutes, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, COALESCE($5::numeric, 0), COALESCE($6::int, 15), NOW(), NOW())
 		ON CONFLICT (tenant_id) DO UPDATE
 		SET payment_mode = EXCLUDED.payment_mode,
 			dp_enabled = EXCLUDED.dp_enabled,
 			dp_percentage = EXCLUDED.dp_percentage,
+			dp_nominal = COALESCE($5::numeric, tenant_deposit_settings.dp_nominal),
+			payment_hold_minutes = COALESCE($6::int, tenant_deposit_settings.payment_hold_minutes),
 			updated_at = NOW()`)).
-		WithArgs(tenantID, "partial", true, 40.0).
+		WithArgs(tenantID, "partial", true, 40.0, sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM tenant_resource_deposit_overrides WHERE tenant_id = $1`)).
 		WithArgs(tenantID).

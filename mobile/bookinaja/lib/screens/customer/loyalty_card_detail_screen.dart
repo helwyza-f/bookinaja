@@ -206,7 +206,7 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
   }
 
   // Tombol di hero: buka QR tukar poin. Nonaktif bila poin belum cukup
-  // (di bawah minimum / saldo 0) — threshold dari backend (minRedeemPoints).
+  // (di bawah minimum / saldo 0) - threshold dari backend (minRedeemPoints).
   Widget _redeemButton(int bal) {
     final min = card.minRedeemPoints;
     final canRedeem = bal > 0 && bal >= min;

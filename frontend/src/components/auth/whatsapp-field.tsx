@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 export type PhoneStatus = "idle" | "validating" | "valid" | "invalid";
 
 // Field No. WhatsApp dengan validasi keaktifan nomor (debounce 700ms) lewat
-// endpoint publik /public/validate-phone (Fonnte) — pola sama dengan form
+// endpoint publik /public/validate-phone (Fonnte) - pola sama dengan form
 // booking web landing. Tanpa OTP: hanya cek nomor terdaftar/aktif di WhatsApp.
 export function WhatsappField({
   value,

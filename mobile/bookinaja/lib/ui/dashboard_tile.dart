@@ -1,4 +1,4 @@
-// Aturan tile dashboard (Sesi aktif / Berikutnya) — SUMBER KEBENARAN yang sama
+// Aturan tile dashboard (Sesi aktif / Berikutnya) - SUMBER KEBENARAN yang sama
 // dengan dashboard-tile.ts web. Ubah di satu sisi = ubah di sisi lain.
 // Tile harus bisa "di-scan dari luar": status waktu + status bayar terlihat
 // tanpa membuka detail.
@@ -27,7 +27,7 @@ String _rpShort(int v) {
   return 'Rp$v';
 }
 
-/// Status bayar ringkas — prioritas: refund → cek bukti → lunas → DP → belum bayar.
+/// Status bayar ringkas - prioritas: refund → cek bukti → lunas → DP → belum bayar.
 PayPill? payPill({
   required int total,
   required int paid,

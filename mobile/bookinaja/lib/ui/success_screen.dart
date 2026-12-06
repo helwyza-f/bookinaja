@@ -18,7 +18,7 @@ class BkSuccessAction {
   final IconData? icon;
 }
 
-/// Design system "momen menang" — layar sukses penuh dengan maskot beranimasi,
+/// Design system "momen menang" - layar sukses penuh dengan maskot beranimasi,
 /// confetti lembut (tanpa dependency), angka hero opsional, dan aksi. Dipakai
 /// untuk momen penting: pembayaran diterima, booking terbit, dsb. Untuk umpan
 /// balik ringan (warning/info/error) tetap pakai `BkStatus.sheet`.
@@ -54,7 +54,7 @@ class BkSuccess {
           heroValue: heroValue,
           content: content,
           pose: pose,
-          // Default biru brand (bukan hijau) — jaga branding. Maskot ber-badge
+          // Default biru brand (bukan hijau) - jaga branding. Maskot ber-badge
           // centang sudah menandakan "sukses"; warna dominan tetap biru. Sukses
           // hijau hanya dipakai bila pemanggil eksplisit mengoper BK.live.
           accent: accent ?? BK.accent,
@@ -105,7 +105,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     super.initState();
     _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 720));
     _confetti = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
-    // Umpan balik "menang" — sekali saat muncul.
+    // Umpan balik "menang" - sekali saat muncul.
     BkHaptic.success();
     BkSound.play(BkSoundEvent.success);
     _in.forward();
@@ -204,7 +204,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
                           style: BKText.bodyMd.copyWith(
                               color: widget.accent, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    // Angka hero (mis. Kembalian) sengaja besar — info paling
+                    // Angka hero (mis. Kembalian) sengaja besar - info paling
                     // dicari kasir saat menerima tunai. Diperbesar agar menonjol.
                     Text(widget.heroValue!,
                         style: TextStyle(fontSize: compact ? 34 : 40, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
@@ -332,7 +332,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
   }
 }
 
-/// Confetti lembut sekali jalan — partikel jatuh + berputar, warna sekeluarga
+/// Confetti lembut sekali jalan - partikel jatuh + berputar, warna sekeluarga
 /// dengan accent. Ringan (CustomPainter, satu controller), tanpa dependency.
 class _ConfettiPainter extends CustomPainter {
   _ConfettiPainter(this.t, this.accent) : super();

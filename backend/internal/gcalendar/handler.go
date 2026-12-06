@@ -19,7 +19,7 @@ func tenantID(c *gin.Context) (uuid.UUID, bool) {
 	return id, err == nil && id != uuid.Nil
 }
 
-// redirectURL diturunkan dari host API yang dipanggil (api / dev-api) — keduanya
+// redirectURL diturunkan dari host API yang dipanggil (api / dev-api) - keduanya
 // terdaftar di OAuth client. Override: GOOGLE_CALENDAR_REDIRECT_URL.
 func redirectURL(c *gin.Context) string {
 	if v := strings.TrimSpace(envOr("GOOGLE_CALENDAR_REDIRECT_URL")); v != "" {
@@ -58,7 +58,7 @@ func (h *Handler) Status(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"connected": false, "available": Configured()})
 		return
 	}
-	// Tanpa ?cid= — kalender buatan app sudah ada di daftar akun pemilik; cid
+	// Tanpa ?cid= - kalender buatan app sudah ada di daftar akun pemilik; cid
 	// memicu dialog "Tambahkan kalender?" di app Google Calendar.
 	// authuser=email → buka akun Google yg terhubung (bukan akun pertama /u/0).
 	calURL := "https://calendar.google.com/calendar/r"
@@ -77,7 +77,7 @@ func (h *Handler) Status(c *gin.Context) {
 	})
 }
 
-// POST /admin/integrations/google-calendar/connect — body {"return_to":"https://…"}
+// POST /admin/integrations/google-calendar/connect - body {"return_to":"https://…"}
 // → {"auth_url": "..."}; klien membuka URL itu (tab baru / browser eksternal).
 func (h *Handler) Connect(c *gin.Context) {
 	tid, ok := tenantID(c)
@@ -111,7 +111,7 @@ func (h *Handler) Disconnect(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// POST /admin/integrations/google-calendar/sync — sinkron sekarang (sinkron, ≤60 dtk).
+// POST /admin/integrations/google-calendar/sync - sinkron sekarang (sinkron, ≤60 dtk).
 func (h *Handler) SyncNow(c *gin.Context) {
 	tid, ok := tenantID(c)
 	if !ok {
@@ -125,7 +125,7 @@ func (h *Handler) SyncNow(c *gin.Context) {
 	h.Status(c)
 }
 
-// GET /api/v1/integrations/google-calendar/callback — redirect dari Google (publik).
+// GET /api/v1/integrations/google-calendar/callback - redirect dari Google (publik).
 func (h *Handler) Callback(c *gin.Context) {
 	if e := c.Query("error"); e != "" {
 		h.finish(c, "", "cancelled", "Koneksi dibatalkan.")

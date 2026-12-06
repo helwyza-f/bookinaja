@@ -458,7 +458,7 @@ class _ViewState extends State<_View> {
           subtitle: const Text('Deskripsi, hapus',
               style: BKText.hintN),
           children: [
-            _advancedRow('Fasilitas', r.description.isEmpty ? '—' : r.description),
+            _advancedRow('Fasilitas', r.description.isEmpty ? '-' : r.description),
             if (r.about.isNotEmpty) _advancedRow('Tentang', r.about),
             const SizedBox(height: 14),
             _slotIntervalSection(context, c, r),
@@ -494,7 +494,7 @@ class _ViewState extends State<_View> {
     );
   }
 
-  /// Granularitas jam-mulai booking (menit antar-slot) — terpisah dari durasi
+  /// Granularitas jam-mulai booking (menit antar-slot) - terpisah dari durasi
   /// paket. Mis. 15 → customer bisa mulai 09:00/09:15/09:30… selama muat & tak
   /// bentrok. Disimpan langsung saat dipilih.
   Widget _slotIntervalSection(BuildContext context, ResourceDetailController c, AdminResource r) {
@@ -542,7 +542,7 @@ class _ViewState extends State<_View> {
     );
   }
 
-  /// DP override section — toggle + percentage input untuk override global policy.
+  /// DP override section - toggle + percentage input untuk override global policy.
   Widget _dpOverrideSection(BuildContext context, ResourceDetailController c, AdminResource r) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1036,7 +1036,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   late int _durationMinutes;
   late bool _customDuration;
 
-  // Batasi jam / hari (metadata) — hanya untuk paket utama.
+  // Batasi jam / hari (metadata) - hanya untuk paket utama.
   late bool _lockEnabled;
   late String _lockFrom;
   late String _lockTo;
@@ -1066,7 +1066,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _dayLockEnabled = dl.enabled;
     _lockDays = [...dl.days];
 
-    // Saran "salin addon" — hanya untuk addon baru.
+    // Saran "salin addon" - hanya untuk addon baru.
     if (!widget.isMain && !_isEdit && widget.repo != null) {
       _loadSuggestions();
     }
@@ -1081,7 +1081,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       final list = await widget.repo!.addonCatalog(excludeResourceId: widget.currentResourceId);
       if (mounted) setState(() => _suggestions = list);
     } catch (_) {
-      // Diam saja — saran bersifat opsional.
+      // Diam saja - saran bersifat opsional.
     } finally {
       if (mounted) setState(() => _loadingSuggestions = false);
     }
@@ -1490,7 +1490,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     return '$h jam $m menit';
   }
 
-  /// Tombol ringkas "salin dari addon lain" — buka picker terpisah agar form
+  /// Tombol ringkas "salin dari addon lain" - buka picker terpisah agar form
   /// tetap lega. Disembunyikan saat loading / tak ada saran.
   Widget _addonSuggestions() {
     if (_loadingSuggestions || _suggestions.isEmpty) return const SizedBox.shrink();
@@ -1525,7 +1525,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   }
 
   Future<void> _openCopyPicker() async {
-    // Center dialog (bukan bottom sheet) — dibuka dari dalam sheet editor item,
+    // Center dialog (bukan bottom sheet) - dibuka dari dalam sheet editor item,
     // jadi hindari tumpukan bottom sheet.
     final picked = await showDialog<AddonSuggestion>(
       context: context,

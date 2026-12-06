@@ -1,4 +1,4 @@
-# BOOKINAJA — DOKUMEN PRODUK & PANDUAN PITCHING CLIENT LENGKAP
+# BOOKINAJA - DOKUMEN PRODUK & PANDUAN PITCHING CLIENT LENGKAP
 > **Sales & Prospecting Playbook (Siap Digunakan untuk Mencari & Pitching Calon Merchant)**  
 > *Versi: 1.0 (Sales Ready)*
 
@@ -90,13 +90,13 @@ Gunakan strategi harga ini saat melakukan penawaran:
   Gunakan 3 Bulan Pertama Secara Gratis Sepuasnya. 
   Setelah 3 bulan, Pilih Paket Langganan Sesuai Kebutuhan:
 
-  1. PAKET STARTER — Rp 75.000 / bulan (Opsi Tahunan) / Rp 99.000 (Bulanan)
+  1. PAKET STARTER - Rp 75.000 / bulan (Opsi Tahunan) / Rp 99.000 (Bulanan)
      - Cocok untuk Owner Solo / Bisnis Kecil
      - Website Booking Sendiri + Kalender Slot Waktu
      - Form Upload Bukti Transfer & Verifikasi 1-Klik
      - Laporan Pendapatan Dasar
 
-  2. PAKET PRO — Rp 125.000 / bulan (Opsi Tahunan) / Rp 199.000 (Bulanan)
+  2. PAKET PRO - Rp 125.000 / bulan (Opsi Tahunan) / Rp 199.000 (Bulanan)
      - Cocok untuk Bisnis dengan Tim & Kasir
      - Semua Fitur Starter + Multi-Staff Permission
      - POS Kasir Terpadu + Mode F&B & Pesan di Meja (QR Dine-In)

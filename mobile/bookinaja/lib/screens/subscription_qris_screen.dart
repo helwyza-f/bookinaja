@@ -24,7 +24,7 @@ enum _Phase { waiting, paid, expired, failed }
 /// Layar pembayaran langganan via QRIS (Xendit Payments API; dulu Midtrans).
 ///
 /// Render string QR langsung, hitung mundur sampai expiry, polling status
-/// ORDER (bukan status langganan — supaya perpanjang paket yang sama tak
+/// ORDER (bukan status langganan - supaya perpanjang paket yang sama tak
 /// terbaca "lunas" palsu). QR kedaluwarsa/gagal → bisa buat QR baru di tempat.
 /// Hasil: pop(true) bila lunas.
 class SubscriptionQrisScreen extends StatefulWidget {
@@ -154,7 +154,7 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
         setState(() => _phase = _Phase.failed);
       }
     } catch (_) {
-      /* jaringan putus sesaat — lanjut polling */
+      /* jaringan putus sesaat - lanjut polling */
     }
   }
 
@@ -207,12 +207,12 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
     try {
       await context.read<BillingRepository>().cancelSubscriptionOrder(_charge.orderId);
     } catch (_) {
-      /* tetap keluar — order pending kedaluwarsa sendiri */
+      /* tetap keluar - order pending kedaluwarsa sendiri */
     }
     if (mounted) Navigator.of(context).pop(false);
   }
 
-  /// Simpan/bagikan QR sebagai PNG — untuk bayar dari HP yang sama lewat
+  /// Simpan/bagikan QR sebagai PNG - untuk bayar dari HP yang sama lewat
   /// menu "pilih dari galeri" di aplikasi e-wallet.
   Future<void> _shareQr() async {
     setState(() => _sharing = true);

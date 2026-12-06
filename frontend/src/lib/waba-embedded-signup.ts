@@ -4,7 +4,7 @@
 //
 // HANYA dijalankan di halaman tetap domain utama (/connect/whatsapp), karena
 // Meta mewajibkan domain terdaftar di "Allowed Domains for the JavaScript SDK"
-// — subdomain tenant tak mungkin didaftarkan satu per satu.
+// - subdomain tenant tak mungkin didaftarkan satu per satu.
 
 type FBLoginResponse = { authResponse?: { code?: string } | null };
 type FBSDK = {

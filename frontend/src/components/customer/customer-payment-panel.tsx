@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-// Panel pembayaran inline (menyatu di halaman detail, seperti mobile — bukan
+// Panel pembayaran inline (menyatu di halaman detail, seperti mobile - bukan
 // halaman /payment terpisah). Dipakai bersama oleh detail order & booking:
 // pilih metode (transfer/QRIS/e-wallet/gateway), tampilkan QRIS, unggah bukti
 // untuk metode manual, atau lanjut gateway (Snap/redirect) untuk metode auto.
@@ -96,7 +96,7 @@ export function PaymentPanel({
   }, [tenantId]);
 
   // Panel ini = pembayaran ONLINE (customer bayar dari HP). Metode offline
-  // (cash / EDC di tempat) tak boleh muncul di sini — bayar offline dilakukan
+  // (cash / EDC di tempat) tak boleh muncul di sini - bayar offline dilakukan
   // langsung di kasir, di luar panel. Saring channel 'offline'.
   const usable = useMemo(
     () =>
@@ -120,7 +120,7 @@ export function PaymentPanel({
   const isBookinaja =
     String(method?.provider || "").toLowerCase() === "bookinaja_qris_static" ||
     String(method?.code || "").toLowerCase() === "bookinaja_qris_static";
-  // Metode custom (mis. mesin EDC) — bukti OPSIONAL, selaras sisi admin (QR/
+  // Metode custom (mis. mesin EDC) - bukti OPSIONAL, selaras sisi admin (QR/
   // bukti tak wajib). Backend menerima attempt manual tanpa proof_url.
   const needsProof =
     method?.verification_type === "manual" && method.code !== "cash" && kind !== "cash" && !isCustom;
@@ -257,10 +257,10 @@ export function PaymentPanel({
         </div>
         <p className="mt-0.5 text-[12px] text-[#8A93A8] dark:text-slate-500">
           {method?.code === BPAY_QRIS
-            ? "Scan QRIS dari e-wallet/m-banking — status lunas otomatis, tanpa unggah bukti."
+            ? "Scan QRIS dari e-wallet/m-banking - status lunas otomatis, tanpa unggah bukti."
             : isBookinaja
-              ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan — diverifikasi tim Bookinaja."
-              : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant."}
+              ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan - diverifikasi tim Bookinaja."
+              : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan - diverifikasi tenant."}
         </p>
       </div>
 
@@ -315,7 +315,7 @@ export function PaymentPanel({
               <div className="mt-0.5 truncate text-[12px] text-[#475069] dark:text-slate-400">
                 {[method?.metadata?.bank_name, method?.metadata?.account_name]
                   .filter(Boolean)
-                  .join(" · ") || "—"}
+                  .join(" · ") || "-"}
               </div>
             </div>
             {method?.metadata?.account_number ? (
@@ -334,7 +334,7 @@ export function PaymentPanel({
 
       {(kind === "qris" || kind === "custom") && method?.metadata?.qr_image_url ? (
         <div className="space-y-2 rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
-          {/* object-contain: jangan potong QR — kode harus utuh agar terpindai. */}
+          {/* object-contain: jangan potong QR - kode harus utuh agar terpindai. */}
           <img
             src={method.metadata.qr_image_url}
             alt="QRIS pembayaran"
@@ -371,8 +371,8 @@ export function PaymentPanel({
 
       {isBookinaja ? (
         <div className="rounded-[0.9rem] border border-[#2F6BFF]/25 bg-[#E7EFFF]/60 px-3 py-2.5 text-[12px] leading-snug text-[#1f3a8a] dark:border-[#2F6BFF]/30 dark:bg-[#2F6BFF]/10 dark:text-[#a9c2ff]">
-          <span className="font-bold">QRIS Bookinaja — verifikasi manual.</span>{" "}
-          Pembayaran diverifikasi oleh tim Bookinaja (bukan tenant), mohon tunggu —
+          <span className="font-bold">QRIS Bookinaja - verifikasi manual.</span>{" "}
+          Pembayaran diverifikasi oleh tim Bookinaja (bukan tenant), mohon tunggu -
           tidak instan. Kode referensi muncul setelah pembayaran diajukan.
           {method?.metadata?.merchant_name
             ? ` Merchant: ${method.metadata.merchant_name}.`
@@ -522,7 +522,7 @@ function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gatewa
   const vt = String(m?.verification_type || "").toLowerCase();
   if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
   if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
-  // Metode bebas buatan tenant (mis. EDC) — provider/kode "custom".
+  // Metode bebas buatan tenant (mis. EDC) - provider/kode "custom".
   if (prov === "custom" || code.startsWith("custom")) return "custom";
   const k = `${cat} ${code} ${prov}`;
   if (k.includes("qris")) return "qris";

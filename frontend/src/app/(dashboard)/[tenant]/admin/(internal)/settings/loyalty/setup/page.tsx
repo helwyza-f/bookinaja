@@ -487,7 +487,7 @@ export default function LoyaltySetupPage() {
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {stamp.trigger === "booking"
-                    ? "Potongan maksimal saat tebus hadiah — otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal supaya sesi itu gratis."
+                    ? "Potongan maksimal saat tebus hadiah - otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal supaya sesi itu gratis."
                     : "Potongan maksimal saat pelanggan menebus (di kasir atau booking). Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual (lewat scan kartu)."}
                 </p>
               </div>
@@ -597,7 +597,7 @@ export default function LoyaltySetupPage() {
         </>
       )}
 
-      {/* Konfirmasi ganti tipe — reset semua progres kartu pelanggan */}
+      {/* Konfirmasi ganti tipe - reset semua progres kartu pelanggan */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

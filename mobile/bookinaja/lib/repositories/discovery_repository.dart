@@ -3,7 +3,7 @@ import '../models/catalog.dart';
 import '../models/discovery.dart';
 
 /// Discovery publik (tanpa auth): daftar tenant & profil lengkap untuk sisi
-/// pelanggan. Memakai endpoint `/public/*` — tidak butuh konteks tenant aktif.
+/// pelanggan. Memakai endpoint `/public/*` - tidak butuh konteks tenant aktif.
 class DiscoveryRepository {
   DiscoveryRepository(this._api);
   final ApiClient _api;

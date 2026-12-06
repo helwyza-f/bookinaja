@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   // maximumScale sengaja tidak dibatasi: mengunci zoom (maximumScale:1 /
-  // user-scalable=no) menghalangi pengguna low-vision — a11y Lighthouse.
+  // user-scalable=no) menghalangi pengguna low-vision - a11y Lighthouse.
 };
 
 // Metadata & Ikon Terintegrasi (Next.js File-based Metadata)
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s | Bookinaja",
   },
   description:
-    "Bookinaja: satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, lapangan, dan sewa ruang. Buatan Batam, Indonesia.",
+    "Bookinaja: satu aplikasi booking + kasir (POS) untuk semua bisnis - reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, lapangan, dan sewa ruang. Buatan Batam, Indonesia.",
   metadataBase: new URL("https://bookinaja.com"),
   applicationName: "Bookinaja",
   keywords: [
@@ -71,13 +71,13 @@ export const metadata: Metadata = {
     siteName: "Bookinaja",
     title: "Bookinaja | Aplikasi Booking & Kasir (POS) Semua Bisnis",
     description:
-      "Satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
+      "Satu aplikasi booking + kasir (POS) untuk semua bisnis - reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Bookinaja | Aplikasi Booking & Kasir (POS) Semua Bisnis",
     description:
-      "Satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
+      "Satu aplikasi booking + kasir (POS) untuk semua bisnis - reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
   },
   icons: {
     icon: [

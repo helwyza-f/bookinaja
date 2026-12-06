@@ -7,7 +7,7 @@ import 'responsive.dart';
 ///
 /// HP → tampil sebagai bottom sheet: drag handle, sudut atas melengkung, dan
 /// padding keyboard (viewInsets). TABLET → isi dialog ter-center: tanpa handle
-/// & tanpa padding keyboard (sudah ditangani Dialog — kalau ditambah lagi isi
+/// & tanpa padding keyboard (sudah ditangani Dialog - kalau ditambah lagi isi
 /// terdorong dobel). Judul/subjudul opsional supaya semua sheet seragam.
 class BkSheetFrame extends StatelessWidget {
   final String? title;

@@ -14,7 +14,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// Kesalahan refresh — semua dipetakan ke 401 di handler (klien force-logout).
+// Kesalahan refresh - semua dipetakan ke 401 di handler (klien force-logout).
 var (
 	ErrRefreshInvalid = errors.New("refresh token tidak valid")
 	ErrRefreshExpired = errors.New("refresh token kedaluwarsa")
@@ -48,7 +48,7 @@ type RefreshSubject struct {
 // per tipe supaya paket auth tak bergantung pada service tenant/customer.
 type AccessMinter func(ctx context.Context, sub RefreshSubject) (accessToken string, err error)
 
-// DefaultRefreshTTL: masa hidup refresh token (sliding — diperbarui tiap rotasi).
+// DefaultRefreshTTL: masa hidup refresh token (sliding - diperbarui tiap rotasi).
 const DefaultRefreshTTL = 60 * 24 * time.Hour // 60 hari
 
 // RefreshService mengelola siklus hidup refresh token: terbit, rotasi (dengan
@@ -193,7 +193,7 @@ func (s *RefreshService) Rotate(ctx context.Context, raw, ua, ip string) (access
 }
 
 // Revoke mencabut satu refresh token (logout perangkat ini). Tak error bila
-// token tak ditemukan — logout harus selalu "berhasil" dari sisi klien.
+// token tak ditemukan - logout harus selalu "berhasil" dari sisi klien.
 func (s *RefreshService) Revoke(ctx context.Context, raw, reason string) error {
 	if raw == "" {
 		return nil

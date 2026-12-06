@@ -1,7 +1,7 @@
 // Package wamsg adalah sumber tunggal untuk teks notifikasi WhatsApp seputar
 // booking (konfirmasi, pembayaran diterima) beserta formatter & logika status
 // pembayaran. Sebelumnya logika ini ter-copy di paket reservation, midtrans, dan
-// billing sehingga rawan drift — termasuk bug "LUNAS palsu": mode full ditagih
+// billing sehingga rawan drift - termasuk bug "LUNAS palsu": mode full ditagih
 // penuh sebagai deposit sehingga balanceDue=0 dan sebagian pesan keliru
 // menyatakan "sudah lunas" walau belum dibayar.
 //
@@ -99,7 +99,7 @@ func statusAfterPayment(p Payment) string {
 // dibuat, belum ada pembayaran). Tak pernah "lunas".
 func statusAtCreation(p Payment) string {
 	if p.Deposit > 0 {
-		return "Status pembayaran: belum dibayar — selesaikan pembayaran dulu agar booking aman."
+		return "Status pembayaran: belum dibayar - selesaikan pembayaran dulu agar booking aman."
 	}
 	return "Status pembayaran: bayar di tempat saat sesi berlangsung."
 }

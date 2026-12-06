@@ -1,4 +1,4 @@
--- Inventory Fase 2 — Resep / Bahan Baku (BOM).
+-- Inventory Fase 2 - Resep / Bahan Baku (BOM).
 -- Bahan baku = baris fnb_items dgn is_sellable=false (kind='ingredient'),
 -- disembunyikan dari katalog kasir/etalase. Menu ber-resep memotong bahan baku
 -- (bukan stok item jual) saat terjual. Reuse mesin Fase 1 (stock_movements).

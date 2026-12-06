@@ -19,7 +19,7 @@ type MenuItemCardProps = {
   dense?: boolean;
 };
 
-// Kartu item menu — display-only (Fase 1, tanpa CTA per item). Badge "Habis"
+// Kartu item menu - display-only (Fase 1, tanpa CTA per item). Badge "Habis"
 // bila is_available=false. Mirror gaya resource-card. Lihat
 // docs/landing-menu-section-spec.md.
 export function MenuItemCard({

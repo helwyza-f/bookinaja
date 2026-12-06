@@ -1,7 +1,7 @@
-// Pengaturan lanjutan — mirror advanced_settings_screen.dart mobile: kumpulan
+// Pengaturan lanjutan - mirror advanced_settings_screen.dart mobile: kumpulan
 // setelan jarang-dibuka (mode aplikasi, akun owner, log aktivitas) diciutkan
 // dari hub "Lainnya". "Umpan balik & suara" (haptic/suara efek) khusus mobile
-// — tak ada padanannya di web.
+// - tak ada padanannya di web.
 "use client";
 
 import Link from "next/link";

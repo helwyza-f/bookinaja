@@ -1,4 +1,4 @@
-# BOOKINAJA — DOKUMEN PROFIL PRODUK LENGKAP (PRODUCT SPECIFICATION & PROFILE)
+# BOOKINAJA - DOKUMEN PROFIL PRODUK LENGKAP (PRODUCT SPECIFICATION & PROFILE)
 
 > **Spesifikasi Produk Resmi & Profil Teknis-Operasional Bookinaja**  
 > *Versi: 3.0 (Full Product Specification)*  
@@ -26,7 +26,7 @@
 ### 1.1 Deskripsi Produk
 **Bookinaja** adalah **Multi-Tenant SaaS Operating System All-in-One** yang dirancang khusus untuk bisnis berbasis slot waktu, reservasi tempat/resource, serta transaksi operasional kasir (POS) dan F&B di Indonesia.
 
-Bookinaja menggabungkan dua dunia yang sebelumnya terpisah: **Engine Booking Reservasi Presisi** dan **Sistem Kasir POS Terpadu**. Platform ini memungkinkan pemilik usaha (merchant/tenant) mengelola seluruh siklus operasional harian — mulai dari calon pelanggan yang memilih slot jadwal, verifikasi uang muka (DP), penggunaan sesi real-time, pemesanan makanan/minuman dari meja/seat, hingga pelaporan keuangan dan audit aktivitas staf.
+Bookinaja menggabungkan dua dunia yang sebelumnya terpisah: **Engine Booking Reservasi Presisi** dan **Sistem Kasir POS Terpadu**. Platform ini memungkinkan pemilik usaha (merchant/tenant) mengelola seluruh siklus operasional harian - mulai dari calon pelanggan yang memilih slot jadwal, verifikasi uang muka (DP), penggunaan sesi real-time, pemesanan makanan/minuman dari meja/seat, hingga pelaporan keuangan dan audit aktivitas staf.
 
 ### 1.2 Pilar Utama Produk
 1. **Multi-Tenant Software Engine**: Setiap tenant mendapatkan portal web tersendiri, ruang kerja (workspace) terisolasi, serta konfigurasi operasional yang independen.

@@ -1,6 +1,6 @@
 "use client";
 
-// Stepper penyiapan pesanan (read-only) — mirror FulfillmentStepperRow mobile:
+// Stepper penyiapan pesanan (read-only) - mirror FulfillmentStepperRow mobile:
 // placed → preparing → ready. Bulatan terisi + garis penghubung sampai langkah
 // aktif; langkah aktif diberi titik, langkah selesai diberi centang.
 

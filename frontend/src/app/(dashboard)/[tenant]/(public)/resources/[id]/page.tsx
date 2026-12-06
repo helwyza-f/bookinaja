@@ -92,7 +92,7 @@ function humanizeDuration(minutesValue?: number) {
 }
 
 // Deteksi apakah deskripsi sebenarnya daftar fasilitas gaya "A, B, C"
-// (dipisah koma, tanpa kalimat berakhiran titik) — bukan paragraf naratif.
+// (dipisah koma, tanpa kalimat berakhiran titik) - bukan paragraf naratif.
 function parseFeatureList(description?: string): string[] {
   const raw = String(description || "").trim();
   if (!raw || raw.includes(".")) return [];
@@ -323,7 +323,7 @@ export default function ResourceDetailPage() {
     [peekSlots],
   );
 
-  // Slot untuk <SlotPicker> (peek) — startMin mentah (start dari loop sudah raw,
+  // Slot untuk <SlotPicker> (peek) - startMin mentah (start dari loop sudah raw,
   // overnight ≥24j) + flag past agar slot lewat diringkas jadi pil.
   const peekPickerSlots = useMemo<PickerSlot[]>(() => {
     if (isDirectSale) return [];
@@ -606,7 +606,7 @@ export default function ResourceDetailPage() {
             <section className="space-y-4">
               <SectionLabel themeVisuals={themeVisuals} title="Cek ketersediaan" />
 
-              {/* Pilih hari — baris yang bisa di-scroll (mobile-first) */}
+              {/* Pilih hari - baris yang bisa di-scroll (mobile-first) */}
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {peekDays.map((day) => {
                   const selected = isSameDay(day, peekDate);
@@ -655,11 +655,11 @@ export default function ResourceDetailPage() {
                     {peekDayStatus === "open" ? (
                       <span className="font-semibold" style={{ color: activeTheme.primary_color }}>Tersedia</span>
                     ) : peekDayStatus === "booked" ? (
-                      "Sudah ada booking di tanggal ini — cek detailnya di langkah booking"
+                      "Sudah ada booking di tanggal ini - cek detailnya di langkah booking"
                     ) : peekDayStatus === "closed" ? (
                       "Tutup"
                     ) : (
-                      "Sudah lewat jam operasional — coba hari lain"
+                      "Sudah lewat jam operasional - coba hari lain"
                     )}
                   </span>
                 </div>
@@ -668,7 +668,7 @@ export default function ResourceDetailPage() {
                   <CalendarDays className={cn("mt-0.5 h-4 w-4 shrink-0", themeVisuals.mutedClass)} />
                   <span className={themeVisuals.bodyClass}>
                     {peekWindow.isClosed
-                      ? `Tutup pada ${format(peekDate, "EEEE, d MMM", { locale: idLocale })} — coba hari lain`
+                      ? `Tutup pada ${format(peekDate, "EEEE, d MMM", { locale: idLocale })} - coba hari lain`
                       : "Tidak ada slot yang muat di jam operasional. Lanjut ke booking untuk cek jadwal."}
                   </span>
                 </div>
@@ -683,7 +683,7 @@ export default function ResourceDetailPage() {
                       </span>
                     ) : (
                       <span className={themeVisuals.mutedClass}>
-                        Tidak ada slot untuk {format(peekDate, "EEEE, d MMM", { locale: idLocale })} — coba hari lain
+                        Tidak ada slot untuk {format(peekDate, "EEEE, d MMM", { locale: idLocale })} - coba hari lain
                       </span>
                     )}
                   </div>
@@ -844,7 +844,7 @@ export default function ResourceDetailPage() {
         </div>
       </div>
 
-      {/* LIGHTBOX galeri — swipeable (komponen bersama) */}
+      {/* LIGHTBOX galeri - swipeable (komponen bersama) */}
       <GalleryLightbox
         images={galleryImages}
         index={lightbox}

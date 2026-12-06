@@ -17,7 +17,7 @@ class MenuItem {
   // bahan baku (recipePortions = "cukup untuk N porsi", -1 = n/a).
   final bool hasRecipe;
   final double recipePortions;
-  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) — paritas CatalogItem.optionGroups web.
+  // Grup opsi yg berlaku (Wadah: Gelas/Cup …) - paritas CatalogItem.optionGroups web.
   final List<MenuOptionGroup> optionGroups;
   // Varian (Fase 3): ≥2 termasuk menu ini. parentId = induk bila item ini varian.
   final List<MenuVariant> variants;

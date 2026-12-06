@@ -445,7 +445,7 @@ export default function PageBuilderPage() {
       setPreviewUrl(data.preview_url);
       setResources(extractBuilderResourcesPayload(resourceRes.data));
       // Menu F&B untuk pratinjau section "menu" (pos_only / booking_pos). Best
-      // effort — kegagalan tak memblok editor.
+      // effort - kegagalan tak memblok editor.
       if ((appMode === "pos_only" || appMode === "booking_pos") && data.profile?.id) {
         try {
           const menuRes = await api.get(`/public/tenants/${data.profile.id}/menu`);

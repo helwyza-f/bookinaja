@@ -28,7 +28,7 @@ SET permission_keys = permission_keys || ARRAY['dashboard.read']::TEXT[],
 WHERE 'analytics.read' = ANY(permission_keys)
   AND NOT ('dashboard.read' = ANY(permission_keys));
 
--- Izin langsung per user (user_permissions) — alias yang sama. Tabel tanpa
+-- Izin langsung per user (user_permissions) - alias yang sama. Tabel tanpa
 -- unique constraint → cegah duplikat dgn NOT EXISTS.
 INSERT INTO user_permissions (user_id, permission_key)
 SELECT DISTINCT up.user_id, k

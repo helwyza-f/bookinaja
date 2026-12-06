@@ -1,6 +1,6 @@
 "use client";
 
-// Papan paket langganan — mirror SubscriptionScreen mobile: hero status
+// Papan paket langganan - mirror SubscriptionScreen mobile: hero status
 // (LanggananHero) → "Pilih paket" + toggle interval → kartu paket (Starter/Pro,
 // Pro disorot) → baris konsultasi Lifetime Deal. Dipakai di layar Billing, Subscribe,
 // dan dialog upgrade (compact).
@@ -65,7 +65,7 @@ type BillingPlanBoardProps = {
   canManage?: boolean;
   /** Katalog paket (override-aware) dari backend; default harga lokal. */
   plans?: readonly BillingPlanDefinition[];
-  /** Paket yang sedang diproses (checkout) — menampilkan spinner di tombolnya. */
+  /** Paket yang sedang diproses (checkout) - menampilkan spinner di tombolnya. */
   busyPlan?: string | null;
   /** Override aksi pilih paket; default navigasi ke checkout. */
   onSelect?: (planKey: string, interval: "monthly" | "annual") => void;
@@ -146,7 +146,7 @@ export function BillingPlanBoard({
   const meaning = lifetimeDue
     ? "Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya."
     : planState.isLifetime
-    ? "Semua fitur Pro aktif selamanya — tanpa perpanjangan dan tanpa tagihan bulanan."
+    ? "Semua fitur Pro aktif selamanya - tanpa perpanjangan dan tanpa tagihan bulanan."
     : planState.isFree
     ? "Booking inti tetap jalan tanpa batas waktu. Upgrade untuk staff, POS, laporan & analitik."
     : planState.isTrial
@@ -157,7 +157,7 @@ export function BillingPlanBoard({
         ? "Langganan aktif. Akan berakhir pada tanggal ini jika tidak diperpanjang."
         : "Langganan tidak aktif. Pilih paket untuk membuka fitur berbayar.";
 
-  // Hero tenang (aktif) vs berwarna (trial/nonaktif) — mirror LanggananHero.
+  // Hero tenang (aktif) vs berwarna (trial/nonaktif) - mirror LanggananHero.
   const brandHero = planState.isTrial;
   const warnHero = !planState.isActive && !planState.isTrial && !planState.isFree;
 
@@ -185,7 +185,7 @@ export function BillingPlanBoard({
         </div>
       ) : null}
 
-      {/* HERO STATUS — mirror LanggananHero */}
+      {/* HERO STATUS - mirror LanggananHero */}
       {!compact && planState.isLifetime ? (
         <LifetimeHero dueDate={lifetimeDue ? sub?.current_period_end : null} />
       ) : !compact ? (
@@ -293,7 +293,7 @@ export function BillingPlanBoard({
             ))}
           </div>
 
-          {/* Kartu paket — stack vertikal ala mobile (Pro disorot) */}
+          {/* Kartu paket - stack vertikal ala mobile (Pro disorot) */}
           <div className="space-y-3 pt-1">
             {selectablePlans.map((plan) => {
               const monthlyEquivalent = isAnnual
@@ -409,7 +409,7 @@ export function BillingPlanBoard({
             })}
           </div>
 
-          {/* Lifetime Deal — dijual manual via konsultasi WhatsApp */}
+          {/* Lifetime Deal - dijual manual via konsultasi WhatsApp */}
           {!compact ? (
             <a
               href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal untuk bisnis saya.")}

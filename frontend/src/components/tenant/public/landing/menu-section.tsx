@@ -99,9 +99,9 @@ export function MenuSectionBody({
   const tableName = tableLabel?.trim() || "";
   const bannerCopy =
     orderHint === "app"
-      ? "Pratinjau — di halaman asli customer bisa pesan langsung dari sini, lewat app Bookinaja, atau scan QR di meja."
+      ? "Pratinjau - di halaman asli customer bisa pesan langsung dari sini, lewat app Bookinaja, atau scan QR di meja."
       : orderHint === "table_off"
-        ? `${tableName ? `${tableName} — ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
+        ? `${tableName ? `${tableName} - ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
         : orderHint === "catalog"
           ? (catalogNoticeText?.trim() ||
             "Katalog kami. Untuk memesan, silakan kunjungi atau hubungi kami.")
@@ -257,7 +257,7 @@ function CategoryChips({
   secondaryButtonClass: string;
 }) {
   return (
-    // Sticky kategori saat scroll di mobile — pola sama dgn katalog layanan
+    // Sticky kategori saat scroll di mobile - pola sama dgn katalog layanan
     // (resource). Nempel di bawah navbar (top-[82px]); desktop tetap wrap/center.
     <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:top-[82px] max-md:z-30 max-md:scroll-pl-6 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:pl-7 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {[null, ...categories].map((cat) => {

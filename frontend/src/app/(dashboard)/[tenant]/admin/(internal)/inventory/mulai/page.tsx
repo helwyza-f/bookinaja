@@ -157,7 +157,7 @@ export default function StockSetupWizard() {
         </Button>
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-semibold leading-tight">Atur stok menu olahan</h1>
-          <p className="text-xs text-muted-foreground">3 langkah singkat — setelah itu stok bahan berkurang otomatis tiap menu terjual.</p>
+          <p className="text-xs text-muted-foreground">3 langkah singkat - setelah itu stok bahan berkurang otomatis tiap menu terjual.</p>
         </div>
       </div>
 
@@ -182,7 +182,7 @@ export default function StockSetupWizard() {
         <section className="space-y-4">
           <div>
             <h2 className="text-base font-semibold">Bahan apa saja yang kamu beli?</h2>
-            <p className="text-sm text-muted-foreground">Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul — isi sesuai satuan saat kamu membeli (mis. per kg), sistem yang mengonversi.</p>
+            <p className="text-sm text-muted-foreground">Ketuk saran di bawah. Wajib: nama & satuan pakai. Stok & harga boleh menyusul - isi sesuai satuan saat kamu membeli (mis. per kg), sistem yang mengonversi.</p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -270,7 +270,7 @@ export default function StockSetupWizard() {
 
           {noStockCount > 0 && (
             <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-              {noStockCount} bahan stoknya 0 — kasir tetap bisa jual, tapi stok jadi minus & “Perlu dibeli” tak akurat. Bisa diisi nanti.
+              {noStockCount} bahan stoknya 0 - kasir tetap bisa jual, tapi stok jadi minus & “Perlu dibeli” tak akurat. Bisa diisi nanti.
             </p>
           )}
 
@@ -291,7 +291,7 @@ export default function StockSetupWizard() {
           <div>
             <h2 className="text-base font-semibold">Pasang resep ke menu</h2>
             <p className="text-sm text-muted-foreground">
-              Menu yang cocok dengan bahanmu tampil paling atas. Cukup 1–2 dulu — porsi tersedia & HPP langsung terhitung.
+              Menu yang cocok dengan bahanmu tampil paling atas. Cukup 1–2 dulu - porsi tersedia & HPP langsung terhitung.
             </p>
           </div>
           <div className="relative">
@@ -317,7 +317,7 @@ export default function StockSetupWizard() {
                       <div className="truncate text-sm font-semibold">{it.name}</div>
                       <div className="text-xs text-muted-foreground">
                         {m
-                          ? `${m.portions < 0 ? "—" : `Cukup ${m.portions} porsi`}${m.hpp_per_portion > 0 ? ` · Modal Rp${m.hpp_per_portion.toLocaleString("id-ID")}` : ""}`
+                          ? `${m.portions < 0 ? "-" : `Cukup ${m.portions} porsi`}${m.hpp_per_portion > 0 ? ` · Modal Rp${m.hpp_per_portion.toLocaleString("id-ID")}` : ""}`
                           : [it.category, match.length ? `Cocok: ${match.join(", ")}` : ""].filter(Boolean).join(" · ") ||
                             "Belum ada resep"}
                       </div>

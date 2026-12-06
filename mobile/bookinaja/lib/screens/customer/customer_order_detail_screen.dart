@@ -32,7 +32,7 @@ import '../../widgets/fulfillment_stepper.dart';
 import 'customer_auth_screen.dart';
 import 'tenant_profile_screen.dart';
 
-/// Detail order (F&B / direct sale) milik customer — paralel dengan booking
+/// Detail order (F&B / direct sale) milik customer - paralel dengan booking
 /// detail: rincian item, total, status & riwayat pembayaran, plus ajukan
 /// pembayaran manual bila ada sisa tagihan. Realtime via channel order customer.
 class CustomerOrderDetailScreen extends StatefulWidget {
@@ -133,7 +133,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   Future<void> _bgRefresh({bool retry = true}) async {
     // Sinkron latar dipicu realtime: SENYAP. Kegagalan transien (mis. hiccup
     // jaringan/CDN yang balikkan 200 non-JSON) tak boleh memunculkan banner
-    // error — data lama tetap tampil & event/pull-to-refresh berikutnya pulih.
+    // error - data lama tetap tampil & event/pull-to-refresh berikutnya pulih.
     // Banner error hanya untuk aksi eksplisit customer (pull-to-refresh / load
     // awal), bukan untuk sinkron pasif yang aksinya sebenarnya sudah sukses.
     try {
@@ -344,7 +344,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     return Pill.pend('Berjalan');
   }
 
-  // Stepper penyiapan (read-only) — customer memantau progres dapur secara live.
+  // Stepper penyiapan (read-only) - customer memantau progres dapur secara live.
   Widget _fulfillmentCard(CustomerOrderDetail o) {
     // "Bayar di depan" & belum dibayar: dapur ditahan. Tampilkan state khusus
     // (bukan "Pesanan diterima") + arahkan bayar, sejalan dgn guard backend.
@@ -461,7 +461,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Batalkan pesanan?'),
         content: const Text(
-          'Pesanan ini belum dibayar — pembatalan gratis, tanpa biaya. '
+          'Pesanan ini belum dibayar - pembatalan gratis, tanpa biaya. '
           'Hanya bisa dilakukan sebelum dapur mulai menyiapkan.',
         ),
         actions: [
@@ -581,8 +581,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 Expanded(
                   child: Text(
                     o.isPayFirst
-                        ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan — lewat tombol Bayar di bawah, atau di kasir.'
-                        : 'Bayar lewat tombol Bayar di bawah, atau langsung di kasir. Pilih salah satu — jangan keduanya.',
+                        ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan - lewat tombol Bayar di bawah, atau di kasir.'
+                        : 'Bayar lewat tombol Bayar di bawah, atau langsung di kasir. Pilih salah satu - jangan keduanya.',
                     style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35),
                   ),
                 ),
@@ -590,7 +590,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             ),
           ),
         ],
-        // Gateway otomatis kini menyatu ke tombol "Bayar" (satu pintu) — tak
+        // Gateway otomatis kini menyatu ke tombol "Bayar" (satu pintu) - tak
         // ada lagi CTA online terpisah di kartu.
         // Tarik pengajuan manual yang masih menunggu verifikasi tenant.
         if (o.hasPendingVerification) ...[
@@ -885,7 +885,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               pill,
             ],
           ),
-          // Bukti attempt AKTIF (menunggu verifikasi) — tampil besar agar customer
+          // Bukti attempt AKTIF (menunggu verifikasi) - tampil besar agar customer
           // bisa mengeceknya kembali. Attempt lama cukup thumbnail di atas.
           if (a.hasProof && a.isPending) ...[
             const SizedBox(height: 8),
@@ -1009,7 +1009,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   );
 
   // Auto-buka sheet pembayaran untuk tenant pay_first. PENTING: tak lagi memicu
-  // checkout online otomatis (itu bikin attempt pending orphan tiap buka layar) —
+  // checkout online otomatis (itu bikin attempt pending orphan tiap buka layar) -
   // cukup buka sheet, customer memilih & menekan CTA sendiri.
   Future<void> _autoPromptPayFirst(CustomerOrderDetail o) async {
     if (!mounted || _busy) return;
@@ -1020,7 +1020,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
 
   /// Satu pintu pembayaran: buka sheet metode yang memuat opsi "online otomatis"
   /// (gateway, radio) DAN metode manual (transfer/QRIS) sekaligus. Checkout/attempt
-  /// baru dibuat SETELAH customer menekan CTA — bukan saat sheet dibuka.
+  /// baru dibuat SETELAH customer menekan CTA - bukan saat sheet dibuka.
   Future<void> _pay(CustomerOrderDetail o) async {
     final hasG = _hasGateway(o);
     final methods = o.manualMethods;
@@ -1072,7 +1072,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         context,
         'Pembayaran diajukan',
         subtitle: byBookinaja
-            ? 'Sedang diverifikasi tim Bookinaja — tidak instan.'
+            ? 'Sedang diverifikasi tim Bookinaja - tidak instan.'
             : 'Menunggu verifikasi tenant.',
       );
       await _refresh();
@@ -1325,7 +1325,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   @override
   Widget build(BuildContext context) {
     final needsProof = _method != null && _needsProof(_method!);
-    // Tinggi di-cap & CTA dipatok agar tombol selalu terjangkau — sheet ini
+    // Tinggi di-cap & CTA dipatok agar tombol selalu terjangkau - sheet ini
     // bisa panjang (QR + detail rekening + bukti).
     final maxH = MediaQuery.of(context).size.height * 0.9;
     return Padding(

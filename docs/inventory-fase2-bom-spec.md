@@ -1,4 +1,4 @@
-# Spec: Inventory Fase 2 — Resep / Bahan Baku (BOM)
+# Spec: Inventory Fase 2 - Resep / Bahan Baku (BOM)
 
 Status: **SELESAI / diimplement & merged ke main** (verifikasi 2026-09-27: migrasi 000105, `recipe_repository.go`+`units.go`, endpoint `/recipe`+`/recipe-menus`, mobile `recipe_editor_screen`; runtime belum diuji device)
 Terakhir diperbarui: 2026-09-20
@@ -12,7 +12,7 @@ untuk item tanpa resep.
 
 ---
 
-## 0. Keputusan desain (RESOLVED — dikonfirmasi owner 2026-09-20)
+## 0. Keputusan desain (RESOLVED - dikonfirmasi owner 2026-09-20)
 
 | # | Topik | Keputusan | Konsekuensi |
 |---|---|---|---|
@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_recipe_lines_ingredient
 Validasi aplikasi (bukan constraint DB):
 - `item_id` harus `is_sellable=true` (yang dijual).
 - `ingredient_id` harus **bukan** item yang punya resep aktif (cegah sub-recipe, E8).
-- `ingredient_id` harus `track_stock=true` (kalau tidak, deduksi tak bermakna) —
+- `ingredient_id` harus `track_stock=true` (kalau tidak, deduksi tak bermakna) -
   UI otomatis nyalakan track saat item dipilih jadi bahan.
 - `unit` recipe_line harus **se-keluarga** dgn `unit` bahan (E3); tolak bila beda keluarga.
 
@@ -137,7 +137,7 @@ if rec != nil {
 ```
 - `void_return` = kebalikannya (perluas `ReturnSaleTx`/`ReturnBookingSaleTx`):
   bila item ber-resep, kembalikan tiap bahan; else kembalikan item.
-- Idempotensi: unique `(tenant,ref_type,ref_id,item_id,reason)` — tiap bahan
+- Idempotensi: unique `(tenant,ref_type,ref_id,item_id,reason)` - tiap bahan
   `item_id` unik → aman saat retry (E6). **Tak ubah index.**
 
 ### 3.3 Guard ketersediaan (E5, `CheckAvailable`)
@@ -181,7 +181,7 @@ Grup `adminArea.Group("/admin/inventory")` (operasional, gated modul + plan):
 
 Catatan:
 - Membuat bahan baku = INSERT `fnb_items` (`is_sellable=false, kind='ingredient',
-  track_stock=true, price=0`) — reuse repo fnb + set flag. Bisa juga jadikan item
+  track_stock=true, price=0`) - reuse repo fnb + set flag. Bisa juga jadikan item
   jual biasa menjadi bahan lewat centang di picker resep.
 - Endpoint `GET /inventory/items` (Fase 1) tambah filter `?role=ingredient|sellable|all`.
 
@@ -201,7 +201,7 @@ Body `PUT .../recipe`:
 
 ## 5. Mobile (UI/UX)
 
-### 5.1 Editor menu — tab/section "Resep"
+### 5.1 Editor menu - tab/section "Resep"
 Di `fnb_menu_screen.dart`, saat modul inventory aktif, tambah section **"Resep bahan"**
 (di bawah "Lacak stok"):
 - Toggle **"Pakai resep bahan baku"**. ON → item jadi resep-based (E4): field stok
@@ -211,9 +211,9 @@ Di `fnb_menu_screen.dart`, saat modul inventory aktif, tambah section **"Resep b
   lain, dgn tombol **"Buat bahan baru"** (nama+satuan) inline.
 - Ringkasan: "HPP ± Rp{Σ qty×cost}" (bila cost bahan terisi) + "Cukup untuk {N} porsi".
 
-### 5.2 Layar Stok — tab "Bahan baku"
+### 5.2 Layar Stok - tab "Bahan baku"
 Di `inventory_screen.dart`, tambah filter/segment: **Item Jual** | **Bahan Baku**.
-Bahan baku pakai kartu & sheet yang sama (Terima/Rusak/Koreksi/Opname) — reuse penuh.
+Bahan baku pakai kartu & sheet yang sama (Terima/Rusak/Koreksi/Opname) - reuse penuh.
 
 ### 5.3 Kasir
 Badge item ber-resep tampil **"{N} porsi"** / "Habis" berdasar `recipe_portions`.
@@ -231,14 +231,14 @@ Item is_sellable=false tak muncul (sudah difilter backend).
 - **Nilai stok** kini termasuk bahan baku (Σ qty×cost).
 - **HPP & margin per menu** (nyambung Fase 3): HPP = Σ bahan; margin = harga − HPP.
 - **Konsumsi bahan** (opsional): total bahan terpakai periode (dari movement `sale`
-  bahan) — berguna utk perencanaan belanja.
+  bahan) - berguna utk perencanaan belanja.
 
 ---
 
 ## 7. Edge case & test checklist
 
 - [ ] Item ber-resep terjual → hanya bahan berkurang, `stock_qty` item tak tersentuh (E4).
-- [ ] Item campuran (dijual + jadi bahan): jual langsung kurangi dirinya; jadi bahan di menu lain kurangi via resep — tak bentrok.
+- [ ] Item campuran (dijual + jadi bahan): jual langsung kurangi dirinya; jadi bahan di menu lain kurangi via resep - tak bentrok.
 - [ ] Konversi: resep 18g, stok bahan dalam g → benar; beli 1kg → +1000g; resep pakai kg utk bahan bersatuan g → dikonversi; g↔ml ditolak.
 - [ ] `allow_negative=false`: menu ditolak bila salah satu bahan kurang; pesan sebut bahan & porsi tersisa.
 - [ ] Void/soft-delete order menu ber-resep → semua bahan kembali (idempoten).
@@ -268,8 +268,8 @@ langsung ke main (tanpa PR) sesuai preferensi owner.
 
 ## 9. Utang teknis / lanjutan
 
-- Sub-recipe / resep bertingkat (E8) — dibuka bila ada kebutuhan.
-- Konversi satuan custom per tenant (mis. "sachet"=X g) — sekarang baked-in.
+- Sub-recipe / resep bertingkat (E8) - dibuka bila ada kebutuhan.
+- Konversi satuan custom per tenant (mis. "sachet"=X g) - sekarang baked-in.
 - Cache `recipe_portions` bila jumlah item besar (sekarang on-read).
 - Waste bahan baku granular per resep (sekarang waste manual per bahan).
-- Integrasi PO/supplier utk restock bahan — belum dicakup.
+- Integrasi PO/supplier utk restock bahan - belum dicakup.

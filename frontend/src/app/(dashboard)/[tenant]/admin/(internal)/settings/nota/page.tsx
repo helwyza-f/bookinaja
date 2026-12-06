@@ -1,6 +1,6 @@
 "use client";
 
-// Setelan Nota / Struk — mirror mobile `receipt_settings_screen.dart`.
+// Setelan Nota / Struk - mirror mobile `receipt_settings_screen.dart`.
 // Satu layar berkartu per-seksi: Tampilan struk (preview), Cetak otomatis,
 // Logo, Branding (field + toggle tampil/sembunyi), Tata letak (ukuran kertas +
 // perataan), Yang ditampilkan (toggle baris), dan Printer Bluetooth (Web
@@ -72,7 +72,7 @@ type BluetoothNavigator = Navigator & {
 const DIVIDER = "--------------------------------";
 
 // Template efektif dirakit dari toggle baris (satu sumber tata letak, sama
-// seperti mobile buildTemplate) — dikirim ke backend sebagai receipt_template.
+// seperti mobile buildTemplate) - dikirim ke backend sebagai receipt_template.
 function composeTemplate(opts: { cashier: boolean; deposit: boolean; payment: boolean }) {
   return [
     "{tenant_name}",
@@ -254,7 +254,7 @@ export default function ReceiptSettingsPage() {
       try {
         window.localStorage.setItem("receipt_printer_device_id", device.id);
       } catch {
-        /* localStorage diblokir — abaikan */
+        /* localStorage diblokir - abaikan */
       }
       await persist({ printer_enabled: true, printer_name: name, printer_status: ok ? "connected" : "selected" }, undefined, "Printer terhubung");
     } catch (error) {
@@ -360,10 +360,10 @@ export default function ReceiptSettingsPage() {
               <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             </div>
             <p className="mt-1 text-[11px] text-slate-400">
-              Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.
+              Diambil dari profil bisnis - ubah di Profil, di sini cukup tampil/sembunyi.
             </p>
           </FieldRow>
-          {/* Wordmark Bookinaja — menyembunyikan = fitur Pro. */}
+          {/* Wordmark Bookinaja - menyembunyikan = fitur Pro. */}
           <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-white/10">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">

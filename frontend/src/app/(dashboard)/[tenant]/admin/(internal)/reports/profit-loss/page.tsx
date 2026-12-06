@@ -1,4 +1,4 @@
-// Laporan Laba rugi — mirror ReportKind.labarugi mobile. Satu endpoint
+// Laporan Laba rugi - mirror ReportKind.labarugi mobile. Satu endpoint
 // /reports/profit-loss (basis omzet/akrual):
 //   Penjualan kotor − Diskon = Penjualan bersih
 //   − HPP (ledger stok, snapshot harga pokok) = Laba kotor
@@ -135,7 +135,7 @@ export default function ProfitLossReportPage() {
             </Notice>
           ) : d.items_without_cost > 0 ? (
             <Notice>
-              {d.items_without_cost} item terjual belum punya harga beli — HPP-nya dihitung Rp 0. Lengkapi harga beli
+              {d.items_without_cost} item terjual belum punya harga beli - HPP-nya dihitung Rp 0. Lengkapi harga beli
               di menu Stok.
             </Notice>
           ) : null}
@@ -172,12 +172,12 @@ export default function ProfitLossReportPage() {
                 <Mini label="Piutang" value={formatIDR(d.outstanding)} />
               </Card>
 
-              {/* Belanja stok — info arus kas, bukan pengurang laba */}
+              {/* Belanja stok - info arus kas, bukan pengurang laba */}
               {d.stock_purchases > 0 ? (
                 <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
                   <Mini label="Belanja stok periode ini" value={formatIDR(d.stock_purchases)} />
                   <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Uang keluar untuk restock. Tidak dikurangkan lagi dari laba — biayanya masuk HPP saat barang terjual.
+                    Uang keluar untuk restock. Tidak dikurangkan lagi dari laba - biayanya masuk HPP saat barang terjual.
                   </p>
                 </Card>
               ) : null}
@@ -326,7 +326,7 @@ function TrendCard({ trend }: { trend: TrendPoint[] }) {
   );
 }
 
-// Dokumen export Laba-Rugi — tabel & urutan sama dgn export mobile.
+// Dokumen export Laba-Rugi - tabel & urutan sama dgn export mobile.
 function plDoc(d: PL, from: string, to: string): ReportDoc {
   const money = { numeric: true, money: true };
   return {

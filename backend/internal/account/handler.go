@@ -21,7 +21,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-// SetRefreshIssuer menyematkan penerbit refresh token. Opsional — bila nil,
+// SetRefreshIssuer menyematkan penerbit refresh token. Opsional - bila nil,
 // login tetap jalan tanpa refresh_token (klien lama tak terpengaruh).
 func (h *Handler) SetRefreshIssuer(r *auth.RefreshService) { h.refresh = r }
 
@@ -196,7 +196,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Password diperbarui"})
 }
 
-// SetupPassword — buat password pertama kali (tanpa password lama). Untuk akun
+// SetupPassword - buat password pertama kali (tanpa password lama). Untuk akun
 // yang login via Google & belum pernah menyetel password sendiri.
 func (h *Handler) SetupPassword(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
@@ -231,7 +231,7 @@ func (h *Handler) ListWorkspaces(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": res.Workspaces})
 }
 
-// CheckSlug — GET /app/workspaces/slug-check?slug=... → validasi format &
+// CheckSlug - GET /app/workspaces/slug-check?slug=... → validasi format &
 // ketersediaan alamat (untuk pratinjau live saat membuat workspace).
 func (h *Handler) CheckSlug(c *gin.Context) {
 	res, err := h.service.CheckSlug(c.Request.Context(), c.Query("slug"))
@@ -351,7 +351,7 @@ func workspaceIDFromParam(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
-// POST /app/workspaces/:workspaceId/archive — body {"confirm_name": "..."}.
+// POST /app/workspaces/:workspaceId/archive - body {"confirm_name": "..."}.
 // Owner mengarsipkan workspace; hilang dari picker, halaman publik offline,
 // data tetap tersimpan (dipulihkan dari admin platform).
 func (h *Handler) ArchiveWorkspace(c *gin.Context) {
@@ -384,7 +384,7 @@ func (h *Handler) ArchiveWorkspace(c *gin.Context) {
 	}
 }
 
-// UpdatePhone — POST /app/account/phone {phone}.
+// UpdatePhone - POST /app/account/phone {phone}.
 func (h *Handler) UpdatePhone(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
 	if !ok {

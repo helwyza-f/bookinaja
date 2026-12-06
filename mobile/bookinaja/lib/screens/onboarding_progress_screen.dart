@@ -21,7 +21,7 @@ import 'tables_admin_screen.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Setup Bisnis — gerbang menuju "tayang". Menampilkan langkah wajib/opsional
+/// Setup Bisnis - gerbang menuju "tayang". Menampilkan langkah wajib/opsional
 /// (actionable: tap membuka layar terkait), lalu tombol Terbitkan begitu semua
 /// langkah wajib beres. Tenant hanya muncul ke customer setelah diterbitkan.
 class OnboardingProgressScreen extends StatelessWidget {
@@ -79,7 +79,7 @@ class _View extends StatelessWidget {
       await c.load();
     }
 
-    // verify_email tak membuka screen — aksinya kirim ulang link verifikasi.
+    // verify_email tak membuka screen - aksinya kirim ulang link verifikasi.
     Future<void> handleTask(String id) async {
       if (id == 'verify_email') {
         await _promptVerifyEmail(context);
@@ -90,9 +90,9 @@ class _View extends StatelessWidget {
     }
 
     // "Makan di tempat" (dine-in, opt-in) menyatu di dalam kartu hero _PublishCard
-    // (baik kasir-siap untuk pos_only maupun publish/siap-terbit booking_pos) —
+    // (baik kasir-siap untuk pos_only maupun publish/siap-terbit booking_pos) -
     // tak lagi kartu terpisah.
-    // Peta jalan singkat khusus tenant kasir/F&B — supaya owner baru paham
+    // Peta jalan singkat khusus tenant kasir/F&B - supaya owner baru paham
     // urutannya: kasir walk-in dulu, self-order customer menyusul (opsional).
     final kasirEnabled = context.read<AuthController>().kasirEnabled;
     final posOnly = !context.read<AuthController>().bookingEnabled;
@@ -162,11 +162,11 @@ class _View extends StatelessWidget {
         // Informasi Usaha (nama, bidang, wilayah, pemilik + LOKASI peta/alamat).
         return const BusinessInfoScreen();
       case 'identity':
-        // Identitas dasar (slogan/tagline/tentang + kontak) — layar fokus.
+        // Identitas dasar (slogan/tagline/tentang + kontak) - layar fokus.
         return const BusinessBasicScreen();
       case 'location':
       case 'category':
-        // Langkah lokasi & kategori lama kini menyatu di Informasi Usaha —
+        // Langkah lokasi & kategori lama kini menyatu di Informasi Usaha -
         // arahkan ke sana untuk klien/tenant lama yang masih memberi id ini.
         return const BusinessInfoScreen();
       case 'visual':
@@ -179,7 +179,7 @@ class _View extends StatelessWidget {
         return const FnbMenuScreen();
       case 'payments':
         // Wizard menuntun langkah demi langkah (transfer/QRIS wajib, gateway
-        // opsional) — sejalan dgn definisi kesiapan bayar di gerbang publikasi.
+        // opsional) - sejalan dgn definisi kesiapan bayar di gerbang publikasi.
         return const PaymentSetupWizardScreen();
       default:
         return null;
@@ -255,7 +255,7 @@ IconData _stepIcon(String id) {
   }
 }
 
-/// Kartu status publikasi — tiga keadaan (tayang / siap terbit / belum siap).
+/// Kartu status publikasi - tiga keadaan (tayang / siap terbit / belum siap).
 class _PublishCard extends StatelessWidget {
   final OnboardingProgress progress;
   final OnboardingProgressController controller;
@@ -413,7 +413,7 @@ class _PublishCard extends StatelessWidget {
     );
   }
 
-  /// Bagian opsional "Makan di tempat" — menyatu di dalam kartu hero (kasir-siap
+  /// Bagian opsional "Makan di tempat" - menyatu di dalam kartu hero (kasir-siap
   /// untuk pos_only, atau publish/siap-terbit untuk booking_pos). Menyesuaikan
   /// status kesiapan dine-in (controller.fnb*). Hanya untuk tenant yang bisa
   /// kasir (booking_only tak relevan). Tanpa nag soal meja saat onboarding.
@@ -461,7 +461,7 @@ class _PublishCard extends StatelessWidget {
     if (c.fnbReady) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         divider,
-        headline('Makan di tempat', 'Opsional — tampil di app pelanggan untuk terima pesanan dine-in.'),
+        headline('Makan di tempat', 'Opsional - tampil di app pelanggan untuk terima pesanan dine-in.'),
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
@@ -634,7 +634,7 @@ class _ProgressRing extends StatelessWidget {
   }
 }
 
-/// Chip berisi URL publik + ikon salin — read-only, ketuk untuk menyalin.
+/// Chip berisi URL publik + ikon salin - read-only, ketuk untuk menyalin.
 class _LinkChip extends StatelessWidget {
   final String url;
   final VoidCallback onCopy;

@@ -105,7 +105,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text('Kartu stempel', style: BKText.bodyStrong),
           const SizedBox(height: 4),
           if (locked && _stampCounter == 0)
-            Text('Khusus member — stempel belum terkumpul.', style: BKText.captionN.copyWith(color: BK.ink3))
+            Text('Khusus member - stempel belum terkumpul.', style: BKText.captionN.copyWith(color: BK.ink3))
           else ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -380,7 +380,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         Text(
           owned
               ? 'Kamu hanya bisa ubah nama panggilan & catatan.'
-              : 'Belum punya akun Bookinaja — data bisa kamu ubah penuh.',
+              : 'Belum punya akun Bookinaja - data bisa kamu ubah penuh.',
           textAlign: TextAlign.center,
           style: BKText.captionN,
         ),
@@ -486,7 +486,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         children: [
           _headerCard(c),
           const SizedBox(height: 11),
-          // KPI 2×2 — kunjungan, belanja, rata-rata, poin.
+          // KPI 2×2 - kunjungan, belanja, rata-rata, poin.
           Row(children: [
             Expanded(child: _stat(visitLabel, '${c.sessions}')),
             const SizedBox(width: 10),
@@ -494,7 +494,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: _stat('Rata-rata', c.avgSpend == null ? '—' : 'Rp${_short(c.avgSpend!)}')),
+            Expanded(child: _stat('Rata-rata', c.avgSpend == null ? '-' : 'Rp${_short(c.avgSpend!)}')),
             const SizedBox(width: 10),
             Expanded(child: _stat('Reward siap', '${_stamp != null ? _stampReady : (_membership?.rewardAvailable ?? 0)}',
                 highlight: (_stamp != null ? _stampReady : (_membership?.rewardAvailable ?? 0)) > 0)),
@@ -610,7 +610,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text('Member', style: BKText.title),
           const SizedBox(height: 8),
           Text(
-            'Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai — pelanggan tidak bisa menandai sendiri.',
+            'Penanda bahwa pelanggan sudah daftar jadi member di tempatmu (mis. lewat formulir atau bayar pendaftaran). Kamu yang menandai - pelanggan tidak bisa menandai sendiri.',
             style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
           ),
           const SizedBox(height: 16),
@@ -634,7 +634,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     );
   }
 
-  /// Kartu info tambahan — hanya baris yang punya data (member sejak, terakhir,
+  /// Kartu info tambahan - hanya baris yang punya data (member sejak, terakhir,
   /// sumber, kota, email). Disembunyikan seluruhnya bila tak ada satupun.
   Widget _membershipCard(CustomerMembershipInfo m) {
     final total = m.threshold > 0 ? m.threshold : 1;
@@ -723,7 +723,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     );
   }
 
-  /// Kartu catatan CRM (owner). Selalu tampil dengan afordans edit — walau
+  /// Kartu catatan CRM (owner). Selalu tampil dengan afordans edit - walau
   /// kosong (ajakan menambah). Edit lewat [_editNotes].
   Widget _notesCard(Customer c) {
     final has = c.notes.trim().isNotEmpty;
@@ -999,7 +999,7 @@ class _StampEditDialogState extends State<_StampEditDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Atur stempel', style: BKText.title),
           const SizedBox(height: 6),
-          Text('Isi jumlah stempel pelanggan sekarang — untuk catatan lama atau koreksi.',
+          Text('Isi jumlah stempel pelanggan sekarang - untuk catatan lama atau koreksi.',
               style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4)),
           const SizedBox(height: 16),
           TextField(
@@ -1036,7 +1036,7 @@ class _StampEditDialogState extends State<_StampEditDialog> {
 }
 
 
-/// Riwayat stempel (ledger) — tiap mutasi: alasan, siapa, kapan, +/−, saldo.
+/// Riwayat stempel (ledger) - tiap mutasi: alasan, siapa, kapan, +/−, saldo.
 /// Tab "Klaim hadiah" menyaring tebus hadiah (+ potongan & booking-nya).
 class _StampHistorySheet extends StatefulWidget {
   const _StampHistorySheet({required this.future, required this.target});

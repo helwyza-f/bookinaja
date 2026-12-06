@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 
-/// Setelan modul Stok & Inventory (opt-in). Tersedia di semua plan — mirip cash
+/// Setelan modul Stok & Inventory (opt-in). Tersedia di semua plan - mirip cash
 /// drawer. Menyalakan toggle memunculkan tile "Stok & Inventory" di menu; fitur
 /// operasionalnya sendiri baru bisa dipakai pada paket yang mendukung (Pro+).
 class InventorySettingsScreen extends StatefulWidget {
@@ -23,7 +23,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
   @override
   void initState() {
     super.initState();
-    // Selalu ambil setelan terbaru dari server saat layar dibuka — jangan
+    // Selalu ambil setelan terbaru dari server saat layar dibuka - jangan
     // percaya cache (bisa default OFF bila load saat login gagal).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<InventoryController>().ensureLoaded(force: true);
@@ -45,7 +45,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
         content: Text(
           'Menu stok & badge stok akan disembunyikan, dan penjualan berhenti '
           'memotong stok/bahan otomatis. Data stok, resep, dan bahan baku tetap '
-          'tersimpan — aktif lagi begitu dinyalakan.',
+          'tersimpan - aktif lagi begitu dinyalakan.',
           style: BKText.bodyN.copyWith(color: BK.ink2),
         ),
         actions: [
@@ -92,7 +92,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
           children: [
             Text(
               'Lacak stok produk/menu: potong otomatis saat terjual, peringatan '
-              'menipis, dan stock opname. Opsional — item yang tak dilacak tetap '
+              'menipis, dan stock opname. Opsional - item yang tak dilacak tetap '
               'berjalan seperti biasa.',
               style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
             ),

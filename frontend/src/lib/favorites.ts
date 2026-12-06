@@ -1,6 +1,6 @@
 "use client";
 
-// State favorit customer (web) — cermin FavoritesRepository mobile. Set id
+// State favorit customer (web) - cermin FavoritesRepository mobile. Set id
 // tenant favorit di-cache di memori modul (sekali fetch per sesi) lalu dibagi ke
 // semua komponen (kartu Jelajah, halaman tenant, dll). Toggle optimistic +
 // rollback. API: /user/me/favorite-ids, POST|DELETE /user/me/favorites/:id.

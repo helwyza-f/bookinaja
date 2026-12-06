@@ -44,13 +44,13 @@ const formatIDR = (value?: number) =>
 
 export default function ReportsIndexPage() {
   const { user } = useAdminSession();
-  // Kanal laporan (Semua/Booking/Kasir) — dari izin + mode; terkunci bila staf
+  // Kanal laporan (Semua/Booking/Kasir) - dari izin + mode; terkunci bila staf
   // hanya punya satu izin penjualan per kanal.
   const ch = useReportChannel();
   const bookingEnabled = ch.showBooking;
   const posActive = ch.showPos;
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
-  // berizin) — selaras gating endpoint /reports/deleted.
+  // berizin) - selaras gating endpoint /reports/deleted.
   const canSeeDeleted = hasPermission(user, [
     "bookings.delete",
     "orders.delete",
@@ -75,7 +75,7 @@ export default function ReportsIndexPage() {
   });
   const [expense, setExpense] = useState({ total: 0 });
   // Rekap Kas & Shift hanya relevan bila tenant mengaktifkan laci/sesi kas
-  // (opt-in, default mati) — paritas mobile cash.anyFeatureOn.
+  // (opt-in, default mati) - paritas mobile cash.anyFeatureOn.
   const [cashOn, setCashOn] = useState(false);
   useEffect(() => {
     api
@@ -134,7 +134,7 @@ export default function ReportsIndexPage() {
   );
   const labaPositive = laba >= 0;
 
-  // KPI — paritas _kpi mobile: ikon berwarna + label + nilai. Tanpa oranye:
+  // KPI - paritas _kpi mobile: ikon berwarna + label + nilai. Tanpa oranye:
   // Piutang pakai biru brand (bukan amber) sesuai arah palet terbaru.
   const kpis: {
     label: string;
@@ -182,7 +182,7 @@ export default function ReportsIndexPage() {
   // Urutan & isi mengikuti daftar _Home mobile (reports_screen.dart):
   // Ringkasan Penjualan → Rekap Kas → Transaksi → Piutang → Pengeluaran →
   // Pelanggan → Pembatalan → Laba rugi → Okupansi → Transaksi dihapus → Stok.
-  // Terlaris disatukan ke Laporan Penjualan (section Produk/Layanan) — paritas mobile.
+  // Terlaris disatukan ke Laporan Penjualan (section Produk/Layanan) - paritas mobile.
   const allReportMenus: ReportMenu[] = [
     {
       title: "Laporan Penjualan",
@@ -193,7 +193,7 @@ export default function ReportsIndexPage() {
     {
       title: "Uang Masuk",
       description:
-        "Semua pembayaran yang diterima per tanggal bayar — termasuk DP untuk jadwal mendatang.",
+        "Semua pembayaran yang diterima per tanggal bayar - termasuk DP untuk jadwal mendatang.",
       href: "/admin/reports/cash-in",
       icon: ArrowDownToLine,
     },
@@ -208,7 +208,7 @@ export default function ReportsIndexPage() {
           {
             title: "Rekap Kas & Shift",
             description:
-              "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
+              "Riwayat sesi kas (shift) per hari - modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
             href: "/admin/reports/cash-sessions",
             icon: Calculator,
           } satisfies ReportMenu,
@@ -299,7 +299,7 @@ export default function ReportsIndexPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      {/* Judul + pemilih periode (preset chips + rentang khusus) — paritas mobile */}
+      {/* Judul + pemilih periode (preset chips + rentang khusus) - paritas mobile */}
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
@@ -319,7 +319,7 @@ export default function ReportsIndexPage() {
         {ch.selectable && <ReportChannelFilter channel={ch.channel} onChange={ch.setChannel} />}
       </header>
 
-      {/* Hero Laba — gradient biru brand (paritas _labaHero mobile) */}
+      {/* Hero Laba - gradient biru brand (paritas _labaHero mobile) */}
       {showLaba && (
         <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
           <div className="flex items-center gap-2">

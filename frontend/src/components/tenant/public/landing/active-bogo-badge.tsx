@@ -17,7 +17,7 @@ import {
 } from "@/components/booking/bogo-explainer";
 
 // Badge promo BOGO (beli 1 gratis 1 di jam sama) yang sedang aktif untuk tenant.
-// Informasional di landing — detail & harga pastinya muncul di ringkasan booking.
+// Informasional di landing - detail & harga pastinya muncul di ringkasan booking.
 // Sumber: GET /public/bogo-promos?tenant_id=.
 export function ActiveBogoBadge({
   tenantId,

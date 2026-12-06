@@ -25,7 +25,7 @@ func customerID(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
-// List GET /user/me/favorites — daftar tenant favorit.
+// List GET /user/me/favorites - daftar tenant favorit.
 func (h *Handler) List(c *gin.Context) {
 	cid, ok := customerID(c)
 	if !ok {
@@ -39,7 +39,7 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
-// IDs GET /user/me/favorites/ids — hanya himpunan tenant_id (untuk penanda hati).
+// IDs GET /user/me/favorites/ids - hanya himpunan tenant_id (untuk penanda hati).
 func (h *Handler) IDs(c *gin.Context) {
 	cid, ok := customerID(c)
 	if !ok {

@@ -1,6 +1,6 @@
 "use client";
 
-// Rekap Bulanan — kartu 9:16 (1080×1920) yang layak dibagikan ke Story/WA.
+// Rekap Bulanan - kartu 9:16 (1080×1920) yang layak dibagikan ke Story/WA.
 // Paritas MonthlyRecapScreen mobile (isi & tata letak sama). Kartu digambar di
 // <canvas> → pratinjau = persis gambar yang diunduh/dibagikan.
 // Sumber: GET /reports/monthly-recap?month=YYYY-MM.
@@ -49,7 +49,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-// Kilau: [x, y (fraksi), radius (×u), alpha] — salinan kRecapSparkles mobile.
+// Kilau: [x, y (fraksi), radius (×u), alpha] - salinan kRecapSparkles mobile.
 const RECAP_SPARKLES: [number, number, number, number][] = [
   [0.66, 0.16, 3.5, 0.5],
   [0.9, 0.22, 2.5, 0.35],
@@ -122,7 +122,7 @@ function drawRecap(
   orb(W * 0.1, H * 0.56, 160 * u, "rgba(47,107,255,0.35)");
   orb(W * 0.78, H * 0.95, 150 * u, "rgba(184,134,11,0.22)");
 
-  // Kilau ✦ statis — posisi tetap, SAMA dgn kRecapSparkles mobile.
+  // Kilau ✦ statis - posisi tetap, SAMA dgn kRecapSparkles mobile.
   for (const [fx, fy, fr, fa] of RECAP_SPARKLES) {
     const x = W * fx;
     const y = H * fy;
@@ -375,7 +375,7 @@ export default function MonthlyRecapPage() {
       if (!start) start = now;
       const intro = reduce ? 1 : Math.min((now - start) / 1600, 1);
       drawRecap(ctx, data, monthLabel, hideRevenue, isCurrent, intro);
-      // Berhenti setelah intro selesai — tak ada loop terus-menerus (ringan).
+      // Berhenti setelah intro selesai - tak ada loop terus-menerus (ringan).
       if (intro < 1) raf = requestAnimationFrame(tick);
     };
     void (document.fonts?.ready ?? Promise.resolve()).then(() => {

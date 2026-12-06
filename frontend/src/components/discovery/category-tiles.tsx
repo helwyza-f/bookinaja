@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import { categoryIcon, categoryShortLabel } from "@/lib/category-taxonomy";
 
-// Baris kategori Jelajah — ikon bubble + label pendek, konsisten dengan mobile.
+// Baris kategori Jelajah - ikon bubble + label pendek, konsisten dengan mobile.
 // Dipakai di customer web (/discovery, /user/me). `categories` termasuk sentinel
 // "Semua" di posisi pertama; nilai selain itu adalah slug kategori bisnis.
 export function DiscoveryCategoryTiles({
@@ -28,7 +28,7 @@ export function DiscoveryCategoryTiles({
       {categories.map((category) => {
         const Icon = categoryIcon(category);
         const active = activeCategory === category;
-        // Pill inline (ikon + label penuh, auto-width) — tak truncate berapa pun
+        // Pill inline (ikon + label penuh, auto-width) - tak truncate berapa pun
         // panjang label, konsisten dengan mobile.
         return (
           <button

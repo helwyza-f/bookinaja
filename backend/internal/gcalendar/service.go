@@ -1,6 +1,6 @@
 // Package gcalendar menyinkronkan booking tenant ke Google Calendar milik owner.
 //
-// Model: owner menghubungkan akun Google (OAuth, scope calendar.app.created —
+// Model: owner menghubungkan akun Google (OAuth, scope calendar.app.created -
 // non-sensitive, tanpa verifikasi). Bookinaja membuat SATU kalender sekunder
 // "Bookinaja – <bisnis>" di akun itu; owner bisa membagikannya ke staf dari
 // Google Calendar. Sinkron = rekonsiliasi per tenant: booking aktif dalam
@@ -196,7 +196,7 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 		return st.ReturnTo, ErrCalendarNotGranted
 	}
 	if tok.RefreshToken == "" {
-		return st.ReturnTo, errors.New("Google tak mengirim refresh token — coba hubungkan ulang")
+		return st.ReturnTo, errors.New("Google tak mengirim refresh token - coba hubungkan ulang")
 	}
 	client := cfg.Client(ctx, tok)
 	email := fetchEmail(ctx, client)
@@ -223,7 +223,7 @@ func (s *Service) HandleCallback(ctx context.Context, state, code string) (strin
 	if calID == "" {
 		cal, err := svc.Calendars.Insert(&calendar.Calendar{
 			Summary:     "Bookinaja – " + strings.TrimSpace(tenantName),
-			Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini — ubah dari aplikasi Bookinaja.",
+			Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini - ubah dari aplikasi Bookinaja.",
 			TimeZone:    tz,
 		}).Context(ctx).Do()
 		if err != nil {
@@ -392,7 +392,7 @@ func (b bookingRow) payLabel() string {
 	case b.paid():
 		return "Lunas"
 	case b.PaymentStatus != "" && b.PaymentStatus != "unpaid" && b.PaymentStatus != "pending":
-		return "DP masuk — sisa " + wamsg.Rupiah(b.BalanceDue)
+		return "DP masuk - sisa " + wamsg.Rupiah(b.BalanceDue)
 	}
 	return "Belum bayar"
 }
@@ -460,7 +460,7 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 		return err
 	}
 	defer conn.Close()
-	// Advisory lock per tenant (sesi) — instance lain skip bila sedang jalan.
+	// Advisory lock per tenant (sesi) - instance lain skip bila sedang jalan.
 	lockKey := int64(binaryHash(tenantID))
 	var got bool
 	if err := conn.QueryRowxContext(ctx, `SELECT pg_try_advisory_lock($1)`, lockKey).Scan(&got); err != nil || !got {
@@ -534,7 +534,7 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 			created, err := svc.Events.Insert(cal, ev).Context(ctx).Do()
 			if err != nil {
 				// Guard: hanya bila kalender ini pernah sukses (punya event
-				// tersinkron) — cegah loop membuat kalender baru terus-menerus.
+				// tersinkron) - cegah loop membuat kalender baru terus-menerus.
 				if (isForbidden(err) || isGone(err)) && len(maps) > 0 {
 					// Kalender tak bisa ditulis lagi (dihapus / akses diubah di
 					// Google) → buat kalender baru & sinkron ulang dari awal.
@@ -563,7 +563,7 @@ func (s *Service) SyncTenant(ctx context.Context, tenantID uuid.UUID) error {
 		_ = s.db.QueryRowxContext(ctx, `SELECT NOT EXISTS (SELECT 1 FROM bookings WHERE id=$1 AND deleted_at IS NULL
 			AND COALESCE(status,'') NOT IN ('cancelled','expired','no_show'))`, id).Scan(&gone)
 		if !gone {
-			continue // cuma keluar jendela waktu (sudah lewat) — biarkan
+			continue // cuma keluar jendela waktu (sudah lewat) - biarkan
 		}
 		if err := svc.Events.Delete(cal, m.EventID).Context(ctx).Do(); err != nil && !isGone(err) && !isForbidden(err) {
 			return s.handleAPIErr(ctx, tenantID, err)
@@ -585,7 +585,7 @@ func isForbidden(err error) bool {
 	if !errors.As(err, &gerr) || gerr.Code != http.StatusForbidden {
 		return false
 	}
-	// Kuota/rate limit juga 403 — jangan dianggap kalender rusak.
+	// Kuota/rate limit juga 403 - jangan dianggap kalender rusak.
 	for _, e := range gerr.Errors {
 		if strings.Contains(strings.ToLower(e.Reason), "limit") {
 			return false
@@ -601,7 +601,7 @@ func (s *Service) recreateCalendar(ctx context.Context, svc *calendar.Service, t
 	_ = s.db.QueryRowxContext(ctx, `SELECT name, COALESCE(NULLIF(timezone,''),'Asia/Jakarta') FROM tenants WHERE id=$1`, tenantID).Scan(&name, &tz)
 	cal, err := svc.Calendars.Insert(&calendar.Calendar{
 		Summary:     "Bookinaja – " + strings.TrimSpace(name),
-		Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini — ubah dari aplikasi Bookinaja.",
+		Description: "Jadwal booking dari Bookinaja (sinkron otomatis). Jangan ubah event di sini - ubah dari aplikasi Bookinaja.",
 		TimeZone:    tz,
 	}).Context(ctx).Do()
 	if err != nil {
@@ -618,9 +618,9 @@ func (s *Service) handleAPIErr(ctx context.Context, tenantID uuid.UUID, err erro
 	msg := err.Error()
 	var rerr *oauth2.RetrieveError
 	if errors.As(err, &rerr) || strings.Contains(msg, "invalid_grant") {
-		msg = "Akses Google dicabut atau kedaluwarsa — hubungkan ulang Google Calendar."
+		msg = "Akses Google dicabut atau kedaluwarsa - hubungkan ulang Google Calendar."
 	} else if isGone(err) {
-		msg = "Kalender Bookinaja tidak ditemukan di Google (mungkin dihapus) — hubungkan ulang."
+		msg = "Kalender Bookinaja tidak ditemukan di Google (mungkin dihapus) - hubungkan ulang."
 	}
 	return s.fail(ctx, tenantID, msg)
 }

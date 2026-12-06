@@ -52,7 +52,7 @@ func (r *Repository) getUserCacheKey(id string) string {
 }
 
 func (r *Repository) getPublicTenantsCacheKey() string {
-	// v4: tambah city/province (wilayah kartu Jelajah) — bump agar cache lama
+	// v4: tambah city/province (wilayah kartu Jelajah) - bump agar cache lama
 	// (tanpa field lokasi) tak dipakai setelah deploy.
 	return "tenant:public:list:v5"
 }
@@ -1158,7 +1158,7 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 }
 
 // UpdateGooglePlace menyimpan/memutus sambungan profil Google Bisnis
-// (endpoint khusus — jangan lewat Update profil yg menimpa kolom lain).
+// (endpoint khusus - jangan lewat Update profil yg menimpa kolom lain).
 // loc != nil → pin (lat,lng) ikut dipindah ke lokasi Google; alamat tenant
 // hanya diisi bila masih kosong (tak menimpa alamat yang ditulis tenant).
 func (r *Repository) UpdateGooglePlace(ctx context.Context, tenantID uuid.UUID, placeID, name, address string, loc *[2]float64) error {
@@ -1332,7 +1332,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
 	// 1. Database Update
 	query := `
         UPDATE tenants SET 
-            -- Nama & kategori tak boleh tertimpa kosong — klien yg mengirim
+            -- Nama & kategori tak boleh tertimpa kosong - klien yg mengirim
             -- profil parsial / state basi (mis. token masih ter-scope ke
             -- workspace lama) pernah mengosongkan nama tenant aktif.
             name=COALESCE(NULLIF(BTRIM(:name), ''), name), slogan=:slogan, tagline=:tagline, about_us=:about_us, 
@@ -1432,7 +1432,7 @@ func (r *Repository) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID)
 
 // PaymentSetupSignals mengumpulkan sinyal untuk nudge setup pembayaran online:
 // apakah tenant sudah punya gateway BYO yang siap pakai, apakah tenant memang
-// berniat menagih di muka (payment_mode partial/full — default atau override),
+// berniat menagih di muka (payment_mode partial/full - default atau override),
 // dan kapan terakhir owner menunda pengingatnya.
 type PaymentSetupSignals struct {
 	GatewayUsable  bool       `db:"gateway_usable"`
@@ -1504,7 +1504,7 @@ func (r *Repository) ReplacePaymentMethods(ctx context.Context, tenantID uuid.UU
 	}
 
 	// Bust cache metode pembayaran (reservation:payment-methods:<tenant>, TTL 5m)
-	// agar perubahan/penghapusan metode langsung terlihat customer — tanpa ini
+	// agar perubahan/penghapusan metode langsung terlihat customer - tanpa ini
 	// metode yang sudah dihapus (mis. QRIS EDC) masih muncul di sheet bayar.
 	r.invalidateReservationCacheForTenant(ctx, tenantID)
 	return nil
@@ -2193,7 +2193,7 @@ func (r *Repository) SetTourDone(ctx context.Context, tenantID uuid.UUID, done b
 
 // SetTenantPublished mengubah status terbit tenant lalu membust cache publik
 // (direktori, discover feed, profil/landing per-slug) agar perubahan
-// visibilitas langsung terasa — bukan tertunda cache 30 menit.
+// visibilitas langsung terasa - bukan tertunda cache 30 menit.
 func (r *Repository) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
 	var slug string
 	if err := r.db.GetContext(ctx, &slug,
@@ -2216,7 +2216,7 @@ func (r *Repository) SetTenantPublished(ctx context.Context, tenantID uuid.UUID,
 	return nil
 }
 
-// HasAvailableFnbItems true bila tenant punya ≥1 menu F&B tersedia — prasyarat
+// HasAvailableFnbItems true bila tenant punya ≥1 menu F&B tersedia - prasyarat
 // tayang "Makan di tempat" (tanpa menu, tak ada yang bisa dipesan).
 func (r *Repository) HasAvailableFnbItems(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	var ok bool
@@ -2239,7 +2239,7 @@ func (r *Repository) HasActiveTables(ctx context.Context, tenantID uuid.UUID) (b
 	return ok, err
 }
 
-// HasActivePaymentMethod: tenant punya minimal satu metode bayar aktif — syarat
+// HasActivePaymentMethod: tenant punya minimal satu metode bayar aktif - syarat
 // menerima pesanan customer (biar order self-order bisa diselesaikan).
 func (r *Repository) HasActivePaymentMethod(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	var ok bool
@@ -2277,7 +2277,7 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 	}
 	if r.rdb != nil {
 		r.rdb.Del(ctx, "discover:dinein:feed:v1")
-		// Cache admin-profile (GetByID, TTL 24 jam) WAJIB dibuang juga — dibaca
+		// Cache admin-profile (GetByID, TTL 24 jam) WAJIB dibuang juga - dibaca
 		// GET /admin/profile untuk banner "Terima pesanan customer" di layar
 		// Meja & QR. Tanpa ini, banner tetap "belum menerima pesanan" walau sudah
 		// dinyalakan (readiness baca fresh dari DB, jadi kelihatan tak konsisten).
@@ -2929,7 +2929,7 @@ func (r *Repository) ListUsersByTenant(ctx context.Context, tenantID uuid.UUID) 
 }
 
 // CreateStaff membuat staff yang BISA login lewat app (auth berbasis account).
-// Dalam satu transaksi: (1) akun login (accounts) — dibuat bila email belum
+// Dalam satu transaksi: (1) akun login (accounts) - dibuat bila email belum
 // terdaftar, email auto-verified sesuai kebijakan "owner set password";
 // (2) baris users role='staff' (admin_user); (3) workspace_memberships yang
 // menjembatani account ↔ workspace ↔ admin_user + izin peran. Tanpa ini staff
@@ -2941,7 +2941,7 @@ func (r *Repository) CreateStaff(ctx context.Context, tenantID uuid.UUID, name, 
 	}
 	defer tx.Rollback()
 
-	// 1. Workspace milik tenant — target membership.
+	// 1. Workspace milik tenant - target membership.
 	var workspaceID uuid.UUID
 	if err := tx.GetContext(ctx, &workspaceID,
 		`SELECT id FROM workspaces WHERE tenant_id = $1 LIMIT 1`, tenantID); err != nil {
@@ -2965,7 +2965,7 @@ func (r *Repository) CreateStaff(ctx context.Context, tenantID uuid.UUID, name, 
 	} else if accErr != nil {
 		return nil, accErr
 	} else {
-		// Email sudah punya akun — pastikan belum jadi anggota workspace ini.
+		// Email sudah punya akun - pastikan belum jadi anggota workspace ini.
 		var exists bool
 		if err := tx.GetContext(ctx, &exists,
 			`SELECT EXISTS(SELECT 1 FROM workspace_memberships WHERE account_id = $1 AND workspace_id = $2)`,
@@ -3064,7 +3064,7 @@ func (r *Repository) UpdateStaffRole(ctx context.Context, role StaffRole) (*Staf
 	return &role, nil
 }
 
-// CountStaffByRole menghitung staff aktif yang masih memakai peran ini — dipakai
+// CountStaffByRole menghitung staff aktif yang masih memakai peran ini - dipakai
 // untuk memblokir penghapusan peran yang akan meng-orphan izin staff.
 func (r *Repository) CountStaffByRole(ctx context.Context, tenantID, roleID uuid.UUID) (int, error) {
 	var n int
@@ -3104,7 +3104,7 @@ func (r *Repository) DeleteStaff(ctx context.Context, tenantID, staffID uuid.UUI
 	defer tx.Rollback()
 
 	// Lepaskan membership dulu (mencabut akses login ke workspace) lalu hapus
-	// baris users. Akun login sengaja dibiarkan — tak berbahaya tanpa membership
+	// baris users. Akun login sengaja dibiarkan - tak berbahaya tanpa membership
 	// dan bisa dipakai ulang bila staff ditambahkan lagi.
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM workspace_memberships WHERE admin_user_id = $1`, staffID); err != nil {
@@ -3169,7 +3169,7 @@ func (r *Repository) Exists(ctx context.Context, slug, email string) (bool, bool
 	return slugExists, emailExists, nil
 }
 
-// PhoneUsedByCustomer melaporkan apakah nomor (bentuk lokal — digit tanpa satu
+// PhoneUsedByCustomer melaporkan apakah nomor (bentuk lokal - digit tanpa satu
 // prefix 62/0) sudah dipakai sebagai nomor akun customer. Dipakai untuk menolak
 // nomor bisnis tenant memakai nomor yang sudah jadi akun pelanggan (satu nomor
 // hanya boleh satu peran). Normalisasi di SQL harus sinkron dengan sisi
@@ -3321,7 +3321,7 @@ func (r *Repository) SetStaffReminderSettings(ctx context.Context, tenantID uuid
 	return err
 }
 
-// GetDemoOwnerBySlug: user owner tenant demo (is_demo) — untuk login demo
+// GetDemoOwnerBySlug: user owner tenant demo (is_demo) - untuk login demo
 // publik. nil bila slug bukan tenant demo.
 func (r *Repository) GetDemoOwnerBySlug(ctx context.Context, slug string) (*User, error) {
 	var u User

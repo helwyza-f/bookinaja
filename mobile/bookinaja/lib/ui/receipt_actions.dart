@@ -19,7 +19,7 @@ import 'toast.dart';
 /// terbuka: muat setelan nota, auto-print, cetak manual, dan tampilkan success
 /// screen dengan opsi "Cetak nota".
 
-/// Cache setelan nota per-sesi — dibaca tiap penjualan lunas (auto-print) &
+/// Cache setelan nota per-sesi - dibaca tiap penjualan lunas (auto-print) &
 /// cetak manual. Tanpa cache, tiap transaksi menembak jaringan. Di-invalidasi
 /// oleh layar Nota/Struk setelah owner menyimpan perubahan
 /// ([clearReceiptSettingsCache]).
@@ -33,7 +33,7 @@ void clearReceiptSettingsCache() {
 }
 
 /// Panaskan cetak nota saat layar kasir dibuka (latar, senyap): muat setelan,
-/// sambungkan printer tersimpan, dan siapkan logo — supaya nota pertama
+/// sambungkan printer tersimpan, dan siapkan logo - supaya nota pertama
 /// setelah bayar langsung tercetak. Isi nota tetap dirakit baru tiap cetak.
 Future<void> warmUpReceiptPrinting(BuildContext context) async {
   try {
@@ -63,7 +63,7 @@ Future<ReceiptSettings> loadReceiptSettings(BuildContext context) async {
   }
 }
 
-/// Auto-cetak saat lunas — hanya bila owner mengaktifkan & printer terhubung.
+/// Auto-cetak saat lunas - hanya bila owner mengaktifkan & printer terhubung.
 /// Senyap: kegagalan tak mengganggu alur (cetak manual tetap tersedia).
 Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
   try {
@@ -101,7 +101,7 @@ Future<void> printReceiptManual(BuildContext context, PosResult r) async {
   }
 }
 
-/// Auto-cetak nota booking saat pembayaran BARU lunas — paritas dgn jalur POS
+/// Auto-cetak nota booking saat pembayaran BARU lunas - paritas dgn jalur POS
 /// ([autoPrintReceipt]). Senyap & non-blok: hanya bila owner mengaktifkan
 /// auto-print & printer siap (sambung-ulang otomatis bila perlu).
 Future<void> autoPrintBookingReceipt(BuildContext context, BookingDetail d) async {
@@ -131,7 +131,7 @@ Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) as
 }
 
 /// Bagikan nota kasir via WhatsApp (pilih kontak sendiri; teks/gambar). Tanpa
-/// printer — murni client-side share sheet.
+/// printer - murni client-side share sheet.
 Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
   final auth = context.read<AuthController>();
   final tenantName = auth.workspace?.name ?? '';
@@ -146,7 +146,7 @@ Future<void> sharePosReceiptWa(BuildContext context, PosResult r) async {
 }
 
 /// Rakit ReceiptShareDoc dari setelan + body (header/footer sudah di-gate toggle)
-/// untuk gambar WA WYSIWYG — paritas dgn cetak & preview. [tenantName] (profil)
+/// untuk gambar WA WYSIWYG - paritas dgn cetak & preview. [tenantName] (profil)
 /// jadi baris pertama header bila toggle showTenantName aktif.
 ReceiptShareDoc _shareDoc(ReceiptSettings s, List<String> body, {String tenantName = ''}) => ReceiptShareDoc(
       header: [
@@ -206,7 +206,7 @@ void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}
     heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
     content: detail,
     // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default). Kirim
-    // nota via WA pindah ke Detail Pesanan — success screen fokus konfirmasi+cetak.
+    // nota via WA pindah ke Detail Pesanan - success screen fokus konfirmasi+cetak.
     actions: [
       const BkSuccessAction('Selesai'),
       BkSuccessAction('Cetak nota',

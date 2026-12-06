@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'responsive.dart';
 
-/// Kerangka skeleton shimmer per bentuk layar — pengganti loading spinner.
+/// Kerangka skeleton shimmer per bentuk layar - pengganti loading spinner.
 /// Semua memakai [BKSkeleton] (shimmer sweep) dari theme.dart, dibentuk agar
 /// menyerupai tata letak layar tujuan sehingga transisi ke konten mulus.
 
@@ -28,7 +28,7 @@ class _SkelRow extends StatelessWidget {
   }
 }
 
-/// Skeleton layar Resource — daftar kartu (thumb + nama + status switch),
+/// Skeleton layar Resource - daftar kartu (thumb + nama + status switch),
 /// menyerupai `_ResourceCard` supaya transisi loading→data tak "meloncat".
 class BKResourceListSkeleton extends StatelessWidget {
   final int rows;
@@ -44,8 +44,8 @@ class BKResourceListSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton grid katalog (pilih resource / menu) — kartu bergambar 2 kolom (HP)
-/// / menyesuaikan lebar (tablet), aspect 0.74 — sama dgn grid aslinya sehingga
+/// Skeleton grid katalog (pilih resource / menu) - kartu bergambar 2 kolom (HP)
+/// / menyesuaikan lebar (tablet), aspect 0.74 - sama dgn grid aslinya sehingga
 /// transisi loading→data mulus.
 class BKResourceGridSkeleton extends StatelessWidget {
   final int count;
@@ -156,7 +156,7 @@ class BKDetailSkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton daftar INLINE (tanpa scroll sendiri) — aman disisipkan di dalam
+/// Skeleton daftar INLINE (tanpa scroll sendiri) - aman disisipkan di dalam
 /// Column/ListView yang sudah menggulir (mis. section "Riwayat poin").
 class BKInlineListSkeleton extends StatelessWidget {
   final int rows;

@@ -18,7 +18,7 @@ import '../ui/toast.dart';
 ///   2. buka WebView pembayaran
 ///   3. refresh status langganan setelah kembali
 /// Mengembalikan `true` bila alur pembayaran diselesaikan (perlu refresh UI).
-/// Hanya owner yang boleh — staff diberi info untuk minta owner.
+/// Hanya owner yang boleh - staff diberi info untuk minta owner.
 Future<bool> runSubscriptionCheckout(
   BuildContext context, {
   required String planKey,
@@ -38,7 +38,7 @@ Future<bool> runSubscriptionCheckout(
 
   final billing = context.read<BillingRepository>();
   try {
-    // Langganan ditagih via Core API QRIS (akun platform) — render QR langsung.
+    // Langganan ditagih via Core API QRIS (akun platform) - render QR langsung.
     final res = await billing.checkout(plan: planKey, interval: interval);
     if (!context.mounted) return false;
     if (!res.hasQris && !res.hasPaymentPage) {

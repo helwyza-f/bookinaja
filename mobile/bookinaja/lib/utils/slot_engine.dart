@@ -1,6 +1,6 @@
 import '../models/catalog.dart';
 
-/// Satu sumber kebenaran untuk perhitungan slot booking berbasis jam/sesi —
+/// Satu sumber kebenaran untuk perhitungan slot booking berbasis jam/sesi -
 /// dipakai bersama oleh booking flow (`CustomerBookingController`) dan peek
 /// ketersediaan di halaman detail resource. Sebelumnya logika ini diduplikasi
 /// di dua tempat dan rawan melenceng saat salah satu diubah.
@@ -33,13 +33,13 @@ class DaySlot {
   final open = parseHm(openTime, openFallback);
   var close = parseHm(closeTime, closeFallback);
   // Lewat tengah malam (close <= open, mis. 18:00–02:00): naikkan close +24j
-  // menjadi 18:00–26:00 — BUKAN di-clamp ke 24:00. Harus konsisten dgn
+  // menjadi 18:00–26:00 - BUKAN di-clamp ke 24:00. Harus konsisten dgn
   // effectiveWindow() di backend (service.go) & web.
   if (close <= open) close += 24 * 60;
   return (open: open, close: close);
 }
 
-/// Granularitas jam mulai (menit antar-slot) — TIDAK sama dengan durasi paket.
+/// Granularitas jam mulai (menit antar-slot) - TIDAK sama dengan durasi paket.
 /// Paket berdurasi >1 jam tetap boleh mulai per jam (mis. 3 jam bisa mulai
 /// 09:00/10:00/11:00…), bukan hanya kelipatan durasinya. Paket <1 jam memakai
 /// durasinya sendiri sebagai granularitas.

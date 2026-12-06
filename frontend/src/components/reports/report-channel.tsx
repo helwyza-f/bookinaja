@@ -4,7 +4,7 @@
 // boleh dilihat: reports.finance = semua; reports.booking / reports.cashier = per
 // kanal (keduanya = bebas pilih). Mode workspace ikut menyaring (pos_only tanpa
 // booking, booking_only tanpa kasir). Backend tetap mengunci kanal bila staf
-// hanya punya satu izin — filter di sini hanya UX. Pilihan diingat per tab.
+// hanya punya satu izin - filter di sini hanya UX. Pilihan diingat per tab.
 
 import { useSyncExternalStore } from "react";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";

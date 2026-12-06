@@ -177,7 +177,7 @@ class InventoryRepository {
 
   /// Daftar bahan baku + item terlacak (kandidat bahan) untuk picker resep.
   /// [includeSellable] = ikut produk jual yg stoknya dilacak (mis. Mie Goreng
-  /// jadi bahan M+Telor) — dipakai picker resep, paritas web.
+  /// jadi bahan M+Telor) - dipakai picker resep, paritas web.
   Future<List<InventoryItem>> ingredients({String search = '', bool includeSellable = false}) async {
     final q = <String>[
       if (search.trim().isNotEmpty) 'search=${Uri.encodeComponent(search.trim())}',
@@ -244,7 +244,7 @@ class InventoryRepository {
   }
 
   /// Hapus bahan. true = diarsipkan (punya riwayat mutasi), false = terhapus.
-  /// Gagal (409) bila masih dipakai resep — pesan menyebut menunya.
+  /// Gagal (409) bila masih dipakai resep - pesan menyebut menunya.
   Future<bool> deleteIngredient(String itemId) async {
     final res = await _api.delete('/admin/inventory/ingredients/$itemId');
     return res is Map && res['archived'] == true;

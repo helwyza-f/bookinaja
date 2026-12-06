@@ -6,7 +6,7 @@ import '../repositories/settings_repository.dart';
 import '../ui/toast.dart';
 import '../ui/time_picker_sheet.dart';
 
-/// Pengaturan jam operasional — dikeluarkan dari "Identitas & kontak" jadi menu
+/// Pengaturan jam operasional - dikeluarkan dari "Identitas & kontak" jadi menu
 /// sendiri di bawah Profil Bisnis. Mendukung:
 ///   - Buka 24 jam (toggle eksplisit → tersimpan sbg is_24h).
 ///   - Jam tetap (Buka/Tutup).
@@ -181,7 +181,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
       final repo = context.read<SettingsRepository>();
       final profile = Map<String, dynamic>.from(_profile);
       profile['is_24h'] = _is24h;
-      // Saat 24 jam, jam buka/tutup tak dipakai — tetap kirim yg ada agar tak
+      // Saat 24 jam, jam buka/tutup tak dipakai - tetap kirim yg ada agar tak
       // menghapus nilai lama (biar mudah kembali ke jam tetap).
       profile['open_time'] = _open;
       profile['close_time'] = _close;
@@ -309,8 +309,8 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
               const SizedBox(height: 2),
               Text(
                 _perDay
-                    ? 'Aktif — menggantikan jam tetap di atas untuk perhitungan slot.'
-                    : 'Nonaktif — pakai jam tetap di atas untuk semua hari.',
+                    ? 'Aktif - menggantikan jam tetap di atas untuk perhitungan slot.'
+                    : 'Nonaktif - pakai jam tetap di atas untuk semua hari.',
                 style: BKText.captionN,
               ),
             ]),

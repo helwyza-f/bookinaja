@@ -49,7 +49,7 @@ export default function UserVerifyClient() {
         );
 
         if (nextStep === "payment") {
-          // Tanpa halaman bayar terpisah — panel bayar sudah inline di detail
+          // Tanpa halaman bayar terpisah - panel bayar sudah inline di detail
           // (mirror mobile). Arahkan langsung ke detail booking/order.
           router.replace(
             accessKind === "order"

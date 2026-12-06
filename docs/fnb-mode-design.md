@@ -1,6 +1,6 @@
-# Desain Produk — Mode F&B / Menu (Integrated · Standalone · Off)
+# Desain Produk - Mode F&B / Menu (Integrated · Standalone · Off)
 
-> Tujuan: satu tenant, satu akun Bookinaja, tapi hubungan **Menu/F&B ↔ Booking** bisa dipilih sesuai cara bisnis mereka jalan — dengan **pembukuan yang jelas** dan **UX yang terasa satu produk**, bukan dua aplikasi yang ditempel.
+> Tujuan: satu tenant, satu akun Bookinaja, tapi hubungan **Menu/F&B ↔ Booking** bisa dipilih sesuai cara bisnis mereka jalan - dengan **pembukuan yang jelas** dan **UX yang terasa satu produk**, bukan dua aplikasi yang ditempel.
 >
 > Prinsip: kode-nya sudah 80% ada. Yang dinilai adalah **kejelasan model + kualitas UX**. Dokumen ini fokus di sana.
 
@@ -20,13 +20,13 @@
 ### Gap presisi (satu-satunya yang kurang)
 > **Menu F&B belum bisa dijual standalone.** Sales order saat ini hanya menampung `resource_item_id` (item resource / direct-sale). Menu F&B (`fnb`) cuma bisa masuk lewat sesi booking. Backend `sales` tidak punya referensi ke `fnb` sama sekali.
 
-Artinya: untuk "POS menu isolated dengan buku terpisah", yang perlu dibangun **bukan engine baru** — cukup **menyambungkan menu F&B ke engine sales yang sudah ada**, lalu membungkusnya dengan **mode + UX** yang jelas.
+Artinya: untuk "POS menu isolated dengan buku terpisah", yang perlu dibangun **bukan engine baru** - cukup **menyambungkan menu F&B ke engine sales yang sudah ada**, lalu membungkusnya dengan **mode + UX** yang jelas.
 
 ---
 
 ## 2. Model produk: satu setting, tiga mode
 
-Satu pengaturan tenant: **Mode F&B** — yang menyetir controller, POS, dan laporan sekaligus. Mental model-nya sengaja dibuat 1 pilihan biar owner tidak bingung.
+Satu pengaturan tenant: **Mode F&B** - yang menyetir controller, POS, dan laporan sekaligus. Mental model-nya sengaja dibuat 1 pilihan biar owner tidak bingung.
 
 ```
 ┌───────────── MODE F&B ─────────────┐
@@ -53,11 +53,11 @@ Kunci UX: **deskripsi + contoh bisnis** di tiap opsi, bukan istilah teknis. Owne
 ## 3. UX per surface
 
 ### 3.1 Tempat memilih mode
-- **Onboarding (opsional, bisa di-skip)**: setelah langkah resource, satu kartu ringan — "Punya F&B / menu?" dengan 3 pilihan di atas. Default **off** (nol friction; sejalan dengan prinsip default cash/no-DP). Bisa diubah kapan saja.
+- **Onboarding (opsional, bisa di-skip)**: setelah langkah resource, satu kartu ringan - "Punya F&B / menu?" dengan 3 pilihan di atas. Default **off** (nol friction; sejalan dengan prinsip default cash/no-DP). Bisa diubah kapan saja.
 - **Settings → Menu**: tempat permanen mengubah mode. Perubahan mode langsung mengubah tampilan POS & controller (live, tanpa reload konsep).
 
-### 3.2 POS — "dua wajah" yang terasa satu layar
-POS tetap **satu halaman**, dengan **segmented switch** di atas (bukan dua menu terpisah di sidebar — biar kasir tidak pindah-pindah tempat):
+### 3.2 POS - "dua wajah" yang terasa satu layar
+POS tetap **satu halaman**, dengan **segmented switch** di atas (bukan dua menu terpisah di sidebar - biar kasir tidak pindah-pindah tempat):
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -74,9 +74,9 @@ POS tetap **satu halaman**, dengan **segmented switch** di atas (bukan dua menu 
 
 Detail UX yang bikin terasa bagus:
 - **Switch mengingat konteks**: kasir yang sering di "Menu" tetap di situ sampai pindah manual.
-- **Keranjang Menu = pola kasir umum** (grid item + kategori chip + qty + total sticky bawah + tombol bayar) — familiar, cepat, cocok layar sentuh.
-- **Satu antrian pembayaran**: metode bayar (cash / QRIS / gateway) sama persis dengan booking — kasir tidak belajar dua sistem.
-- **Warna/badge buku**: order Menu diberi label kecil "Menu" di feed, order booking label "Booking" — supaya satu feed tetap terbaca saat digabung.
+- **Keranjang Menu = pola kasir umum** (grid item + kategori chip + qty + total sticky bawah + tombol bayar) - familiar, cepat, cocok layar sentuh.
+- **Satu antrian pembayaran**: metode bayar (cash / QRIS / gateway) sama persis dengan booking - kasir tidak belajar dua sistem.
+- **Warna/badge buku**: order Menu diberi label kecil "Menu" di feed, order booking label "Booking" - supaya satu feed tetap terbaca saat digabung.
 
 ### 3.3 Live controller (customer)
 - **integrated** → F&B tampil di controller, customer bisa pesan saat main.
@@ -84,7 +84,7 @@ Detail UX yang bikin terasa bagus:
 
 Ini menjawab kasus "sport center + F&B pakai Majoo" **dan** "sport center + kafe sendiri tapi buku pisah" tanpa mengubah controller: controller selalu fokus booking kecuali mode integrated.
 
-### 3.4 Laporan — filter "Buku"
+### 3.4 Laporan - filter "Buku"
 Karena `source_type` sudah ada, laporan cukup dapat **segmented filter di atas**:
 
 ```
@@ -103,8 +103,8 @@ Nilai produk: owner sport-center bisa jawab "lapangan untung berapa" dan "kafe u
 
 1. **Satu keputusan, bukan banyak toggle.** Owner pilih 1 mode; sistem yang mengatur controller + POS + laporan. Hindari 5 switch terpisah yang bikin state membingungkan.
 2. **Default nol friction.** Mode default = **off**. Tenant baru langsung bisa booking tanpa mikir F&B. F&B adalah opt-in yang menarik konfigurasinya sendiri (sejalan dgn default cash/no-DP).
-3. **Progressive disclosure.** Tab "Menu", filter "Buku", F&B di controller — semua baru muncul setelah mode relevan dipilih. Layar tidak pernah menampilkan hal yang belum dipakai.
-4. **Satu produk, bukan dua app.** Pembayaran, feed, portal customer, desain — konsisten lintas Booking & Menu. Perbedaannya cuma "buku", bukan "aplikasi".
+3. **Progressive disclosure.** Tab "Menu", filter "Buku", F&B di controller - semua baru muncul setelah mode relevan dipilih. Layar tidak pernah menampilkan hal yang belum dipakai.
+4. **Satu produk, bukan dua app.** Pembayaran, feed, portal customer, desain - konsisten lintas Booking & Menu. Perbedaannya cuma "buku", bukan "aplikasi".
 5. **Reversible.** Ganti mode kapan saja tanpa kehilangan data; histori tetap ter-tag source-nya.
 
 ---
@@ -113,10 +113,10 @@ Nilai produk: owner sport-center bisa jawab "lapangan untung berapa" dan "kafe u
 
 | Topik | Opsi | Rekomendasi |
 |-------|------|-------------|
-| Item menu di 2 mode | (a) fnb items dipakai lintas mode; (b) katalog terpisah | **(a)** — satu menu, dipakai di controller (integrated) atau POS Menu (standalone). Hindari input dobel. |
-| Order Menu punya customer? | (a) walk-in anonim; (b) bisa attach customer/CRM | **(a) default**, (b) opsional — biar cepat, tapi bisa tautkan ke CRM kalau mau. |
+| Item menu di 2 mode | (a) fnb items dipakai lintas mode; (b) katalog terpisah | **(a)** - satu menu, dipakai di controller (integrated) atau POS Menu (standalone). Hindari input dobel. |
+| Order Menu punya customer? | (a) walk-in anonim; (b) bisa attach customer/CRM | **(a) default**, (b) opsional - biar cepat, tapi bisa tautkan ke CRM kalau mau. |
 | Stok/inventory menu | ikut `is_available` (ready/out) yang sudah ada | cukup untuk fase awal; inventory kuantitatif = fase lanjut. |
-| Buku "Menu" di ledger | pakai `source_type=sales_order` yang sudah ada | ya — tak perlu source baru. |
+| Buku "Menu" di ledger | pakai `source_type=sales_order` yang sudah ada | ya - tak perlu source baru. |
 | Pindah mode saat ada sesi jalan | integrated→standalone di tengah sesi | terapkan mode ke booking baru; sesi berjalan pakai setting saat dibuat (sudah pola `enable_fnb` per-booking). |
 
 ---
@@ -126,7 +126,7 @@ Nilai produk: owner sport-center bisa jawab "lapangan untung berapa" dan "kafe u
 | Fase | Item | Effort | Catatan |
 |------|------|--------|---------|
 | **1** | Setting `fnb_mode` (tenant) + gate controller/POS/laporan | Kecil | flag + kondisional UI; controller sudah pakai `enable_fnb` |
-| **2** | Bridge: sales order bisa menampung **item F&B** | Sedang | tambah dukungan `fnb_item_id` di `sales.OrderItem` (saat ini `resource_item_id` saja) — **satu-satunya gap engine** |
+| **2** | Bridge: sales order bisa menampung **item F&B** | Sedang | tambah dukungan `fnb_item_id` di `sales.OrderItem` (saat ini `resource_item_id` saja) - **satu-satunya gap engine** |
 | **3** | POS: segmented **Booking \| Menu** + kasir Menu (katalog→keranjang→bayar) | Sedang | reuse komponen katalog F&B + alur pembayaran sales yang sudah ada |
 | **4** | Laporan: filter **Buku** (Booking/Menu/Semua) | Kecil | `source_type` sudah ada, tinggal segmented filter |
 | **5** | Onboarding: kartu pilih Mode F&B (default off) | Kecil | copy berbasis contoh bisnis |
@@ -139,4 +139,4 @@ Tidak ada engine baru. Tidak ada migrasi berisiko. Yang inti (Fase 2) cuma menya
 - **Menutup 3 tipe tenant sekaligus** dengan satu model: nyatu (gaming/studio), pisah-buku (sport+kafe), dan booking-only (F&B eksternal).
 - **Jualan yang jelas**: "P&L lapangan vs P&L kafe terpisah, satu dashboard".
 - **Friction rendah**: default off, opt-in progresif, satu keputusan.
-- **Terasa satu produk**: pembayaran & desain konsisten — bukan dua aplikasi ditempel.
+- **Terasa satu produk**: pembayaran & desain konsisten - bukan dua aplikasi ditempel.

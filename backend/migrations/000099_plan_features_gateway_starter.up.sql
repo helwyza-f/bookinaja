@@ -2,7 +2,7 @@
 -- MIGRATION: 000099_plan_features_gateway_starter.up.sql
 -- DESCRIPTION: Pindahkan gateway pembayaran otomatis ke plan Starter pada matrix
 --   fitur yang TERSIMPAN di DB (platform_feature_settings key 'plan_features').
---   Default kode sudah dipindah, tapi override DB menang — jadi baris tersimpan
+--   Default kode sudah dipindah, tapi override DB menang - jadi baris tersimpan
 --   perlu ditambal agar Starter benar-benar dapat 'payment_method_management'.
 --   Idempoten: hanya menambah bila belum ada. Pro/Scale sudah punya (superset).
 -- =============================================================================

@@ -10,7 +10,7 @@ import '../repositories/pos_feed_repository.dart';
 import '../ui/sound.dart';
 import 'async_value.dart';
 
-/// State POS "action desk" — daftar transaksi (booking + sales-order) yang
+/// State POS "action desk" - daftar transaksi (booking + sales-order) yang
 /// perlu ditindak, beranchor **per transaksi**. Menggantikan pendekatan lama
 /// yang beranchor per-resource (bug: 2 transaksi pada resource sama menyatu
 /// jadi satu kartu).
@@ -49,13 +49,13 @@ class PosFeedController extends ChangeNotifier {
   }
 
   /// Item setelah filter pencarian (customer / resource / no HP). Saat
-  /// [includeBookings] false (mode pos_only), anchor booking disembunyikan —
+  /// [includeBookings] false (mode pos_only), anchor booking disembunyikan -
   /// hanya sales-order yang tampil.
   List<PosActionItem> filtered(String query, {bool includeBookings = true, bool includeSalesOrders = true}) {
     final q = query.trim().toLowerCase();
     return items.where((it) {
       if (!includeBookings && it.kind == 'booking') return false;
-      // Mode booking murni (booking_only): sales-order/POS tak berlaku — jangan
+      // Mode booking murni (booking_only): sales-order/POS tak berlaku - jangan
       // tampilkan bon kasir yang bocor dari feed.
       if (!includeSalesOrders && it.isSalesOrder) return false;
       if (q.isEmpty) return true;
@@ -123,7 +123,7 @@ class PosFeedController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Bungkam suara "pesanan masuk" sampai waktu ini — dipasang saat kasir
+  /// Bungkam suara "pesanan masuk" sampai waktu ini - dipasang saat kasir
   /// melakukan aksi lokal (bayar/buka bon), supaya event realtime dari aksi
   /// sendiri tak ikut berbunyi. Statis: PosController tak perlu referensi
   /// instance feed.

@@ -27,7 +27,7 @@ const FAQ = [
   },
   {
     q: "Billing subscription aktif kapan setelah bayar?",
-    a: "Setelah pembayaran QRIS terkonfirmasi oleh payment gateway (Xendit), langganan otomatis aktif untuk periode paket yang dipilih — tanpa perlu konfirmasi manual.",
+    a: "Setelah pembayaran QRIS terkonfirmasi oleh payment gateway (Xendit), langganan otomatis aktif untuk periode paket yang dipilih - tanpa perlu konfirmasi manual.",
   },
   {
     q: "Apakah bisa bayar tahunan?",

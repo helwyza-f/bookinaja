@@ -9,7 +9,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// "Bookinaja Pay" — pembayaran customer→tenant via QRIS dinamis Midtrans Core
+// "Bookinaja Pay" - pembayaran customer→tenant via QRIS dinamis Midtrans Core
 // API memakai akun PLATFORM (skema Aggregator). Konfigurasi & fee di paket
 // platform/bpay; lunas otomatis lewat webhook midtrans (ledger bpay_*).
 

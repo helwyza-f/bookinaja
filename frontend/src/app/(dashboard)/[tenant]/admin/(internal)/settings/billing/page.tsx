@@ -1,6 +1,6 @@
 "use client";
 
-// Layar Billing — mirror SubscriptionScreen mobile: papan paket (BillingPlanBoard)
+// Layar Billing - mirror SubscriptionScreen mobile: papan paket (BillingPlanBoard)
 // + baris menuju Riwayat pembayaran (layar terpisah). Riwayat & detail pembayaran
 // kini halaman sendiri (settings/billing/history), bukan kartu inline.
 import { useEffect, useState } from "react";
@@ -68,7 +68,7 @@ export default function SettingsBillingPage() {
     <div className="space-y-4 pb-20">
       <BillingPlanBoard sub={sub} canManage={canManage} plans={plans} />
 
-      {/* Riwayat pembayaran — layar terpisah (mirror link mobile) */}
+      {/* Riwayat pembayaran - layar terpisah (mirror link mobile) */}
       <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-sm dark:border-white/10 dark:bg-[#0f1117]">
         <Link
           href="/admin/settings/billing/history"

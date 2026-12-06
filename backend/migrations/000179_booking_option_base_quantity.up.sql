@@ -4,7 +4,7 @@
 ALTER TABLE booking_options ADD COLUMN IF NOT EXISTS base_quantity INTEGER NOT NULL DEFAULT 0;
 
 -- Backfill data lama: satu baris paket utama per booking (subtotal terbesar,
--- bukan tambahan setelah sesi) dapat base 1 — perpanjangan lama tetap bisa
+-- bukan tambahan setelah sesi) dapat base 1 - perpanjangan lama tetap bisa
 -- dikurangi sampai tersisa 1 unit paket awal.
 UPDATE booking_options bo SET base_quantity = 1
 FROM (

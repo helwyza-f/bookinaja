@@ -27,7 +27,7 @@ export const parseNum = (v: string) => {
 };
 
 /**
- * Pilih satuan BELI untuk bahan dgn satuan dasar [base] — preset keluarga
+ * Pilih satuan BELI untuk bahan dgn satuan dasar [base] - preset keluarga
  * (kg/ons/gram, liter/ml, pcs/lusin) atau "Kemasan" isi N satuan dasar.
  * Paritas mobile `BuyUnitPicker`.
  */
@@ -119,8 +119,8 @@ function FieldLabel({ children, required }: { children: React.ReactNode; require
 }
 
 /**
- * Form bahan baku baru — dipakai tab Bahan baku & jalan pintas di editor resep.
- * Wajib: nama + satuan pakai. Opsional: satuan beli, stok, harga, ambang —
+ * Form bahan baku baru - dipakai tab Bahan baku & jalan pintas di editor resep.
+ * Wajib: nama + satuan pakai. Opsional: satuan beli, stok, harga, ambang -
  * diisi dlm SATUAN BELI lalu dikonversi ke satuan pakai (ditampilkan "= …").
  */
 export function IngredientCreateForm({
@@ -275,7 +275,7 @@ export function IngredientCreateForm({
         />
         {!sameUnit && minBase != null && <Hint>= {fmtNum(minBase)} {base}</Hint>}
         <Desc>
-          {minAuto && minBase != null ? "Disarankan 20% dari stok sekarang — ubah bila perlu. " : ""}
+          {minAuto && minBase != null ? "Disarankan 20% dari stok sekarang - ubah bila perlu. " : ""}
           Di bawah angka ini bahan ditandai &quot;Menipis&quot; & masuk daftar belanja.
         </Desc>
       </div>
@@ -285,13 +285,13 @@ export function IngredientCreateForm({
           {stockBase <= 0 && (
             <p className="flex items-start gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
               <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
-              Stok 0 — kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.
+              Stok 0 - kasir tetap bisa jual, tapi stok bahan ini jadi minus sampai diisi.
             </p>
           )}
           {costBase <= 0 && (
             <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
               <Info className="mt-px h-3.5 w-3.5 shrink-0" />
-              Harga beli kosong — HPP & laba belum terhitung untuk bahan ini.
+              Harga beli kosong - HPP & laba belum terhitung untuk bahan ini.
             </p>
           )}
         </div>

@@ -8,13 +8,13 @@ import 'package:image/image.dart' as img;
 /// piksel via `setPixelRgb`.
 ///
 /// PENTING: lebar output dipaksa **kelipatan 8**. `esc_pos_utils_plus` 2.0.4
-/// punya bug di `_toRasterFormat` — bila lebar tak habis dibagi 8 ia memanggil
+/// punya bug di `_toRasterFormat` - bila lebar tak habis dibagi 8 ia memanggil
 /// `insertAll` pada `List.filled` (fixed-length) → "Cannot add to a fixed-length
 /// list". Menjaga lebar kelipatan 8 melewati cabang buggy itu sepenuhnya.
 ///
 /// - Transparansi di-flatten ke putih (tak jadi blok hitam di kertas).
 /// - Diperkecil agar muat ([maxW]×[maxH]) tanpa pernah memperbesar.
-/// - Threshold luminance → 0/255 (tajam di printer 1-bit). Tanpa invert —
+/// - Threshold luminance → 0/255 (tajam di printer 1-bit). Tanpa invert -
 ///   piksel gelap dicetak hitam apa adanya (gunakan logo bg terang/transparan).
 img.Image toThermalLogo(img.Image source, {int maxW = 360, int maxH = 240, int threshold = 145}) {
   var w = source.width;
@@ -25,7 +25,7 @@ img.Image toThermalLogo(img.Image source, {int maxW = 360, int maxH = 240, int t
     w = (w * scale).round();
     h = (h * scale).round();
   }
-  // Bulatkan lebar ke kelipatan 8 (minimal 8) — lihat catatan bug di atas.
+  // Bulatkan lebar ke kelipatan 8 (minimal 8) - lihat catatan bug di atas.
   w = (w ~/ 8) * 8;
   if (w < 8) w = 8;
 

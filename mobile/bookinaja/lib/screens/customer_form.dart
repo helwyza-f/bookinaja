@@ -150,7 +150,7 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
                       decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                       child: Text(
                         'Pelanggan ini punya akun Bookinaja atau juga pelanggan bisnis lain. Nama & catatan yang kamu ubah hanya berlaku di bisnismu'
-                        '${widget.existing!.globalName.isNotEmpty ? ' — nama di akunnya tetap ${widget.existing!.globalName}' : ''}. No. WhatsApp tidak bisa diubah.',
+                        '${widget.existing!.globalName.isNotEmpty ? ' - nama di akunnya tetap ${widget.existing!.globalName}' : ''}. No. WhatsApp tidak bisa diubah.',
                         style: BKText.captionN.copyWith(color: BK.ink),
                       ),
                     ),

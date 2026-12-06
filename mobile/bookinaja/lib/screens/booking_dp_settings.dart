@@ -7,7 +7,7 @@ import '../repositories/settings_repository.dart';
 import '../state/async_value.dart';
 import '../ui/mascot.dart';
 
-/// Pengaturan DP (Down Payment) global untuk booking — persentase atau nominal
+/// Pengaturan DP (Down Payment) global untuk booking - persentase atau nominal
 /// yang wajib dibayar customer saat booking. Hanya tampil saat booking aktif.
 class BookingDpSettingsScreen extends StatelessWidget {
   const BookingDpSettingsScreen({super.key});
@@ -118,7 +118,7 @@ class _View extends StatelessWidget {
           onTap: () => c.edit(p.copyWith(dpEnabled: false)),
         ),
 
-        // Persentase DP — hanya saat mode "DP dulu".
+        // Persentase DP - hanya saat mode "DP dulu".
         if (mode == 'partial') ...[
           const SizedBox(height: 16),
           BKCard(

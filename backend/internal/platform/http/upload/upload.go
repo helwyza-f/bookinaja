@@ -185,7 +185,7 @@ func uploadScopeIDFromContext(c *gin.Context) (string, bool) {
 			return customerID, true
 		}
 	}
-	// Platform admin tak punya tenant/customer scope — pakai userID sebagai
+	// Platform admin tak punya tenant/customer scope - pakai userID sebagai
 	// scope agar upload aset platform (mis. QR Bookinaja) tetap ter-namespace.
 	if strings.TrimSpace(c.GetString("userRole")) == "platform_admin" {
 		if userID := strings.TrimSpace(c.GetString("userID")); userID != "" {

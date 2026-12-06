@@ -20,7 +20,7 @@ import { clearTenantSession } from "@/lib/tenant-session";
 import { readAttribution, trackCompleteRegistration, trackSignupStep } from "@/lib/tracking";
 import { hasSignupIntent, readSignupIntentFromParams, saveSignupIntent } from "@/lib/signup-intent";
 
-// Wizard daftar 3 langkah — satu halaman, tanpa login ulang:
+// Wizard daftar 3 langkah - satu halaman, tanpa login ulang:
 //   1. Akun      (Google / nama+email+WA+password) → langsung masuk
 //   2. WhatsApp  (hanya bila akun belum punya nomor, mis. daftar via Google)
 //   3. Bisnis    (nama + alamat web → bidang + mode) → dashboard
@@ -105,7 +105,7 @@ function SignupWizard() {
           </p>
           <ol className="mt-8 space-y-4">
             {[
-              ["Buat akun", "Pakai Google atau email — langsung masuk."],
+              ["Buat akun", "Pakai Google atau email - langsung masuk."],
               ["Isi data bisnis", "Nama, alamat web, dan bidang usaha."],
               ["Setup di dashboard", "Tambah layanan/menu, lalu terbitkan halamanmu."],
             ].map(([title, desc], i) => (
@@ -257,7 +257,7 @@ function AccountStep({
         return;
       }
       // Akun lama yang klik Google di halaman daftar → lanjutkan sesuai statusnya.
-      toast.success("Kamu sudah punya akun — kami lanjutkan.");
+      toast.success("Kamu sudah punya akun - kami lanjutkan.");
       onExistingAccount();
     } catch (error) {
       toast.error(apiError(error, "Daftar dengan Google belum berhasil."));

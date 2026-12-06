@@ -54,7 +54,7 @@ class PosResult {
   /// Nota belum lunas (tagihan bon terbuka / sebagian dibayar).
   bool get isUnpaidBill => statusLabel != 'Lunas';
 
-  /// Bangun hasil/nota dari order kasir yang sudah termuat — SATU jalur agar
+  /// Bangun hasil/nota dari order kasir yang sudah termuat - SATU jalur agar
   /// nota selalu memuat aturan harga & potongan (promo/poin) dan jumlah baris
   /// sinkron dengan Total.
   factory PosResult.fromOrder(
@@ -249,7 +249,7 @@ class PosController extends ChangeNotifier {
   }
 
   /// Bersihkan semua cache per-tenant saat masuk workspace. PosController hidup
-  /// di level app (tak dibuat ulang saat ganti workspace) — tanpa ini Riwayat /
+  /// di level app (tak dibuat ulang saat ganti workspace) - tanpa ini Riwayat /
   /// bon terbuka / menu tenant SEBELUMNYA tetap tampil, dan membukanya memicu
   /// "sales order not found" (order milik tenant lain).
   void resetForWorkspace() {
@@ -331,7 +331,7 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Meja opsional untuk order kasir (walk-in). Hanya relasi/label — tidak
+  // Meja opsional untuk order kasir (walk-in). Hanya relasi/label - tidak
   // mengubah channel order (tetap "kasir"). Direset per order, sama seperti
   // pelanggan. Baris meja di UI hanya tampil bila tenant punya meja aktif.
   String? tableId;
@@ -423,7 +423,7 @@ class PosController extends ChangeNotifier {
   String get promoLabel =>
       (appliedPromoName != null && appliedPromoName!.isNotEmpty) ? appliedPromoName! : (appliedPromoCode ?? '');
 
-  // Reward membership di keranjang (Fase 2). Reward XOR promo — memasang salah
+  // Reward membership di keranjang (Fase 2). Reward XOR promo - memasang salah
   // satu melepas yang lain (server-authoritative). Menempel pada order pending
   // seperti promo, jadi ikut reset saat keranjang berubah / checkout selesai.
   bool rewardApplied = false; // reward membership terpasang di order pending
@@ -506,11 +506,11 @@ class PosController extends ChangeNotifier {
     return limit == 0 ? 'Stok "${m.name}" habis' : 'Stok "${m.name}" tinggal ${m.qtyLabel}';
   }
 
-  /// Tambah 1. Return pesan error stok (null = berhasil) — dulu baru ketahuan
+  /// Tambah 1. Return pesan error stok (null = berhasil) - dulu baru ketahuan
   /// saat bayar ('stok tidak mencukupi').
   String? add(MenuItem item) => addLine(CartLine(item));
 
-  /// Tambah menu dgn pilihan opsi (Wadah: Cup …) — tiap kombinasi = baris sendiri.
+  /// Tambah menu dgn pilihan opsi (Wadah: Cup …) - tiap kombinasi = baris sendiri.
   String? addWithOptions(MenuItem item, List<String> choiceIds, int qty) =>
       addLine(CartLine.withOptions(item, choiceIds, qty));
 
@@ -916,7 +916,7 @@ class PosController extends ChangeNotifier {
   }
 
   /// Rollback order pending yg BARU dibuat dalam percobaan apply promo/reward yg
-  /// gagal — agar tak meninggalkan transaksi hantu (notif "Pesanan baru") saat
+  /// gagal - agar tak meninggalkan transaksi hantu (notif "Pesanan baru") saat
   /// kasir baru "mengecek". TIDAK menyentuh state promo/reward/error agar pesan
   /// gagal tetap bisa ditampilkan pemanggil. Hanya dipanggil bila order memang
   /// dibuat oleh percobaan ini (createdHere).
@@ -942,7 +942,7 @@ class PosController extends ChangeNotifier {
       return;
     }
     // Metode bayar bersifat best-effort: kegagalan (mis. backend lama) tidak
-    // boleh mematikan layar kasir — jatuh ke tunai saja.
+    // boleh mematikan layar kasir - jatuh ke tunai saja.
     try {
       paymentMethods = await _repo.listPaymentMethods();
     } catch (_) {
@@ -961,7 +961,7 @@ class PosController extends ChangeNotifier {
 
   /// Pastikan daftar metode bayar tenant termuat sebelum membuka sheet
   /// pembayaran. Dipakai saat sheet dibuka dari layar yang tak menjalankan
-  /// [load] (mis. Detail Transaksi dibuka langsung dari Aktivitas/notifikasi) —
+  /// [load] (mis. Detail Transaksi dibuka langsung dari Aktivitas/notifikasi) -
   /// tanpa ini metode manual (QRIS/transfer) tak muncul, hanya Tunai default.
   Future<void> ensurePaymentMethods() async {
     if (paymentMethods.isNotEmpty) return;
@@ -1052,7 +1052,7 @@ class PosController extends ChangeNotifier {
   }
 
   /// Bayar non-tunai: buat order, (opsional) unggah bukti, lalu kirim sebagai
-  /// pembayaran manual — semuanya dalam satu aksi konfirmasi.
+  /// pembayaran manual - semuanya dalam satu aksi konfirmasi.
   Future<bool> payManual({
     required String method,
     String? proofPath,
@@ -1094,7 +1094,7 @@ class PosController extends ChangeNotifier {
     });
   }
 
-  /// Simpan keranjang sebagai **pesanan terbuka** (open) tanpa membayar —
+  /// Simpan keranjang sebagai **pesanan terbuka** (open) tanpa membayar -
   /// dipakai untuk bon berjalan (dine-in / self-order). Order dibiarkan open
   /// (tidak di-cancel) lalu keranjang dikosongkan.
   /// ID bon terbuka terakhir (untuk auto-cetak nota open bill).
@@ -1128,7 +1128,7 @@ class PosController extends ChangeNotifier {
       }
       lastOpenedOrderId = id;
       _pendingOrderId =
-          null; // jangan dibatalkan — ini pesanan terbuka yang sah
+          null; // jangan dibatalkan - ini pesanan terbuka yang sah
       _cart.clear();
       _resetCustomer();
       _resetPromo();
@@ -1151,7 +1151,7 @@ class PosController extends ChangeNotifier {
       final id = await _ensureOrder();
       _confirmOrderPrice(await _repo.getOrder(id));
       await _repo.settleCash(id, method: method, keepOpen: true);
-      _pendingOrderId = null; // bon sah — jangan dibatalkan
+      _pendingOrderId = null; // bon sah - jangan dibatalkan
       _cart.clear();
       _resetCustomer();
       _resetPromo();
@@ -1389,7 +1389,7 @@ class PosController extends ChangeNotifier {
 
   /// Label tampil metode bayar untuk struk/nota. Saat membangun [PosResult],
   /// order sering di-fetch SEBELUM dibayar sehingga `order.paymentMethod` &
-  /// display_name-nya belum terisi — mengakibatkan resolver jatuh ke kode mentah
+  /// display_name-nya belum terisi - mengakibatkan resolver jatuh ke kode mentah
   /// (mis. "custom_mu9mnso6"). Di sini display_name diambil dari daftar metode
   /// tenant ([paymentMethods]) berdasar kode yang dipilih kasir, baru di-resolve.
   String _methodLabelForReceipt(String code, {String fallbackLabel = ''}) {
@@ -1404,7 +1404,7 @@ class PosController extends ChangeNotifier {
     _resetPromo();
     _cart.clear();
     _resetCustomer();
-    // Bersihkan pencarian agar order berikutnya mulai dari katalog penuh — tanpa
+    // Bersihkan pencarian agar order berikutnya mulai dari katalog penuh - tanpa
     // ini sisa query lama tetap menyaring grid (tampak "kosong/sedikit") padahal
     // kotak search bisa terlihat kosong. Kategori dibiarkan (terlihat & dipilih
     // sadar oleh kasir). notifyListeners dilakukan pemanggil (_run).

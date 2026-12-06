@@ -1,5 +1,5 @@
 -- Kolom updated_at pada tenants sudah dirujuk kode (SetTenantPublished,
--- SET referral_code) tapi tak pernah dibuat migrasi — akibatnya UPDATE yang
+-- SET referral_code) tapi tak pernah dibuat migrasi - akibatnya UPDATE yang
 -- menyetel updated_at gagal ("column updated_at does not exist"), mis. saat
 -- owner menekan "Terbitkan bisnis". Tambahkan kolomnya (idempoten).
 

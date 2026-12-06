@@ -204,7 +204,7 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
       .join(' ');
 }
 
-/// Tombol hati "hapus favorit" — ikon dalam lingkaran lembut agar tak terlihat
+/// Tombol hati "hapus favorit" - ikon dalam lingkaran lembut agar tak terlihat
 /// telanjang di pojok kartu.
 class _HeartButton extends StatelessWidget {
   const _HeartButton({required this.onTap});

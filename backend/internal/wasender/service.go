@@ -1,5 +1,5 @@
 // Package wasender: nomor WhatsApp pengirim per tenant lewat WhatsApp Business
-// resmi (WABA, Embedded Signup — Bookinaja = Tech Provider). Notifikasi booking
+// resmi (WABA, Embedded Signup - Bookinaja = Tech Provider). Notifikasi booking
 // ke pelanggan dikirim dari nomor tenant bila tersambung & template disetujui;
 // selain itu fallback ke nomor platform (lihat fonnte.SendForTenant).
 package wasender

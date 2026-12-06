@@ -1,6 +1,6 @@
 "use client";
 
-// First-run Product Tour (Lapis B) — coach-marks/spotlight sekali-tampil yang
+// First-run Product Tour (Lapis B) - coach-marks/spotlight sekali-tampil yang
 // menyorot UI dashboard nyata. Anchor ke elemen [data-tour="<href>"] (sidebar).
 // Degradasi anggun: bila target tak ditemukan/terlihat (mis. nav di drawer pada
 // layar kecil), langkah tampil sebagai kartu tengah tanpa spotlight.

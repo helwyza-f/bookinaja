@@ -356,7 +356,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   void _touch() => setState(() {}); // refresh preview live
 
-  /// Toggle auto-print — preferensi tersimpan, tampil di atas (mudah ditemukan)
+  /// Toggle auto-print - preferensi tersimpan, tampil di atas (mudah ditemukan)
   /// & tak lagi bergantung printer sudah terhubung. Berlaku begitu ada printer.
   Widget _autoPrintCard() {
     final connected = _s.printerEnabled && _s.printerStatus == 'connected';
@@ -545,7 +545,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   // --- Logo nota ---
   // Lebar/tinggi maksimum logo struk (piksel). 360px ≈ hampir lebar penuh 58mm
-  // (384px @203dpi) — cukup besar & tajam tanpa menyentuh tepi kertas.
+  // (384px @203dpi) - cukup besar & tajam tanpa menyentuh tepi kertas.
   static const _kLogoMaxW = 360;
   static const _kLogoMaxH = 240;
 
@@ -817,7 +817,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   /// Paket Pro boleh menyembunyikan wordmark Bookinaja di bawah nota.
   bool get _isPro => context.read<AuthController>().hasFeature('advanced_receipt_branding');
 
-  /// Toggle "Sembunyikan wordmark Bookinaja" — fitur Pro (non-Pro: gembok + upgrade).
+  /// Toggle "Sembunyikan wordmark Bookinaja" - fitur Pro (non-Pro: gembok + upgrade).
   Widget _wordmarkRow() {
     final pro = _isPro;
     return BKCard(
@@ -865,7 +865,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     );
   }
 
-  /// Baris "Nama tenant" — nilai dari profil (read-only), hanya on/off. Bila
+  /// Baris "Nama tenant" - nilai dari profil (read-only), hanya on/off. Bila
   /// nota tak punya logo, aktifkan agar nama bisnis tampil di header.
   Widget _tenantNameRow() {
     final name = _s.tenantName.trim();
@@ -911,14 +911,14 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         ),
       ),
       const SizedBox(height: 4),
-      Text('Diambil dari profil bisnis — ubah di Profil, di sini cukup tampil/sembunyi.',
+      Text('Diambil dari profil bisnis - ubah di Profil, di sini cukup tampil/sembunyi.',
           style: BKText.micro.copyWith(color: BK.ink3)),
     ]);
   }
 
   Widget _field(String label, TextEditingController controller,
       {String? hint, int maxLines = 1, VoidCallback? onChanged, bool? show, ValueChanged<bool>? onToggle}) {
-    // Saat punya toggle & dimatikan, baris ini tak tampil di nota — redupkan
+    // Saat punya toggle & dimatikan, baris ini tak tampil di nota - redupkan
     // field agar jelas (teks tetap tersimpan, bisa diedit).
     final hidden = show == false;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

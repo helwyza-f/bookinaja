@@ -1,4 +1,4 @@
-// Opsi bersama menu (varian hibrida Fase 1) — PARITAS lib/models/menu_option.dart.
+// Opsi bersama menu (varian hibrida Fase 1) - PARITAS lib/models/menu_option.dart.
 // Grup opsi (mis. Wadah: Gelas +0 / Cup +2.750) berlaku per menu; harga final
 // dihitung server, di sini hanya utk tampilan keranjang.
 

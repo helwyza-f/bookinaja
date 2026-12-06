@@ -519,7 +519,7 @@ func (r *Repository) SetStamps(ctx context.Context, tenantID, customerID uuid.UU
 }
 
 // ---------------------------------------------------------------------------
-// sales.MembershipHook — reward redeem-at-checkout. Loyalty Fase 0 menebus
+// sales.MembershipHook - reward redeem-at-checkout. Loyalty Fase 0 menebus
 // hadiah lewat SCAN kasir (bukan di dalam order POS), jadi jalur checkout ini
 // dinonaktifkan. Points-redeem-at-checkout menyusul (Fase 1b).
 // ---------------------------------------------------------------------------
@@ -547,7 +547,7 @@ func (r *Repository) PendingRewards(ctx context.Context, q sqlx.QueryerContext, 
 }
 
 // ErrRewardInUse: hadiah sudah dipakai booking/order lain yang belum selesai.
-var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai — selesaikan atau batalkan dulu")
+var ErrRewardInUse = errors.New("hadiah sudah dipakai di booking/transaksi lain yang belum selesai - selesaikan atau batalkan dulu")
 
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
 	prog, err := r.GetProgram(ctx, tenantID)
@@ -559,7 +559,7 @@ func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, custom
 	}
 	cfg := ParseStampConfig(prog.Config)
 	if cfg.RewardValue <= 0 {
-		return 0, uuid.Nil, errors.New("nilai hadiah belum diset — atur di pengaturan loyalti")
+		return 0, uuid.Nil, errors.New("nilai hadiah belum diset - atur di pengaturan loyalti")
 	}
 	card, err := r.GetCard(ctx, tenantID, customerID)
 	if err != nil {
@@ -694,7 +694,7 @@ func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID u
 }
 
 // ---------------------------------------------------------------------------
-// sales.PointsRedeemHook — tukar poin → diskon di order POS (Fase 1b).
+// sales.PointsRedeemHook - tukar poin → diskon di order POS (Fase 1b).
 // ---------------------------------------------------------------------------
 
 // PreparePointsRedeem memvalidasi & menghitung tebus poin untuk order kasir:
@@ -791,7 +791,7 @@ func (r *Repository) RedeemPointsTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 }
 
 // PointsDiscountValue menghitung nilai diskon rupiah untuk sejumlah poin pada
-// sebuah subtotal — hanya baca config program (rp_per_point), TANPA cek saldo
+// sebuah subtotal - hanya baca config program (rp_per_point), TANPA cek saldo
 // kartu. Dipakai untuk PRATINJAU (booking preview) agar DP yang ditampilkan
 // akurat; nilai final tetap dibatasi saldo saat create via PreparePointsRedeem.
 // Tak membocorkan saldo (tak menyentuh kartu customer). 0 bila bukan tipe poin.
@@ -816,7 +816,7 @@ func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID
 }
 
 // RewardDiscountValue = nilai diskon tebus hadiah stempel (ber-cap reward_value,
-// dibatasi subtotal) — hanya baca config, TANPA cek kepenuhan kartu. Dipakai
+// dibatasi subtotal) - hanya baca config, TANPA cek kepenuhan kartu. Dipakai
 // pratinjau booking agar DP akurat; final tetap diverifikasi (kartu penuh) saat
 // create via PrepareRewardForBooking. 0 bila bukan program stempel / nilai 0.
 func (r *Repository) RewardDiscountValue(ctx context.Context, tenantID uuid.UUID, effectiveSubtotal int64) (int64, error) {
@@ -951,7 +951,7 @@ func (r *Repository) ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bo
 }
 
 // PrepareRewardForBooking: tebus hadiah stempel sbg diskon saat buat booking
-// (nilai dari config reward_value, ber-cap ke subtotal). Sama dgn versi POS —
+// (nilai dari config reward_value, ber-cap ke subtotal). Sama dgn versi POS -
 // mengembalikan (diskon, cardID). err bila bukan stempel / kartu belum penuh.
 func (r *Repository) PrepareRewardForBooking(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
 	return r.PrepareRewardForOrder(ctx, tenantID, customerID, effectiveSubtotal)
@@ -1171,7 +1171,7 @@ type Stats struct {
 }
 
 // Summary mengembalikan metrik ringkas tenant (pemegang kartu, accrual bulan
-// berjalan, total tebus) — DIFILTER ke unit tipe program saat ini agar angka tak
+// berjalan, total tebus) - DIFILTER ke unit tipe program saat ini agar angka tak
 // tercampur saat tenant pernah ganti tipe (mis. stempel lama + poin baru).
 // `unit` = UnitStamp/UnitPoint sesuai kind aktif.
 func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit string) (*Stats, error) {

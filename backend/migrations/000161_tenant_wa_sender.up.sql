@@ -3,7 +3,7 @@
 -- DESCRIPTION: Nomor WhatsApp pengirim per tenant. Notifikasi booking ke
 --              pelanggan dikirim dari nomor tenant bila terhubung; selain itu
 --              (atau bila gagal) fallback ke nomor platform. provider:
---              'fonnte' (device Fonnte per tenant, scan QR) — 'waba' disiapkan
+--              'fonnte' (device Fonnte per tenant, scan QR) - 'waba' disiapkan
 --              utk Embedded Signup (Tech Provider) nanti.
 -- =============================================================================
 

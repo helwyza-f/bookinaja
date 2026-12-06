@@ -1,12 +1,12 @@
 -- =============================================================================
 -- MIGRATION: 000130_membership_fase2.up.sql
--- DESCRIPTION: Loyalty/CRM Fase 2 — kartu stempel / membership reward per-tenant.
+-- DESCRIPTION: Loyalty/CRM Fase 2 - kartu stempel / membership reward per-tenant.
 --   Customer tetap global; state loyalty (progress, reward credit) per-tenant di
 --   entitas membership (BUKAN di tabel customers). Auto-join saat transaksi
 --   eligible pertama; "beli N gratis 1" via reward credit (issue → reserve →
 --   redeem/release), aman untuk refund/retry.
 -- Lihat docs/tenant-membership-implementation-plan.md + docs/loyalty-crm-retention-spec.md (Fase 2).
--- Gate: plan Pro (override loyalty spec D1 — "Scale" tidak dipakai).
+-- Gate: plan Pro (override loyalty spec D1 - "Scale" tidak dipakai).
 -- =============================================================================
 
 -- 1) Program membership per tenant (v1: satu program aktif per tenant).

@@ -416,7 +416,7 @@ func (r *Repository) GetTenantName(ctx context.Context, tenantID uuid.UUID) (str
 	return name, err
 }
 
-// PhoneIsTenantBusinessNumber melaporkan apakah nomor (bentuk lokal — digit
+// PhoneIsTenantBusinessNumber melaporkan apakah nomor (bentuk lokal - digit
 // saja tanpa prefix 62/0, lihat localizePhone) terdaftar sebagai
 // whatsapp_number tenant manapun. Dipakai untuk menolak nomor bisnis tenant
 // dipakai membuat akun customer. Perbandingan dinormalisasi di SQL: strip
@@ -493,7 +493,7 @@ func (r *Repository) FindByPhone(ctx context.Context, phone string) (*Customer, 
 }
 
 // GetOrCreateGuest mengidentifikasi/menyiapkan customer dari nomor HP (silent
-// registration) untuk self-order dine-in tanpa OTP — pola sama dengan booking
+// registration) untuk self-order dine-in tanpa OTP - pola sama dengan booking
 // (reservation.GetOrCreateCustomer). Nomor yang sudah punya akun terpakai apa
 // adanya; nomor baru dibuat sebagai 'provisioned' (bisa di-aktifkan penuh nanti).
 func (r *Repository) GetOrCreateGuest(ctx context.Context, name, phone string) (*Customer, error) {
@@ -649,7 +649,7 @@ func (r *Repository) UpdateProfile(ctx context.Context, id uuid.UUID, req Update
 	return &c, nil
 }
 
-// AdminUpdateCustomer — edit customer dari sisi owner (CRM). name & phone wajib;
+// AdminUpdateCustomer - edit customer dari sisi owner (CRM). name & phone wajib;
 // field lain di-update bila dikirim. Mengembalikan customer + stats per-tenant.
 // SetTenantName menyimpan/menghapus nama alias pelanggan di tenant ini.
 // notes != nil → catatan tenant ikut diperbarui; nil → catatan dibiarkan.
@@ -722,7 +722,7 @@ func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.
 	return r.FindByIDForTenant(ctx, id, tenantID)
 }
 
-// AdminCreateCustomer — tambah customer manual dari owner. Upsert by phone
+// AdminCreateCustomer - tambah customer manual dari owner. Upsert by phone
 // (global unik); bila sudah ada, kaitkan ke tenant & perbarui field. Return
 // customer + stats per-tenant.
 func (r *Repository) AdminCreateCustomer(ctx context.Context, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
@@ -919,7 +919,7 @@ func (r *Repository) IncrementStats(ctx context.Context, id uuid.UUID, amount in
 }
 
 // ApplyOrderSaleTx meng-accrue statistik CRM (kunjungan/belanja/tier) pelanggan
-// dari sebuah sales_order yang baru lunas — dijalankan di dalam tx settle POS
+// dari sebuah sales_order yang baru lunas - dijalankan di dalam tx settle POS
 // (implementasi sales.LoyaltyHook). Idempoten: penanda sales_orders.loyalty_applied_at
 // mencegah dobel-accrue saat retry/settle ulang. No-op bila order tanpa pelanggan.
 func (r *Repository) ApplyOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
@@ -1045,7 +1045,7 @@ const (
 	customerListOrder = ` ORDER BY ` + custSpentExpr + ` DESC, c.updated_at DESC`
 )
 
-// CustomerListMaxRows — batas aman GET /customers tanpa pagination (klien lama).
+// CustomerListMaxRows - batas aman GET /customers tanpa pagination (klien lama).
 const CustomerListMaxRows = 2000
 
 func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Customer, error) {
@@ -1065,14 +1065,14 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 	return customers, err
 }
 
-// CustomerPageSummary — ringkasan seluruh pelanggan tenant (bukan per halaman).
+// CustomerPageSummary - ringkasan seluruh pelanggan tenant (bukan per halaman).
 type CustomerPageSummary struct {
 	Total      int   `db:"total" json:"total"`
 	Active30d  int   `db:"active_30d" json:"active_30d"`
 	TotalSpent int64 `db:"total_spent" json:"total_spent"`
 }
 
-// FindByTenantPage — satu halaman pelanggan + total hasil pencarian + ringkasan.
+// FindByTenantPage - satu halaman pelanggan + total hasil pencarian + ringkasan.
 // [q] mencari nama (global/alias), telepon, email.
 func (r *Repository) FindByTenantPage(ctx context.Context, tenantID uuid.UUID, q, sort string, limit, offset int) ([]Customer, int, CustomerPageSummary, error) {
 	if limit <= 0 || limit > 200 {
@@ -1409,7 +1409,7 @@ func (r *Repository) GetPastHistory(ctx context.Context, customerID uuid.UUID, l
 	return history, err
 }
 
-// GetTransactionHistory — riwayat booking customer DALAM SATU tenant (admin view).
+// GetTransactionHistory - riwayat booking customer DALAM SATU tenant (admin view).
 // Wajib difilter tenant_id agar tidak bocor lintas-workspace.
 func (r *Repository) GetTransactionHistory(ctx context.Context, customerID, tenantID uuid.UUID, limit int) ([]RecentHistoryDTO, error) {
 	var history []RecentHistoryDTO

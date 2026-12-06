@@ -13,7 +13,7 @@ class CashSettings {
   final bool requireDailyClose;
 
   /// Penanda PIN laci: "4"/"6" (panjang PIN) bila aktif, '' = tanpa PIN. Hash
-  /// PIN rahasia & tak dikirim server — verifikasi lewat
+  /// PIN rahasia & tak dikirim server - verifikasi lewat
   /// POST /admin/cash/drawer/pin/verify ([CashController.verifyPin]).
   final String pinCode;
 

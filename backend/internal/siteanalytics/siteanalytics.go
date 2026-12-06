@@ -88,7 +88,7 @@ func trunc(s string, n int) string {
 	return s
 }
 
-// Track POST /public/site-events — dipanggil beacon di website publik tenant.
+// Track POST /public/site-events - dipanggil beacon di website publik tenant.
 // Selalu balas 204 untuk event valid agar beacon tak pernah mengganggu halaman.
 func (h *Handler) Track(c *gin.Context) {
 	var req trackReq

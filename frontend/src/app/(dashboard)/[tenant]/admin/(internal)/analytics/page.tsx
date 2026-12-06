@@ -1,6 +1,6 @@
 "use client";
 
-// Analitik lanjutan (Pro) Fase 1 — paritas mobile advanced_analytics_screen:
+// Analitik lanjutan (Pro) Fase 1 - paritas mobile advanced_analytics_screen:
 // insight otomatis, heatmap hari×jam (omzet), keterisian unit, kontribusi menu,
 // retensi, pelanggan berisiko hilang. Data GET /bookings/analytics-advanced
 // (booking + order kasir). Gate plan via ProRouteGate di layout admin.
@@ -144,7 +144,7 @@ export default function AdvancedAnalyticsPage() {
           ) : null}
 
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <Section title="Kapan paling ramai" hint="Omzet per hari & jam — makin gelap makin ramai.">
+            <Section title="Kapan paling ramai" hint="Omzet per hari & jam - makin gelap makin ramai.">
               {heat.length === 0 ? <Empty text="Belum ada transaksi pada periode ini." /> : <Heatmap cells={heat} />}
             </Section>
 
@@ -226,7 +226,7 @@ export default function AdvancedAnalyticsPage() {
 
             <Section title="Pelanggan berisiko hilang" hint="Pernah datang 2+ kali, tapi sudah 30+ hari tidak kembali.">
               {risk.length === 0 ? (
-                <Empty text="Belum ada — pelanggan rutinmu masih aktif." />
+                <Empty text="Belum ada - pelanggan rutinmu masih aktif." />
               ) : (
                 <Card className="divide-y divide-slate-100 py-1 dark:divide-white/5">
                   {risk.map((c) => (

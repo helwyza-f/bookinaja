@@ -4,7 +4,7 @@ import 'responsive.dart';
 import '../theme.dart';
 import 'adaptive_sheet.dart';
 
-/// Pemilih rentang tanggal custom (pengganti showDateRangePicker Material) —
+/// Pemilih rentang tanggal custom (pengganti showDateRangePicker Material) -
 /// gaya sama dengan kalender rentang web (report-period-bar): grid bulan,
 /// minggu mulai Senin, pita rentang biru, tanggal masa depan nonaktif.
 Future<DateTimeRange?> showRangeCalendarSheet(

@@ -1,4 +1,4 @@
-# Dev/Staging Fresh Start — Runbook
+# Dev/Staging Fresh Start - Runbook
 
 > Untuk **reset total data** di server dev/staging (bukan produksi) dan mulai
 > bersih. Jalankan **sendiri di server** (SSH milikmu). Semua perintah asumsi
@@ -30,7 +30,7 @@ docker volume ls | grep postgres
 # stop stack
 docker compose down
 
-# hapus volume DB (WIPE semua data Postgres) — pakai nama dari langkah 2
+# hapus volume DB (WIPE semua data Postgres) - pakai nama dari langkah 2
 docker volume rm <nama_volume_postgres>
 
 # nyalakan lagi → api re-run migrations pada DB kosong
@@ -55,7 +55,7 @@ curl -s http://localhost:<api_port>/api/v1/public/tenants
   kriteria "lengkap" (lihat gating di §Kriteria). Ini memang perilaku yang
   diinginkan.
 - Kalau hanya mau feed refresh **tanpa** wipe data: cukup langkah **4**
-  (FLUSHALL) — filter gating baru langsung terpakai di query berikutnya.
+  (FLUSHALL) - filter gating baru langsung terpakai di query berikutnya.
 
 ## Kriteria "tenant lengkap" (gating discover)
 Diberlakukan di `ListPublicTenants` (`backend/internal/tenant/repository.go`).

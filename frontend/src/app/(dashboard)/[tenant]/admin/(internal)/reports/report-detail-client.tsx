@@ -55,11 +55,11 @@ type ReportFilters = {
   to: string;
   status: string;
   method: string;
-  kasir: string; // nama kasir/staf ("all" = semua) — Pendapatan & Transaksi
+  kasir: string; // nama kasir/staf ("all" = semua) - Pendapatan & Transaksi
   source: string;
-  discount: string; // all | promo | any — filter transaksi berdiskon
-  promo: string; // kode promo (legacy) — dipakai hanya bila promoId kosong
-  promoId: string; // id promo (kunci stabil, tahan rename) — utamakan ini
+  discount: string; // all | promo | any - filter transaksi berdiskon
+  promo: string; // kode promo (legacy) - dipakai hanya bila promoId kosong
+  promoId: string; // id promo (kunci stabil, tahan rename) - utamakan ini
   promoLabel: string; // nama promo utk ditampilkan di chip (id tak ramah dibaca)
   resource: string; // nama resource (drill dari laporan Okupansi)
   page: number;
@@ -115,7 +115,7 @@ const configs: Record<ReportKind, ReportConfig> = {
   },
   deleted: {
     title: "Transaksi dihapus",
-    description: "Audit nota yang dihapus (soft-delete) — booking & penjualan langsung.",
+    description: "Audit nota yang dihapus (soft-delete) - booking & penjualan langsung.",
     filename: "bookinaja-transaksi-dihapus.csv",
     columns: ["jenis", "nomor", "pelanggan", "status", "total", "dibayar", "tanggal"],
     moneyColumns: ["total", "dibayar"],
@@ -194,7 +194,7 @@ export function ReportDetailClient({
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  // Kanal penjualan (Semua/Booking/Kasir) untuk laporan transaksi/omzet —
+  // Kanal penjualan (Semua/Booking/Kasir) untuk laporan transaksi/omzet -
   // dari izin + mode; terkunci bila staf hanya punya satu izin kanal.
   const ch = useReportChannel();
   const salesKind = kind === "revenue" || kind === "transactions";
@@ -209,7 +209,7 @@ export function ReportDetailClient({
         : { ...f, from: period.range.from, to: period.range.to, page: 1 },
     );
   }, [period.range.from, period.range.to]);
-  // Tren harian (server-agregat) — hanya untuk laporan bernilai uang & berperiode.
+  // Tren harian (server-agregat) - hanya untuk laporan bernilai uang & berperiode.
   const [series, setSeries] = useState<SeriesPoint[]>([]);
   const hasTrend = kind === "revenue";
   // Filter kasir & metode memakai opsi dinamis (dulu ikut hasTrend).
@@ -261,7 +261,7 @@ export function ReportDetailClient({
     void load();
   }, [load]);
 
-  // Ringkasan periode sebelumnya (span sama) untuk Δ% di hero — mirror prevSummary mobile.
+  // Ringkasan periode sebelumnya (span sama) untuk Δ% di hero - mirror prevSummary mobile.
   const [prevSummary, setPrevSummary] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     if (!["transactions", "revenue", "expenses"].includes(kind) || !filters.from || !filters.to) return;
@@ -286,7 +286,7 @@ export function ReportDetailClient({
     setFilters((current) => ({ ...current, page: 1, ...patch }));
   };
 
-  // Unduh laporan — SEMUA baris sesuai filter (bukan cuma halaman termuat), format
+  // Unduh laporan - SEMUA baris sesuai filter (bukan cuma halaman termuat), format
   // dokumen sama dgn laporan lain & mobile (lihat buildExportDoc).
   const buildDoc = async (): Promise<ReportDoc> => {
     const all: Record<string, unknown>[] = [];
@@ -340,7 +340,7 @@ export function ReportDetailClient({
       ) : null}
 
       <ReportSection label="Daftar" count={total}>
-        {/* Filter — mirror _filterBar mobile (grid 2 kolom) + cari (tambahan web). */}
+        {/* Filter - mirror _filterBar mobile (grid 2 kolom) + cari (tambahan web). */}
         <div className="space-y-2">
           <Input
             value={filters.search}
@@ -476,7 +476,7 @@ export function ReportDetailClient({
   );
 }
 
-/** Hero per laporan — SATU angka utama + konteks (mirror _DetailHero mobile). */
+/** Hero per laporan - SATU angka utama + konteks (mirror _DetailHero mobile). */
 function heroFor(
   kind: ReportKind,
   summary: Record<string, number>,
@@ -539,7 +539,7 @@ type RowView = {
   amount: string;
   amountTone?: "default" | "red" | "amber";
   pill?: { label: string; tone: PillTone };
-  /** Tujuan saat baris diklik (detail transaksi) — mirror _openTxn mobile. */
+  /** Tujuan saat baris diklik (detail transaksi) - mirror _openTxn mobile. */
   href?: string;
 };
 
@@ -558,7 +558,7 @@ const pillClasses: Record<PillTone, string> = {
   red: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
 };
 
-// Pil status bayar — paritas _payPill mobile.
+// Pil status bayar - paritas _payPill mobile.
 function payPill(status: unknown): { label: string; tone: PillTone } {
   const s = String(status || "").trim().toLowerCase();
   if (["settled", "paid", "lunas", "selesai", "dibayar"].includes(s)) return { label: "Lunas", tone: "green" };
@@ -645,7 +645,7 @@ function BarRow({ label, value, total, suffix, color }: { label: string; value: 
   );
 }
 
-// Bar chart kolom sederhana (tren harian) — paritas _TrendChart mobile.
+// Bar chart kolom sederhana (tren harian) - paritas _TrendChart mobile.
 function ColumnChart({ bars, color }: { bars: { value: number; label: string; hint: string }[]; color: string }) {
   if (bars.length === 0) return <ChartEmpty>Belum ada transaksi pada periode ini.</ChartEmpty>;
   const max = Math.max(...bars.map((b) => b.value), 0);
@@ -696,7 +696,7 @@ function ReportRichSection({
     return <Skeleton className="h-[164px] w-full rounded-2xl" />;
   }
 
-  // Tren harian omzet — Pendapatan & Transaksi.
+  // Tren harian omzet - Pendapatan & Transaksi.
   if (kind === "revenue" || kind === "transactions") {
     // Isi hari tanpa transaksi (server hanya kirim hari yang ada datanya) supaya
     // jarak antar batang mencerminkan waktu sebenarnya.
@@ -733,7 +733,7 @@ function ReportRichSection({
     );
   }
 
-  // Pembatalan per jenis (batal / no-show / refund) — dari baris termuat.
+  // Pembatalan per jenis (batal / no-show / refund) - dari baris termuat.
   if (kind === "cancellations") {
     const order: { key: string; label: string; dot: string; valueClass?: string }[] = [
       { key: "Dibatalkan", label: "Dibatalkan", dot: "bg-rose-500" },
@@ -762,7 +762,7 @@ function ReportRichSection({
     );
   }
 
-  // Transaksi dihapus — jumlah & nilai (dari ringkasan server).
+  // Transaksi dihapus - jumlah & nilai (dari ringkasan server).
   if (kind === "deleted") {
     const dibayar = Number(summary.paid || rows.reduce((s, r) => s + Number(r.dibayar || 0), 0));
     const bookingCount = Number(summary.booking_count ?? 0);
@@ -842,7 +842,7 @@ function rowView(kind: ReportKind, row: Record<string, unknown>): RowView {
     const sub = [
       resource && resource !== "-" ? resource : "",
       isPos && items > 0 ? `${items} item` : "",
-      kasir && kasir !== "-" && kasir !== "—" ? kasir : "",
+      kasir && kasir !== "-" && kasir !== "-" ? kasir : "",
       date,
     ]
       .filter(Boolean)
@@ -951,7 +951,7 @@ async function fetchReportRows(kind: ReportKind, filters: ReportFilters): Promis
 
 type SeriesPoint = { day: string; revenue: number; txn: number };
 
-// Tren harian server-agregat (/reports/timeseries) — ikut filter aktif.
+// Tren harian server-agregat (/reports/timeseries) - ikut filter aktif.
 async function fetchTrend(kind: ReportKind, filters: ReportFilters): Promise<SeriesPoint[]> {
   try {
     const params = buildReportParams(kind, filters);
@@ -1074,7 +1074,7 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
   if ((kind === "revenue" || kind === "transactions") && noshowForfeit > 0) {
     metrics.push({ label: "Hangus (batal / tidak hadir)", value: `− ${formatIDR(noshowForfeit)}` });
   }
-  // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
+  // Diskon loyalti (tukar poin) - terpisah dari diskon promo. Hanya tampil bila ada.
   const loyaltyDiscount = Number(summary.loyalty_discount || 0);
   const loyaltyPoints = Number(summary.loyalty_points_redeemed || 0);
   if (loyaltyDiscount > 0 || loyaltyPoints > 0) {
@@ -1186,7 +1186,7 @@ function AuditInsight({
   );
 }
 
-// Dokumen export per jenis — kolom & judul sama persis dgn export mobile
+// Dokumen export per jenis - kolom & judul sama persis dgn export mobile
 // (reports_screen.dart _buildDoc), tanggal "YYYY-MM-DD HH:mm", status bayar
 // Lunas/DP/Belum bayar, kanal Booking/Kasir.
 function buildExportDoc(kind: ReportKind, rows: Record<string, unknown>[], filters: ReportFilters): ReportDoc {

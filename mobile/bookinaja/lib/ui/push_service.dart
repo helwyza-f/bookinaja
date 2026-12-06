@@ -136,7 +136,7 @@ class PushService {
 
   /// Push (FCM) terbukti sampai walau WS realtime kadang tidak. Terbitkan event
   /// sintetis ke RealtimeBus dari data push (booking_id/order_id) agar layar
-  /// detail yang sedang terbuka menyegarkan diri — pemicu refresh yang andal
+  /// detail yang sedang terbuka menyegarkan diri - pemicu refresh yang andal
   /// tanpa bergantung koneksi WebSocket. Tipe pakai prefiks '.push' agar lolos
   /// filter layar (booking./order.) tanpa keliru dianggap event spesifik.
   void _bridgeToRealtime(Map<String, dynamic> data) {

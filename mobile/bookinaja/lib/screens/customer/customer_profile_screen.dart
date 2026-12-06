@@ -127,7 +127,7 @@ class CustomerProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           // --- Akun & aktivitas (notifikasi lewat lonceng di Jelajah;
-          //     loyalitas lewat kartu di atas — tak diulang di sini). ---
+          //     loyalitas lewat kartu di atas - tak diulang di sini). ---
           _sectionLabel('AKUN'),
           _group([
             _MenuItem(Icons.manage_accounts_outlined, 'Kelola akun', 'Profil, password, nomor WhatsApp',
@@ -142,7 +142,7 @@ class CustomerProfileScreen extends StatelessWidget {
           _sectionLabel('BANTUAN & INFORMASI'),
           _group([
             // Tampil hanya bila nomor WA support tersedia (runtime dari admin
-            // panel, fallback default build) — paritas gating sisi admin.
+            // panel, fallback default build) - paritas gating sisi admin.
             if (AppRuntimeConfig.instance.supportWhatsappEnabled)
               _MenuItem(Icons.chat_bubble_outline_rounded, 'Bantuan', 'Chat customer service via WhatsApp',
                   () => _openHelp(context), tint: BK.live),
@@ -304,8 +304,8 @@ class CustomerProfileScreen extends StatelessWidget {
           footer: 'Versi ${AppVersionInfo.plain}',
           sections: const [
             InfoSection(
-              body: 'Bookinaja adalah platform pemesanan yang menghubungkan kamu dengan berbagai tenant — '
-                  'mulai dari lapangan olahraga, studio, hingga tempat usaha lainnya — dalam satu aplikasi.',
+              body: 'Bookinaja adalah platform pemesanan yang menghubungkan kamu dengan berbagai tenant - '
+                  'mulai dari lapangan olahraga, studio, hingga tempat usaha lainnya - dalam satu aplikasi.',
             ),
             InfoSection(
               heading: 'Misi kami',
@@ -323,6 +323,6 @@ class _MenuItem {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  // Warna aksen ikon (opsional) — mis. hijau WhatsApp utk tile Bantuan.
+  // Warna aksen ikon (opsional) - mis. hijau WhatsApp utk tile Bantuan.
   final Color? tint;
 }

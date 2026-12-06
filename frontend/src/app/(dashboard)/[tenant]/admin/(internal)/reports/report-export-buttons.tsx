@@ -1,6 +1,6 @@
 "use client";
 
-// Tombol export laporan (PDF & Excel) — satu komponen untuk SEMUA laporan web,
+// Tombol export laporan (PDF & Excel) - satu komponen untuk SEMUA laporan web,
 // mirror tombol export mobile. Format dokumen seragam (lib/report-export
 // exportSections*): nama bisnis, "Laporan <section>", periode, waktu ekspor,
 // lalu tabel berjudul. Nama bisnis diisi otomatis dari sesi admin.

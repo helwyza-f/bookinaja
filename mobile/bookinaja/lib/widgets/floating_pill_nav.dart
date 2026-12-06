@@ -29,7 +29,7 @@ class FloatingPillNav extends StatelessWidget {
   final String? centerTooltip;
   // true saat menu speed-dial terbuka → tombol tengah berputar 45° (+ jadi ×).
   final bool centerExpanded;
-  // Orientasi: horizontal (dock bawah) atau vertical (dock kiri/kanan) — rail
+  // Orientasi: horizontal (dock bawah) atau vertical (dock kiri/kanan) - rail
   // ramping ikon saja saat vertical.
   final Axis axis;
 
@@ -62,7 +62,7 @@ class FloatingPillNav extends StatelessWidget {
       axis: axis,
     );
 
-    // VERTIKAL (dock kiri/kanan) — rail ramping ikon; item tinggi tetap, center
+    // VERTIKAL (dock kiri/kanan) - rail ramping ikon; item tinggi tetap, center
     // di tengah. Host yang memosisikan, jadi tanpa SafeArea/padding tepi.
     if (axis == Axis.vertical) {
       Widget vItem(Widget w) => SizedBox(height: 66, width: 60, child: w);
@@ -70,7 +70,7 @@ class FloatingPillNav extends StatelessWidget {
         width: 64,
         decoration: BoxDecoration(
           color: BK.card,
-          // Rounded-rect (bukan kapsul penuh) — container tinggi dgn rPill=999
+          // Rounded-rect (bukan kapsul penuh) - container tinggi dgn rPill=999
           // jadi lonjong/oval. 28 = sudut lembut tapi sisi tetap lurus.
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: BK.line),
@@ -157,7 +157,7 @@ class _CenterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Vertikal: TANPA padding horizontal (rail cuma 64px lebar — padding bikin
+    // Vertikal: TANPA padding horizontal (rail cuma 64px lebar - padding bikin
     // tombol 50px kepepet jadi oval). Horizontal: beri jarak kiri-kanan.
     final btn = Padding(
       padding: axis == Axis.vertical ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10),

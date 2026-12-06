@@ -1,4 +1,4 @@
-// PIN Manajer — PIN global per tenant untuk aksi krusial (hapus/batal transaksi,
+// PIN Manajer - PIN global per tenant untuk aksi krusial (hapus/batal transaksi,
 // buka laci manual). Server menolak aksi berpelindung dgn 403
 // {code: "MANAGER_PIN_REQUIRED" | "WRONG_PIN", action}; interceptor di lib/api.ts
 // lalu memanggil prompter (keypad, dipasang <ManagerPinGate/>) dan mengulang

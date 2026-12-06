@@ -11,10 +11,10 @@ class BkFeedbackSettings {
   static const _kHaptics = 'fx_haptics_on';
   static const _kSound = 'fx_sound_on';
 
-  /// Getah taktil aktif — default ON.
+  /// Getah taktil aktif - default ON.
   final ValueNotifier<bool> haptics = ValueNotifier<bool>(true);
 
-  /// Suara efek aktif — default OFF (konteks POS sering senyap).
+  /// Suara efek aktif - default OFF (konteks POS sering senyap).
   final ValueNotifier<bool> sound = ValueNotifier<bool>(false);
 
   SharedPreferences? _prefs;

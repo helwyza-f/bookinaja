@@ -105,7 +105,7 @@ type CreateBookingReq struct {
 	FormAnswers *[]bookingform.AnswerInput `json:"form_answers"`
 }
 
-// PreviewBookingReq — permintaan hitung harga+DP tanpa membuat booking.
+// PreviewBookingReq - permintaan hitung harga+DP tanpa membuat booking.
 // Dipakai app customer untuk menampilkan "bayar sekarang (DP)" sebelum commit.
 type PreviewBookingReq struct {
 	ResourceID    string   `json:"resource_id" binding:"required"`
@@ -118,7 +118,7 @@ type PreviewBookingReq struct {
 	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
 }
 
-// BookingPreviewResult — hasil hitung server-authoritative untuk satu pilihan.
+// BookingPreviewResult - hasil hitung server-authoritative untuk satu pilihan.
 type BookingPreviewResult struct {
 	GrandTotal         float64 `json:"grand_total"`
 	OriginalGrandTotal float64 `json:"original_grand_total"`
@@ -151,7 +151,7 @@ type OrderItem struct {
 	Quantity        int       `db:"quantity" json:"quantity"`
 	PriceAtPurchase float64   `db:"price_at_purchase" json:"price_at_purchase"`
 	Subtotal        float64   `db:"subtotal" json:"subtotal"`
-	// Snapshot opsi menu ({"options":[...]}) — paritas sales_order_items.metadata.
+	// Snapshot opsi menu ({"options":[...]}) - paritas sales_order_items.metadata.
 	Metadata *json.RawMessage `db:"metadata" json:"metadata,omitempty"`
 }
 
@@ -197,7 +197,7 @@ type BookingDetail struct {
 	// gating web + mobile; izin role tetap dicek klien & middleware).
 	AllowedActions *BookingAllowedActions `db:"-" json:"allowed_actions,omitempty"`
 	// CustomerLink: link login-otomatis ke detail booking (sama dgn link di WA
-	// konfirmasi) — untuk disalin admin & dikirim manual ke pelanggan.
+	// konfirmasi) - untuk disalin admin & dikirim manual ke pelanggan.
 	CustomerLink string `db:"-" json:"customer_link,omitempty"`
 }
 

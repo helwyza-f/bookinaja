@@ -1,4 +1,4 @@
-# Bookinaja Admin — cara menjalankan
+# Bookinaja Admin - cara menjalankan
 
 Toolchain sudah terpasang di laptop ini:
 
@@ -43,4 +43,4 @@ flutter build apk --debug
 - **Dashboard** (fungsional), **Antrean Booking** + filter (fungsional),
   **Booking Action Center** (fungsional, ada dialog konfirmasi)
 - Ops/Customer/Lainnya masih placeholder
-- Data contoh di `lib/data.dart` — nanti diganti REST API Go (routes `protected`)
+- Data contoh di `lib/data.dart` - nanti diganti REST API Go (routes `protected`)

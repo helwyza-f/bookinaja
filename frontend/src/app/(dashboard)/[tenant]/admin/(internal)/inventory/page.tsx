@@ -363,7 +363,7 @@ export default function InventoryPage() {
         right={
           <div className="flex items-center gap-2">
             {canAdjust && ingredients.length > 0 && view !== "opname" && (
-              <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk — stok bertambah & harga beli tersimpan">
+              <Button onClick={() => setReceiveOpen(true)} title="Catat barang masuk - stok bertambah & harga beli tersimpan">
                 <PackagePlus className="mr-2 h-4 w-4" /> Terima barang
               </Button>
             )}
@@ -467,7 +467,7 @@ export default function InventoryPage() {
               onClick={() => setView("opname")}
               className="flex w-full items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
             >
-              <ClipboardCheck className="h-4 w-4" /> Hitung stok sedang berjalan — lanjutkan
+              <ClipboardCheck className="h-4 w-4" /> Hitung stok sedang berjalan - lanjutkan
               <ChevronRight className="ml-auto h-4 w-4" />
             </button>
           )}
@@ -665,9 +665,9 @@ const FILTERS: [StockFilter, string, { on: string; off: string }][] = [
 ];
 const FILTER_HINT: Record<StockFilter, string> = {
   all: "Ketuk item untuk lihat riwayat & ubah stok.",
-  fresh: "Stok awal belum dicatat — isi lewat Terima barang.",
-  low: "Sudah di bawah batas minimum — saatnya belanja.",
-  out: "Stok 0 atau minus — segera isi ulang.",
+  fresh: "Stok awal belum dicatat - isi lewat Terima barang.",
+  low: "Sudah di bawah batas minimum - saatnya belanja.",
+  out: "Stok 0 atau minus - segera isi ulang.",
 };
 
 const HELP_POINTS: [string, string][] = [
@@ -865,7 +865,7 @@ function ReceiveDialog({
 }) {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [cost, setCost] = useState<Record<string, string>>({});
-  // Satuan input per bahan (kg/g/l/ml/pcs/satuan beli) — paritas _ReceiveScreen mobile.
+  // Satuan input per bahan (kg/g/l/ml/pcs/satuan beli) - paritas _ReceiveScreen mobile.
   const [unitSel, setUnitSel] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
@@ -1000,7 +1000,7 @@ function ReceiveDialog({
             );
           })}
         </div>
-        <div className="text-[11px] text-muted-foreground">Harga beli opsional — dipakai untuk hitung modal per porsi.</div>
+        <div className="text-[11px] text-muted-foreground">Harga beli opsional - dipakai untuk hitung modal per porsi.</div>
         <DialogFooter>
           <Button disabled={filled.length === 0 || saving} onClick={save} className="w-full sm:w-auto">
             {saving ? "Menyimpan…" : filled.length ? `Simpan ${filled.length} bahan` : "Simpan"}
@@ -1011,7 +1011,7 @@ function ReceiveDialog({
   );
 }
 
-// Hero ringkasan stok — PARITAS _stockHero inventory_screen.dart mobile.
+// Hero ringkasan stok - PARITAS _stockHero inventory_screen.dart mobile.
 // Nilai stok = Σ max(qty,0) × harga beli; Habis tak termasuk "Belum diisi".
 function PageHeader({ right }: { right?: React.ReactNode }) {
   return (
@@ -1032,11 +1032,11 @@ function PageHeader({ right }: { right?: React.ReactNode }) {
 
 // ---------------- Adjust dialog (restock / waste / manual) ----------------
 
-// ---------- Edit bahan baku (nama, satuan, harga beli, ambang) — mirror mobile _EditIngredientSheet ----------
+// ---------- Edit bahan baku (nama, satuan, harga beli, ambang) - mirror mobile _EditIngredientSheet ----------
 const INGREDIENT_UNIT_OPTIONS: { value: string; label: string }[] = [
-  { value: "g", label: "Berat — gram (mg, ons, kg)" },
-  { value: "ml", label: "Volume — ml (sdt, sdm, cup, liter)" },
-  { value: "pcs", label: "Hitungan — pcs (buah, butir, lusin)" },
+  { value: "g", label: "Berat - gram (mg, ons, kg)" },
+  { value: "ml", label: "Volume - ml (sdt, sdm, cup, liter)" },
+  { value: "pcs", label: "Hitungan - pcs (buah, butir, lusin)" },
   { value: "lembar", label: "Lembar" },
   { value: "sachet", label: "Sachet" },
   { value: "pack", label: "Pack" },
@@ -1066,7 +1066,7 @@ function EditIngredientDialog({
     ? INGREDIENT_UNIT_OPTIONS
     : [...INGREDIENT_UNIT_OPTIONS, { value: unit, label: unit }];
   // Ganti keluarga satuan (mis. pcs → gram) hanya bila bahan belum punya mutasi
-  // stok / belum dipakai resep — backend yang menolak; di sini cuma peringatan.
+  // stok / belum dipakai resep - backend yang menolak; di sini cuma peringatan.
   const familyChanged = !unitsInFamily(item.unit).includes(unit.trim().toLowerCase());
 
   async function remove() {
@@ -1127,7 +1127,7 @@ function EditIngredientDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit bahan — {item.name}</DialogTitle>
+          <DialogTitle>Edit bahan - {item.name}</DialogTitle>
           <DialogDescription>
             Ubah nama, satuan, harga beli, dan ambang pengingat stok menipis.
           </DialogDescription>
@@ -1229,14 +1229,14 @@ function AdjustDialog({
   const [unitCost, setUnitCost] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  // Catat sbg pembelian (default nyala) — masuk Pengeluaran "Pembelian stok",
+  // Catat sbg pembelian (default nyala) - masuk Pengeluaran "Pembelian stok",
   // tak mengurangi laba (biaya sudah lewat HPP saat terjual).
   const [recordPurchase, setRecordPurchase] = useState(true);
   const [vendor, setVendor] = useState("");
   const [payMethod, setPayMethod] = useState("Cash");
   // Satuan beli (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
   const familyBase = ["g", "ml"].includes(item.unit) ? item.unit : "pcs";
-  // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
+  // Default = satuan beli terakhir (diingat per item) - cegah "2" tercatat 2 g.
   const [buy, setBuy] = useState<BuyUnit>(() => savedBuyUnit(item));
   const qtyN = parseNum(qty) ?? 0;
   const costN = parseNum(unitCost) ?? 0;
@@ -1383,7 +1383,7 @@ function AdjustDialog({
                   <p className="text-sm font-semibold">Catat sebagai pembelian</p>
                   <p className="text-xs text-muted-foreground">
                     Total <b>Rp{formatIDR(purchaseTotal)}</b> masuk ke Pengeluaran (Pembelian stok). Tidak mengurangi
-                    laba dua kali — biayanya sudah dihitung sebagai HPP saat barang terjual.
+                    laba dua kali - biayanya sudah dihitung sebagai HPP saat barang terjual.
                   </p>
                 </div>
                 <Switch checked={recordPurchase} onCheckedChange={setRecordPurchase} />
@@ -1490,7 +1490,7 @@ function TrackingDialog({
     }
     const costDigits = cost.replace(/[^0-9]/g, "");
     const costN = costDigits === "" ? null : Number(costDigits);
-    // Kirim hanya bila diubah — harga beli rata-rata (pecahan) tak tertimpa pembulatan.
+    // Kirim hanya bila diubah - harga beli rata-rata (pecahan) tak tertimpa pembulatan.
     const costChanged = track && costN != null && costN !== Math.round(item.cost_price);
     setSaving(track ? "save" : "stop");
     try {
@@ -1692,7 +1692,7 @@ function SettingsDialog({
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Menu stok & badge stok akan disembunyikan, dan penjualan berhenti memotong
-                    stok/bahan otomatis. Data stok, resep, dan bahan baku tetap tersimpan — aktif
+                    stok/bahan otomatis. Data stok, resep, dan bahan baku tetap tersimpan - aktif
                     lagi begitu dinyalakan.
                   </div>
                   <div className="flex justify-end gap-2">
@@ -1746,7 +1746,7 @@ function OpnamePanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // Satuan hitung per baris (default: satuan beli tersimpan) — orang menimbang
+  // Satuan hitung per baris (default: satuan beli tersimpan) - orang menimbang
   // "1,2 kg", bukan 1200 g. Disimpan ke item agar sesi berikutnya ingat.
   const [units, setUnits] = useState<Record<string, PurchaseUnit>>({});
   const [confirm, setConfirm] = useState<null | "close" | "cancel">(null);
@@ -1789,7 +1789,7 @@ function OpnamePanel({
     }
   }
 
-  // Selisih per baris dari draft/tersimpan (fisik − sistem) — utk ringkasan tutup.
+  // Selisih per baris dari draft/tersimpan (fisik − sistem) - utk ringkasan tutup.
   const diffOf = (l: OpnameView["lines"][number]) => {
     const u = units[l.item_id] ?? savedBuyUnit(l);
     const raw = drafts[l.item_id] ?? (l.counted_qty != null ? String(l.counted_qty / u.factor) : "");
@@ -1859,7 +1859,7 @@ function OpnamePanel({
             <h3 className="font-semibold">Mulai sesi opname</h3>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground">
               Sistem akan mencatat stok saat ini sebagai pembanding. Kamu tetap bisa berjualan selama
-              opname — selisih dihitung saat ditutup.
+              opname - selisih dihitung saat ditutup.
             </p>
           </div>
           <Button onClick={start} disabled={busy}>
@@ -1903,7 +1903,7 @@ function OpnamePanel({
               {confirm === "cancel"
                 ? "Hitungan yang sudah kamu masukkan akan dibuang. Stok tidak berubah."
                 : changes.length === 0
-                  ? "Semua cocok — tidak ada selisih. Stok tetap."
+                  ? "Semua cocok - tidak ada selisih. Stok tetap."
                   : `${changes.length} item disesuaikan ke hasil hitung fisik:`}
             </DialogDescription>
           </DialogHeader>
@@ -1972,7 +1972,7 @@ function OpnamePanel({
                     ) : null}
                   </div>
                 </div>
-                {/* Samakan dgn sistem (fisik = sistem) — paritas mobile. */}
+                {/* Samakan dgn sistem (fisik = sistem) - paritas mobile. */}
                 <Button
                   variant="ghost"
                   size="icon"

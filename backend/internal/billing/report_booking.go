@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// BookingInsightRes — laporan "Booking" untuk tenant sewa/booking: ringkasan &
+// BookingInsightRes - laporan "Booking" untuk tenant sewa/booking: ringkasan &
 // funnel status, okupansi % per resource (jam terpakai vs jam buka × hari),
 // dan heatmap hari × jam berdasarkan jam MAIN (start/end_time), bukan jam bayar.
 type BookingInsightRes struct {
@@ -26,7 +26,7 @@ type BookingInsightRes struct {
 	Extras    BookingExtras    `json:"extras"`
 }
 
-// BookingPipeline — jadwal ke depan (tak tergantung rentang) & booking lewat
+// BookingPipeline - jadwal ke depan (tak tergantung rentang) & booking lewat
 // yang masih punya sisa tagihan.
 type BookingPipeline struct {
 	Next7Count   int                  `json:"next7_count" db:"next7_count"`
@@ -50,7 +50,7 @@ type BookingOverdueItem struct {
 	BalanceDue float64   `json:"balance_due" db:"balance_due"`
 }
 
-// BookingSources — asal booking (dibuat pelanggan online vs admin) & lead time.
+// BookingSources - asal booking (dibuat pelanggan online vs admin) & lead time.
 type BookingSources struct {
 	Online   int `json:"online" db:"online"`
 	Admin    int `json:"admin" db:"admin"`
@@ -60,7 +60,7 @@ type BookingSources struct {
 	Over7    int `json:"over_7" db:"over_7"`
 }
 
-// BookingCustomers — pelanggan baru vs kembali + reward loyalti terpakai.
+// BookingCustomers - pelanggan baru vs kembali + reward loyalti terpakai.
 type BookingCustomers struct {
 	Unique          int     `json:"unique" db:"unique_customers"`
 	New             int     `json:"new" db:"new_customers"`
@@ -71,7 +71,7 @@ type BookingCustomers struct {
 	PointsBookings  int     `json:"points_bookings" db:"points_bookings"`
 }
 
-// BookingExtras — pendapatan tambahan di luar paket utama.
+// BookingExtras - pendapatan tambahan di luar paket utama.
 type BookingExtras struct {
 	AddonBookings  int     `json:"addon_bookings" db:"addon_bookings"`
 	AddonRevenue   float64 `json:"addon_revenue" db:"addon_revenue"`

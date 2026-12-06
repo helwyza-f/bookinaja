@@ -8,7 +8,7 @@ class Workspace {
   final String role;
   final String plan;
   final String status;
-  // Fase grace (0 aktif | 1 soft | 2 friksi | 3 lock) & akhir masa — dari
+  // Fase grace (0 aktif | 1 soft | 2 friksi | 3 lock) & akhir masa - dari
   // tenants (server), untuk badge langganan di picker.
   final int gracePhase;
   final DateTime? periodEnd;
@@ -46,7 +46,7 @@ class Workspace {
     return d < 0 ? 0 : d;
   }
 
-  /// Deskriptor langganan untuk badge picker — sumber label/warna yang sama
+  /// Deskriptor langganan untuk badge picker - sumber label/warna yang sama
   /// dengan hero di hub Lainnya.
   SubView get subView => SubView.of(
         grace: gracePhase != 0,

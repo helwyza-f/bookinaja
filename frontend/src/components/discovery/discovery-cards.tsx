@@ -395,7 +395,7 @@ export function DiscoveryCompactCard({
   footer: string;
   onVisible?: () => void;
   onClick?: () => void;
-  /** true untuk kartu di atas lipatan (LCP) — memuat foto lebih awal. */
+  /** true untuk kartu di atas lipatan (LCP) - memuat foto lebih awal. */
   priority?: boolean;
 }) {
   const trackedRef = useRef(false);

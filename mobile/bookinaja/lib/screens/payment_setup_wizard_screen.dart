@@ -8,7 +8,7 @@ import 'payment_methods_settings.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Payment setup wizard — progress tracking untuk konfigurasi payment.
+/// Payment setup wizard - progress tracking untuk konfigurasi payment.
 /// Endpoint: GET /admin/payment-setup/status
 class PaymentSetupWizardScreen extends StatelessWidget {
   const PaymentSetupWizardScreen({super.key});
@@ -68,7 +68,7 @@ class _View extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        // Hero kesiapan (bukan lagi "X/3" — gateway tak dihitung sbg syarat).
+        // Hero kesiapan (bukan lagi "X/3" - gateway tak dihitung sbg syarat).
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

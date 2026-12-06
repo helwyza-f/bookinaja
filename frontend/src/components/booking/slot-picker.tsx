@@ -13,7 +13,7 @@ export type PickerSlot = {
   past: boolean;
 };
 
-// Klasifikasi periode jam-mulai — 3 bucket saja (selaras _periodOf mobile) biar
+// Klasifikasi periode jam-mulai - 3 bucket saja (selaras _periodOf mobile) biar
 // tab tak sampai 5 & lebih simpel dipindai: Pagi 00:00–12:59 · Siang 13:00–17:59
 // (gabung siang+sore) · Malam 18:00–23:59. Slot overnight (≥24j) = LANJUTAN sesi
 // malam → ikut "Malam" agar urut tepat setelah 23:xx (grup diurut by menit-mulai).
@@ -66,7 +66,7 @@ export function SlotPicker({
 
   const [active, setActive] = useState(groupOfSelected >= 0 ? groupOfSelected : 0);
 
-  // Ikut pindah ke periode slot terpilih saat `selected` berubah dari luar — mis.
+  // Ikut pindah ke periode slot terpilih saat `selected` berubah dari luar - mis.
   // prefill ?time= dari tap slot di PDP (di-set setelah slot termuat), atau
   // reschedule. Pola "sesuaikan state saat render" (bukan effect): hanya jalan
   // ketika `selected` benar-benar berubah. Klik slot user tak terpengaruh (slot
@@ -79,7 +79,7 @@ export function SlotPicker({
   }
 
   // Clamp saat render (bukan effect) agar tetap valid ketika set periode menyusut
-  // (ganti tanggal) — tak perlu setState di effect.
+  // (ganti tanggal) - tak perlu setState di effect.
   const act = Math.min(Math.max(active, 0), Math.max(0, groups.length - 1));
   if (groups.length === 0) return null;
 
@@ -92,7 +92,7 @@ export function SlotPicker({
   const activeGroup = groups[act];
   const activeAvail = activeGroup.slots.filter((s) => s.available).length;
 
-  // Periode berikutnya (melingkar) yang masih ada slot tersedia — untuk banner.
+  // Periode berikutnya (melingkar) yang masih ada slot tersedia - untuk banner.
   const nextAvailable = (() => {
     const n = groups.length;
     for (let k = 1; k <= n; k++) {
@@ -104,7 +104,7 @@ export function SlotPicker({
 
   const pastCount = activeGroup.slots.filter((s) => s.past).length;
   const future = activeGroup.slots.filter((s) => !s.past);
-  // Semua jam mulai hari ini sudah lewat (mis. paket 08–17 dibuka jam 18:00) —
+  // Semua jam mulai hari ini sudah lewat (mis. paket 08–17 dibuka jam 18:00) -
   // bukan "penuh"; arahkan pilih tanggal lain.
   const allPast = slots.length > 0 && slots.every((s) => s.past);
 
@@ -177,7 +177,7 @@ export function SlotPicker({
       {/* Pil ringkas slot lewat (ganti puluhan chip coret) */}
       {allPast ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs font-semibold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-          Jam paket ini untuk hari ini sudah lewat — pilih tanggal lain.
+          Jam paket ini untuk hari ini sudah lewat - pilih tanggal lain.
         </div>
       ) : pastCount > 0 && (
         <div className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-center text-[11px] font-semibold text-slate-400 dark:border-white/5 dark:bg-white/5 dark:text-slate-500">
@@ -241,7 +241,7 @@ export function SlotPicker({
           }}
         >
           <span className="flex-1">
-            Tak ada slot di {activeGroup.name.toLowerCase()} — lompat ke{" "}
+            Tak ada slot di {activeGroup.name.toLowerCase()} - lompat ke{" "}
             {groups[nextAvailable].name} (
             {groups[nextAvailable].slots.filter((s) => s.available).length}{" "}
             tersedia)

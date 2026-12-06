@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// Setelan nota di-cache per sesi (sekali fetch) — sama seperti mobile.
+// Setelan nota di-cache per sesi (sekali fetch) - sama seperti mobile.
 let _settingsCache: ReceiptSettings | null = null;
 async function loadReceiptSettings(): Promise<ReceiptSettings> {
   if (_settingsCache) return _settingsCache;
@@ -33,7 +33,7 @@ async function loadReceiptSettings(): Promise<ReceiptSettings> {
     _settingsCache = (data || {}) as ReceiptSettings;
     return _settingsCache;
   } catch {
-    // Jangan cache kegagalan — kalau di-cache, nota tanpa header/footer terus
+    // Jangan cache kegagalan - kalau di-cache, nota tanpa header/footer terus
     // sampai halaman di-reload.
     return {};
   }
@@ -50,7 +50,7 @@ const loadImage = (src: string) =>
 
 // Render nota WYSIWYG jadi PNG (kartu putih): logo (grayscale) + header
 // (judul/subjudul/alamat) mengikuti perataan, body monospace rata kiri, footer
-// mengikuti perataan. Ikut setelan nota (ReceiptDoc) — sama dgn preview & cetak.
+// mengikuti perataan. Ikut setelan nota (ReceiptDoc) - sama dgn preview & cetak.
 async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
   const scale = 2;
   const contentW = doc.paper === "80" ? 560 : 400;
@@ -66,7 +66,7 @@ async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
   const ink = "#1a1a1a";
   const faint = "#9aa0a6";
 
-  // Logo (opsional) — skala ke lebar wajar, grayscale meniru cetak thermal.
+  // Logo (opsional) - skala ke lebar wajar, grayscale meniru cetak thermal.
   let logo: HTMLImageElement | null = null;
   let logoW = 0;
   let logoH = 0;
@@ -167,7 +167,7 @@ async function renderReceiptImageBlob(doc: ReceiptDoc): Promise<Blob> {
     });
   }
 
-  // Wordmark Bookinaja (kecil, abu-abu, tengah) — hilang hanya untuk paket Pro.
+  // Wordmark Bookinaja (kecil, abu-abu, tengah) - hilang hanya untuk paket Pro.
   if (doc.wordmark) {
     y += 14;
     ctx.fillStyle = "#9aa0a6";

@@ -1,4 +1,4 @@
-// Model modul Inventory (stok) & stock opname — sisi tenant.
+// Model modul Inventory (stok) & stock opname - sisi tenant.
 
 int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 double _num(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -48,8 +48,8 @@ class InventoryItem {
   final bool trackStock;
   final double stockQty;
   final double? lowStockThreshold;
-  final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
-  /// Harga jual & dijual-tidaknya — untuk modal & untung per menu.
+  final double costPrice; // per satuan dasar - bisa pecahan (Rp0,24/ml)
+  /// Harga jual & dijual-tidaknya - untuk modal & untung per menu.
   final double price;
   final bool isSellable;
   /// Satuan beli terakhir (mis. "kg" ×1000); '' = belum pernah dipilih.
@@ -235,7 +235,7 @@ class RecipeLine {
   final String ingredientName;
   final String ingredientUnit;
   final double stockQty;
-  final double costPrice; // per satuan dasar — bisa pecahan (Rp0,24/ml)
+  final double costPrice; // per satuan dasar - bisa pecahan (Rp0,24/ml)
 
   const RecipeLine({
     required this.ingredientId,
@@ -344,7 +344,7 @@ class RecipeMenu {
 
   int get margin => itemPrice - hppPerPortion;
   int get marginPct => itemPrice > 0 ? (margin / itemPrice * 100).round() : 0;
-  String get portionLabel => portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi';
+  String get portionLabel => portions < 0 ? '-' : '${portions.toStringAsFixed(0)} porsi';
   String get status {
     if (portions < 0) return 'ok';
     if (portions <= 0) return 'out';

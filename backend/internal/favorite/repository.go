@@ -43,7 +43,7 @@ func (r *Repository) List(ctx context.Context, customerID uuid.UUID) ([]Favorite
 }
 
 // Exists cek cepat apakah satu tenant difavoritkan (untuk penanda hati di
-// detail tenant) — tanpa menarik seluruh daftar favorit.
+// detail tenant) - tanpa menarik seluruh daftar favorit.
 func (r *Repository) Exists(ctx context.Context, customerID, tenantID uuid.UUID) (bool, error) {
 	var exists bool
 	err := r.db.GetContext(ctx, &exists, `

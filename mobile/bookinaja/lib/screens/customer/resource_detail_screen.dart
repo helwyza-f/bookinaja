@@ -46,7 +46,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   bool _peekClosed = false;
   bool _peekLoading = false;
   bool _peekLoaded = false;
-  // Judul app bar muncul saat hero menciut — konsisten dgn halaman tenant.
+  // Judul app bar muncul saat hero menciut - konsisten dgn halaman tenant.
   final ScrollController _scroll = ScrollController();
   bool _collapsed = false;
 
@@ -390,7 +390,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       detail.bestBookablePackage == null
                             ? _unsupportedBookingCard(detail)
                             : _availabilityPanel(detail),
-                      // Alamat & peta sengaja tak ditampilkan di detail unit —
+                      // Alamat & peta sengaja tak ditampilkan di detail unit -
                       // lokasi cukup satu kali di profil tenant (hindari duplikasi).
                       const SizedBox(height: 120),
                     ],
@@ -537,7 +537,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
 
   Widget _availabilityPanel(_ResourceDetailData detail) {
     final best = detail.bestBookablePackage!;
-    // Slot-engine bersama dengan booking flow — satu sumber kebenaran.
+    // Slot-engine bersama dengan booking flow - satu sumber kebenaran.
     // Pakai window per-tanggal dari server (jadwal per-hari + hari libur);
     // fallback ke jam global tenant bila server tak mengirim.
     final hasServerWindow =
@@ -793,7 +793,7 @@ class _ResourceDetailData {
 
   List<String> get features => _parseFeatureList(description);
 
-  /// Tagline hero = daftar fasilitas dijoin ("A · B · C") — sesuai maksud form
+  /// Tagline hero = daftar fasilitas dijoin ("A · B · C") - sesuai maksud form
   /// admin (fasilitas tampil sebagai tagline singkat + chip). Fallback ke narasi
   /// "Tentang" bila fasilitas kosong.
   String get heroSummary {
@@ -803,7 +803,7 @@ class _ResourceDetailData {
     return 'Detail resource, paket, dan ketersediaan booking.';
   }
 
-  /// Narasi untuk kartu "Tentang" — field terpisah dari fasilitas, jadi tak
+  /// Narasi untuk kartu "Tentang" - field terpisah dari fasilitas, jadi tak
   /// pernah dobel dengan hero/chip.
   String get aboutBody => about.trim();
 

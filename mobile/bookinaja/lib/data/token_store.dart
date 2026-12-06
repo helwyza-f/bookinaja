@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Kunci `auth_role` ('staff' | 'customer') menentukan sesi mana yang aktif.
 ///
-/// Token & profil (PII) disimpan di [FlutterSecureStorage] — Keychain (iOS) /
+/// Token & profil (PII) disimpan di [FlutterSecureStorage] - Keychain (iOS) /
 /// EncryptedSharedPreferences ber-Keystore (Android), bukan prefs plaintext.
 /// Preferensi non-sensitif (last workspace) tetap di SharedPreferences agar
 /// bertahan lintas-logout untuk mempercepat login berikutnya.
@@ -24,7 +24,7 @@ class TokenStore {
   static const _kWsRole = 'ws_role';
   // Profil customer disimpan utuh sebagai JSON di satu kunci.
   static const _kCustomerJson = 'customer_json';
-  // Preferensi last workspace — sengaja bertahan walau logout, biar login berikutnya cepat.
+  // Preferensi last workspace - sengaja bertahan walau logout, biar login berikutnya cepat.
   static const _kLastWsSlug = 'last_ws_slug';
 
   // Semua kunci sesi yang pindah ke secure storage (untuk migrasi & clear).
@@ -37,7 +37,7 @@ class TokenStore {
     // param encryptedSharedPreferences sudah dihapus dari AndroidOptions.
     aOptions: AndroidOptions(),
     // iOS: item Keychain hanya bisa dibaca setelah unlock pertama, tetap ada
-    // walau app di-uninstall di beberapa OS — cukup untuk token sesi.
+    // walau app di-uninstall di beberapa OS - cukup untuk token sesi.
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 

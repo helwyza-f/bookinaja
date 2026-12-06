@@ -37,7 +37,7 @@ class BookingRepository {
     return BookingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
-  /// GET /bookings — daftar booking. [from]/[to] opsional (YYYY-MM-DD) untuk
+  /// GET /bookings - daftar booking. [from]/[to] opsional (YYYY-MM-DD) untuk
   /// mempersempit ke rentang tanggal di server (dipakai filter kalender/rentang);
   /// tanpa itu, backend mengembalikan semua booking tenant.
   Future<List<Booking>> listAll({String? from, String? to, String? by}) async {

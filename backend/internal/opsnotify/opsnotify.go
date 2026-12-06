@@ -31,7 +31,7 @@ const (
 	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
 )
 
-// Settings — disimpan sebagai JSON.
+// Settings - disimpan sebagai JSON.
 type Settings struct {
 	Enabled bool            `json:"enabled"`
 	GroupID string          `json:"group_id"`
@@ -186,7 +186,7 @@ func Notify(event, message string) {
 	}()
 }
 
-// NotifyWABAInbound — notif chat WABA masuk, dibatasi per kontak sesuai cooldown.
+// NotifyWABAInbound - notif chat WABA masuk, dibatasi per kontak sesuai cooldown.
 func NotifyWABAInbound(contactKey, name, phone, preview string) {
 	s, ok := current()
 	if !ok || !s.Enabled || s.GroupID == "" || !s.Events[EventWABAInbound] {

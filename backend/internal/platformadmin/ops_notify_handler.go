@@ -7,7 +7,7 @@ import (
 	"github.com/helwiza/backend/internal/opsnotify"
 )
 
-// GET /platform/ops-notify — setelan notifikasi grup WA tim (Fonnte).
+// GET /platform/ops-notify - setelan notifikasi grup WA tim (Fonnte).
 func (h *Handler) GetOpsNotify(c *gin.Context) {
 	s, err := opsnotify.Load(c.Request.Context())
 	if err != nil {
@@ -17,7 +17,7 @@ func (h *Handler) GetOpsNotify(c *gin.Context) {
 	c.JSON(http.StatusOK, s)
 }
 
-// PUT /platform/ops-notify — simpan setelan.
+// PUT /platform/ops-notify - simpan setelan.
 func (h *Handler) UpdateOpsNotify(c *gin.Context) {
 	var req opsnotify.Settings
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -32,7 +32,7 @@ func (h *Handler) UpdateOpsNotify(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Setelan notifikasi grup disimpan", "settings": s})
 }
 
-// POST /platform/ops-notify/test — kirim pesan tes ke grup (body {group_id} opsional).
+// POST /platform/ops-notify/test - kirim pesan tes ke grup (body {group_id} opsional).
 func (h *Handler) TestOpsNotify(c *gin.Context) {
 	var req struct {
 		GroupID string `json:"group_id"`

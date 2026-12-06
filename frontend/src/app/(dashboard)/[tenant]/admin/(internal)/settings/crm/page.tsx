@@ -1,6 +1,6 @@
 "use client";
 
-// CRM Retensi — daftar pelanggan tersegmen (RFM) untuk aksi retention & win-back.
+// CRM Retensi - daftar pelanggan tersegmen (RFM) untuk aksi retention & win-back.
 // Pilih segmen, edit pesan WhatsApp, kirim ke customer satu per satu.
 // Mirror crm_segments_screen.dart mobile. GET /admin/crm/segments?type=&lapsed_days=&limit=
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -56,7 +56,7 @@ const TEMPLATES: Record<string, string> = {
   loyal:
     "Halo {nama}, makasih ya sering mampir! Ada promo menarik yang sayang dilewatkan.",
   birthday:
-    "Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami — ada hadiah spesial menunggu.",
+    "Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami - ada hadiah spesial menunggu.",
   new: "Halo {nama}, senang kamu sudah mencoba kami! Yuk mampir lagi, ada penawaran buat kunjungan berikutnya.",
 };
 
@@ -69,9 +69,9 @@ function waNumber(raw: string): string {
 }
 
 function agoLabel(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
   if (days <= 0) return "hari ini";
   if (days === 1) return "kemarin";
@@ -163,7 +163,7 @@ export default function AdminCrmPage() {
           const rows = await fetchSegment(s.type);
           if (!cancelled) setCounts((prev) => ({ ...prev, [s.type]: rows.length }));
         } catch {
-          // Hitungan gagal — abaikan diam-diam.
+          // Hitungan gagal - abaikan diam-diam.
         }
       }
     })();
@@ -310,7 +310,7 @@ export default function AdminCrmPage() {
             Belum ada pelanggan di sini
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Segmen ini kosong untuk saat ini — coba segmen lain.
+            Segmen ini kosong untuk saat ini - coba segmen lain.
           </p>
         </div>
       ) : (

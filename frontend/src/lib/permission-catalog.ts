@@ -700,7 +700,7 @@ export const ROLE_PRESETS: { label: string; keys: readonly string[] }[] = [
 
 
 /** Izin yang otomatis ikut menyala (dan dikunci di editor peran) karena izin
- *  lain yang dipilih — mis. laporan keuangan ⇒ laporan penjualan booking &
+ *  lain yang dipilih - mis. laporan keuangan ⇒ laporan penjualan booking &
  *  kasir. Hanya implikasi yang ditampilkan sbg toggle di katalog peran. */
 export const ROLE_TOGGLE_IMPLIED_BY: Record<string, string> = {
   "reports.booking": "reports.finance",

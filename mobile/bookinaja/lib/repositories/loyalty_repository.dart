@@ -1,7 +1,7 @@
 import '../api/api_client.dart';
 
 /// Akses loyalitas customer: kartu stempel/membership per-tenant. (Poin global
-/// lama diparkir — tak lagi ditampilkan, lihat keputusan D1b.)
+/// lama diparkir - tak lagi ditampilkan, lihat keputusan D1b.)
 class LoyaltyRepository {
   LoyaltyRepository(this._api);
   final ApiClient _api;
@@ -78,7 +78,7 @@ class LoyaltyRepository {
     );
   }
 
-  /// Riwayat stempel pelanggan (ledger) — terbaru dulu, dgn saldo setelahnya.
+  /// Riwayat stempel pelanggan (ledger) - terbaru dulu, dgn saldo setelahnya.
   Future<List<StampHistoryEntry>> customerHistory(String customerId) async {
     final res = await _api.get('/admin/loyalty/customer/history?customer_id=$customerId&limit=100');
     final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
@@ -146,7 +146,7 @@ class LoyaltyCardView {
   final int rewardReserved; // hadiah terpasang di booking/order belum selesai
   final String qrToken;
   final String cardholder;
-  // Konfig poin (kind=points): nilai tukar & cara dapat poin — utk detail gamified.
+  // Konfig poin (kind=points): nilai tukar & cara dapat poin - utk detail gamified.
   final int rpPerPoint;
   final int earnPerAmount;
   final int earnPoints;
@@ -308,11 +308,11 @@ class LoyaltyActivity {
     final who = customerName.isEmpty ? 'Pelanggan' : customerName;
     switch (reason) {
       case 'redeem_reward':
-        return '$who — tebus hadiah';
+        return '$who - tebus hadiah';
       case 'reverse':
-        return '$who — stempel dibatalkan';
+        return '$who - stempel dibatalkan';
       default:
-        return '$who — +${delta.round()} stempel';
+        return '$who - +${delta.round()} stempel';
     }
   }
 }

@@ -1,4 +1,4 @@
-// Order langganan (riwayat pembayaran) — model + helper bersama untuk layar
+// Order langganan (riwayat pembayaran) - model + helper bersama untuk layar
 // Riwayat & Detail pembayaran. Selaras SubscriptionOrder mobile; backend
 // mengirim field PascalCase (GORM) atau snake_case, jadi dibaca keduanya.
 export type BillingOrder = {

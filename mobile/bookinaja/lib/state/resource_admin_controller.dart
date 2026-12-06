@@ -3,7 +3,7 @@ import '../models/admin_resource.dart';
 import '../repositories/resource_admin_repository.dart';
 import 'async_value.dart';
 
-/// State daftar resource — muat, toggle aktif/nonaktif, hapus.
+/// State daftar resource - muat, toggle aktif/nonaktif, hapus.
 class ResourcesController extends ChangeNotifier {
   ResourcesController(this._repo) {
     load();
@@ -49,7 +49,7 @@ class ResourcesController extends ChangeNotifier {
   }
 
   /// Pindahkan item hasil drag ([oldIndex] → [newIndex], index sudah
-  /// disesuaikan — onReorderItem) lalu simpan; rollback bila gagal.
+  /// disesuaikan - onReorderItem) lalu simpan; rollback bila gagal.
   Future<bool> reorder(int oldIndex, int newIndex) async {
     final list = List<ResourceListItem>.of(items);
     if (savingOrder || oldIndex < 0 || oldIndex >= list.length) return true;
@@ -141,7 +141,7 @@ class ResourcesController extends ChangeNotifier {
   }
 }
 
-/// State layar detail/edit satu resource — data utama + items (opsi & addon).
+/// State layar detail/edit satu resource - data utama + items (opsi & addon).
 class ResourceDetailController extends ChangeNotifier {
   ResourceDetailController(this._repo, this._id) {
     load();
@@ -180,7 +180,7 @@ class ResourceDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mode atur urutan paket (opsi harga) — pola sama dgn layar Resource:
+  /// Mode atur urutan paket (opsi harga) - pola sama dgn layar Resource:
   /// tahan & seret, urutan disimpan otomatis saat dilepas.
   List<ResourceItem>? orderMain;
   bool savingOrder = false;
@@ -197,7 +197,7 @@ class ResourceDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Pindahkan paket ([oldIndex] → [newIndex], index sudah disesuaikan —
+  /// Pindahkan paket ([oldIndex] → [newIndex], index sudah disesuaikan -
   /// onReorderItem) lalu simpan; rollback bila gagal.
   Future<bool> reorderItem(int oldIndex, int newIndex) async {
     final list = orderMain;

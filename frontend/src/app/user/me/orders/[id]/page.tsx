@@ -160,7 +160,7 @@ export default function CustomerOrderDetailPage() {
     if (busy) return;
     if (
       !window.confirm(
-        "Batalkan pesanan? Pesanan ini belum dibayar — pembatalan gratis, tanpa biaya. Hanya bisa sebelum dapur mulai menyiapkan.",
+        "Batalkan pesanan? Pesanan ini belum dibayar - pembatalan gratis, tanpa biaya. Hanya bisa sebelum dapur mulai menyiapkan.",
       )
     )
       return;

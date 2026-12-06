@@ -101,7 +101,7 @@ func (r *Repository) ListAccounts(ctx context.Context) ([]Account, error) {
 
 // UpsertContactInbound menyimpan kontak untuk pesan MASUK: set last_inbound_at,
 // naikkan unread, dan "buka kembali" percakapan yang sudah resolved. Mengembalikan
-// apakah kontak baru dibuat (xmax=0 = INSERT, andal — bukan heuristik timestamp).
+// apakah kontak baru dibuat (xmax=0 = INSERT, andal - bukan heuristik timestamp).
 func (r *Repository) UpsertContactInbound(ctx context.Context, accountID uuid.UUID, phone, name string, inboundAt *time.Time) (c *Contact, inserted bool, err error) {
 	c = &Contact{}
 	err = r.db.QueryRowxContext(ctx, `

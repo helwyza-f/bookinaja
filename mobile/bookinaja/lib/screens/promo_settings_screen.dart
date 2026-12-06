@@ -176,7 +176,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
   }
 
   /// Segmented control status dengan indikator yang MENGGESER (bukan crossfade
-  /// warna) — mulus saat pindah, dan ganti filter tak memunculkan loading penuh.
+  /// warna) - mulus saat pindah, dan ganti filter tak memunculkan loading penuh.
   Widget _statusFilter() {
     const options = [('', 'Semua'), ('active', 'Aktif'), ('inactive', 'Nonaktif')];
     final selectedIndex = options.indexWhere((e) => e.$1 == _status);
@@ -246,7 +246,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
           padding: EdgeInsets.zero,
           child: IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // Blok diskon (kiri) — menonjol, warnanya ikut status.
+              // Blok diskon (kiri) - menonjol, warnanya ikut status.
               Container(
                 width: 84,
                 decoration: BoxDecoration(

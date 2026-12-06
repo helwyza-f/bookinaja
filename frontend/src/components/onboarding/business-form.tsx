@@ -63,7 +63,7 @@ const categories: { id: string; label: string; mode: string; icon: LucideIcon }[
   { id: "other", label: "Lainnya", mode: "", icon: Sparkles },
 ];
 
-// Mode aplikasi — mirror mobile create_workspace (app_mode).
+// Mode aplikasi - mirror mobile create_workspace (app_mode).
 const modes: { id: string; label: string; desc: string; example: string; icon: LucideIcon }[] = [
   { id: "booking_pos", label: "Booking + Kasir", desc: "Pelanggan booking jam/tempat, kamu juga jual makanan, minuman atau produk.", example: "Rental PS, futsal, billiard", icon: Layers },
   { id: "booking_only", label: "Booking saja", desc: "Pelanggan pilih jadwal lalu bayar.", example: "Studio foto, coworking, ruang meeting", icon: CalendarCheck },
@@ -132,7 +132,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
 
   function pickCategory(id: string) {
     setCategory(id);
-    // Bidang usaha menyarankan mode — selama owner belum memilih mode sendiri.
+    // Bidang usaha menyarankan mode - selama owner belum memilih mode sendiri.
     const suggested = categories.find((c) => c.id === id)?.mode;
     if (suggested && !modeTouched) setMode(suggested);
   }

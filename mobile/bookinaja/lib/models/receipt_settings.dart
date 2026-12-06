@@ -46,8 +46,8 @@ class ReceiptSettings {
   final String logoUrl; // logo khusus struk (dikonversi B&W saat cetak)
   final String address; // alamat yang tampil di struk
   final String paperSize; // '58' | '80' (mm)
-  final String headerAlign; // 'left' | 'center' | 'right' — blok logo/judul/alamat
-  final String footerAlign; // 'left' | 'center' | 'right' — blok footer
+  final String headerAlign; // 'left' | 'center' | 'right' - blok logo/judul/alamat
+  final String footerAlign; // 'left' | 'center' | 'right' - blok footer
 
   const ReceiptSettings({
     this.title = '',
@@ -83,11 +83,11 @@ class ReceiptSettings {
 
   static const _divider = '--------------------------------';
 
-  /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) — header (judul,
+  /// Susun teks nota lengkap untuk DIBAGIKAN (WhatsApp) - header (judul,
   /// subjudul, alamat sesuai toggle) + body + footer. Nama tenant TIDAK dicetak
   /// baris sendiri (identitas via logo/judul) agar paritas dgn cetak & preview.
   /// [tenantName] (dari profil) dicetak sebagai baris pertama HANYA bila toggle
-  /// [showTenantName] aktif — berguna untuk teks WA yang tak punya logo.
+  /// [showTenantName] aktif - berguna untuk teks WA yang tak punya logo.
   static String composeReceiptText({
     required ReceiptSettings s,
     required String tenantName,
@@ -144,7 +144,7 @@ class ReceiptSettings {
     return lines.join('\n');
   }
 
-  /// Template default (semua baris tampil) — dipakai backend saat kosong.
+  /// Template default (semua baris tampil) - dipakai backend saat kosong.
   static final String defaultTemplate = buildTemplate();
 
   /// Template efektif yang dikirim ke backend, dirakit dari toggle saat ini.
@@ -322,7 +322,7 @@ class ReceiptSettings {
     };
   }
 
-  /// Blok rincian transaksi (tanpa header & footer) — monospace, rata kiri.
+  /// Blok rincian transaksi (tanpa header & footer) - monospace, rata kiri.
   /// Dipakai preview terstruktur & cetak tes. [posOnly]=true menampilkan gaya
   /// struk kasir (order, tanpa booking/DP) agar cocok dengan cetak POS nyata;
   /// selain itu gaya booking (dengan unit/DP). Untuk transaksi nyata, POS
@@ -349,7 +349,7 @@ class ReceiptSettings {
     return lines.join('\n');
   }
 
-  /// Sampel struk gaya kasir (pos_only) — selaras dengan cetak POS nyata.
+  /// Sampel struk gaya kasir (pos_only) - selaras dengan cetak POS nyata.
   String _renderBodyPos() {
     final lines = <String>[
       'No. Order   : SO-20260828-1024',
@@ -369,7 +369,7 @@ class ReceiptSettings {
     return lines.join('\n');
   }
 
-  /// Render struk penuh (header+body+footer) dengan data contoh — dipakai
+  /// Render struk penuh (header+body+footer) dengan data contoh - dipakai
   /// sebagai fallback teks polos.
   String renderPreview() {
     var out = composedTemplate;

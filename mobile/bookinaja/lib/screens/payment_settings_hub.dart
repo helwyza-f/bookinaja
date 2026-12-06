@@ -11,13 +11,13 @@ import 'payment_setup_wizard_screen.dart';
 import 'booking_dp_settings.dart';
 import 'cancellation_settings.dart';
 
-/// Hub tunggal untuk semua hal pembayaran & kebijakan uang — menyatukan yang
+/// Hub tunggal untuk semua hal pembayaran & kebijakan uang - menyatukan yang
 /// dulu tersebar di level atas hub "Lainnya" (metode, nota) dan di dalam
 /// "Pengaturan lanjutan" (gateway, cash drawer, DP, self-order, pembatalan).
 ///
 /// Dua section:
-///   METODE & TRANSAKSI — cara terima & catat uang (metode, gateway, laci, nota).
-///   KEBIJAKAN          — aturan kapan & berapa customer bayar (DP, self-order, batal).
+///   METODE & TRANSAKSI - cara terima & catat uang (metode, gateway, laci, nota).
+///   KEBIJAKAN          - aturan kapan & berapa customer bayar (DP, self-order, batal).
 class PaymentSettingsHubScreen extends StatelessWidget {
   const PaymentSettingsHubScreen({super.key});
 
@@ -43,11 +43,11 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               'Transfer, e-wallet, QRIS, tunai',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentMethodsSettingsScreen()))),
           // Bookinaja Pay ditunda (2026-11): tile disembunyikan.
-          // Cash drawer & Nota/struk dipindah ke "Pengaturan" (Lainnya) — itu
+          // Cash drawer & Nota/struk dipindah ke "Pengaturan" (Lainnya) - itu
           // setelan POS/perangkat, bukan metode/kebijakan pembayaran.
           const SizedBox(height: 18),
 
-          // KEBIJAKAN — khusus booking (DP & pembatalan). Alur bayar self-order
+          // KEBIJAKAN - khusus booking (DP & pembatalan). Alur bayar self-order
           // F&B TIDAK di sini: sudah diatur di layar "Terima pesanan customer"
           // (bagian "Alur pembayaran pesanan"), jadi tak diduplikasi.
           if (auth.bookingEnabled) ...[

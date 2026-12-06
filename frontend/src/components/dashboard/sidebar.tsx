@@ -86,7 +86,7 @@ export function Sidebar({
 
   // Nav utama = destinasi HARIAN (mirror bottom-nav mobile). Semua modul lain
   // (katalog, master data, keuangan, pengaturan, growth) hidup di hub tunggal
-  // /admin/more — satu pintu "Lainnya", bukan collapsible. (IA F2)
+  // /admin/more - satu pintu "Lainnya", bukan collapsible. (IA F2)
   const primaryItems = visibleOperationalItems.filter((i) => !i.secondary);
   // Pinned: pintu Settings dilebur ke "Lainnya" (hub), jadi disaring di sini.
   const pinnedUtilityItems = visibleUtilityItems.filter(

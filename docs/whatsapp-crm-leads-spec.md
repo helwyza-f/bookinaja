@@ -1,4 +1,4 @@
-# WhatsApp CRM & Leads — Spec (Fase 1 Model A, siap Model B)
+# WhatsApp CRM & Leads - Spec (Fase 1 Model A, siap Model B)
 
 Status: **draft / belum diimplement**
 Tanggal: 2026-09-24
@@ -8,7 +8,7 @@ Owner: platform (Bookinaja)
 
 Satu WABA milik Bookinaja (verified + approved + payment terpasang) dipakai untuk
 **CRM leads + WA inbox** milik tim Bookinaja. UI-nya di **admin.bookinaja.com**
-(bukan subdomain baru, bukan dashboard tenant — audiensnya tim platform).
+(bukan subdomain baru, bukan dashboard tenant - audiensnya tim platform).
 
 Keputusan kunci: **engine WA di backend dibangun multi-tenant & metered sejak
 Fase 1**, walau sekarang cuma ada satu `whatsapp_account` (milik platform). Naik
@@ -22,7 +22,7 @@ billing, **tanpa rombak skema atau routing**.
 | Bayar Meta | Bookinaja (nomor sendiri) | Bookinaja rebill ke merchant |
 | Audiens UI | Tim platform (admin) | + Merchant (dashboard tenant) |
 | Butuh Tech Provider? | ❌ Tidak | ✅ Ya |
-| Perubahan skema | — | tambah row owner_type=tenant + billing |
+| Perubahan skema | - | tambah row owner_type=tenant + billing |
 
 Referensi keputusan: memori `customer-crm-module`, `publish-gate-landing-data`
 (pola config platform di admin), `bluegreen-deploy` (alasan hindari subdomain).
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS idx_leads_stage ON leads(stage, last_activity_at DESC);
 ```
 
-## 3. Backend — package `whatsapp` (perluas yang sudah ada)
+## 3. Backend - package `whatsapp` (perluas yang sudah ada)
 
 Sekarang: `Verify` + `Receive` + `logInbound` (env-based, single). Ubah jadi
 account-aware tapi tetap kompatibel.
@@ -148,11 +148,11 @@ account-aware tapi tetap kompatibel.
   sudah dipakai di project; jangan plaintext). Set lewat admin Settings.
 
 ### Idempotency & keamanan
-- Dedup pakai `UNIQUE(account_id, wa_message_id)` — Meta retry aman.
+- Dedup pakai `UNIQUE(account_id, wa_message_id)` - Meta retry aman.
 - Ack 200 cepat, proses async bila perlu (Meta retry agresif).
 - Validasi `X-Hub-Signature-256` tetap wajib.
 
-## 4. API (admin, protected — platform admin only)
+## 4. API (admin, protected - platform admin only)
 
 ```
 GET    /api/admin/wa/accounts                 daftar akun WA
@@ -171,9 +171,9 @@ Reuse gate/auth admin yang sudah ada (identity store `accounts`, memori
 ## 5. Frontend admin.bookinaja.com
 
 Tambah di `admin/src/app/(app)`:
-- **`wa-inbox/`** — daftar thread + panel chat (kirim balasan, badge 24h window;
+- **`wa-inbox/`** - daftar thread + panel chat (kirim balasan, badge 24h window;
   di luar window paksa pilih template).
-- **`leads/`** — papan pipeline (kolom stage: new→contacted→demo→trial→won/lost),
+- **`leads/`** - papan pipeline (kolom stage: new→contacted→demo→trial→won/lost),
   drag/ubah stage, PIC, catatan, tombol "Convert → tenant".
 - Nyambung dengan menu existing `lifecycle`/`broadcast`/`customers`.
 

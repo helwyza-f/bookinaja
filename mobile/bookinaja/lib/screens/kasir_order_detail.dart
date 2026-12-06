@@ -128,7 +128,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
         actions: [
           // Bon terbuka: cetak / kirim TAGIHAN (status "Belum dibayar"/"Belum
-          // lunas") — mis. diminta pelanggan sebelum bayar.
+          // lunas") - mis. diminta pelanggan sebelum bayar.
           if (order != null && _isOpen) ...[
             IconButton(
               tooltip: 'Cetak tagihan',
@@ -141,7 +141,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               icon: const Icon(Icons.chat_outlined),
             ),
           ],
-          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
+          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 -
           // jarang dipakai & tak perlu dominan. Hanya order terminal + izin.
           if (order != null && _canDeleteOrder(order))
             PopupMenuButton<String>(
@@ -194,7 +194,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     );
   }
 
-  /// CTA cetak nota di bawah untuk order yang sudah ditutup/terminal — reprint
+  /// CTA cetak nota di bawah untuk order yang sudah ditutup/terminal - reprint
   /// bila auto-print gagal. Order terbuka memakai _actionsBar (bayar/tambah).
   Widget _printCta(PosOrder order) => SafeArea(
         top: false,
@@ -252,7 +252,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return terminal && context.read<AuthController>().can(Perm.ordersDelete);
   }
 
-  // Pusatkan & batasi lebar KONTEN body di tablet (720) — konsisten dgn detail
+  // Pusatkan & batasi lebar KONTEN body di tablet (720) - konsisten dgn detail
   // booking. crossStretch membatasi tinggi ListView agar bisa di-scroll.
   Widget _tabletCenter(BuildContext context, Widget child) {
     if (!context.isTablet) return child;
@@ -266,7 +266,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     );
   }
 
-  // Pusatkan bottom bar di tablet tanpa Expanded/stretch — di slot
+  // Pusatkan bottom bar di tablet tanpa Expanded/stretch - di slot
   // bottomNavigationBar, Row+Spacer bikin tinggi bar melar & menghimpit body.
   // Center(heightFactor: 1) menyusut ke tinggi bar, hanya batasi lebar 720.
   Widget _tabletBottomCenter(BuildContext context, Widget child) {
@@ -284,7 +284,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        // Hero seragam (kit) — chip status berkode-warna, judul = no. order.
+        // Hero seragam (kit) - chip status berkode-warna, judul = no. order.
         DetailHero(
           title: order.orderNumber,
           subtitle: _time(order.createdAt),
@@ -302,7 +302,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               ? StatRow('Sisa', 'Rp${rupiah(order.balanceDue)}', valueColor: BK.pend)
               : const StatRow('Status', 'Lunas', valueColor: BK.live),
         ]),
-        // Subtotal sebelum potongan — tanpa baris ini Total tampak tak cocok
+        // Subtotal sebelum potongan - tanpa baris ini Total tampak tak cocok
         // dengan jumlah harga item saat ada promo/aturan harga.
         if (order.items.isNotEmpty &&
             (order.discountAmount > 0 || order.ruleDiscount != 0 || order.loyaltyPointsUsed > 0)) ...[
@@ -443,7 +443,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   Future<void> _openPromoSheet(PosOrder order) async {
     final pos = context.read<PosController>();
     final blocked = order.loyaltyPointsUsed > 0
-        ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.'
+        ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.'
         : null;
     final applied = await showAdaptiveSheet<bool>(
       context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
@@ -485,7 +485,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     setState(() => _acting = true);
     // Order dihapus dianggap TAK PERNAH masuk kas: "penjualan tunai" / "kas
     // seharusnya" kini dihitung server dari order HIDUP saja (deleted_at IS
-    // NULL), jadi menghapus otomatis mengeluarkannya dari rekonsiliasi laci —
+    // NULL), jadi menghapus otomatis mengeluarkannya dari rekonsiliasi laci -
     // tanpa perlu ledger pembalik (yang justru akan dobel-kurang). Lihat
     // backend cash.SessionCashReceipts.
     try {
@@ -503,7 +503,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   // ---------------- Riwayat / timeline ----------------
 
-  /// Gabungkan item identik (nama + harga satuan) jadi satu kartu — mencegah
+  /// Gabungkan item identik (nama + harga satuan) jadi satu kartu - mencegah
   /// dua kartu untuk item sama yang ditambah pada waktu berbeda. Kuantitas dan
   /// subtotal dijumlahkan; waktu paling awal dipertahankan.
   List<PosOrderLine> _mergedItems(List<PosOrderLine> raw) {
@@ -555,7 +555,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     ];
   }
 
-  /// Timeline utama: pakai event-log dari backend bila tersedia (akurat —
+  /// Timeline utama: pakai event-log dari backend bila tersedia (akurat -
   /// mencatat tiap bayar termasuk tunai & pembayaran kedua). Untuk order lama
   /// (sebelum fitur event) jatuh ke [_inferTimeline] berbasis timestamp.
   List<_TlEvent> _buildTimeline(PosOrder o) {
@@ -677,7 +677,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Widget _actionsBar(PosOrder order) {
     // Bon prabayar (tagihan sudah lunas tapi masih terbuka): aksi utama adalah
-    // menutup bon (/close), bukan membayar lagi — settle manual akan ditolak
+    // menutup bon (/close), bukan membayar lagi - settle manual akan ditolak
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
     final canCancel = order.canCancel;
@@ -883,7 +883,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Section pembayaran yang perlu ditinjau: attempt menunggu verifikasi (dengan
-  /// ATAU tanpa bukti — mis. cash / metode tanpa upload) + attempt berbukti.
+  /// ATAU tanpa bukti - mis. cash / metode tanpa upload) + attempt berbukti.
   List<Widget> _proofSection(PosOrder order) {
     // Pending = perlu ditindak → kartu penuh (gambar besar + Terima/Tolak).
     // Lama & berbukti = riwayat → baris ringkas (thumbnail kecil) agar tak makan
@@ -1030,7 +1030,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               const Text('Ketuk untuk perbesar', style: BKText.hintN),
             ]),
           ] else ...[
-            // Metode tanpa lampiran (cash / transfer tanpa upload) — tetap bisa
+            // Metode tanpa lampiran (cash / transfer tanpa upload) - tetap bisa
             // diverifikasi manual oleh kasir.
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1049,19 +1049,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             const SizedBox(height: 8),
             Text('Catatan: ${a.payerNote}', style: BKText.captionN.copyWith(color: BK.ink2)),
           ],
-          // QRIS Bookinaja diverifikasi tim Bookinaja — tenant tak bisa verifikasi manual.
+          // QRIS Bookinaja diverifikasi tim Bookinaja - tenant tak bisa verifikasi manual.
           if (a.isPending && a.isBookinajaManaged) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Text(
-                'Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                'Diverifikasi oleh tim Bookinaja - verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
               ),
             ),
           ]
-          // CTA verifikasi — muncul untuk attempt yang masih menunggu keputusan.
+          // CTA verifikasi - muncul untuk attempt yang masih menunggu keputusan.
           else if (a.isPending && a.id.isNotEmpty) ...[
             const SizedBox(height: 12),
             Row(children: [
@@ -1312,7 +1312,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ]),
         ),
       ],
-      // Kontrol penyiapan (dapur/kasir) — hanya self-order yang masih berjalan.
+      // Kontrol penyiapan (dapur/kasir) - hanya self-order yang masih berjalan.
       if (order.isSelfOrder && order.status != 'completed' && order.status != 'cancelled') ...[
         const SizedBox(height: 10),
         _fulfillmentControl(order),
@@ -1330,7 +1330,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   Widget _fulfillmentControl(PosOrder order) {
     final current = order.fulfillmentStatus;
     // "Bayar di depan" belum lunas: dapur ditahan (proyeksi backend
-    // 'awaiting_payment'). Tampilkan terkunci — guard final tetap di server.
+    // 'awaiting_payment'). Tampilkan terkunci - guard final tetap di server.
     if (current == 'awaiting_payment') {
       // Customer sudah mengirim pembayaran (menunggu verifikasi)? Ubah pesan agar
       // kasir tahu bola ada di dia (tinjau bukti di atas), bukan menunggu customer.
@@ -1346,7 +1346,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               Icons.lock_clock_rounded,
               BK.crit,
               'Menunggu pembayaran',
-              'Kebijakan bayar di depan — selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
+              'Kebijakan bayar di depan - selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
             );
       return Container(
         padding: const EdgeInsets.all(14),
@@ -1391,7 +1391,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
               child: Text(
                 // "Tandai siap" tetap mengirim notif "pesanan siap" ke customer
-                // (push + inbox) di backend — tak perlu diembel-embelkan di label.
+                // (push + inbox) di backend - tak perlu diembel-embelkan di label.
                 next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),

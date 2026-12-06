@@ -200,7 +200,7 @@ export default function ResourceBookingDetail() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Tukar poin loyalti (Fase 1b). Hanya untuk customer login (ambil saldo sendiri
-  // via /user/me/loyalty/card — hindari bocor saldo lewat nomor HP). Poin XOR promo.
+  // via /user/me/loyalty/card - hindari bocor saldo lewat nomor HP). Poin XOR promo.
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [pointsInput, setPointsInput] = useState("");
@@ -387,7 +387,7 @@ export default function ResourceBookingDetail() {
   }, [tenantTimezone, searchParams]);
 
   // Auto-pilih paket agar context ?date & ?time dari PDP (peek availability)
-  // ter-terap — slot bergantung paket terpilih, jadi tanpa ini time gagal
+  // ter-terap - slot bergantung paket terpilih, jadi tanpa ini time gagal
   // dikonsumsi & user "mulai dari awal". Pilih paket PERTAMA (default) saat datang
   // membawa context, atau saat resource hanya punya satu paket. Mirror mobile
   // (`if (packages.length == 1) pkg = packages.first` + konsumsi slot dari peek).
@@ -395,7 +395,7 @@ export default function ResourceBookingDetail() {
     if (selectedMainId) return;
     const items = resource?.items;
     if (!Array.isArray(items)) return;
-    // Hanya paket layanan utama (bukan add-on) yang boleh dipilih — samakan dgn
+    // Hanya paket layanan utama (bukan add-on) yang boleh dipilih - samakan dgn
     // daftar yang dirender di step "Pilih Layanan".
     const mains = items.filter(isMainBookingItem);
     const first = mains.find((i: any) => i?.id);
@@ -406,7 +406,7 @@ export default function ResourceBookingDetail() {
     }
   }, [resource, selectedMainId, searchParams]);
 
-  // Smooth Scroll Trigger — first reveal only
+  // Smooth Scroll Trigger - first reveal only
   useEffect(() => {
     if (selectedMainId && !loading && !didScrollStep2Ref.current) {
       didScrollStep2Ref.current = true;
@@ -588,7 +588,7 @@ export default function ResourceBookingDetail() {
 
   // Apa yang membatasi maxAvailableSessions: 'busy' (slot terisi berikutnya) atau
   // 'close' (jam tutup / akhir rentang paket). Untuk hint di bawah pilihan durasi
-  // — selaras admin & mobile.
+  // - selaras admin & mobile.
   const durationCapReason = useMemo<"busy" | "close" | "none">(() => {
     if (!selectedTime || !selectedItem || !profile || isInterday) return "none";
     const [h, m] = selectedTime.split(":").map(Number);
@@ -613,7 +613,7 @@ export default function ResourceBookingDetail() {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
 
-  // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
+  // Slot untuk <SlotPicker> - startMin mentah (overnight ≥24j direkonstruksi dari
   // urutan string) + status available/past mengikuti aturan grid lama.
   const pickerSlots = useMemo<PickerSlot[]>(() => {
     let prevNaive = -1;
@@ -628,7 +628,7 @@ export default function ResourceBookingDetail() {
       prevNaive = naive;
       const isPast = !!date && isSameDay(date, tenantToday) && naive <= nowMin;
       // Slot bentrok bila RENTANG 1 sesi (bukan cuma jam mulai) menabrak booking
-      // lain — mis. Fullday 08–17 harus penuh kalau 13–17 sudah terisi.
+      // lain - mis. Fullday 08–17 harus penuh kalau 13–17 sudah terisi.
       const isBusy = busySlots.some((s) =>
         intervalsOverlap(naive, naive + win, s.start_min, s.end_min),
       );
@@ -641,7 +641,7 @@ export default function ResourceBookingDetail() {
     });
   }, [availableSlots, busySlots, date, tenantToday, tenantNow, selectedItem]);
 
-  // Pre-select jam dari query (?time=) yang dibawa saat tap slot di PDP (peek) —
+  // Pre-select jam dari query (?time=) yang dibawa saat tap slot di PDP (peek) -
   // sekali saja, dan hanya bila slotnya benar-benar tersedia. Interday memakai
   // open_time (dilewati). Tanpa ini, tap slot di PDP "mulai dari awal".
   const initialTimeConsumed = useRef(false);
@@ -723,7 +723,7 @@ export default function ResourceBookingDetail() {
   const bogoNextFree = !bogoFree && !!rulePreview?.bogo_next_free;
   const bogoPromoName = String(rulePreview?.bogo_promo_name || "").trim();
 
-  // Tukar poin (Fase 1b) — diskon client, dibatasi ke subtotal efektif. Server otentik.
+  // Tukar poin (Fase 1b) - diskon client, dibatasi ke subtotal efektif. Server otentik.
   const maxRedeemablePoints =
     pointsInfo?.available && pointsInfo.rp_per_point > 0
       ? Math.min(pointsInfo.balance, Math.floor(calculateTotal() / pointsInfo.rp_per_point))
@@ -736,7 +736,7 @@ export default function ResourceBookingDetail() {
     pointsToRedeem > 0 && pointsInfo
       ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
       : 0;
-  // Tebus hadiah stempel — diskon ber-cap reward_value, dibatasi tagihan.
+  // Tebus hadiah stempel - diskon ber-cap reward_value, dibatasi tagihan.
   const rewardDiscount =
     useReward && rewardInfo ? Math.min(rewardInfo.value, calculateTotal()) : 0;
 
@@ -828,7 +828,7 @@ export default function ResourceBookingDetail() {
     }
   };
 
-  // Validasi lalu buka sheet konfirmasi (review sebelum lanjut ke pembayaran) —
+  // Validasi lalu buka sheet konfirmasi (review sebelum lanjut ke pembayaran) -
   // paritas dengan mobile.
   const openConfirm = () => {
     if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
@@ -1437,7 +1437,7 @@ export default function ResourceBookingDetail() {
                     )}
                   </div>
 
-                  {/* TEBUS HADIAH STEMPEL — kartu penuh → diskon ber-cap (XOR promo/poin) */}
+                  {/* TEBUS HADIAH STEMPEL - kartu penuh → diskon ber-cap (XOR promo/poin) */}
                   {rewardInfo && !promoPreview?.valid && pointsToRedeem === 0 ? (
                     <div className="space-y-2">
                       <div className="ml-1 flex items-center gap-2">
@@ -1469,7 +1469,7 @@ export default function ResourceBookingDetail() {
                     </div>
                   ) : null}
 
-                  {/* TUKAR POIN (Fase 1b) — customer login dgn saldo poin, tak pakai promo */}
+                  {/* TUKAR POIN (Fase 1b) - customer login dgn saldo poin, tak pakai promo */}
                   {canRedeemPoints && !promoPreview?.valid && !useReward ? (
                     <div className="space-y-2">
                       <div className="ml-1 flex items-center gap-2">
@@ -1593,7 +1593,7 @@ export default function ResourceBookingDetail() {
                     ) : phoneStatus === "valid" && isReturning ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor dikenali — selamat datang kembali.
+                        Nomor dikenali - selamat datang kembali.
                       </p>
                     ) : phoneStatus === "valid" ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
@@ -1837,7 +1837,7 @@ export default function ResourceBookingDetail() {
                       <span className="flex-1 text-xs font-bold leading-5 text-emerald-800 dark:text-emerald-200">
                         {bogoFree
                           ? bogoPromoName
-                            ? `Lapangan ini GRATIS — ${bogoPromoName}`
+                            ? `Lapangan ini GRATIS - ${bogoPromoName}`
                             : "Lapangan ini GRATIS (promo beli 1 gratis 1)"
                           : "Pesan 1 lapangan lagi di tanggal, jam & durasi yang sama → lapangan itu GRATIS 🎉"}
                       </span>

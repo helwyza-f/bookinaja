@@ -6,12 +6,12 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 // Banner pengumuman aturan harga fleksibel (happy hour / jam sibuk) yang sedang
-// aktif untuk tenant — dipasang sekali di level landing agar SADAR MODE: muncul
+// aktif untuk tenant - dipasang sekali di level landing agar SADAR MODE: muncul
 // untuk booking-only, kasir-only, maupun booking+kasir. Rule berlaku ke booking
 // (harga baris dasar) dan F&B (subtotal keranjang), jadi bannernya global, bukan
 // milik section menu saja. Angka pastinya tetap tampil di ringkasan/keranjang.
 //
-// Deteksi via /public/pricing/preview dengan subtotal probe — hanya menangkap
+// Deteksi via /public/pricing/preview dengan subtotal probe - hanya menangkap
 // rule scope 'all' (yang berlaku umum). Rule scope per-unit tetap tampil di
 // ringkasan booking saat unit dipilih.
 export function ActivePricingBanner({

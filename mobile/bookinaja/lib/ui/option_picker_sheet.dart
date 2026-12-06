@@ -11,7 +11,7 @@ import 'responsive.dart';
 /// Hasil pemilih opsi: pilihan (id) + jumlah.
 typedef OptionPick = ({List<String> choiceIds, int qty, String? variantId});
 
-/// Pemilih opsi menu di kasir (Wadah, gula, extra…) — PARITAS
+/// Pemilih opsi menu di kasir (Wadah, gula, extra…) - PARITAS
 /// OptionPickerDialog web. Default grup wajib sudah terpilih.
 /// [initial*] = buka ulang utk ubah baris keranjang (tombol jadi "Simpan").
 Future<OptionPick?> showOptionPicker(
@@ -119,7 +119,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
 
   int get _basePrice => _variant?.price ?? widget.price;
 
-  /// Tambahan harga pilihan — harga khusus varian terpilih menang.
+  /// Tambahan harga pilihan - harga khusus varian terpilih menang.
   int _delta(MenuOptionChoice c) => _variant?.optionOverrides[c.id] ?? c.priceDelta;
 
   List<({String name, int delta})> get _pickedLines => [
@@ -201,7 +201,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
                     on: _picked.contains(c.id),
                     soldOut: c.soldOut,
                     // Satu grup sama tinggi: bila ada pilihan 2 baris (harga/Habis),
-                    // chip 1 baris ikut setinggi itu — tak turun-naik.
+                    // chip 1 baris ikut setinggi itu - tak turun-naik.
                     tall: g.choices.any((x) => x.soldOut || _delta(x) > 0),
                     onTap: () => _toggle(g, c),
                   ),
@@ -382,7 +382,7 @@ class _OptionPickerSheetState extends State<_OptionPickerSheet> {
 }
 
 /// Setelah keranjang dipilih (CartPickerSheet), minta pilihan opsi/varian utk
-/// menu yang punya (Gelas/Cup, ukuran) — satu kali per menu, berlaku utk qty-nya.
+/// menu yang punya (Gelas/Cup, ukuran) - satu kali per menu, berlaku utk qty-nya.
 /// Batal di salah satu pemilih → null (tidak ada yg dikirim).
 Future<List<({String id, int qty, List<String> choiceIds})>?> resolveMenuOptions(
   BuildContext context,

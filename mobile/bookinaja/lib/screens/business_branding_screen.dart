@@ -14,7 +14,7 @@ import '../repositories/settings_repository.dart';
 /// gambar di-upload dulu via /admin/upload-media (reuse
 /// [SettingsRepository.uploadImage]) untuk dapat URL.
 ///
-/// Warna landing diatur di layar **Tema** (page-builder theme) — satu sumber,
+/// Warna landing diatur di layar **Tema** (page-builder theme) - satu sumber,
 /// agar tak bentrok dengan warna di sini.
 class BusinessBrandingScreen extends StatefulWidget {
   const BusinessBrandingScreen({super.key});
@@ -95,7 +95,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
 
   Future<ImageSource?> _sourceSheet() => pickImageSource(context, title: 'Tambah gambar');
 
-  // Batas & format upload — divalidasi sebelum upload agar jelas & hemat kuota.
+  // Batas & format upload - divalidasi sebelum upload agar jelas & hemat kuota.
   static const _maxImageBytes = 5 * 1024 * 1024; // 5 MB
   static const _allowedExt = {'jpg', 'jpeg', 'png', 'webp'};
 
@@ -108,7 +108,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     final bytes = File(path).lengthSync();
     if (bytes > _maxImageBytes) {
       final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
-      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB — file kamu $mb MB.');
+      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB - file kamu $mb MB.');
       return false;
     }
     return true;
@@ -229,7 +229,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Logo bisnis', style: BKText.bodyStrong),
           const SizedBox(height: 3),
-          Text('Rasio persegi, rekomendasi 512×512px. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
+          Text('Rasio persegi, rekomendasi 512×512px. Tampil di header & profil - juga jadi latar hero bila banner kosong.',
               style: BKText.hintN.copyWith(height: 1.35)),
           const SizedBox(height: 5),
           Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),
@@ -333,7 +333,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Gambar lebar (rasio ~16:9), rekomendasi 1600×900px. Nama & slogan menimpa bagian bawah — pilih gambar yang tetap jelas.',
+              Text('Gambar lebar (rasio ~16:9), rekomendasi 1600×900px. Nama & slogan menimpa bagian bawah - pilih gambar yang tetap jelas.',
                   style: BKText.hintN.copyWith(height: 1.35)),
               const SizedBox(height: 5),
               Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),

@@ -9,7 +9,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import 'recipe_editor_screen.dart';
 
-/// Layar "Lacak item" — PARITAS halaman web /admin/inventory/lacak. Pengganti
+/// Layar "Lacak item" - PARITAS halaman web /admin/inventory/lacak. Pengganti
 /// sheet picker + dialog tipe yang bertumpuk: tiap baris langsung punya dua
 /// pilihan, **Stok satuan** (lacak per unit) atau **Pakai resep** (buka editor
 /// resep). [recipeMode] = tab "Resep menu" (kelola resep semua menu olahan).
@@ -288,7 +288,7 @@ class _TrackItemsScreenState extends State<TrackItemsScreen> {
         Expanded(
           child: Text.rich(
             TextSpan(children: [
-              TextSpan(text: '$title — ', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              TextSpan(text: '$title - ', style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
               TextSpan(text: body, style: BKText.bodySmN.copyWith(color: BK.ink2)),
             ]),
           ),

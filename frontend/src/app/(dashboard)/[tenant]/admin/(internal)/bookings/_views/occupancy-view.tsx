@@ -13,7 +13,7 @@ import { operatingWindow } from "@/lib/slot-engine";
 import { AdminSurfaceEmpty } from "@/components/dashboard/admin-surface-state";
 import { type BookingRow, BOOKING_TONE, BOOKING_TONE_LEGEND, bookingTone } from "./booking-shared";
 
-// View Okupansi — paritas _okupansiView mobile (bookings.dart). Peta room × jam
+// View Okupansi - paritas _okupansiView mobile (bookings.dart). Peta room × jam
 // untuk HARI INI. Booking dari induk; room + Jam Operasional di-fetch sendiri.
 
 type ResourceItem = { id: string; name: string; category?: string; status?: string };

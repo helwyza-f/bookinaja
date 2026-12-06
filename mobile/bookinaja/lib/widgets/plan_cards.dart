@@ -249,7 +249,7 @@ class PlanCards extends StatelessWidget {
   }
 }
 
-/// Baris "Lifetime Deal — konsultasi" (setara Pro, sekali bayar; dijual manual).
+/// Baris "Lifetime Deal - konsultasi" (setara Pro, sekali bayar; dijual manual).
 class LifetimeConsultRow extends StatelessWidget {
   final VoidCallback onTap;
   const LifetimeConsultRow({super.key, required this.onTap});

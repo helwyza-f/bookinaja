@@ -95,7 +95,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
       'validating' => (BK.ink3, Icons.hourglass_top_rounded, 'Mengecek nomor di WhatsApp…'),
       'valid' => (BK.live, Icons.check_circle_rounded, 'Nomor aktif di WhatsApp'),
       'invalid' => (BK.crit, Icons.error_rounded, 'Nomor ini tidak terdaftar di WhatsApp'),
-      _ => (BK.ink3, Icons.info_outline_rounded, 'Kami cek otomatis — tanpa kode OTP.'),
+      _ => (BK.ink3, Icons.info_outline_rounded, 'Kami cek otomatis - tanpa kode OTP.'),
     };
 
     return Scaffold(

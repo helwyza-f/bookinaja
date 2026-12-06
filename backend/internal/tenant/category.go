@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Taksonomi kategori bisnis — sumber tunggal untuk onboarding, discovery, &
+// Taksonomi kategori bisnis - sumber tunggal untuk onboarding, discovery, &
 // seeding. Lihat docs/kategori-bisnis-taxonomy.md.
 //
 // Segmen Discover (Booking/Makan) diturunkan dari app_mode + fnb_published,
@@ -27,7 +27,7 @@ type BizCategory struct {
 	Icon  string `json:"icon"`
 }
 
-// CanonicalCategories — 4 booking (existing) + 6 F&B (baru). Urutan = urutan
+// CanonicalCategories - 4 booking (existing) + 6 F&B (baru). Urutan = urutan
 // tampil di picker.
 var CanonicalCategories = []BizCategory{
 	// Model Booking.
@@ -93,7 +93,7 @@ var canonicalByKey = func() map[string]BizCategory {
 
 // ModelForAppMode memetakan app_mode → model kategori yang relevan untuk segmen
 // tenant. booking_pos mengembalikan booking (kategori model utama; sisi F&B
-// jatuh ke "Lainnya" — lihat spec §5, Pendekatan A).
+// jatuh ke "Lainnya" - lihat spec §5, Pendekatan A).
 func ModelForAppMode(appMode string) string {
 	if NormalizeAppMode(appMode) == AppModePosOnly {
 		return CategoryModelFnb

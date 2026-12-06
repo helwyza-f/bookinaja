@@ -1,6 +1,6 @@
 "use client";
 
-// Syarat & Privasi — mirror legal_settings_screen mobile. Simpan lewat endpoint
+// Syarat & Privasi - mirror legal_settings_screen mobile. Simpan lewat endpoint
 // khusus PUT /admin/legal (bukan /admin/profile). Kosong = ikut kebijakan
 // Bookinaja default. Nilai awal dibaca dari profil (terms_content/privacy_content).
 import { useState } from "react";
@@ -43,7 +43,7 @@ export function LegalSection({ profile }: SectionProps) {
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-slate-950 dark:text-white">Syarat & Privasi</h2>
           <p className="mt-0.5 text-sm leading-5 text-slate-500 dark:text-slate-400">
-            Opsional — kosongkan untuk mengikuti kebijakan Bookinaja default.
+            Opsional - kosongkan untuk mengikuti kebijakan Bookinaja default.
           </p>
         </div>
       </div>

@@ -55,7 +55,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       try {
         published = await _repo.getFnbPublished();
       } catch (_) {
-        // best-effort — jangan gagalkan seluruh layar bila status tak terbaca.
+        // best-effort - jangan gagalkan seluruh layar bila status tak terbaca.
       }
       if (!mounted) return;
       setState(() {
@@ -74,7 +74,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
 
   /// Rapikan input label: buang spasi & prefix "Meja " di depan. UI (poster,
   /// kasir, customer) sudah menambahkan "Meja " otomatis, jadi label cukup
-  /// nomor/kode — mencegah tampil ganda "Meja Meja 1".
+  /// nomor/kode - mencegah tampil ganda "Meja Meja 1".
   String _normalizeTableLabel(String raw) => raw
       .trim()
       .replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '')
@@ -205,7 +205,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   /// Render QR meja jadi poster PNG ber-branding Bookinaja lalu buka share
-  /// sheet OS — dari sana user bisa Simpan ke Galeri/Files atau langsung Cetak.
+  /// sheet OS - dari sana user bisa Simpan ke Galeri/Files atau langsung Cetak.
   Future<void> _downloadQr(TenantTable t) async {
     final tenantName = context.read<AuthController>().workspace?.name ?? '';
     final url = AppConfig.tableQrUrl(t.qrToken);
@@ -226,7 +226,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
           subject: 'QR $_spotCap ${t.label}',
-          text: 'QR $_board — ${t.label}',
+          text: 'QR $_board - ${t.label}',
         ),
       );
     } catch (e) {
@@ -243,7 +243,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   bool _exportingAll = false;
 
   /// Susun semua QR meja jadi satu PDF (satu poster ber-branding per halaman)
-  /// lalu buka share sheet — praktis untuk cetak massal saat setup.
+  /// lalu buka share sheet - praktis untuk cetak massal saat setup.
   Future<void> _downloadAllQr() async {
     if (_tables.isEmpty || _exportingAll) return;
     setState(() => _exportingAll = true);
@@ -267,7 +267,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: 'QR $_spotCap — ${_tables.length} $_spot',
+          subject: 'QR $_spotCap - ${_tables.length} $_spot',
           text: 'Kumpulan QR $_board',
         ),
       );
@@ -486,7 +486,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     );
   }
 
-  /// Panduan setup 3 langkah — menggantikan banner peringatan. Langkah selesai
+  /// Panduan setup 3 langkah - menggantikan banner peringatan. Langkah selesai
   /// dicentang; langkah berikutnya punya tombol aksinya sendiri.
   Widget _setupCard() {
     final s1 = _tables.isNotEmpty;
@@ -580,7 +580,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
           _step(
             2,
             'Cetak & tempel QR',
-            'Satu QR per $_spot — unduh semua jadi satu PDF.',
+            'Satu QR per $_spot - unduh semua jadi satu PDF.',
             s1,
             s1 ? ('Unduh PDF', _downloadAllQr) : null,
           ),
@@ -896,7 +896,7 @@ class _TableFormSheetState extends State<_TableFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Di dialog (tablet) inset keyboard sudah ditangani Dialog — jangan dobel.
+    // Di dialog (tablet) inset keyboard sudah ditangani Dialog - jangan dobel.
     final bottom = isTabletDevice(context)
         ? 0.0
         : MediaQuery.of(context).viewInsets.bottom;

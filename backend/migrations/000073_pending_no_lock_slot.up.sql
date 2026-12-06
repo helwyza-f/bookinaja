@@ -17,7 +17,7 @@ ALTER TABLE bookings
 -- overlap, konsisten dengan query lama (start_time < end2 AND end_time > start2).
 --
 -- Dibungkus DO/EXCEPTION agar boot tidak gagal bila (kasus langka) sudah ada
--- data committed yang overlap atau constraint sudah ada — cukup RAISE NOTICE.
+-- data committed yang overlap atau constraint sudah ada - cukup RAISE NOTICE.
 -- Pengaman utama tetap jalan di level aplikasi (advisory lock + cek slot).
 DO $$
 BEGIN

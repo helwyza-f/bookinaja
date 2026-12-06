@@ -22,7 +22,7 @@ var appModeLabel = map[string]string{
 	"pos_only":     "Kasir saja",
 }
 
-// notifyNewWorkspace — kabari grup WA tim saat bisnis dibuat. Bisnis pertama
+// notifyNewWorkspace - kabari grup WA tim saat bisnis dibuat. Bisnis pertama
 // sebuah akun = registrasi LENGKAP (akun + WA + bisnis) → satu pesan berisi
 // semua data; notif tak dikirim saat akun baru dibuat supaya tim tak menerima
 // data setengah jadi. Bisnis berikutnya → pesan "Tenant baru".

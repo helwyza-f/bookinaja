@@ -17,15 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { getAdminRouteGate } from "@/lib/admin-access";
 
-// Hub Pembayaran & kebijakan — mirror payment_settings_hub.dart mobile:
-//   METODE & TRANSAKSI — (setup kontekstual) + metode + gateway.
-//   KEBIJAKAN          — khusus booking: kebijakan pembayaran (DP) & pembatalan.
+// Hub Pembayaran & kebijakan - mirror payment_settings_hub.dart mobile:
+//   METODE & TRANSAKSI - (setup kontekstual) + metode + gateway.
+//   KEBIJAKAN          - khusus booking: kebijakan pembayaran (DP) & pembatalan.
 // Cash drawer & Nota/struk ada di "Pengaturan" (Lainnya), bukan di sini.
 type PaymentTile = { href: string; title: string; sub: string; icon: LucideIcon };
 
 const METHODS: PaymentTile[] = [
   { href: "/admin/settings/payment-methods", title: "Metode pembayaran", sub: "Transfer, e-wallet, QRIS, tunai", icon: WalletCards },
-  // Bookinaja Pay ditunda (2026-11) — tile disembunyikan.
+  // Bookinaja Pay ditunda (2026-11) - tile disembunyikan.
 ];
 const POLICIES: PaymentTile[] = [
   { href: "/admin/settings/payment-policy", title: "Kebijakan pembayaran", sub: "Penuh di depan, DP, atau bayar nanti", icon: Wallet },

@@ -6,11 +6,11 @@ import '../state/auth_controller.dart';
 
 /// Helper gating grace mode. UI grace kini ditampilkan sebagai chip mungil di
 /// header dashboard (lihat _GraceChip), kartu langganan di hub Lainnya, dan
-/// badge di picker — bukan banner sebalok. Paywall bersifat KONTEKSTUAL: hanya
+/// badge di picker - bukan banner sebalok. Paywall bersifat KONTEKSTUAL: hanya
 /// muncul saat menekan aksi terkunci (bukan pop-up saat buka app).
 
 /// Cek apakah tenant boleh membuat item baru. Bila tidak (grace aktif), buka
-/// paywall & kembalikan false — mencegah tap "＋ Buat" mengirim request yang
+/// paywall & kembalikan false - mencegah tap "＋ Buat" mengirim request yang
 /// pasti ditolak backend (402).
 bool guardCanCreate(BuildContext context) {
   final auth = context.read<AuthController>();

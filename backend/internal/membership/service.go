@@ -34,7 +34,7 @@ func DefaultProgram(tenantID uuid.UUID) *Program {
 }
 
 // GetProgram mengembalikan program tenant, atau default (belum tersimpan) bila
-// belum ada — sehingga UI settings selalu punya bentuk yang bisa diedit.
+// belum ada - sehingga UI settings selalu punya bentuk yang bisa diedit.
 func (s *Service) GetProgram(ctx context.Context, tenantID uuid.UUID) (*Program, error) {
 	p, err := s.repo.GetProgram(ctx, tenantID)
 	if err != nil {

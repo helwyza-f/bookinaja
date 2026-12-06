@@ -58,7 +58,7 @@ type MapHandle = {
 /**
  * Map picker interaktif ala Gojek untuk web admin: pin tetap di tengah, geser
  * peta untuk memindah titik. Utama: Google Maps JS (+ Places Autocomplete New &
- * Geocoder) memakai NEXT_PUBLIC_GOOGLE_MAPS_KEY — selaras dgn app mobile.
+ * Geocoder) memakai NEXT_PUBLIC_GOOGLE_MAPS_KEY - selaras dgn app mobile.
  * Fallback bila key kosong / gagal dimuat: Leaflet + OpenStreetMap + Nominatim.
  */
 export function LocationMapPicker({ latitude, longitude, onChange }: Props) {
@@ -95,7 +95,7 @@ export function LocationMapPicker({ latitude, longitude, onChange }: Props) {
         }
       }
     } catch {
-      // Diabaikan — koordinat tetap ke-emit walau alamat gagal.
+      // Diabaikan - koordinat tetap ke-emit walau alamat gagal.
     } finally {
       setResolving(false);
     }

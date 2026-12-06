@@ -1,4 +1,4 @@
-// Model harga efektif aturan fleksibel (happy hour/peak) — dipakai lintas surface:
+// Model harga efektif aturan fleksibel (happy hour/peak) - dipakai lintas surface:
 // preview booking, keranjang kasir, dan self-order dine-in.
 
 int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;

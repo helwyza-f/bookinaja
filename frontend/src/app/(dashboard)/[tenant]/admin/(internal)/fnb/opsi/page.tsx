@@ -1,6 +1,6 @@
 "use client";
 
-// Kelola opsi bersama menu (Wadah: Gelas/Cup, level gula, extra shot…) —
+// Kelola opsi bersama menu (Wadah: Gelas/Cup, level gula, extra shot…) -
 // varian hibrida Fase 1. PARITAS screens/menu_options_screen.dart mobile.
 // Grup dipasang ke kategori; pengecualian / pemasangan per menu dari form menu.
 import { useCallback, useEffect, useMemo, useState } from "react";

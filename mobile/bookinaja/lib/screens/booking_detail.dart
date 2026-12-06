@@ -72,21 +72,21 @@ class _DetailView extends StatelessWidget {
   Future<void> _run(BuildContext context, Future<bool> Function() action, String okMsg,
       {int cashSettled = 0, String bookingId = ''}) async {
     final c = context.read<BookingDetailController>();
-    // Ambil CashController sebelum await (context aman) — dipakai bila settle tunai.
+    // Ambil CashController sebelum await (context aman) - dipakai bila settle tunai.
     final cash = cashSettled > 0 ? context.read<CashController>() : null;
-    // Status lunas SEBELUM aksi — untuk deteksi transisi → auto-cetak nota.
+    // Status lunas SEBELUM aksi - untuk deteksi transisi → auto-cetak nota.
     final wasSettled = c.detail?.isPaymentSettled ?? false;
     final toast = BkToast.loading(context, 'Memproses…');
     final ok = await action();
     if (ok) {
       toast.success(okMsg);
       // Cash drawer & sesi kas (opt-in, best-effort): catat penjualan tunai +
-      // pop laci saat pelunasan/DP tunai dari booking — paritas dgn POS/Kasir.
+      // pop laci saat pelunasan/DP tunai dari booking - paritas dgn POS/Kasir.
       if (cash != null) {
         cash.onCashSettled(amount: cashSettled, bookingId: bookingId);
       }
       // Auto-cetak nota saat booking BARU menjadi lunas (settle tunai, verifikasi
-      // bukti, atau DP yang melunasi) — paritas dgn auto-print POS. Senyap.
+      // bukti, atau DP yang melunasi) - paritas dgn auto-print POS. Senyap.
       final d = c.detail;
       if (context.mounted && d != null && !wasSettled && d.isPaymentSettled) {
         autoPrintBookingReceipt(context, d);
@@ -197,7 +197,7 @@ class _DetailView extends StatelessWidget {
         backgroundColor: BK.bg, elevation: 0,
         title: Text('#${fallback.code}', style: BKText.titleSm),
         actions: [
-          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
+          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 -
           // jarang dipakai & tak perlu dominan. Hanya booking terminal + izin.
           if (c.detail != null) ..._menuActions(context, c, auth),
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
@@ -212,14 +212,14 @@ class _DetailView extends StatelessWidget {
         ),
         data: (d) => _body(context, d),
       ),
-      // CTA nota di bawah — Cetak selalu tersedia utk reprint (tak tergantung
+      // CTA nota di bawah - Cetak selalu tersedia utk reprint (tak tergantung
       // status lunas); Kirim WhatsApp jadi CTA kedua bila nota layak dikirim
       // (sudah lunas). Keduanya butuh izin receipts.send.
       bottomNavigationBar: _receiptBar(context, c, auth),
     );
   }
 
-  /// Menu ⋯ AppBar: aksi admin & berisiko (jarang) — dikumpulkan di satu
+  /// Menu ⋯ AppBar: aksi admin & berisiko (jarang) - dikumpulkan di satu
   /// tempat. Merah = berisiko. Kosong → ikon tak tampil.
   List<Widget> _menuActions(BuildContext context, BookingDetailController c, AuthController auth) {
     final d = c.detail!;
@@ -228,7 +228,7 @@ class _DetailView extends StatelessWidget {
       if (!closed && d.customerLink.isNotEmpty)
         ('Salin link pelanggan', Icons.link_rounded, false, () async {
           await Clipboard.setData(ClipboardData(text: d.customerLink));
-          if (context.mounted) BkToast.success(context, 'Link disalin — tempel di chat WhatsApp pelanggan');
+          if (context.mounted) BkToast.success(context, 'Link disalin - tempel di chat WhatsApp pelanggan');
         }),
       if (!closed && d.canReschedule && auth.can(Perm.bookingsUpdate))
         ('Jadwalkan ulang', Icons.event_repeat_rounded, false, () => _rescheduleSheet(context, d)),
@@ -363,7 +363,7 @@ class _DetailView extends StatelessWidget {
     // Dibelah per orientasi: landscape (tablet) → dua panel (aksi kiri, info
     // kanan) full-screen seperti Kasir; portrait → satu kolom di-center.
     final head = <Widget>[
-        // Hero seragam (kit) — chip status berkode-warna (sesi vs pembayaran
+        // Hero seragam (kit) - chip status berkode-warna (sesi vs pembayaran
         // kini terbedakan), tile jadwal, footer timer sesi.
         DetailHero(
           title: d.customerName,
@@ -388,7 +388,7 @@ class _DetailView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Verifikasi bukti transfer — hanya yang boleh ubah booking.
+        // Verifikasi bukti transfer - hanya yang boleh ubah booking.
         if (d.hasPendingVerification && auth.can(Perm.bookingsUpdate)) ...[
           Text('PERLU VERIFIKASI', style: BKText.small.copyWith(color: BK.crit, letterSpacing: 1)),
           const SizedBox(height: 8),
@@ -403,7 +403,7 @@ class _DetailView extends StatelessWidget {
                 ]),
                 if (a.referenceCode.isNotEmpty || a.payerNote.isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (a.referenceCode.isNotEmpty) 'Ref ${a.referenceCode}', if (a.payerNote.isNotEmpty) a.payerNote].join(' · '), style: BKText.hintN)),
-                // Bukti bayar yang diupload customer — tap untuk lihat penuh.
+                // Bukti bayar yang diupload customer - tap untuk lihat penuh.
                 if (a.proofUrl.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   GestureDetector(
@@ -419,7 +419,7 @@ class _DetailView extends StatelessWidget {
                     padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                     child: Text(
-                      'Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                      'Diverifikasi oleh tim Bookinaja - verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
                       style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
                     ),
                   )
@@ -462,7 +462,7 @@ class _DetailView extends StatelessWidget {
               ],
               if (d.statusRaw == 'completed' && d.hasBalance) ...[
                 const SizedBox(height: 8),
-                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
+                Text('Masih ada sisa tagihan Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))} - lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
               if (d.statusRaw == 'completed')
                 GoogleReviewRequest(
@@ -526,7 +526,7 @@ class _DetailView extends StatelessWidget {
             if (d.canCompleteAndSettle && auth.can(Perm.sessionsComplete) && auth.can(Perm.posCashSettle))
               link('Akhiri tanpa lunasi', () => _run(context, c.end, 'Sesi diakhiri')),
             if (d.canRecordDeposit && d.canConfirm && auth.can(Perm.bookingsConfirm))
-              link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci — ${d.depositTerm} tetap ditagih')),
+              link('Kunci slot, ${d.depositTerm} menyusul', () => _run(context, c.confirm, 'Slot dikunci - ${d.depositTerm} tetap ditagih')),
             if (d.canOverrideDeposit && auth.can(Perm.sessionsStart))
               link('Mulai tanpa ${d.depositTerm}', () => _overrideDeposit(context)),
           ];
@@ -580,7 +580,7 @@ class _DetailView extends StatelessWidget {
     ];
 
     final info = <Widget>[
-        // Rincian pesanan (F&B + add-on) — item sama digabung jadi satu baris.
+        // Rincian pesanan (F&B + add-on) - item sama digabung jadi satu baris.
         ...[
           Builder(builder: (_) {
             final lines = _aggregate(d.orderedLines);
@@ -595,7 +595,7 @@ class _DetailView extends StatelessWidget {
                     Text(value, style: (style ?? BKText.bodyMd).copyWith(color: color)),
                   ]),
                 );
-            // Potongan (promo/reward/poin) — tanpa ini total tampak tak cocok
+            // Potongan (promo/reward/poin) - tanpa ini total tampak tak cocok
             // dengan jumlah rincian.
             final hasDiscount = d.discountAmount > 0;
             final discLabel = d.promoCode.isNotEmpty
@@ -725,7 +725,7 @@ class _DetailView extends StatelessWidget {
           ])),
         ],
 
-        // Aturan harga fleksibel (happy hour/peak) — snapshot saat booking dibuat.
+        // Aturan harga fleksibel (happy hour/peak) - snapshot saat booking dibuat.
         if (d.ruleDiscount != 0 && d.ruleNames.isNotEmpty) ...[
           _sectionLabel('Aturan harga'),
           BKCard(child: Row(children: [
@@ -737,7 +737,7 @@ class _DetailView extends StatelessWidget {
           ])),
         ],
 
-        // Timeline audit — komponen bersama (per-event ikon/warna + collapse).
+        // Timeline audit - komponen bersama (per-event ikon/warna + collapse).
         if (d.events.isNotEmpty) ...[
           _sectionLabel('Timeline'),
           DetailTimeline(entries: [for (final e in d.events) _bookingEntry(e)]),
@@ -805,7 +805,7 @@ class _DetailView extends StatelessWidget {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Tandai tidak hadir?'),
-        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah — pakai ini kalau customer tidak datang tanpa kabar.', style: BKText.bodyMdN),
+        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah - pakai ini kalau customer tidak datang tanpa kabar.', style: BKText.bodyMdN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Kembali')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, true), child: const Text('Ya, tandai')),
@@ -1013,7 +1013,7 @@ class _DetailView extends StatelessWidget {
     return DetailTimelineEntry(icon: icon, color: color, title: e.title, subtitle: sub.isEmpty ? null : sub, time: _when(e.createdAt));
   }
 
-  // Banner konteks saat booking menunggu DP — biar admin paham statusnya.
+  // Banner konteks saat booking menunggu DP - biar admin paham statusnya.
   // Customer sudah bayar tapi booking gugur (mis. kalah rebutan slot) → admin
   // wajib mengembalikan dana manual. Paritas web admin.
   Widget _needsRefundBanner(BuildContext context, BookingDetail d, bool canMark) => Container(
@@ -1106,7 +1106,7 @@ class _DetailView extends StatelessWidget {
     }
   }
 
-  // Baris penutup kartu (Total / Sisa) — hierarki sama di semua kartu angka.
+  // Baris penutup kartu (Total / Sisa) - hierarki sama di semua kartu angka.
   Widget _totalRow(String l, String v, {Color color = BK.ink}) => Row(children: [
         Expanded(child: Text(l, style: BKText.bodyStrong)),
         Text(v, style: BKText.title.copyWith(color: color)),
@@ -1143,7 +1143,7 @@ class _DetailView extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(
-                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)} — lewat itu slot kembali kosong.',
+                        'Auto-batal bila belum dibayar sampai ${_fmtHold(d.holdUntil!)} - lewat itu slot kembali kosong.',
                         style: BKText.small.copyWith(color: BK.pend))),
               ]),
             ],
@@ -1160,7 +1160,7 @@ class _DetailView extends StatelessWidget {
     return '${d.day} ${mon[d.month - 1]} $hm';
   }
 
-  // Satu baris riwayat pembayaran (verified/rejected) — bisa buka bukti lagi.
+  // Satu baris riwayat pembayaran (verified/rejected) - bisa buka bukti lagi.
   Widget _historyRow(BuildContext context, PaymentAttempt a) {
     final ok = a.isVerified;
     final color = ok ? BK.live : BK.crit;
@@ -1245,7 +1245,7 @@ class _DetailView extends StatelessWidget {
         },
       );
 
-  // Override DP: tombol sekunder (outline) — kelihatan jelas tapi tidak
+  // Override DP: tombol sekunder (outline) - kelihatan jelas tapi tidak
   // sekuat CTA utama, dengan hint konsekuensinya.
   Future<void> _overrideDeposit(BuildContext context) async {
     final c = context.read<BookingDetailController>();
@@ -1258,13 +1258,13 @@ class _DetailView extends StatelessWidget {
       confirmLabel: 'Ya, mulai tanpa DP',
       confirmColor: BK.pend,
     );
-    if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif — sesi bisa dimulai');
+    if (reason != null && context.mounted) await _run(context, () => c.overrideDeposit(reason: reason), 'Override DP aktif - sesi bisa dimulai');
   }
 
   // Catat DP / pembayaran muka: langsung cash kalau tak ada metode manual,
   // kalau ada → sheet pilih metode (Tunai / transfer / e-wallet).
   // Selalu buka sheet pembayaran agar admin memilih metode (Tunai + metode non-
-  // tunai yang dikonfigurasi, termasuk offline QRIS/EDC bila verifikasi manual) —
+  // tunai yang dikonfigurasi, termasuk offline QRIS/EDC bila verifikasi manual) -
   // paritas dgn sheet POS. Tanpa metode non-tunai pun sheet tetap menawarkan
   // Tunai, jadi tak pernah lagi "catat diam-diam" tanpa pilihan metode.
   void _payDeposit(BuildContext context, BookingDetail d) =>
@@ -1290,7 +1290,7 @@ class _DetailView extends StatelessWidget {
     return '${d.day} ${mon[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
-  // Jam kalau hari ini, "dd Mmm HH:mm" kalau lain hari — biar event lintas hari tak ambigu.
+  // Jam kalau hari ini, "dd Mmm HH:mm" kalau lain hari - biar event lintas hari tak ambigu.
   static String _when(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
     if (d == null) return '';
@@ -1412,7 +1412,7 @@ class _ManualPaySheet extends StatefulWidget {
 class _ManualPaySheetState extends State<_ManualPaySheet> {
   final _picker = ImagePicker();
   final _note = TextEditingController();
-  final _cashCtrl = TextEditingController(); // "uang diterima" (tunai) — hitung kembalian
+  final _cashCtrl = TextEditingController(); // "uang diterima" (tunai) - hitung kembalian
   String? _method;
   String? _proofPath; // path lokal foto yang dipilih
   String? _proofUrl; // url setelah terunggah
@@ -1420,7 +1420,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   bool _showNote = false; // catatan admin dikolaps sampai diminta
   String? _error;
 
-  // Uang diterima & kembalian (tunai) — pola PosPaymentSheet. cashReceived 0 =
+  // Uang diterima & kembalian (tunai) - pola PosPaymentSheet. cashReceived 0 =
   // "uang pas" (lewati); bila diisi harus >= total sebelum konfirmasi.
   int get _cashReceived => parseThousands(_cashCtrl.text);
   late final _amountCtrl = TextEditingController(text: rupiah(widget.amount));
@@ -1661,7 +1661,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     );
   }
 
-  /// Uang diterima + kembalian (tunai) — paritas dengan PosPaymentSheet. Chip
+  /// Uang diterima + kembalian (tunai) - paritas dengan PosPaymentSheet. Chip
   /// cepat mengisi field; kembalian dihitung real-time. Opsional (uang pas).
   List<Widget> _cashFields() {
     final change = _change;
@@ -1722,7 +1722,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     ];
   }
 
-  /// Chip nominal uang diterima — tap untuk pilih, tap lagi untuk batal.
+  /// Chip nominal uang diterima - tap untuk pilih, tap lagi untuk batal.
   Widget _cashChip(int value, bool on) {
     return GestureDetector(
       onTap: () => setState(() => _cashCtrl.text = on ? '' : rupiah(value)),
@@ -1751,7 +1751,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     return list.take(4).toList();
   }
 
-  /// Bukti & catatan (opsional) dikolaps jadi chip — tak lagi memakan ~200px.
+  /// Bukti & catatan (opsional) dikolaps jadi chip - tak lagi memakan ~200px.
   List<Widget> _proofNoteFields() {
     final hasProof = _proofUrl != null && _proofPath != null;
     return [
@@ -1874,7 +1874,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
 
 }
 
-/// Editor catatan internal — PARITAS NoteDialog web (components/booking/
+/// Editor catatan internal - PARITAS NoteDialog web (components/booking/
 /// note-dialog.tsx): judul + ikon gembok "Hanya terlihat tim", textarea fokus
 /// otomatis, penghitung 0/500, Simpan aktif hanya bila berubah, "Hapus catatan"
 /// bila sudah ada isi. Return: null = batal, String (bisa '') = simpan.
@@ -2139,7 +2139,7 @@ class _RewardControlState extends State<_RewardControl> {
         await repo.detachLoyaltyReward(widget.d.id);
       }
       await widget.reload();
-      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas — bisa dipakai di booking lain');
+      toast.success(attach ? 'Hadiah stempel dipakai' : 'Hadiah dilepas - bisa dipakai di booking lain');
     } catch (e) {
       final s = '$e';
       toast.error(s.startsWith('Exception: ') ? s.substring(11) : s);

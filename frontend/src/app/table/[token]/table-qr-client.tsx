@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /// Fallback client: dipakai hanya bila resolve server gagal (mis. Next server
-/// tak bisa menjangkau API saat SSR). Perilaku sama seperti versi lama —
+/// tak bisa menjangkau API saat SSR). Perilaku sama seperti versi lama -
 /// resolve token → redirect ke subdomain tenant `?table=` (+`t_label` bila ada).
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";

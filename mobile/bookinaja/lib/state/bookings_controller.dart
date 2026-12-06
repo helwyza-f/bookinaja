@@ -8,7 +8,7 @@ import '../repositories/booking_repository.dart';
 import 'async_value.dart';
 
 /// Sumbu waktu untuk tab List booking (ortogonal thd filter resource).
-/// Rentang waktu daftar — sama dengan web: Hari ini / 7 hari / Custom.
+/// Rentang waktu daftar - sama dengan web: Hari ini / 7 hari / Custom.
 enum BookingListTime { today, week, custom }
 
 /// Memuat & menyaring daftar booking.
@@ -28,12 +28,12 @@ class BookingsController extends ChangeNotifier {
   BookingListTime timeMode = BookingListTime.today;
   DateTimeRange? customRange; // dipakai saat timeMode == custom (null = semua)
   // Urut "Terbaru dibuat": urut waktu dibuat (terbaru di atas), dan filter
-  // waktu memakai tanggal dibuat — sama dengan web.
+  // waktu memakai tanggal dibuat - sama dengan web.
   bool sortByCreated = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
-  // Jendela data yang dimuat dari server — per rentang yg dibutuhkan view aktif
+  // Jendela data yang dimuat dari server - per rentang yg dibutuhkan view aktif
   // (List = filter aktif, Kalender = bulan tampil, Okupansi = hari ini), bukan
   // seluruh histori booking. Default: hari ini.
   DateTimeRange? _window = _todayWindow();
@@ -91,7 +91,7 @@ class BookingsController extends ChangeNotifier {
     if (q.isNotEmpty) {
       list = list.where((b) => b.customer.toLowerCase().contains(q) || b.code.toLowerCase().contains(q));
     }
-    // Urut jadwal (paling awal dulu) — konteks operasional per resource.
+    // Urut jadwal (paling awal dulu) - konteks operasional per resource.
     final out = list.toList()
       ..sort((a, b) => sortByCreated
           ? (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0))

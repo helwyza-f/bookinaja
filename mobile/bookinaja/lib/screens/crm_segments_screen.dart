@@ -9,7 +9,7 @@ import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
-/// CRM Retensi — daftar pelanggan tersegmen (RFM) untuk aksi retention & win-back.
+/// CRM Retensi - daftar pelanggan tersegmen (RFM) untuk aksi retention & win-back.
 /// Pilih segment, edit pesan WhatsApp, kirim ke customers. UI sengaja dibuat
 /// ringkas: chip segmen (plus jumlah), satu kartu pesan, lalu daftar/kosong.
 class CrmSegmentsScreen extends StatefulWidget {
@@ -56,7 +56,7 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
     'loyal':
         'Halo {nama}, makasih ya sering mampir! Ada promo menarik yang sayang dilewatkan.',
     'birthday':
-        'Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami — ada hadiah spesial menunggu.',
+        'Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami - ada hadiah spesial menunggu.',
     'new':
         'Halo {nama}, senang kamu sudah mencoba kami! Yuk mampir lagi, ada penawaran buat kunjungan berikutnya.',
   };
@@ -75,7 +75,7 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
         final items = await context.read<CustomersRepository>().segments(seg.type);
         if (mounted) setState(() => _segmentCounts[seg.type] = items.length);
       } catch (_) {
-        // Hitungan gagal — abaikan diam-diam.
+        // Hitungan gagal - abaikan diam-diam.
       }
     }
   }
@@ -139,7 +139,7 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
   }
 
   String _ago(DateTime? d) {
-    if (d == null) return '—';
+    if (d == null) return '-';
     final days = DateTime.now().difference(d).inDays;
     if (days <= 0) return 'hari ini';
     if (days == 1) return 'kemarin';
@@ -182,7 +182,7 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
                 itemBuilder: (_, i) => _chip(_segments[i]),
               ),
             ),
-            // Kartu pesan WhatsApp — header segmen + editor template.
+            // Kartu pesan WhatsApp - header segmen + editor template.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: BKCard(
@@ -327,7 +327,7 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
     }
     if (_items.isEmpty) {
       return _emptyBox(MascotPose.noResult, 'Belum ada pelanggan di sini',
-          'Segmen ini kosong untuk saat ini — coba segmen lain.');
+          'Segmen ini kosong untuk saat ini - coba segmen lain.');
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

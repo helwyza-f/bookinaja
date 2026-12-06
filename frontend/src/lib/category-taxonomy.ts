@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-// Taksonomi kategori bisnis kanonik — SATU sumber kebenaran untuk web,
+// Taksonomi kategori bisnis kanonik - SATU sumber kebenaran untuk web,
 // disinkronkan dengan mobile (discover_screen.dart: _catShortLabel/_catIcon)
 // agar baris kategori Jelajah konsisten di landing, customer web, dan app.
 
@@ -94,14 +94,14 @@ export function isMakanCategory(value: string): boolean {
   return MAKAN.has(value);
 }
 
-/** True bila kategori bisnis F&B — atau KOSONG (transient; default F&B agar
+/** True bila kategori bisnis F&B - atau KOSONG (transient; default F&B agar
  *  istilah katalog cafe-friendly). */
 export function isFnbCategory(businessCategory?: string): boolean {
   return !businessCategory || isMakanCategory(businessCategory.trim().toLowerCase());
 }
 
 // Kategori booking ber-"tempat duduk" (customer di suatu titik: station/studio/
-// lapangan/ruang) — relevan untuk self-order mandiri walau non-F&B. Sinkron
+// lapangan/ruang) - relevan untuk self-order mandiri walau non-F&B. Sinkron
 // dengan mobile (catalog_labels.dart _seatingBooking).
 const SEATING_BOOKING = new Set([
   "gaming_hub",
@@ -161,7 +161,7 @@ export type CatalogLabels = {
   emptyTitle: string;
   /** Teks tombol tambah: "Tambah menu" | "Tambah produk". */
   addLabel: string;
-  /** Default kategori form — F&B saja; non-F&B kosong (kategori bebas). */
+  /** Default kategori form - F&B saja; non-F&B kosong (kategori bebas). */
   defaultCategories: string[];
 };
 

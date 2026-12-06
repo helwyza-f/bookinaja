@@ -9,7 +9,7 @@ import '../config.dart';
 ///
 /// idToken ber-audience = serverClientId (Web client ID), yang divalidasi
 /// backend (GOOGLE_CLIENT_ID_WEB). Bila belum dikonfigurasi
-/// ([AppConfig.googleEnabled] false), jangan panggil ini — tombol disembunyikan.
+/// ([AppConfig.googleEnabled] false), jangan panggil ini - tombol disembunyikan.
 class GoogleAuthService {
   GoogleAuthService._();
   static bool _initialized = false;
@@ -68,7 +68,7 @@ class GoogleAuthService {
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {
-      // Best-effort — logout app tetap lanjut.
+      // Best-effort - logout app tetap lanjut.
     }
   }
 }

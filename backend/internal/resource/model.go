@@ -24,7 +24,7 @@ type Resource struct {
 	DPPercentage  float64        `db:"dp_percentage" json:"dp_percentage"`
 	DPNominal     float64        `db:"dp_nominal" json:"dp_nominal"`
 	// SlotIntervalMinutes = granularitas jam-mulai (menit antar-slot kandidat),
-	// terpisah dari durasi paket. Default 30. WAJIB dipetakan — resources dibaca
+	// terpisah dari durasi paket. Default 30. WAJIB dipetakan - resources dibaca
 	// via SELECT * (sqlx safe-mode).
 	SlotIntervalMinutes int `db:"slot_interval_minutes" json:"slot_interval_minutes"`
 	// SortOrder = urutan tampil yang diatur tenant (kecil = di atas).
@@ -79,7 +79,7 @@ type ResourcePricingItem struct {
 	PriceUnit    string    `db:"price_unit" json:"price_unit"`
 	UnitDuration int       `db:"unit_duration" json:"unit_duration"`
 	IsDefault    bool      `db:"is_default" json:"is_default"`
-	// Metadata paket (time_lock/day_lock) — form booking admin perlu ini agar
+	// Metadata paket (time_lock/day_lock) - form booking admin perlu ini agar
 	// slot di luar jam/hari paket tak ditawarkan (paritas form customer).
 	Metadata json.RawMessage `db:"metadata" json:"metadata,omitempty"`
 }

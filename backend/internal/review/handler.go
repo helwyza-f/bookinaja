@@ -124,7 +124,7 @@ func (h *Handler) PublicAggregates(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"aggregates": aggs})
 }
 
-// PublicList GET /public/tenants/:tenantId/reviews — ulasan + agregat rating.
+// PublicList GET /public/tenants/:tenantId/reviews - ulasan + agregat rating.
 func (h *Handler) PublicList(c *gin.Context) {
 	tid, err := uuid.Parse(c.Param("tenantId"))
 	if err != nil {

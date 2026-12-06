@@ -1,6 +1,6 @@
 "use client";
 
-// Setup Pembayaran (wizard progres) — paritas dengan mobile
+// Setup Pembayaran (wizard progres) - paritas dengan mobile
 // `payment_setup_wizard_screen.dart`. Hero kesiapan + langkah WAJIB (metode
 // manual transfer/QRIS) + OPSIONAL (payment gateway otomatis). Kesiapan =
 // ada minimal satu jalur online aktif; gateway TIDAK dihitung sebagai syarat.
@@ -103,7 +103,7 @@ export default function PaymentSetupWizardPage() {
         </div>
       ) : status ? (
         <>
-          {/* Hero kesiapan — gateway tak dihitung sebagai syarat. */}
+          {/* Hero kesiapan - gateway tak dihitung sebagai syarat. */}
           <div
             className={cn(
               "flex items-start gap-3 rounded-2xl border p-4",

@@ -1,11 +1,11 @@
-/// Deskriptor tampilan langganan — SATU sumber kebenaran untuk hero & kartu
+/// Deskriptor tampilan langganan - SATU sumber kebenaran untuk hero & kartu
 /// status, biar copy tak drift dan state selalu jelas. Tiga state saja
 /// (trial / aktif / non-aktif); tak ada "Free" (non-aktif = grace).
 library;
 
 enum SubKind { trial, active, inactive, unknown }
 
-/// Nada visual kartu langganan — menaik seiring fase grace agar tekanan terasa
+/// Nada visual kartu langganan - menaik seiring fase grace agar tekanan terasa
 /// tanpa memindah UI ke tab lain. soft=amber, friksi=orange, lock=merah.
 enum SubTone { active, lifetime, trial, soft, friction, locked, unknown }
 
@@ -17,7 +17,7 @@ class SubView {
   final String meaning; // satu baris: apa artinya
   final String? countdown; // baris terpisah: sisa waktu (null = tak ditampilkan)
   final String cta; // aksi utama
-  // Lifetime Deal: aktif TANPA tanggal berakhir (diset platform admin) —
+  // Lifetime Deal: aktif TANPA tanggal berakhir (diset platform admin) -
   // fitur Pro selamanya; layar langganan menyembunyikan pilihan paket.
   final bool lifetime;
   // Lifetime dibayar cicil: countdown berisi batas pelunasan.
@@ -66,7 +66,7 @@ class SubView {
         pill: g.pill,
         headline: g.title,
         meaning: g.body,
-        // Hitung mundur sudah ada di teks (paritas web) — tanpa baris terpisah.
+        // Hitung mundur sudah ada di teks (paritas web) - tanpa baris terpisah.
         countdown: null,
         cta: g.cta,
       );
@@ -98,7 +98,7 @@ class SubView {
         headline: 'Lifetime Deal · Pro',
         meaning: due
             ? 'Semua fitur Pro aktif. Selesaikan pelunasan sebelum tanggal ini agar Lifetime berlaku selamanya.'
-            : 'Semua fitur Pro aktif selamanya — tanpa perpanjangan.',
+            : 'Semua fitur Pro aktif selamanya - tanpa perpanjangan.',
         countdown: due ? 'Pelunasan s/d ${_fmtDate(periodEnd)}' : 'Tanpa batas waktu',
         cta: 'Lihat langganan',
         lifetime: true,
@@ -140,7 +140,7 @@ class SubView {
 }
 
 
-/// Teks fase grace (langganan/trial non-aktif) — SATU sumber untuk kartu
+/// Teks fase grace (langganan/trial non-aktif) - SATU sumber untuk kartu
 /// Langganan & paywall. Mode-aware: hanya menyebut yg ada di mode tenant
 /// (POS only = menu & kasir; booking only = unit & booking). Trial yg habis
 /// disebut "Masa coba", langganan berbayar disebut "Langganan".

@@ -34,7 +34,7 @@ import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
 import 'monthly_recap_screen.dart';
 
-/// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
+/// Modul Laporan v3 - tiga lapis: Home (ringkasan + daftar laporan) → Detail per
 /// laporan (hero + ledger). Periode pindah ke header (bukan chip melayang); tiap
 /// laporan memakai kontrol waktu sesuai jenisnya. Rekap Kas & Shift punya layar
 /// sendiri (riwayat sesi → Z-report).
@@ -44,7 +44,7 @@ class ReportsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
-    // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
+    // izin laporan/analitik dapat state "belum punya izin" - bukan 403.
     final auth = context.watch<AuthController>();
     if (!auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking])) {
       return const _ReportsLocked();
@@ -191,7 +191,7 @@ class _Home extends StatelessWidget {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
     // Kas opt-in independen dari mode (booking_only pun bisa aktifkan sesi/laci
-    // kas), jadi tampilkan tile Kas bila ADA aktivitas POS ATAU fitur kas aktif —
+    // kas), jadi tampilkan tile Kas bila ADA aktivitas POS ATAU fitur kas aktif -
     // bukan hanya hasPosActivity (dulu menyembunyikan Kas di tenant booking_only
     // yang mengaktifkan kas).
     final cash = context.watch<CashController>();
@@ -203,7 +203,7 @@ class _Home extends StatelessWidget {
       ReportKind.sales,
       ReportKind.cashIn,
       ReportKind.promo,
-      // Hanya bila laci/sesi kas diaktifkan (opt-in) — tanpa itu selalu kosong.
+      // Hanya bila laci/sesi kas diaktifkan (opt-in) - tanpa itu selalu kosong.
       if (cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
@@ -215,10 +215,10 @@ class _Home extends StatelessWidget {
       // (meja). Di mode tanpa keduanya tile ini yatim → sembunyikan. Selaras
       // dengan _OkupansiSection: showResource=bookingEnabled, showTable=hasPosActivity.
       if (auth.bookingEnabled || auth.hasPosActivity) ReportKind.okupansi,
-      // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
+      // Audit transaksi dihapus - hanya untuk yang dipercaya menghapus (owner/
       // staf berizin), selaras gating endpoint /reports/deleted.
       if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
-      // Laporan stok — muncul saat modul dinyalakan + izin baca (gate plan saat dibuka).
+      // Laporan stok - muncul saat modul dinyalakan + izin baca (gate plan saat dibuka).
       if (context.watch<InventoryController>().enabled && auth.can(Perm.inventoryRead)) ReportKind.stok,
     ];
     final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
@@ -652,7 +652,7 @@ class _DetailState extends State<_Detail> {
           ..sort((x, y) => x.qty != y.qty ? y.qty.compareTo(x.qty) : y.revenue.compareTo(x.revenue));
         final layanan = List<ProductLine>.from(c.resourceMix.data ?? const [])
           ..sort((x, y) => x.qty != y.qty ? y.qty.compareTo(x.qty) : y.revenue.compareTo(x.revenue));
-        // Pemakaian promo per kode (potongan & jumlah transaksi) — best-effort.
+        // Pemakaian promo per kode (potongan & jumlah transaksi) - best-effort.
         List<PromoUsageRow> promo = const [];
         if (b.promoOrders > 0) {
           try {
@@ -686,7 +686,7 @@ class _DetailState extends State<_Detail> {
                 if (b.otherDiscount > 0) ['Potongan lainnya', -b.otherDiscount],
                 if (b.ruleAdjust != 0)
                   [b.ruleAdjust < 0 ? 'Aturan harga (happy hour)' : 'Aturan harga (peak)', b.ruleAdjust],
-                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir) — sisa tak ditagih', -b.noshowForfeit],
+                if (b.noshowForfeit > 0) ['Hangus (batal / tidak hadir) - sisa tak ditagih', -b.noshowForfeit],
                 ['Omzet bersih', b.omzet],
               ],
             ),
@@ -1080,7 +1080,7 @@ class _DetailHero extends StatelessWidget {
             ReportBundle.deltaPct(b.promoDiscount, prev?.promoDiscount ?? 0));
       case ReportKind.terlaris:
         final items = sales.data?.totalItems;
-        return _hero('Item terjual', items == null ? '—' : '$items item',
+        return _hero('Item terjual', items == null ? '-' : '$items item',
             'Produk & layanan terlaris periode ini', null);
       case ReportKind.transaksi:
         final aov = b.aov;
@@ -1089,7 +1089,7 @@ class _DetailHero extends StatelessWidget {
             ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
         final aging = context.watch<ReportsController>().aging.data;
-        // Posisi saat ini (semua nota belum lunas), bukan per periode — sama
+        // Posisi saat ini (semua nota belum lunas), bukan per periode - sama
         // dgn bucket umur & daftar pelanggan di bawahnya (= web).
         return _hero('Total piutang', aging == null ? '…' : 'Rp ${rupiah(aging.totalAmount)}',
             aging == null ? 'Nota belum lunas' : '${aging.totalCount} nota belum lunas', null);
@@ -1148,7 +1148,7 @@ class _DetailHero extends StatelessWidget {
   Widget _hero(String cap, String big, String sub, double? delta) => reportHeroCard(cap, big, sub, delta);
 }
 
-/// Header waktu untuk laporan tanpa periode (Piutang) — posisi saat ini.
+/// Header waktu untuk laporan tanpa periode (Piutang) - posisi saat ini.
 class _NowHeader extends StatelessWidget implements PreferredSizeWidget {
   const _NowHeader();
   @override
@@ -1193,7 +1193,7 @@ Widget _errorView(BuildContext context, String msg, Future<void> Function() retr
 
 // ============================ PERIOD HEADER ============================
 
-/// Pembungkus konten laporan. Lebar-penuh (padding standar) — selaras dengan
+/// Pembungkus konten laporan. Lebar-penuh (padding standar) - selaras dengan
 /// Dashboard & Kasir yang juga lebar-penuh; header & body pakai ini agar sejajar.
 class _MaxW extends StatelessWidget {
   final Widget child;
@@ -1477,7 +1477,7 @@ class _TerlarisSectionState extends State<_TerlarisSection> {
   }
 
   // Satu baris menampilkan qty terjual (angka utama) + omzet (penyerta), tanpa
-  // toggle — pembaca langsung lihat laku berapa & hasil berapa sekaligus.
+  // toggle - pembaca langsung lihat laku berapa & hasil berapa sekaligus.
   Widget _row(int rank, ProductLine p, String unit) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -1715,7 +1715,7 @@ class _CompareCardState extends State<_CompareCard> {
           child: Align(
             alignment: Alignment.centerRight,
             child: pct == null
-                ? const Text('—', style: BKText.smallN)
+                ? const Text('-', style: BKText.smallN)
                 : _DeltaChip(pct: pct, higherIsBetter: higherIsBetter),
           ),
         ),
@@ -2317,7 +2317,7 @@ class _ExpenseDrillScreenState extends State<_ExpenseDrillScreen> {
 
 /// Drill-down Laporan Penjualan: omzet per kasir & jam ramai (Fase 2).
 /// Sumber: /reports/sales-breakdown (server-side). Section otomatis sembunyi
-/// bila data tak relevan (mis. per-kasir hanya '—' pada tenant booking_only).
+/// bila data tak relevan (mis. per-kasir hanya '-' pada tenant booking_only).
 class _BreakdownSection extends StatelessWidget {
   final AsyncValue<SalesBreakdown> breakdown;
   const _BreakdownSection({required this.breakdown});
@@ -2326,8 +2326,8 @@ class _BreakdownSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = breakdown.data;
     if (b == null) return const SizedBox.shrink(); // loading/error → diam
-    // Per-kasir bermakna hanya bila ada kasir nyata (bukan hanya '—' booking).
-    final staff = b.byStaff.where((e) => e.label != '—' && e.revenue > 0).toList();
+    // Per-kasir bermakna hanya bila ada kasir nyata (bukan hanya '-' booking).
+    final staff = b.byStaff.where((e) => e.label != '-' && e.revenue > 0).toList();
     final hours = b.byHour.where((e) => e.revenue > 0).toList();
     final staffTotal = staff.fold<int>(0, (s, e) => s + e.revenue);
     if (staff.isEmpty && hours.isEmpty) return const SizedBox.shrink();
@@ -2635,7 +2635,7 @@ class _TxnSection extends StatelessWidget {
 }
 
 /// Piutang: order/booking belum lunas (outstanding>0). Total dari ringkasan.
-/// Ringkasan umur piutang (aging) — dihitung client-side dari tanggal tiap nota
+/// Ringkasan umur piutang (aging) - dihitung client-side dari tanggal tiap nota
 /// belum lunas. Bucket standar: 0–7, 8–30, dan >30 hari. Catatan: hanya menakar
 /// baris yang sudah termuat (halaman aktif); untuk aging seluruh piutang lintas
 /// halaman perlu agregasi server (Fase berikutnya).
@@ -2676,7 +2676,7 @@ class _AgingBuckets extends StatelessWidget {
       ('8–30 hari', aging.count1, aging.amt1, BK.pend),
       ('>30 hari', aging.count2, aging.amt2, BK.crit),
     ];
-    // Satu kartu: bar proporsi + 3 baris (label · nota · nominal rata kanan) —
+    // Satu kartu: bar proporsi + 3 baris (label · nota · nominal rata kanan) -
     // nominal tak pernah terpotong seperti grid 3 kolom sebelumnya.
     return BKCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
@@ -2917,7 +2917,7 @@ void _openCancellation(BuildContext context, CancellationRow r) {
   ));
 }
 
-/// Transaksi Dihapus — laporan audit soft-delete: ringkasan (jumlah, nilai, uang
+/// Transaksi Dihapus - laporan audit soft-delete: ringkasan (jumlah, nilai, uang
 /// terbayar yang perlu ditinjau untuk refund) + daftar nota dengan siapa/kapan/
 /// alasan. Rentang mem-filter KAPAN dihapus (bukan kapan transaksi terjadi).
 class _DihapusSection extends StatelessWidget {
@@ -2953,7 +2953,7 @@ class _DihapusSection extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Ada uang yang sudah masuk pada nota yang dihapus. Menghapus TIDAK me-refund otomatis — kembalikan manual bila perlu.',
+                      'Ada uang yang sudah masuk pada nota yang dihapus. Menghapus TIDAK me-refund otomatis - kembalikan manual bila perlu.',
                       style: BKText.hintN,
                     ),
                   ),
@@ -3017,7 +3017,7 @@ class _DeletedRowTile extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
               const SizedBox(height: 2),
               Text(
-                'oleh ${r.deletedBy.isEmpty ? '—' : r.deletedBy} · ${_fmtDate(r.deletedAt)}${r.deletedReason.isEmpty ? '' : ' · ${r.deletedReason}'}',
+                'oleh ${r.deletedBy.isEmpty ? '-' : r.deletedBy} · ${_fmtDate(r.deletedAt)}${r.deletedReason.isEmpty ? '' : ' · ${r.deletedReason}'}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: BKText.hintN,
@@ -3333,7 +3333,7 @@ class _LabaRugiSection extends StatelessWidget {
                     child: Text(
                       !pl.inventoryEnabled
                           ? 'Modul stok belum aktif, jadi HPP belum dihitung. Aktifkan stok & isi harga beli agar margin akurat.'
-                          : '${pl.itemsWithoutCost} item terjual belum punya harga beli — HPP-nya dihitung Rp 0.',
+                          : '${pl.itemsWithoutCost} item terjual belum punya harga beli - HPP-nya dihitung Rp 0.',
                       style: BKText.hintN,
                     ),
                   ),
@@ -4132,7 +4132,7 @@ class _TxnRowTile extends StatelessWidget {
                   [
                     if (t.resource.isNotEmpty && t.resource != '-') t.resource,
                     if (isPos && t.itemCount > 0) '${t.itemCount} item',
-                    if (t.kasir.isNotEmpty && t.kasir != '-' && t.kasir != '—') t.kasir,
+                    if (t.kasir.isNotEmpty && t.kasir != '-' && t.kasir != '-') t.kasir,
                     _fmtDate(t.date),
                   ].join(' · '),
                   maxLines: 1,
@@ -4219,7 +4219,7 @@ class _ExpenseRowTile extends StatelessWidget {
   }
 }
 
-/// Drill-down Biaya — detail satu pengeluaran. Field kaya (catatan/bukti/metode
+/// Drill-down Biaya - detail satu pengeluaran. Field kaya (catatan/bukti/metode
 /// bayar) belum ada di respons laporan; menyusul saat endpoint biaya diperkaya.
 void _showExpenseDetail(BuildContext context, ExpenseRow e) {
   showModalBottomSheet<void>(
@@ -4382,7 +4382,7 @@ class _InsightBars extends StatelessWidget {
 
 /// Satu pelanggan berpiutang + tombol tagih via WhatsApp.
 /// Daftar piutang per pelanggan: cari (nama/no HP) + urutan Terbesar/Terlama.
-/// Tagih WA ada di layar detail pelanggan — baris cukup nama, info, nominal.
+/// Tagih WA ada di layar detail pelanggan - baris cukup nama, info, nominal.
 class _DebtorList extends StatefulWidget {
   final List<InsightRow> rows;
   const _DebtorList({required this.rows});
@@ -4522,7 +4522,7 @@ class _DebtorTile extends StatelessWidget {
 
 enum _RcvSort { oldest, newest, largest }
 
-/// Drill Piutang per pelanggan — semua nota belum lunasnya (posisi saat ini,
+/// Drill Piutang per pelanggan - semua nota belum lunasnya (posisi saat ini,
 /// lintas periode). Hero + tombol Tagih WA + daftar nota ringkas; urut/filter
 /// lewat ikon (sheet). Baris → detail nota. Paritas web receivables/customer.
 class _ReceivablesCustomerScreen extends StatefulWidget {
@@ -4678,7 +4678,7 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
                   ]),
                   const SizedBox(height: 8),
                   if (rows.isEmpty)
-                    _empty(all.isEmpty ? 'Tidak ada piutang — semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
+                    _empty(all.isEmpty ? 'Tidak ada piutang - semua nota sudah lunas.' : 'Tidak ada nota yang cocok dengan filter.')
                   else
                     BKCard(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -4699,7 +4699,7 @@ class _ReceivablesCustomerScreenState extends State<_ReceivablesCustomerScreen> 
   }
 }
 
-/// Baris nota piutang ringkas — nama pelanggan tak diulang (sudah di judul).
+/// Baris nota piutang ringkas - nama pelanggan tak diulang (sudah di judul).
 /// Kiri: resource/order + tanggal & umur. Kanan: sisa + status bayar.
 class _RcvNoteTile extends StatelessWidget {
   final TxnRow t;
@@ -4742,7 +4742,7 @@ class _RcvNoteTile extends StatelessWidget {
   }
 }
 
-/// Label status bayar export — sama dgn reportPayLabel web (Lunas / DP / Belum bayar).
+/// Label status bayar export - sama dgn reportPayLabel web (Lunas / DP / Belum bayar).
 String _payLabel(String status) {
   final s = status.trim().toLowerCase();
   if (const ['settled', 'paid', 'lunas', 'completed'].contains(s)) return 'Lunas';
@@ -4761,7 +4761,7 @@ String _todayLabel() {
 
 // ============================ UANG MASUK ============================
 
-/// Uang Masuk — paritas web /admin/reports/cash-in: pembayaran yang DITERIMA
+/// Uang Masuk - paritas web /admin/reports/cash-in: pembayaran yang DITERIMA
 /// per tanggal bayar (DP hari ini utk jadwal minggu depan tercatat hari ini).
 class _CashInSection extends StatefulWidget {
   const _CashInSection();
@@ -4838,7 +4838,7 @@ class _CashInSectionState extends State<_CashInSection> {
           Text(
             context.watch<ReportsController>().channel == 'pos'
                 ? 'Pembayaran order kasir, dihitung saat uang diterima.'
-                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini — beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
+                : 'Dihitung saat uang diterima. DP hari ini untuk booking minggu depan tercatat hari ini - beda dengan Laporan Penjualan yang mengikuti tanggal jadwal.',
             style: BKText.hintN,
           ),
           const SizedBox(height: 16),

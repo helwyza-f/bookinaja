@@ -1,4 +1,4 @@
-// Bookinaja Pay — QRIS dinamis akun platform: pelanggan bayar, lunas otomatis,
+// Bookinaja Pay - QRIS dinamis akun platform: pelanggan bayar, lunas otomatis,
 // dana jadi saldo tenant. Paritas web lib/bookinaja-pay.ts.
 
 int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;

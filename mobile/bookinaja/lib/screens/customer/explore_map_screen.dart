@@ -110,7 +110,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
           .toList();
       if (mounted) setState(() => _visible = inView);
     } catch (_) {
-      // Abaikan — pertahankan daftar terakhir bila getVisibleRegion gagal.
+      // Abaikan - pertahankan daftar terakhir bila getVisibleRegion gagal.
     }
   }
 
@@ -122,7 +122,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
   }
 
   /// Bingkai kamera ke SEMUA tenant agar peta langsung menampilkan tempat yang
-  /// ada — bukan nyangkut di lokasi awal (mis. GPS emulator jauh dari tenant).
+  /// ada - bukan nyangkut di lokasi awal (mis. GPS emulator jauh dari tenant).
   Future<void> _fitToTenants() async {
     final c = _controller;
     final ts = _pinned;

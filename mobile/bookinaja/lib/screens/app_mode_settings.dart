@@ -37,7 +37,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni — tanpa kasir, menu, atau add-on.',
+      desc: 'Booking murni - tanpa kasir, menu, atau add-on.',
       icon: Icons.event_available_rounded,
     ),
     (
@@ -297,7 +297,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Semua kasir dimatikan — mode ini praktis jadi reservasi saja. '
+                      'Semua kasir dimatikan - mode ini praktis jadi reservasi saja. '
                       'Pilih “Reservasi saja” bila memang tak butuh kasir.',
                       style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35),
                     ),

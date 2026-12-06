@@ -95,7 +95,7 @@ Widget filterIconButton({required bool active, required VoidCallback onTap, doub
     );
 
 
-/// Kartu hero laporan (gradasi brand, 1 angka utama) — dipakai _DetailHero &
+/// Kartu hero laporan (gradasi brand, 1 angka utama) - dipakai _DetailHero &
 /// section yang memuat datanya sendiri (Stok).
 Widget reportHeroCard(String cap, String big, String sub, double? delta) {
   return Container(

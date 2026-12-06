@@ -14,7 +14,7 @@ import (
 	"github.com/lib/pq"
 )
 
-// BogoPromo — promo "beli N gratis M" lintas-booking (Jalur A). Booking tetap
+// BogoPromo - promo "beli N gratis M" lintas-booking (Jalur A). Booking tetap
 // 1 lapangan/1 transaksi; mesin memasangkan booking customer yang sama pada
 // (tanggal + jam mulai + durasi) yang sama di dalam window promo, lalu
 // menggratiskan lapangan sesuai buy/get. Default buy=1,get=1 (beli 1 gratis 1).
@@ -77,7 +77,7 @@ func validateBogoPromo(req UpsertBogoPromoReq) error {
 	return nil
 }
 
-// bogoFreeAt — apakah booking pada indeks ke-`existingCount` (0-based: jumlah
+// bogoFreeAt - apakah booking pada indeks ke-`existingCount` (0-based: jumlah
 // booking yang SUDAH ada pada slot sama) mendapat lapangan gratis. Dalam tiap
 // blok (buy+get), `get` posisi terakhir gratis. Murni (tanpa I/O) → mudah diuji.
 func bogoFreeAt(existingCount, buy, get int) bool {
@@ -88,7 +88,7 @@ func bogoFreeAt(existingCount, buy, get int) bool {
 	return pos >= buy
 }
 
-// bogoWindowMatches — apakah localStart jatuh dalam hari & jam promo. Konvensi
+// bogoWindowMatches - apakah localStart jatuh dalam hari & jam promo. Konvensi
 // hari mengikuti waktu lokal tenant (0=Min..6=Sab). Window lintas tengah malam
 // (end < start) dihitung berdasar hari saat promo MULAI, selaras pricing engine.
 func bogoWindowMatches(p BogoPromo, localStart time.Time) bool {
@@ -126,7 +126,7 @@ func (r *Repository) ListActiveBogoPromos(ctx context.Context, tenantID uuid.UUI
 	return out, err
 }
 
-// CustomerIDByPhone — id customer via nomor HP (preview BOGO tanpa commit).
+// CustomerIDByPhone - id customer via nomor HP (preview BOGO tanpa commit).
 // Pelanggan hasil registrasi booking bersifat GLOBAL (customers.tenant_id NULL)
 // dan terhubung ke tenant lewat bookings; sebagian lain per-tenant. Jadi cocokkan
 // nomor dengan baris milik tenant ini ATAU global, utamakan yang per-tenant.
@@ -148,7 +148,7 @@ func (r *Repository) CustomerIDByPhone(ctx context.Context, tenantID uuid.UUID, 
 	return id, true
 }
 
-// CountSameSlotBookings — jumlah booking "hidup" (mengunci slot) milik customer
+// CountSameSlotBookings - jumlah booking "hidup" (mengunci slot) milik customer
 // pada slot identik (start & end sama). Dipakai mesin pairing BOGO untuk
 // menentukan posisi booking berikutnya dalam blok buy/get.
 func (r *Repository) CountSameSlotBookings(ctx context.Context, tenantID, customerID uuid.UUID, start, end time.Time) (int, error) {
@@ -161,7 +161,7 @@ func (r *Repository) CountSameSlotBookings(ctx context.Context, tenantID, custom
 	return n, err
 }
 
-// CancelledFreeLeg — leg "gratis" BOGO yang dibatalkan oleh re-evaluasi slot.
+// CancelledFreeLeg - leg "gratis" BOGO yang dibatalkan oleh re-evaluasi slot.
 type CancelledFreeLeg struct {
 	ID         uuid.UUID `db:"id"`
 	ResourceID uuid.UUID `db:"resource_id"`
@@ -174,7 +174,7 @@ type bogoFreeLeg struct {
 	CreatedAt           time.Time `db:"created_at"`
 }
 
-// bogoExcessFree — berapa leg "gratis" yang kelebihan (harus dibatalkan) bila
+// bogoExcessFree - berapa leg "gratis" yang kelebihan (harus dibatalkan) bila
 // ada [buyLegs] leg beli hidup & [freeLegs] leg gratis hidup, untuk promo
 // beli[buy]gratis[get]. Tiap blok [buy] leg beli mendukung [get] leg gratis.
 func bogoExcessFree(buyLegs, freeLegs, buy, get int) int {
@@ -191,7 +191,7 @@ func bogoExcessFree(buyLegs, freeLegs, buy, get int) int {
 	return 0
 }
 
-// snapshotHasBogoName — true bila pricing_rule_snapshot memuat delta dari salah
+// snapshotHasBogoName - true bila pricing_rule_snapshot memuat delta dari salah
 // satu promo BOGO (nama cocok), untuk membedakan leg gratis BOGO dari diskon
 // aturan harga lain yang kebetulan menggratiskan.
 func snapshotHasBogoName(snapshot JSONB, names map[string]bool) bool {
@@ -212,7 +212,7 @@ func snapshotHasBogoName(snapshot JSONB, names map[string]bool) bool {
 	return false
 }
 
-// ReevaluateBogoFreeAtSlot — setelah sebuah leg "beli" (berbayar) di slot ini
+// ReevaluateBogoFreeAtSlot - setelah sebuah leg "beli" (berbayar) di slot ini
 // batal/hangus, batalkan leg "gratis" BOGO yang jadi yatim: jumlah leg gratis
 // hidup melebihi yang masih didukung leg beli hidup. Promo butuh pasangan;
 // pasangan hilang → gratis batal. Hanya membatalkan leg status pending/confirmed
@@ -297,7 +297,7 @@ func (r *Repository) ReevaluateBogoFreeAtSlot(ctx context.Context, tenantID, cus
 				status = 'cancelled',
 				cancelled_at = NOW(),
 				cancelled_by = 'system',
-				cancellation_reason = 'Promo batal — booking berbayar pasangannya tidak jadi.',
+				cancellation_reason = 'Promo batal - booking berbayar pasangannya tidak jadi.',
 				last_status_changed_at = NOW()
 			WHERE id = $1 AND tenant_id = $2 AND status IN ('pending','confirmed')`,
 			leg.ID, tenantID)
@@ -314,7 +314,7 @@ func (r *Repository) ReevaluateBogoFreeAtSlot(ctx context.Context, tenantID, cus
 
 // ── Service ─────────────────────────────────────────────────────────────────
 
-// bogoFreeForBooking — apakah lapangan untuk booking ini GRATIS karena promo
+// bogoFreeForBooking - apakah lapangan untuk booking ini GRATIS karena promo
 // BOGO. Mengembalikan (gratis, nama promo). customerID nil / tanpa promo cocok
 // → tidak gratis. Aman dipanggil walau fitur tak terpasang (tabel kosong).
 func (s *Service) bogoFreeForBooking(ctx context.Context, tenantID, customerID uuid.UUID, start, end, localStart time.Time) (bool, string) {
@@ -322,7 +322,7 @@ func (s *Service) bogoFreeForBooking(ctx context.Context, tenantID, customerID u
 	return free, name
 }
 
-// bogoProgressForBooking — status pairing BOGO untuk slot ini, dipakai preview
+// bogoProgressForBooking - status pairing BOGO untuk slot ini, dipakai preview
 // agar app bisa menuntun customer. Mengembalikan:
 //   - free      : lapangan ini GRATIS (melengkapi pasangan di slot sama).
 //   - nextFree  : lapangan ini bayar, TAPI 1 booking identik berikutnya GRATIS
@@ -357,14 +357,14 @@ func (s *Service) bogoProgressForBooking(ctx context.Context, tenantID, customer
 	}
 	free = bogoFreeAt(n, matched.BuyQty, matched.GetQty)
 	// Bila lapangan ini bayar (leg "buy"), satu booking identik berikutnya jatuh
-	// di posisi n+1 — gratis bila itu leg "get".
+	// di posisi n+1 - gratis bila itu leg "get".
 	nextFree = !free && bogoFreeAt(n+1, matched.BuyQty, matched.GetQty)
 	return free, nextFree, matched.Name
 }
 
 // ── Admin CRUD: repository ───────────────────────────────────────────────────
 
-// ListBogoPromos — semua promo (aktif & nonaktif) untuk layar admin.
+// ListBogoPromos - semua promo (aktif & nonaktif) untuk layar admin.
 func (r *Repository) ListBogoPromos(ctx context.Context, tenantID uuid.UUID) ([]BogoPromo, error) {
 	out := make([]BogoPromo, 0, 4)
 	err := r.db.SelectContext(ctx, &out, `
@@ -536,7 +536,7 @@ func (h *Handler) DeleteBogoPromo(c *gin.Context) {
 
 // ── Publik: daftar promo BOGO aktif (untuk badge di sisi customer) ───────────
 
-// PublicBogoPromo — subset aman-publik dari BogoPromo (tanpa id/tenant).
+// PublicBogoPromo - subset aman-publik dari BogoPromo (tanpa id/tenant).
 type PublicBogoPromo struct {
 	Name        string        `json:"name"`
 	Days        pq.Int64Array `json:"days"`

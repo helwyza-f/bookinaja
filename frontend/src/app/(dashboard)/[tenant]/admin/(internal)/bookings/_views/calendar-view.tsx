@@ -41,7 +41,7 @@ function getBookingDate(value: string) {
 // Senin = awal pekan (paritas startingDayOfWeek.monday mobile).
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 
-// Format tampilan kalender — paritas availableCalendarFormats mobile.
+// Format tampilan kalender - paritas availableCalendarFormats mobile.
 type CalFormat = "week" | "twoWeeks" | "month";
 const FORMATS: { value: CalFormat; label: string }[] = [
   { value: "week", label: "Minggu" },
@@ -321,7 +321,7 @@ export function BookingsCalendarView({
         </div>
       </Card>
 
-      {/* Agenda hari terpilih — 1 kolom di bawah kalender (paritas mobile). */}
+      {/* Agenda hari terpilih - 1 kolom di bawah kalender (paritas mobile). */}
       <div>
         <div className="flex items-center gap-2 px-1 pb-2 pt-1">
           <h3 className="text-sm font-extrabold text-slate-950 dark:text-white">{agendaLabel}</h3>

@@ -1,4 +1,4 @@
-// Kelola opsi bersama menu (Wadah: Gelas/Cup, level gula, extra shot…) —
+// Kelola opsi bersama menu (Wadah: Gelas/Cup, level gula, extra shot…) -
 // varian hibrida Fase 1. PARITAS web /admin/fnb/opsi (fnb/opsi/page.tsx).
 // Grup dipasang ke kategori; pengecualian / pemasangan per menu dari form menu.
 import 'package:flutter/material.dart';

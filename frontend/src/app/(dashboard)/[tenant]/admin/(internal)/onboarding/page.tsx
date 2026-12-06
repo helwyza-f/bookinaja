@@ -1,6 +1,6 @@
 "use client";
 
-// Guided Setup Flow (Lapis A) — walkthrough terpandu pasca create workspace.
+// Guided Setup Flow (Lapis A) - walkthrough terpandu pasca create workspace.
 // Ganti daftar-tautan statis dengan alur fokus satu-langkah-per-waktu:
 // mini-form inline (info usaha / identitas / visual / pembayaran), progres
 // hidup, auto-advance ke langkah incomplete berikutnya, perayaan saat terbit.
@@ -324,7 +324,7 @@ export default function GuidedOnboardingPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 {allRequiredDone
-                  ? "Semua langkah wajib beres — terbitkan sekarang!"
+                  ? "Semua langkah wajib beres - terbitkan sekarang!"
                   : "Selesaikan langkah wajib untuk bisa terbit"}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -522,7 +522,7 @@ function VisualEditor({
   );
 }
 
-// Aktifkan metode manual (transfer / QRIS) tanpa keluar alur — logika sejajar
+// Aktifkan metode manual (transfer / QRIS) tanpa keluar alur - logika sejajar
 // dengan PaymentSetupNudge.
 function PaymentsEditor({ step, onRecheck }: { step: Step; onRecheck: (id: string) => void }) {
   const [type, setType] = useState<"bank_transfer" | "qris_static">("bank_transfer");
@@ -722,7 +722,7 @@ function DeepLinkEditor({ step, onRecheck }: { step: Step; onRecheck: (id: strin
         Selesaikan di halaman itu, lalu kembali dan tekan “Saya sudah selesai”.
       </p>
       <Button variant="ghost" size="sm" onClick={() => onRecheck(step.id)}>
-        Saya sudah selesai — cek ulang
+        Saya sudah selesai - cek ulang
       </Button>
     </div>
   );

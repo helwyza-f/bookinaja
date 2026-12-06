@@ -7,7 +7,7 @@ import (
 
 // computeAllowedActions menurunkan aksi admin yang sah dari state booking.
 // Aturannya HARUS selaras validateBookingTransition, SettleCash &
-// validateBookingSettlementState — klien tak lagi menebak sendiri.
+// validateBookingSettlementState - klien tak lagi menebak sendiri.
 func computeAllowedActions(d *BookingDetail, now time.Time, serverReceipt bool) *BookingAllowedActions {
 	status := strings.ToLower(strings.TrimSpace(d.Status))
 	if status == "ongoing" {

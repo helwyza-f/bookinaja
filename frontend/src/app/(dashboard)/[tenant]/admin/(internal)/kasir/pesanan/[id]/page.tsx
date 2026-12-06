@@ -1,6 +1,6 @@
 "use client";
 
-// Detail satu bon kasir — mirror `kasir_order_detail.dart` mobile. Bon terbuka
+// Detail satu bon kasir - mirror `kasir_order_detail.dart` mobile. Bon terbuka
 // bisa dibayar tunai atau dibatalkan di sini. GET/POST /sales-orders/:id/*.
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -126,7 +126,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [printingReceipt, setPrintingReceipt] = useState(false);
-  // Loyalti pelanggan di order ini — type-aware: poin (tukar poin) / stempel penuh
+  // Loyalti pelanggan di order ini - type-aware: poin (tukar poin) / stempel penuh
   // (tebus hadiah). Backend tahu program tenant; UI ikut. Gantikan blok reward legacy.
   const [loyalty, setLoyalty] = useState<{
     available?: boolean; balance?: number; rp_per_point?: number; min_redeem_points?: number;
@@ -225,7 +225,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       if (selectedIsCash) {
         // Tunai (atau metode offline berbasis tunai) → langsung lunas + laci kas.
         await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: methodCode });
-        toast.success(`Lunas — ${formatIDR(order.balance_due || order.grand_total)}`);
+        toast.success(`Lunas - ${formatIDR(order.balance_due || order.grand_total)}`);
       } else {
         // Manual (QRIS statis / transfer) → catat, menunggu verifikasi.
         await api.post(`/sales-orders/${order.id}/manual-payment`, {
@@ -697,7 +697,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                   busy={promoBusy}
                   blockedReason={
                     (order.loyalty_points_used || 0) > 0
-                      ? "Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo."
+                      ? "Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo."
                       : null
                   }
                   onApply={(code) => void applyPromo(code)}

@@ -1,6 +1,6 @@
 "use client";
 
-// Riwayat pembayaran langganan — mirror SubscriptionHistoryScreen mobile.
+// Riwayat pembayaran langganan - mirror SubscriptionHistoryScreen mobile.
 // Daftar order (GET /billing/orders); tiap baris → detail pembayaran.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";

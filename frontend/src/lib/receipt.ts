@@ -14,7 +14,7 @@ export type ReceiptSettings = {
   receipt_channel?: string;
   printer_enabled?: boolean;
   printer_auto_print?: boolean;
-  // Tata letak & branding terstruktur (parity mobile) — dipakai saat cetak BLE
+  // Tata letak & branding terstruktur (parity mobile) - dipakai saat cetak BLE
   // agar hasil cetak = preview: logo, alamat, ukuran kertas, perataan, toggle.
   receipt_address?: string;
   receipt_logo_url?: string;
@@ -54,13 +54,13 @@ export function receiptLogoSrc(url: string): string {
       return `/api/receipt-logo?url=${encodeURIComponent(u.toString())}`;
     }
   } catch {
-    /* URL relatif/aneh — pakai apa adanya */
+    /* URL relatif/aneh - pakai apa adanya */
   }
   return url;
 }
 
 // Dokumen nota terstruktur (dipakai teks WA & gambar WA WYSIWYG). Menghormati
-// toggle tampil/sembunyi + alamat + ukuran kertas + perataan — satu sumber agar
+// toggle tampil/sembunyi + alamat + ukuran kertas + perataan - satu sumber agar
 // teks, gambar, dan cetak thermal konsisten.
 export type ReceiptDoc = {
   logoUrl: string;
@@ -145,7 +145,7 @@ type BluetoothNavigator = Navigator & {
       acceptAllDevices: boolean;
       optionalServices: string[];
     }) => Promise<BluetoothDeviceLike>;
-    // Perangkat yang sudah pernah diizinkan — untuk sambung-ulang tanpa prompt.
+    // Perangkat yang sudah pernah diizinkan - untuk sambung-ulang tanpa prompt.
     getDevices?: () => Promise<BluetoothDeviceLike[]>;
   };
 };
@@ -157,7 +157,7 @@ export type ReceiptBooking = {
   resource_name?: string;
   cashier_name?: string;
   receipt_kind?: "booking" | "pos";
-  // Kasir (POS): nomor order (SO-…), waktu transaksi & uang tunai diterima —
+  // Kasir (POS): nomor order (SO-…), waktu transaksi & uang tunai diterima -
   // format nota disamakan dgn mobile (posReceiptBody).
   order_number?: string;
   created_at?: string;
@@ -186,7 +186,7 @@ export type ReceiptBooking = {
   }>;
   orders?: Array<{
     item_name?: string;
-    // Pilihan opsi menu (mis. "Cup") — dicetak "  + Cup" di bawah item.
+    // Pilihan opsi menu (mis. "Cup") - dicetak "  + Cup" di bawah item.
     options?: string[];
     quantity?: number;
     subtotal?: number;
@@ -248,7 +248,7 @@ export const renderReceiptText = (
 const buildReceiptLineItems = (booking: ReceiptBooking, chars = 32, showAddons = true) => {
   const lines: string[] = [];
 
-  // Baris sama (mis. tambah durasi beberapa kali) digabung — sama seperti Rincian di detail.
+  // Baris sama (mis. tambah durasi beberapa kali) digabung - sama seperti Rincian di detail.
   const mergeBy = <T extends { item_name?: string; quantity?: number }>(
     rows: T[],
     keyOf: (r: T) => string,
@@ -458,7 +458,7 @@ const buildReceiptBody = (
   return lines.join("\n");
 };
 
-// Nota kasir — MIRROR mobile `posReceiptBody` (pos_receipt.dart) agar nota WA/
+// Nota kasir - MIRROR mobile `posReceiptBody` (pos_receipt.dart) agar nota WA/
 // cetak dari web & mobile identik: No. Order SO-…, Tanggal, Kasir, RINCIAN,
 // nominal "Rp125.000", Tunai/Kembalian, "Metode : …" / "Status : …".
 const posIDR = (value?: number) => `Rp${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
@@ -537,7 +537,7 @@ const buildPosReceiptBody = (
     lines.push(amountRow("Kembalian", Math.max(cash - total, 0)));
   }
   // Tagihan belum lunas (bon terbuka): Dibayar & Sisa, Metode disembunyikan
-  // bila belum ada pembayaran — paritas mobile.
+  // bila belum ada pembayaran - paritas mobile.
   const status = booking.payment_status || "Lunas";
   const unpaid = status !== "Lunas";
   const paid = Number(booking.paid_amount || 0);
@@ -568,7 +568,7 @@ const PRINTER_SERVICE_IDS = [
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
 ];
 
-// id perangkat yang terakhir dipakai — disimpan agar bisa sambung-ulang senyap
+// id perangkat yang terakhir dipakai - disimpan agar bisa sambung-ulang senyap
 // via getDevices() tanpa memunculkan popup pemilih tiap cetak.
 const DEVICE_ID_KEY = "receipt_printer_device_id";
 
@@ -577,7 +577,7 @@ const rememberDeviceId = (id?: string) => {
   try {
     window.localStorage.setItem(DEVICE_ID_KEY, id);
   } catch {
-    // localStorage bisa diblokir (mode privat) — abaikan, cukup cache sesi.
+    // localStorage bisa diblokir (mode privat) - abaikan, cukup cache sesi.
   }
 };
 
@@ -632,7 +632,7 @@ const acquirePrinterCharacteristic = async (
         if (silent) return silent;
       }
     } catch {
-      // getDevices tak didukung/ditolak — lanjut ke prompt.
+      // getDevices tak didukung/ditolak - lanjut ke prompt.
     }
   }
   // 4. Terakhir: minta pengguna memilih printer (hanya saat diizinkan).
@@ -802,7 +802,7 @@ async function buildEscPosReceipt(
 
   // Header = logo + nama tenant (bila toggle on) + judul + subjudul + alamat
   // (sama persis preview & mobile). Nama tenant dari profil, hanya tampil saat
-  // receipt_show_tenant_name aktif — berguna bila tak ada logo (teks WA).
+  // receipt_show_tenant_name aktif - berguna bila tak ada logo (teks WA).
   const logo = await rasterizeLogoBytes(settings?.receipt_logo_url || "", dotsForPaper(paper));
   let hasHeader = false;
   if (logo) {
@@ -838,7 +838,7 @@ async function buildEscPosReceipt(
     for (const line of footer.split("\n")) parts.push(_textLine(line, { align: fAlign, bold: true }));
   }
   if (receiptShowsWordmark(settings)) {
-    // Wordmark: tengah, teks biasa (polos — bukan gambar, aman lebar kertas 58/80).
+    // Wordmark: tengah, teks biasa (polos - bukan gambar, aman lebar kertas 58/80).
     parts.push(_textLine(""));
     parts.push(_textLine(RECEIPT_WORDMARK.slice(0, chars), { align: "center" }));
   }

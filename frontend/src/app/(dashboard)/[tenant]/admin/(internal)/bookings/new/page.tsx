@@ -73,7 +73,7 @@ type ResourceItem = {
   } | null;
 };
 
-// Penguncian paket (metadata.time_lock / day_lock) — sama dgn form booking
+// Penguncian paket (metadata.time_lock / day_lock) - sama dgn form booking
 // customer & enforcement backend (reservation/timewindow.go).
 function parseLockClock(hhmm?: string): number | null {
   if (!hhmm) return null;
@@ -182,7 +182,7 @@ export default function NewManualBookingPage() {
   const [custPhone, setCustPhone] = useState("");
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
-  // Jam-mulai custom (di luar grid) — dari "Mulai sekarang"/"Jam custom", boleh
+  // Jam-mulai custom (di luar grid) - dari "Mulai sekarang"/"Jam custom", boleh
   // lewat pada hari berjalan. Mirror slotIsCustom mobile.
   const [isCustomStart, setIsCustomStart] = useState(false);
   const [customTimeOpen, setCustomTimeOpen] = useState(false);
@@ -206,7 +206,7 @@ export default function NewManualBookingPage() {
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [useReward, setUseReward] = useState(false);
   const [pointsInput, setPointsInput] = useState("");
-  // Walk-in mode dihapus — semua booking mengikuti lifecycle terjadwal
+  // Walk-in mode dihapus - semua booking mengikuti lifecycle terjadwal
   // (pending/DP → aktivasi manual). Tetap useState (tanpa setter) agar tipe
   // union terjaga & percabangan lama type-check, selalu resolve ke "scheduled".
   const [bookingMode] = useState<BookingMode>("scheduled");
@@ -284,7 +284,7 @@ export default function NewManualBookingPage() {
     [resources, selectedResourceId],
   );
 
-  // Kategori unik (urut) + "Semua" di depan — chip filter step pilih unit.
+  // Kategori unik (urut) + "Semua" di depan - chip filter step pilih unit.
   const resourceCategories = useMemo(() => {
     const cats = Array.from(
       new Set(
@@ -509,7 +509,7 @@ export default function NewManualBookingPage() {
     return resolveRecommendedWalkInSlot(availableSlots, date, tenantNow);
   }, [availableSlots, bookingMode, date, tenantNow]);
 
-  // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
+  // Slot untuk <SlotPicker> - startMin mentah (overnight ≥24j direkonstruksi dari
   // urutan string) + status available/past mengikuti aturan grid lama.
   const pickerSlots = useMemo<PickerSlot[]>(() => {
     let prevNaive = -1;
@@ -552,7 +552,7 @@ export default function NewManualBookingPage() {
   }, [selectedTime, busySlots, selectedItem, isInterday, slotWindow]);
 
   // Apa yang membatasi maxAvailableSessions: 'busy' (slot terisi berikutnya) atau
-  // 'close' (jam tutup). Untuk hint di bawah badge "Slot Maks" — selaras mobile.
+  // 'close' (jam tutup). Untuk hint di bawah badge "Slot Maks" - selaras mobile.
   const durationCapReason = useMemo<"busy" | "close" | "none">(() => {
     if (!selectedTime || !selectedItem || isInterday) return "none";
     const [h, m] = selectedTime.split(":").map(Number);
@@ -623,7 +623,7 @@ export default function NewManualBookingPage() {
     pointsToRedeem > 0 && pointsInfo
       ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
       : 0;
-  // Tebus hadiah stempel — diskon ber-cap reward_value (XOR promo/poin).
+  // Tebus hadiah stempel - diskon ber-cap reward_value (XOR promo/poin).
   const rewardReady = !!pointsInfo?.reward_available && (pointsInfo.reward_value || 0) > 0;
   const rewardDiscount =
     useReward && rewardReady ? Math.min(pointsInfo!.reward_value || 0, calculateTotal()) : 0;
@@ -787,7 +787,7 @@ export default function NewManualBookingPage() {
         ? "Isi nama customer dulu"
         : "Simpan Booking";
 
-  // Isi ringkasan — dipakai di panel samping (desktop) & kartu inline (mobile).
+  // Isi ringkasan - dipakai di panel samping (desktop) & kartu inline (mobile).
   const summaryInner = (
     <div className="space-y-2.5">
       <SumRow label="Customer" value={custName || "Belum diisi"} sub={custPhone || undefined} muted={!custName} />
@@ -1119,7 +1119,7 @@ export default function NewManualBookingPage() {
                 {!isInterday && (packageTimeWindow || packageDayLock) ? (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                     {!dayLockAllowed
-                      ? `Paket ini tidak berlaku di hari ini — hanya ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`
+                      ? `Paket ini tidak berlaku di hari ini - hanya ${(packageDayLock || []).map((d) => LOCK_DAY_NAMES[d]).join(", ")}.`
                       : `Paket ini berlaku${packageTimeWindow ? ` jam ${packageTimeWindow.label}` : ""}${packageDayLock ? ` · hari ${packageDayLock.map((d) => LOCK_DAY_NAMES[d]).join(", ")}` : ""}.`}
                   </div>
                 ) : null}
@@ -1128,7 +1128,7 @@ export default function NewManualBookingPage() {
                   <div className="flex items-center gap-3 rounded-xl bg-[var(--bookinaja-50)] p-3 dark:bg-[var(--bookinaja-600)]/10">
                     <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
                     <p className="text-xs font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant — tanpa pilih slot jam.
+                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant - tanpa pilih slot jam.
                     </p>
                   </div>
                 ) : (
@@ -1251,7 +1251,7 @@ export default function NewManualBookingPage() {
               </div>
             ) : null}
 
-            {/* ADD-ON / PROMO / LOYALTI / RINGKASAN — setelah jadwal siap */}
+            {/* ADD-ON / PROMO / LOYALTI / RINGKASAN - setelah jadwal siap */}
             {showSchedule && scheduleReady ? (
               <>
                 {enableAddons && addonOptions.length > 0 ? (
@@ -1385,7 +1385,7 @@ export default function NewManualBookingPage() {
                   </div>
                 ) : null}
 
-                {/* RINGKASAN inline — hanya mobile; desktop pakai panel samping. */}
+                {/* RINGKASAN inline - hanya mobile; desktop pakai panel samping. */}
                 <div className="space-y-2.5 lg:hidden">
                   <StepLabel n="05" title="Ringkasan" />
                   <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
@@ -1396,7 +1396,7 @@ export default function NewManualBookingPage() {
             ) : null}
           </div>
 
-          {/* Panel ringkasan menetap (desktop) — mirror _summaryPanel mobile. */}
+          {/* Panel ringkasan menetap (desktop) - mirror _summaryPanel mobile. */}
           <aside ref={summaryRef} className="hidden lg:block lg:sticky lg:top-4">
             <Card className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0c0c0c]">
               <h2 className="mb-3 text-base font-extrabold text-slate-900 dark:text-white">
@@ -1423,7 +1423,7 @@ export default function NewManualBookingPage() {
         )}
       </div>
 
-      {/* Bottom bar submit (mobile saja — desktop pakai tombol di panel samping) */}
+      {/* Bottom bar submit (mobile saja - desktop pakai tombol di panel samping) */}
       {selectedResourceId ? (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur lg:hidden dark:border-white/10 dark:bg-[#0a0a0a]/95">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
@@ -1464,7 +1464,7 @@ export default function NewManualBookingPage() {
   );
 }
 
-// Judul step bernomor (01/02/03…) — paritas _stepLabel mobile.
+// Judul step bernomor (01/02/03…) - paritas _stepLabel mobile.
 function StepLabel({ n, title }: { n: string; title: string }) {
   return (
     <div className="flex items-center gap-2 px-1">
@@ -1476,7 +1476,7 @@ function StepLabel({ n, title }: { n: string; title: string }) {
   );
 }
 
-// Chip pilihan (paket / add-on) — paritas _choice mobile.
+// Chip pilihan (paket / add-on) - paritas _choice mobile.
 function Choice({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button

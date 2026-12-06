@@ -145,7 +145,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
                   const SizedBox(width: 10),
                   Text(
                     newVar == 0
-                        ? 'Selisih baru Rp 0 — cocok'
+                        ? 'Selisih baru Rp 0 - cocok'
                         : 'Selisih baru ${newVar < 0 ? '−' : ''}Rp ${rupiah(newVar.abs())}',
                     style: BKText.bodySm.copyWith(
                         fontWeight: FontWeight.w800, color: newVar == 0 ? BK.live : BK.crit),
@@ -323,12 +323,12 @@ class _ZReportScreenState extends State<ZReportScreen> {
           _statusBar(BK.card2, BK.ink2, Icons.schedule_rounded,
               'Hitung fisik & selisih muncul setelah tutup buku')
         else if (variance == 0)
-          _statusBar(BK.liveSoft, BK.live, Icons.check_circle_rounded, 'Kas cocok — selisih Rp 0')
+          _statusBar(BK.liveSoft, BK.live, Icons.check_circle_rounded, 'Kas cocok - selisih Rp 0')
         else
           _statusBar(BK.critSoft, BK.crit, Icons.warning_amber_rounded,
-              'Ada selisih ${variance < 0 ? '−' : ''}Rp ${rupiah(variance.abs())} — perlu ditinjau'),
+              'Ada selisih ${variance < 0 ? '−' : ''}Rp ${rupiah(variance.abs())} - perlu ditinjau'),
 
-        // Penjualan shift PER METODE — inti rekonsiliasi (Tunai = masuk laci).
+        // Penjualan shift PER METODE - inti rekonsiliasi (Tunai = masuk laci).
         if (s.payments.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('PENJUALAN SHIFT · PER METODE',
@@ -430,7 +430,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(children: [
                     Expanded(
-                      child: Text(m.createdByName.trim().isEmpty ? '—' : m.createdByName,
+                      child: Text(m.createdByName.trim().isEmpty ? '-' : m.createdByName,
                           style: BKText.bodyMd, overflow: TextOverflow.ellipsis),
                     ),
                     Text(_hhmm(m.createdAt), style: BKText.bodySm.copyWith(color: BK.ink3)),
@@ -483,9 +483,9 @@ class _ZReportScreenState extends State<ZReportScreen> {
         ]),
       );
 
-  // Jam lokal HH:mm untuk riwayat buka laci. '—' bila tak ada waktu.
+  // Jam lokal HH:mm untuk riwayat buka laci. '-' bila tak ada waktu.
   String _hhmm(DateTime? dt) {
-    if (dt == null) return '—';
+    if (dt == null) return '-';
     final l = dt.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(l.hour)}:${two(l.minute)}';

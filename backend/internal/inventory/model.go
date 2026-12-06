@@ -32,7 +32,7 @@ type Item struct {
 	StockQty          float64   `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64  `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64   `db:"cost_price" json:"cost_price"`
-	// Harga jual & dijual-tidaknya (hanya diisi ListItems) — utk untung per menu.
+	// Harga jual & dijual-tidaknya (hanya diisi ListItems) - utk untung per menu.
 	Price      float64 `db:"price" json:"price"`
 	IsSellable bool    `db:"is_sellable" json:"is_sellable"`
 	// Satuan beli yg diingat (mis. "kg" ×1000). Kosong = belum pernah dipilih.
@@ -61,7 +61,7 @@ type Movement struct {
 	ActorName   string     `db:"actor_name" json:"actor_name"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
 	// BalanceAfter = stok sesudah mutasi ini (dihitung server dari stok kini −
-	// mutasi yg lebih baru) — benar walau dipaginasi/difilter. Hanya diisi
+	// mutasi yg lebih baru) - benar walau dipaginasi/difilter. Hanya diisi
 	// oleh ItemMovements.
 	BalanceAfter float64 `db:"balance_after" json:"balance_after"`
 }
@@ -90,7 +90,7 @@ type AdjustReq struct {
 	PurchaseUnit   string  `json:"purchase_unit"`
 	PurchaseFactor float64 `json:"purchase_factor"`
 	// Opsional (restock): catat juga sebagai pembelian di Pengeluaran
-	// (kategori "Pembelian stok", tak mengurangi laba — sudah via HPP).
+	// (kategori "Pembelian stok", tak mengurangi laba - sudah via HPP).
 	Purchase *PurchaseReq `json:"purchase"`
 }
 
@@ -146,7 +146,7 @@ type SetTrackingReq struct {
 	Unit              string   `json:"unit"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
 	// CostPrice opsional: koreksi harga beli (HPP) per satuan. nil = tak diubah.
-	// HPP penjualan lampau aman — ledger menyimpan unit_cost per mutasi.
+	// HPP penjualan lampau aman - ledger menyimpan unit_cost per mutasi.
 	CostPrice *float64 `json:"cost_price"`
 }
 
@@ -222,7 +222,7 @@ type RecipeMenu struct {
 	LineCount      int       `json:"line_count"`
 	BottleneckName string    `json:"bottleneck_name"`
 	ItemPrice      int       `json:"item_price"` // harga jual (untuk margin)
-	// Bahan yang dipakai resep ini — utk "Dipakai di menu …" di detail bahan.
+	// Bahan yang dipakai resep ini - utk "Dipakai di menu …" di detail bahan.
 	IngredientIDs []uuid.UUID `json:"ingredient_ids"`
 }
 
@@ -240,7 +240,7 @@ type CreateIngredientReq struct {
 // UpdateIngredientReq = ubah konfigurasi bahan baku yang sudah ada.
 // Semua field opsional (partial update): hanya yang non-nil yang diterapkan.
 // Ganti satuan LINTAS-keluarga (mis. pcs → g) ditolak bila bahan sudah punya
-// mutasi stok atau sudah dipakai di resep aktif — sebab stok tersimpan dalam
+// mutasi stok atau sudah dipakai di resep aktif - sebab stok tersimpan dalam
 // satuan dasar keluarga lama, menafsir ulang jadi keluarga baru itu keliru.
 type UpdateIngredientReq struct {
 	Name              *string  `json:"name"`

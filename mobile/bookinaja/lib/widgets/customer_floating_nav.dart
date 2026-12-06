@@ -5,7 +5,7 @@ import '../ui/haptics.dart';
 /// Satu item nav customer.
 typedef CustNavDest = ({IconData icon, IconData activeIcon, String label, int badge});
 
-/// Bottom nav customer berbentuk kapsul melayang — dengan **tombol aksi tengah
+/// Bottom nav customer berbentuk kapsul melayang - dengan **tombol aksi tengah
 /// (Scan)** yang menonjol sebagai FAB, selaras FloatingPillNav sisi admin.
 /// Mendukung badge (mis. Aktivitas) dan dua orientasi: horizontal (dock bawah)
 /// & vertical (rail, dock kiri/kanan di tablet). FAB Scan disisipkan di tengah
@@ -94,7 +94,7 @@ class CustomerFloatingNav extends StatelessWidget {
   }
 }
 
-/// Tombol aksi tengah (Scan) — lingkaran accent terangkat dengan border putih
+/// Tombol aksi tengah (Scan) - lingkaran accent terangkat dengan border putih
 /// agar "memotong" pill; ukuran & angkat menyesuaikan orientasi.
 class _ScanFab extends StatelessWidget {
   const _ScanFab({required this.axis, required this.onTap});
@@ -160,7 +160,7 @@ class _NavItem extends StatelessWidget {
         child: glyph,
       );
     }
-    // Clean (selaras admin): tanpa latar oval — cukup ikon + label berwarna aktif.
+    // Clean (selaras admin): tanpa latar oval - cukup ikon + label berwarna aktif.
     return InkWell(
       borderRadius: BorderRadius.circular(BK.rPill),
       onTap: onTap,

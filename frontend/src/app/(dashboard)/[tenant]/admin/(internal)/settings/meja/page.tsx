@@ -42,10 +42,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-// Kelola meja "Pesan di Meja" (self-order dine-in) — mirror mobile
+// Kelola meja "Pesan di Meja" (self-order dine-in) - mirror mobile
 // `tables_admin_screen.dart`. Buat meja, tampilkan/unduh QR, putar token, hapus.
 // QR meng-encode URL apex `https://<apex>/table/<qr_token>` yang me-resolve tenant
-// di server. Kontrol tayang (fnb_published) TIDAK diduplikasi di sini — hanya
+// di server. Kontrol tayang (fnb_published) TIDAK diduplikasi di sini - hanya
 // status + link ke halaman "Terima pesanan customer".
 
 type TenantTable = {
@@ -78,7 +78,7 @@ const apexTableUrl = (token: string): string => {
   return `${protocol}//${apex}/table/${token}`;
 };
 
-// Wordmark kecil Bookinaja — sama spt baris "powered by" di nota (mirror kPoweredBy mobile).
+// Wordmark kecil Bookinaja - sama spt baris "powered by" di nota (mirror kPoweredBy mobile).
 const POWERED_BY = "powered by Bookinaja";
 
 export default function TablesAdminPage() {
@@ -141,7 +141,7 @@ function TablesAdminInner() {
         const prof = await api.get("/admin/profile");
         setFnbPublished(prof.data?.fnb_published === true);
       } catch {
-        // best-effort — jangan gagalkan layar bila status tak terbaca.
+        // best-effort - jangan gagalkan layar bila status tak terbaca.
       }
     } catch (e) {
       setError(errText(e, `Gagal memuat ${spot}`));
@@ -217,7 +217,7 @@ function TablesAdminInner() {
     }
   };
 
-  // Unduh semua QR — satu poster per halaman di jendela cetak (Simpan sbg PDF),
+  // Unduh semua QR - satu poster per halaman di jendela cetak (Simpan sbg PDF),
   // padanan PDF "Unduh semua QR" mobile.
   const printAll = () => {
     const html = printRef.current?.innerHTML;
@@ -295,7 +295,7 @@ function TablesAdminInner() {
               <div className="mt-3 space-y-3">
                 <SetupStep n={1} done={step1} title={`Tambah ${spot}`} sub={`Buat semua ${spot} sekaligus, mis. 1–10.`}
                   action={step1 ? undefined : { label: "Tambah", onClick: () => setAddOpen(true) }} />
-                <SetupStep n={2} done={step1} title="Cetak & tempel QR" sub={`Satu QR per ${spot} — unduh semua jadi satu PDF.`}
+                <SetupStep n={2} done={step1} title="Cetak & tempel QR" sub={`Satu QR per ${spot} - unduh semua jadi satu PDF.`}
                   action={step1 ? { label: "Unduh PDF", onClick: printAll } : undefined} />
                 <SetupStep n={3} done={fnbPublished} title="Nyalakan terima pesanan" sub="QR baru berfungsi setelah ini aktif."
                   action={fnbPublished ? undefined : { label: "Aktifkan", href: "/admin/settings/terima-pesanan" }} />
@@ -396,7 +396,7 @@ function TablesAdminInner() {
             <div className="q">
               <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" />
             </div>
-            <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot} — tanpa antre di kasir.</div>
+            <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot} - tanpa antre di kasir.</div>
             <div className="b">{POWERED_BY}</div>
           </div>
         ))}
@@ -462,7 +462,7 @@ function SetupStep({
   );
 }
 
-// Tambah meja: "Sekaligus" (rentang nomor) atau "Satu" — mirror _TableFormSheet mobile.
+// Tambah meja: "Sekaligus" (rentang nomor) atau "Satu" - mirror _TableFormSheet mobile.
 function AddTablesDialog({
   open,
   onOpenChange,
@@ -635,7 +635,7 @@ function QrDialog({
     y = cardY + cardW + 56;
     center(`${spotCap} ${table.label}`.trim(), y, 76, 900, "#0D1526");
     y += 104;
-    center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()} — tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
+    center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()} - tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
     center(POWERED_BY, H - 80, 26, 600, "#8A93A8");
 
     const safe = (table.label.trim() || table.id).replace(/[^A-Za-z0-9_-]+/g, "-");

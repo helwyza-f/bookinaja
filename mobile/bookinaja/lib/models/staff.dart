@@ -31,7 +31,7 @@ class StaffMember {
   String get initial => name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 }
 
-/// Peran (role) tenant — kumpulan permission yang diberikan ke staff.
+/// Peran (role) tenant - kumpulan permission yang diberikan ke staff.
 /// Backend `StaffRole`: {id, name, description, permission_keys[], is_default,...}.
 class StaffRole {
   final String id;
@@ -72,7 +72,7 @@ class StaffRole {
 class PermissionDef {
   final String key;
   final String label;
-  /// Scope per izin (opsional) — disaring seperti scope grup.
+  /// Scope per izin (opsional) - disaring seperti scope grup.
   final PermScope scope;
   const PermissionDef(this.key, this.label, {this.scope = PermScope.always});
 }
@@ -92,7 +92,7 @@ class PermissionGroup {
 }
 
 /// Katalog izin yang ditampilkan di editor peran. Sengaja tidak menyertakan
-/// key legacy (bookings.write, pos.manage, dst.) — backend memperluas implikasi
+/// key legacy (bookings.write, pos.manage, dst.) - backend memperluas implikasi
 /// sendiri. Sumber key: backend AllowedPermissionKeys.
 const List<PermissionGroup> kPermissionCatalog = [
   PermissionGroup('Beranda', Icons.home_outlined, [

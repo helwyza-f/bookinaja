@@ -106,7 +106,7 @@ func (h *Handler) Disconnect(c *gin.Context) {
 }
 
 // POST /admin/wa-sender/waba {code, waba_id, phone_number_id, coexist}
-// — hasil Embedded Signup dari web.
+// - hasil Embedded Signup dari web.
 func (h *Handler) ConnectWABA(c *gin.Context) {
 	tid, ok := tenantID(c)
 	if !ok {
@@ -170,7 +170,7 @@ func (h *Handler) CompleteSignup(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// PUT /admin/wa-sender/customer-notif {enabled} — saklar notifikasi WA
+// PUT /admin/wa-sender/customer-notif {enabled} - saklar notifikasi WA
 // otomatis ke pelanggan.
 func (h *Handler) SetCustomerNotif(c *gin.Context) {
 	tid, ok := tenantID(c)

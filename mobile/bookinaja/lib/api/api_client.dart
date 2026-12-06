@@ -6,7 +6,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 import '../config.dart';
 
-/// Error terstruktur dari API — pesan siap tampil ke user.
+/// Error terstruktur dari API - pesan siap tampil ke user.
 class ApiException implements Exception {
   final int statusCode;
   final String message;
@@ -15,7 +15,7 @@ class ApiException implements Exception {
   /// untuk membedakan jenis 402 tanpa mengandalkan teks pesan.
   final String? code;
 
-  /// Body respons error yang sudah di-parse (bila JSON object) — mis. berisi
+  /// Body respons error yang sudah di-parse (bila JSON object) - mis. berisi
   /// `blocking: [...]` untuk gerbang publikasi. null bila body bukan objek.
   final Map<String, dynamic>? details;
   ApiException(this.statusCode, this.message, {this.code, this.details});
@@ -26,7 +26,7 @@ class ApiException implements Exception {
 
   bool get isUnauthorized => statusCode == 401;
 
-  /// Langganan tenant tidak aktif — backend menolak aksi "buat baru" (grace
+  /// Langganan tenant tidak aktif - backend menolak aksi "buat baru" (grace
   /// mode, lihat middleware RequireActiveSubscription). Klien bisa mengarahkan
   /// ke upgrade alih-alih menampilkan error generik.
   bool get isSubscriptionInactive => statusCode == 402;
@@ -60,7 +60,7 @@ class ApiClient {
 
   /// Ditugaskan untuk menukar refresh token → access token baru (POST
   /// /auth/refresh) saat request kena 401. Mengembalikan access token baru bila
-  /// berhasil (client sudah di-setToken & disimpan), atau null bila gagal —
+  /// berhasil (client sudah di-setToken & disimpan), atau null bila gagal -
   /// null memicu [onUnauthorized]. Lihat SessionRefresher.
   Future<String?> Function()? tokenRefresher;
 
@@ -70,7 +70,7 @@ class ApiClient {
   /// dgn header X-Manager-Pin. Dipasang di main.dart.
   Future<String?> Function(String action)? managerPinPrompter;
 
-  // PIN terverifikasi terakhir (per aksi) dipakai ulang sebentar — satu aksi
+  // PIN terverifikasi terakhir (per aksi) dipakai ulang sebentar - satu aksi
   // UI yg memicu beberapa request (mis. ubah baris gabungan) cukup 1x PIN.
   String? _recentPin;
   String? _recentPinAction;
@@ -105,7 +105,7 @@ class ApiClient {
   Future<dynamic> patch(String path, {Object? body}) => _request('PATCH', path, body: body);
   Future<dynamic> delete(String path, {Object? body}) => _request('DELETE', path, body: body);
 
-  /// Upload satu file (multipart) — field 'image', dipakai untuk bukti pembayaran.
+  /// Upload satu file (multipart) - field 'image', dipakai untuk bukti pembayaran.
   /// Mengembalikan body JSON terurai (mis. {url, mime_type, size}).
   Future<dynamic> uploadFile(String path, String filePath, {String field = 'image', bool allowRefresh = true}) async {
     final uri = _uri(path);
@@ -143,7 +143,7 @@ class ApiClient {
     throw ApiException(res.statusCode, msg);
   }
 
-  /// POST /auth/refresh mentah — tanpa interceptor 401 & tanpa bearer wajib.
+  /// POST /auth/refresh mentah - tanpa interceptor 401 & tanpa bearer wajib.
   /// Menukar refresh token dengan pasangan token baru. Dipakai SessionRefresher;
   /// jangan dipakai untuk request biasa (tak melalui logika retry/force-logout).
   Future<Map<String, dynamic>> refreshTokens(String refreshToken) async {
@@ -231,7 +231,7 @@ class ApiClient {
         _recentPinAt = DateTime.now();
         return _request(method, path, body: body, allowRefresh: allowRefresh, skipManagerPin: true, managerPin: pin);
       }
-      throw ApiException(403, 'Dibatalkan — butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');
+      throw ApiException(403, 'Dibatalkan - butuh PIN Manajer.', code: 'MANAGER_PIN_CANCELLED');
     }
     if (code == 'MANAGER_PIN_REQUIRED' || code == 'WRONG_PIN') {
       throw ApiException(res.statusCode, msg, code: code);
@@ -254,7 +254,7 @@ class ApiClient {
   Future<bool> _handleUnauthorized(bool allowRefresh) async {
     if (_token == null || _token!.isEmpty) return false; // bukan sesi login → biarkan
     // allowRefresh==false berarti ini retry SETELAH refresh sukses tapi tetap 401.
-    // Itu bukan "sesi mati" — melainkan endpoint yang memang tak diizinkan untuk
+    // Itu bukan "sesi mati" - melainkan endpoint yang memang tak diizinkan untuk
     // token peran ini (mis. staff memanggil inbox customer). Jangan force-logout;
     // biarkan jadi ApiException(401) biasa.
     if (!allowRefresh) return false;

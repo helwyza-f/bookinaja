@@ -1,5 +1,5 @@
 -- Kredensial payment gateway milik tenant (BYO gateway). Server key & callback
--- secret disimpan terenkripsi (bytea, AES-256-GCM) — tidak pernah plaintext.
+-- secret disimpan terenkripsi (bytea, AES-256-GCM) - tidak pernah plaintext.
 -- Satu baris per tenant (tenant memilih satu provider aktif).
 CREATE TABLE IF NOT EXISTS tenant_payment_gateways (
 	id                  uuid PRIMARY KEY,

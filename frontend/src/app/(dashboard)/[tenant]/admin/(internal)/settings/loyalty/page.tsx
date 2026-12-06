@@ -59,18 +59,18 @@ function activityLabel(a: Activity, unit: string): { text: string; icon: typeof 
   const green = "text-emerald-600 dark:text-emerald-400";
   switch (a.reason) {
     case "redeem_points":
-      return { text: `${who} — tukar ${unit} (${amt})`, icon: Gift, cls: gold };
+      return { text: `${who} - tukar ${unit} (${amt})`, icon: Gift, cls: gold };
     case "redeem_reward":
-      return { text: `${who} — tebus hadiah`, icon: Gift, cls: gold };
+      return { text: `${who} - tebus hadiah`, icon: Gift, cls: gold };
     case "earn_booking":
     case "earn_sale":
-      return { text: `${who} — dapat ${unit} dari transaksi (${amt})`, icon: Plus, cls: green };
+      return { text: `${who} - dapat ${unit} dari transaksi (${amt})`, icon: Plus, cls: green };
     case "earn_manual":
-      return { text: `${who} — dapat ${unit} dari kasir (${amt})`, icon: Plus, cls: green };
+      return { text: `${who} - dapat ${unit} dari kasir (${amt})`, icon: Plus, cls: green };
     case "reverse":
-      return { text: `${who} — ${pos ? `${unit} dikembalikan` : `${unit} ditarik`} (${amt})`, icon: Plus, cls: pos ? green : "text-slate-400" };
+      return { text: `${who} - ${pos ? `${unit} dikembalikan` : `${unit} ditarik`} (${amt})`, icon: Plus, cls: pos ? green : "text-slate-400" };
     default:
-      return { text: `${who} — ${amt}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+      return { text: `${who} - ${amt}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
   }
 }
 

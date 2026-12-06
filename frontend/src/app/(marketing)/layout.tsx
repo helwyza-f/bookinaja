@@ -219,7 +219,7 @@ export default function MarketingLayout({
               href="/"
               className="group flex items-center gap-3 md:gap-4 shrink-0"
             >
-              {/* Logo bare (sama seperti header root/discovery) — tanpa box gelap. */}
+              {/* Logo bare (sama seperti header root/discovery) - tanpa box gelap. */}
               <Image
                 src={BOOKINAJA_LOGO_NORMAL_SRC}
                 alt="Bookinaja"

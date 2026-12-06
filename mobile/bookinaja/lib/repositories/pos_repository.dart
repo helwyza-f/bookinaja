@@ -62,7 +62,7 @@ class PosRepository {
   /// Metode bayar tenant (tanpa perlu membuat order lebih dulu).
   /// Harga efektif keranjang setelah aturan harga fleksibel (kasir). Tenant dari
   /// konteks (login). POST /sales-orders/pricing-preview.
-  /// [optionExtra] = total tambahan opsi menu (Cup dst.) — dikecualikan dari
+  /// [optionExtra] = total tambahan opsi menu (Cup dst.) - dikecualikan dari
   /// aturan harga (server sama).
   Future<CartPricingPreview> pricingPreview(int subtotal, {int optionExtra = 0}) async {
     final res = await _api.post('/sales-orders/pricing-preview', body: {
@@ -158,9 +158,9 @@ class PosRepository {
     return _asMap(res);
   }
 
-  /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
+  /// Riwayat transaksi kasir terbaru - hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
-  /// Riwayat kasir per rentang (today|week|month|all) — halaman + ringkasan
+  /// Riwayat kasir per rentang (today|week|month|all) - halaman + ringkasan
   /// seluruh rentang dari server. GET /sales-orders?range=… (paritas web).
   Future<({List<PosOrder> items, int total, int amount})> historyPage({
     required String range,
@@ -191,7 +191,7 @@ class PosRepository {
         .toList();
   }
 
-  /// Daftar pesanan yang masih terbuka (open/pending_payment) — untuk bon
+  /// Daftar pesanan yang masih terbuka (open/pending_payment) - untuk bon
   /// berjalan (dine-in / self-order). GET /sales-orders/open.
   Future<List<PosOrder>> listOpenOrders() async {
     // limit 100 (= maks server; default 20 memotong hitungan/daftar).
@@ -264,7 +264,7 @@ class PosRepository {
   }
 
   /// Lunasi tunai. [keepOpen] = catat pelunasan tapi biarkan bon tetap terbuka
-  /// (prabayar bon berjalan) — item masih bisa ditambah, tutup menyusul.
+  /// (prabayar bon berjalan) - item masih bisa ditambah, tutup menyusul.
   Future<void> settleCash(String orderId, {String method = 'cash', String? notes, bool keepOpen = false}) async {
     await _api.post('/sales-orders/$orderId/settle-cash', body: {
       'payment_method': method,

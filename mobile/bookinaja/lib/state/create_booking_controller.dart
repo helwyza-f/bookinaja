@@ -40,7 +40,7 @@ class CreateBookingController extends ChangeNotifier {
   final int? initialStartMin;
   int? _prefillStartMin;
 
-  // Jam operasional (menit) — diisi dari profil tenant saat load(). Server tetap validasi.
+  // Jam operasional (menit) - diisi dari profil tenant saat load(). Server tetap validasi.
   int _openMin = 8 * 60;
   int _closeMin = 24 * 60;
   String _tenantId = ''; // untuk preview promo
@@ -77,7 +77,7 @@ class CreateBookingController extends ChangeNotifier {
     return rewardValue > sub ? sub : rewardValue;
   }
 
-  /// true bila hadiah menutup penuh tagihan (potongan = seluruh subtotal) —
+  /// true bila hadiah menutup penuh tagihan (potongan = seluruh subtotal) -
   /// untuk copy "sesi ini gratis" vs "potongan RpX". Pakai subtotal/ nilai
   /// hadiah langsung (tak bergantung useReward) agar tombol pun akurat.
   bool get rewardFullyFree {
@@ -239,7 +239,7 @@ class CreateBookingController extends ChangeNotifier {
     if (p == null || p.isInterday) return '';
     const names = {1: 'Senin', 2: 'Selasa', 3: 'Rabu', 4: 'Kamis', 5: 'Jumat', 6: 'Sabtu', 7: 'Minggu'};
     final dayText = p.lockDays?.map((d) => names[d]).join(', ');
-    if (!packageDayAllowed) return 'Paket ini tidak berlaku di hari ini — hanya $dayText.';
+    if (!packageDayAllowed) return 'Paket ini tidak berlaku di hari ini - hanya $dayText.';
     if (!p.hasTimeLock && dayText == null) return '';
     return 'Paket ini berlaku${p.hasTimeLock ? ' jam ${p.timeLockLabel}' : ''}${dayText != null ? ' · hari $dayText' : ''}.';
   }
@@ -268,7 +268,7 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Apa yang membatasi [maxDuration]: 'busy' (slot terisi berikutnya) atau
-  /// 'close' (jam tutup). Dipakai untuk hint di bawah pilihan durasi — pengganti
+  /// 'close' (jam tutup). Dipakai untuk hint di bawah pilihan durasi - pengganti
   /// ringan dari timeline (kenapa durasi tak bisa lebih panjang). 'none' = tak
   /// relevan (interday / slot belum dipilih).
   String get maxDurationCapReason {
@@ -332,7 +332,7 @@ class CreateBookingController extends ChangeNotifier {
       date.month == DateTime.now().month &&
       date.day == DateTime.now().day;
 
-  /// Slot mulai (HH:mm) + status — hanya untuk paket non-interday.
+  /// Slot mulai (HH:mm) + status - hanya untuk paket non-interday.
   /// Ketersediaan dihitung per 1 unit (bukan durasi penuh) supaya slot tidak
   /// berubah warna saat durasi diubah; durasi dibatasi terpisah (maxDuration).
   /// `past` = slot sudah lewat (dibedakan visual dari `busy`).
@@ -340,7 +340,7 @@ class CreateBookingController extends ChangeNotifier {
     if (pkg == null || isInterday || !packageDayAllowed) return const [];
     final window = unitMinutes; // durasi 1 unit = window overlap
     // Granularitas jam-mulai per resource, tapi tak pernah lebih kasar dari
-    // durasi sesi (effectiveStartStep) — sesi pendek tetap rapat.
+    // durasi sesi (effectiveStartStep) - sesi pendek tetap rapat.
     final startStep = effectiveStartStep(_slotIntervalMin, window);
     final out = <({String label, int startMin, bool available, bool past})>[];
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
@@ -363,7 +363,7 @@ class CreateBookingController extends ChangeNotifier {
   Future<void> load() async {
     resources = const AsyncValue.loading();
     notifyListeners();
-    // Pertanyaan booking — tak menghalangi form bila gagal dimuat.
+    // Pertanyaan booking - tak menghalangi form bila gagal dimuat.
     unawaited(_bookings.bookingQuestions().then((qs) {
       if (_disposed) return;
       _allQuestions = qs;
@@ -658,14 +658,14 @@ class CreateBookingController extends ChangeNotifier {
   void selectSlot(String s) {
     slot = s;
     slotIsCustom = false; // tap grid → kembali ke mode slot terjadwal
-    // Slot baru bisa mengubah durasi maksimum — kembalikan ke 1 kalau tak muat.
+    // Slot baru bisa mengubah durasi maksimum - kembalikan ke 1 kalau tak muat.
     if (duration > maxDuration) duration = 1;
     _resetPromo();
     notifyListeners();
   }
 
   /// Walk-in: mulai pada jam saat ini (hari berjalan). Jam bebas, tak terikat
-  /// interval slot — endpoint /bookings/manual menerima start di masa lalu.
+  /// interval slot - endpoint /bookings/manual menerima start di masa lalu.
   /// false bila jam sekarang di luar jam/hari paket (UI menampilkan pesan).
   bool setStartNow() {
     final now = DateTime.now();
@@ -706,7 +706,7 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Isi customer langsung dari daftar (picker) — nomor + nama sekaligus.
+  /// Isi customer langsung dari daftar (picker) - nomor + nama sekaligus.
   void pickCustomer({
     required String name,
     required String phone,
@@ -719,7 +719,7 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Daftar pelanggan lengkap (kunjungan, terakhir datang) utk picker.
-  /// Cari di server (50 teratas, terbaru datang dulu) — tak memuat semua pelanggan.
+  /// Cari di server (50 teratas, terbaru datang dulu) - tak memuat semua pelanggan.
   Future<List<Customer>> customerModels([String q = '']) async =>
       (await _customers.page(q: q, sort: 'recent', limit: 50)).items;
 

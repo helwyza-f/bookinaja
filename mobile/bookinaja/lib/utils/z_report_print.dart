@@ -18,7 +18,7 @@ String _ln(String left, String right, [int w = 32]) {
 }
 
 /// Cetak Z-report dengan header IDENTITAS tenant (logo/nama/subjudul/alamat/
-/// footer) mengikuti [ReceiptSettings] — sama seperti struk penjualan, agar
+/// footer) mengikuti [ReceiptSettings] - sama seperti struk penjualan, agar
 /// Z-report tak "telanjang". Bila [receipt] null (belum termuat), jatuh ke
 /// nama bisnis + [fallbackTitle] saja. Lihat [printPosReceipt] untuk pola sama.
 Future<bool> _printZReportDoc({
@@ -162,7 +162,7 @@ String buildSessionZReportBody({
     b.writeln(row('Hitung fisik', rupiah(s.counted ?? 0)));
     b.writeln(row('Selisih', rupiah(s.variance ?? 0)));
   }
-  // Penjualan shift per metode (Tunai/QRIS/dll) — inti rekonsiliasi.
+  // Penjualan shift per metode (Tunai/QRIS/dll) - inti rekonsiliasi.
   if (s.payments.isNotEmpty) {
     b.writeln('');
     b.writeln('PENJUALAN PER METODE');
@@ -201,7 +201,7 @@ String buildSessionZReportBody({
 }
 
 /// Cetak Z-report satu sesi. True bila tercetak. [receipt] = setelan nota tenant
-/// (logo/nama/alamat/footer) — bila ada, header identik struk penjualan.
+/// (logo/nama/alamat/footer) - bila ada, header identik struk penjualan.
 Future<bool> printSessionZReport({
   required String businessName,
   required CashSession session,

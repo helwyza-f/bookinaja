@@ -168,7 +168,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     }
   }
 
-  /// Dialog konfirmasi ganti tipe — reset semua progres kartu pelanggan.
+  /// Dialog konfirmasi ganti tipe - reset semua progres kartu pelanggan.
   Future<bool?> _confirmSwitch() {
     return showDialog<bool>(
       context: context,
@@ -615,7 +615,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _field('Nilai hadiah (maks potongan)', _rewardValueCtrl, 'mis. 50.000',
             money: true,
             helper: _p.trigger == 'booking'
-                ? 'Potongan maksimal saat tebus hadiah — otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal (mis. Rp50.000) supaya sesi itu gratis.'
+                ? 'Potongan maksimal saat tebus hadiah - otomatis muncul saat pelanggan booking lagi & kartu penuh. Booking lebih besar bayar sisanya. 💡 Isi = harga 1 sesi/jam normal (mis. Rp50.000) supaya sesi itu gratis.'
                 : 'Potongan maksimal saat pelanggan tebus hadiah (di kasir atau booking). Tagihan lebih besar bayar sisanya. 💡 Isi = harga item normal. Isi 0 kalau ditangani manual.'),
       ]),
     );

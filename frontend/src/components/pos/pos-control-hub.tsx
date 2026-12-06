@@ -316,7 +316,7 @@ function DetailChip({
   );
 }
 
-// Tile kaca di hero untuk pasangan label→nilai (mis. Tanggal / Jam) — paritas
+// Tile kaca di hero untuk pasangan label→nilai (mis. Tanggal / Jam) - paritas
 // DetailHeroTile mobile.
 function HeroTile({
   icon: Icon,
@@ -498,7 +498,7 @@ function PendingPaymentAttemptCard({
   onDecision: (approve: boolean) => void;
 }) {
   const scopeLabel = attempt.payment_scope === "deposit" ? "DP" : "Pelunasan";
-  // Pratinjau bukti in-place (modal + zoom), paritas mobile — tak buka tab baru.
+  // Pratinjau bukti in-place (modal + zoom), paritas mobile - tak buka tab baru.
   const [proofPreview, setProofPreview] = useState(false);
   const [proofZoom, setProofZoom] = useState(false);
 
@@ -742,14 +742,14 @@ function TimedBookingControlHubInner({
       (item) => item.status === "submitted" || item.status === "awaiting_verification",
     );
   const hasPendingPaymentReview = pendingPaymentAttempts.length > 0;
-  // Riwayat pembayaran — attempt yang sudah final (diverifikasi / ditolak /
+  // Riwayat pembayaran - attempt yang sudah final (diverifikasi / ditolak /
   // gagal), paritas section "Riwayat pembayaran" di booking_detail mobile.
   const historyPaymentAttempts = (session.payment_attempts || []).filter(
     (item) => ["verified", "approved", "settled", "paid", "rejected", "failed"].includes(
       String(item.status || "").toLowerCase(),
     ),
   );
-  // Catatan internal & aturan harga fleksibel — paritas section mobile.
+  // Catatan internal & aturan harga fleksibel - paritas section mobile.
   const internalNote = String(session.internal_note || "").trim();
   const pricingRuleDiscount = Number(session.pricing_rule_discount || 0);
   const pricingRuleNames = (Array.isArray(session.pricing_rule_snapshot)
@@ -1240,7 +1240,7 @@ function TimedBookingControlHubInner({
 
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto bg-white font-plus-jakarta scrollbar-hide scroll-smooth dark:bg-slate-950">
-      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status, nama
+      {/* Hero gradient biru brand - paritas DetailHero mobile: chip status, nama
           pelanggan besar, unit·telp subjudul, tile Tanggal/Jam, footer countdown.
           Ikut scroll (bukan sticky) agar selaras halaman detail booking & mobile. */}
       <div className="bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
@@ -1863,7 +1863,7 @@ function TimedBookingControlHubInner({
             </div>
           ) : null}
 
-          {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
+          {/* Catatan internal - paritas _notesCard mobile (komunikasi antar-shift). */}
           <section
             onClick={canWriteBookings ? openNoteDialog : undefined}
             className={cn(
@@ -1947,7 +1947,7 @@ function TimedBookingControlHubInner({
             </section>
           ) : null}
 
-          {/* Aturan harga fleksibel (happy hour / peak) — snapshot saat booking
+          {/* Aturan harga fleksibel (happy hour / peak) - snapshot saat booking
               dibuat, paritas section "Aturan harga" mobile. */}
           {pricingRuleDiscount !== 0 && pricingRuleNames ? (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -2489,7 +2489,7 @@ function DirectSaleControlHub({
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
       {/* Area scroll: hero + konten ikut gulir (paritas mobile); bottom bar tetap. */}
       <div className="flex-1 overflow-y-auto scrollbar-hide scroll-smooth">
-      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status di
+      {/* Hero gradient biru brand - paritas DetailHero mobile: chip status di
           atas, no. order besar putih, waktu sebagai subjudul. */}
       <div className="bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <div className="flex items-start justify-between gap-3">
@@ -2556,7 +2556,7 @@ function DirectSaleControlHub({
           </div>
         </div>
 
-        {/* Nota: cetak struk (printer BLE) + kirim WA — tampil begitu ada
+        {/* Nota: cetak struk (printer BLE) + kirim WA - tampil begitu ada
             pembayaran masuk. Web Bluetooth: Chrome/Edge desktop & Android. */}
         {paidAmount > 0 ? (
           <div className="grid grid-cols-2 gap-2">
@@ -2717,7 +2717,7 @@ function DirectSaleControlHub({
                       <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
                         Tebus hadiah{pointsInfo.reward_label ? ` · ${pointsInfo.reward_label}` : ""}
                       </span>
-                      <span className="block text-xs text-blue-600 dark:text-blue-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
+                      <span className="block text-xs text-blue-600 dark:text-blue-300">Kartu stempel penuh - diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
                     </span>
                     <span className="shrink-0 text-sm font-bold text-blue-700 dark:text-blue-300">Tebus</span>
                   </button>
@@ -2835,7 +2835,7 @@ function DirectSaleControlHub({
         </div>
       ) : null}
 
-      {/* Sheet pembayaran kasir (dibuka dari "Bayar & tutup") — paritas mobile. */}
+      {/* Sheet pembayaran kasir (dibuka dari "Bayar & tutup") - paritas mobile. */}
       <KasirPaymentSheet
         open={payOpen}
         onOpenChange={setPayOpen}

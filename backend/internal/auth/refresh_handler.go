@@ -9,7 +9,7 @@ import (
 
 // RefreshHandler mengekspos /auth/refresh & /auth/logout. Keduanya publik: yang
 // menjadi kredensial adalah refresh token di body, bukan bearer access token
-// (yang mungkin sudah kedaluwarsa — justru itu alasan klien memanggil refresh).
+// (yang mungkin sudah kedaluwarsa - justru itu alasan klien memanggil refresh).
 type RefreshHandler struct {
 	svc *RefreshService
 }

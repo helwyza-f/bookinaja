@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Satu entri log aktivitas tenant (tenant_audit_logs). Menampilkan siapa
-/// (actor) melakukan aksi apa & kapan — untuk akuntabilitas staff.
+/// (actor) melakukan aksi apa & kapan - untuk akuntabilitas staff.
 class ActivityEntry {
   final String action;
   final String actorName;

@@ -4,7 +4,7 @@ class Account {
   final String name;
   final String email;
 
-  /// No. WhatsApp akun ('' bila belum diisi — mis. daftar via Google).
+  /// No. WhatsApp akun ('' bila belum diisi - mis. daftar via Google).
   final String phone;
 
   /// True bila akun belum pernah menyetel password sendiri (mis. baru daftar

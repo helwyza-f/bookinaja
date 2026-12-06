@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-// Daftar resource admin — mirror mobile resources_screen.dart. List ringkas
+// Daftar resource admin - mirror mobile resources_screen.dart. List ringkas
 // (baris + thumbnail), toggle Aktif/Nonaktif cepat, chip filter kategori, dan
 // banner peringatan saat resource belum punya opsi harga (belum bisa dibooking).
 // Detail/pengelolaan opsi harga & addon di /admin/resources/[id].
@@ -99,7 +99,7 @@ export default function ResourcesPage() {
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Mode atur urutan — urutan ini dipakai juga di halaman publik.
+  // Mode atur urutan - urutan ini dipakai juga di halaman publik.
   const [reordering, setReordering] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
 
@@ -230,7 +230,7 @@ export default function ResourcesPage() {
     void fetchResources();
   }, []);
 
-  // Toggle Aktif/Nonaktif — mirror mobile: ambil detail penuh lalu PUT dengan
+  // Toggle Aktif/Nonaktif - mirror mobile: ambil detail penuh lalu PUT dengan
   // status dibalik (PUT /resources-all = full overwrite, jadi objek harus utuh).
   const handleToggle = async (item: ResourceRow) => {
     if (busyIds[item.id]) return;
@@ -274,7 +274,7 @@ export default function ResourcesPage() {
     }
   };
 
-  // Kategori unik (uppercased) untuk chip filter — mirror controller mobile.
+  // Kategori unik (uppercased) untuk chip filter - mirror controller mobile.
   const categories = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of resources) {
@@ -293,7 +293,7 @@ export default function ResourcesPage() {
 
   return (
     <div className="mx-auto max-w-[900px] space-y-4 px-3 pb-24 pt-3 font-plus-jakarta md:px-4">
-      {/* Header — judul + tombol buat (mirror appbar + FAB mobile). */}
+      {/* Header - judul + tombol buat (mirror appbar + FAB mobile). */}
       <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
@@ -308,7 +308,7 @@ export default function ResourcesPage() {
                 {labels.title}
               </h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Unit/tempat yang dibooking — mis. ruangan, lapangan, atau konsol.
+                Unit/tempat yang dibooking - mis. ruangan, lapangan, atau konsol.
               </p>
             </div>
           </div>
@@ -381,7 +381,7 @@ export default function ResourcesPage() {
       ) : resources.length === 0 ? (
         <AdminSurfaceEmpty
           title="Belum ada resource"
-          description="Resource adalah unit/tempat yang dibooking — mis. ruangan, lapangan, atau konsol. Tambahkan yang pertama untuk mulai."
+          description="Resource adalah unit/tempat yang dibooking - mis. ruangan, lapangan, atau konsol. Tambahkan yang pertama untuk mulai."
           action={
             <AddResourceDialog
               category={businessCategory}
@@ -455,7 +455,7 @@ export default function ResourcesPage() {
                 className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-[var(--bookinaja-200)] dark:border-slate-800 dark:bg-slate-950"
               >
                 <div className="flex items-center gap-3">
-                  {/* Thumbnail — gambar bila ada, selain itu placeholder
+                  {/* Thumbnail - gambar bila ada, selain itu placeholder
                       gradient tint aksen + ikon kategori (biar tak polos). */}
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-100 dark:border-white/10">
                     {item.image_url ? (
@@ -526,12 +526,12 @@ export default function ResourcesPage() {
                   </div>
                 </div>
 
-                {/* Banner peringatan — belum bisa dibooking tanpa opsi harga. */}
+                {/* Banner peringatan - belum bisa dibooking tanpa opsi harga. */}
                 {mainCount === 0 ? (
                   <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-2 dark:bg-amber-400/10">
                     <Info size={15} className="shrink-0 text-amber-600 dark:text-amber-300" />
                     <span className="text-xs font-medium text-amber-700 dark:text-amber-200">
-                      Belum bisa dibooking — tambahkan minimal 1 opsi harga.
+                      Belum bisa dibooking - tambahkan minimal 1 opsi harga.
                     </span>
                   </div>
                 ) : null}

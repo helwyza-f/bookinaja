@@ -70,7 +70,7 @@ function localClock(iso: string, tz?: string) {
 }
 
 /**
- * Cek paket untuk jendela [fromIso, fromIso + units × durasi] — selaras
+ * Cek paket untuk jendela [fromIso, fromIso + units × durasi] - selaras
  * validatePackageTimeWindow/DayWindow di backend. "" = boleh.
  */
 export function packageRuleReason(p: PackageRule, fromIso: string | undefined, units: number, tz?: string) {
@@ -258,7 +258,7 @@ export function ReduceItemButton({
   name?: string;
   unitPrice: number;
   onChanged: () => void | Promise<void>;
-  /** Mode terkontrol (dibuka dari sheet aksi baris) — tanpa tombol pemicu. */
+  /** Mode terkontrol (dibuka dari sheet aksi baris) - tanpa tombol pemicu. */
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
 }) {
@@ -394,7 +394,7 @@ export function SwapPackageButton({
               {currentName} ({units} unit) diganti paket lain.{" "}
               {sessionActive
                 ? "Jam selesai dihitung ulang dari jam mulai."
-                : "Sesi sudah selesai — hanya harga yang berubah."}
+                : "Sesi sudah selesai - hanya harga yang berubah."}
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">

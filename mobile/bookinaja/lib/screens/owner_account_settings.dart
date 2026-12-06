@@ -11,7 +11,7 @@ import '../ui/mascot.dart';
 import '../ui/google_auth_service.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Akun Owner — identitas, keamanan (password), akun terhubung, & hapus akun.
+/// Akun Owner - identitas, keamanan (password), akun terhubung, & hapus akun.
 /// Endpoint owner-only: /admin/account, /admin/account/password/*.
 class OwnerAccountSettingsScreen extends StatelessWidget {
   const OwnerAccountSettingsScreen({super.key});
@@ -245,7 +245,7 @@ class _DangerZone extends StatelessWidget {
           Text('Zona berbahaya', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
         ]),
         const SizedBox(height: 6),
-        Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi — permanen.',
+        Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi - permanen.',
             style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
         const SizedBox(height: 12),
         SizedBox(
@@ -267,7 +267,7 @@ class _DangerZone extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Ubah / buat password — layar penuh (bukan modal).
+// Ubah / buat password - layar penuh (bukan modal).
 // ---------------------------------------------------------------------------
 
 class _ChangePasswordScreen extends StatefulWidget {
@@ -405,7 +405,7 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// Edit identitas owner (nama & email) — layar penuh.
+// Edit identitas owner (nama & email) - layar penuh.
 // ---------------------------------------------------------------------------
 
 class _EditIdentityScreen extends StatefulWidget {
@@ -494,7 +494,7 @@ class _EditIdentityScreenState extends State<_EditIdentityScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Email login berubah — pastikan email baru aktif & bisa kamu akses.',
+                    'Email login berubah - pastikan email baru aktif & bisa kamu akses.',
                     style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
                   ),
                 ),
@@ -551,7 +551,7 @@ class _EditIdentityScreenState extends State<_EditIdentityScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// Hapus akun — layar penuh, konfirmasi ketik slug + password.
+// Hapus akun - layar penuh, konfirmasi ketik slug + password.
 // ---------------------------------------------------------------------------
 
 class _DeleteAccountScreen extends StatefulWidget {

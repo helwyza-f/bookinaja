@@ -18,7 +18,7 @@ import (
 )
 
 // Template notifikasi generik yg dibuat di WABA tiap tenant. Pesan wamsg
-// (multi-baris) dipadatkan jadi satu parameter — Meta melarang baris baru di
+// (multi-baris) dipadatkan jadi satu parameter - Meta melarang baris baru di
 // parameter.
 const (
 	TemplateName = "bookinaja_info_booking"

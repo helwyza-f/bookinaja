@@ -57,7 +57,7 @@ dependencies:
   webview_flutter: ^4.14.1
   # Cetak struk ke printer thermal Bluetooth (Android classic + iOS BLE).
   # Di-vendor ke third_party/ dgn build.gradle yg dimigrasikan ke Built-in
-  # Kotlin — versi pub.dev (1.2.2) masih apply KGP sendiri & memicu warning.
+  # Kotlin - versi pub.dev (1.2.2) masih apply KGP sendiri & memicu warning.
   print_bluetooth_thermal:
     path: third_party/print_bluetooth_thermal
   # Susun byte ESC/POS (generator perintah cetak) untuk struk 58/80mm.
@@ -79,7 +79,7 @@ dependencies:
   # Format tanggal/locale (nama bulan & hari Bahasa Indonesia utk kalender).
   intl: ^0.20.2
 
-  # Peta lokasi bisnis (map picker ala Gojek) — Google Maps SDK via
+  # Peta lokasi bisnis (map picker ala Gojek) - Google Maps SDK via
   # google_maps_flutter, "lokasi saya" via geolocator. Pencarian alamat via
   # Places Autocomplete (New) + reverse-geocode via Geocoding API (http).
   google_maps_flutter: ^2.9.0
@@ -114,7 +114,7 @@ dev_dependencies:
 
   # Generate app icons (Android adaptive + iOS + web) from lib/branding assets.
   flutter_launcher_icons: ^0.14.4
-  # (flutter_native_splash dipindah ke dependencies — dipakai runtime juga)
+  # (flutter_native_splash dipindah ke dependencies - dipakai runtime juga)
 
 # --- App icon: 3D blue "B" mark on light off-white, adaptive on Android.
 #     Launcher icon TERANG (splash tetap gelap, di bawah). ---
@@ -134,7 +134,7 @@ flutter_launcher_icons:
     background_color: "#F3F6FB"
     theme_color: "#2F6BFF"
 
-# --- Splash: Bookinaja wordmark LIGHT — latar off-white #F5FAFE (baked di aset),
+# --- Splash: Bookinaja wordmark LIGHT - latar off-white #F5FAFE (baked di aset),
 #     color disamakan agar handoff native→Flutter mulus. ---
 flutter_native_splash:
   # Native & Flutter pakai MARK yang SAMA (icon_logo_white_final) di latar brand
@@ -169,7 +169,7 @@ flutter:
     - assets/data/
     - assets/payment/
 
-  # Inter (SIL OFL) di-bundle — font tunggal app, offline, tanpa fetch runtime.
+  # Inter (SIL OFL) di-bundle - font tunggal app, offline, tanpa fetch runtime.
   fonts:
     - family: Inter
       fonts:

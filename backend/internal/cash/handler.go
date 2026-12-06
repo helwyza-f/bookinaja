@@ -85,7 +85,7 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, saved)
 }
 
-// PUT /admin/cash/drawer/pin — set/ubah/hapus PIN laci kas.
+// PUT /admin/cash/drawer/pin - set/ubah/hapus PIN laci kas.
 // Body {"pin":"1234","current_pin":"0000"} (pin "" = hapus). Bila PIN sudah ada,
 // current_pin wajib benar (diverifikasi server).
 func (h *Handler) SetDrawerPin(c *gin.Context) {
@@ -131,7 +131,7 @@ func writePinError(c *gin.Context, err error) bool {
 	return true
 }
 
-// POST /admin/cash/drawer/pin/verify — cocokkan PIN laci di server. Body {"pin"}.
+// POST /admin/cash/drawer/pin/verify - cocokkan PIN laci di server. Body {"pin"}.
 // 200 {"ok":true} bila benar (atau tak ada PIN); 400 salah; 429 terkunci.
 func (h *Handler) VerifyDrawerPin(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -156,7 +156,7 @@ func (h *Handler) VerifyDrawerPin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// POST /admin/cash/drawer/pin/forgot — reset PIN via password pemilik ("lupa
+// POST /admin/cash/drawer/pin/forgot - reset PIN via password pemilik ("lupa
 // PIN"). Owner-only. Body {"password":"..."}.
 func (h *Handler) ForgotDrawerPin(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -164,7 +164,7 @@ func (h *Handler) ForgotDrawerPin(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
 		return
 	}
-	// Hanya pemilik yang boleh reset — mencegah staf berizin kas membypass PIN.
+	// Hanya pemilik yang boleh reset - mencegah staf berizin kas membypass PIN.
 	if strings.ToLower(strings.TrimSpace(c.GetString("userRole"))) != "owner" {
 		c.JSON(http.StatusForbidden, gin.H{"error": "hanya pemilik yang bisa reset PIN"})
 		return
@@ -198,7 +198,7 @@ func (h *Handler) ForgotDrawerPin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// GET /admin/cash/session/open-bills — bon terbuka & pembayaran menunggu
+// GET /admin/cash/session/open-bills - bon terbuka & pembayaran menunggu
 // verifikasi, ditampilkan sebagai peringatan sebelum tutup shift.
 func (h *Handler) OpenBills(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -294,7 +294,7 @@ type adjustCountReq struct {
 	Note          string `json:"note"`
 }
 
-// POST /admin/cash/session/:id/adjust-count — koreksi hitung fisik shift yang
+// POST /admin/cash/session/:id/adjust-count - koreksi hitung fisik shift yang
 // sudah ditutup (owner salah ketik saat closing). Variance dihitung ulang.
 func (h *Handler) AdjustCount(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -378,7 +378,7 @@ func (h *Handler) SessionReport(c *gin.Context) {
 	view, moves, err := h.service.SessionReport(c.Request.Context(), tenantID, id)
 	if err != nil {
 		// 404 hanya untuk sesi yang memang tak ada; error lain (mis. query) jangan
-		// tersamar jadi "tidak ditemukan" — surfacekan agar bisa didiagnosis.
+		// tersamar jadi "tidak ditemukan" - surfacekan agar bisa didiagnosis.
 		if errors.Is(err, sql.ErrNoRows) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "shift tidak ditemukan"})
 			return

@@ -78,7 +78,7 @@ function normalizeAppMode(value?: string): AppMode {
   return "booking_pos";
 }
 
-// Sisa hari trial dari period_end — floor ke hari penuh, clamp ≥0, hanya saat
+// Sisa hari trial dari period_end - floor ke hari penuh, clamp ≥0, hanya saat
 // status "trial". Mirror mobile (periodEnd.difference(now).inDays, d<0?0:d).
 function computeTrialDaysLeft(
   status?: string | null,
@@ -100,13 +100,13 @@ type AdminBootstrapState = {
   // Kapabilitas self-order EFEKTIF (override tenant + default kategori, dihitung
   // backend). Gate nav & halaman self-order. Default true agar tak mengunci.
   offersSelfOrder: boolean;
-  // Override self-order mentah (null = ikut default kategori) — nilai toggle.
+  // Override self-order mentah (null = ikut default kategori) - nilai toggle.
   selfOrderEnabled: boolean | null;
   tenantSlug: string;
   growthVisible: boolean;
   fnbMode: "integrated" | "standalone" | "off";
   appMode: AppMode;
-  // Kasir A (walk-in/customer) berdiri sendiri — selalu true di `pos_only`;
+  // Kasir A (walk-in/customer) berdiri sendiri - selalu true di `pos_only`;
   // di `booking_pos` ikut toggle "Walk-in / customer" (mirror auth_controller
   // mobile `kasirEnabled`). Dipakai buat gating nav item Kasir.
   kasirEnabled: boolean;
@@ -227,7 +227,7 @@ export function useAdminBootstrap() {
                 new Date(bootstrap.tenant.period_end).getTime() > Date.now())),
           lifetimeDue:
             bootstrap.tenant?.lifetime_deal === true ? bootstrap.tenant?.period_end || null : null,
-          // Sisa hari trial dari period_end (floor, ≥0), hanya saat status trial —
+          // Sisa hari trial dari period_end (floor, ≥0), hanya saat status trial -
           // mirror perhitungan mobile (periodEnd.difference(now).inDays).
           daysLeft: computeTrialDaysLeft(
             bootstrap.tenant?.status,
@@ -267,7 +267,7 @@ export function useAdminBootstrap() {
   }, [load]);
 
   // Muat ulang sesi saat ada perubahan di luar alur normal (mis. langganan
-  // baru lunas via webhook) — dipicu refreshAdminSession().
+  // baru lunas via webhook) - dipicu refreshAdminSession().
   useEffect(() => {
     const onRefresh = () => void load({ silent: true });
     window.addEventListener(ADMIN_SESSION_REFRESH_EVENT, onRefresh);

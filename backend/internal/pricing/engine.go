@@ -17,7 +17,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/access"
 )
 
-// Rule — representasi murni satu aturan harga (tanpa tag DB). reservation &
+// Rule - representasi murni satu aturan harga (tanpa tag DB). reservation &
 // sales memetakan baris pricing_rules mereka ke tipe ini sebelum Apply.
 type Rule struct {
 	Name        string     `json:"name"`
@@ -33,7 +33,7 @@ type Rule struct {
 	Audience    string     `json:"audience"` // all | member (member = hanya anggota)
 }
 
-// Applied — jejak satu aturan yang benar-benar terpakai (untuk snapshot & nota).
+// Applied - jejak satu aturan yang benar-benar terpakai (untuk snapshot & nota).
 type Applied struct {
 	Name  string  `json:"name"`
 	Delta float64 `json:"delta"` // perubahan Rp pada base (negatif = diskon)
@@ -51,7 +51,7 @@ func TotalDelta(applied []Applied) float64 {
 // Apply menerapkan aturan yang cocok terhadap SATU angka base (mis. harga baris
 // booking dasar, atau harga baris POS), urut priority DESC. Persen dihitung dari
 // base AWAL (bukan berjenjang) agar deterministik; nominal ditambah langsung.
-// Aturan ber-scope 'resource' hanya cocok bila resourceID sama — untuk POS,
+// Aturan ber-scope 'resource' hanya cocok bila resourceID sama - untuk POS,
 // kirim uuid.Nil agar hanya aturan 'all' yang berlaku. Hasil di-clamp minimal 0.
 func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float64, isMember bool) (float64, []Applied) {
 	if base <= 0 || len(rules) == 0 {

@@ -22,7 +22,7 @@ const fetcher = (url: string) => api.get(url).then((res) => res.data);
 export default function TenantPublicLanding() {
   const { tenant: tenantSlug } = useParams();
   // Mode pratinjau owner (dibuka dari app via ?preview=1). Hanya di mode ini
-  // slot ditandai label lokasi — TIDAK bocor ke customer. Dibaca dari
+  // slot ditandai label lokasi - TIDAK bocor ke customer. Dibaca dari
   // window (bukan useSearchParams) agar tak memicu CSR-bailout saat prerender.
   const [editorPreview, setEditorPreview] = useState(false);
   // Flag URL (preview/table) dibaca di useEffect → belum diketahui saat render
@@ -35,7 +35,7 @@ export default function TenantPublicLanding() {
   const [tableLabel, setTableLabel] = useState<string>("");
   useEffect(() => {
     // Init sekali dari URL saat mount (window tak tersedia saat SSR). setState
-    // sinkron di sini disengaja & aman — hanya jalan sekali, bukan cascade.
+    // sinkron di sini disengaja & aman - hanya jalan sekali, bukan cascade.
     const params = new URLSearchParams(window.location.search);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditorPreview(params.get("preview") === "1");
@@ -45,7 +45,7 @@ export default function TenantPublicLanding() {
 
   // Resolve token meja → label, agar customer melihat "Meja X" sepanjang alur.
   // Bila label sudah dioper apex via ?t_label= (jalur QR), pakai itu & lewati
-  // fetch — hemat 1 resolve per scan.
+  // fetch - hemat 1 resolve per scan.
   useEffect(() => {
     if (!tableToken) return;
     let cancelled = false;
@@ -105,7 +105,7 @@ export default function TenantPublicLanding() {
   // Menu hanya relevan untuk tenant F&B (pos_only / booking_pos).
   const wantsMenu = appMode === "pos_only" || appMode === "booking_pos";
 
-  // 3. FETCH MENU (F&B) — hanya bila landing memuat blok menu.
+  // 3. FETCH MENU (F&B) - hanya bila landing memuat blok menu.
   const menuTenantId = resolvedProfile?.id;
   const { data: menuData } = useSWR(
     menuTenantId && wantsMenu ? `/public/tenants/${menuTenantId}/menu` : null,
@@ -156,7 +156,7 @@ export default function TenantPublicLanding() {
     return <NotFoundUI />;
   }
 
-  // Gate landing terpadu: tayang bila LIVE di salah satu kanal —
+  // Gate landing terpadu: tayang bila LIVE di salah satu kanal -
   //   • is_published → halaman publik tenant. Untuk booking = etalase booking,
   //     untuk pos_only = ETALASE KATALOG (menu) tanpa order online.
   //   • fnb_published → "Makan di tempat" (self-order QR/app). Ini juga
@@ -214,7 +214,7 @@ export default function TenantPublicLanding() {
 }
 
 // Landing tenant yang belum tayang di kanal mana pun (booking is_published /
-// F&B fnb_published). Sengaja sederhana & noindex-friendly — tidak membocorkan
+// F&B fnb_published). Sengaja sederhana & noindex-friendly - tidak membocorkan
 // katalog/menu/detail bisnis.
 function NotPublishedUI() {
   return (
@@ -262,7 +262,7 @@ function NotFoundUI() {
   const { cache, mutate } = useSWRConfig();
 
   // Quiet recovery: reset any stale tenant/session state, then reload. Framed to
-  // the customer as a plain "try again" — no cache/session internals surfaced.
+  // the customer as a plain "try again" - no cache/session internals surfaced.
   const handleRetry = () => {
     clearTenantSession();
     mutate("/public/site", undefined, { revalidate: false });

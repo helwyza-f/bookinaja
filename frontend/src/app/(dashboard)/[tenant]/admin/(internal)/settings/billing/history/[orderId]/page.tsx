@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-// Detail pembayaran langganan — mirror SubscriptionPaymentDetailScreen mobile.
+// Detail pembayaran langganan - mirror SubscriptionPaymentDetailScreen mobile.
 // Order di-resolve dari daftar (/billing/orders) karena tak ada endpoint single.
 // Bisa batalkan pengajuan manual QRIS yang masih pending/menunggu verifikasi.
 import { useCallback, useEffect, useState } from "react";

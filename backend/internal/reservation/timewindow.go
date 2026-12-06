@@ -16,7 +16,7 @@ import (
 //	{ "time_lock": { "enabled": true, "from": "08:00", "to": "17:00" } }
 //
 // Default (tidak ada metadata / enabled=false / config invalid) berarti
-// paket tersedia di semua jam — perilaku lama tetap dipertahankan.
+// paket tersedia di semua jam - perilaku lama tetap dipertahankan.
 type packageTimeLock struct {
 	Enabled bool   `json:"enabled"`
 	From    string `json:"from"`
@@ -74,7 +74,7 @@ func validatePackageTimeWindow(meta *json.RawMessage, localStart, localEnd time.
 //
 // days memakai penomoran ISO: 1=Senin ... 7=Minggu (konsisten dengan promo).
 // Default (tidak ada metadata / enabled=false / days kosong) berarti paket
-// tersedia di semua hari — perilaku lama tetap dipertahankan.
+// tersedia di semua hari - perilaku lama tetap dipertahankan.
 type packageDayLock struct {
 	Enabled bool  `json:"enabled"`
 	Days    []int `json:"days"`

@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-// Kebijakan pembayaran booking (DP) — mirror booking_dp_settings.dart mobile:
+// Kebijakan pembayaran booking (DP) - mirror booking_dp_settings.dart mobile:
 // 3 kartu mode (penuh / DP dulu / bayar nanti) + persentase DP. Alur bayar
 // self-order F&B ada di "Terima pesanan" (sama dgn mobile), bukan di sini.
 // Tambahan web: pengecualian per resource (kartu lipat di bawah).
@@ -58,7 +58,7 @@ const MODE_EFFECTS: Record<PaymentMode, string[]> = {
     "Booking yang belum bayar DP sampai batas waktu bayar akan batal otomatis.",
   ],
   none: [
-    "Booking langsung terkonfirmasi tanpa bayar di muka — risiko customer tidak datang lebih besar.",
+    "Booking langsung terkonfirmasi tanpa bayar di muka - risiko customer tidak datang lebih besar.",
     "Semua pembayaran dicatat di tempat (kasir).",
   ],
 };

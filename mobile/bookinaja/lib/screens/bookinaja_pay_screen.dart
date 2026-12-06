@@ -14,7 +14,7 @@ import '../ui/error_text.dart';
 import '../ui/toast.dart';
 import '../widgets/ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
 
-/// QRIS otomatis · Bookinaja Pay — PARITAS web /admin/settings/bookinaja-pay:
+/// QRIS otomatis · Bookinaja Pay - PARITAS web /admin/settings/bookinaja-pay:
 /// status verifikasi, saldo tersedia/tertahan, riwayat, & formulir penerima
 /// dana (S&K, pemilik, usaha, rekening pencairan).
 class BookinajaPayScreen extends StatefulWidget {
@@ -184,7 +184,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         const SizedBox(height: 6),
         row('Pembayaran online pelanggan', 'Saat pelanggan bayar booking/pesanan dari HP.', _online,
             (v) => _saveChannels(v, _kasir)),
-        row('Kasir', 'Opsi QRIS di sheet pembayaran kasir — QR tampil di layar.', _kasir,
+        row('Kasir', 'Opsi QRIS di sheet pembayaran kasir - QR tampil di layar.', _kasir,
             (v) => _saveChannels(_online, v)),
       ]),
     );
@@ -213,13 +213,13 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       headline = 'Data sedang diverifikasi';
       body = 'Tim Bookinaja memeriksa data & rekeningmu (biasanya 1–2 hari kerja). Kami kabari setelah selesai.';
     } else if (st == 'verified') {
-      headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi — menunggu aktivasi';
+      headline = ov.active ? 'QRIS otomatis aktif' : 'Terverifikasi - menunggu aktivasi';
       final where = [if (_online) 'pembayaran online pelanggan', if (_kasir) 'kasir'];
       body = ov.active
           ? (where.isEmpty
               ? 'QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan.'
               : 'QRIS tampil di ${where.join(' & ')}. Pembayaran tercatat otomatis.')
-          : 'Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu — kamu akan dikabari.';
+          : 'Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu - kamu akan dikabari.';
     } else if (st == 'rejected') {
       headline = 'Data perlu diperbaiki';
       body = ov.account.rejectionReason.isNotEmpty
@@ -373,7 +373,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
   }
 
   String _fmtDate(DateTime? d) {
-    if (d == null) return '—';
+    if (d == null) return '-';
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${m[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
@@ -608,7 +608,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: 100, child: Text(r.$1, style: BKText.bodyMdN.copyWith(color: BK.ink3))),
-              Expanded(child: Text(r.$2.isEmpty ? '—' : r.$2, style: BKText.bodyMd)),
+              Expanded(child: Text(r.$2.isEmpty ? '-' : r.$2, style: BKText.bodyMd)),
             ]),
           ),
         if (a.status == 'verified')

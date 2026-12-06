@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'ui/mascot.dart';
 
-/// Bookinaja design tokens — sinyal, bukan dekorasi.
+/// Bookinaja design tokens - sinyal, bukan dekorasi.
 class BK {
   static const accent = Color(0xFF2F6BFF);
   static const accentSoft = Color(0xFFE7EFFF);
@@ -21,7 +21,7 @@ class BK {
   static const makan = accent;
   static const makanSoft = accentSoft;
 
-  // Gradient aksen — hero/kartu aksi. Pakai `accentGradient` langsung agar
+  // Gradient aksen - hero/kartu aksi. Pakai `accentGradient` langsung agar
   // arah & warna seragam (dulu tersebar sbg literal [accent, 0xFF7AA2FF]).
   static const accentGradTop = Color(0xFF7AA2FF); // ujung terang
   static const accentDeep = Color(0xFF1C47C9); // ujung gelap / pressed
@@ -29,15 +29,15 @@ class BK {
   // Shadow biru di bawah elemen aksen (tombol utama, hero).
   static const shadowAccent = Color(0x332F6BFF);
 
-  // Loyalty / poin reward — emas. Terpisah dari status; khusus tier & poin.
+  // Loyalty / poin reward - emas. Terpisah dari status; khusus tier & poin.
   static const gold = Color(0xFFB8860B);
   static const goldSoft = Color(0xFFFBE2B0);
 
-  // Friction — oranye-merah "perlu perhatian tapi bukan error" (mis. langkah
+  // Friction - oranye-merah "perlu perhatian tapi bukan error" (mis. langkah
   // onboarding tertunda). Beda dari `crit` (gagal) & `pend` (menunggu).
   static const friction = Color(0xFFEA6D24);
 
-  // Hero omzet (dashboard) & detail_kit — biru brand DALAM (premium), bukan hitam:
+  // Hero omzet (dashboard) & detail_kit - biru brand DALAM (premium), bukan hitam:
   // ujung atas accentDeep (#1C47C9) → bawah navy pekat (#12224A). Teks putih tetap
   // kontras, angka omzet menonjol, dan surface jelas terbaca sbg brand biru.
   static const heroTop = Color(0xFF1C47C9);
@@ -63,7 +63,7 @@ class BK {
 
   static const radius = 18.0;
 
-  // --- Skala spacing (kelipatan 4) — pakai untuk padding/gap konsisten. ---
+  // --- Skala spacing (kelipatan 4) - pakai untuk padding/gap konsisten. ---
   static const double s1 = 4;
   static const double s2 = 8;
   static const double s3 = 12;
@@ -73,7 +73,7 @@ class BK {
 
   // --- Skala radius kanonik (radius=18 tetap default kartu). Nilai off-scale
   //     (9/11/13/15/17) sebaiknya dibulatkan ke rung terdekat saat disentuh. ---
-  // Micro-radius — garis/progress/indikator mungil (serap 1..7).
+  // Micro-radius - garis/progress/indikator mungil (serap 1..7).
   static const double r2 = 2;
   static const double r4 = 4;
   static const double r6 = 6;
@@ -101,8 +101,8 @@ class BK {
 
   static ThemeData theme() {
     // Inter (di-bundle di assets/fonts, deklarasi di pubspec) sebagai font
-    // tunggal app. Dipasang app-wide (ThemeData.fontFamily) supaya SEMUA teks —
-    // termasuk gaya BKText yang const tanpa fontFamily — mewarisi Inter.
+    // tunggal app. Dipasang app-wide (ThemeData.fontFamily) supaya SEMUA teks -
+    // termasuk gaya BKText yang const tanpa fontFamily - mewarisi Inter.
     const fam = 'Inter';
     final base = ThemeData(
       useMaterial3: true,
@@ -152,7 +152,7 @@ class BK {
   }
 }
 
-/// Skala tipografi kanonik — pakai di layar baru/tersentuh agar konsisten.
+/// Skala tipografi kanonik - pakai di layar baru/tersentuh agar konsisten.
 /// Warna default mengacu token ink/ink2/ink3 yang sudah ada.
 class BKText {
   BKText._();
@@ -164,7 +164,7 @@ class BKText {
   static const caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: BK.ink3, height: 1.35);
   static const label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3);
 
-  // --- Skala diperluas (wave2) — menutup ukuran nyata di app. Ukuran
+  // --- Skala diperluas (wave2) - menutup ukuran nyata di app. Ukuran
   //     DIPERTAHANKAN persis (tanpa pembulatan) agar migrasi tak mengubah
   //     tampilan. Berat & warna di bawah = default paling umum untuk ukuran itu;
   //     bila situs beda, override via `.copyWith(fontWeight:/color:/...)`.
@@ -177,7 +177,7 @@ class BKText {
   static const small = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink, height: 1.3);
   static const micro = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: BK.ink3, height: 1.2);
 
-  // --- Varian berat-normal (w400) — teks isi non-tebal (paragraf, meta, hint).
+  // --- Varian berat-normal (w400) - teks isi non-tebal (paragraf, meta, hint).
   //     Ukuran dipertahankan persis; warna default netral (override bila beda).
   static const bodyLgN = TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: BK.ink2, height: 1.4);
   static const bodyN = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w400, color: BK.ink2, height: 1.4);
@@ -221,7 +221,7 @@ String bkDateShort(DateTime? d) {
   return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
 }
 
-/// Status pill kecil — bentuk + warna (aman untuk aksesibilitas).
+/// Status pill kecil - bentuk + warna (aman untuk aksesibilitas).
 class Pill extends StatelessWidget {
   final String label;
   final Color fg;
@@ -277,7 +277,7 @@ class BKCard extends StatelessWidget {
         _shadow = null,
         _radius = BK.radius;
 
-  /// Bg `card2`, tanpa border — untuk blok bersarang di dalam kartu lain.
+  /// Bg `card2`, tanpa border - untuk blok bersarang di dalam kartu lain.
   const BKCard.inset({super.key, required this.child, this.padding = const EdgeInsets.all(14)})
       : _bg = BK.card2,
         _borderCol = null,
@@ -285,7 +285,7 @@ class BKCard extends StatelessWidget {
         _shadow = null,
         _radius = BK.radius;
 
-  /// Putih + shadow `elev2`, tanpa border — untuk sheet / item mengambang.
+  /// Putih + shadow `elev2`, tanpa border - untuk sheet / item mengambang.
   const BKCard.elevated({super.key, required this.child, this.padding = const EdgeInsets.all(14)})
       : _bg = BK.card,
         _borderCol = null,
@@ -328,10 +328,10 @@ class BKCard extends StatelessWidget {
 ///   ghost   = transparan (aksi tersier)
 enum BKVariant { solid, soft, outline, ghost }
 
-/// Ukuran button — padding & radius berjenjang.
+/// Ukuran button - padding & radius berjenjang.
 enum BKSize { sm, md, lg }
 
-/// Button bertoken — ganti 235 `styleFrom` ad-hoc. Ubah tinggi/bentuk/warna
+/// Button bertoken - ganti 235 `styleFrom` ad-hoc. Ubah tinggi/bentuk/warna
 /// tombol seluruh app cukup dari sini. Otomatis handle pressed/disabled/loading.
 ///
 ///   BKButton.primary('Simpan', onPressed: _save)
@@ -370,7 +370,7 @@ class BKButton extends StatelessWidget {
     this.loading = false,
   }) : tone = BKTone.primary;
 
-  /// Aksi sekunder netral — garis abu.
+  /// Aksi sekunder netral - garis abu.
   const BKButton.secondary(
     this.label, {
     super.key,
@@ -573,7 +573,7 @@ class _Shimmer extends StatelessWidget {
   Widget build(BuildContext context) => BKSkeleton(width: w, height: h, radius: r);
 }
 
-/// Placeholder skeleton beranimasi (shimmer sweep) — pengganti loading spinner.
+/// Placeholder skeleton beranimasi (shimmer sweep) - pengganti loading spinner.
 /// Pakai untuk membentuk kerangka konten saat memuat.
 class BKSkeleton extends StatefulWidget {
   final double? width;

@@ -56,7 +56,7 @@ import {
 type ApiErr = { response?: { data?: { error?: string } } };
 
 const fmtDate = (s?: string) =>
-  s ? new Date(s).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+  s ? new Date(s).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "-";
 
 // Bookinaja Pay: pelanggan bayar QRIS (lunas otomatis), dana jadi saldo tenant.
 // Halaman = status + saldo + riwayat (bila sudah terdaftar) & formulir daftar.
@@ -163,7 +163,7 @@ function ChannelToggles({ ov, onChange }: { ov: BPayOverview; onChange: (o: BPay
   };
   const rows: [string, string, boolean, (v: boolean) => void][] = [
     ["Pembayaran online pelanggan", "Opsi QRIS saat pelanggan bayar booking/pesanan dari HP.", ov.online_enabled, (v) => save(v, ov.kasir_enabled)],
-    ["Kasir", "Opsi QRIS otomatis di sheet pembayaran kasir — QR tampil di layar.", ov.kasir_enabled, (v) => save(ov.online_enabled, v)],
+    ["Kasir", "Opsi QRIS otomatis di sheet pembayaran kasir - QR tampil di layar.", ov.kasir_enabled, (v) => save(ov.online_enabled, v)],
   ];
   return (
     <Card className="divide-y p-0">
@@ -216,12 +216,12 @@ function StatusCard({ ov, totalFee }: { ov: BPayOverview; totalFee: number }) {
     headline = "Data sedang diverifikasi";
     body = "Tim Bookinaja memeriksa data & rekeningmu (biasanya 1–2 hari kerja). Kami kabari setelah selesai.";
   } else if (st === "verified") {
-    headline = ov.active ? "QRIS otomatis aktif" : "Terverifikasi — menunggu aktivasi";
+    headline = ov.active ? "QRIS otomatis aktif" : "Terverifikasi - menunggu aktivasi";
     body = ov.active
       ? !ov.online_enabled && !ov.kasir_enabled
         ? "QRIS sedang kamu matikan di semua tempat. Saldo & penarikan tetap berjalan."
         : `QRIS tampil di ${[ov.online_enabled && "pembayaran online pelanggan", ov.kasir_enabled && "kasir"].filter(Boolean).join(" & ")}. Pembayaran tercatat otomatis.`
-      : "Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu — kamu akan dikabari.";
+      : "Datamu sudah lolos verifikasi. Tinggal menunggu tim Bookinaja mengaktifkan QRIS untuk bisnismu - kamu akan dikabari.";
   } else if (st === "rejected") {
     headline = "Data perlu diperbaiki";
     body = ov.account.rejection_reason || "Periksa kembali data di bawah lalu ajukan ulang.";
@@ -450,7 +450,7 @@ function AccountSummary({ ov, onEdit }: { ov: BPayOverview; onEdit: () => void }
         {rows.map(([k, v]) => (
           <div key={k} className="flex gap-3">
             <dt className="w-36 shrink-0 text-muted-foreground">{k}</dt>
-            <dd className="min-w-0 flex-1 break-words">{v || "—"}</dd>
+            <dd className="min-w-0 flex-1 break-words">{v || "-"}</dd>
           </div>
         ))}
       </dl>
@@ -612,7 +612,7 @@ function AccountForm({
         </div>
         {nameMismatch ? (
           <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-            Nama pemilik rekening berbeda dari nama pemilik/usaha — verifikasi bisa lebih lama.
+            Nama pemilik rekening berbeda dari nama pemilik/usaha - verifikasi bisa lebih lama.
           </p>
         ) : null}
       </section>

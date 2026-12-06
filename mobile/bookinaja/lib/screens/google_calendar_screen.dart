@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
-/// Integrasi Google Calendar — sinkron booking ke kalender "Bookinaja – nama bisnis"
+/// Integrasi Google Calendar - sinkron booking ke kalender "Bookinaja – nama bisnis"
 /// di akun Google owner. Mirror web /admin/settings/google-calendar. Koneksi
 /// dibuka di browser eksternal; saat kembali ke app status dimuat ulang.
 class GoogleCalendarScreen extends StatefulWidget {
@@ -56,7 +56,7 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
       final url = await _repo.googleCalendarConnectUrl();
       if (url.isEmpty) throw Exception('URL koneksi kosong');
       // Android: Custom Tabs (pakai browser default + sesinya). iOS: Safari View
-      // selalu pakai cookie Safari, bukan browser default — akun Google user
+      // selalu pakai cookie Safari, bukan browser default - akun Google user
       // yg login di Chrome tak terbawa. Jadi iOS dibuka di browser default.
       // Kembali ke app via bookinaja://gcal (callback juga punya tombol cadangan).
       final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
@@ -174,7 +174,7 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
                   ? 'Booking disinkronkan otomatis ke kalender "Bookinaja" di akun Google di bawah. '
                       'Bagikan kalender itu ke staf dari Google Calendar supaya semua bisa melihat jadwal.'
                   : 'Setiap booking baru, jadwal ulang, atau batal langsung muncul di Google Calendar dalam '
-                      'hitungan detik. Bookinaja membuat kalender khusus — kalender pribadimu tidak disentuh.',
+                      'hitungan detik. Bookinaja membuat kalender khusus - kalender pribadimu tidak disentuh.',
               style: BKText.bodySmN.copyWith(height: 1.4),
             ),
             if (connected && email.isNotEmpty) ...[
@@ -278,7 +278,7 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
           for (final t in const [
             'Booking yang akan datang (hingga 4 bulan) muncul sebagai event: [resource] nama pelanggan.',
             'Jadwal ulang ikut berpindah; booking batal atau dihapus otomatis hilang dari kalender.',
-            'Ubah booking dari Bookinaja, bukan dari Google — perubahan di Google akan tertimpa.',
+            'Ubah booking dari Bookinaja, bukan dari Google - perubahan di Google akan tertimpa.',
             'Pelanggan juga bisa menyimpan jadwalnya lewat tombol "Simpan ke Google Calendar".',
           ])
             Padding(

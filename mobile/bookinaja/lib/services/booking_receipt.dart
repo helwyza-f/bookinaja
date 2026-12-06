@@ -21,7 +21,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
     return '$label${' ' * pad}$right';
   }
 
-  // Baris sama (mis. tambah durasi beberapa kali) digabung — sama dengan
+  // Baris sama (mis. tambah durasi beberapa kali) digabung - sama dengan
   // Rincian di layar detail. Urutan: paket/opsi dulu, lalu add-on/F&B.
   final keys = <String>[];
   final qty = <String, int>{};
@@ -117,7 +117,7 @@ Future<bool> printBookingReceipt(ReceiptSettings s, BookingDetail d, {String cas
   );
 }
 
-/// Kode booking ringkas untuk nota — 6 karakter terakhir id (huruf besar).
+/// Kode booking ringkas untuk nota - 6 karakter terakhir id (huruf besar).
 String _shortCode(String id) {
   final clean = id.replaceAll('-', '');
   if (clean.length <= 6) return clean.toUpperCase();

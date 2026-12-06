@@ -67,7 +67,7 @@ type OnboardingSummaryResponse = {
 };
 
 // Hub Profil Bisnis (mirror business_profile_hub mobile): tile per *intent*,
-// urutan & label mengikuti mobile. Phase 1 — wire ke editor web yang sudah ada;
+// urutan & label mengikuti mobile. Phase 1 - wire ke editor web yang sudah ada;
 // Tema & Syarat/Privasi (preset/radius & legal) menyusul di Phase 2.
 type Tile = {
   // sectionId = buka editor in-page (reuse komponen). href = navigasi route.
@@ -94,7 +94,7 @@ const TILES: Tile[] = [
   { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
   { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
   { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
-  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
+  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional - kosong = ikut kebijakan Bookinaja", icon: Scale },
 ];
 
 export default function BusinessSettingsPage() {
@@ -266,7 +266,7 @@ export default function BusinessSettingsPage() {
     (t) => !t.bookingOnly || profile.booking_form_config?.app_mode !== "pos_only",
   );
 
-  // Progress langkah wajib (dari onboarding-summary) — strip tipis di atas.
+  // Progress langkah wajib (dari onboarding-summary) - strip tipis di atas.
   const requiredSteps = (summary?.steps || []).filter((s) => s.required);
   const doneSteps = requiredSteps.filter((s) => s.complete).length;
   const nextStep = requiredSteps.find((s) => !s.complete);
@@ -426,7 +426,7 @@ export default function BusinessSettingsPage() {
     );
   }
 
-  // --- Hub (daftar tile) — mirror business_profile_hub mobile ---
+  // --- Hub (daftar tile) - mirror business_profile_hub mobile ---
   // Pratinjau aktif (gradient, bisa diklik) hanya bila profil wajib lengkap
   // (can_publish). Sebelum itu grey & tak bisa dibuka.
   const canPreview = canPublish;
@@ -445,7 +445,7 @@ export default function BusinessSettingsPage() {
             Atur bagaimana bisnismu tampil & ditemukan pelanggan.
           </p>
         </div>
-        {/* Terbitkan/Sembunyikan — kontrol ringkas (fungsi web, dipertahankan). */}
+        {/* Terbitkan/Sembunyikan - kontrol ringkas (fungsi web, dipertahankan). */}
         <Button
           type="button"
           variant="outline"
@@ -462,7 +462,7 @@ export default function BusinessSettingsPage() {
 
       {progress}
 
-      {/* Kartu Pratinjau halaman — gradient saat siap, grey saat belum. */}
+      {/* Kartu Pratinjau halaman - gradient saat siap, grey saat belum. */}
       {canPreview && publicUrl ? (
         <a
           href={`${publicUrl}?preview=1`}

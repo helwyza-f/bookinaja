@@ -9,7 +9,7 @@ import '../utils/slot_engine.dart';
 import 'mascot.dart';
 
 /// Widget sesi berjalan yang dipakai bersama oleh Booking Detail sisi admin &
-/// customer. Sengaja dilepas dari repo/controller manapun — sumber data
+/// customer. Sengaja dilepas dari repo/controller manapun - sumber data
 /// (slot sibuk) diinjeksi lewat callback agar tiap sisi pakai endpoint sendiri:
 /// admin → CatalogRepository, customer → CustomerBookingRepository.
 
@@ -396,7 +396,7 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
       );
 }
 
-/// Bottom sheet ubah jadwal (reschedule) berbasis grid — konsisten dengan flow
+/// Bottom sheet ubah jadwal (reschedule) berbasis grid - konsisten dengan flow
 /// booking. Durasi tetap (booking digeser utuh); customer pilih tanggal lalu
 /// jam-mulai yang sejajar interval, muat sebelum tutup, & tak bentrok booking
 /// lain. [loadAvailability] mengambil slot sibuk + interval + jam operasional
@@ -574,7 +574,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
   }
 }
 
-/// Bottom sheet pemilih item generik dengan qty stepper (F&B / add-on) —
+/// Bottom sheet pemilih item generik dengan qty stepper (F&B / add-on) -
 /// pilih beberapa item + jumlah, lalu tambah sekaligus. Balik: [(id, qty)].
 class CartPickerSheet<T> extends StatefulWidget {
   final String title;

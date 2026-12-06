@@ -6,7 +6,7 @@ import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Buat workspace baru — wizard 2 langkah:
+/// Buat workspace baru - wizard 2 langkah:
 ///   1. Nama bisnis (+ preview slug live)
 ///   2. Mode aplikasi (reservasi/kasir/keduanya)
 /// Slug, kategori, dan sisa detail dilengkapi belakangan lewat Setup Bisnis
@@ -19,7 +19,7 @@ class CreateWorkspaceScreen extends StatefulWidget {
 }
 
 class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
-  // Mode Aplikasi awal — menentukan apakah workspace jalan booking, kasir, atau
+  // Mode Aplikasi awal - menentukan apakah workspace jalan booking, kasir, atau
   // keduanya. Nilai ini dikirim ke backend & dipakai untuk menyesuaikan setup +
   // onboarding. Sama dengan opsi di AppModeSettingsScreen; bisa diubah nanti.
   static const _modes = [
@@ -32,7 +32,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni — tanpa kasir atau menu.',
+      desc: 'Booking murni - tanpa kasir atau menu.',
       icon: Icons.event_available_rounded,
     ),
     (
@@ -45,7 +45,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   static const _totalSteps = 2;
 
-  // Bidang Usaha — kategori kanonik (sama dgn business_identity). Dipilih saat
+  // Bidang Usaha - kategori kanonik (sama dgn business_identity). Dipilih saat
   // buat workspace: menyetel mode & langkah setup, jadi berguna diketahui awal.
   // Dikirim sbg business_category ke backend (CreateWorkspaceReq sudah menerima).
   static const _categories = [
@@ -75,7 +75,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   bool _busy = false;
   String? _error;
 
-  // Alamat (slug) disembunyikan default — auto dari nama. Owner bisa buka lewat
+  // Alamat (slug) disembunyikan default - auto dari nama. Owner bisa buka lewat
   // "Ubah alamat" untuk set manual (di situ live-check berlaku). Backend
   // auto-suffix bila slug auto bentrok, jadi tak perlu blokir saat tersembunyi.
   bool _slugRevealed = false;
@@ -298,7 +298,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu — bisa diubah nanti.',
+        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu - bisa diubah nanti.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 26),
@@ -376,7 +376,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
             style: BKText.captionN.copyWith(height: 1.35)),
         const SizedBox(height: 22),
-        // Alamat halaman — disembunyikan default (auto dari nama). Owner boleh
+        // Alamat halaman - disembunyikan default (auto dari nama). Owner boleh
         // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
         if (!_slugRevealed)
           _addressPreview()
@@ -438,7 +438,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     );
   }
 
-  /// Chip "Lainnya" — buka input kategori bebas (dinormalisasi saat dikirim).
+  /// Chip "Lainnya" - buka input kategori bebas (dinormalisasi saat dikirim).
   Widget _customChip() {
     final on = _customCategory;
     return GestureDetector(
@@ -572,7 +572,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Setup & langkah persiapan menyesuaikan pilihan ini — bisa diubah nanti di Pengaturan.',
+        Text('Setup & langkah persiapan menyesuaikan pilihan ini - bisa diubah nanti di Pengaturan.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 24),
@@ -598,7 +598,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                         text: 'Setup Bisnis',
                         style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
                     TextSpan(
-                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar — lalu terbitkan.'),
+                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar - lalu terbitkan.'),
                   ],
                 ),
               ),

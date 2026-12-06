@@ -101,7 +101,7 @@ class PlanDef {
   final int annual;
   final List<String> highlights;
   final bool recommended;
-  // Untuk siapa paket ini — beda utama Starter (solo) vs Pro (tim).
+  // Untuk siapa paket ini - beda utama Starter (solo) vs Pro (tim).
   final String tagline;
 
   const PlanDef({
@@ -125,7 +125,7 @@ class PlanDef {
       interval.isAnnual ? annualMonthlyEquivalent : monthly;
 }
 
-/// Katalog paket yang bisa dibeli — cermin backend billing.priceFor.
+/// Katalog paket yang bisa dibeli - cermin backend billing.priceFor.
 const kSellablePlans = <PlanDef>[
   PlanDef(
     key: 'starter',

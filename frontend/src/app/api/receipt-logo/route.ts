@@ -5,7 +5,7 @@
 // canvas tak ternoda dan logo bisa dicetak. Guard host CDN mencegah SSRF.
 
 // Host aset yang dipakai berbeda per-env (cdn/cdn-test.bookinaja.com di prod/
-// staging, bucket *.r2.dev di dev). Izinkan subdomain bookinaja.com + R2 saja —
+// staging, bucket *.r2.dev di dev). Izinkan subdomain bookinaja.com + R2 saja -
 // cukup longgar untuk semua env, tetap anti-SSRF (tak bisa host sembarang/IP).
 function isAllowedHost(host: string) {
   const h = host.toLowerCase();

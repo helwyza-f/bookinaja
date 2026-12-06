@@ -13,7 +13,7 @@ export type SetupStep = {
   required?: boolean;
 };
 
-// Tombol per langkah — kata kerja spesifik lebih jelas dari "Lanjut setup".
+// Tombol per langkah - kata kerja spesifik lebih jelas dari "Lanjut setup".
 const ACTION_LABEL: Record<string, string> = {
   business_info: "Isi info usaha",
   identity: "Lengkapi profil",

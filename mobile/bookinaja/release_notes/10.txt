@@ -1,4 +1,4 @@
-• Onboarding baru yang lebih ringkas — langsung jelajah tanpa harus daftar dulu.
+• Onboarding baru yang lebih ringkas - langsung jelajah tanpa harus daftar dulu.
 • Booking & pesanan kini update real-time: status bukti bayar dan pesanan berubah otomatis tanpa perlu refresh.
 • Alur pembayaran lebih jelas: tombol "Lunasi sisa" untuk DP, instruksi pembayaran yang gampang diikuti.
 • Detail booking lebih rapi & anti-terpotong di layar kecil.

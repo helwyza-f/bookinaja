@@ -35,7 +35,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 		}
 
-		// Registrasi token perangkat (FCM) — semua peran (account/admin/customer).
+		// Registrasi token perangkat (FCM) - semua peran (account/admin/customer).
 		if cfg.PushHandler != nil {
 			protected.POST("/devices", cfg.PushHandler.Register)
 			protected.DELETE("/devices", cfg.PushHandler.Unregister)
@@ -253,7 +253,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
 				user.GET("/me/memberships/:id/history", cfg.MembershipHandler.MyMembershipHistory)
 			}
-			// Program Loyalti terpadu — kartu pelanggan lintas tenant.
+			// Program Loyalti terpadu - kartu pelanggan lintas tenant.
 			if cfg.LoyaltyHandler != nil {
 				user.GET("/me/loyalty/cards", cfg.LoyaltyHandler.MyCards)
 				user.GET("/me/loyalty/card", cfg.LoyaltyHandler.MyCardAtTenant)
@@ -270,7 +270,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			customerArea.GET("/bookings/:id", cfg.ReservationHandler.GetMyDetail)
 			customerArea.GET("/orders/:id", cfg.SalesHandler.GetMyDetail)
 			// Ops-lock (langganan nunggak hari-15+) di-enforce di dalam service via
-			// tenant_id dari body — request customer tak menyetel tenant di context,
+			// tenant_id dari body - request customer tak menyetel tenant di context,
 			// jadi middleware RequireTransactionsAllowed tak bisa dipakai di sini.
 			customerArea.POST("/orders", cfg.SalesHandler.CustomerCreateDineInOrder)
 			customerArea.GET("/bookings/:id/context", cfg.ReservationHandler.GetCustomerLiveSnapshot)
@@ -302,11 +302,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			adminArea.GET("/auth/me", cfg.AuthHandler.CheckMe)
 			adminArea.GET("/admin/me/bootstrap", cfg.TenantHandler.GetAdminBootstrap)
 
-			// Beranda: ringkasan omzet/biaya (summary saja) — dapat didelegasikan
+			// Beranda: ringkasan omzet/biaya (summary saja) - dapat didelegasikan
 			// via `dashboard.read`, terpisah dari modul Laporan (`reports.read`).
 			adminArea.GET("/admin/dashboard/summary", middleware.RequirePermission(tenant.PermissionDashboardRead), cfg.BillingHandler.TenantDashboardSummary)
 
-			// Modul yang bisa didelegasikan ke staff (bukan owner-only) — gating
+			// Modul yang bisa didelegasikan ke staff (bukan owner-only) - gating
 			// per-izin granular. Owner tetap lolos otomatis (RequirePermission bypass).
 			{
 				delegSettings := adminArea.Group("/admin/settings")
@@ -469,7 +469,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 
 					// Akun owner & payout referral tetap owner-only (tak didelegasikan).
 					// Setelan profil/konten/pembayaran/nota dipindah ke grup delegasi
-					// (adminArea) dengan izin granular — lihat blok delegasi di atas.
+					// (adminArea) dengan izin granular - lihat blok delegasi di atas.
 					ownerAdmin.GET("/account", cfg.TenantHandler.GetOwnerAccount)
 					ownerAdmin.PUT("/account/identity", cfg.TenantHandler.UpdateOwnerAccountIdentity)
 					ownerAdmin.POST("/account/password/setup", cfg.TenantHandler.SetupOwnerPassword)
@@ -527,7 +527,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					settingsGroup.POST("/referrals/withdrawals", cfg.TenantHandler.RequestReferralWithdrawal)
 					settingsGroup.PUT("/referrals/payout", cfg.TenantHandler.UpdateReferralPayout)
 					// Promo, kelola tim (roles/staff/activity), dan blast dipindah ke
-					// grup delegasi (adminArea) dengan izin granular — lihat blok di atas.
+					// grup delegasi (adminArea) dengan izin granular - lihat blok di atas.
 					settingsGroup.GET("/customers/legacy", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureCrmBasic, access.FeatureCustomerImport), cfg.CustomerHandler.ListLegacyContacts)
 					settingsGroup.POST("/customers/import", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureCustomerImport), cfg.CustomerHandler.ImportCustomers)
 				}
@@ -632,9 +632,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.CancelNeedsManagerPin), cfg.SalesHandler.Cancel)
-				// Hapus (soft-delete) order dari laporan/daftar — owner-only default.
+				// Hapus (soft-delete) order dari laporan/daftar - owner-only default.
 				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.SalesHandler.SoftDelete)
-				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) — dapur/kasir.
+				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) - dapur/kasir.
 				salesOrders.POST("/:id/fulfillment", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.SetFulfillment)
 			}
 
@@ -664,7 +664,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				ws.PUT("/customer-notif", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetCustomerNotif)
 			}
 
-			// PIN Manajer — PIN global per tenant utk aksi krusial (hash = PIN laci).
+			// PIN Manajer - PIN global per tenant utk aksi krusial (hash = PIN laci).
 			managerPin := adminArea.Group("/admin/manager-pin")
 			{
 				managerPin.GET("", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetManagerPin)
@@ -734,7 +734,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.InventoryHandler != nil {
 				invGroup := adminArea.Group("/admin/inventory")
 				{
-					// Setelan (opt-in) tersedia di SEMUA plan — mirip cash drawer.
+					// Setelan (opt-in) tersedia di SEMUA plan - mirip cash drawer.
 					// Toggle boleh dinyalakan; efek operasional baru berlaku di plan
 					// yang mendukung (gate di rute operasional + hook checkout).
 					invGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetSettings)
@@ -788,7 +788,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
-				// Pemakaian promo per kode (total potongan, jumlah transaksi) — rekonsiliasi diskon.
+				// Pemakaian promo per kode (total potongan, jumlah transaksi) - rekonsiliasi diskon.
 				reports.GET("/promo-usage", cfg.BillingHandler.GetTenantPromoUsage)
 				// Pilihan filter dinamis (kasir & metode yang dipakai) untuk daftar transaksi.
 				reports.GET("/transaction-filters", cfg.BillingHandler.GetTenantTransactionFilters)
@@ -800,7 +800,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/receivables-customer", fullReports, cfg.BillingHandler.GetTenantReceivablesForCustomer)
 				// Ringkasan alasan batal & pelanggan no-show.
 				reports.GET("/cancellation-insight", fullReports, cfg.BillingHandler.GetTenantCancellationInsight)
-				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
+				// Layanan/resource terlaris (sisi booking) - padanan product-mix.
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
 				reports.GET("/sales-insight", cfg.BillingHandler.GetTenantSalesInsight)
@@ -810,18 +810,18 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/aging", fullReports, cfg.BillingHandler.GetTenantAgingSummary)
 				// Nota batal / no-show / perlu-refund (laporan Pembatalan, Fase 3).
 				reports.GET("/cancellations", fullReports, cfg.BillingHandler.GetTenantCancellationReport)
-				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
+				// Okupansi resource (booking) & meja (POS dine-in) - laporan Okupansi.
 				reports.GET("/utilization", fullReports, cfg.BillingHandler.GetTenantUtilization)
 				// Laporan Booking: ringkasan/funnel, okupansi % (vs jam buka), heatmap jam main.
 				reports.GET("/booking-insight", fullReports, cfg.BillingHandler.GetTenantBookingInsight)
-				// Transaksi dihapus (soft-delete) — audit owner: siapa/kapan/alasan.
+				// Transaksi dihapus (soft-delete) - audit owner: siapa/kapan/alasan.
 				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
 				// dipercaya menghapus bisa meninjau jejaknya.
 				reports.GET("/deleted", fullReports, middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
 				reports.GET("/deleted-by-staff", fullReports, middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedByStaff)
 			}
 
-			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.
+			// Inbox notifikasi tenant (admin/staff) - feed bersama per-tenant.
 			if cfg.NotificationHandler != nil {
 				adminNotif := adminArea.Group("/notifications")
 				{
@@ -878,7 +878,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				fnbGroup.GET("/orders", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOrders)
 				fnbGroup.POST("/orders", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.FnbHandler.CreateOrder)
 				fnbGroup.GET("/orders/summary", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.OrderSummary)
-				// Opsi bersama menu (Wadah, gula, extra…) — varian hibrida Fase 1.
+				// Opsi bersama menu (Wadah, gula, extra…) - varian hibrida Fase 1.
 				fnbGroup.GET("/option-groups", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.FnbHandler.ListOptionGroups)
 				fnbGroup.POST("/option-groups", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.CreateOptionGroup)
 				fnbGroup.PUT("/option-groups/:gid", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.FnbHandler.UpdateOptionGroup)
@@ -902,7 +902,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				tablesGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.TablesHandler.Delete)
 			}
 
-			// CRM segmentasi RFM (Loyalty Fase 3) — insight retensi, gate Pro+.
+			// CRM segmentasi RFM (Loyalty Fase 3) - insight retensi, gate Pro+.
 			crm := adminArea.Group("/admin/crm")
 			crm.Use(middleware.RequirePermission(tenant.PermissionCustomersRead))
 			crm.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics))
@@ -919,7 +919,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				customers.GET("/:id/history", cfg.CustomerHandler.GetHistory)
 				customers.GET("/:id/points", cfg.CustomerHandler.GetPoints)
 				customers.GET("/:id", cfg.CustomerHandler.GetByID)
-				// Tambah/edit customer manual (CRM) — izin tulis granular.
+				// Tambah/edit customer manual (CRM) - izin tulis granular.
 				customers.POST("", middleware.RequirePermission(tenant.PermissionCustomersCreate), cfg.CustomerHandler.CreateByTenant)
 				customers.PUT("/:id", middleware.RequirePermission(tenant.PermissionCustomersUpdate), cfg.CustomerHandler.UpdateByTenant)
 			}

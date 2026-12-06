@@ -4,7 +4,7 @@ import '../ui/responsive.dart';
 /// Menata daftar kartu: satu kolom (HP) atau dua kolom (tablet/landscape) supaya
 /// lebar termanfaatkan. Tetap scrollable (kompatibel RefreshIndicator).
 ///
-/// Kartu dibagikan selang-seling ke kolom (i % cols) — cukup untuk daftar kartu
+/// Kartu dibagikan selang-seling ke kolom (i % cols) - cukup untuk daftar kartu
 /// yang tingginya mirip. Untuk < 2 kartu atau di HP, jatuh ke ListView biasa.
 Widget responsiveCardColumns(
   BuildContext context,

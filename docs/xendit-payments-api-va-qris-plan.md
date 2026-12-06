@@ -1,7 +1,7 @@
-# Xendit Payments API — Custom UI untuk VA & QRIS (Rencana)
+# Xendit Payments API - Custom UI untuk VA & QRIS (Rencana)
 
 Status: **DRAFT / belum diimplementasi.** Dieksekusi setelah **xenPlatform di-ACC** (lihat
-catatan xenPlatform activation (sub-account per tenant) — sub-account per tenant). Dokumen ini jadi acuan
+catatan xenPlatform activation (sub-account per tenant) - sub-account per tenant). Dokumen ini jadi acuan
 saat implementasi dimulai.
 
 ## 1. Tujuan & ruang lingkup
@@ -25,7 +25,7 @@ offline (cash/EDC) dan manual transfer berbukti.
   `POST https://api.xendit.co/v2/invoices` → balik `invoice_url` → UI redirect
   (mobile: `payment_webview_screen.dart`).
 - `CreateTenantCharge` (`billing/service.go` ~861) menagih pakai **secret key tenant**
-  (BYO) dari `paymentgateway` repo — anti-PJP: dana ke akun tenant, bukan platform.
+  (BYO) dari `paymentgateway` repo - anti-PJP: dana ke akun tenant, bukan platform.
 - Webhook: `POST /api/webhooks/xendit` dan `/api/webhooks/xendit/:tenantId`
   (`backend/internal/platform/midtrans/handler.go`) → `HandleXenditNotification`
   memetakan **callback invoice** (`external_id` → booking/sales/subscription) →
@@ -98,7 +98,7 @@ Idempotent: webhook bisa datang >1x → pakai status attempt sebagai guard.
 
 ## 5. Perubahan skema data
 
-Tambah kolom pada `booking_payment_attempts` (dan padanan `sales` attempt) — via migrasi baru:
+Tambah kolom pada `booking_payment_attempts` (dan padanan `sales` attempt) - via migrasi baru:
 - `provider` (xendit), `provider_request_id` (payment_request id Xendit)
 - `va_bank` / `va_number` (untuk VA)
 - `qr_string` (untuk QRIS; jangan simpan sebagai gambar, render di klien)
@@ -109,9 +109,9 @@ Reuse sebanyak mungkin kolom existing; hanya tambah yang belum ada. Jaga kompat 
 
 ## 6. Perubahan backend (ringkas)
 
-1. `billing/service.go` — fungsi `createXenditPaymentRequest(ctx, secret, method, amount, refID, expiry, custName)` → balik `{requestID, vaNumber/vaBank | qrString, expiresAt}`.
+1. `billing/service.go` - fungsi `createXenditPaymentRequest(ctx, secret, method, amount, refID, expiry, custName)` → balik `{requestID, vaNumber/vaBank | qrString, expiresAt}`.
 2. Handler charge baru untuk booking & sales: buat attempt `pending` + simpan detail provider, balik ke klien (bukan redirect URL).
-3. `HandleXenditNotification` — tambah cabang payment_requests → settle.
+3. `HandleXenditNotification` - tambah cabang payment_requests → settle.
 4. Readiness check: metode VA/QRIS hanya ditawarkan bila credential tenant `Usable()` & metode enabled.
 5. Expiry sweeper (opsional) atau andalkan webhook expired.
 
@@ -151,7 +151,7 @@ Web tenant/customer: mirror layar yang sama (webapp revamp).
 ## 10. Risiko & keputusan terbuka
 
 - Versi Payment Requests API & nama field final → kunci saat implementasi.
-- Rekonsiliasi ledger VA/QRIS (lihat catatan QRIS reconciliation) — pastikan
+- Rekonsiliasi ledger VA/QRIS (lihat catatan QRIS reconciliation) - pastikan
   dynamic QRIS Xendit tak bentrok dgn jalur QRIS statis/platform-verify.
 - Batas kedaluwarsa & retry UX.
 - Apakah langganan platform ikut pindah ke Payment Requests? **Default: tidak** (tetap Invoice).

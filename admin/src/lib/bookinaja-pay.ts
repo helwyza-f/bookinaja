@@ -1,6 +1,6 @@
 import api from "@/lib/api";
 
-// Bookinaja Pay (QRIS dinamis akun platform) — sisi admin platform:
+// Bookinaja Pay (QRIS dinamis akun platform) - sisi admin platform:
 // verifikasi penerima dana tenant, antrean penarikan, setelan program.
 
 export type BPayConfig = {

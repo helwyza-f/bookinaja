@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
-/// Nomor WhatsApp pengirim — WhatsApp Business resmi (Meta) milik tenant.
+/// Nomor WhatsApp pengirim - WhatsApp Business resmi (Meta) milik tenant.
 /// Proses hubungkan (login Facebook / Embedded Signup) hanya di dashboard web,
 /// layar ini menampilkan status, saklar pakai, tes & putuskan. Mirror web
 /// /admin/settings/whatsapp-sender.
@@ -157,7 +157,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
           ? const BKSettingsSkeleton()
           : RefreshIndicator(
               onRefresh: _load,
-              // Lebar ikut kontainer global (kContentMaxWidth) — jangan cap sendiri,
+              // Lebar ikut kontainer global (kContentMaxWidth) - jangan cap sendiri,
               // nanti kartu lebih sempit dari app bar di tablet.
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -187,7 +187,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
         subtitle: Text(
           on
               ? 'Konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.'
-              : 'Sedang dimatikan — pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa.',
+              : 'Sedang dimatikan - pelanggan tidak menerima pesan otomatis. Kirim nota manual & broadcast tetap bisa.',
           style: BKText.smallN,
         ),
       ),
@@ -239,7 +239,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
             decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.radius)),
             child: Text(
               tmpl == 'REJECTED'
-                  ? 'Template pesan ditolak Meta. Tim Bookinaja akan membantu — sementara notifikasi lewat nomor Bookinaja.'
+                  ? 'Template pesan ditolak Meta. Tim Bookinaja akan membantu - sementara notifikasi lewat nomor Bookinaja.'
                   : 'Template pesan sedang ditinjau Meta (biasanya beberapa menit, maks. 24 jam). Sementara itu notifikasi tetap lewat nomor Bookinaja.',
               style: BKText.smallN,
             ),
@@ -298,11 +298,11 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
           Text('YANG PERLU DIKETAHUI', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(height: 8),
           for (final t in const [
-            'Jalur resmi WhatsApp Business dari Meta — aman dari blokir.',
+            'Jalur resmi WhatsApp Business dari Meta - aman dari blokir.',
             'Nomor yang sudah dipakai di aplikasi WhatsApp Business tetap bisa dipakai chat di HP seperti biasa.',
             'Yang dikirim: konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.',
-            'Biaya pesan dari Meta ditagih langsung ke akun bisnismu — tanpa biaya bulanan tambahan dari Bookinaja.',
-            'Kalau ada kendala pengiriman, notifikasi otomatis lewat nomor Bookinaja — pelanggan tetap menerima.',
+            'Biaya pesan dari Meta ditagih langsung ke akun bisnismu - tanpa biaya bulanan tambahan dari Bookinaja.',
+            'Kalau ada kendala pengiriman, notifikasi otomatis lewat nomor Bookinaja - pelanggan tetap menerima.',
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 6),

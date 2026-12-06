@@ -229,12 +229,12 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + make_interval(days => $16), $8, $9, $10, $11, $12, $13, $14, $15, NOW())
 	`, tenantID, workspace.Name, workspace.Slug, workspace.BusinessCategory, workspace.BusinessType,
 		workspace.Plan, workspace.SubscriptionStatus, workspace.Timezone, workspace.WhatsappNumber,
-		// Tagline & about_us SENGAJA kosong — biar tampil placeholder, bukan teks
+		// Tagline & about_us SENGAJA kosong - biar tampil placeholder, bukan teks
 		// default yang harus dihapus dulu (selaras tenant.service CreateWorkspace).
 		"", "", "#2563eb", referralCode, workspace.ReferredByTenantID,
 		string(bookingFormConfig),
 		// Lama trial ikut setelan lifecycle (default 30, bisa diubah di panel admin)
-		// — dulu hardcode 14 hari sehingga tak sesuai janji di landing.
+		// - dulu hardcode 14 hari sehingga tak sesuai janji di landing.
 		access.TrialDays()); err != nil {
 		return nil, nil, nil, err
 	}
@@ -1048,7 +1048,7 @@ func (r *Repository) GetWorkspaceAdminContext(ctx context.Context, accountID uui
 	}
 
 	// Izin staff diambil LIVE dari peran (users.role_id → staff_roles), bukan dari
-	// snapshot wm.permission_keys — supaya perubahan peran langsung berlaku tanpa
+	// snapshot wm.permission_keys - supaya perubahan peran langsung berlaku tanpa
 	// sinkronisasi membership. Owner (role_id NULL) jatuh ke wm.permission_keys.
 	var item WorkspaceAdminContext
 	err := r.db.GetContext(ctx, &item, `
@@ -1182,13 +1182,13 @@ func generateWorkspaceReferralCode(slug string) string {
 // ErrArchiveNotOwner / ErrArchivePaid: alasan arsip ditolak (dipetakan ke 403/409).
 var (
 	ErrArchiveNotOwner = errors.New("hanya owner yang bisa mengarsipkan workspace")
-	ErrArchivePaid     = errors.New("workspace masih punya langganan berbayar aktif — hubungi admin Bookinaja untuk mengarsipkan")
+	ErrArchivePaid     = errors.New("workspace masih punya langganan berbayar aktif - hubungi admin Bookinaja untuk mengarsipkan")
 	ErrArchiveName     = errors.New("nama konfirmasi tidak cocok")
 )
 
 // ArchiveWorkspace mengarsipkan workspace milik account (owner saja). Data tetap
 // utuh; tenant di-unpublish & keluar dari Discover agar halaman publik offline.
-// Langganan berbayar aktif (termasuk lifetime) ditolak — tak boleh hilang diam-diam.
+// Langganan berbayar aktif (termasuk lifetime) ditolak - tak boleh hilang diam-diam.
 func (r *Repository) ArchiveWorkspace(ctx context.Context, accountID, workspaceID uuid.UUID, confirmName string) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {

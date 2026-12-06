@@ -50,7 +50,7 @@ type BuilderRendererProps = {
   acceptsOrders?: boolean;
   /** Customer datang lewat scan QR meja (?table=). Dipakai agar, saat tenant
    *  TIDAK menerima order online (fnb OFF), banner menu bisa sadar-meja
-   *  ("Meja X — pemesanan online nonaktif") alih-alih katalog generik. */
+   *  ("Meja X - pemesanan online nonaktif") alih-alih katalog generik. */
   scannedFromTable?: boolean;
   /** Label meja hasil resolve token (mis. "Meja 3"); kosong = tak diketahui. */
   tableLabel?: string | null;
@@ -230,7 +230,7 @@ export function LandingBuilderRenderer({
                 previewMode,
                 showFieldHints,
                 // Section kosong (menu/testimoni tanpa isi) hanya ditampilkan di
-                // editor/pratinjau owner — pelanggan tak melihat placeholder.
+                // editor/pratinjau owner - pelanggan tak melihat placeholder.
                 showEmpty: isEditorPreview || showFieldHints,
               }),
             );

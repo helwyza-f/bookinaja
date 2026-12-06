@@ -23,7 +23,7 @@ type Order struct {
 	AccessToken  uuid.UUID  `db:"access_token" json:"access_token,omitempty"`
 	ResourceName string     `db:"resource_name" json:"resource_name,omitempty"`
 	// CustomerName/CustomerPhone hanya terisi di GetByID (detail) via LEFT JOIN
-	// customers — agar kasir tahu siapa & kontak pemesan. List lain biarkan kosong.
+	// customers - agar kasir tahu siapa & kontak pemesan. List lain biarkan kosong.
 	CustomerName  string `db:"customer_name" json:"customer_name,omitempty"`
 	CustomerPhone string `db:"customer_phone" json:"customer_phone,omitempty"`
 	OrderNumber   string `db:"order_number" json:"order_number"`
@@ -67,7 +67,7 @@ type Order struct {
 	PaymentStatus             string        `db:"payment_status" json:"payment_status"`
 	PaymentMethod             string        `db:"payment_method" json:"payment_method"`
 	// Nama tampil metode bayar (display_name tenant), diisi query detail via
-	// LEFT JOIN tenant_payment_methods — agar klien tak menampilkan kode mentah
+	// LEFT JOIN tenant_payment_methods - agar klien tak menampilkan kode mentah
 	// mis. "custom_xxxx". Fallback ke kode bila metode sudah dihapus.
 	PaymentMethodLabel string     `db:"payment_method_label" json:"payment_method_label"`
 	Notes              string     `db:"notes" json:"notes"`
@@ -128,7 +128,7 @@ type AddItemInput struct {
 	UnitPrice      float64 `json:"unit_price"`
 	// Pilihan opsi menu (grup opsi bersama). Harga & snapshot dihitung server.
 	ChoiceIDs []string `json:"choice_ids"`
-	// Internal: metadata baris yg sudah di-resolve (mis. snapshot opsi) — bukan input klien.
+	// Internal: metadata baris yg sudah di-resolve (mis. snapshot opsi) - bukan input klien.
 	Metadata *json.RawMessage `json:"-"`
 }
 
@@ -202,7 +202,7 @@ type ManualPaymentInput struct {
 	// AutoVerify: pembayaran dicatat langsung oleh staff di kasir (bukan
 	// diajukan customer), jadi settle seketika tanpa menunggu verifikasi.
 	AutoVerify bool `json:"auto_verify"`
-	// KeepOpen: sama seperti CashSettleInput — settle tapi bon tetap terbuka
+	// KeepOpen: sama seperti CashSettleInput - settle tapi bon tetap terbuka
 	// (prabayar). Hanya diperhatikan pada jalur AutoVerify menu/direct_sale.
 	KeepOpen bool `json:"keep_open"`
 }
@@ -216,7 +216,7 @@ type OrderPaymentMethod struct {
 	DisplayName      string `json:"display_name" db:"display_name"`
 	Category         string `json:"category" db:"category"`
 	VerificationType string `json:"verification_type" db:"verification_type"`
-	Channel          string `json:"channel" db:"channel"` // 'online' | 'offline' — klien saring offline dari panel bayar online
+	Channel          string `json:"channel" db:"channel"` // 'online' | 'offline' - klien saring offline dari panel bayar online
 	Provider         string `json:"provider" db:"provider"`
 	Instructions     string `json:"instructions" db:"instructions"`
 	IsActive         bool   `json:"is_active" db:"is_active"`

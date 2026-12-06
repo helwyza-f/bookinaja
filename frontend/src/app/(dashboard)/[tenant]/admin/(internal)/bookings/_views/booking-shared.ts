@@ -1,7 +1,7 @@
 import type { RealtimeEvent } from "@/lib/realtime/event-types";
 
 // Tipe & helper bersama untuk ketiga view Booking (List / Okupansi / Kalender)
-// dalam satu halaman — paritas bookings.dart mobile (satu layar, tiga panel).
+// dalam satu halaman - paritas bookings.dart mobile (satu layar, tiga panel).
 
 export type BookingRow = {
   id: string;

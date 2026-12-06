@@ -554,7 +554,7 @@ Aturan UX:
 
 ### 9.2 Customer
 
-- Label: **QRIS Bookinaja — verifikasi manual**.
+- Label: **QRIS Bookinaja - verifikasi manual**.
 - Tampilkan nominal secara dominan.
 - Tampilkan kode referensi yang dapat disalin.
 - Wajib upload bukti.
@@ -718,7 +718,7 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 
 ## 14. Tahapan Implementasi
 
-### Fase 0 — Keputusan bisnis
+### Fase 0 - Keputusan bisnis
 
 - [x] Tetapkan payout maksimal H+1 hari kerja setelah withdrawal valid.
 - [x] Tetapkan platform fee Rp0 selama pilot.
@@ -730,7 +730,7 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 - [x] Tetapkan jam operasional verifikasi 08.00–22.00 WIB setiap hari dengan SLA 15 menit.
 - [x] Tetapkan persetujuan Terms & Conditions versioned sebagai syarat penggunaan QRIS Bookinaja.
 
-### Fase 1 — Fondasi backend
+### Fase 1 - Fondasi backend
 
 - [x] Tambahkan migration reconciliation dan field ownership/status. (`000106_bookinaja_qris_reconciliation`)
 - [x] Tambahkan provider `bookinaja_qris_static`. (seed migration + default method di reservation/billing/tenant)
@@ -745,38 +745,38 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 - [x] Tambahkan audit event. (`qris_financial_audit_events`: reconciliation.created/verified/rejected/needs_review, balance.withdrawal_requested/cancelled/rejected/paid_out, payout_account.updated)
 - [x] Tambahkan unit/integration test. (`qrisfee`, `platformadmin/qris_reconciliation_test`, `tenant/qris_finance_test`)
 
-### Fase 2 — Notifikasi Fonnte
+### Fase 2 - Notifikasi Fonnte
 
-- [~] Tambahkan `FONNTE_PAYMENT_RECONCILIATION_TARGET` ke secret deployment. (kode membaca env; nilai perlu ditambahkan ke secret `BE_ENV` di GitHub — CI menulis `backend/.env` dari secret ini)
+- [~] Tambahkan `FONNTE_PAYMENT_RECONCILIATION_TARGET` ke secret deployment. (kode membaca env; nilai perlu ditambahkan ke secret `BE_ENV` di GitHub - CI menulis `backend/.env` dari secret ini)
 - [x] Gunakan `FONNTE_TOKEN` yang sudah ada. (`fonnte.resolveAPIKey` sudah pakai FONNTE_TOKEN/alias FONNTE_API_KEY)
 - [x] Tambahkan sender/outbox untuk pengajuan rekonsiliasi. (`internal/platform/qrisnotify`: tabel `qris_notification_outbox` migration `000107`, dedupe `qris-reconciliation-submitted:<attempt-id>`, retry backoff, dispatch tiap 2 menit + trigger post-commit)
 - [x] Tambahkan link langsung ke detail admin. (`PLATFORM_ADMIN_URL` + `/keuangan/rekonsiliasi-qris/<recon-id>`)
 - [ ] Uji pengiriman ke grup operasional. (perlu env terpasang di server; pesan dienqueue saat customer submit QRIS Bookinaja)
-- [ ] Hilangkan target grup hardcoded dari script backup setelah env terpasang. (perubahan di `/home/helwiza/scripts/notify.sh` pada server prod — lakukan setelah `FONNTE_PAYMENT_RECONCILIATION_TARGET` aktif)
+- [ ] Hilangkan target grup hardcoded dari script backup setelah env terpasang. (perubahan di `/home/helwiza/scripts/notify.sh` pada server prod - lakukan setelah `FONNTE_PAYMENT_RECONCILIATION_TARGET` aktif)
 
-### Fase 3 — Platform admin
+### Fase 3 - Platform admin
 
 - [x] Tambahkan menu Rekonsiliasi QRIS. (grup Keuangan + `/balance-withdrawals`; `admin/src/components/app-sidebar.tsx`)
 - [x] Buat list, filter, pagination, dan badge pending. (`admin/src/app/(app)/reconciliation/page.tsx`; filter status + search client-side + indikator nominal duplikat)
-- [x] Buat detail bukti dan timeline. (`reconciliation-detail-sheet.tsx`: preview bukti, rincian fee/net, riwayat peninjauan; timeline audit event penuh belum diekspos backend — pakai reviewed_by/at)
+- [x] Buat detail bukti dan timeline. (`reconciliation-detail-sheet.tsx`: preview bukti, rincian fee/net, riwayat peninjauan; timeline audit event penuh belum diekspos backend - pakai reviewed_by/at)
 - [x] Buat aksi verify/reject/needs-review. (konfirmasi verify, alasan reject wajib, conflict 409 ditampilkan, tombol disabled saat request)
-- [~] Buat workflow payout/hold. (payout ada di antrean withdrawal; endpoint `hold` reconciliation belum ada di router backend — belum di-UI-kan)
+- [~] Buat workflow payout/hold. (payout ada di antrean withdrawal; endpoint `hold` reconciliation belum ada di router backend - belum di-UI-kan)
 - [x] Buat antrean withdrawal tenant dan workflow process/reject/payout. (`balance-withdrawals/page.tsx` + `withdrawal-detail-sheet.tsx`; payout wajib referensi + snapshot rekening read-only)
 - [~] Tambahkan export CSV. (export client-side dari baris halaman aktif; endpoint server `/payment-reconciliations/export` di plan belum diimplementasi backend)
 
-### Fase 4 — Tenant dan customer
+### Fase 4 - Tenant dan customer
 
 - [x] Tambahkan opsi QRIS Bookinaja di payment settings tenant. (web: halaman `settings/qris-bookinaja` + kartu read-only di `payment-methods`; tile di hub Pembayaran)
 - [x] Minta rekening payout hanya saat metode Bookinaja diaktifkan. (form rekening payout di halaman QRIS Bookinaja jadi syarat aktivasi; gate backend `HasPayoutAccount`)
 - [x] Tambahkan Terms & Conditions serta consent eksplisit pada aktivasi. (tampil versi+tanggal, checkbox eksplisit, `/admin/bookinaja-qris/terms/accept`; gate aktivasi)
 - [x] Jadikan QR Bookinaja platform-managed. (QR & merchant disimpan di `platform_feature_settings` key `qris_bookinaja`, diatur dari admin platform → Pengaturan (upload/URL + nama merchant, endpoint `/platform/qris-settings` + `/platform/upload`); diinjeksi server ke loader booking+order via `qrissettings.Get`; env `BOOKINAJA_QRIS_IMAGE_URL` hanya fallback; tenant tak bisa unggah/hapus)
 - [x] Tampilkan copy verifikasi oleh Bookinaja. (customer: "Sedang diverifikasi Bookinaja"; tenant admin & POS hub: aksi verify/reject read-only untuk `bookinaja_qris_static`)
-- [x] Wajibkan bukti customer. (metode manual non-cash wajib bukti — berlaku untuk QRIS Bookinaja; copy "tidak instan" + kode referensi dapat disalin)
+- [x] Wajibkan bukti customer. (metode manual non-cash wajib bukti - berlaku untuk QRIS Bookinaja; copy "tidak instan" + kode referensi dapat disalin)
 - [x] Tampilkan status rekonsiliasi secara read-only di tenant. (kartu pending & attempt list menampilkan status tanpa tombol verifikasi)
-- [x] Tambahkan halaman saldo payable dan pengajuan penarikan tenant. (web: `settings/saldo-bookinaja` — saldo tersedia/reserved/paid-out, ajukan+batalkan penarikan)
-- [x] Sinkronkan web dan mobile. (mobile Flutter: layar QRIS Bookinaja — payout+T&C+aktivasi+saldo+penarikan; kartu read-only di Metode Pembayaran; panel bayar customer "verifikasi manual"; gate verify/reject read-only di booking_detail & kasir_order_detail)
+- [x] Tambahkan halaman saldo payable dan pengajuan penarikan tenant. (web: `settings/saldo-bookinaja` - saldo tersedia/reserved/paid-out, ajukan+batalkan penarikan)
+- [x] Sinkronkan web dan mobile. (mobile Flutter: layar QRIS Bookinaja - payout+T&C+aktivasi+saldo+penarikan; kartu read-only di Metode Pembayaran; panel bayar customer "verifikasi manual"; gate verify/reject read-only di booking_detail & kasir_order_detail)
 
-### Fase 5 — QA dan rollout
+### Fase 5 - QA dan rollout
 
 - [ ] Jalankan test backend, lint/build web, lint/build admin, dan Flutter analyze/test.
 - [ ] UAT pada tenant internal.

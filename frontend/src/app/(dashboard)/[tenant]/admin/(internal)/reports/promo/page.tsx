@@ -1,6 +1,6 @@
 "use client";
 
-// Laporan Promo & Voucher — paritas reports_screen.dart (_PromoReportSection):
+// Laporan Promo & Voucher - paritas reports_screen.dart (_PromoReportSection):
 // hero potongan promo + transaksi berpromo, Pemakaian Promo per kode (bar +
 // drill by promo_id), dan daftar Transaksi Berpromo. Sumber: /reports/revenue
 // (summary + rows discount=promo) & /reports/promo-usage.

@@ -9,12 +9,12 @@
 
 Setelah audit file-per-file + pencocokan endpoint, **web sudah pada paritas fitur ~95%** dengan mobile.
 Hanya ada **1 gap fitur nyata** dan **1 gap kedalaman UX**. Sisanya adalah kapabilitas yang
-memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dikejar.
+memang wajar khusus-mobile (kamera/scanner) - bukan kekurangan yang perlu dikejar.
 
 | Kategori | Jumlah |
 |---|---|
-| Gap fitur nyata (harus dikerjakan) | **1** — Pricing Rules management |
-| Gap kedalaman UX (opsional) | **1** — Payment Setup Wizard (web hanya "nudge") |
+| Gap fitur nyata (harus dikerjakan) | **1** - Pricing Rules management |
+| Gap kedalaman UX (opsional) | **1** - Payment Setup Wizard (web hanya "nudge") |
 | Wajar khusus-mobile (tidak dikejar) | Scanner QR kasir, WebView bayar |
 | Sudah paritas | Semua domain lain |
 
@@ -22,8 +22,8 @@ memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dike
 
 ## Gap yang harus dikerjakan
 
-### 1. Pricing Rules (Aturan Harga Fleksibel) — GAP FITUR NYATA
-- **Mobile:** `pricing_rules_screen.dart` — CRUD penuh (happy-hour / peak berbasis waktu, per-resource / semua, efek persen/nominal, prioritas, aktif/nonaktif). Fitur Pro (`pricing_rules_flexible`).
+### 1. Pricing Rules (Aturan Harga Fleksibel) - GAP FITUR NYATA
+- **Mobile:** `pricing_rules_screen.dart` - CRUD penuh (happy-hour / peak berbasis waktu, per-resource / semua, efek persen/nominal, prioritas, aktif/nonaktif). Fitur Pro (`pricing_rules_flexible`).
 - **Web:** Tidak ada UI manajemen. Web hanya *mengonsumsi* hasilnya:
   - `/public/pricing/preview` (harga efektif server-authoritative di landing & detail booking)
   - `/admin/resources/pricing-catalog` (baca saat buat booking)
@@ -32,9 +32,9 @@ memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dike
 - **Kontrak field:** `id, name, active, priority, scope(all|resource), resource_id, days[0..6], start_minute(0..1440), end_minute, effect_type(percent|amount), effect_value(+naik/-turun)`.
 - **Prioritas: TINGGI.** Merchant bisa atur dynamic pricing di HP tapi tidak di web.
 
-### 2. Payment Setup Wizard — GAP KEDALAMAN (opsional)
-- **Mobile:** `payment_setup_wizard_screen.dart` — wizard multi-langkah terpandu (`GET /admin/payment-setup/status`).
-- **Web:** hanya `PaymentSetupNudge` di dashboard (`/admin/payment-setup/status` + `/snooze`) — status + ajakan, bukan wizard bertahap.
+### 2. Payment Setup Wizard - GAP KEDALAMAN (opsional)
+- **Mobile:** `payment_setup_wizard_screen.dart` - wizard multi-langkah terpandu (`GET /admin/payment-setup/status`).
+- **Web:** hanya `PaymentSetupNudge` di dashboard (`/admin/payment-setup/status` + `/snooze`) - status + ajakan, bukan wizard bertahap.
 - **Prioritas: RENDAH.** Fungsional sudah bisa lewat halaman `settings/pembayaran`; wizard hanya UX onboarding.
 
 ---
@@ -49,7 +49,7 @@ memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dike
 | Pembatalan | cancellation_settings | `settings/cancellation` | ✅ |
 | Kasir/POS | kasir, kasir_open_orders, kasir_order_detail, pos_payment_sheet | `/admin/kasir`, `/kasir/pesanan`, `/kasir/pesanan/[id]`, `/pos`, `/pos/menu` | ✅ |
 | Riwayat kasir | kasir_history | `reports/transactions` | ✅ |
-| Scan QR kasir | kasir_scan_screen | — | 📱 khusus-mobile (kamera) |
+| Scan QR kasir | kasir_scan_screen | - | 📱 khusus-mobile (kamera) |
 | Cash drawer | cash_drawer_settings | `settings/cash-drawer` | ✅ |
 | Sesi kas (buka/tutup/masuk-keluar) | cash_session_sheet | via `/admin/cash/session/open|close|current|movement` | ✅ |
 | Rekap kas | rekap_kas | `reports/cash-sessions` | ✅ |
@@ -64,7 +64,7 @@ memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dike
 | Laporan | reports | `/admin/reports` (+revenue/customers/expenses/transactions) | ✅ web lebih kaya |
 | Analitik lanjutan | advanced_analytics | `/admin/analytics`, `settings/analytics` | ✅ |
 | Resources | resources, resource_detail | `/admin/resources`, `resources/[id]` | ✅ |
-| **Pricing Rules** | **pricing_rules** | **—** | ❌ **GAP (lihat atas)** |
+| **Pricing Rules** | **pricing_rules** | **-** | ❌ **GAP (lihat atas)** |
 | Promo | promo_settings, promo_form | `settings/promo`, `/new`, `/[id]` | ✅ |
 | Feedback | feedback_settings | `settings/feedback`, `/admin/feedback` | ✅ |
 | Notifikasi | admin_notifications, notification_detail | `/admin/notifications` | ✅ |
@@ -79,7 +79,7 @@ memang wajar khusus-mobile (kamera/scanner) — bukan kekurangan yang perlu dike
 | Payment gateway | payment_gateway_settings | `settings/payment-gateway` | ✅ |
 | Metode bayar | payment_methods_settings | `settings/payment-methods` | ✅ |
 | **Payment setup wizard** | **payment_setup_wizard** | PaymentSetupNudge (dashboard) | ⚠️ **kedalaman** |
-| WebView bayar | payment_webview | — | 📱 khusus-mobile |
+| WebView bayar | payment_webview | - | 📱 khusus-mobile |
 | Nota/struk | receipt_settings | `settings/nota` | ✅ |
 | Langganan | subscription, paywall, manual_subscription_payment, subscription_history, subscription_payment_detail | `settings/billing` (+subscribe/checkout) | ✅ |
 | QRIS Bookinaja | qris_bookinaja_hub, qris_bookinaja | `settings/qris-bookinaja` | ✅ |
@@ -99,5 +99,5 @@ Bukan bagian arah mobile→web, dicatat untuk kelengkapan: `community/discord`, 
 ---
 
 ## Rencana kerja
-1. ✅ **Pricing Rules web** — `settings/pricing-rules/page.tsx` (list + Dialog CRUD, feature-gate `pricing_rules_flexible`, validasi & label meniru mobile), terdaftar di `admin-nav-config` grup `sell`. Type-check lolos. *(verifikasi runtime butuh sesi tenant Pro yang login)*
-2. ✅ **Payment Setup Wizard web** — `settings/payment-setup/page.tsx` (hero kesiapan + langkah WAJIB metode manual + OPSIONAL gateway, auto-refresh saat tab kembali fokus), meniru `payment_setup_wizard_screen.dart`. Ditautkan sbg tile pertama di hub `settings/pembayaran`; route gate ditambah di `admin-access.ts`. Type-check lolos. *(verifikasi runtime butuh sesi tenant login)*
+1. ✅ **Pricing Rules web** - `settings/pricing-rules/page.tsx` (list + Dialog CRUD, feature-gate `pricing_rules_flexible`, validasi & label meniru mobile), terdaftar di `admin-nav-config` grup `sell`. Type-check lolos. *(verifikasi runtime butuh sesi tenant Pro yang login)*
+2. ✅ **Payment Setup Wizard web** - `settings/payment-setup/page.tsx` (hero kesiapan + langkah WAJIB metode manual + OPSIONAL gateway, auto-refresh saat tab kembali fokus), meniru `payment_setup_wizard_screen.dart`. Ditautkan sbg tile pertama di hub `settings/pembayaran`; route gate ditambah di `admin-access.ts`. Type-check lolos. *(verifikasi runtime butuh sesi tenant login)*

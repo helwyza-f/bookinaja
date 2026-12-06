@@ -1,10 +1,10 @@
-# XenPlatform Payments — Migration Plan (BYO → Managed Sub-Accounts)
+# XenPlatform Payments - Migration Plan (BYO → Managed Sub-Accounts)
 
 > Rencana migrasi arsitektur pembayaran Bookinaja dari **BYO per-tenant**
 > (tiap tenant menyimpan kredensial gateway sendiri) ke **XenPlatform**
 > (Bookinaja punya 1 akun utama; tiap tenant = **managed sub-account** Xendit).
 >
-> **Status:** rencana — BELUM dikerjakan. Ditulis 2026-08-25.
+> **Status:** rencana - BELUM dikerjakan. Ditulis 2026-08-25.
 > **Prasyarat bisnis:** akun utama Xendit Bookinaja lolos aktivasi/KYC dulu,
 > lalu apply XenPlatform (pilih tipe **Managed account**).
 
@@ -34,14 +34,14 @@
 
 ## 1. Kondisi sekarang (yang akan berubah)
 
-- **`backend/internal/paymentgateway`** — simpan kredensial gateway per tenant
+- **`backend/internal/paymentgateway`** - simpan kredensial gateway per tenant
   (Midtrans/Xendit), `ServerKey/ClientKey/CallbackSecret` **terenkripsi**
   (`crypto.go`, `PAYMENT_SECRET_KEY`). Provider: `midtrans` | `xendit`.
-- **`backend/internal/billing`** — `Checkout` (langganan) & `BookingCheckout`
+- **`backend/internal/billing`** - `Checkout` (langganan) & `BookingCheckout`
   (`POST /public/bookings/:id/checkout?mode=dp|settlement&method=`) me-resolve
   gateway tenant lalu bikin transaksi.
-- **`backend/internal/platform/midtrans`** — Snap token & callback.
-- **Mobile customer** — saat ini **manual only** (transfer + upload bukti);
+- **`backend/internal/platform/midtrans`** - Snap token & callback.
+- **Mobile customer** - saat ini **manual only** (transfer + upload bukti);
   auto/Snap belum di-wire (lihat customer-app-mobile-plan.md).
 
 Arah baru: kredensial per-tenant **tidak lagi** jadi sumber; diganti pointer ke
@@ -62,7 +62,7 @@ Tabel `tenants` (atau tabel baru `tenant_payment_accounts`):
 
 - Kredensial BYO lama (`paymentgateway` rows) → **deprecate** setelah migrasi;
   simpan sementara untuk tenant yang belum pindah (dual-mode, lihat §6).
-- Langganan tak butuh sub-account (charge di master) — tak ada kolom baru.
+- Langganan tak butuh sub-account (charge di master) - tak ada kolom baru.
 
 ---
 
@@ -87,21 +87,21 @@ Tenant buka "Aktifkan pembayaran" di app
 
 ---
 
-## 4. Charge — booking (customer → tenant)
+## 4. Charge - booking (customer → tenant)
 
 - Buat invoice/charge pakai **kredensial master** + header **`for-user-id:
   <xendit_account_id tenant>`** (+ `with-fee-rule`/platform fee bila ambil komisi).
-- Metode: QRIS (utama), VA, e-wallet, kartu — sesuai yang diaktifkan.
+- Metode: QRIS (utama), VA, e-wallet, kartu - sesuai yang diaktifkan.
 - Ganti `BookingCheckout` agar routing ke sub-account, bukan resolve kredensial
   tenant. `mode=dp|settlement` tetap (DP & pelunasan sudah ada).
 - Webhook pembayaran: `POST /webhooks/xendit/payment` → update status booking
-  (`pending→confirmed`, dst.) — samakan dgn state machine reservasi yang ada.
+  (`pending→confirmed`, dst.) - samakan dgn state machine reservasi yang ada.
 - Guard: tolak checkout bila `payout_ready=false` (tenant belum lolos KYC) →
   fallback ke pembayaran manual (yang sudah jalan).
 
 ---
 
-## 5. Charge — langganan (tenant → Bookinaja)
+## 5. Charge - langganan (tenant → Bookinaja)
 
 - Charge biasa di **akun master** (tanpa `for-user-id`). Reuse modul `billing`
   `Checkout` + paywall/subscription yang sudah ada; arahkan ke Xendit.
@@ -112,14 +112,14 @@ Tenant buka "Aktifkan pembayaran" di app
 
 ## 6. Strategi migrasi (dual-mode aman)
 
-1. **Fase 0** — akun master live (langganan jalan lebih dulu; jadi bukti bisnis
+1. **Fase 0** - akun master live (langganan jalan lebih dulu; jadi bukti bisnis
    nyata utk approval XenPlatform).
-2. **Fase 1** — bangun onboarding sub-account + charge booking via `for-user-id`
+2. **Fase 1** - bangun onboarding sub-account + charge booking via `for-user-id`
    di **sandbox**; app "full jadi" untuk diajukan review Xendit.
-3. **Fase 2** — dual-mode: tenant baru pakai XenPlatform; tenant lama tetap BYO
+3. **Fase 2** - dual-mode: tenant baru pakai XenPlatform; tenant lama tetap BYO
    sampai mereka selesai onboarding sub-account. `BookingCheckout` pilih jalur
    berdasarkan `xendit_account_id` ada/tidak.
-4. **Fase 3** — semua tenant pindah → hapus modul BYO `paymentgateway`
+4. **Fase 3** - semua tenant pindah → hapus modul BYO `paymentgateway`
    (kredensial per-tenant) + kolom terkait.
 
 ---
@@ -147,18 +147,18 @@ Tenant buka "Aktifkan pembayaran" di app
 
 ## 9. Risiko / item terbuka
 
-- **Konfirmasi Managed settle langsung** — kalau ternyata Xendit merutekan lewat
+- **Konfirmasi Managed settle langsung** - kalau ternyata Xendit merutekan lewat
   master, model "bukan penampung" gugur; harus dinegosiasi/di-desain ulang.
-- **Refund/partial refund** via sub-account (penting untuk DP) — pastikan
+- **Refund/partial refund** via sub-account (penting untuk DP) - pastikan
   didukung & pemetaannya.
-- **KYC friksi** — kalau managed KYC berat, siapkan pesan/panduan; tenant yang
+- **KYC friksi** - kalau managed KYC berat, siapkan pesan/panduan; tenant yang
   belum lolos jalan di manual dulu.
-- **Callback/webhook security** — verifikasi signature Xendit (ganti pola
+- **Callback/webhook security** - verifikasi signature Xendit (ganti pola
   `CallbackSecret` BYO lama).
-- **Recurring langganan** — pilih mekanik (Xendit recurring vs invoice manual).
+- **Recurring langganan** - pilih mekanik (Xendit recurring vs invoice manual).
 
 ## Referensi
-- `docs/byo-payment-gateway-plan.md` — arsitektur BYO lama (yang digantikan)
-- `docs/customer-app-mobile-plan.md` — gap pembayaran online customer (#1)
+- `docs/byo-payment-gateway-plan.md` - arsitektur BYO lama (yang digantikan)
+- `docs/customer-app-mobile-plan.md` - gap pembayaran online customer (#1)
 - Modul terdampak: `backend/internal/paymentgateway`, `billing`,
   `platform/midtrans`

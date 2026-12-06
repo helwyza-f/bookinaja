@@ -103,7 +103,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   final _locNote = TextEditingController();
   final _instagram = TextEditingController();
   final _tiktok = TextEditingController();
-  // Media sosial lain (fleksibel) — di luar IG/TikTok yg punya field khusus.
+  // Media sosial lain (fleksibel) - di luar IG/TikTok yg punya field khusus.
   final List<_Social> _socials = [];
 
   static const _socialPlatforms = [
@@ -123,10 +123,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   // "Lihat di halaman" per field. Kosong = tombol disembunyikan.
   String _previewUrl = '';
 
-  // Fitur (chips) — bagian dari profil tenant, disimpan bersama saveProfile.
+  // Fitur (chips) - bagian dari profil tenant, disimpan bersama saveProfile.
   final List<String> _features = [];
   final _featureInput = TextEditingController();
-  // Label CTA booking + teks section (hero desc, highlights) — hidup di
+  // Label CTA booking + teks section (hero desc, highlights) - hidup di
   // page-builder. State lengkap disimpan agar bisa dikirim balik utuh.
   final _cta = TextEditingController();
   Map<String, dynamic>? _pb;
@@ -135,12 +135,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   final Map<String, TextEditingController> _sec = {};
   final Map<String, String> _secInit = {};
   final Set<String> _secTypes = {}; // tipe section yang benar-benar dipakai tenant
-  // Foto section "Tentang" (props.image_url) — mirror editor foto di web.
+  // Foto section "Tentang" (props.image_url) - mirror editor foto di web.
   final _picker = ImagePicker();
   String _aboutImage = '';
   String _aboutImageInit = '';
   bool _uploadingAbout = false;
-  // Foto galeri (profile.gallery) — dulu di Branding, kini menyatu dgn section Galeri.
+  // Foto galeri (profile.gallery) - dulu di Branding, kini menyatu dgn section Galeri.
   List<String> _gallery = [];
   bool _uploadingGallery = false;
   static const _maxImageBytes = 5 * 1024 * 1024; // 5 MB
@@ -225,7 +225,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         _dirty = false;
         _loading = false;
       });
-      // Preview opsional — ambil di latar, jangan blokir form.
+      // Preview opsional - ambil di latar, jangan blokir form.
       _loadPreviewUrl();
       // Tur singkat sekali-jalan menjelaskan ikon 👁 & 📍 (owner baru).
       _maybeShowLegend();
@@ -260,7 +260,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           (_sec[k] ??= TextEditingController()).text = v;
           _secInit[k] = v;
         }
-        // Foto section "Tentang" (opsional) — hanya bila section-nya dipakai.
+        // Foto section "Tentang" (opsional) - hanya bila section-nya dipakai.
         if (_secTypes.contains('about')) {
           final ap = propsCache['about'] ??= _sectionProps(s, 'about');
           _aboutImage = '${ap['image_url'] ?? ''}';
@@ -269,7 +269,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         if (url.isNotEmpty) _previewUrl = url;
       });
     } catch (_) {
-      // Diabaikan — tombol "Lihat di halaman" & editor CTA cukup disembunyikan.
+      // Diabaikan - tombol "Lihat di halaman" & editor CTA cukup disembunyikan.
     }
   }
 
@@ -351,7 +351,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     final bytes = File(path).lengthSync();
     if (bytes > _maxImageBytes) {
       final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
-      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB — file kamu $mb MB.');
+      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB - file kamu $mb MB.');
       return false;
     }
     return true;
@@ -458,7 +458,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
-  /// Kartu foto "Tentang" — mirror editor foto di web (Ganti/Hapus). Opsional.
+  /// Kartu foto "Tentang" - mirror editor foto di web (Ganti/Hapus). Opsional.
   Widget _aboutImagePicker() {
     final has = _aboutImage.isNotEmpty;
     return Padding(
@@ -510,7 +510,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             ),
           ],
         ]),
-        Text('Opsional — foto pendukung di section "Tentang".',
+        Text('Opsional - foto pendukung di section "Tentang".',
             style: BKText.hintN.copyWith(height: 1.35)),
       ]),
     );
@@ -602,7 +602,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         _ctaInitial = _cta.text.trim();
       }
       if (!mounted) return true;
-      // Tetap di form (tidak auto-keluar) — owner bisa lanjut edit bagian lain.
+      // Tetap di form (tidak auto-keluar) - owner bisa lanjut edit bagian lain.
       setState(() {
         _dirty = false;
         _saving = false;
@@ -705,7 +705,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         location: 'Ikon sosial di bagian bawah',
                         badge: _Badge.opsional,
                         field: 'tiktok'),
-                    // Media sosial lain (FB/X/YouTube/…) — daftar fleksibel, maks 4.
+                    // Media sosial lain (FB/X/YouTube/…) - daftar fleksibel, maks 4.
                     _group('MEDIA SOSIAL LAIN'),
                     for (int i = 0; i < _socials.length; i++) _socialRow(i),
                     if (_socials.length < 4)
@@ -741,7 +741,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                               ]),
                               const SizedBox(height: 4),
                               Text(
-                                'Opsional — bisa kamu lengkapi nanti. Tidak memengaruhi syarat wajib di atas untuk menayangkan halaman.',
+                                'Opsional - bisa kamu lengkapi nanti. Tidak memengaruhi syarat wajib di atas untuk menayangkan halaman.',
                                 style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
                               ),
                             ],
@@ -905,7 +905,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           _LegendRow(
             icon: Icons.visibility_outlined,
             title: '"Lihat di halaman" 👁',
-            body: 'Ketuk untuk membuka pratinjau — field itu otomatis di-scroll & disorot biru, jadi kamu tahu persis tempatnya.',
+            body: 'Ketuk untuk membuka pratinjau - field itu otomatis di-scroll & disorot biru, jadi kamu tahu persis tempatnya.',
           ),
           SizedBox(height: 14),
           _LegendRow(
@@ -965,7 +965,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _dirty = true;
     });
     if (!mounted) return;
-    BkToast.info(context, 'Semua isian dikosongkan — tekan Simpan untuk menerapkan');
+    BkToast.info(context, 'Semua isian dikosongkan - tekan Simpan untuk menerapkan');
   }
 
   Future<bool> _confirmDiscard() async {

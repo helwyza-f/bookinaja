@@ -71,7 +71,7 @@ func ParseStampConfig(raw []byte) StampConfig {
 type PointsConfig struct {
 	EarnPerAmount   int64 `json:"earn_per_amount"`   // mis. 10000 (tiap Rp10.000)
 	EarnPoints      int   `json:"earn_points"`       // mis. 1 poin
-	RpPerPoint      int64 `json:"rp_per_point"`      // nilai tukar 1 poin (Rp) — dipakai Fase 1b
+	RpPerPoint      int64 `json:"rp_per_point"`      // nilai tukar 1 poin (Rp) - dipakai Fase 1b
 	MinRedeemPoints int64 `json:"min_redeem_points"` // minimal poin per penukaran (0 = bebas)
 }
 
@@ -232,7 +232,7 @@ func PointsRedeem(cfg PointsConfig, balance float64, requestedPoints, effectiveS
 		return 0, 0, false
 	}
 	// Minimal poin per penukaran (tenant-configurable). Bila setelah clamp
-	// (saldo/tagihan) jumlahnya di bawah minimum, tolak — tak bisa separuh minimum.
+	// (saldo/tagihan) jumlahnya di bawah minimum, tolak - tak bisa separuh minimum.
 	if cfg.MinRedeemPoints > 0 && want < cfg.MinRedeemPoints {
 		return 0, 0, false
 	}

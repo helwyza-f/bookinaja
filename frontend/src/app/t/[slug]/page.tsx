@@ -31,7 +31,7 @@ async function publicGet(path: string, slug: string): Promise<unknown> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       headers: { "X-Tenant-Slug": slug, Accept: "application/json" },
-      // ISR ringan — landing jarang berubah; revalidate 5 menit.
+      // ISR ringan - landing jarang berubah; revalidate 5 menit.
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
@@ -95,7 +95,7 @@ export async function generateMetadata({
   };
 }
 
-// JSON-LD LocalBusiness — bantu Google tampilkan rich result (nama, alamat,
+// JSON-LD LocalBusiness - bantu Google tampilkan rich result (nama, alamat,
 // jam, geo). Tipe menyesuaikan kategori F&B bila relevan.
 function buildJsonLd(p: SiteProfile, slug: string) {
   const type =

@@ -24,7 +24,7 @@ class FnbItem {
   // baku (recipePortions = "cukup N porsi"), item tak melacak stok sendiri.
   final bool hasRecipe;
   final double recipePortions;
-  // Nama grup opsi yg berlaku (overlay server) — ringkasan di daftar menu.
+  // Nama grup opsi yg berlaku (overlay server) - ringkasan di daftar menu.
   final List<String> optionGroupNames;
   // Grup opsi lengkap (utk pemilih di pesan-di-meja pelanggan).
   final List<MenuOptionGroup> optionGroups;

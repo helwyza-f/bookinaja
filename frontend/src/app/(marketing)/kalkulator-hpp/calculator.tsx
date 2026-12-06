@@ -219,7 +219,7 @@ export function HppCalculator() {
             Capek hitung ulang tiap harga bahan naik?
           </p>
           <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Di Bookinaja, pasang resep sekali — modal per porsi terhitung
+            Di Bookinaja, pasang resep sekali - modal per porsi terhitung
             otomatis dan stok bahan terpotong setiap menu terjual.
           </p>
           <div className="mt-4 flex flex-col gap-2">

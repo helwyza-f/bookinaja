@@ -25,7 +25,7 @@ export function bogoLabel(p?: PublicBogo | null): string {
     : `Beli ${b} gratis ${g} di jam sama`;
 }
 
-// Hari berlaku — kosong / semua 7 hari = "Setiap hari".
+// Hari berlaku - kosong / semua 7 hari = "Setiap hari".
 function formatDays(days?: number[]): string {
   const list = (days ?? []).filter((d) => d >= 0 && d <= 6);
   if (list.length === 0 || list.length >= 7) return "Setiap hari";
@@ -39,7 +39,7 @@ function clock(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-// Jam berlaku — 00:00–24:00 penuh = "sepanjang jam operasional".
+// Jam berlaku - 00:00–24:00 penuh = "sepanjang jam operasional".
 function formatWindow(startMin?: number, endMin?: number): string {
   const s = Number.isFinite(startMin) ? Number(startMin) : 0;
   const e = Number.isFinite(endMin) ? Number(endMin) : 1440;
@@ -52,7 +52,7 @@ export function bogoValidity(p?: PublicBogo | null): string {
   return `${formatDays(p?.days)} · ${formatWindow(p?.start_minute, p?.end_minute)}`;
 }
 
-// Isi popover "cara pakai promo" BOGO — dipakai di badge landing & flow booking
+// Isi popover "cara pakai promo" BOGO - dipakai di badge landing & flow booking
 // agar nama aturan, waktu berlaku, dan langkah pakai konsisten di mana-mana.
 export function BogoExplainerContent({ promo }: { promo?: PublicBogo | null }) {
   const promoName = String(promo?.name ?? "").trim();
@@ -83,7 +83,7 @@ export function BogoExplainerContent({ promo }: { promo?: PublicBogo | null }) {
           pilih yang beda).
         </li>
         <li>
-          3. Yang berikutnya otomatis GRATIS — potongan muncul di ringkasan
+          3. Yang berikutnya otomatis GRATIS - potongan muncul di ringkasan
           sebelum bayar. Tak perlu kode.
         </li>
       </ol>

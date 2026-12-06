@@ -275,7 +275,7 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 			return nil, err
 		}
 		if leftover != 0 {
-			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep — sisa stok dinolkan"}
+			m := Movement{ItemID: itemID, Delta: -leftover, Reason: ReasonManual, Note: "Diubah jadi menu resep - sisa stok dinolkan"}
 			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, false); err != nil {
 				return nil, err
 			}
@@ -453,7 +453,7 @@ func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, a
 
 // UpdateIngredient mengubah konfigurasi bahan baku (nama, satuan, cost, ambang).
 // Guard ganti satuan: bila keluarga berubah (mis. pcs → g), tolak jika bahan
-// sudah punya mutasi stok atau sudah dipakai di baris resep — karena stok
+// sudah punya mutasi stok atau sudah dipakai di baris resep - karena stok
 // tersimpan dalam satuan dasar keluarga lama. Ganti dalam keluarga sama
 // (mis. g → kg) selalu boleh: hanya satuan tampilan yang berubah.
 func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, itemID uuid.UUID, req UpdateIngredientReq) (Item, error) {
@@ -539,7 +539,7 @@ func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, itemID uuid
 
 // ListIngredients = daftar BAHAN BAKU (is_sellable=false) untuk picker resep.
 // includeSellable=true juga menyertakan item jual terlacak (kasus "campuran":
-// mis. air botol dijual sekaligus jadi bahan) — default false agar picker tidak
+// mis. air botol dijual sekaligus jadi bahan) - default false agar picker tidak
 // dibanjiri menu jual. Item yang sudah punya resep aktif dikecualikan (anti
 // sub-resep).
 func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string, includeSellable bool) ([]Item, error) {

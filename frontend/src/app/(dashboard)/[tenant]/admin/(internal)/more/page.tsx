@@ -1,4 +1,4 @@
-// Hub "Lainnya" — mirror 1:1 more_hub.dart mobile: hero Langganan di atas
+// Hub "Lainnya" - mirror 1:1 more_hub.dart mobile: hero Langganan di atas
 // (owner), lalu seksi per niat dengan URUTAN & LABEL persis mobile:
 // KELOLA → OPERASIONAL → PERTUMBUHAN → KEUANGAN → PENGATURAN → BANTUAN.
 // Tiap tile di-gate mode (booking/pos), self-order, permission & plan.
@@ -94,7 +94,7 @@ const SECTION_ORDER: { key: Section; title: string }[] = [
 
 // Daftar tile berurutan PERSIS more_hub mobile (label & subjudul mobile).
 // Tile khusus web (Scan Loyalti, Refer & Earn, Page Builder, Billing, dll) TIDAK
-// ditaruh di sini — tetap terjangkau dari sidebar.
+// ditaruh di sini - tetap terjangkau dari sidebar.
 function buildTiles(
   catalogTitle: string,
   selfOrderLabel: string,
@@ -117,8 +117,8 @@ function buildTiles(
 
     // ── PERTUMBUHAN ──
     { section: "growth", href: "/admin/settings/promo", label: "Promo & voucher", hint: "Diskon & kode promo", icon: TicketPercent },
-    { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan — pilih tipe (stempel dst.)", icon: Award },
-    // CRM Retensi disembunyikan sementara (belum matang) — lihat CRM_RETENTION_VISIBLE.
+    { section: "growth", href: "/admin/settings/loyalty", label: "Program Loyalti", hint: "Kartu loyalti pelanggan - pilih tipe (stempel dst.)", icon: Award },
+    // CRM Retensi disembunyikan sementara (belum matang) - lihat CRM_RETENTION_VISIBLE.
     ...(CRM_RETENTION_VISIBLE
       ? [{ section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone } as TileDef]
       : []),
@@ -168,7 +168,7 @@ export default function AdminMoreHubPage() {
       .catch(() => {});
   }, []);
 
-  // Keluar — sama dgn handleSignOut layout admin.
+  // Keluar - sama dgn handleSignOut layout admin.
   const signOut = () => {
     const ownerRole = user?.role === "owner";
     clearTenantSession({ keepTenantSlug: !ownerRole });
@@ -250,7 +250,7 @@ export default function AdminMoreHubPage() {
         </section>
       ))}
 
-      {/* Footer — mirror more_hub mobile: Ganti workspace, Keluar, versi. */}
+      {/* Footer - mirror more_hub mobile: Ganti workspace, Keluar, versi. */}
       <div className="space-y-2 pt-1">
         <a
           href={getRootPortalUrl("/app/workspaces")}
@@ -272,7 +272,7 @@ export default function AdminMoreHubPage() {
   );
 }
 
-// Kartu Langganan — aktif = kartu tenang; grace/non-aktif = hero berwarna
+// Kartu Langganan - aktif = kartu tenang; grace/non-aktif = hero berwarna
 // (soft amber, friksi oranye, lock merah). Mirror LanggananHero mobile.
 function SubscriptionHero({
   trial,
@@ -334,7 +334,7 @@ function SubscriptionHero({
       ? "Coba Gratis Paket Pro"
       : `Paket ${planName} aktif`;
 
-  // Baris hitung mundur (bold) — hanya saat trial, mirror countdown mobile.
+  // Baris hitung mundur (bold) - hanya saat trial, mirror countdown mobile.
   const countdown =
     isTrial && typeof daysLeft === "number" && daysLeft >= 0 ? `Sisa ${daysLeft} hari` : null;
 
@@ -363,7 +363,7 @@ function SubscriptionHero({
         shell,
       )}
     >
-      {/* Eyebrow + pill status — mirror LanggananHero mobile (tanpa crown). */}
+      {/* Eyebrow + pill status - mirror LanggananHero mobile (tanpa crown). */}
       <div className="flex items-center gap-2">
         <span
           className={cn(

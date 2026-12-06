@@ -1,6 +1,6 @@
 "use client";
 
-// Halaman penuh inbox notifikasi — mirror `admin_notifications_screen.dart`
+// Halaman penuh inbox notifikasi - mirror `admin_notifications_screen.dart`
 // mobile. Popover bell (notification-bell.tsx) cukup untuk peek cepat; ini
 // tempat lihat semua riwayat sekaligus.
 import { useEffect } from "react";

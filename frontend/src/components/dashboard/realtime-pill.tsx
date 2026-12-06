@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { RealtimeStatus } from "@/lib/realtime/use-realtime";
 
 // Indikator status realtime ala mobile (_RealtimeDot, dashboard.dart): titik
-// kecil tanpa teks — hijau (dengan glow) = aktif, kuning = menyambung ulang,
+// kecil tanpa teks - hijau (dengan glow) = aktif, kuning = menyambung ulang,
 // abu = belum aktif. Label hanya di tooltip (title), bukan teks yang tampil.
 export function RealtimePill({
   connected,

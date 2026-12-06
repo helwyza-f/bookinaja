@@ -61,7 +61,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   bool _okInit = false;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
-  // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
+  // Default 1 minggu - booking sehari-hari jarang butuh sekop sebulan; owner bisa
   // ganti ke 2 Minggu / Bulan lewat header kalender.
   CalendarFormat _format = CalendarFormat.week;
 
@@ -87,7 +87,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   void _goTab(int i) {
     _index = i;
     _syncWindow();
-    // Pill & panel keduanya digerakkan oleh _slide — cukup animasikan, tak perlu
+    // Pill & panel keduanya digerakkan oleh _slide - cukup animasikan, tak perlu
     // setState (AnimatedBuilder yang mendengarkan _slide ikut ter-rebuild).
     _slide.animateTo(_index.toDouble(), curve: Curves.easeOutCubic);
   }
@@ -108,7 +108,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Tanpa judul appbar & tanpa CTA "Baru" di sini — toggle
+          // Tanpa judul appbar & tanpa CTA "Baru" di sini - toggle
           // Kalender/Okupansi/List mengisi penuh lebar (3 segmen tak lagi
           // berdesakan). Buat booking baru lewat tombol "+" tengah di floating
           // nav, konsisten dengan web.
@@ -147,7 +147,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
 
   // ── Toggle List | Kalender ──────────────────────────────────────────────────
   // Satu pill yang MELUNCUR antar segmen (seperti indikator TabBar di POS),
-  // digerakkan oleh `_slide` yang sama dengan panel — pill & konten bergerak
+  // digerakkan oleh `_slide` yang sama dengan panel - pill & konten bergerak
   // seirama, bukan crossfade instan.
   static const _segs = [
     (label: 'Kalender', icon: Icons.calendar_month_rounded),
@@ -221,7 +221,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     ]);
   }
 
-  // ── Mode Okupansi — anchor JAM, fokus HARI INI: room × jam, kosong vs penuh ──
+  // ── Mode Okupansi - anchor JAM, fokus HARI INI: room × jam, kosong vs penuh ──
   // Jawab cepat "jam sekarang room mana yang bebas". Dihitung dari booking hari
   // ini + daftar room (termasuk yang kosong). Tap sel kosong → buat booking di
   // room itu; sel terisi → buka detail booking.
@@ -291,7 +291,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         String two(int n) => n.toString().padLeft(2, '0');
 
         // Kelompokkan room per kategori (urutan pertama-muncul). Header hanya
-        // ditampilkan bila ada >1 kategori — tak ada gunanya 1 header tunggal.
+        // ditampilkan bila ada >1 kategori - tak ada gunanya 1 header tunggal.
         final cats = <String>[];
         final byCat = <String, List<ResourceListItem>>{};
         for (final r in rooms) {
@@ -704,7 +704,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         Text(label, style: BKText.smallN.copyWith(color: BK.ink3)),
       ]);
 
-  // ── Mode List — berorientasi RESOURCE (waktu + resource; status = pill info) ──
+  // ── Mode List - berorientasi RESOURCE (waktu + resource; status = pill info) ──
   Widget _listView(BookingsController ctrl) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -819,7 +819,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     );
   }
 
-  /// Ringkasan filter aktif (1 baris) + rentang tanggal nyata — ketuk = buka Filter.
+  /// Ringkasan filter aktif (1 baris) + rentang tanggal nyata - ketuk = buka Filter.
   Widget _listHeader(BookingsController ctrl, int count) {
     final extra = [
       if (ctrl.resourceFilter.isNotEmpty) ctrl.resourceFilter,
@@ -958,7 +958,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         headerStyle: HeaderStyle(
           titleCentered: true,
           formatButtonShowsNext: false,
-          // "Nov 2026" — nama bulan panjang bikin judul terlipat 2 baris.
+          // "Nov 2026" - nama bulan panjang bikin judul terlipat 2 baris.
           titleTextFormatter: (d, locale) => DateFormat('MMM yyyy', locale).format(d),
           titleTextStyle: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
           formatButtonTextStyle: BKText.small.copyWith(color: BK.accent),
@@ -1008,7 +1008,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   String _agendaLabel(DateTime d) => bookingDateLabel(d);
 }
 
-/// Baris agenda kalender — menonjolkan jam, lalu customer & resource.
+/// Baris agenda kalender - menonjolkan jam, lalu customer & resource.
 class _AgendaRow extends StatelessWidget {
   final Booking b;
   const _AgendaRow(this.b);
@@ -1068,7 +1068,7 @@ class _AgendaRow extends StatelessWidget {
   }
 }
 
-/// Kartu list booking — lebih kaya dari agenda kalender karena di sini booking
+/// Kartu list booking - lebih kaya dari agenda kalender karena di sini booking
 /// dari BANYAK hari tercampur, jadi tanggal + jadwal wajib terlihat agar mudah
 /// discan. (Bandingkan [_AgendaRow] yang tanpa tanggal karena konteksnya sudah
 /// dari kalender.)
@@ -1119,7 +1119,7 @@ class _BookingRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Spacer(),
                 Text('Rp ${rupiah(b.total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-                // "sisa" hanya bila tak ada badge — badge sudah menandakan belum lunas.
+                // "sisa" hanya bila tak ada badge - badge sudah menandakan belum lunas.
                 if (remaining > 0 && b.payInfo == null) ...[
                   const SizedBox(width: 6),
                   Text('sisa Rp ${rupiah(remaining)}',
@@ -1171,7 +1171,7 @@ Widget _avatar(String name) {
   );
 }
 
-/// Kolom pencarian booking (nama / kode) — filter lokal, langsung.
+/// Kolom pencarian booking (nama / kode) - filter lokal, langsung.
 class _SearchField extends StatefulWidget {
   final BookingsController ctrl;
   const _SearchField(this.ctrl);
@@ -1218,7 +1218,7 @@ class _SearchFieldState extends State<_SearchField> {
   }
 }
 
-/// Badge pembayaran mungil untuk kartu luar (list/dashboard) — label eksplisit
+/// Badge pembayaran mungil untuk kartu luar (list/dashboard) - label eksplisit
 /// dengan ikon & nada warna. Dipakai bila [Booking.payInfo] tak null.
 Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
   final (Color fg, Color bg, IconData icon) = switch (info.tone) {
@@ -1291,7 +1291,7 @@ Widget bookingToneLegend() {
   );
 }
 
-/// Warna nada status booking — dipakai untuk aksen (mis. strip baris agenda).
+/// Warna nada status booking - dipakai untuk aksen (mis. strip baris agenda).
 Color statusColor(BookingStatus s) => switch (s) {
       BookingStatus.live || BookingStatus.paid => BK.live,
       BookingStatus.review => BK.crit,
@@ -1327,7 +1327,7 @@ Pill statusPill(BookingStatus s) {
 const _bkMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const _bkDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-/// Label rentang tanggal aktif [start, end) — sama dgn web bookingRangeLabel:
+/// Label rentang tanggal aktif [start, end) - sama dgn web bookingRangeLabel:
 /// 1 hari → "Rab, 18 Nov"; bulan sama → "18–24 Nov"; beda → "28 Nov – 4 Des".
 /// Tahun ditambahkan bila bukan tahun ini.
 String bookingRangeLabel(DateTimeRange? r) {

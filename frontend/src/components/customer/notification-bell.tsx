@@ -1,7 +1,7 @@
 "use client";
 
 // Lonceng notifikasi di header portal customer (MIRROR lonceng header Jelajah
-// mobile). Badge unread dari /user/me/notifications/unread-count — poll ringan +
+// mobile). Badge unread dari /user/me/notifications/unread-count - poll ringan +
 // refresh saat tab kembali fokus. Ketuk → pusat notifikasi.
 
 import Link from "next/link";

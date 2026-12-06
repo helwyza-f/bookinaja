@@ -1,4 +1,4 @@
-// Aturan tile dashboard (Sesi aktif / Berikutnya) — SUMBER KEBENARAN yang
+// Aturan tile dashboard (Sesi aktif / Berikutnya) - SUMBER KEBENARAN yang
 // sama dengan dashboard_tile.dart mobile. Ubah di satu sisi = ubah di sisi lain.
 //
 // Tile harus bisa "di-scan dari luar": status waktu + status bayar terlihat
@@ -28,7 +28,7 @@ const rpShort = (v: number) => {
   return `Rp${Math.round(v)}`;
 };
 
-/** Status bayar ringkas — urutan prioritas: refund → cek bukti → lunas → DP → belum bayar. */
+/** Status bayar ringkas - urutan prioritas: refund → cek bukti → lunas → DP → belum bayar. */
 export function payPill(b: PayFields): PayPill | null {
   const st = String(b.status || "").toLowerCase();
   const pay = String(b.payment_status || "").toLowerCase();

@@ -1,4 +1,4 @@
-# Draft Tenant — Sport Center
+# Draft Tenant - Sport Center
 
 > Draft data untuk tenant **Sport Center** dengan banyak jenis lapangan, tiap jenis punya beberapa unit lapangan.
 > Semua nama, harga, dan jam bisa disesuaikan. Struktur mengikuti model Bookinaja: **Resource** (lapangan) + **ResourceItem** (harga & add-on).
@@ -16,7 +16,7 @@
 | Alamat | Jl. Sudirman No. 88, Batam |
 | WhatsApp | 0812-xxxx-xxxx |
 | Jam operasional | 08:00 – 24:00 (setiap hari) |
-| Meta title | Arena Champion — Sewa Lapangan Futsal, Badminton, Basket di Batam |
+| Meta title | Arena Champion - Sewa Lapangan Futsal, Badminton, Basket di Batam |
 | Meta description | Booking lapangan olahraga online: futsal, badminton, basket, mini soccer, tenis. Cek slot realtime, bayar DP, main tanpa ribet. |
 
 **Konsep DP:** semua lapangan `dp_enabled = true`, `dp_percentage = 50%` (booking dikonfirmasi setelah DP 50% masuk, pelunasan saat main).
@@ -25,7 +25,7 @@
 
 ## 2. Jenis Lapangan & Unit
 
-Ringkasan — **6 jenis lapangan, total 19 unit**:
+Ringkasan - **6 jenis lapangan, total 19 unit**:
 
 | Kategori (jenis) | Jumlah unit | Nama unit |
 |------------------|-------------|-----------|
@@ -45,7 +45,7 @@ Ringkasan — **6 jenis lapangan, total 19 unit**:
 Pola harga standar: **satuan per jam** (`price_unit = "jam"`, `unit_duration = 60` menit), dengan tarif berbeda untuk **Weekday Siang / Weekday Malam / Weekend**.
 Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (biasanya Weekday Siang).
 
-### 3.1 Futsal (3 unit) — *Rumput sintetis / vinyl indoor*
+### 3.1 Futsal (3 unit) - *Rumput sintetis / vinyl indoor*
 - **Unit:** Futsal A, Futsal B, Futsal C
 - **Deskripsi:** Lapangan futsal indoor, rumput sintetis premium, full lighting, tribun kecil.
 - **Harga per unit (per jam):**
@@ -56,7 +56,7 @@ Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (bi
   | Weekday Malam (17–24) | Rp 160.000 | jam | |
   | Weekend / Libur | Rp 180.000 | jam | |
 
-### 3.2 Badminton (5 unit) — *Karpet vinyl BWF*
+### 3.2 Badminton (5 unit) - *Karpet vinyl BWF*
 - **Unit:** Badminton 1, 2, 3, 4, 5
 - **Deskripsi:** Court badminton karpet vinyl standar, pencahayaan anti-silau.
 - **Harga per unit (per jam):**
@@ -67,7 +67,7 @@ Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (bi
   | Weekday Malam | Rp 65.000 | jam | |
   | Weekend / Libur | Rp 75.000 | jam | |
 
-### 3.3 Basket (2 unit) — *Indoor court*
+### 3.3 Basket (2 unit) - *Indoor court*
 - **Unit:** Basket Indoor 1, Basket Indoor 2
 - **Deskripsi:** Lapangan basket indoor full-court, ring standar, papan skor.
 - **Harga per unit (per jam):**
@@ -78,7 +78,7 @@ Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (bi
   | Weekday Malam | Rp 200.000 | jam | |
   | Weekend / Libur | Rp 220.000 | jam | |
 
-### 3.4 Mini Soccer (2 unit) — *Rumput sintetis outdoor*
+### 3.4 Mini Soccer (2 unit) - *Rumput sintetis outdoor*
 - **Unit:** Mini Soccer North, Mini Soccer South
 - **Deskripsi:** Lapangan mini soccer 7v7, rumput sintetis, lampu stadion.
 - **Harga per unit (per jam):**
@@ -89,7 +89,7 @@ Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (bi
   | Weekday Malam | Rp 350.000 | jam | |
   | Weekend / Libur | Rp 400.000 | jam | |
 
-### 3.5 Tenis (3 unit) — *Hard court*
+### 3.5 Tenis (3 unit) - *Hard court*
 - **Unit:** Tenis Court 1, 2, 3
 - **Deskripsi:** Lapangan tenis hard court outdoor, net standar ITF.
 - **Harga per unit (per jam):**
@@ -100,7 +100,7 @@ Tarif "Malam" berlaku mulai 17:00. Set salah satu tarif sebagai `is_default` (bi
   | Weekday Malam | Rp 110.000 | jam | |
   | Weekend / Libur | Rp 120.000 | jam | |
 
-### 3.6 Voli (4 unit) — *Indoor / outdoor*
+### 3.6 Voli (4 unit) - *Indoor / outdoor*
 - **Unit:** Voli 1, 2, 3, 4
 - **Deskripsi:** Lapangan voli standar, net adjustable, garis lapangan jelas.
 - **Harga per unit (per jam):**
@@ -145,7 +145,7 @@ Add-on bisa ditempel ke lapangan terkait (atau dijadikan katalog POS umum). Satu
 
 ## 6. Contoh Seed (JSON, siap dipakai untuk import/API)
 
-Struktur mengikuti `Resource` + `items[]` (`ResourceItem`). Contoh untuk 1 unit Futsal — pola sama untuk unit lain:
+Struktur mengikuti `Resource` + `items[]` (`ResourceItem`). Contoh untuk 1 unit Futsal - pola sama untuk unit lain:
 
 ```json
 {

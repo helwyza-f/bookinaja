@@ -7,7 +7,7 @@ import '../ui/mascot.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Editor Syarat Layanan & Kebijakan Privasi tenant. Keduanya OPSIONAL —
+/// Editor Syarat Layanan & Kebijakan Privasi tenant. Keduanya OPSIONAL -
 /// dibiarkan kosong → halaman publik tenant fallback ke kebijakan platform
 /// Bookinaja (tak 404). Teks bebas; ditampilkan apa adanya (paragraf per baris)
 /// di `/t/<slug>/terms` dan `/privacy`. Disimpan via endpoint khusus PUT /admin/legal

@@ -6,7 +6,7 @@ import '../models/catalog.dart';
 import '../models/customer_booking.dart';
 import '../models/customer_order_detail.dart';
 
-/// Data booking milik customer login. Endpoint `/user/me/*` — di-resolve dari
+/// Data booking milik customer login. Endpoint `/user/me/*` - di-resolve dari
 /// klaim `customer_id` pada JWT, lintas-tenant (tanpa header tenant).
 class CustomerBookingRepository {
   CustomerBookingRepository(this._api);
@@ -158,7 +158,7 @@ class CustomerBookingRepository {
         .toList();
   }
 
-  /// GET /user/me/bookings/:id/availability — versi lengkap untuk picker
+  /// GET /user/me/bookings/:id/availability - versi lengkap untuk picker
   /// reschedule: slot sibuk (tanpa booking ini sendiri), interval jam-mulai, &
   /// jam operasional tenant untuk batas grid.
   Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime, bool is24h})>
@@ -186,7 +186,7 @@ class CustomerBookingRepository {
   }
 
   /// GET /customer/fnb?booking_id=:id → menu F&B tenant untuk booking ini.
-  /// Return record ringan (id, nama, harga, kategori) — hanya item tersedia.
+  /// Return record ringan (id, nama, harga, kategori) - hanya item tersedia.
   /// Menu utk sesi booking (lengkap dgn opsi & varian → pemilih Gelas/Cup).
   Future<List<MenuItem>> fnbMenu(String bookingId) async {
     final res = await _api.get('/customer/fnb?booking_id=$bookingId');

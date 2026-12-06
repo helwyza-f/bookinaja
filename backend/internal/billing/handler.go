@@ -19,7 +19,7 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// GET /api/v1/billing/subscription-payment-options — SHIM kompatibilitas untuk
+// GET /api/v1/billing/subscription-payment-options - SHIM kompatibilitas untuk
 // app mobile versi lama. Langganan kini selalu via payment gateway (QRIS manual
 // Bookinaja sudah dihapus), jadi manual_qris_enabled selalu false → app lama
 // otomatis jatuh ke jalur gateway /billing/checkout yang masih ada.
@@ -101,7 +101,7 @@ func (h *Handler) GetSubscription(c *gin.Context) {
 	c.JSON(http.StatusOK, info)
 }
 
-// GET /api/v1/billing/plans (auth required) — katalog harga jual (override-aware)
+// GET /api/v1/billing/plans (auth required) - katalog harga jual (override-aware)
 // agar app owner menampilkan harga yang benar-benar akan ditagih.
 func (h *Handler) ListPlans(c *gin.Context) {
 	plans, err := h.svc.PlanCatalog(c.Request.Context())
@@ -156,7 +156,7 @@ func tenantIDFrom(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
-// GET /api/v1/billing/orders/:orderId/status — polling layar bayar QRIS.
+// GET /api/v1/billing/orders/:orderId/status - polling layar bayar QRIS.
 func (h *Handler) OrderStatus(c *gin.Context) {
 	tenantID, ok := tenantIDFrom(c)
 	if !ok {
@@ -174,7 +174,7 @@ func (h *Handler) OrderStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"order_id": c.Param("orderId"), "status": status})
 }
 
-// POST /api/v1/billing/orders/:orderId/cancel — batalkan tagihan QRIS pending.
+// POST /api/v1/billing/orders/:orderId/cancel - batalkan tagihan QRIS pending.
 func (h *Handler) CancelOrder(c *gin.Context) {
 	tenantID, ok := tenantIDFrom(c)
 	if !ok {
@@ -408,7 +408,7 @@ func (h *Handler) ListTenantRevenueReport(c *gin.Context) {
 }
 
 // TenantDashboardSummary mengembalikan ringkasan omzet & biaya (summary saja,
-// tanpa baris detail) untuk beranda. Digating `dashboard.read` — terpisah dari
+// tanpa baris detail) untuk beranda. Digating `dashboard.read` - terpisah dari
 // modul Laporan lengkap (`reports.read`) sehingga staff bisa melihat beranda
 // tanpa membuka Laporan.
 func (h *Handler) TenantDashboardSummary(c *gin.Context) {
@@ -465,7 +465,7 @@ func (h *Handler) ListTenantTransactionReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// ListTenantCashInReport — Uang masuk per tanggal bayar.
+// ListTenantCashInReport - Uang masuk per tanggal bayar.
 func (h *Handler) ListTenantCashInReport(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
@@ -555,7 +555,7 @@ func reportChannelPerms(c *gin.Context) (booking, cashier, finance bool) {
 
 // lockedReportSource: kanal yang DIPAKSA berdasarkan izin, untuk /reports/* dan
 // ringkasan beranda. "" = bebas (owner, keduanya, atau tanpa izin kanal sama
-// sekali — mis. hanya dashboard.read). "pos" = hanya reports.cashier;
+// sekali - mis. hanya dashboard.read). "pos" = hanya reports.cashier;
 // "booking" = hanya reports.booking.
 func lockedReportSource(c *gin.Context) string {
 	path := c.FullPath()
@@ -645,28 +645,28 @@ func (h *Handler) reportJSON(c *gin.Context, fn func(tenantID uuid.UUID, q Repor
 	c.JSON(http.StatusOK, res)
 }
 
-// GetTenantProfitLoss — Laba-Rugi (omzet − diskon − HPP − biaya − susut) + tren 6 bulan.
+// GetTenantProfitLoss - Laba-Rugi (omzet − diskon − HPP − biaya − susut) + tren 6 bulan.
 func (h *Handler) GetTenantProfitLoss(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
 		return h.svc.ProfitLoss(c.Request.Context(), id, q)
 	})
 }
 
-// GetTenantTransactionFilters — kasir & metode bayar yang dipakai pada periode.
+// GetTenantTransactionFilters - kasir & metode bayar yang dipakai pada periode.
 func (h *Handler) GetTenantTransactionFilters(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
 		return h.svc.TransactionFilterOptions(c.Request.Context(), id, q)
 	})
 }
 
-// GetTenantReceivablesByCustomer — piutang per pelanggan (posisi saat ini).
+// GetTenantReceivablesByCustomer - piutang per pelanggan (posisi saat ini).
 func (h *Handler) GetTenantReceivablesByCustomer(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
 		return h.svc.ReceivablesByCustomer(c.Request.Context(), id)
 	})
 }
 
-// GetTenantReceivablesForCustomer — nota belum lunas satu pelanggan
+// GetTenantReceivablesForCustomer - nota belum lunas satu pelanggan
 // (?customer_id=; kosong = tanpa pelanggan).
 func (h *Handler) GetTenantReceivablesForCustomer(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, _ ReportQuery) (any, error) {
@@ -674,21 +674,21 @@ func (h *Handler) GetTenantReceivablesForCustomer(c *gin.Context) {
 	})
 }
 
-// GetTenantCancellationInsight — alasan batal & pelanggan no-show.
+// GetTenantCancellationInsight - alasan batal & pelanggan no-show.
 func (h *Handler) GetTenantCancellationInsight(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
 		return h.svc.CancellationInsight(c.Request.Context(), id, q)
 	})
 }
 
-// GetTenantDeletedByStaff — transaksi dihapus per staf penghapus.
+// GetTenantDeletedByStaff - transaksi dihapus per staf penghapus.
 func (h *Handler) GetTenantDeletedByStaff(c *gin.Context) {
 	h.reportJSON(c, func(id uuid.UUID, q ReportQuery) (any, error) {
 		return h.svc.DeletedByStaff(c.Request.Context(), id, q)
 	})
 }
 
-// GetTenantPromoUsage — ringkasan pemakaian promo per kode (laporan diskon).
+// GetTenantPromoUsage - ringkasan pemakaian promo per kode (laporan diskon).
 func (h *Handler) GetTenantPromoUsage(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
@@ -743,7 +743,7 @@ func (h *Handler) GetTenantSalesInsight(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/reports/cancellations — nota batal/no-show/perlu-refund (Fase 3).
+// GET /admin/reports/cancellations - nota batal/no-show/perlu-refund (Fase 3).
 func (h *Handler) GetTenantCancellationReport(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
@@ -757,7 +757,7 @@ func (h *Handler) GetTenantCancellationReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/reports/deleted — transaksi terhapus (soft-delete) untuk audit owner:
+// GET /admin/reports/deleted - transaksi terhapus (soft-delete) untuk audit owner:
 // siapa menghapus, alasan, kapan, & nilai. Rentang mem-filter kapan dihapus.
 func (h *Handler) GetTenantDeletedTransactions(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
@@ -772,7 +772,7 @@ func (h *Handler) GetTenantDeletedTransactions(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/reports/utilization — okupansi resource (booking) & meja (POS).
+// GET /admin/reports/utilization - okupansi resource (booking) & meja (POS).
 func (h *Handler) GetTenantUtilization(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
@@ -786,7 +786,7 @@ func (h *Handler) GetTenantUtilization(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/reports/aging — umur piutang (0-7/8-30/>30) seluruh tenant.
+// GET /admin/reports/aging - umur piutang (0-7/8-30/>30) seluruh tenant.
 func (h *Handler) GetTenantAgingSummary(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {
@@ -800,7 +800,7 @@ func (h *Handler) GetTenantAgingSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /admin/reports/sales-breakdown — breakdown Ringkasan Penjualan per kanal,
+// GET /admin/reports/sales-breakdown - breakdown Ringkasan Penjualan per kanal,
 // kasir, dan jam (drill-down Fase 2).
 func (h *Handler) GetTenantSalesBreakdown(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
@@ -836,7 +836,7 @@ func parsePagination(c *gin.Context, defaultPage, defaultPageSize int) (int, int
 	return page, pageSize
 }
 
-// GET /admin/reports/booking-insight — ringkasan booking, okupansi %, heatmap.
+// GET /admin/reports/booking-insight - ringkasan booking, okupansi %, heatmap.
 func (h *Handler) GetTenantBookingInsight(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {

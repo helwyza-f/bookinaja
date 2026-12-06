@@ -16,7 +16,7 @@ class IdRegions {
 
   static String _dk(String province, String city) => '$province|$city';
 
-  /// Muat dari aset (idempotent). Best-effort — gagal → daftar kosong.
+  /// Muat dari aset (idempotent). Best-effort - gagal → daftar kosong.
   static Future<void> ensureLoaded() async {
     if (_loaded) return;
     try {

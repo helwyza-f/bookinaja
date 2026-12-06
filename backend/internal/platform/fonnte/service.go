@@ -155,7 +155,7 @@ func logWA(event string, fields map[string]any) {
 	fmt.Printf("[FONNTE %s] %v\n", strings.ToUpper(event), fields)
 }
 
-// resolveAPIKey mengambil token Fonnte dari env. Tidak ada lagi key hardcoded —
+// resolveAPIKey mengambil token Fonnte dari env. Tidak ada lagi key hardcoded -
 // SendMessage/ValidateNumber akan menolak dengan jelas bila env belum diset.
 func resolveAPIKey() string {
 	if key := strings.TrimSpace(os.Getenv("FONNTE_API_KEY")); key != "" {

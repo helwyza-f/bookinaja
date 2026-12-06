@@ -551,7 +551,7 @@ func recalculateBookingTotals(ctx context.Context, exec sqlx.ExtContext, booking
 		LIMIT 1`, bookingID); err != nil {
 		return err
 	}
-	// pricing_rule_discount (happy hour/BOGO, negatif) wajib ikut — lihat reservation.recalculateBookingTotalsTx.
+	// pricing_rule_discount (happy hour/BOGO, negatif) wajib ikut - lihat reservation.recalculateBookingTotalsTx.
 	grandTotal := totals.OriginalTotal + totals.RuleDiscount - totals.DiscountAmount
 	if grandTotal < 0 {
 		grandTotal = 0

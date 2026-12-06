@@ -1,6 +1,6 @@
 "use client";
 
-// Ringkasan Penjualan — paritas reports_screen.dart (_SalesSection + _RingkasanHeader
+// Ringkasan Penjualan - paritas reports_screen.dart (_SalesSection + _RingkasanHeader
 // + _BreakdownSection + _TerlarisSection). Satu layar: hero laba + KPI, tren harian,
 // omzet per kanal, penerimaan per metode, omzet per kasir, jam ramai, dan Terlaris
 // (Produk + Layanan). Sumber: /reports/revenue, /reports/sales-insight,
@@ -34,7 +34,7 @@ const isoDate = (d: Date) => {
 };
 
 
-// Periode pembanding — paritas ReportRange.previousPeriod: rentang sepanjang span
+// Periode pembanding - paritas ReportRange.previousPeriod: rentang sepanjang span
 // hari yang sama, berakhir sehari sebelum `from`.
 function previousPeriod(from: string, to: string): { from: string; to: string } {
   const f = new Date(`${from}T00:00:00`);
@@ -45,13 +45,13 @@ function previousPeriod(from: string, to: string): { from: string; to: string } 
   return { from: isoDate(prevFrom), to: isoDate(prevTo) };
 }
 
-// deltaPct — paritas ReportBundle.deltaPct (null bila pembanding 0).
+// deltaPct - paritas ReportBundle.deltaPct (null bila pembanding 0).
 function deltaPct(current: number, previous: number): number | null {
   if (!previous) return null;
   return ((current - previous) / previous) * 100;
 }
 
-// Fallback label metode bila backend tak mengirim label — paritas _methodLabel mobile.
+// Fallback label metode bila backend tak mengirim label - paritas _methodLabel mobile.
 function methodLabel(code: string): string {
   switch (code.toLowerCase()) {
     case "cash":
@@ -205,7 +205,7 @@ export default function SalesInsightPage() {
             }
           : null,
       );
-      // Pemakaian promo per kode — hanya bila ada transaksi berpromo (best-effort).
+      // Pemakaian promo per kode - hanya bila ada transaksi berpromo (best-effort).
       if (num(rs.promo_orders) > 0) {
         try {
           const pu = await api.get("/reports/promo-usage", { params: rangeParams });
@@ -275,7 +275,7 @@ export default function SalesInsightPage() {
 
   const showChannels = bookingEnabled && posActive;
   const channelTotal = summary.bookingTotal + summary.posTotal;
-  const staff = breakdown.byStaff.filter((s) => s.label && s.label !== "—" && s.revenue > 0);
+  const staff = breakdown.byStaff.filter((s) => s.label && s.label !== "-" && s.revenue > 0);
   const staffTotal = staff.reduce((s, e) => s + e.revenue, 0);
   const hours = breakdown.byHour.filter((h) => h.revenue > 0).sort((a, b) => a.hour - b.hour);
   const maxHour = hours.reduce((m, h) => Math.max(m, h.revenue), 0);
@@ -320,7 +320,7 @@ export default function SalesInsightPage() {
       if (summary.otherDiscount > 0) r.push(["Potongan lainnya", -summary.otherDiscount]);
       if (summary.ruleAdjust !== 0)
         r.push([summary.ruleAdjust < 0 ? "Aturan harga (happy hour)" : "Aturan harga (peak)", summary.ruleAdjust]);
-      if (summary.noshowForfeit > 0) r.push(["Hangus (batal / tidak hadir) — sisa tak ditagih", -summary.noshowForfeit]);
+      if (summary.noshowForfeit > 0) r.push(["Hangus (batal / tidak hadir) - sisa tak ditagih", -summary.noshowForfeit]);
       r.push(["Omzet bersih", summary.total]);
       tables.push({ title: "Rincian Omzet", columns: [{ label: "Pos" }, { label: "Nilai", numeric: true, money: true }], rows: r });
     }
@@ -444,7 +444,7 @@ export default function SalesInsightPage() {
             </Section>
           )}
 
-          {/* RINCIAN OMZET — kotor → potongan (promo expandable) → bersih */}
+          {/* RINCIAN OMZET - kotor → potongan (promo expandable) → bersih */}
           <RincianSection summary={summary} promoUsage={promoUsage} range={range} />
 
           {/* PENERIMAAN PER METODE */}
@@ -663,7 +663,7 @@ function BarRow({ label, value, total, color }: { label: string; value: number; 
   );
 }
 
-// Bar chart kolom sederhana (tren harian / jam ramai) — paritas _TrendChart/_HourlyChart.
+// Bar chart kolom sederhana (tren harian / jam ramai) - paritas _TrendChart/_HourlyChart.
 function ColumnChart({
   bars,
   max,
@@ -712,7 +712,7 @@ function TerlarisSection({
   const list = active === 0 ? products : resources;
   const unit = active === 0 ? "pcs" : "booking";
   // "Terlaris" = jumlah terjual terbanyak; omzet jadi pemecah seri. Qty & omzet
-  // ditampilkan sekaligus (tanpa toggle) — paritas mobile.
+  // ditampilkan sekaligus (tanpa toggle) - paritas mobile.
   const sorted = [...list]
     .sort((a, b) => (b.qty !== a.qty ? b.qty - a.qty : b.revenue - a.revenue))
     .slice(0, 50);

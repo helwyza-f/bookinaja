@@ -5,7 +5,7 @@ import '../theme.dart';
 import 'haptics.dart';
 import 'mascot.dart';
 
-/// Design system auth — dipakai bersama layar login/register (staff & customer)
+/// Design system auth - dipakai bersama layar login/register (staff & customer)
 /// agar konsisten: header maskot beranimasi, field seragam, tombol + loading.
 
 /// Regex email sederhana tapi masuk akal: ada local-part, `@`, domain bertitik.
@@ -148,7 +148,7 @@ class _AnimatedMascotHeader extends StatefulWidget {
   final MascotPose pose;
   final double size;
 
-  /// Bila diisi, tampilkan ilustrasi (Image.asset) alih-alih maskot pose generik —
+  /// Bila diisi, tampilkan ilustrasi (Image.asset) alih-alih maskot pose generik -
   /// dipakai layar auth dgn hero khusus (customer/bisnis). Tanpa ring/tint.
   final String? asset;
 
@@ -260,7 +260,7 @@ class BkAuthField extends StatefulWidget {
   final List<String>? autofillHints;
   final String? helperText;
   final ValueChanged<String>? onChanged;
-  // Widget suffix kustom (mis. indikator validasi) — diabaikan bila isPassword
+  // Widget suffix kustom (mis. indikator validasi) - diabaikan bila isPassword
   // (slot dipakai tombol lihat/sembunyi password).
   final Widget? suffix;
 
@@ -332,7 +332,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
   }
 }
 
-/// Input OTP bergaya kotak per-digit (segmented) — konsep seperti kode e-mail:
+/// Input OTP bergaya kotak per-digit (segmented) - konsep seperti kode e-mail:
 /// tiap digit punya kotaknya sendiri, kotak aktif ter-highlight aksen, dan
 /// state error mewarnai semua kotak merah. Terikat ke satu [controller] biasa
 /// sehingga logika verifikasi lama (baca `controller.text`) tetap jalan.
@@ -355,7 +355,7 @@ class BkOtpField extends StatefulWidget {
   final bool autofocus;
   final ValueChanged<String>? onChanged;
 
-  /// Dipanggil sekali saat semua digit terisi — enak untuk auto-verifikasi.
+  /// Dipanggil sekali saat semua digit terisi - enak untuk auto-verifikasi.
   final ValueChanged<String>? onCompleted;
 
   @override
@@ -410,7 +410,7 @@ class _BkOtpFieldState extends State<BkOtpField> {
             ],
           ),
           // Field asli transparan menumpuk di atas kotak: menangkap ketukan,
-          // keyboard, paste, dan autofill kode OTP — tapi tak terlihat.
+          // keyboard, paste, dan autofill kode OTP - tapi tak terlihat.
           Positioned.fill(
             child: Opacity(
               opacity: 0,
@@ -482,7 +482,7 @@ class _BkOtpFieldState extends State<BkOtpField> {
   }
 }
 
-/// Tombol utama auth — konsisten + loading + haptic ringan saat ditekan.
+/// Tombol utama auth - konsisten + loading + haptic ringan saat ditekan.
 class BkAuthButton extends StatelessWidget {
   const BkAuthButton({
     super.key,
@@ -499,9 +499,9 @@ class BkAuthButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool loading;
   final IconData? icon;
-  // Ikon leading kustom (mis. logo brand WhatsApp) — override [icon] bila diisi.
+  // Ikon leading kustom (mis. logo brand WhatsApp) - override [icon] bila diisi.
   final Widget? leading;
-  // Warna latar khusus (mis. hijau WhatsApp) — hanya untuk varian filled.
+  // Warna latar khusus (mis. hijau WhatsApp) - hanya untuk varian filled.
   final Color? background;
   final bool filled;
 
@@ -604,7 +604,7 @@ class BkAuthDivider extends StatelessWidget {
   }
 }
 
-/// Tombol "Lanjut dengan Google" — putih, border, ikon G. Tampil hanya bila
+/// Tombol "Lanjut dengan Google" - putih, border, ikon G. Tampil hanya bila
 /// Google Sign-In dikonfigurasi (dicek pemanggil via AppConfig.googleEnabled).
 class BkGoogleButton extends StatefulWidget {
   const BkGoogleButton({

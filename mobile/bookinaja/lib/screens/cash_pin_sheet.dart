@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 
 /// Modal PIN laci kas dengan keypad angka sendiri (bukan keyboard device).
-/// Tanpa tombol OK: begitu digit penuh (4 atau 6) langsung diproses — kasir
+/// Tanpa tombol OK: begitu digit penuh (4 atau 6) langsung diproses - kasir
 /// cepat, orang lain sulit mengintip. Batal = ikon kecil di kiri tombol 0.
 ///  - [promptCashPin] : verifikasi PIN tersimpan → true bila benar, null bila batal.
 ///  - [inputCashPin]  : pilih panjang (4/6) + ketik + konfirmasi → PIN, null batal.

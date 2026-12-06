@@ -200,7 +200,7 @@ class _GooglePlaceCardState extends State<GooglePlaceCard> {
               style: BKText.captionN),
           const SizedBox(height: 10),
           if (!widget.hasPin && _mode != _Mode.none) ...[
-            Text('Cari nama bisnismu di Google — titik lokasi & alamat ikut terisi otomatis.',
+            Text('Cari nama bisnismu di Google - titik lokasi & alamat ikut terisi otomatis.',
                 style: BKText.captionN),
             const SizedBox(height: 8),
           ],

@@ -28,7 +28,7 @@ import 'booking_detail.dart';
 import '../ui/time_picker_sheet.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
-/// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) — tak di-cap
+/// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) - tak di-cap
 /// AdaptivePage; pembagian lebar diatur sendiri (dua-panel landscape / center portrait).
 class CreateBookingScreen extends StatelessWidget with FullWidthPage {
   final String initialResourceId;
@@ -68,7 +68,7 @@ class _FlowState extends State<_Flow> {
   String _resCat = 'Semua';
   Timer? _crmDebounce;
 
-  // Auto-scroll ke step yang baru terungkap — hanya reveal pertama (mengikuti
+  // Auto-scroll ke step yang baru terungkap - hanya reveal pertama (mengikuti
   // web), supaya mengubah pilihan lama tidak menyentak halaman.
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
@@ -107,7 +107,7 @@ class _FlowState extends State<_Flow> {
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CreateBookingController c) {
     // Build pertama di builder: jangan scroll walau paket sudah pre-selected
-    // (resource 1 paket / datang dari Ops) — cuma tandai supaya reveal berikutnya
+    // (resource 1 paket / datang dari Ops) - cuma tandai supaya reveal berikutnya
     // (pilih paket manual) yang menggeser.
     if (!_initDone) {
       _initDone = true;
@@ -209,7 +209,7 @@ class _FlowState extends State<_Flow> {
       context.read<BookingsController>().addLocal(booking);
       AnalyticsService.instance.log('booking_created', {'source': 'admin'});
       // Langsung ke detail booking baru (paritas web): catat DP, salin link
-      // pelanggan, konfirmasi — tanpa harus mencari di daftar dulu.
+      // pelanggan, konfirmasi - tanpa harus mencari di daftar dulu.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: booking)),
       );
@@ -287,7 +287,7 @@ class _FlowState extends State<_Flow> {
             color: BK.ink3,
             title: 'Belum ada resource',
             hint:
-                'Buat dulu resource yang bisa dibooking — mis. ruangan, lapangan, atau konsol.',
+                'Buat dulu resource yang bisa dibooking - mis. ruangan, lapangan, atau konsol.',
             action: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: BK.accent),
               onPressed: () async {
@@ -307,7 +307,7 @@ class _FlowState extends State<_Flow> {
             if (r.category.trim().isNotEmpty) r.category.trim(),
         }.toList()..sort();
         final categories = ['Semua', ...cats];
-        // Kategori aktif bisa hilang bila data berubah — jatuhkan ke "Semua".
+        // Kategori aktif bisa hilang bila data berubah - jatuhkan ke "Semua".
         final activeCat = categories.contains(_resCat) ? _resCat : 'Semua';
 
         final q = _resQuery.trim().toLowerCase();
@@ -348,7 +348,7 @@ class _FlowState extends State<_Flow> {
                 ),
               ),
             ),
-            // Chip kategori — hanya bila ada lebih dari satu kategori.
+            // Chip kategori - hanya bila ada lebih dari satu kategori.
             if (categories.length > 1)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -402,7 +402,7 @@ class _FlowState extends State<_Flow> {
                       // HP: 2 kolom. Tablet: kolom menyesuaikan lebar (~160)
                       // → ±4 kolom, lebih padat & seragam dengan katalog kasir.
                       // Rasio 0.70 (kartu sedikit lebih tinggi) menjaga ruang teks
-                      // tetap cukup saat kartu menyempit — gambar di sini AspectRatio(1)
+                      // tetap cukup saat kartu menyempit - gambar di sini AspectRatio(1)
                       // (persegi), jadi ruang teks = sisa tinggi setelah gambar.
                       gridDelegate: context.isTablet
                           // Tablet: kartu ±240px (4–5 kolom) agar nama & harga
@@ -429,7 +429,7 @@ class _FlowState extends State<_Flow> {
             ),
           ],
         );
-        // Full-width (termasuk landscape) — seragam dengan katalog Kasir & step
+        // Full-width (termasuk landscape) - seragam dengan katalog Kasir & step
         // form; grid maxCrossAxisExtent menjaga ukuran kartu tetap ~200.
         return body;
       },
@@ -573,7 +573,7 @@ class _FlowState extends State<_Flow> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant — tanpa pilih slot jam.',
+                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant - tanpa pilih slot jam.',
                         style: BKText.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: BK.accent,
@@ -977,7 +977,7 @@ class _FlowState extends State<_Flow> {
 
   Future<void> _openPromoPicker(CreateBookingController c) async {
     // Promo XOR reward/poin: server menolak bila salah satunya sedang dipakai.
-    final blocked = c.hasPoints ? 'Tukar poin sedang dipakai — lepas poin dulu untuk memakai promo.' : null;
+    final blocked = c.hasPoints ? 'Tukar poin sedang dipakai - lepas poin dulu untuk memakai promo.' : null;
     Widget picker(bool dialog) => PosPromoPicker(
           dialog: dialog,
           blockedReason: blocked,
@@ -1176,7 +1176,7 @@ class _FlowState extends State<_Flow> {
   );
 
   // Tombol submit dipakai bersama: bottom bar (HP) & panel ringkasan (tablet).
-  // Saat belum lengkap TIDAK di-disable mati — tetap bisa diketuk untuk
+  // Saat belum lengkap TIDAK di-disable mati - tetap bisa diketuk untuk
   // AUTO-SCROLL ke bagian yang kurang (anti-buntu), dgn gaya muted.
   Widget _submitButton(CreateBookingController c) {
     final ready = c.canSubmit && _name.text.trim().isNotEmpty;
@@ -1211,7 +1211,7 @@ class _FlowState extends State<_Flow> {
     );
   }
 
-  // Gulir form kiri ke bagian yang masih kurang — urutan sama dgn label CTA.
+  // Gulir form kiri ke bagian yang masih kurang - urutan sama dgn label CTA.
   void _scrollToMissing(CreateBookingController c) {
     if (c.pkg == null) {
       _scrollTo(_paketKey);
@@ -1496,7 +1496,7 @@ class _FlowState extends State<_Flow> {
     return '${h}j ${rem}m';
   }
 
-  // Pilihan durasi sebagai option chips (mengikuti web) — sekali tap, dibatasi
+  // Pilihan durasi sebagai option chips (mengikuti web) - sekali tap, dibatasi
   // ke maksimum yang muat. Hint per-unit hanya untuk unit non-jam (mis. sesi).
   Widget _durationBlock(CreateBookingController c) {
     final perUnit = _humanMinutes(c.unitMinutes);
@@ -1505,13 +1505,13 @@ class _FlowState extends State<_Flow> {
         !c.isInterday && c.unitLabel != 'jam' && perUnit.isNotEmpty;
     final total = _humanMinutes(c.unitMinutes * c.duration);
     final maxDur = c.maxDuration;
-    // #2 — kenapa durasi tak bisa lebih panjang (pengganti ringan timeline).
+    // #2 - kenapa durasi tak bisa lebih panjang (pengganti ringan timeline).
     // maxDuration sudah menahan konflik; hint ini menjelaskan batasnya.
     final reason = c.maxDurationCapReason;
     final capHint = reason == 'busy'
-        ? 'Maks $maxDur ${c.unitLabel} — dibatasi jadwal yang sudah terisi setelahnya.'
+        ? 'Maks $maxDur ${c.unitLabel} - dibatasi jadwal yang sudah terisi setelahnya.'
         : (reason == 'close' && maxDur <= 3)
-        ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
+        ? 'Maks $maxDur ${c.unitLabel} - sampai jam tutup.'
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1763,7 +1763,7 @@ class _FlowState extends State<_Flow> {
     );
   }
 
-  // Skeleton saat memuat ketersediaan — tinggi mirip picker (tab + label + grid)
+  // Skeleton saat memuat ketersediaan - tinggi mirip picker (tab + label + grid)
   // supaya ganti tanggal tak menyentak layout (dulu spinner tengah bikin melompat).
   Widget _slotSkeleton() {
     Widget box(double h, {double w = double.infinity, double r = BK.rSm}) =>
@@ -1866,7 +1866,7 @@ class _FlowState extends State<_Flow> {
   );
 
   // Baris walk-in: "Mulai sekarang" (hari berjalan) + "Jam custom" (time picker).
-  // Jam bebas & boleh lewat — endpoint /bookings/manual menerimanya.
+  // Jam bebas & boleh lewat - endpoint /bookings/manual menerimanya.
   Widget _walkInRow(CreateBookingController c) {
     Widget btn({
       required IconData icon,
@@ -1911,7 +1911,7 @@ class _FlowState extends State<_Flow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Paket dikunci jam/hari (time_lock/day_lock) — paritas form customer.
+          // Paket dikunci jam/hari (time_lock/day_lock) - paritas form customer.
           if (note.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -2326,7 +2326,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
 
 /// Kartu resource di grid pemilihan (step 1 buat booking). Layout & gaya
 /// seragam dengan katalog kasir (`_MenuCard`): thumbnail persegi + nama +
-/// harga. Beda: tanpa stepper qty — ketuk = pilih resource. Kategori tampil
+/// harga. Beda: tanpa stepper qty - ketuk = pilih resource. Kategori tampil
 /// sebagai chip mungil di atas gambar.
 class _ResourceCard extends StatelessWidget {
   final ResourceEntry r;
@@ -2462,7 +2462,7 @@ class _ResThumb extends StatelessWidget {
   final bool loading;
   const _ResThumb({required this.label, this.category = '', this.loading = false});
 
-  // Nada lembut per kategori (stabil dari hash) — kartu sekategori serasi,
+  // Nada lembut per kategori (stabil dari hash) - kartu sekategori serasi,
   // antar kategori mudah dibedakan. Hanya token BK (design guard).
   static const _tones = [
     (BK.accentSoft, BK.accent),

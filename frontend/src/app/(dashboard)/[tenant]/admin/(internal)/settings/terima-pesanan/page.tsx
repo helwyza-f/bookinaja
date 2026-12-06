@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 
-// "Terima pesanan customer" — mirror mobile `dinein_publish_screen.dart`.
+// "Terima pesanan customer" - mirror mobile `dinein_publish_screen.dart`.
 // Master switch fnb_published: ON → tenant tampil di "Makan di tempat", customer
 // self-order (app / QR meja / web), pesanan masuk lane kasir. OFF → pure kasir.
 // Menyalakan wajib lolos readiness (menu Ready, mode bukan booking-saja, setup lengkap).
@@ -38,7 +38,7 @@ const blockLabel = (code: string): string => {
     case "payment":
       return "Aktifkan minimal 1 metode pembayaran di Pengaturan Pembayaran.";
     case "payment_online":
-      return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE (gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. Cash saja belum cukup — atau ganti ke "Bayar nanti".';
+      return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE (gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. Cash saja belum cukup - atau ganti ke "Bayar nanti".';
     default:
       return code;
   }
@@ -47,7 +47,7 @@ const blockLabel = (code: string): string => {
 const warnLabel = (code: string): string => {
   switch (code) {
     case "tables":
-      return 'Belum ada meja aktif — pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+      return 'Belum ada meja aktif - pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
     default:
       return code;
   }
@@ -97,10 +97,10 @@ function SelfOrderEnableCard({ enabled, category }: { enabled: boolean; category
         </div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {enabled
-            ? "Bisnismu melayani pesan-sendiri lewat app, scan QR, atau web. Toko/bengkel yang cuma pakai kasir: matikan — bagian pesanan di bawah disembunyikan."
+            ? "Bisnismu melayani pesan-sendiri lewat app, scan QR, atau web. Toko/bengkel yang cuma pakai kasir: matikan - bagian pesanan di bawah disembunyikan."
             : isDefaultCat
               ? "Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web)."
-              : "Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online — mis. jual makanan/minuman sambil menunggu."}
+              : "Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online - mis. jual makanan/minuman sambil menunggu."}
         </p>
       </div>
       <Switch checked={enabled} disabled={busy} onCheckedChange={toggle} />
@@ -213,7 +213,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
     setListed(value); // optimistik
     try {
       await api.post("/admin/tenant/discover-listed", { listed: value });
-      toast.success(value ? "Tampil di Jelajah Bookinaja" : "Disembunyikan dari Jelajah — link & QR tetap aktif");
+      toast.success(value ? "Tampil di Jelajah Bookinaja" : "Disembunyikan dari Jelajah - link & QR tetap aktif");
     } catch (e) {
       setListed(!value);
       toast.error("Gagal menyimpan", { description: errText(e, "Coba lagi.") });
@@ -293,7 +293,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {/* Urutan dari "ditemukan" (halaman & menu publik) ke "transaksi" (self-order
-          kapabilitas → terima pesanan live) — paritas dinein_publish_screen mobile. */}
+          kapabilitas → terima pesanan live) - paritas dinein_publish_screen mobile. */}
 
       {/* Etalase katalog (is_published) */}
       <Card
@@ -355,7 +355,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
                 ? "Menyimpan…"
                 : menuPublic
                   ? "Menu/produk tampil di halaman publik. Matikan bila ingin dijual di kasir saja (tak muncul ke customer)."
-                  : "Menu/produk disembunyikan dari halaman publik — tetap bisa dijual di kasir."}
+                  : "Menu/produk disembunyikan dari halaman publik - tetap bisa dijual di kasir."}
             </div>
           </div>
           <Switch
@@ -388,7 +388,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
         </div>
       </Card>
 
-      {/* Kapabilitas self-order (selalu tampil) — toko/bengkel POS-only bisa matikan. */}
+      {/* Kapabilitas self-order (selalu tampil) - toko/bengkel POS-only bisa matikan. */}
       <SelfOrderEnableCard enabled={selfOrderOn} category={tenantCategory} />
 
       {/* Kontrol self-order (hanya saat fitur self-order aktif) */}
@@ -406,7 +406,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
             <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
               sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
-              Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar
+              Nonaktif: mode pure kasir - tak tampil ke customer dan semua pesanan dari luar
               ditolak. Kasir internalmu tetap jalan seperti biasa.
             </p>
           </div>
@@ -428,9 +428,9 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
               {busy
                 ? "Menyimpan…"
                 : published
-                  ? "Buka — customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan."
+                  ? "Buka - customer bisa memesan dan bisnismu muncul di Jelajah. Matikan untuk tutup pesanan."
                   : canEnable
-                    ? "Buka terima pesanan sekarang — bisnismu juga muncul di Jelajah."
+                    ? "Buka terima pesanan sekarang - bisnismu juga muncul di Jelajah."
                     : "Lengkapi syarat di bawah dulu untuk bisa membuka."}
             </div>
           </div>

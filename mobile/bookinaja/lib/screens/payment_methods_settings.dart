@@ -19,7 +19,7 @@ import '../ui/responsive.dart';
 /// Layar admin: kelola metode pembayaran tenant. QRIS otomatis (rekomendasi)
 /// di atas, lalu "Bayar di tempat" & "Transfer & QRIS manual" sebagai baris
 /// ringkas. Toggle tersimpan otomatis; detail metode manual diedit di sheet
-/// (Simpan/Hapus di sana) — tanpa tombol Simpan global. Paritas web.
+/// (Simpan/Hapus di sana) - tanpa tombol Simpan global. Paritas web.
 class PaymentMethodsSettingsScreen extends StatelessWidget {
   const PaymentMethodsSettingsScreen({super.key});
 
@@ -33,7 +33,7 @@ class PaymentMethodsSettingsScreen extends StatelessWidget {
 }
 
 /// Alasan sebuah metode manual AKTIF belum lengkap (null = lengkap/tak relevan).
-/// SATU sumber kebenaran, dipakai gate simpan & state tombol — selaras aturan
+/// SATU sumber kebenaran, dipakai gate simpan & state tombol - selaras aturan
 /// backend (transfer butuh bank+pemilik+no rek; QRIS butuh gambar QR).
 String? _incompleteReason(PaymentMethod m) {
   if (!m.isActive || !m.isManual) return null;
@@ -98,7 +98,7 @@ class _View extends StatelessWidget {
   }
 
   /// Simpan seluruh daftar (API menyimpan list utuh). Dipanggil otomatis tiap
-  /// perubahan — tak ada tombol Simpan global. Gagal → muat ulang agar UI tak
+  /// perubahan - tak ada tombol Simpan global. Gagal → muat ulang agar UI tak
   /// menampilkan state yang tak tersimpan.
   static Future<bool> _persist(BuildContext context, PaymentMethodsController c, {String? okMsg}) async {
     final ok = await c.save();
@@ -132,7 +132,7 @@ class _View extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _summary(c, active),
               const SizedBox(height: 18),
-              // Bookinaja Pay ditunda (2026-11) — kartu hanya utk tenant yg sudah aktif.
+              // Bookinaja Pay ditunda (2026-11) - kartu hanya utk tenant yg sudah aktif.
               if (c.bpayActive) ...[
                 _section('QRIS otomatis', 'Lunas otomatis tanpa cek bukti'),
                 _bpayCard(context, c),
@@ -141,7 +141,7 @@ class _View extends StatelessWidget {
               _section('Bayar di tempat', 'Diterima langsung di kasir'),
               _group(context, c, onsite),
               const SizedBox(height: 18),
-              _section('Transfer & QRIS manual', 'Pelanggan transfer lalu unggah bukti — kamu verifikasi'),
+              _section('Transfer & QRIS manual', 'Pelanggan transfer lalu unggah bukti - kamu verifikasi'),
               if (manual.isNotEmpty) ...[
                 _group(context, c, manual),
                 const SizedBox(height: 10),
@@ -149,7 +149,7 @@ class _View extends StatelessWidget {
               _addButton(context, c),
               if (legacy.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                _section('Gateway lama', 'Akan dipensiunkan — beralih ke QRIS otomatis'),
+                _section('Gateway lama', 'Akan dipensiunkan - beralih ke QRIS otomatis'),
                 _group(context, c, legacy),
               ],
             ]),
@@ -293,14 +293,14 @@ class _View extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Tambah metode', style: BKText.title),
                 SizedBox(height: 2),
-                Text('Pilih jenis — detailnya diisi di langkah berikut.', style: BKText.hintN),
+                Text('Pilih jenis - detailnya diisi di langkah berikut.', style: BKText.hintN),
               ]),
             ),
           ),
           const SizedBox(height: 6),
           _addOption(ctx, Icons.account_balance_outlined, 'Transfer bank', 'Rekening tujuan transfer pelanggan',
               PaymentManualKind.transfer),
-          _addOption(ctx, Icons.qr_code_2_rounded, 'QRIS statis', 'QR cetak milikmu — pelanggan unggah bukti',
+          _addOption(ctx, Icons.qr_code_2_rounded, 'QRIS statis', 'QR cetak milikmu - pelanggan unggah bukti',
               PaymentManualKind.qris),
           _addOption(ctx, Icons.account_balance_wallet_outlined, 'E-wallet', 'DANA / GoPay / OVO / ShopeePay',
               PaymentManualKind.ewallet),
@@ -376,7 +376,7 @@ class _View extends StatelessWidget {
                 Text(
                   ready
                       ? 'Online & kasir · lunas tercatat sendiri, dana masuk saldo'
-                      : 'Pelanggan scan QRIS, lunas otomatis — tanpa cek bukti transfer',
+                      : 'Pelanggan scan QRIS, lunas otomatis - tanpa cek bukti transfer',
                   style: BKText.hintN,
                 ),
               ]),
@@ -413,7 +413,7 @@ class _MethodRow extends StatelessWidget {
     final incomplete = _incompleteReason(m);
     final on = m.isActive;
     final sub = incomplete != null
-        ? 'Belum lengkap — ${incomplete[0].toUpperCase()}${incomplete.substring(1)}'
+        ? 'Belum lengkap - ${incomplete[0].toUpperCase()}${incomplete.substring(1)}'
         : !on
             ? 'Nonaktif'
             : _summaryOf(m);
@@ -953,7 +953,7 @@ class _MethodCardState extends State<_MethodCard> {
                 hasQr
                     ? 'QR terpasang. Ketuk gambar untuk ganti.'
                     : (optional
-                        ? 'Opsional — hanya bila pakai QRIS statis. Metode non-QR (mis. EDC) boleh kosong.'
+                        ? 'Opsional - hanya bila pakai QRIS statis. Metode non-QR (mis. EDC) boleh kosong.'
                         : 'Wajib: unggah QR statis dari galeri.'),
                 style: BKText.captionN.copyWith(color: showMissing ? BK.crit : BK.ink3, height: 1.35)),
             const SizedBox(height: 8),

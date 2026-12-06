@@ -158,7 +158,7 @@ export default function TenantHealthPage() {
                   <TableCell className="text-right tabular-nums">
                     {r.active_staff_7d}/{r.staff_count}
                   </TableCell>
-                  <TableCell className="text-sm">{r.last_activity_at ? formatDateTime(r.last_activity_at) : "—"}</TableCell>
+                  <TableCell className="text-sm">{r.last_activity_at ? formatDateTime(r.last_activity_at) : "-"}</TableCell>
                   <TableCell className="text-right text-sm tabular-nums">{r.age_days} hari</TableCell>
                 </TableRow>
               ))}

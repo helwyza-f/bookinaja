@@ -133,7 +133,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
     return Scaffold(
       backgroundColor: BK.bg,
       // Pill mengambang di atas konten (konten menyisakan reserve dinamis di
-      // bawah) — pola sama dengan shell admin.
+      // bawah) - pola sama dengan shell admin.
       body: FloatingNavScope(
         controller: _navCtrl,
         child: Stack(

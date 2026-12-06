@@ -1,6 +1,6 @@
 "use client";
 
-// Aturan harga fleksibel (Pro: pricing_rules_flexible) — paritas dengan
+// Aturan harga fleksibel (Pro: pricing_rules_flexible) - paritas dengan
 // mobile `pricing_rules_screen.dart`. Happy hour / peak berbasis hari + jam,
 // cakupan semua/per-unit, efek persen/nominal, prioritas, aktif/nonaktif.
 // Kontrak: GET/POST /admin/pricing-rules, PUT/DELETE /admin/pricing-rules/:id.

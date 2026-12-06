@@ -40,7 +40,7 @@ type Service struct {
 	staffNotifier StaffNotifier
 	// bookingAccrual menjalankan accrual loyalti (earn + tukar poin) untuk booking
 	// setelah pembayaran membuatnya lunas. Idempoten & self-gating di sisi
-	// reservation — billing cukup memanggilnya setelah setiap settle (post-commit).
+	// reservation - billing cukup memanggilnya setelah setiap settle (post-commit).
 	bookingAccrual func(ctx context.Context, bookingID uuid.UUID)
 }
 
@@ -140,7 +140,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	}
 
 	// Bereskan tagihan langganan pending yang menggantung, lalu pakai ulang
-	// invoice pending yang masih segar & identik — mencegah checkout berulang
+	// invoice pending yang masih segar & identik - mencegah checkout berulang
 	// (buka-tutup) menumpuk order "menunggu pembayaran" yatim.
 	useQRIS := strings.EqualFold(strings.TrimSpace(req.Method), "qris")
 	const pendingOrderTTL = 30 * time.Minute
@@ -234,7 +234,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	}, nil
 }
 
-// minUpgradeCharge: tagihan upgrade tak boleh 0 (QRIS butuh nominal) — kredit
+// minUpgradeCharge: tagihan upgrade tak boleh 0 (QRIS butuh nominal) - kredit
 // dibatasi agar sisa bayar minimal segini.
 const minUpgradeCharge int64 = 1000
 
@@ -278,7 +278,7 @@ func (s *Service) starterUpgradeCredit(ctx context.Context, tenantID uuid.UUID, 
 	}
 	credit := int64(float64(starterPrice) / periodDays * float64(days))
 	// Potongan tak boleh melebihi uang Starter yang benar-benar dibayar
-	// (hari bonus — mis. sisa trial yang dulu ditempel — bukan hak potongan).
+	// (hari bonus - mis. sisa trial yang dulu ditempel - bukan hak potongan).
 	var paidStarter int64
 	_ = s.db.GetContext(ctx, &paidStarter, `
 		SELECT COALESCE(SUM(amount), 0) FROM billing_orders
@@ -374,7 +374,7 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 		return BookingCheckoutRes{}, err
 	}
 	// Pakai ulang attempt gateway yang masih segar (scope+metode+nominal sama) alih-alih
-	// membuat charge baru — mencegah riwayat pembayaran pending menumpuk.
+	// membuat charge baru - mencegah riwayat pembayaran pending menumpuk.
 	if reuse, err := s.repo.FindReusablePendingGatewayAttempt(ctx, s.db, bookingID, scopeLabel, method.Code, int64(amount), gatewayAttemptTTL); err != nil {
 		return BookingCheckoutRes{}, err
 	} else if reuse != nil {
@@ -877,7 +877,7 @@ func (s *Service) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQ
 }
 
 // SalesInsight menjalankan ketiga agregat section Penjualan secara paralel &
-// menggabungkannya ke satu respons — memangkas 3 round-trip klien jadi 1.
+// menggabungkannya ke satu respons - memangkas 3 round-trip klien jadi 1.
 func (s *Service) SalesInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (SalesInsightRes, error) {
 	var (
 		wg   sync.WaitGroup
@@ -1084,7 +1084,7 @@ var (
 const gatewayCacheTTL = 15 * time.Second
 
 // ActiveGateway membaca gateway pembayaran aktif dari platform_feature_settings
-// (key='payment_gateway', value_json->>'active'), bukan dari env — supaya bisa
+// (key='payment_gateway', value_json->>'active'), bukan dari env - supaya bisa
 // di-toggle lewat platform admin. Default "midtrans". Hasil di-cache singkat
 // agar tidak query per transaksi.
 func ActiveGateway(ctx context.Context, db *sqlx.DB) string {
@@ -1134,7 +1134,7 @@ var ErrTenantGatewayNotConfigured = errors.New("tenant belum mengatur payment ga
 // ErrDowngradeWhileActive: Pro masih aktif → tak bisa beli Starter.
 var ErrDowngradeWhileActive = errors.New("Paket Pro-mu masih aktif. Kamu bisa memperpanjang Pro, atau beralih ke Starter setelah masa Pro berakhir")
 
-var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal — semua fitur Pro aktif selamanya, tidak perlu membeli paket")
+var ErrLifetimeNoCheckout = errors.New("Akunmu sudah Lifetime Deal - semua fitur Pro aktif selamanya, tidak perlu membeli paket")
 
 // platformGatewayCreds mengambil kredensial gateway PLATFORM (akun Bookinaja)
 // dari env. HANYA untuk penagihan subscription (tenant→Bookinaja).
@@ -1163,7 +1163,7 @@ func CreateGatewayCharge(ctx context.Context, db *sqlx.DB, client *http.Client, 
 }
 
 // CreateTenantCharge membuat tagihan customer→tenant lewat gateway MILIK TENANT
-// (BYO). Mengembalikan ErrTenantGatewayNotConfigured bila tenant belum setup —
+// (BYO). Mengembalikan ErrTenantGatewayNotConfigured bila tenant belum setup -
 // dana tidak boleh jatuh ke akun platform (menghindari status PJP).
 func CreateTenantCharge(ctx context.Context, db *sqlx.DB, client *http.Client, tenantID uuid.UUID, redirectURL, orderID string, amount int64, itemName string) (string, string, error) {
 	cred, err := paymentgateway.NewRepository(db).GetCredential(ctx, tenantID)
@@ -1589,7 +1589,7 @@ func realBalanceDue(b BookingPaymentSnapshot) float64 {
 	return 0
 }
 
-// BookingInsight — laporan Booking (ringkasan, okupansi %, heatmap jam main).
+// BookingInsight - laporan Booking (ringkasan, okupansi %, heatmap jam main).
 func (s *Service) BookingInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (BookingInsightRes, error) {
 	return s.repo.BookingInsight(ctx, tenantID, q)
 }

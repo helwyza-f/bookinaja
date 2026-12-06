@@ -1,11 +1,11 @@
-# Webapp — Audit IA & Rancang Ulang Admin Web (Mobile → Web)
+# Webapp - Audit IA & Rancang Ulang Admin Web (Mobile → Web)
 
-> **Scope: ADMIN WEB saja.** Sisi **customer SENGAJA tak dibuat desktop shell** — booking
+> **Scope: ADMIN WEB saja.** Sisi **customer SENGAJA tak dibuat desktop shell** - booking
 > umumnya dari HP. Bagian customer di dokumen ini = konteks/arsip, bukan target kerja.
 > **Tujuan dokumen:** peta *percabangan* admin mobile vs web, diagnosis kenapa web admin
 > terasa "terpecah-pecah / kosong / bingung", dan **rancangan ulang IA** (page apa untuk
 > apa, separation of concern) sebelum ngoding.
-> **Prinsip:** (1) simple, (2) separation of concern — jangan campur, (3) jangan jauh
+> **Prinsip:** (1) simple, (2) separation of concern - jangan campur, (3) jangan jauh
 > beda dari mobile ("klo terlalu jauh beda jelek"), (4) **layar pertama = kerja nyata
 > tenant**, bukan dashboard kosong.
 > **Source of truth:** mobile Flutter (`mobile/bookinaja/lib`).
@@ -17,7 +17,7 @@ Tenant kedai kopi yang **nyaman pakai mobile** buka web admin → mendarat di
 `/admin/dashboard` yang **kosong & analitik**: "Rp 0", "Belum ada aktivitas operasional",
 "Dashboard belum perlu dibaca dalam mode analitik". Untuk kedai kopi, kerja nyatanya =
 **buka POS / Kasir dan catat order**, bukan baca dashboard. Jadi web terasa kosong &
-bingung padahal fitur lengkap — **layar pertama salah untuk mode-nya**.
+bingung padahal fitur lengkap - **layar pertama salah untuk mode-nya**.
 
 ---
 
@@ -30,18 +30,18 @@ sama jadi **banyak permukaan**:
 | | Mobile (bersih) | Web admin sekarang (terpecah) |
 |---|---|---|
 | **Navigasi** | 1 bottom-nav harian + **1 hub "Lainnya"** (`more_hub`) berisi semua Kelola/Pertumbuhan/Keuangan/Pengaturan | Sidebar (primary + "Lainnya" collapsible) **＋ modal Settings** (sidebar sendiri, ~40 rute) **＋ area Growth** (nav sendiri) → **3 permukaan untuk 1 isi** |
-| **Layar pertama** | Home kontekstual; kerja harian 1 tap (Pesanan/Order, Booking) | selalu `/admin/dashboard` analitik — **kosong & membingungkan** utk tenant baru / `pos_only` |
+| **Layar pertama** | Home kontekstual; kerja harian 1 tap (Pesanan/Order, Booking) | selalu `/admin/dashboard` analitik - **kosong & membingungkan** utk tenant baru / `pos_only` |
 
 **Akar masalah:** (1) di web, "Settings" & "Growth" jadi *tempat terpisah*, padahal di
 mobile semuanya satu daftar bertingkat niat; (2) **landing selalu dashboard analitik**,
 bukan kerja nyata tenant sesuai mode.
-*(Sisi customer di luar scope — lihat §4.2.)*
+*(Sisi customer di luar scope - lihat §4.2.)*
 
 ---
 
 ## 1. Peta Mobile (source of truth)
 
-### 1.1 Admin — tulang punggung
+### 1.1 Admin - tulang punggung
 Shell: `ui/app_shell.dart`. Bottom-nav **mode-aware** (`state/auth_controller.dart`).
 
 **Logika mode** (`app_mode` tenant):
@@ -62,7 +62,7 @@ Shell: `ui/app_shell.dart`. Bottom-nav **mode-aware** (`state/auth_controller.da
 | tengah (+) | **Booking baru** / **Order kasir** | **Order kasir** |
 | 4 | **Lainnya** (MoreHub) | **Lainnya** |
 
-### 1.2 Admin — hub "Lainnya" (`more_hub.dart`) = inti IA
+### 1.2 Admin - hub "Lainnya" (`more_hub.dart`) = inti IA
 Satu halaman scroll, dikelompokkan per **niat**, tiap tile gated `mode` + `permission`
 + badge PRO:
 
@@ -75,9 +75,9 @@ Satu halaman scroll, dikelompokkan per **niat**, tiap tile gated `mode` + `permi
 - **footer:** Bantuan & Dukungan · Ganti workspace · Keluar · versi
 
 > Catatan: "Pembayaran & kebijakan" dan "Profil bisnis" sendiri adalah **sub-hub**
-> (bukan satu layar) — metode/gateway/QRIS/DP/pembatalan; identitas/lokasi/visual/dll.
+> (bukan satu layar) - metode/gateway/QRIS/DP/pembatalan; identitas/lokasi/visual/dll.
 
-### 1.3 Customer — shell (`customer/customer_home_shell.dart`)
+### 1.3 Customer - shell (`customer/customer_home_shell.dart`)
 4 tab, guest boleh masuk (cold-open ke Jelajah; tab lain minta login):
 - **Jelajah** (discover) · **Aktivitas** (my bookings/orders) · **Favorit** · **Profil**
 
@@ -88,7 +88,7 @@ Layar dalam: tenant profile → resource catalog → **booking flow** → paymen
 
 ## 2. Peta Web sekarang
 
-### 2.1 Admin (3 permukaan — sumber "terpecah")
+### 2.1 Admin (3 permukaan - sumber "terpecah")
 1. **Sidebar** (`components/dashboard/sidebar.tsx`, `admin-nav-config.ts`)
    - Primary harian: Dashboard · Kalender/Bookings atau POS/Kasir · Laporan
    - **"Lainnya" collapsible:** Resources/Menu/Stok · Customers · Analitik · Pengeluaran · Profil bisnis · Page Builder · Refer
@@ -119,7 +119,7 @@ customer ber-PC, pengalaman terasa lompat-lompat antar URL, beda jauh dari mobil
 
 ---
 
-## 3. Diagnosis — kenapa terasa rumit
+## 3. Diagnosis - kenapa terasa rumit
 
 1. **Settings sebagai "tempat", bukan grup.** Mobile tak punya layar "Settings";
    pengaturan cuma salah satu grup di MoreHub. Web menjadikannya modal ber-sidebar →
@@ -140,7 +140,7 @@ customer ber-PC, pengalaman terasa lompat-lompat antar URL, beda jauh dari mobil
 
 Prinsip: **1 permukaan per peran**, grup = niat (bukan tempat), label & urutan = mobile.
 
-### 4.1 Admin — SATU shell, SATU hub
+### 4.1 Admin - SATU shell, SATU hub
 ```
 Sidebar kiri (desktop) = ekuivalen bottom-nav + MoreHub mobile, tapi vertikal:
 ┌─────────────────────────────┐
@@ -171,7 +171,7 @@ sebagai tujuan tile, tapi **bukan permukaan nav terpisah**.
 | `/admin/bookings`,`/pos`,`/kasir`,`/reports` | operasi harian | katalog/master data |
 | `/admin/more` | **daftar semua modul** (hub) | halaman kerja; cuma pintu |
 | `/admin/{customers,resources,fnb,inventory}` | master data (KELOLA) | setting sistem |
-| `/admin/{promo,membership,crm,pricing}` | tuas pendapatan (PERTUMBUHAN) | — |
+| `/admin/{promo,membership,crm,pricing}` | tuas pendapatan (PERTUMBUHAN) | - |
 | `/admin/settings/*` | **hanya** setup sistem/bisnis | data harian |
 | `/admin/growth/*` | konten publik/discovery | setting bayar |
 
@@ -191,13 +191,13 @@ first-run mobile.
 ### 4.3 (Di luar scope) Customer desktop
 **Tidak dibuat.** Booking/dine-in customer tetap dari HP/mobile web seadanya.
 Rute customer (`/discovery`, `/t/*`, `/user/me/*`, `/table/*`) **dipertahankan apa
-adanya** (deep-link, redirect, SEO) — tak disentuh di refactor ini.
+adanya** (deep-link, redirect, SEO) - tak disentuh di refactor ini.
 
 ---
 
 ## 5. Keputusan yang perlu disepakati (sebelum ngoding)
 
-1. **Landing per mode?** Usulan: ya — `pos_only`→Kasir, `booking_only`→Bookings,
+1. **Landing per mode?** Usulan: ya - `pos_only`→Kasir, `booking_only`→Bookings,
    `booking_pos`→Dashboard. (Alternatif: tetap Dashboard tapi isi quick-start kerja.)
 2. **Sidebar: "Lainnya" collapsible ATAU 1 link ke halaman `/admin/more`?** Usulan:
    1 link ke halaman hub (paling dekat mobile, sidebar jadi pendek & jelas).
@@ -210,23 +210,23 @@ adanya** (deep-link, redirect, SEO) — tak disentuh di refactor ini.
 
 ---
 
-## 6. Rencana eksekusi (bertahap, tiap fase mandiri) — ADMIN WEB
+## 6. Rencana eksekusi (bertahap, tiap fase mandiri) - ADMIN WEB
 
 > Backend: nol. Semua frontend. Deploy via CI (`push main`). Customer: tak disentuh.
 
-- **F0 — Sepakati dokumen ini** (keputusan §5).
-- **F1 — Landing per mode + dashboard quick-start** (dampak tertinggi, risiko rendah):
+- **F0 - Sepakati dokumen ini** (keputusan §5).
+- **F1 - Landing per mode + dashboard quick-start** (dampak tertinggi, risiko rendah):
   redirect `/admin` sesuai mode; ganti empty-state dashboard jadi quick-start kerja.
-- **F2 — Admin shell & hub:** buat `/admin/more` (hub tunggal mirror more_hub);
+- **F2 - Admin shell & hub:** buat `/admin/more` (hub tunggal mirror more_hub);
   sidebar jadi HARIAN + 1 pintu "Lainnya"; pensiunkan modal Settings jadi rute biasa.
-- **F3 — Lebur Growth** ke grup Tampilan & Halaman (hapus nav terpisah).
-- **F4 — Rapikan label/mode** (POS+Kasir, dst) biar nyambung mobile.
-- **F5 — Polish per layar** + pecah file raksasa sesuai `webapp-revamp-plan.md`
+- **F3 - Lebur Growth** ke grup Tampilan & Halaman (hapus nav terpisah).
+- **F4 - Rapikan label/mode** (POS+Kasir, dst) biar nyambung mobile.
+- **F5 - Polish per layar** + pecah file raksasa sesuai `webapp-revamp-plan.md`
   (pos-control-hub, page-builder, dll).
 
 ---
 
-## Lampiran B — Tenant demo staging (matriks tes per mode)
+## Lampiran B - Tenant demo staging (matriks tes per mode)
 > Verifikasi tiap fase di staging terhadap **ketiga cabang mode**.
 > DB: `bookinaja_db_staging` / `bookinaja_staging` (VPS IDCloudHost).
 
@@ -246,7 +246,7 @@ kosong). Pakai ini untuk verifikasi F1 (landing per mode).
 
 ---
 
-## Lampiran A — Inventori layar mobile (104) vs rute web
+## Lampiran A - Inventori layar mobile (104) vs rute web
 > Ringkas; detail per-domain sudah di `mobile-web-parity.md` (feature parity ~95%).
 
 **Admin mobile → web:** dashboard, bookings, create_booking, operations, kasir(+history/
@@ -258,7 +258,7 @@ payment hub(methods/gateway/setup_wizard/dp/cancellation), business profile hub
 receipt_settings, cash_drawer, staff_access, advanced_settings(app_mode/owner_account/
 feedback/activity_log), subscription(+history/detail), paywall, help_support, notifications.
 → **semua punya padanan web** (lihat §2.1); gap nyata: Pricing Rules UI, Payment Wizard
-(opsional) — dari parity doc.
+(opsional) - dari parity doc.
 
 **Customer mobile → web:** discover, explore_map, tenant_profile, resource_catalog,
 resource_detail, booking_flow, payment, dinein_menu, table_scan, my_bookings,

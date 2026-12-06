@@ -185,10 +185,10 @@ String _fmtCell(Object? v, ReportColumn col) {
   return '$v';
 }
 
-// Font PDF bawaan (Helvetica) hanya Latin-1 — dash/minus matematis/bullet/kutip
+// Font PDF bawaan (Helvetica) hanya Latin-1 - dash/minus matematis/bullet/kutip
 // pintar/elipsis jadi kotak "tofu". Petakan ke ASCII sebelum digambar.
 String _pdfSafe(String s) => s
-    .replaceAll(RegExp(r'[‒–—―−]'), '-')
+    .replaceAll(RegExp(r'[‒–-―−]'), '-')
     .replaceAll(RegExp(r'[‘’‛′]'), "'")
     .replaceAll(RegExp(r'[“”″]'), '"')
     .replaceAll('…', '...')
@@ -196,7 +196,7 @@ String _pdfSafe(String s) => s
     .replaceAll(' ', ' ');
 
 // ============================== XLSX ==============================
-// Penulis XLSX minimal (OOXML) di atas `archive` — menghindari paket `excel`
+// Penulis XLSX minimal (OOXML) di atas `archive` - menghindari paket `excel`
 // yang pin archive^3 (bentrok image/splash archive^4). Satu worksheet per tabel.
 
 /// Susun & bagikan file .xlsx section (satu sheet per tabel).
@@ -210,7 +210,7 @@ Future<void> exportSectionXlsx(BuildContext context, ReportExportDoc doc) async 
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
-        subject: 'Laporan ${doc.sectionLabel} — ${doc.periodLabel}',
+        subject: 'Laporan ${doc.sectionLabel} - ${doc.periodLabel}',
       ),
     );
   } catch (e) {
@@ -369,7 +369,7 @@ String _sheet(ReportTable t, ReportExportDoc doc, String exportedAt) {
 
   // Baris 1-3: identitas laporan (bisnis + judul, periode, waktu ekspor); baris 4 kosong.
   final info = [
-    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()} — '}Laporan ${doc.sectionLabel} · ${t.title}',
+    '${doc.businessName.trim().isEmpty ? '' : '${doc.businessName.trim()} - '}Laporan ${doc.sectionLabel} · ${t.title}',
     'Periode: ${doc.periodLabel}',
     'Diekspor: $exportedAt',
   ];
@@ -414,7 +414,7 @@ String _cellXml(String ref, Object? value, ReportColumn col) {
 
 // ============================== REKAP KAS ==============================
 
-/// Dokumen export Rekap Kas & Shift satu bulan — sama persis dgn web
+/// Dokumen export Rekap Kas & Shift satu bulan - sama persis dgn web
 /// (cash-sessions/page.tsx cashSessionsDoc): satu baris per sesi.
 ReportExportDoc cashSessionsDoc({
   required String businessName,

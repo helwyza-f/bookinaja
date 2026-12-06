@@ -17,7 +17,7 @@ import {
   tenantLocationLabel,
 } from "@/lib/discovery";
 
-// Kartu tenant Jelajah — paritas dengan _TenantCard mobile:
+// Kartu tenant Jelajah - paritas dengan _TenantCard mobile:
 // hero foto 192px (badge jenis kiri-atas di scrim gelap, promo kiri-bawah) +
 // body (nama → kategori · buka/tutup → lokasi → "mulai Rp…" → chip kapabilitas).
 
@@ -116,10 +116,10 @@ export function DiscoveryTenantCard({
   const category = tenant.business_category || tenant.business_type || "";
   const price = tenant.starting_price && tenant.starting_price > 0 ? tenant.starting_price : 0;
 
-  // #3 Tag pembeda: pakai discovery_tags/feed_tags tenant (maks 3) bila ada —
+  // #3 Tag pembeda: pakai discovery_tags/feed_tags tenant (maks 3) bila ada -
   // menggantikan chip kapabilitas generik yang bikin semua kartu terlihat sama.
   const diffTags = getDiscoveryItemTags(tenant).filter((t) => t && t.trim()).slice(0, 3);
-  // #1 Social proof jujur (bukan rating palsu — sistem ulasan belum ada):
+  // #1 Social proof jujur (bukan rating palsu - sistem ulasan belum ada):
   // jumlah unit yang bisa di-booking → sinyal skala/ketersediaan.
   const unitCount = tenant.offers_booking && tenant.resource_count && tenant.resource_count > 0
     ? tenant.resource_count
@@ -178,11 +178,11 @@ export function DiscoveryTenantCard({
             </span>
           </div>
         )}
-        {/* Badge jenis (scrim gelap, teks putih — bukan uppercase, ikut mobile) */}
+        {/* Badge jenis (scrim gelap, teks putih - bukan uppercase, ikut mobile) */}
         <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
           {badge}
         </span>
-        {/* Tombol favorit (hati) — opsional, pojok kanan-atas hero */}
+        {/* Tombol favorit (hati) - opsional, pojok kanan-atas hero */}
         {showFavorite && (
           <span
             role="button"
@@ -240,7 +240,7 @@ export function DiscoveryTenantCard({
           ) : null}
         </div>
         {diffTags.length > 0 ? (
-          // #3 Tag pembeda tenant (keunggulan nyata) — fallback ke kapabilitas.
+          // #3 Tag pembeda tenant (keunggulan nyata) - fallback ke kapabilitas.
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {diffTags.map((tag) => (
               <CapabilityChip key={tag} label={tag} tone="blue" />

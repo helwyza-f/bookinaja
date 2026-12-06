@@ -1,7 +1,7 @@
 "use client";
 
-// Keypad PIN laci kas — mirror mobile `cash_pin_sheet.dart`. Keypad angka sendiri
-// (bukan keyboard device); begitu digit penuh (4/6) langsung diproses — kasir cepat,
+// Keypad PIN laci kas - mirror mobile `cash_pin_sheet.dart`. Keypad angka sendiri
+// (bukan keyboard device); begitu digit penuh (4/6) langsung diproses - kasir cepat,
 // orang lain sulit mengintip. Dua mode:
 //  - verify : cocokkan PIN lewat server (POST /admin/cash/drawer/pin/verify) → onDone(true).
 //  - create : pilih panjang (4/6) → ketik → konfirmasi → onDone(pin).
@@ -145,7 +145,7 @@ export function CashPinDialog({
     setPin((p) => p.slice(0, -1));
   }, [pin.length]);
 
-  // Keyboard fisik juga boleh (angka, backspace, Esc) — nyaman di desktop.
+  // Keyboard fisik juga boleh (angka, backspace, Esc) - nyaman di desktop.
   useEffect(() => {
     if (phase === "choose") return;
     const onKey = (e: KeyboardEvent) => {
@@ -158,7 +158,7 @@ export function CashPinDialog({
   }, [phase, press, backspace, onCancel]);
 
   // Portal ke <body> + z di atas Dialog (overlay z-120 / konten z-130): keypad
-  // sering dibuka DARI dalam dialog lain (mis. panel Kas) — tanpa ini tertimpa.
+  // sering dibuka DARI dalam dialog lain (mis. panel Kas) - tanpa ini tertimpa.
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="pointer-events-auto fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/70 p-0 sm:p-6">

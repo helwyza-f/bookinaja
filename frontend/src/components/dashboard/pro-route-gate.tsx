@@ -7,16 +7,16 @@ import { getAdminRouteGate, type AdminSessionUser } from "@/lib/admin-access";
 // Judul & manfaat per halaman Pro (paritas FeatureGateWall mobile).
 const COPY: { prefix: string; title: string; description: string }[] = [
   { prefix: "/admin/settings/staff", title: "Kelola tim & akses", description: "Tambah akun staf dengan peran & hak akses masing-masing." },
-  { prefix: "/admin/inventory", title: "Stok & resep", description: "Lacak stok bahan & menu, restock, stock opname, dan resep — bahan terpotong otomatis." },
+  { prefix: "/admin/inventory", title: "Stok & resep", description: "Lacak stok bahan & menu, restock, stock opname, dan resep - bahan terpotong otomatis." },
   { prefix: "/admin/settings/loyalty", title: "Program loyalti pelanggan", description: "Kartu stempel, member & reward agar pelanggan balik lagi." },
   { prefix: "/admin/loyalty", title: "Program loyalti pelanggan", description: "Kartu stempel, member & reward agar pelanggan balik lagi." },
   { prefix: "/admin/settings/pricing-rules", title: "Aturan harga fleksibel", description: "Atur harga happy hour / jam sibuk otomatis berdasarkan hari & jam." },
-  { prefix: "/admin/analytics", title: "Analitik lanjutan", description: "Kapan paling ramai, unit & menu yang laku, dan pelanggan rutin yang mulai hilang — lengkap dengan saran." },
+  { prefix: "/admin/analytics", title: "Analitik lanjutan", description: "Kapan paling ramai, unit & menu yang laku, dan pelanggan rutin yang mulai hilang - lengkap dengan saran." },
   { prefix: "/admin/settings/bogo-promos", title: "Promo BOGO", description: "Beli 1 gratis 1 otomatis di jam yang sama." },
 ];
 
 /**
- * Layar gate seragam untuk halaman fitur Pro yang terkunci plan — dipasang
+ * Layar gate seragam untuk halaman fitur Pro yang terkunci plan - dipasang
  * sekali di layout admin (paritas FeatureGateWall mobile). Penegakan asli
  * tetap 403 server. null = halaman boleh dirender normal.
  */

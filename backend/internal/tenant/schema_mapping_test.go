@@ -14,7 +14,7 @@ import (
 // `SELECT * FROM tenants` dengan sqlx mode aman (tanpa .Unsafe()), sehingga
 // SETIAP kolom tabel `tenants` WAJIB punya field tujuan di struct Tenant.
 // Kalau ada kolom yang tak dipetakan, seluruh scan gagal ("missing destination
-// name ...") dan /admin/profile balas 404 untuk tenant yang belum ter-cache —
+// name ...") dan /admin/profile balas 404 untuk tenant yang belum ter-cache -
 // mis. saat onboarding workspace baru. (Regresi ini pernah terjadi karena
 // migrasi 000076 menambah kolom cash_drawer_* tanpa memetakannya ke struct.)
 //
@@ -25,7 +25,7 @@ func TestTenantStructMapsEveryColumn(t *testing.T) {
 
 	cols := collectTenantColumnsFromMigrations(t, migDir)
 	if len(cols) == 0 {
-		t.Fatalf("tidak menemukan kolom tenants di %s — cek path/parsing migrasi", migDir)
+		t.Fatalf("tidak menemukan kolom tenants di %s - cek path/parsing migrasi", migDir)
 	}
 
 	mapped := structDBTags(reflect.TypeOf(Tenant{}))

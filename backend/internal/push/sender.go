@@ -31,7 +31,7 @@ type Sender struct {
 
 func NewSenderFromEnv() *Sender {
 	raw := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_JSON"))
-	// Base64 dari JSON — paling praktis untuk secret satu-baris (Docker/.env).
+	// Base64 dari JSON - paling praktis untuk secret satu-baris (Docker/.env).
 	if raw == "" {
 		if b64 := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")); b64 != "" {
 			if dec, err := base64.StdEncoding.DecodeString(b64); err == nil {

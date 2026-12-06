@@ -40,7 +40,7 @@ func (h *Handler) Webhook(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// XenditWebhook POST /api/webhooks/xendit — callback invoice & QR (langganan).
+// XenditWebhook POST /api/webhooks/xendit - callback invoice & QR (langganan).
 func (h *Handler) XenditWebhook(c *gin.Context) {
 	expected := strings.TrimSpace(os.Getenv("XENDIT_CALLBACK_TOKEN"))
 	if expected == "" {

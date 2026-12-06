@@ -832,7 +832,7 @@ export function updatePlanPricing(plans: Record<string, PlanPricingEntry>) {
 }
 
 // =============================================================================
-// BILLING LIFECYCLE — durasi trial & ambang eskalasi grace (period/phase)
+// BILLING LIFECYCLE - durasi trial & ambang eskalasi grace (period/phase)
 // =============================================================================
 export type BillingLifecycle = {
   trial_days: number;

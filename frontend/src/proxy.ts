@@ -81,7 +81,7 @@ export default async function proxy(req: NextRequest) {
   ) {
     if (
       path.startsWith("/user") ||
-      // /t/<slug>/... (terms, privacy, halaman kanonik) hanya ada di apex —
+      // /t/<slug>/... (terms, privacy, halaman kanonik) hanya ada di apex -
       // link relatif dari footer tenant di subdomain dulu jadi 404.
       path.startsWith("/t/") ||
       path.startsWith("/tenants") ||

@@ -6,7 +6,7 @@ class PosPaymentMethod {
   final String label;
   final String category; // cash | qris | bank_transfer | ...
   final String verificationType; // cash | manual | gateway | auto
-  final String channel; // online | offline — online TAK boleh dibayar di kasir
+  final String channel; // online | offline - online TAK boleh dibayar di kasir
   final String provider; // mis. bookinaja_qris_static (platform-managed)
   final String instructions;
 
@@ -28,7 +28,7 @@ class PosPaymentMethod {
   /// Butuh unggah bukti + verifikasi admin (transfer/QRIS statis).
   bool get isManual => !isCash && verificationType.toLowerCase() == 'manual';
 
-  /// Metode online (mis. QRIS Bookinaja platform) — HANYA untuk pembayaran
+  /// Metode online (mis. QRIS Bookinaja platform) - HANYA untuk pembayaran
   /// customer, diverifikasi tim Bookinaja; kasir tak bisa menyelesaikannya.
   bool get isOnline => channel.toLowerCase() == 'online';
 
@@ -37,7 +37,7 @@ class PosPaymentMethod {
       provider.toLowerCase() == 'bookinaja_qris_static' ||
       code.toLowerCase() == 'bookinaja_qris_static';
 
-  /// QRIS otomatis Bookinaja Pay — QR dinamis di layar kasir, lunas via webhook.
+  /// QRIS otomatis Bookinaja Pay - QR dinamis di layar kasir, lunas via webhook.
   bool get isAutoQris => code.toLowerCase() == 'bookinaja_qris';
 
   factory PosPaymentMethod.fromJson(Map<String, dynamic> j) {
@@ -53,7 +53,7 @@ class PosPaymentMethod {
   }
 }
 
-/// Percobaan pembayaran (transfer/QRIS manual) — bisa membawa bukti (proof_url).
+/// Percobaan pembayaran (transfer/QRIS manual) - bisa membawa bukti (proof_url).
 class PosPaymentAttempt {
   final String id;
   final String methodLabel;
@@ -164,7 +164,7 @@ class PosOrder {
   final String customerPhone;
   final String notes; // catatan pemesan (mis. untuk dapur)
   final String fulfillmentStatus; // placed | preparing | ready (self-order)
-  final bool byStaff; // dibuat staff (kasir) — bukan dipesan customer sendiri
+  final bool byStaff; // dibuat staff (kasir) - bukan dipesan customer sendiri
 
   const PosOrder({
     required this.id,
@@ -320,7 +320,7 @@ class PosOrder {
     );
   }
 
-  /// Nama metode bayar yang layak-tampil (struk, WA, ringkasan) — jangan pernah
+  /// Nama metode bayar yang layak-tampil (struk, WA, ringkasan) - jangan pernah
   /// mencetak kode mentah (mis. "custom_mu9mnso6"). Lihat [resolvePaymentMethodLabel].
   String get paymentMethodDisplay =>
       resolvePaymentMethodLabel(paymentMethod, paymentMethodLabel);

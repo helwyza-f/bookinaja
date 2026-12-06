@@ -1,4 +1,4 @@
-# Program Loyalti — Spec Modul Terpadu
+# Program Loyalti - Spec Modul Terpadu
 
 Status: draft · Greenfield (belum ada tenant loyalti lama, tak perlu migrasi) · 2026-10-19
 
@@ -10,7 +10,7 @@ stempel" menjadi **"Program Loyalti"**; di dalamnya tenant memilih satu tipe.
 
 ## 1. Prinsip
 
-1. **Satu modul** — `backend/internal/loyalty`, `mobile/.../loyalty/`, web
+1. **Satu modul** - `backend/internal/loyalty`, `mobile/.../loyalty/`, web
    `/admin/settings/loyalty` + customer `/kartu`. Tidak ada modul `membership`
    terpisah atau sistem points berdiri sendiri.
 2. **Satu tenant → satu program → satu `kind`.** `loyalty_programs.tenant_id`
@@ -87,16 +87,16 @@ Catatan desain:
 ## 3. Mesin bersama (service)
 
 `backend/internal/loyalty`:
-- `engine.go` — logika per-`kind` (satu switch): `accrue`, `redeemable`, `redeem`,
+- `engine.go` - logika per-`kind` (satu switch): `accrue`, `redeemable`, `redeem`,
   `computeTier`. Murni → mudah diuji.
 - `service.go`:
-  - `Earn(ctx, tenantID, customerID, event)` — idempoten via `idempotency_key`.
+  - `Earn(ctx, tenantID, customerID, event)` - idempoten via `idempotency_key`.
     Baca `kind` program, terapkan accrual, tulis ledger, update `counter`.
-  - `Redeem(ctx, cardToken, action, amount, actor)` — validasi & terapkan
+  - `Redeem(ctx, cardToken, action, amount, actor)` - validasi & terapkan
     (reset stempel saat reward, potong poin/sesi/saldo, tandai kupon terpakai).
   - `CardFor(ctx, tenantID, customerID)` → bikin kartu bila belum ada (lazy),
     kembalikan state.
-  - `UpsertProgram(ctx, tenantID, kind, config)` — set/ubah tipe & config.
+  - `UpsertProgram(ctx, tenantID, kind, config)` - set/ubah tipe & config.
 - `repository.go` / `handler.go` / `model.go`.
 
 **Titik earn** (satu panggilan, gantikan hook stempel + accrual poin lama):
@@ -108,11 +108,11 @@ dipanggil saat booking selesai/lunas dan sale selesai →
 
 ---
 
-## 4. Per tipe — konsep, config, earn/redeem, tampilan, implementasi
+## 4. Per tipe - konsep, config, earn/redeem, tampilan, implementasi
 
 Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
 
-### 4.1 Stempel (`stamp`) — 🟢 termudah · **Fase 0**
+### 4.1 Stempel (`stamp`) - 🟢 termudah · **Fase 0**
 - **Konsep:** kumpulkan stempel sampai target → dapat hadiah, lalu reset.
 - **Config:** `{ target:10, trigger:"booking"|"sale"|"amount", min_amount?, reward_label:"Gratis 1 jam" }`.
 - **Earn:** +1 per event memenuhi `trigger` (mis. tiap booking lunas; atau tiap
@@ -124,7 +124,7 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
 - **Implementasi:** counter murni, tanpa uang/checkout. End-to-end tercepat;
   membuktikan arsitektur.
 
-### 4.2 Poin (`points`) — 🟢 earn mudah / 🟡 redeem · **Fase 1**
+### 4.2 Poin (`points`) - 🟢 earn mudah / 🟡 redeem · **Fase 1**
 - **Konsep:** kumpulkan poin dari belanja, tukar jadi diskon/hadiah.
 - **Config:** `{ earn_rate:{per_amount:10000, points:1}, redeem:{ mode:"rp"|"catalog", rp_per_point?, catalog?:[{points, reward}] } }`.
 - **Earn:** `points += floor(amount / per_amount) * points` saat transaksi lunas.
@@ -135,11 +135,11 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
 - **Implementasi:** earn gampang; *redeem* yang bikin medium karena menyentuh
   perhitungan tagihan. Bisa dipecah: earn (Fase 1a) → redeem (Fase 1b).
 
-### 4.3 Tier (`tier`) — 🟡 sedang · **Fase 2**
+### 4.3 Tier (`tier`) - 🟡 sedang · **Fase 2**
 - **Konsep:** level status (mis. Silver/Gold/Platinum) dihitung dari akumulasi
   spend/poin/kunjungan pada jendela waktu; tiap tier punya benefit.
 - **Config:** `{ basis:"spend"|"points"|"visits", window_days:365, tiers:[{name:"Gold", min:1000000, benefit:{discount_pct:10}}] }`.
-- **Earn:** tak ada counter manual — `computeTier` jalan saat transaksi/periodik,
+- **Earn:** tak ada counter manual - `computeTier` jalan saat transaksi/periodik,
   set `tier_label`.
 - **Redeem:** benefit **otomatis** (mis. Gold → diskon 10% via pricing audience).
 - **Kartu customer:** "Gold · 1.200 lagi ke Platinum" (read-only).
@@ -148,7 +148,7 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
   (bisa jembatan ke engine pricing/audience yang sudah ada). Read-only card mudah;
   "benefit nyata" yang bikin medium.
 
-### 4.4 Kupon (`coupon`) — 🟡 sedang · **Fase 2**
+### 4.4 Kupon (`coupon`) - 🟡 sedang · **Fase 2**
 - **Konsep:** kartu menampung voucher personal (mis. "20% off", "Gratis kopi").
 - **Config:** `{ coupons:[{code?, label, effect, one_time:true, expires_days}], issuance:[{on:"birthday"|"after_n_visits"|"manual", ...}] }`.
 - **Penyimpanan:** tabel pendamping `loyalty_coupons` (card_id, label, effect,
@@ -159,7 +159,7 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
 - **Aksi kasir:** scan → validasi → pakai.
 - **Implementasi:** overlap dgn `promo`; perlu mesin issuance + lacak sekali-pakai.
 
-### 4.5 Paket kunjungan (`visit_pack`) — 🟡 sedang · **Fase 3**
+### 4.5 Paket kunjungan (`visit_pack`) - 🟡 sedang · **Fase 3**
 - **Konsep:** beli N sesi di muka (mis. 10 kelas/pertemuan), terpakai per kunjungan.
   (= prabayar GOR "99rb × pertemuan".)
 - **Config:** `{ sessions:10, price: 792000, validity_days:90 }`.
@@ -173,7 +173,7 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
   lalu konsumsi saat booking. Perlu kaitkan ke alur booking (booking boleh dibayar
   dengan sesi). Medium.
 
-### 4.6 Saldo / prepaid (`balance`) — 🔴 paling berat · **Ditunda**
+### 4.6 Saldo / prepaid (`balance`) - 🔴 paling berat · **Ditunda**
 - **Konsep:** dompet nilai uang; top-up lalu bayar pakai saldo.
 - **Config:** `{ topup_options:[50000,100000], bonus:[{min:100000, extra:10000}] }`.
 - **Earn (top-up):** customer **membayar** untuk mengisi saldo → butuh payment
@@ -183,14 +183,14 @@ Tiap bagian memakai kerangka sama. "Kesulitan" & "Fase" memandu urutan rilis.
   pembayaran yang masih transisi (BYO gateway / xenPlatform review), plus aspek
   kepercayaan/legal & rekonsiliasi. Risiko tinggi. Tampil "segera hadir".
 
-### 4.7 Membership / langganan (`membership`) — 🔴 berat (auto-renew) · **Ditunda**
+### 4.7 Membership / langganan (`membership`) - 🔴 berat (auto-renew) · **Ditunda**
 - **Konsep:** status aktif berlangganan (bulanan/tahunan) dengan perks.
 - **Config:** `{ price, period:"monthly"|"yearly", perks:{...}, auto_renew:true }`.
 - **Earn (langganan):** bayar periode → `status=active`, `valid_until=now+period`.
 - **Redeem:** perks/akses selama aktif.
 - **Kenapa ditunda:** `auto_renew` = recurring billing + scheduler + dunning,
   bergantung stack bayar. Versi **manual-renew** sebetulnya sedang (status + tanggal
-  + bayar manual) — bisa dipertimbangkan lebih awal bila diperlukan. Default: tunda.
+  + bayar manual) - bisa dipertimbangkan lebih awal bila diperlukan. Default: tunda.
 
 ---
 
@@ -213,7 +213,7 @@ GET    /public/loyalty/card?tenant_id=  -> satu kartu di tenant tsb (DTO seragam
 
 ---
 
-## 6. DTO seragam — `LoyaltyCardView`
+## 6. DTO seragam - `LoyaltyCardView`
 
 Satu bentuk untuk 7 tipe; UI render dari sini.
 ```jsonc
@@ -239,9 +239,9 @@ Satu bentuk untuk 7 tipe; UI render dari sini.
 
 | Surface | Lokasi | Isi |
 |---|---|---|
-| **Admin — Program Loyalti** | web `/admin/settings/loyalty`, mobile `more_hub` | pemilih tipe (info singkat tiap tipe) + form config adaptif + peringatan ganti-tipe. Ganti nama entri "Kartu stempel". |
-| **Customer — Kartu Saya** | mobile + web `/kartu` | dompet bertumpuk (satu kartu/tenant) + kartu terbuka (render per-kind + QR). |
-| **Kasir — Scan** | web/mobile kasir | panel hasil scan: state kartu + tombol aksi adaptif (check-in/+stempel/tambah poin/potong saldo/pakai kupon). |
+| **Admin - Program Loyalti** | web `/admin/settings/loyalty`, mobile `more_hub` | pemilih tipe (info singkat tiap tipe) + form config adaptif + peringatan ganti-tipe. Ganti nama entri "Kartu stempel". |
+| **Customer - Kartu Saya** | mobile + web `/kartu` | dompet bertumpuk (satu kartu/tenant) + kartu terbuka (render per-kind + QR). |
+| **Kasir - Scan** | web/mobile kasir | panel hasil scan: state kartu + tombol aksi adaptif (check-in/+stempel/tambah poin/potong saldo/pakai kupon). |
 
 Pemilih tipe menampilkan info singkat 1 baris tiap tipe (dari §4). Tipe berstatus
 "segera hadir" tampil nonaktif.
@@ -250,21 +250,21 @@ Pemilih tipe menampilkan info singkat 1 baris tiap tipe (dari §4). Tipe berstat
 
 ## 8. Fase implementasi
 
-- **Fase 0** — fondasi modul `loyalty` + migrasi (programs/cards/ledger + enum) +
+- **Fase 0** - fondasi modul `loyalty` + migrasi (programs/cards/ledger + enum) +
   setting "Program Loyalti" (pemilih tipe) + mesin Earn/Redeem + endpoint scan +
   **tipe `stamp` jalan penuh** (config → earn hook → kartu customer → scan kasir).
   Tipe lain ter-scaffold (enum + config schema), logika "segera hadir".
-- **Fase 1** — `points` (1a earn, 1b redeem di checkout).
-- **Fase 2** — `coupon` + `tier` (+ jembatan benefit tier ke pricing).
-- **Fase 3** — `visit_pack` (sekalian tuntaskan prabayar GOR).
-- **Ditunda** — `balance` & `membership (auto-renew)` sampai stack pembayaran settle
+- **Fase 1** - `points` (1a earn, 1b redeem di checkout).
+- **Fase 2** - `coupon` + `tier` (+ jembatan benefit tier ke pricing).
+- **Fase 3** - `visit_pack` (sekalian tuntaskan prabayar GOR).
+- **Ditunda** - `balance` & `membership (auto-renew)` sampai stack pembayaran settle
   (xenPlatform live).
 
 ---
 
 ## 9. Keputusan & risiko
 
-- **Satu tipe per tenant** (disepakati) — model bersih, tak perlu N-kartu.
+- **Satu tipe per tenant** (disepakati) - model bersih, tak perlu N-kartu.
 - **Ganti tipe** = reset progress + arsip ledger (konversi tidak dilakukan).
 - **Tier vs CRM `customers.tier`**: tier loyalti adalah `kind` kartu bila dipilih;
   `customers.tier` tetap atribut segmentasi CRM terpisah (hindari dobel makna).

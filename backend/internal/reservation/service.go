@@ -96,7 +96,7 @@ func actorIDString(id *uuid.UUID) string {
 }
 
 // auditBooking menulis entri log aktivitas terpusat untuk aksi booking oleh
-// staff/owner. Aksi oleh customer/sistem (UserID nil) dilewati — feed ini untuk
+// staff/owner. Aksi oleh customer/sistem (UserID nil) dilewati - feed ini untuk
 // akuntabilitas tim, bukan aksi customer.
 func (s *Service) auditBooking(ctx context.Context, tenantID, bookingID uuid.UUID, actor ActorContext, action string) {
 	if actor.UserID == nil {
@@ -118,7 +118,7 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 	}
 
 	if !fonnte.ServerReceiptAllowed(tenantID.String()) {
-		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan — kirim nota dari WhatsApp kamu sendiri")
+		return nil, errors.New("pengiriman lewat nomor Bookinaja dimatikan - kirim nota dari WhatsApp kamu sendiri")
 	}
 	receipt, err := s.repo.GetReceiptContext(ctx, bookingID, tenantID)
 	if err != nil {
@@ -168,7 +168,7 @@ func buildReceiptMessage(receipt *ReceiptContext) string {
 	return msg
 }
 
-// ReceiptWordmark — baris "powered by" di bawah nota paket non-Pro.
+// ReceiptWordmark - baris "powered by" di bawah nota paket non-Pro.
 const ReceiptWordmark = "powered by Bookinaja"
 
 func renderReceiptTemplate(receipt *ReceiptContext) string {
@@ -225,7 +225,7 @@ func renderReceiptTemplate(receipt *ReceiptContext) string {
 	return template
 }
 
-// receiptRealDue = sisa tagihan sebenarnya (total − dibayar; 0 bila lunas) —
+// receiptRealDue = sisa tagihan sebenarnya (total − dibayar; 0 bila lunas) -
 // sama dengan "Belum dibayar" di detail booking.
 func receiptRealDue(r *ReceiptContext) float64 {
 	if strings.EqualFold(strings.TrimSpace(r.PaymentStatus), "settled") {
@@ -250,7 +250,7 @@ type receiptLine struct {
 	qty      int
 	total    float64
 	unitHint float64
-	// Opsi menu (Gelas/Cup) dari order_items.metadata — beda opsi = baris beda.
+	// Opsi menu (Gelas/Cup) dari order_items.metadata - beda opsi = baris beda.
 	opts []fnboption.Selected
 }
 
@@ -284,7 +284,7 @@ func receiptIndentRow(left, right string) string {
 	return left + strings.Repeat(" ", max(width-len(left)-len(right), 1)) + right
 }
 
-// formatReceiptOptionItem — paritas nota web/mobile:
+// formatReceiptOptionItem - paritas nota web/mobile:
 //
 //	Black peach 250ml
 //	  1 x Rp32.000          Rp32.000
@@ -325,7 +325,7 @@ func formatReceiptOptionItem(it receiptLine) []string {
 }
 
 // mergeReceiptLines menggabung baris bernama sama (mis. tambah durasi beberapa
-// kali) — sama dengan Rincian di detail booking.
+// kali) - sama dengan Rincian di detail booking.
 func mergeReceiptLines(in []receiptLine) []receiptLine {
 	idx := map[string]int{}
 	out := make([]receiptLine, 0, len(in))
@@ -613,7 +613,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
-	// Tukar poin (Fase 1b) — XOR promo: pratinjau diskon agar DP akurat. Hanya baca
+	// Tukar poin (Fase 1b) - XOR promo: pratinjau diskon agar DP akurat. Hanya baca
 	// config program (rp_per_point), tak cek saldo (final dibatasi saldo saat create).
 	if req.LoyaltyPoints > 0 && discountAmount == 0 && grandTotal > 0 {
 		if disc, derr := s.repo.PointsDiscountValue(ctx, tID, int64(req.LoyaltyPoints), int64(grandTotal)); derr == nil && disc > 0 {
@@ -626,7 +626,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
-	// Tebus hadiah stempel (XOR promo/poin) — pratinjau diskon ber-cap reward_value
+	// Tebus hadiah stempel (XOR promo/poin) - pratinjau diskon ber-cap reward_value
 	// agar DP akurat. Hanya baca config; kepenuhan kartu diverifikasi saat create.
 	if req.LoyaltyReward && discountAmount == 0 && grandTotal > 0 {
 		if disc, derr := s.repo.RewardDiscountValue(ctx, tID, int64(grandTotal)); derr == nil && disc > 0 {
@@ -696,7 +696,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 				inputs = *req.FormAnswers
 			}
 			// Wajib hanya ditegakkan utk booking customer. Admin (booking manual,
-			// web & mobile) boleh melewati — jawaban bisa dilengkapi belakangan.
+			// web & mobile) boleh melewati - jawaban bisa dilengkapi belakangan.
 			answers, ferr := bookingform.Resolve(qs, inputs, req.FormAnswers != nil && !isManualWalkIn)
 			if ferr != nil {
 				return nil, nil, ferr
@@ -798,7 +798,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	// Aturan harga fleksibel (Pro) — hanya pada harga baris DASAR (bukan add-on),
+	// Aturan harga fleksibel (Pro) - hanya pada harga baris DASAR (bukan add-on),
 	// SEBELUM promo. Dorman bila plan tak berhak. Snapshot disimpan agar nota/
 	// laporan/refund konsisten walau aturan diubah kemudian.
 	isMember := s.repo.IsMember(ctx, tID, cust.ID)
@@ -866,7 +866,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	// Tukar poin loyalti (Fase 1b) — XOR promo: hanya bila tak pakai promo. Hook
+	// Tukar poin loyalti (Fase 1b) - XOR promo: hanya bila tak pakai promo. Hook
 	// membatasi poin ke saldo customer & ke subtotal (tak buang poin). Diam-diam
 	// no-op bila program bukan tipe poin / saldo kurang → booking tetap jalan.
 	loyaltyPointsUsed := 0
@@ -1154,7 +1154,7 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 		return err
 	}
 	if status == "no_show" && time.Now().Before(booking.StartTime) {
-		return errors.New("BELUM WAKTUNYA — JADWAL BOOKING BELUM LEWAT")
+		return errors.New("BELUM WAKTUNYA - JADWAL BOOKING BELUM LEWAT")
 	}
 
 	if err := s.repo.UpdateStatus(ctx, bID, tID, status, actor); err != nil {
@@ -1264,7 +1264,7 @@ func (s *Service) revokeOrphanedBogoFree(ctx context.Context, tenantID, customer
 
 // Reschedule memindahkan jam/tanggal booking (resource tetap sama) tanpa
 // menyentuh status atau histori pembayaran. Hanya booking yang belum berjalan
-// (pending/confirmed) yang boleh dijadwal ulang — sesi yang sudah aktif harus
+// (pending/confirmed) yang boleh dijadwal ulang - sesi yang sudah aktif harus
 // diselesaikan/dibatalkan lewat jalur normal.
 func (s *Service) Reschedule(ctx context.Context, id, tenantID string, newStart, newEnd time.Time, reason string, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
@@ -1943,7 +1943,7 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 
 // GetResourceSlotInterval mengembalikan granularitas jam-mulai resource (menit
 // antar-slot kandidat). 0 = "Auto" (klien menurunkan dari durasi paket). Kembali
-// 0 (Auto) bila tak diset / invalid — bukan 30, agar default aman = back-to-back.
+// 0 (Auto) bila tak diset / invalid - bukan 30, agar default aman = back-to-back.
 func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string) int {
 	rID, err := uuid.Parse(resourceID)
 	if err != nil || s == nil || s.resourceRepo == nil {
@@ -1958,7 +1958,7 @@ func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string
 
 // autoFineStepMin = granularitas jam-mulai default ("Auto"): halus 15 menit
 // supaya customer bisa mulai kapan pun slot kosong (mis. paket 75m bisa mulai
-// 09:15) — lepas dari durasi paket.
+// 09:15) - lepas dari durasi paket.
 const autoFineStepMin = 15
 
 // effectiveSlotStep = granularitas jam-mulai EFEKTIF.
@@ -1988,7 +1988,7 @@ func effectiveSlotStep(intervalMin, durationMin int) int {
 
 // validateStartAlignment menolak jam-mulai yang tidak sejajar interval slot
 // efektif (relatif jam buka). Ini jaring pengaman tingkat server agar interval
-// jadi aturan nyata, bukan sekadar filter UI — klien lama/bug/panggilan API
+// jadi aturan nyata, bukan sekadar filter UI - klien lama/bug/panggilan API
 // langsung tak bisa menembus. Dilewati untuk unit inter-hari & walk-in manual.
 // effectiveWindow = jendela operasional efektif dlm menit [openMin, closeMin).
 //   - is24h            → 00:00–24:00 (buka penuh).
@@ -2219,7 +2219,7 @@ func (s *Service) GetDetailForCustomer(ctx context.Context, id, tenantID, custom
 	// Fallback: token sesi customer meng-embed tenant tertentu (mis. dari sesi
 	// login sebelumnya untuk tenant lain), tapi booking ini milik customer yang
 	// sama di tenant berbeda. Lookup ber-tenant bisa 404 keliru padahal booking
-	// itu miliknya. Coba lookup global (cek customer saja) sebelum menyerah —
+	// itu miliknya. Coba lookup global (cek customer saja) sebelum menyerah -
 	// kepemilikan tetap dijaga lewat customer_id.
 	if errors.Is(err, sql.ErrNoRows) {
 		detail, err = s.repo.FindByIDForCustomerGlobal(ctx, bID, cID)
@@ -2268,7 +2268,7 @@ func evaluateCustomerReschedule(policy CancellationPolicy, status string, startT
 
 // evaluateCustomerCancel menentukan apakah booking boleh dibatalkan customer
 // sekarang. Gerbang: status termasuk allowed + belum lewat cutoff, DAN salah
-// satu dari — tenant mengaktifkan pembatalan mandiri, ATAU belum ada uang masuk
+// satu dari - tenant mengaktifkan pembatalan mandiri, ATAU belum ada uang masuk
 // (paidAmount <= 0). Booking yang belum dibayar tak menimbulkan kewajiban/refund
 // apa pun, jadi customer selalu boleh membatalkannya (tetap tunduk cutoff),
 // terlepas dari toggle tenant yang defaultnya nonaktif.
@@ -2650,7 +2650,7 @@ func calculateDepositAmount(grandTotal float64, enabled bool, percentage float64
 func resolveBookingLifecycle(grandTotal float64, paymentMode string, dpPercentage float64) (status string, depositAmount float64, paidAmount float64, balanceDue float64, paymentStatus string, paymentMethod string) {
 	// Booking gratis sepenuhnya (mis. BOGO beli 1 gratis 1, atau tertutup penuh
 	// promo/poin/hadiah): tak ada yang ditagih. Langsung confirmed & lunas TANPA
-	// hold — kalau dibiarkan 'pending' + hold, scheduler akan meng-auto-cancel-nya
+	// hold - kalau dibiarkan 'pending' + hold, scheduler akan meng-auto-cancel-nya
 	// karena "belum dibayar", padahal memang nol. Berlaku lintas mode bayar.
 	if grandTotal <= 0 {
 		return "confirmed", 0, 0, 0, "paid", ""
@@ -2704,7 +2704,7 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 		if currentStatus != "pending" {
 			return errors.New("HANYA BOOKING PENDING YANG BISA DIKONFIRMASI")
 		}
-		// Boleh walau DP belum masuk: "Kunci slot (DP menyusul)" — slot aman dari
+		// Boleh walau DP belum masuk: "Kunci slot (DP menyusul)" - slot aman dari
 		// auto-batal, tapi sesi tetap tak bisa dimulai sebelum DP / override.
 		return nil
 	}
@@ -2774,7 +2774,7 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 }
 
 // ApplyCancelRefundChoice: pilihan admin saat membatalkan booking yang sudah
-// dibayar menimpa kebijakan default tenant — refund=true → masuk "Perlu
+// dibayar menimpa kebijakan default tenant - refund=true → masuk "Perlu
 // refund"; false → uang hangus (pendapatan). No-op bila belum ada pembayaran.
 func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID string, refund bool) {
 	bID, err := uuid.Parse(id)
@@ -2785,7 +2785,7 @@ func (s *Service) ApplyCancelRefundChoice(ctx context.Context, id, tenantID stri
 	if err != nil {
 		return
 	}
-	reason := "Booking dibatalkan admin — dana dikembalikan ke pelanggan."
+	reason := "Booking dibatalkan admin - dana dikembalikan ke pelanggan."
 	_, _ = s.repo.db.ExecContext(ctx, `UPDATE bookings
 		SET needs_refund = $3,
 			needs_refund_reason = CASE WHEN $3 THEN $4 ELSE NULL END,
@@ -2805,7 +2805,7 @@ func (s *Service) ensureItemsEditable(ctx context.Context, bID, tID uuid.UUID) (
 		return nil, errors.New("BOOKING TIDAK DITEMUKAN")
 	}
 	if !computeAllowedActions(detail, time.Now(), false).EditItems {
-		return nil, errors.New("RINCIAN TERKUNCI — BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
+		return nil, errors.New("RINCIAN TERKUNCI - BOOKING SUDAH LUNAS, MENUNGGU VERIFIKASI, ATAU BELUM DIMULAI")
 	}
 	return detail, nil
 }

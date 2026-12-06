@@ -1,4 +1,4 @@
-// Metadata tampilan blog (kategori, sampul ilustratif, artikel terkait) —
+// Metadata tampilan blog (kategori, sampul ilustratif, artikel terkait) -
 // dipisah dari posts.ts supaya konten artikel tetap murni data.
 import {
   Camera,
@@ -114,7 +114,7 @@ export function headingId(text: string): string {
     .slice(0, 60);
 }
 
-/** Sampul ilustratif (gradien kategori + ikon) — pengganti foto. */
+/** Sampul ilustratif (gradien kategori + ikon) - pengganti foto. */
 export function BlogCover({
   post,
   size = "md",

@@ -3,7 +3,7 @@
  *
  * Shared utility to dynamically load Midtrans Snap.js using either:
  * - Tenant BYO credentials (fetched from /public/payment-gateway/:tenantId)
- * - Platform credentials (env vars — used only for subscription checkout)
+ * - Platform credentials (env vars - used only for subscription checkout)
  *
  * The loader injects a <script> tag once per (clientKey, environment) pair
  * and caches the resulting snap object for the page lifecycle.
@@ -47,7 +47,7 @@ function injectSnapScript(
   if (existing) {
     const existingKey = existing.getAttribute("data-client-key");
     if (existingKey === clientKey) {
-      // Same key — just wait for it
+      // Same key - just wait for it
       if (getWindowSnap()) return Promise.resolve(getWindowSnap());
       return new Promise((resolve) => {
         existing.addEventListener("load", () => resolve(getWindowSnap()), {
@@ -55,7 +55,7 @@ function injectSnapScript(
         });
       });
     }
-    // Different key — remove old script, clear snap
+    // Different key - remove old script, clear snap
     existing.remove();
     (window as Window & { snap?: SnapInstance }).snap = undefined;
   }
@@ -126,7 +126,7 @@ export async function loadTenantSnap(
 
 /**
  * Load Snap.js using platform (Bookinaja) credentials from env vars.
- * Used only for subscription/billing checkout — money goes to Bookinaja.
+ * Used only for subscription/billing checkout - money goes to Bookinaja.
  */
 export async function loadPlatformSnap(): Promise<SnapInstance | null> {
   if (typeof window === "undefined") return null;

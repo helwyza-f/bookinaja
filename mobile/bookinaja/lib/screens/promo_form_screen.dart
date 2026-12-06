@@ -13,7 +13,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/time_picker_sheet.dart';
 
-/// Form buat / edit promo — versi mobile. Alih-alih form desktop dua kolom,
+/// Form buat / edit promo - versi mobile. Alih-alih form desktop dua kolom,
 /// pakai preview voucher hidup di atas, kartu diskon besar, lalu baris
 /// pengaturan yang membuka bottom-sheet fokus untuk aturan lanjutan.
 class PromoFormScreen extends StatefulWidget {
@@ -202,7 +202,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 const SizedBox(height: 14),
                 _activeCard(),
                 const SizedBox(height: 14),
-                _sectionTitle('Aturan', 'Semua opsional — ketuk untuk atur'),
+                _sectionTitle('Aturan', 'Semua opsional - ketuk untuk atur'),
                 _rulesCard(),
                 if (widget.isEdit) ...[
                   const SizedBox(height: 14),
@@ -263,7 +263,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                     style: BKText.small.copyWith(color: Colors.white70, letterSpacing: 1)),
               ]),
               const SizedBox(height: 10),
-              Text('Diskon ${_valueInt > 0 ? _discountLabel : '—'}',
+              Text('Diskon ${_valueInt > 0 ? _discountLabel : '-'}',
                   style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               Text(_validitySummary(),
@@ -363,7 +363,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Perilaku diskon',
                   style: BKText.bodyStrong),
-              Text(floating ? 'Floating — ikut naik bila total bertambah' : 'Locked — dihitung di booking awal',
+              Text(floating ? 'Floating - ikut naik bila total bertambah' : 'Locked - dihitung di booking awal',
                   style: BKText.smallN),
             ]),
           ),
@@ -503,7 +503,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     if (_redemptions.isNotEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 14),
-        child: Text('Promo ini sudah pernah dipakai, jadi tidak bisa dihapus — nonaktifkan saja.',
+        child: Text('Promo ini sudah pernah dipakai, jadi tidak bisa dihapus - nonaktifkan saja.',
             style: BKText.smallN),
       );
     }

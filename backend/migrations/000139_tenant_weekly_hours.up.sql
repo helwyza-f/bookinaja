@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS tenant_date_overrides (
 CREATE INDEX IF NOT EXISTS tenant_date_overrides_tenant_date_idx
   ON tenant_date_overrides (tenant_id, on_date);
 
--- CATATAN: TIDAK ada backfill. Jadwal per-hari bersifat OPT-IN — tenant default
+-- CATATAN: TIDAK ada backfill. Jadwal per-hari bersifat OPT-IN - tenant default
 -- memakai jam tetap global (tenants.open_time/close_time/is_24h). Baris
 -- tenant_weekly_hours baru dibuat saat owner mengaktifkan "jadwal per hari";
 -- resolver (GetOperatingWindowForDate) jatuh ke jam global saat tak ada baris.

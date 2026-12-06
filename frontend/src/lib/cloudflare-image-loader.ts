@@ -6,7 +6,7 @@
 //
 // Wired only when NEXT_PUBLIC_CF_IMAGES=1 (see next.config.ts). It REQUIRES the
 // "Transformations" feature to be enabled on the Cloudflare zone that serves the
-// CDN hosts below — until that is on, leave the flag unset so the built-in
+// CDN hosts below - until that is on, leave the flag unset so the built-in
 // Next.js optimizer stays in charge (no regression).
 //
 // Sources that are not on our CDN (Unsplash, local /public assets, data/blob
@@ -25,7 +25,7 @@ export default function cloudflareImageLoader({
   width,
   quality,
 }: LoaderArgs): string {
-  // Relative paths, data: and blob: URIs — nothing to rewrite.
+  // Relative paths, data: and blob: URIs - nothing to rewrite.
   if (!/^https?:\/\//i.test(src)) return src;
 
   let url: URL;

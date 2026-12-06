@@ -473,7 +473,7 @@ function AccountDialog({
           <DialogTitle>{acc?.tenant_name || "Memuat…"}</DialogTitle>
           <DialogDescription>
             {a ? ACCOUNT_STATUS_LABEL[a.status] || a.status : ""}
-            {a?.rejection_reason ? ` — ${a.rejection_reason}` : ""}
+            {a?.rejection_reason ? ` - ${a.rejection_reason}` : ""}
           </DialogDescription>
         </DialogHeader>
         {!acc ? (
@@ -484,7 +484,7 @@ function AccountDialog({
               {rows.map(([k, v]) => (
                 <div key={k} className="flex gap-3">
                   <dt className="w-24 shrink-0 text-muted-foreground">{k}</dt>
-                  <dd className="min-w-0 flex-1 break-words">{v || "—"}</dd>
+                  <dd className="min-w-0 flex-1 break-words">{v || "-"}</dd>
                 </div>
               ))}
             </dl>

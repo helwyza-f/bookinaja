@@ -21,12 +21,12 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
   // Cegah auto-buka form berulang saat daftar kosong (rebuild).
   bool _autoOpenedEmpty = false;
 
-  // Slug workspace yang sedang dimasuki — kartunya menampilkan spinner & kartu
+  // Slug workspace yang sedang dimasuki - kartunya menampilkan spinner & kartu
   // lain dinonaktifkan sampai transisi selesai.
   String? _entering;
 
   /// Masuk workspace MULUS (opsi C): resolve app_mode + setelan kas SEBELUM
-  /// transisi, jadi mendarat langsung di dashboard yang benar — tanpa splash.
+  /// transisi, jadi mendarat langsung di dashboard yang benar - tanpa splash.
   Future<void> _enter(Workspace w) async {
     if (_entering != null) return;
     setState(() => _entering = w.slug);
@@ -77,7 +77,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Selalu segarkan (diam-diam bila sudah ada cache) — status langganan
+      // Selalu segarkan (diam-diam bila sudah ada cache) - status langganan
       // bisa berubah dari luar app (mis. diset Lifetime oleh admin platform).
       final auth = context.read<AuthController>();
       auth.loadWorkspaces(silent: auth.workspaces.hasData);
@@ -174,7 +174,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
   }
 }
 
-/// Header sambutan — avatar inisial, nama, email, dan tombol keluar.
+/// Header sambutan - avatar inisial, nama, email, dan tombol keluar.
 class _Header extends StatelessWidget {
   final String name;
   final String email;
@@ -220,7 +220,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Kartu tambah workspace — CTA bergaya dashed di bawah daftar.
+/// Kartu tambah workspace - CTA bergaya dashed di bawah daftar.
 class _AddWorkspaceTile extends StatelessWidget {
   final VoidCallback onTap;
   const _AddWorkspaceTile({required this.onTap});
@@ -253,7 +253,7 @@ class _AddWorkspaceTile extends StatelessWidget {
   }
 }
 
-/// Empty state — belum punya workspace sama sekali.
+/// Empty state - belum punya workspace sama sekali.
 class _EmptyState extends StatelessWidget {
   final VoidCallback onCreate;
   const _EmptyState({required this.onCreate});
@@ -502,7 +502,7 @@ class _ArchiveDialogState extends State<_ArchiveDialog> {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           '${widget.expected} akan hilang dari daftar workspace dan halaman publiknya offline. '
-          'Data booking & transaksi tetap tersimpan — hubungi admin Bookinaja bila ingin memulihkannya.',
+          'Data booking & transaksi tetap tersimpan - hubungi admin Bookinaja bila ingin memulihkannya.',
           style: BKText.bodyN.copyWith(height: 1.4),
         ),
         const SizedBox(height: 14),

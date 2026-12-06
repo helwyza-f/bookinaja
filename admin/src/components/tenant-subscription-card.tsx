@@ -181,7 +181,7 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
         <div className="space-y-2 rounded-lg border p-4">
           <div className="font-medium">{isLifetime ? "Batas pelunasan Lifetime" : "Ubah tanggal berakhir"}</div>
           {isFree ? (
-            <p className="text-muted-foreground">Paket Free tak punya masa berlaku — ubah paket dulu.</p>
+            <p className="text-muted-foreground">Paket Free tak punya masa berlaku - ubah paket dulu.</p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -225,7 +225,7 @@ export function TenantSubscriptionCard({ tenantId, sub, onChanged }: { tenantId:
               <p className="text-xs text-muted-foreground">
                 {lifetimePending
                   ? "Tenant tampil Lifetime. Lewat tanggal ini & belum lunas → masuk masa tenggang biasa."
-                  : "Lunas — tanpa batas. Isi tanggal bila Lifetime dibayar cicil (batas pelunasan)."}
+                  : "Lunas - tanpa batas. Isi tanggal bila Lifetime dibayar cicil (batas pelunasan)."}
               </p>
               {lifetimePending && (
                 <Button size="sm" variant="outline" disabled={saving} onClick={() => void changePlan("lifetime")}>

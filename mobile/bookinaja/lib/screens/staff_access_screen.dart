@@ -10,7 +10,7 @@ import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/feature_gate_wall.dart';
 
-/// Staff & akses — kelola anggota tim dan peran (kumpulan izin). Desain native
+/// Staff & akses - kelola anggota tim dan peran (kumpulan izin). Desain native
 /// mobile: satu layar dengan dua segmen (Tim / Peran), FAB kontekstual, form
 /// full-screen. Bukan cermin tabel web.
 class StaffAccessScreen extends StatelessWidget {
@@ -87,7 +87,7 @@ class _StaffViewState extends State<_StaffView> {
     }
   }
 
-  // ── Segmented control (Tim / Peran) — indikator pil MELUNCUR ────────────────
+  // ── Segmented control (Tim / Peran) - indikator pil MELUNCUR ────────────────
   Widget _segment() {
     const items = [('Tim', Icons.people_outline), ('Peran', Icons.shield_outlined)];
     Widget seg(int i) {
@@ -493,7 +493,7 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-// Editor peran (tambah / ubah) — izin dikelompokkan & bertoggle
+// Editor peran (tambah / ubah) - izin dikelompokkan & bertoggle
 // ══════════════════════════════════════════════════════════════════════════
 
 class _RoleEditorScreen extends StatefulWidget {
@@ -529,7 +529,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
   }
 
   /// Izin induk yang membuat [key] otomatis menyala (mis. laporan keuangan ⇒
-  /// penjualan booking & kasir) — toggle-nya tampil menyala + terkunci.
+  /// penjualan booking & kasir) - toggle-nya tampil menyala + terkunci.
   String? _impliedBy(String key) {
     final parent = kRoleToggleImpliedBy[key];
     return parent != null && _perms.contains(parent) ? parent : null;
@@ -654,7 +654,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            // Preset cepat — hanya saat membuat peran baru (mulai dari 0).
+            // Preset cepat - hanya saat membuat peran baru (mulai dari 0).
             if (!_isEdit) _presets(cat),
             Row(children: [
               _label('IZIN AKSES'),
@@ -687,7 +687,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
     );
   }
 
-  /// Preset izin cepat untuk peran umum — dipotong ke katalog mode aktif.
+  /// Preset izin cepat untuk peran umum - dipotong ke katalog mode aktif.
   Widget _presets(List<PermissionGroup> cat) {
     final catalogKeys = cat.expand((g) => g.perms).map((p) => p.key).toSet();
     void apply(String name, Set<String> keys) => setState(() {

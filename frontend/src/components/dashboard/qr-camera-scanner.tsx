@@ -51,7 +51,7 @@ export function QrCameraScanner({
             return; // berhenti setelah satu deteksi; parent yang menutup
           }
         } catch {
-          /* frame gagal dibaca — lanjut */
+          /* frame gagal dibaca - lanjut */
         }
       }
       raf = requestAnimationFrame(() => void scan());

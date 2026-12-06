@@ -1,4 +1,4 @@
-// "Simpan ke kalender" untuk pelanggan — tanpa OAuth. Google Calendar lewat link
+// "Simpan ke kalender" untuk pelanggan - tanpa OAuth. Google Calendar lewat link
 // template (calendar.google.com/calendar/render?action=TEMPLATE), Apple/Outlook
 // lewat file .ics yang dibuat di browser.
 

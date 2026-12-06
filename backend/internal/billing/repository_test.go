@@ -58,7 +58,7 @@ func TestApplyManualDepositPaymentRedeemsPromo(t *testing.T) {
 				WHERE o.resource_id = bookings.resource_id AND o.id <> bookings.id
 				  AND o.status IN ('confirmed','active','ongoing','completed','no_show')
 				  AND o.start_time < bookings.end_time AND o.end_time > bookings.start_time
-			) THEN 'Slot keburu diambil booking lain — pembayaran perlu direfund.' ELSE needs_refund_reason END,
+			) THEN 'Slot keburu diambil booking lain - pembayaran perlu direfund.' ELSE needs_refund_reason END,
 			payment_method = $2,
 			paid_amount = GREATEST(paid_amount, deposit_amount),
 			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),

@@ -30,7 +30,7 @@ const holdMinutes = 15
 
 // occupiedSlotSQL = predikat "booking ini mengunci slot": committed, ATAU
 // pending yang masih dalam masa hold / sedang menunggu verifikasi pembayaran /
-// sudah di-"Jalankan tanpa DP" admin (deposit_override_active — tak ikut
+// sudah di-"Jalankan tanpa DP" admin (deposit_override_active - tak ikut
 // auto-batal, jadi wajib tetap mengunci agar slot tak dobel).
 // Dipakai bare (tanpa alias) pada query single-table bookings.
 const occupiedSlotSQL = `(
@@ -134,8 +134,8 @@ func (r *Repository) RewardDiscountValue(ctx context.Context, tenantID uuid.UUID
 // AccrueBookingRewards = entrypoint publik accrual loyalti booking (earn kartu +
 // tukar poin). Idempoten & self-gating: hanya berefek saat booking completed &
 // lunas (settled/paid), dedupe via ledger. Dirancang untuk dipanggil dari JALUR
-// PEMBAYARAN MANA PUN yang bisa membuat booking lunas — reservation (cash settle,
-// status→completed), billing (verifikasi/checkout manual), gateway (midtrans) —
+// PEMBAYARAN MANA PUN yang bisa membuat booking lunas - reservation (cash settle,
+// status→completed), billing (verifikasi/checkout manual), gateway (midtrans) -
 // supaya earn & redeem tak bergantung pada satu jalur saja. Aman dipanggil
 // berulang / terlalu sering (no-op bila belum completed+lunas atau sudah tercatat).
 func (r *Repository) AccrueBookingRewards(ctx context.Context, bookingID uuid.UUID) {
@@ -144,7 +144,7 @@ func (r *Repository) AccrueBookingRewards(ctx context.Context, bookingID uuid.UU
 
 // earnBookingBestEffort menjalankan accrual membership booking di tx terpisah
 // (best-effort: kegagalan tak menggagalkan perubahan status/pembayaran booking).
-// Idempoten via ledger — aman dipanggil dari beberapa titik (completed/settle).
+// Idempoten via ledger - aman dipanggil dari beberapa titik (completed/settle).
 func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
 	if r.membership == nil && r.points == nil {
 		return
@@ -268,7 +268,7 @@ func bookingAnalyticsWindowStart(now time.Time, days int) time.Time {
 
 // bookingAnalyticsWindow: [00:00 hari (days-1) lalu, 00:00 besok) di zona waktu
 // `now`. Batas atas wajib: booking mendatang (start_time > hari ini) bukan
-// omzet hari ini — omzet booking dicatat di tanggal main.
+// omzet hari ini - omzet booking dicatat di tanggal main.
 func bookingAnalyticsWindow(now time.Time, days int) (time.Time, time.Time) {
 	if days <= 0 {
 		days = 30
@@ -1237,7 +1237,7 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
 		return err
 	}
-	// Potong stok F&B booking (bila modul aktif & item dilacak) — per baris,
+	// Potong stok F&B booking (bila modul aktif & item dilacak) - per baris,
 	// idempoten via ref order_item.
 	if r.stock != nil {
 		if err := r.stock.ApplyBookingItemSaleTx(ctx, tx, booking.TenantID, newItemID, fnbItemID, float64(qty), actor.UserID); err != nil {
@@ -1341,7 +1341,7 @@ func (r *Repository) recalculateBookingTotalsTx(ctx context.Context, exec sqlx.E
 		discountAmount = calculatePromoDiscountFromSnapshot(booking.PromoSnapshot, originalTotal)
 	}
 	// PricingRuleDiscount (happy hour/peak/BOGO, negatif = turun) adalah snapshot
-	// saat booking — WAJIB ikut, kalau tidak setiap tambah/hapus item membuat
+	// saat booking - WAJIB ikut, kalau tidak setiap tambah/hapus item membuat
 	// booking berdiskon aturan kembali ke harga normal.
 	grandTotal := math.Max(originalTotal+booking.PricingRuleDiscount-discountAmount, 0)
 	paidAmount := booking.PaidAmount
@@ -1351,7 +1351,7 @@ func (r *Repository) recalculateBookingTotalsTx(ctx context.Context, exec sqlx.E
 	balanceDue := math.Max(grandTotal-paidAmount, 0)
 	// Kalau total naik (mis. perpanjang durasi) sehingga muncul sisa tagihan,
 	// booking yang tadinya lunas ('settled'/'paid') harus turun ke
-	// 'partial_paid' — kalau tidak, guard "sudah lunas" akan memblokir
+	// 'partial_paid' - kalau tidak, guard "sudah lunas" akan memblokir
 	// pelunasan (online maupun cash) untuk tagihan tambahan itu.
 	paymentStatus := reopenPaymentStatus(booking.PaymentStatus, balanceDue)
 
@@ -1412,7 +1412,7 @@ func normalizeBookingFinancials(booking *Booking, totalResource, totalFnb float6
 	}
 
 	// PricingRuleDiscount (negatif = turun) menampung diskon aturan harga &
-	// BOGO — HARUS ikut, kalau tidak rekompute menggelembungkan grand total
+	// BOGO - HARUS ikut, kalau tidak rekompute menggelembungkan grand total
 	// booking yang digratiskan/didiskon via aturan balik ke harga dasar
 	// (mis. BOGO "beli 1 gratis 1" → grand 0 jadi tampil 30rb + sisa palsu).
 	computedGrandTotal := math.Max(originalTotal+booking.PricingRuleDiscount-booking.DiscountAmount, 0)
@@ -1670,7 +1670,7 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 			needs_refund_reason = CASE
 				WHEN $1::text = 'cancelled' AND COALESCE(paid_amount, 0) > 0
 					AND COALESCE((SELECT cs.refund_mode FROM tenant_cancellation_settings cs WHERE cs.tenant_id = bookings.tenant_id), 'forfeit') = 'full'
-				THEN 'Booking dibatalkan — dana dikembalikan sesuai kebijakan pembatalan.'
+				THEN 'Booking dibatalkan - dana dikembalikan sesuai kebijakan pembatalan.'
 				ELSE needs_refund_reason
 			END
 		WHERE id = $2 AND tenant_id = $3`
@@ -2159,7 +2159,7 @@ func (r *Repository) SettlePaymentCash(ctx context.Context, id, tenantID uuid.UU
 	if _, err := tx.ExecContext(ctx, query, id, tenantID); err != nil {
 		return err
 	}
-	// Catat nominal yang diterima sebagai pembayaran terverifikasi — sumber
+	// Catat nominal yang diterima sebagai pembayaran terverifikasi - sumber
 	// laporan "Uang masuk" & Z-Report (per tanggal bayar). Tanpa baris ini
 	// pelunasan tunai booking tak punya nominal & waktu terima.
 	if received := booking.GrandTotal - booking.PaidAmount; received > 0 {
@@ -2277,7 +2277,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		SET status = 'cancelled',
 			cancelled_at = NOW(),
 			cancelled_by = 'system',
-			cancellation_reason = 'Hold kedaluwarsa — belum dibayar dalam batas waktu.',
+			cancellation_reason = 'Hold kedaluwarsa - belum dibayar dalam batas waktu.',
 			payment_status = CASE
 				WHEN COALESCE(payment_status, '') IN ('', 'pending', 'unpaid', 'failed') THEN 'expired'
 				ELSE payment_status
@@ -2309,7 +2309,7 @@ func (r *Repository) ListUpcoming(ctx context.Context, resourceID uuid.UUID, fro
 // tunggal). [from]/[to] opsional (rentang tanggal YYYY-MM-DD, difilter pada
 // start_time; inklusif). Cache hanya dipakai untuk kueri tanpa rentang (jalur
 // umum "semua"/per-status) agar tak meledakkan key untuk rentang ad-hoc.
-// BookingListMaxRows — batas aman jumlah baris /bookings (pencegah respons
+// BookingListMaxRows - batas aman jumlah baris /bookings (pencegah respons
 // membengkak saat data tenant sudah ribuan). Klien seharusnya mengirim from/to.
 const BookingListMaxRows = 1000
 
@@ -2564,7 +2564,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 	}, nil
 }
 
-// GetAdvancedAnalytics — metrik lanjutan (fitur Pro): jam sibuk, hari sibuk,
+// GetAdvancedAnalytics - metrik lanjutan (fitur Pro): jam sibuk, hari sibuk,
 // retensi (baru vs kembali). Mode-agnostik: pakai bookings sebagai sumber
 // (booking + addon F&B tercatat di grand_total). Semua dalam timezone tenant.
 func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsAdvanced, error) {
@@ -2964,7 +2964,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 		unitPrice = row.Price / float64(row.Qty)
 	}
 	if isMain && row.Qty-1 < row.Base {
-		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI — GUNAKAN GANTI PAKET")
+		return errors.New("PAKET AWAL TIDAK BISA DIKURANGI - GUNAKAN GANTI PAKET")
 	}
 	if isMain {
 		var mainQty int
@@ -2975,7 +2975,7 @@ func (r *Repository) ReduceBookingOption(ctx context.Context, bookingID, optionI
 			return err
 		}
 		if mainQty <= 1 {
-			return errors.New("PAKET UTAMA TIDAK BISA DIHAPUS — MINIMAL 1 UNIT")
+			return errors.New("PAKET UTAMA TIDAK BISA DIHAPUS - MINIMAL 1 UNIT")
 		}
 	}
 	if isMain && row.Qty > 1 {
@@ -3106,7 +3106,7 @@ func (r *Repository) SwapBookingPackage(ctx context.Context, bookingID, resource
 			return err
 		}
 		if count > 0 {
-			return errors.New("SLOT WAKTU SUDAH TERISI — PAKET BARU MENABRAK BOOKING LAIN")
+			return errors.New("SLOT WAKTU SUDAH TERISI - PAKET BARU MENABRAK BOOKING LAIN")
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE bookings SET end_time = $2 WHERE id = $1`, bookingID, *newEnd); err != nil {
 			return err
@@ -3207,7 +3207,7 @@ func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingI
 		return fmt.Errorf("HADIAH SUDAH TERPASANG DI BOOKING INI")
 	}
 	if b.PromoID != nil || b.LoyaltyPointsUsed > 0 || b.DiscountAmount > 0 {
-		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN — LEPAS DULU UNTUK MEMAKAI HADIAH")
+		return fmt.Errorf("BOOKING SUDAH MEMAKAI PROMO/POIN - LEPAS DULU UNTUK MEMAKAI HADIAH")
 	}
 	var gross float64
 	if err := tx.GetContext(ctx, &gross, `
@@ -3237,7 +3237,7 @@ func (r *Repository) AttachLoyaltyReward(ctx context.Context, tenantID, bookingI
 		return err
 	}
 	// Tertutup penuh oleh hadiah: booking yang masih menunggu bayar langsung
-	// lunas & terkonfirmasi (paritas create dgn total 0) — kalau tidak, hold
+	// lunas & terkonfirmasi (paritas create dgn total 0) - kalau tidak, hold
 	// scheduler membatalkannya karena "belum dibayar".
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
@@ -3287,7 +3287,7 @@ func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingI
 		return fmt.Errorf("BOOKING INI TIDAK MEMAKAI HADIAH")
 	}
 	if b.LoyaltyRewardRedeemedAt != nil || b.Status == "completed" {
-		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI) — TIDAK BISA DILEPAS")
+		return fmt.Errorf("HADIAH SUDAH DITEBUS (BOOKING SELESAI) - TIDAK BISA DILEPAS")
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings
@@ -3321,7 +3321,7 @@ func (r *Repository) DetachLoyaltyReward(ctx context.Context, tenantID, bookingI
 	return nil
 }
 
-// normalizeDetailFinancials — BookingDetail punya field GrandTotal &
+// normalizeDetailFinancials - BookingDetail punya field GrandTotal &
 // DiscountAmount sendiri yang MEMBAYANGI field Booking (sqlx mengisi yang
 // terluar, json pun menulis yang terluar). Tanpa sinkron, Booking.GrandTotal &
 // DiscountAmount = 0 saat normalisasi → grand total dihitung ulang dari subtotal

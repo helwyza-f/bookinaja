@@ -10,7 +10,7 @@ typedef PickSlot = ({String label, int startMin, bool available, bool past});
 /// booking flow & detail resource customer, sheet reschedule).
 ///
 /// Pola: segmented tab **periode waktu** (Dini hari/Pagi/Siang/Sore/Malam) yang
-/// pill-nya menggeser mengikuti swipe grid (PageView) — konteks tak putus, chip
+/// pill-nya menggeser mengikuti swipe grid (PageView) - konteks tak putus, chip
 /// per layar sedikit bukan puluhan. Slot lewat diringkas jadi pil, tab kosong
 /// menawarkan lompat ke periode tersedia terdekat.
 ///
@@ -27,7 +27,7 @@ class BkSlotPicker extends StatefulWidget {
   /// null = mode baca-saja (peek ketersediaan): chip tampil tapi tak bisa dipilih.
   final ValueChanged<String>? onSelect;
 
-  /// Menit-mentah start (bisa ≥24j overnight) saat start TIDAK sejajar grid —
+  /// Menit-mentah start (bisa ≥24j overnight) saat start TIDAK sejajar grid -
   /// mis. walk-in jam custom (10:32). Picker memakai ini untuk highlight span
   /// slot yang akan terpakai walau tak ada chip yang jadi "selected". null =
   /// start diturunkan dari [selected] seperti biasa.
@@ -46,11 +46,11 @@ class BkSlotPicker extends StatefulWidget {
   State<BkSlotPicker> createState() => _BkSlotPickerState();
 }
 
-// Klasifikasi periode dari menit-mentah jam-mulai — 3 bucket saja (Pagi/Siang/
+// Klasifikasi periode dari menit-mentah jam-mulai - 3 bucket saja (Pagi/Siang/
 // Malam) biar tab tak sampai 5 & lebih simpel dipindai:
 //   Pagi 00:00–12:59 · Siang 13:00–17:59 (gabung siang+sore) · Malam 18:00–23:59.
 // Slot LEWAT TENGAH MALAM (startMin ≥ 24 jam, mis. 00:00–01:00 dini hari pada
-// venue overnight) adalah LANJUTAN sesi malam ini — masukkan ke "Malam" agar
+// venue overnight) adalah LANJUTAN sesi malam ini - masukkan ke "Malam" agar
 // urut tepat setelah 23:xx, BUKAN ke "Pagi" (dulu di-%24j → menyaru jadi 00:00
 // pagi tadi & membingungkan: slot pagi muncul padahal hari sudah siang).
 String _periodOf(int startMin) {
@@ -78,7 +78,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   void didUpdateWidget(covariant BkSlotPicker old) {
     super.didUpdateWidget(old);
     // Hanya ikut geser bila slot TERPILIH pindah periode (mis. reset tanggal,
-    // atau prefill ?time= dari tap slot di PDP yang di-set setelah slot termuat) —
+    // atau prefill ?time= dari tap slot di PDP yang di-set setelah slot termuat) -
     // tak ada auto-loncat saat ganti tanggal tanpa pilihan.
     final p = _pageOfSelected();
     if (p != null && p != _active) {
@@ -140,7 +140,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   }
 
   // Halaman awal: ikuti slot terpilih; kalau belum ada, mulai dari periode awal (0).
-  // Tak lagi auto-loncat ke periode tersedia (bikin tab gerak sendiri) — kalau tab
+  // Tak lagi auto-loncat ke periode tersedia (bikin tab gerak sendiri) - kalau tab
   // awal kosong, banner lompat manual yang menuntun user.
   int _initialPage() => _pageOfSelected() ?? 0;
 
@@ -211,7 +211,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     );
   }
 
-  // D — periode BERIKUTNYA (melingkar) yg masih punya slot tersedia, mulai dari
+  // D - periode BERIKUTNYA (melingkar) yg masih punya slot tersedia, mulai dari
   // sesudah tab aktif. null bila tak ada sama sekali (hari penuh).
   int? _nextAvailablePage(List<({String name, List<PickSlot> slots})> groups) {
     final n = groups.length;
@@ -373,7 +373,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   }
 
   Widget _grid(List<PickSlot> slots, int? startMin, int? spanEnd) {
-    // A — slot LEWAT tak ikut grid: diringkas jadi satu pil di atas biar grid
+    // A - slot LEWAT tak ikut grid: diringkas jadi satu pil di atas biar grid
     // langsung fokus ke slot yang masih bisa dipilih (dulu tenggelam di wall coret).
     // Pil hanya untuk tab yg PUNYA slot lewat; tinggi tab sudah adaptif per-halaman
     // jadi tak perlu placeholder buat alignment.
@@ -438,7 +438,7 @@ class _SlotChip extends StatelessWidget {
     } else if (!available) {
       bg = BK.critSoft; fg = BK.crit; border = BK.critSoft;
     } else {
-      // B — slot tersedia harus paling menonjol: isi accent lembut + garis accent
+      // B - slot tersedia harus paling menonjol: isi accent lembut + garis accent
       // tegas (bukan bayangan samar) agar terbaca sebagai yg bisa diketuk.
       bg = BK.accentSoft; fg = BK.accent; border = BK.accent.withValues(alpha: .45);
     }
@@ -459,7 +459,7 @@ class _SlotChip extends StatelessWidget {
             TextSpan(children: [
               TextSpan(text: label),
               // Penanda hari berikutnya utk slot lewat tengah malam (venue
-              // overnight) — mis. "00:00⁺¹" = dini hari besok, bukan pagi tadi.
+              // overnight) - mis. "00:00⁺¹" = dini hari besok, bukan pagi tadi.
               if (nextDay)
                 const TextSpan(text: ' ⁺¹', style: TextStyle(fontWeight: FontWeight.w900)),
             ]),

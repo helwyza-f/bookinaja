@@ -2,7 +2,7 @@
 -- MIGRATION: 000093_otp_logs.up.sql
 -- DESCRIPTION: Audit trail pengiriman OTP (WhatsApp/Fonnte). OTP code tetap di
 -- Redis (ephemeral); tabel ini hanya menyimpan metadata pengiriman untuk audit,
--- observability, dan anti-abuse — TIDAK menyimpan kode OTP.
+-- observability, dan anti-abuse - TIDAK menyimpan kode OTP.
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS otp_logs (

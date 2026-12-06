@@ -3,7 +3,7 @@
 // Grup opsi milik tenant (mis. "Wadah": Gelas +0 / Cup +2.750) dipasang ke menu
 // tertentu atau ke satu kategori (dengan pengecualian per menu). Paket ini
 // sengaja tanpa dependensi domain lain agar dipakai bersama katalog (fnb) dan
-// order (sales) — satu sumber kebenaran utk "grup apa berlaku di menu X" dan
+// order (sales) - satu sumber kebenaran utk "grup apa berlaku di menu X" dan
 // "berapa harga pilihan ini".
 package fnboption
 

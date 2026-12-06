@@ -1,7 +1,7 @@
 "use client";
 
-// Sheet pembayaran kasir — paritas dengan mobile PosPaymentSheet.
-// Metode: TUNAI + semua MANUAL aktif milik tenant (online maupun offline —
+// Sheet pembayaran kasir - paritas dengan mobile PosPaymentSheet.
+// Metode: TUNAI + semua MANUAL aktif milik tenant (online maupun offline -
 // channel hanya menyaring halaman bayar pelanggan) + QRIS otomatis bila aktif.
 // Gateway & QRIS platform-managed lama dikecualikan.
 // Menyediakan uang-diterima + kembalian (tunai), unggah bukti + catatan
@@ -38,7 +38,7 @@ import api from "@/lib/api";
 import { formatIDR } from "./pos-format";
 import { DynamicQrisView, type DynamicQris } from "@/components/customer/dynamic-qris-view";
 
-// QRIS otomatis Bookinaja Pay — QR dinamis di layar kasir, lunas via webhook.
+// QRIS otomatis Bookinaja Pay - QR dinamis di layar kasir, lunas via webhook.
 const AUTO_QRIS_CODE = "bookinaja_qris";
 function isAutoQris(m: KasirPaymentMethod) {
   return m.code.toLowerCase() === AUTO_QRIS_CODE;
@@ -118,7 +118,7 @@ export function KasirPaymentSheet({
   onDone: () => Promise<void> | void;
   /** Cetak struk dari layar sukses (opsional). */
   onPrint?: () => Promise<void> | void;
-  /** Lunas & bon ditutup (bukan prabayar) — dipakai pemanggil utk auto-cetak. */
+  /** Lunas & bon ditutup (bukan prabayar) - dipakai pemanggil utk auto-cetak. */
   onSettled?: () => void;
 }) {
   // Daftar metode kasir dari server: memuat QRIS otomatis bila tenant
@@ -173,7 +173,7 @@ export function KasirPaymentSheet({
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
-  // Layar sukses setelah lunas. Nilai dibekukan saat bayar — order di-refresh di
+  // Layar sukses setelah lunas. Nilai dibekukan saat bayar - order di-refresh di
   // latar belakang (balance_due jadi 0) tanpa membuat angka di sheet ikut 0.
   const [success, setSuccess] = useState<{
     total: number;
@@ -265,7 +265,7 @@ export function KasirPaymentSheet({
           ...(keepOpen ? { keep_open: true } : {}),
         });
       }
-      // Refresh order di latar belakang — jangan tahan UI menunggu reload penuh.
+      // Refresh order di latar belakang - jangan tahan UI menunggu reload penuh.
       void Promise.resolve(onDone()).catch(() => {});
       if (keepOpen) {
         toast.success("Pembayaran dicatat, bon tetap terbuka");
@@ -458,7 +458,7 @@ export function KasirPaymentSheet({
                 </div>
               </div>
 
-              {/* Switch bon tetap terbuka (prabayar) — tak berlaku utk QRIS otomatis */}
+              {/* Switch bon tetap terbuka (prabayar) - tak berlaku utk QRIS otomatis */}
               <div className={cn(methodIsAutoQris && "hidden")}>
               <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
                 <div className="min-w-0">
@@ -467,7 +467,7 @@ export function KasirPaymentSheet({
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {keepOpen
-                      ? "Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                      ? "Prabayar - item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
                       : "Bayar & tutup transaksi sekarang."}
                   </div>
                 </div>
@@ -483,7 +483,7 @@ export function KasirPaymentSheet({
             <div className="space-y-5">
               {methodIsCash && keepOpen ? (
                 <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Bon tetap terbuka — pembayaran tunai dicatat tanpa hitung
+                  Bon tetap terbuka - pembayaran tunai dicatat tanpa hitung
                   kembalian.
                 </div>
               ) : null}

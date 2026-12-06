@@ -15,12 +15,12 @@ import 'kasir_history.dart';
 import 'kasir_scan_screen.dart';
 import '../ui/mascot.dart';
 
-/// POS "action desk" — daftar **transaksi** (booking + sales-order) yang perlu
+/// POS "action desk" - daftar **transaksi** (booking + sales-order) yang perlu
 /// ditindak. Beranchor per-transaksi: dua booking berbeda pada resource yang
 /// sama muncul sebagai dua kartu terpisah.
 class OperationsScreen extends StatefulWidget {
   /// [showBackButton] true saat layar ini DI-PUSH (mis. dari ikon "Pesanan" di
-  /// Kasir) — tampilkan AppBar + panah kembali. Sebagai destinasi tab di
+  /// Kasir) - tampilkan AppBar + panah kembali. Sebagai destinasi tab di
   /// app_shell biarkan false (chrome disediakan shell, tanpa back).
   const OperationsScreen({super.key, this.showBackButton = false});
   final bool showBackButton;
@@ -37,7 +37,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
   // booking_pos). Di booking_only, bon kasir tak berlaku → jangan tampil.
   late final bool _showSales = context.read<AuthController>().hasPosActivity;
   // Hub "Pesanan" (booking_pos): 0 = Aktif (lane chips), 1 = Riwayat (transaksi
-  // final, reuse KasirHistoryList yg kini baca cache PosController — tak loading
+  // final, reuse KasirHistoryList yg kini baca cache PosController - tak loading
   // ulang tiap buka). Toggle hanya muncul saat berjualan (_showSales).
   int _section = 0;
   // Filter tab Aktif (lewat sheet ikon filter): lane & jenis transaksi.
@@ -64,7 +64,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
     if (tenantSlug.isNotEmpty) ctrl.bindTenant(tenantSlug);
 
     // Pakai `_posOnly` (di-capture sekali di init, sama dengan panjang
-    // TabController) — bukan `auth.bookingEnabled` yang bisa berubah runtime —
+    // TabController) - bukan `auth.bookingEnabled` yang bisa berubah runtime -
     // agar struktur tab & isi lane tak pernah mismatch di tengah sesi.
     final lanes = ctrl.lanes(query: _query, includeBookings: !_posOnly, includeSalesOrders: _showSales);
 
@@ -98,7 +98,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Column(
               children: [
-                // Toggle Aktif | Riwayat — hanya saat berjualan (hub "Pesanan").
+                // Toggle Aktif | Riwayat - hanya saat berjualan (hub "Pesanan").
                 if (_showSales) ...[
                   _sectionToggle(),
                   const SizedBox(height: 12),
@@ -111,7 +111,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                       : Column(
                           children: [
                             // Baris atas: pencarian + scan pesanan dalam satu row
-                            // (tanpa judul appbar — langsung aksi).
+                            // (tanpa judul appbar - langsung aksi).
                             Row(
                               children: [
                                 // Search tampil di semua mode agar permukaan hub
@@ -244,7 +244,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
     );
   }
 
-  // Tombol scan pesanan — disamakan tinggi & gaya dengan search bar agar rapi
+  // Tombol scan pesanan - disamakan tinggi & gaya dengan search bar agar rapi
   // dalam satu row di paling atas.
   Widget _scanButton(BuildContext context) {
     return InkWell(
@@ -458,7 +458,7 @@ class _LaneTabsState extends State<_LaneTabs> {
     final posOnly = widget.posOnly;
     final onOpen = widget.onOpen;
     final refresh = widget.refresh;
-    // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku — sisakan
+    // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku - sisakan
     // Prioritas (perlu bayar/verifikasi) & Transaksi saja. Urutan harus cocok
     // dengan panjang TabController (2 vs 4).
     final posOnlyPrioritas = posOnly
@@ -580,7 +580,7 @@ class _LanePanel extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: refresh,
       // Kartu per transaksi bergaya agenda (strip status · jam · nama ·
-      // status & nominal) — sama dgn agenda kalender di layar Booking.
+      // status & nominal) - sama dgn agenda kalender di layar Booking.
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: EdgeInsets.only(bottom: FloatingNavScope.reserveOf(context)),
@@ -614,7 +614,7 @@ class _PosActionCard extends StatelessWidget {
     final showOwed = !settled && owed > 0;
     final amount = showOwed ? owed : item.total;
     final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
-    // Judul kartu — identitas yang mudah diingat & bisa dicari. Nama customer
+    // Judul kartu - identitas yang mudah diingat & bisa dicari. Nama customer
     // bila ada; walk-in kasir pakai kode bon pendek (segmen akhir orderNumber,
     // yang juga tercetak di struk) alih-alih "Walk-in" generik yang bikin semua
     // bon terlihat sama.
@@ -660,7 +660,7 @@ class _PosActionCard extends StatelessWidget {
       onTap: onTap,
       child: BKCard(
         child: Row(children: [
-          // Strip warna status — pindai cepat (sama dgn agenda Booking).
+          // Strip warna status - pindai cepat (sama dgn agenda Booking).
           Container(
             width: 4, height: 40,
             margin: const EdgeInsets.only(right: 12),

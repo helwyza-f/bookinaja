@@ -8,7 +8,7 @@ import '../repositories/settings_repository.dart';
 import 'landing_preview_screen.dart';
 
 /// Pengaturan Tema landing (owner). Bagian dari page-builder (`theme`), jadi
-/// disimpan lewat PUT /admin/page-builder — page & booking_form dipertahankan
+/// disimpan lewat PUT /admin/page-builder - page & booking_form dipertahankan
 /// apa adanya. Paritas penuh dengan web: preset (menerapkan bundle) + warna
 /// utama/aksen + surface + font + radius (LandingThemeConfig 6 field).
 class BusinessThemeScreen extends StatefulWidget {
@@ -212,7 +212,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
     ));
   }
 
-  /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
+  /// Tombol pratinjau ringan - buka pratinjau penuh (fullscreen) on-demand,
   /// bukan WebView inline (yang berat saat layar dibuka).
   Widget _previewButton() => InkWell(
         borderRadius: BorderRadius.circular(BK.rSm),
@@ -254,7 +254,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
   Widget _presetGrid() {
     final current = _s('preset', 'bookinaja-classic');
     // Lebar kartu dihitung dari lebar KONTEN aktual (LayoutBuilder), bukan lebar
-    // layar penuh — layar ini dibungkus AdaptivePage (maks ~560 di tablet), jadi
+    // layar penuh - layar ini dibungkus AdaptivePage (maks ~560 di tablet), jadi
     // MediaQuery.size.width bikin kartu kelebaran → jatuh jadi 1 kolom.
     return LayoutBuilder(builder: (context, c) {
       const spacing = 10.0;

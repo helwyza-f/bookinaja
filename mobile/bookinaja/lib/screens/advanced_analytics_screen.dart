@@ -85,7 +85,7 @@ class _AdvancedAnalyticsState extends State<AdvancedAnalyticsScreen> {
                 ? const FeatureGateWall(
                     title: 'Analitik lanjutan',
                     description:
-                        'Kapan paling ramai, unit & menu mana yang laku, dan pelanggan rutin yang mulai hilang — lengkap dengan saran. Aktif mulai paket Pro.',
+                        'Kapan paling ramai, unit & menu mana yang laku, dan pelanggan rutin yang mulai hilang - lengkap dengan saran. Aktif mulai paket Pro.',
                     planLabel: 'Pro',
                   )
                 : _error != null
@@ -130,7 +130,7 @@ class _AdvancedAnalyticsState extends State<AdvancedAnalyticsScreen> {
       if (insights.isNotEmpty) ...[_insightCard(insights), const SizedBox(height: 16)],
       _sectionTitle('Kapan paling ramai'),
       const SizedBox(height: 4),
-      Text('Omzet per hari & jam — makin gelap makin ramai.', style: BKText.hintN),
+      Text('Omzet per hari & jam - makin gelap makin ramai.', style: BKText.hintN),
       const SizedBox(height: 8),
       _heatmapCard(heat),
       if (util.isNotEmpty) ...[
@@ -302,7 +302,7 @@ class _AdvancedAnalyticsState extends State<AdvancedAnalyticsScreen> {
       );
 
   Widget _riskCard(List<Map<String, dynamic>> rows) {
-    if (rows.isEmpty) return _empty('Belum ada — pelanggan rutinmu masih aktif.');
+    if (rows.isEmpty) return _empty('Belum ada - pelanggan rutinmu masih aktif.');
     return BKCard(
       child: Column(children: [
         for (final r in rows)

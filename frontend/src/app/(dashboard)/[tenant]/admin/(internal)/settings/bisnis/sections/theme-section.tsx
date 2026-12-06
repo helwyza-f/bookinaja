@@ -1,6 +1,6 @@
 "use client";
 
-// Tema — mirror business_theme_screen mobile (nilai 1:1 dgn web): pilih preset
+// Tema - mirror business_theme_screen mobile (nilai 1:1 dgn web): pilih preset
 // (menerapkan bundle), warna aksen, lalu sumbu lanjutan surface/font/radius.
 import { useState } from "react";
 import { Brush, Check } from "lucide-react";
@@ -70,7 +70,7 @@ export function ThemeSection({ profile, saving, onSave }: SectionProps) {
   return (
     <SectionShell
       title="Tema"
-      description="Preset tampilan, warna aksen, dan sudut — diterapkan ke halaman publik."
+      description="Preset tampilan, warna aksen, dan sudut - diterapkan ke halaman publik."
       icon={Brush}
       saving={saving}
       editing={editing}

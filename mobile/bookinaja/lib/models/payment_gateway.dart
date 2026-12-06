@@ -28,7 +28,7 @@ class PaymentGateway {
   /// Kredensial inti tersimpan. Cukup provider + server key (samakan dgn web:
   /// isConfigured = provider && server_key_set). Field kedua beda per provider
   /// (Midtrans: client key; Xendit: callback token) diwajibkan saat SIMPAN,
-  /// bukan sebagai syarat "sudah terkonfigurasi" — jadi punya SALAH SATU
+  /// bukan sebagai syarat "sudah terkonfigurasi" - jadi punya SALAH SATU
   /// gateway saja sudah cukup. Bisa true meski status 'disabled'.
   bool get hasCredentials => serverKeySet && provider.isNotEmpty;
 

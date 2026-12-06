@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 /**
  * Hide-on-scroll-down / show-on-scroll-up untuk sub-header katalog (search +
  * chip filter), mirror perilaku app mobile. Aktif HANYA di viewport sempit
- * (touch, < [maxWidth]) — di desktop (mouse) menyembunyikan search saat scroll
+ * (touch, < [maxWidth]) - di desktop (mouse) menyembunyikan search saat scroll
  * justru mengganggu, jadi selalu tampil.
  *
  * Mengembalikan `hidden` untuk di-toggle ke kelas translate (mis.

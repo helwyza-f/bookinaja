@@ -1,4 +1,4 @@
-/// "Simpan ke Google Calendar" untuk pelanggan — tanpa OAuth, lewat link
+/// "Simpan ke Google Calendar" untuk pelanggan - tanpa OAuth, lewat link
 /// template Google Calendar (mirror web lib/calendar-links.ts).
 Uri googleCalendarUri({
   required String title,

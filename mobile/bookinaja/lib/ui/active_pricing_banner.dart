@@ -7,7 +7,7 @@ import '../models/pricing_preview.dart';
 
 /// Banner pengumuman aturan harga fleksibel (happy hour / jam sibuk) yang sedang
 /// aktif untuk tenant. Dipasang di entry screen customer (booking flow & dine-in
-/// menu) agar SADAR MODE — rule berlaku ke booking (harga baris dasar) maupun
+/// menu) agar SADAR MODE - rule berlaku ke booking (harga baris dasar) maupun
 /// F&B (subtotal keranjang), jadi bannernya bukan milik satu surface saja.
 ///
 /// Deteksi via /public/pricing/preview dengan subtotal probe (scope 'all').

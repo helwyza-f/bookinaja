@@ -228,7 +228,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 onPressed: _openReceive,
                 icon: const Icon(Icons.move_to_inbox_outlined),
                 label: const Text('Terima barang'),
-                tooltip: 'Catat barang masuk — stok bertambah',
+                tooltip: 'Catat barang masuk - stok bertambah',
               )
             : null,
         body: RefreshIndicator(
@@ -389,7 +389,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 const Icon(Icons.fact_check_outlined, size: 18, color: BK.pend),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Hitung stok sedang berjalan — lanjutkan',
+                  child: Text('Hitung stok sedang berjalan - lanjutkan',
                       style: BKText.bodyStrong.copyWith(color: BK.pend)),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: BK.pend),
@@ -408,8 +408,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Text(
           switch (_filter) {
-            'low' => 'Sudah di bawah batas minimum — saatnya belanja.',
-            'out' => 'Stok 0 atau minus — segera isi ulang.',
+            'low' => 'Sudah di bawah batas minimum - saatnya belanja.',
+            'out' => 'Stok 0 atau minus - segera isi ulang.',
             _ => 'Ketuk item untuk lihat riwayat & ubah stok.',
           },
           style: BKText.captionN.copyWith(color: BK.ink3),
@@ -833,7 +833,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   bool _record = true;
   String _payMethod = 'Cash';
   // Satuan input (kg/liter/kemasan…) → dikonversi ke satuan dasar item.
-  // Default = satuan beli terakhir (diingat per item) — cegah "2" tercatat 2 g.
+  // Default = satuan beli terakhir (diingat per item) - cegah "2" tercatat 2 g.
   late BuyUnit _buy = savedBuyUnit(widget.item.unit, widget.item.purchaseUnit, widget.item.purchaseFactor);
 
   @override
@@ -857,7 +857,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     super.dispose();
   }
 
-  /// Perubahan stok (satuan dasar) dari input saat ini — dipakai pratinjau &
+  /// Perubahan stok (satuan dasar) dari input saat ini - dipakai pratinjau &
   /// simpan. Koreksi = SETEL ke hitungan fisik (delta = hitungan − stok),
   /// paritas web; dulu mobile malah menambahkan hitungan ke stok.
   double get _baseQty => (parseIdNum(_qty.text) ?? 0) * _buy.factor;
@@ -976,7 +976,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
         children: [
           _modeCards(),
           const SizedBox(height: 16),
-          // Satuan input (kg/lusin/kemasan isi N) — paritas web.
+          // Satuan input (kg/lusin/kemasan isi N) - paritas web.
           Row(children: [
             Text('Diisi per', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
             const SizedBox(width: 10),
@@ -1132,7 +1132,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
 
 /// Sheet edit konfigurasi bahan baku: nama, satuan, cost, ambang menipis.
 /// Ganti satuan lintas-keluarga (mis. pcs → g) hanya boleh bila bahan belum
-/// punya mutasi/pakai resep — backend yang menegakkan; sheet menampilkan error.
+/// punya mutasi/pakai resep - backend yang menegakkan; sheet menampilkan error.
 class _EditIngredientSheet extends StatefulWidget {
   final InventoryItem item;
   final InventoryRepository repo;
@@ -1152,9 +1152,9 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
   // (mg/ons/kg, sdt/sdm/cup/l, buah/lusin, dst) tersedia otomatis di editor
   // resep & sheet stok sesuai keluarga yang dipilih di sini.
   static const _unitOpts = [
-    ('g', 'Berat — gram (mg, ons, kg)'),
-    ('ml', 'Volume — ml (sdt, sdm, cup, liter)'),
-    ('pcs', 'Hitungan — pcs (buah, butir, lusin)'),
+    ('g', 'Berat - gram (mg, ons, kg)'),
+    ('ml', 'Volume - ml (sdt, sdm, cup, liter)'),
+    ('pcs', 'Hitungan - pcs (buah, butir, lusin)'),
     ('lembar', 'Lembar'),
     ('sachet', 'Sachet'),
     ('pack', 'Pack'),
@@ -1499,7 +1499,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             const SizedBox(height: 4),
             Text(
               changes.isEmpty
-                  ? 'Semua cocok — tidak ada selisih. Stok tetap.'
+                  ? 'Semua cocok - tidak ada selisih. Stok tetap.'
                   : '${changes.length} item disesuaikan ke hasil hitung fisik:',
               style: BKText.hintN,
             ),
@@ -1730,7 +1730,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
             const SizedBox(height: 6),
             Text(
               'Sistem akan mencatat stok saat ini sebagai pembanding. Kamu tetap bisa '
-              'berjualan selama opname — selisih dihitung saat ditutup.',
+              'berjualan selama opname - selisih dihitung saat ditutup.',
               textAlign: TextAlign.center,
               style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
             ),
@@ -1951,7 +1951,7 @@ class _TrackSettingsSheetState extends State<_TrackSettingsSheet> {
       BkToast.warning(context, '"Ingatkan bila tinggal" harus angka ≥ 0');
       return;
     }
-    // Kirim hanya bila diubah — harga beli rata-rata (pecahan) tak tertimpa pembulatan.
+    // Kirim hanya bila diubah - harga beli rata-rata (pecahan) tak tertimpa pembulatan.
     final costText = _cost.text.trim();
     final cost = parseThousands(costText);
     final costChanged = costText.isNotEmpty && cost != widget.item.costPrice.round();
@@ -2104,7 +2104,7 @@ class _MenuAction extends StatelessWidget {
 }
 
 // ============================================================================
-// Detail item stok (produk dilacak / bahan baku) — PARITAS halaman web
+// Detail item stok (produk dilacak / bahan baku) - PARITAS halaman web
 // /admin/inventory/item/[id]. Hero status+stok, aksi cepat (Terima / Kurangi /
 // Koreksi), pengaturan, lalu riwayat stok (timeline per hari, saldo berjalan).
 // Pop dgn `true` bila ada perubahan agar daftar memuat ulang.
@@ -2423,7 +2423,7 @@ class _StockItemScreenState extends State<_StockItemScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Lengkapi ${missing.join(' & ')} — ${_it.costPrice <= 0 ? 'untung & nilai stok belum bisa dihitung' : 'supaya diingatkan sebelum habis'}.',
+                  'Lengkapi ${missing.join(' & ')} - ${_it.costPrice <= 0 ? 'untung & nilai stok belum bisa dihitung' : 'supaya diingatkan sebelum habis'}.',
                   style: BKText.captionN.copyWith(color: BK.ink, height: 1.35),
                 ),
               ),
@@ -2495,13 +2495,13 @@ class _StockItemScreenState extends State<_StockItemScreen> {
     final th = _it.lowStockThreshold;
     final value = (_it.stockQty > 0 ? _it.stockQty : 0) * _it.costPrice;
     final stats = <(String, String)>[
-      ('Harga beli', _it.costPrice > 0 ? 'Rp${rupiah(_it.costPrice.round())}' : '—'),
+      ('Harga beli', _it.costPrice > 0 ? 'Rp${rupiah(_it.costPrice.round())}' : '-'),
       if (_it.hasMargin) ...[
         ('Harga jual', 'Rp${rupiah(_it.price.round())}'),
         ('Untung', '${rupiah(_it.margin.round())} (${(_it.margin / _it.price * 100).round()}%)'),
       ] else ...[
-        ('Nilai stok', value > 0 ? 'Rp${rupiah(value.round())}' : '—'),
-        ('Batas menipis', th != null ? '${_num(th)} ${_it.unit}' : '—'),
+        ('Nilai stok', value > 0 ? 'Rp${rupiah(value.round())}' : '-'),
+        ('Batas menipis', th != null ? '${_num(th)} ${_it.unit}' : '-'),
       ],
     ];
     return Container(
@@ -2657,7 +2657,7 @@ List<Widget> _movementList(List<StockMovement> rows, String unit) {
   String? lastDay;
   for (final m in rows) {
     final local = m.createdAt?.toLocal();
-    final day = local == null ? '—' : _StockItemScreenState._dayLabel(local);
+    final day = local == null ? '-' : _StockItemScreenState._dayLabel(local);
     if (day != lastDay) {
       if (lastDay != null) out.add(const SizedBox(height: 14));
       out.add(Padding(
@@ -2713,7 +2713,7 @@ List<Widget> _movementList(List<StockMovement> rows, String unit) {
   return out;
 }
 
-/// Riwayat stok lengkap — berhalaman (30/muat), filter Semua/Masuk/Keluar,
+/// Riwayat stok lengkap - berhalaman (30/muat), filter Semua/Masuk/Keluar,
 /// muat otomatis saat digulir ke bawah. Paritas tampilan riwayat web.
 class _StockHistoryScreen extends StatefulWidget {
   final InventoryItem item;
@@ -2821,7 +2821,7 @@ class _StockHistoryScreenState extends State<_StockHistoryScreen> {
                 const BKInlineListSkeleton(rows: 5)
               else if (_rows.isEmpty && _error)
                 Center(
-                  child: TextButton(onPressed: _reload, child: const Text('Gagal memuat — coba lagi')),
+                  child: TextButton(onPressed: _reload, child: const Text('Gagal memuat - coba lagi')),
                 )
               else if (_rows.isEmpty)
                 Padding(
@@ -3008,7 +3008,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
               ]),
             ),
             const SizedBox(height: 6),
-            Text('Harga beli opsional — dipakai untuk hitung modal per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
+            Text('Harga beli opsional - dipakai untuk hitung modal per porsi.', style: BKText.micro.copyWith(color: BK.ink3)),
           ],
         ),
         bottomNavigationBar: SafeArea(

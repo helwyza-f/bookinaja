@@ -86,7 +86,7 @@ export default function CustomerBookingDetail() {
   // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile:
   // ringkasan + "Lanjutkan pembayaran" → langkah pilih metode).
   const [showPay, setShowPay] = useState(false);
-  // Pratinjau bukti pembayaran (lightbox) — paritas mobile "ketuk bukti".
+  // Pratinjau bukti pembayaran (lightbox) - paritas mobile "ketuk bukti".
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const lastRealtimeToastRef = useRef("");
   const hasLoadedRef = useRef(false);
@@ -509,7 +509,7 @@ export default function CustomerBookingDetail() {
   const groupedMainOptions = useMemo(
     () =>
       // Semua selain add-on: paket, tambah durasi, & biaya lain dari admin
-      // (item_type "custom") — sama dengan Rincian di detail admin.
+      // (item_type "custom") - sama dengan Rincian di detail admin.
       groupedOptions.filter(
         (item: any) => !["add_on", "addon"].includes(String(item.item_type || "").toLowerCase()),
       ),
@@ -580,7 +580,7 @@ export default function CustomerBookingDetail() {
     setActivating(true);
     try {
       await api.post(`/user/me/bookings/${params.id}/activate`);
-      // Sukses cukup lewat toast (paritas mobile) — tak perlu banner persist yg
+      // Sukses cukup lewat toast (paritas mobile) - tak perlu banner persist yg
       // memperpanjang halaman; countdown LIVE di hero sudah jadi penanda aktif.
       toast.success("Sesi berhasil diaktifkan");
       await fetchDetail();
@@ -667,7 +667,7 @@ export default function CustomerBookingDetail() {
     depositAmount === 0;
   const isTimeReached = now >= new Date(booking?.start_time || "");
   const bookingReference = String(booking?.id || "").slice(0, 8).toUpperCase();
-  // Aktivasi hanya relevan setelah bayar — sebelum itu screen fokus pembayaran
+  // Aktivasi hanya relevan setelah bayar - sebelum itu screen fokus pembayaran
   // (mirror mobile: tanpa kartu aktivasi "Tertahan").
   const shouldShowActivation =
     hasPaidDp && !isActiveStatus && sessionStatus !== "completed" && sessionStatus !== "cancelled";
@@ -822,7 +822,7 @@ export default function CustomerBookingDetail() {
 
         {String(booking?.status) === "cancelled" &&
         String(booking?.cancellation_reason || "").trim() ? (
-          // Alasan pembatalan — paritas mobile (kartu "Alasan pembatalan").
+          // Alasan pembatalan - paritas mobile (kartu "Alasan pembatalan").
           <div className="rounded-[1.75rem] border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-700 dark:text-rose-300">
               <Ban className="h-3.5 w-3.5" />
@@ -889,7 +889,7 @@ export default function CustomerBookingDetail() {
         ) : null}
 
         {/* Aksi sesi (paritas mobile): hanya saat sesi aktif, tanpa kartu
-            pembungkus — baris tombol Tambah Menu + Add-on. Perpanjang & Selesai
+            pembungkus - baris tombol Tambah Menu + Add-on. Perpanjang & Selesai
             sesi ada di sticky action bar bawah. */}
         {hasPaidDp && isActiveStatus ? (
           <BookingLiveController
@@ -909,7 +909,7 @@ export default function CustomerBookingDetail() {
           />
         ) : null}
 
-        {/* Ubah jadwal mandiri (paritas mobile) — hanya bila tenant izinkan &
+        {/* Ubah jadwal mandiri (paritas mobile) - hanya bila tenant izinkan &
             sesi belum berjalan. */}
         {booking?.can_customer_reschedule && !isActiveStatus ? (
           <Button
@@ -922,7 +922,7 @@ export default function CustomerBookingDetail() {
           </Button>
         ) : null}
 
-        {/* Simpan ke kalender pelanggan — hanya booking yang masih akan datang. */}
+        {/* Simpan ke kalender pelanggan - hanya booking yang masih akan datang. */}
         {booking &&
         !["cancelled", "completed", "expired", "no_show"].includes(String(booking.status)) &&
         new Date(booking.end_time).getTime() > Date.now() ? (
@@ -1114,7 +1114,7 @@ export default function CustomerBookingDetail() {
           </Sheet>
         ) : null}
 
-        {/* Riwayat pembayaran — daftar attempt + thumbnail bukti + status
+        {/* Riwayat pembayaran - daftar attempt + thumbnail bukti + status
             (paritas mobile). */}
         {paymentAttempts.length ? (
           <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
@@ -1258,7 +1258,7 @@ export default function CustomerBookingDetail() {
           })()}
         </Card>
 
-        {/* Ulasan (saat selesai) — paritas mobile reviewCta. */}
+        {/* Ulasan (saat selesai) - paritas mobile reviewCta. */}
         {sessionStatus === "completed" ? (
           <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -1293,7 +1293,7 @@ export default function CustomerBookingDetail() {
           </Card>
         ) : null}
 
-        {/* Booking lagi — loop retensi (paritas mobile): kembali ke tenant. */}
+        {/* Booking lagi - loop retensi (paritas mobile): kembali ke tenant. */}
         {booking?.tenant_slug && (sessionStatus === "completed" || sessionStatus === "cancelled") ? (
           <Button
             variant="outline"
@@ -1324,7 +1324,7 @@ export default function CustomerBookingDetail() {
             <DialogTitle>Batalkan booking?</DialogTitle>
             <DialogDescription>
               {paidAmount <= 0
-                ? "Booking ini belum dibayar — pembatalan gratis, tanpa biaya."
+                ? "Booking ini belum dibayar - pembatalan gratis, tanpa biaya."
                 : `Kamu sudah membayar Rp ${paidAmount.toLocaleString("id-ID")}. Pengembalian dana mengikuti kebijakan tenant.`}{" "}
               Tindakan ini tidak bisa diurungkan.
             </DialogDescription>
@@ -1609,7 +1609,7 @@ function TicketSkeleton() {
   );
 }
 
-// Strip progres loyalti inline di detail booking — tampilkan kartu loyalti
+// Strip progres loyalti inline di detail booking - tampilkan kartu loyalti
 // pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Sumber:
 // GET /user/me/loyalty/card?tenant_id=. Tak muncul bila belum ada program/kartu.
 function BookingLoyaltyStrip({ tenantId, earned, grandTotal }: { tenantId: string; earned: boolean; grandTotal: number }) {

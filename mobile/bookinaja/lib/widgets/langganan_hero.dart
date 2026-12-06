@@ -6,7 +6,7 @@ import '../screens/subscription_screen.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 
-/// Hero langganan di puncak hub "Lainnya" — pintu utama ke [SubscriptionScreen].
+/// Hero langganan di puncak hub "Lainnya" - pintu utama ke [SubscriptionScreen].
 /// Semua copy & state dari [SubView] (satu sumber kebenaran). Aktif = kartu
 /// putih tenang; trial/non-aktif = hero berwarna (non-aktif merah, sisanya biru).
 class LanggananHero extends StatelessWidget {
@@ -47,10 +47,10 @@ class LanggananHero extends StatelessWidget {
 
     // Warna kartu naik bertingkat sesuai fase grace (soft→friksi→lock).
     final Color bg = switch (v.tone) {
-      SubTone.soft => BK.pend, // amber — langganan berakhir, fitur masih penuh
-      SubTone.friction => BK.friction, // orange — kenyamanan dicabut
-      SubTone.locked => BK.crit, // merah — operasi dikunci
-      _ => BK.accent, // trial/unknown — biru netral
+      SubTone.soft => BK.pend, // amber - langganan berakhir, fitur masih penuh
+      SubTone.friction => BK.friction, // orange - kenyamanan dicabut
+      SubTone.locked => BK.crit, // merah - operasi dikunci
+      _ => BK.accent, // trial/unknown - biru netral
     };
     final IconData chipIcon = switch (v.tone) {
       SubTone.soft => Icons.lock_clock_outlined,
@@ -173,7 +173,7 @@ class _ActiveHero extends StatelessWidget {
   }
 }
 
-/// Hero Lifetime Deal — gradasi hero brand + aksen emas, ikon ∞,
+/// Hero Lifetime Deal - gradasi hero brand + aksen emas, ikon ∞,
 /// dan ringkasan benefit. Beda jelas dari langganan bulanan biasa.
 class _LifetimeHero extends StatelessWidget {
   final SubView view;
@@ -198,7 +198,7 @@ class _LifetimeHero extends StatelessWidget {
           boxShadow: const [BoxShadow(color: BK.shadowHero, blurRadius: 18, offset: Offset(0, 8))],
         ),
         child: Stack(children: [
-          // Watermark ∞ besar di pojok — penanda "selamanya".
+          // Watermark ∞ besar di pojok - penanda "selamanya".
           Positioned(
             right: -18,
             bottom: -34,
