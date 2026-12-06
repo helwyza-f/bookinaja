@@ -9,8 +9,9 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, Lock } from "lucide-react";
+import { ChevronRight, ListChecks, Lock } from "lucide-react";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import api from "@/lib/api";
 import { getAdminRouteGate } from "@/lib/admin-access";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -78,6 +79,27 @@ export default function SettingsHubPage() {
   const router = useRouter();
   const params = useSearchParams();
   const isDesktop = useIsDesktop();
+  // Banner setup selama pembayaran belum siap (sama dgn hub Pembayaran lama).
+  const [needsSetup, setNeedsSetup] = useState(false);
+  useEffect(() => {
+    api
+      .get("/admin/payment-setup/status")
+      .then((res) => setNeedsSetup((res.data?.data ?? res.data)?.needs_setup === true))
+      .catch(() => {});
+  }, []);
+  const setupBanner = needsSetup ? (
+    <Link
+      href="/admin/settings/payment-setup"
+      className="flex items-center gap-3 rounded-2xl border border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] px-4 py-3.5 dark:bg-[rgba(74,141,255,0.12)]"
+    >
+      <ListChecks className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-slate-950 dark:text-white">Selesaikan setup pembayaran</span>
+        <span className="block text-xs text-slate-600 dark:text-slate-300">Aktifkan supaya bisa terima pembayaran online</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-[var(--bookinaja-600)]" />
+    </Link>
+  ) : null;
 
   const groups = useMemo(() => {
     const isBooking = appMode === "booking_only" || appMode === "booking_pos";
@@ -112,6 +134,7 @@ export default function SettingsHubPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-5 px-3 pb-16 pt-2 md:px-4">
         <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Pengaturan</h1>
+        {setupBanner}
         {groups.map((g) => (
           <section key={g.key} className="space-y-2">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{g.label}</h2>
@@ -140,6 +163,7 @@ export default function SettingsHubPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-16 pt-2 lg:px-6">
       <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Pengaturan</h1>
+      {group.key === "pembayaran" ? setupBanner : null}
       <div role="tablist" aria-label="Grup pengaturan" className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
         {groups.map((g) => (
           <button

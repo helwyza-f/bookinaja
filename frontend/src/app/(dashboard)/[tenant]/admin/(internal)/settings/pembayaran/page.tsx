@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarX2,
   ChevronRight,
@@ -14,7 +15,7 @@ import {
 import api from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { getAdminRouteGate } from "@/lib/admin-access";
+import { getAdminRouteGate, isOwner } from "@/lib/admin-access";
 
 // Hub Pembayaran & kebijakan — mirror payment_settings_hub.dart mobile:
 //   METODE & TRANSAKSI — (setup kontekstual) + metode + gateway.
@@ -34,6 +35,12 @@ const POLICIES: PaymentTile[] = [
 export default function PaymentSettingsHubPage() {
   const { user, appMode } = useAdminSession();
   const bookingEnabled = appMode !== "pos_only";
+  const router = useRouter();
+  // Owner → halaman Pengaturan terpadu (tab Pembayaran). Staff ber-izin
+  // pembayaran tetap memakai hub ini (/admin/settings khusus owner).
+  useEffect(() => {
+    if (isOwner(user)) router.replace("/admin/settings?tab=pembayaran");
+  }, [user, router]);
   // Tile setup hanya tampil selama pembayaran belum siap (mirror _WizardTile).
   const [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
