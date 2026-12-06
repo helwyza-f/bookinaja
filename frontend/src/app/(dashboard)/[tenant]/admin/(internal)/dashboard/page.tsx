@@ -34,6 +34,7 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { CashSessionDialog, useCashSession } from "@/components/pos/cash-session-button";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
+import { PasswordSetupBanner } from "@/components/dashboard/password-setup-banner";
 import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
 import {
   AdminSurfaceError,
@@ -969,6 +970,7 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
+      {ownerOnly ? <PasswordSetupBanner /> : null}
       {ownerOnly ? (
         <ProductTour
           active={Boolean(onboardingSummary?.is_published) && onboardingSummary?.tour_done === false}
