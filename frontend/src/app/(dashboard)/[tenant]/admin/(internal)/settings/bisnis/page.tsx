@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   BarChart3,
   Brush,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
@@ -265,13 +266,68 @@ export default function BusinessSettingsPage() {
     (t) => !t.bookingOnly || profile.booking_form_config?.app_mode !== "pos_only",
   );
 
+  // Progress langkah wajib (dari onboarding-summary) — strip tipis di atas.
+  const requiredSteps = (summary?.steps || []).filter((s) => s.required);
+  const doneSteps = requiredSteps.filter((s) => s.complete).length;
+  const nextStep = requiredSteps.find((s) => !s.complete);
+  const tileForStep = (id?: string) =>
+    tiles.find((t) => t.sectionId === id || t.doneKey === id)?.sectionId;
+  const progress =
+    requiredSteps.length > 0 && !(isPublished && doneSteps === requiredSteps.length) ? (
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-slate-500 dark:text-slate-400">
+            {doneSteps}/{requiredSteps.length} langkah wajib
+            {nextStep ? (
+              <>
+                {" · Berikutnya: "}
+                {tileForStep(nextStep.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => setActive(tileForStep(nextStep.id)!)}
+                    className="font-medium text-[var(--bookinaja-700)] hover:underline dark:text-[var(--bookinaja-200)]"
+                  >
+                    {nextStep.label}
+                  </button>
+                ) : (
+                  <Link href={nextStep.href} className="font-medium text-[var(--bookinaja-700)] hover:underline dark:text-[var(--bookinaja-200)]">
+                    {nextStep.label}
+                  </Link>
+                )}
+              </>
+            ) : canPublish && !isPublished ? (
+              " · Siap diterbitkan"
+            ) : null}
+          </span>
+          <span className="tabular-nums text-slate-400">
+            {Math.round((doneSteps / requiredSteps.length) * 100)}%
+          </span>
+        </div>
+        <div
+          className="h-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-white/10"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={requiredSteps.length}
+          aria-valuenow={doneSteps}
+          aria-label="Progress langkah wajib"
+        >
+          <div
+            className="h-full rounded-full bg-[var(--bookinaja-500)] transition-[width]"
+            style={{ width: `${(doneSteps / requiredSteps.length) * 100}%` }}
+          />
+        </div>
+      </div>
+    ) : null;
+
   if (loading) {
     return <BusinessSettingsSkeleton />;
   }
 
-  // --- Desktop (≥1024px): tab terbungkus (semua terlihat, tanpa geser) + konten ---
+  // --- Desktop (≥1024px): tab satu baris (geser + panah) + konten ---
   if (isDesktop) {
-    const current = active ?? "analytics";
+    // Belum tayang → buka langkah wajib pertama yang belum lengkap, bukan Analitik.
+    const firstIncomplete = tiles.find((t) => t.doneKey && !doneById[t.doneKey])?.sectionId;
+    const current = active ?? (isPublished ? "analytics" : firstIncomplete || "analytics");
     const meta = tiles.find((t) => t.sectionId === current);
     return (
       <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-16 pt-2 lg:px-6">
@@ -306,19 +362,22 @@ export default function BusinessSettingsPage() {
             </Button>
           </div>
         </div>
-        <div role="tablist" aria-label="Bagian website" className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
+        {progress}
+        <ScrollTabs activeKey={current}>
           {tiles.filter((t) => t.sectionId).map((t) => {
             const selected = t.sectionId === current;
             const done = t.doneKey ? doneById[t.doneKey] : false;
+            const todo = Boolean(t.doneKey) && !done;
             return (
               <button
                 key={t.sectionId}
                 type="button"
                 role="tab"
+                data-tab-key={t.sectionId}
                 aria-selected={selected}
                 onClick={() => setActive(t.sectionId!)}
                 className={cn(
-                  "-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm transition",
+                  "-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm transition",
                   selected
                     ? "border-[var(--bookinaja-600)] font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]"
                     : "border-transparent text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white",
@@ -326,10 +385,11 @@ export default function BusinessSettingsPage() {
               >
                 {t.title}
                 {done ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-label="lengkap" /> : null}
+                {todo ? <span className="h-1.5 w-1.5 rounded-full bg-orange-400" aria-label="belum lengkap" /> : null}
               </button>
             );
           })}
-        </div>
+        </ScrollTabs>
         {meta ? <p className="text-sm text-slate-500 dark:text-slate-400">{meta.sub}</p> : null}
         <div role="tabpanel" className={current === "builder" ? "" : "max-w-3xl"}>
           {renderSection(current)}
@@ -399,6 +459,8 @@ export default function BusinessSettingsPage() {
           {isPublished ? <EyeOff className="ml-1.5 h-4 w-4" /> : <Send className="ml-1.5 h-4 w-4" />}
         </Button>
       </div>
+
+      {progress}
 
       {/* Kartu Pratinjau halaman — gradient saat siap, grey saat belum. */}
       {canPreview && publicUrl ? (
@@ -525,4 +587,68 @@ function useIsDesktop() {
     return () => mq.removeEventListener("change", sync);
   }, []);
   return desktop;
+}
+
+// Tab satu baris yang bisa digeser (seperti BookPhoto), plus panah ‹ › dan
+// efek pudar di tepi supaya jelas masih ada tab lain. Tab aktif digeser ke
+// area terlihat otomatis.
+function ScrollTabs({ activeKey, children }: { activeKey: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setEdges({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, [update]);
+
+  useEffect(() => {
+    const tab = ref.current?.querySelector<HTMLElement>(`[data-tab-key="${activeKey}"]`);
+    tab?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [activeKey]);
+
+  const nudge = (dir: 1 | -1) =>
+    ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.6, behavior: "smooth" });
+
+  const arrow =
+    "absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:text-slate-950 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300";
+
+  return (
+    <div className="relative border-b border-slate-200 dark:border-white/10">
+      {edges.left ? (
+        <>
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-[5] w-16 bg-gradient-to-r from-[var(--admin-page)] to-transparent" />
+          <button type="button" aria-label="Tab sebelumnya" onClick={() => nudge(-1)} className={cn(arrow, "left-0")}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </>
+      ) : null}
+      <div ref={ref} role="tablist" aria-label="Bagian website" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {children}
+      </div>
+      {edges.right ? (
+        <>
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-16 bg-gradient-to-l from-[var(--admin-page)] to-transparent" />
+          <button type="button" aria-label="Tab berikutnya" onClick={() => nudge(1)} className={cn(arrow, "right-0")}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
 }
