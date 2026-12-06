@@ -121,8 +121,6 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 		return nil, err
 	}
 
-	notifyNewAccount(account, "email")
-
 	// Saat daftar: kirim email SELAMAT DATANG (akun langsung aktif). Link
 	// verifikasi TIDAK dikirim di sini — dikirim on-demand nanti lewat langkah
 	// "Verifikasi email" di Setup (sebelum Terbitkan). Best-effort.
@@ -414,7 +412,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				return nil, err
 			}
 			isNew = true
-			notifyNewAccount(account, "Google")
+			// notif grup dikirim saat bisnis pertama dibuat (registrasi lengkap).
 		}
 	}
 
@@ -804,7 +802,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		return nil, err
 	}
 
-	notifyNewWorkspace(ctx, s.repo, accountID, createdWorkspace)
+	notifyNewWorkspace(ctx, s.repo, accountID, createdWorkspace, req.AppMode)
 
 	// Terbitkan token yang sudah ter-scope ke tenant/workspace baru supaya client
 	// bisa langsung memakai endpoint admin tanpa switch/relogin. Best-effort:
