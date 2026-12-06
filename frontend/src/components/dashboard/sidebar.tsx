@@ -295,9 +295,9 @@ export function Sidebar({
                   </TooltipContent>
                 ) : null}
               </Tooltip>
-              {/* Collapsed: semua utility jadi ikon. Expanded: hanya pinned
+              {/* Collapsed & expanded sama: hanya pinned
                   (Bantuan/Settings/Upgrade); sisanya di dalam "Lainnya". */}
-              {(isCollapsed ? visibleUtilityItems : pinnedUtilityItems).map(renderUtilItem)}
+              {pinnedUtilityItems.map(renderUtilItem)}
             </div>
           </div>
         ) : null}

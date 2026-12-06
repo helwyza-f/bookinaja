@@ -79,16 +79,16 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
-  { sectionId: "analytics", title: "Analitik", sub: "Pengunjung, asal & booking dari website", icon: BarChart3 },
-  { sectionId: "business-info", doneKey: "business-info", title: "Informasi Usaha", sub: "Nama, bidang usaha, wilayah, lokasi & pemilik", icon: Store },
-  { sectionId: "landing-header", doneKey: "landing-header", title: "Identitas dasar", sub: "Slogan, tentang, kontak, hero & keunggulan", icon: IdCard },
-  { sectionId: "contact-location", doneKey: "contact-location", title: "Konten halaman", sub: "Tombol booking, media sosial, galeri & section", icon: LayoutGrid },
-  { sectionId: "media-gallery", doneKey: "media-gallery", title: "Branding", sub: "Logo & banner", icon: Palette },
-  { sectionId: "operations", doneKey: "operations", title: "Jam operasional", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
-  { sectionId: "theme", doneKey: "theme", title: "Tema", sub: "Preset, warna aksen, sudut tampilan", icon: Brush },
-  { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout & tampilan halaman", icon: LayoutDashboard },
-  { sectionId: "legal", title: "Syarat & Privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
-  { sectionId: "seo", doneKey: "seo", title: "Biar ditemukan", sub: "Judul & deskripsi biar ditemukan", icon: Compass },
+  { sectionId: "analytics", title: "Analitik", sub: "Pengunjung, asal pengunjung & booking dari website", icon: BarChart3 },
+  { sectionId: "business-info", doneKey: "business-info", title: "Info usaha", sub: "Nama, bidang usaha, wilayah & titik lokasi", icon: Store },
+  { sectionId: "theme", doneKey: "theme", title: "Warna & tema", sub: "Preset tampilan, warna aksen & sudut", icon: Brush },
+  { sectionId: "media-gallery", doneKey: "media-gallery", title: "Logo & foto", sub: "Logo, foto banner & galeri", icon: Palette },
+  { sectionId: "landing-header", doneKey: "landing-header", title: "Hero & tentang", sub: "Slogan, headline, cerita usaha & keunggulan", icon: IdCard },
+  { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout tiap section & pratinjau", icon: LayoutDashboard },
+  { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
+  { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
+  { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
+  { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
 ];
 
 export default function BusinessSettingsPage() {
@@ -263,7 +263,7 @@ export default function BusinessSettingsPage() {
     const current = active ?? "analytics";
     const meta = TILES.find((t) => t.sectionId === current);
     return (
-      <div className="mx-auto w-full max-w-6xl space-y-4 pb-16">
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-16 pt-2 lg:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Website</h1>
@@ -331,7 +331,7 @@ export default function BusinessSettingsPage() {
   const activeMeta = active ? TILES.find((t) => t.sectionId === active) : null;
   if (activeMeta && active) {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -363,7 +363,7 @@ export default function BusinessSettingsPage() {
   // Publikasi kecil (tak ada di hub mobile tapi penting di web) + Page Builder
   // dipindah ke tile "Halaman landing".
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
       {/* Header ringkas (mirror mobile): judul + subtitle. */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -489,7 +489,7 @@ export default function BusinessSettingsPage() {
 
 function BusinessSettingsSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
       <Skeleton className="h-32 rounded-2xl" />
       <div className="grid gap-2.5">
         <Skeleton className="h-20 rounded-2xl" />
