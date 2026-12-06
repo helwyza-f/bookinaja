@@ -105,7 +105,11 @@ export default function BusinessSettingsPage() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   // null = tampilkan hub; id section = layar fokus.
-  const [active, setActive] = useState<string | null>(null);
+  // Tab/section terbuka. Awalnya dari ?section= (id tab ATAU id langkah
+  // onboarding, mis. dari kartu "Siapkan usahamu" di dashboard).
+  const [rawActive, setActive] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("section"),
+  );
   const isDesktop = useIsDesktop();
 
   const fetchData = useCallback(async (mode: "initial" | "refresh" = "initial") => {
@@ -270,8 +274,23 @@ export default function BusinessSettingsPage() {
   const requiredSteps = (summary?.steps || []).filter((s) => s.required);
   const doneSteps = requiredSteps.filter((s) => s.complete).length;
   const nextStep = requiredSteps.find((s) => !s.complete);
-  const tileForStep = (id?: string) =>
-    tiles.find((t) => t.sectionId === id || t.doneKey === id)?.sectionId;
+  // Id langkah onboarding (backend) → tab. "identity" = deskripsi + kontak WA:
+  // buka Kontak dulu bila kontak belum lengkap, selain itu Hero & tentang.
+  const tileForStep = (id?: string | null): string | undefined => {
+    if (!id) return undefined;
+    const mapped =
+      id === "business_info"
+        ? "business-info"
+        : id === "visual"
+          ? "media-gallery"
+          : id === "identity"
+            ? doneById["contact-location"]
+              ? "landing-header"
+              : "contact-location"
+            : id;
+    return tiles.find((t) => t.sectionId === mapped || t.doneKey === mapped)?.sectionId;
+  };
+  const active = rawActive ? (tileForStep(rawActive) ?? null) : null;
   const progress =
     requiredSteps.length > 0 && !(isPublished && doneSteps === requiredSteps.length) ? (
       <div className="space-y-1.5">

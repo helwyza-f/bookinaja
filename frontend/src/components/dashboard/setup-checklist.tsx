@@ -92,6 +92,14 @@ export function SetupChecklist({ steps, onDismiss }: { steps: SetupStep[]; onDis
   );
 }
 
+// Langkah yang semuanya ke halaman Website → buka tab yang tepat via ?section=.
+function stepHref(step: SetupStep) {
+  if (step.href === "/admin/settings/bisnis" || step.href === "/admin/brand") {
+    return `${step.href}?section=${encodeURIComponent(step.id)}`;
+  }
+  return step.href;
+}
+
 function StepRow({ step, subtle }: { step: SetupStep; subtle?: boolean }) {
   const Icon = step.icon;
   return (
@@ -108,7 +116,7 @@ function StepRow({ step, subtle }: { step: SetupStep; subtle?: boolean }) {
         <div className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{step.description}</div>
       </div>
       <Link
-        href={step.href}
+        href={stepHref(step)}
         prefetch={false}
         className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold ${
           subtle
