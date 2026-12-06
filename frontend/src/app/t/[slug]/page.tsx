@@ -74,6 +74,8 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical },
+    // Logo tenant = favicon website-nya (bukan logo Bookinaja).
+    ...(p.logo_url ? { icons: { icon: p.logo_url, apple: p.logo_url } } : {}),
     openGraph: {
       title,
       description,

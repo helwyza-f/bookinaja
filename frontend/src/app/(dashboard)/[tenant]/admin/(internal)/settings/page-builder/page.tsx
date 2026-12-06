@@ -1811,6 +1811,15 @@ function BusinessStudioPanel({
               }
               aspect="video"
             />
+            <Field label="Angka unggulan (opsional, maks. 4)">
+              <AboutStatsEditor
+                value={aboutSection?.props?.stats}
+                onChange={(stats) =>
+                  aboutSection &&
+                  onSectionPropChange(aboutSection.id, "stats", stats)
+                }
+              />
+            </Field>
           </fieldset>
           <SectionActionButton
             editing={aboutPanelEditing}
@@ -3462,6 +3471,68 @@ function PageBuilderSkeleton() {
         <Skeleton className="h-[760px] rounded-[2rem] bg-white dark:bg-white/5" />
         <Skeleton className="h-[920px] rounded-[2rem] bg-white dark:bg-white/5" />
       </div>
+    </div>
+  );
+}
+
+type AboutStat = { value: string; label: string };
+
+// Angka unggulan di section Tentang (mis. "2019 · Berdiri sejak",
+// "1.200+ · Pelanggan"). Disimpan di props.stats section about.
+function AboutStatsEditor({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (stats: AboutStat[]) => void;
+}) {
+  const stats: AboutStat[] = Array.isArray(value)
+    ? (value as AboutStat[]).map((s) => ({ value: String(s?.value || ""), label: String(s?.label || "") }))
+    : [];
+  const update = (index: number, patch: Partial<AboutStat>) =>
+    onChange(stats.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  return (
+    <div className="space-y-2">
+      {stats.map((stat, index) => (
+        <div key={index} className="flex gap-2">
+          <Input
+            value={stat.value}
+            onChange={(e) => update(index, { value: e.target.value })}
+            placeholder="2019"
+            aria-label={`Angka ${index + 1}`}
+            className="w-28 shrink-0"
+          />
+          <Input
+            value={stat.label}
+            onChange={(e) => update(index, { label: e.target.value })}
+            placeholder="Berdiri sejak"
+            aria-label={`Keterangan angka ${index + 1}`}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="shrink-0"
+            aria-label={`Hapus angka ${index + 1}`}
+            onClick={() => onChange(stats.filter((_, i) => i !== index))}
+          >
+            ×
+          </Button>
+        </div>
+      ))}
+      {stats.length < 4 ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onChange([...stats, { value: "", label: "" }])}
+        >
+          + Tambah angka
+        </Button>
+      ) : null}
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Contoh: 2019 · Berdiri sejak, 1.200+ · Pelanggan, 4.9 · Rating Google. Isi angka yang benar ya.
+      </p>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   IdCard,
   LayoutDashboard,
   LayoutGrid,
+  ListChecks,
   Lock,
   Maximize2,
   Palette,
@@ -40,6 +41,7 @@ import { OperationsSection } from "./sections/operations-section";
 import { SeoSection } from "./sections/seo-section";
 import { AnalyticsSection } from "./sections/analytics-section";
 import PageBuilderPage from "../page-builder/page";
+import BookingQuestionsPage from "../booking-questions/page";
 import {
   defaultTenantProfile,
   type TenantProfile,
@@ -72,6 +74,8 @@ type Tile = {
   sectionId?: string;
   href?: string;
   soon?: boolean;
+  // Hanya untuk usaha yang menerima booking (bukan mode kasir saja).
+  bookingOnly?: boolean;
   doneKey?: string;
   title: string;
   sub: string;
@@ -85,6 +89,7 @@ const TILES: Tile[] = [
   { sectionId: "media-gallery", doneKey: "media-gallery", title: "Logo & foto", sub: "Logo, foto banner & galeri", icon: Palette },
   { sectionId: "landing-header", doneKey: "landing-header", title: "Hero & tentang", sub: "Slogan, headline, cerita usaha & keunggulan", icon: IdCard },
   { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout tiap section & pratinjau", icon: LayoutDashboard },
+  { sectionId: "booking-form", bookingOnly: true, title: "Form booking", sub: "Pertanyaan yang diisi pelanggan saat booking", icon: ListChecks },
   { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
   { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
   { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
@@ -243,6 +248,8 @@ export default function BusinessSettingsPage() {
           return <ThemeSection {...common} saving={savingKey === "theme"} onSave={(patch) => void saveSection("theme", patch)} />;
         case "analytics":
           return <AnalyticsSection />;
+        case "booking-form":
+          return <BookingQuestionsPage />;
         case "builder":
           return <PageBuilderPage />;
         case "legal":
@@ -254,6 +261,10 @@ export default function BusinessSettingsPage() {
     [profile, savingKey, saveSection, fetchData],
   );
 
+  const tiles = TILES.filter(
+    (t) => !t.bookingOnly || profile.booking_form_config?.app_mode !== "pos_only",
+  );
+
   if (loading) {
     return <BusinessSettingsSkeleton />;
   }
@@ -261,7 +272,7 @@ export default function BusinessSettingsPage() {
   // --- Desktop (≥1024px): tab terbungkus (semua terlihat, tanpa geser) + konten ---
   if (isDesktop) {
     const current = active ?? "analytics";
-    const meta = TILES.find((t) => t.sectionId === current);
+    const meta = tiles.find((t) => t.sectionId === current);
     return (
       <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-16 pt-2 lg:px-6">
         <div className="flex items-start justify-between gap-3">
@@ -296,7 +307,7 @@ export default function BusinessSettingsPage() {
           </div>
         </div>
         <div role="tablist" aria-label="Bagian website" className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
-          {TILES.filter((t) => t.sectionId).map((t) => {
+          {tiles.filter((t) => t.sectionId).map((t) => {
             const selected = t.sectionId === current;
             const done = t.doneKey ? doneById[t.doneKey] : false;
             return (
@@ -328,7 +339,7 @@ export default function BusinessSettingsPage() {
   }
 
   // --- Layar fokus (detail satu area) ---
-  const activeMeta = active ? TILES.find((t) => t.sectionId === active) : null;
+  const activeMeta = active ? tiles.find((t) => t.sectionId === active) : null;
   if (activeMeta && active) {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-16 pt-2 md:px-4">
@@ -423,7 +434,7 @@ export default function BusinessSettingsPage() {
       )}
 
       <div className="grid gap-2.5">
-        {TILES.map((t) => {
+        {tiles.map((t) => {
           const Icon = t.icon;
           const done = t.doneKey ? doneById[t.doneKey] : false;
           const inner = (

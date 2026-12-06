@@ -12,7 +12,7 @@ export async function generateMetadata({
   const { tenant } = await params;
   const slug = String(tenant || "").trim().toLowerCase();
   if (!/^[a-z0-9-]+$/.test(slug)) return {};
-  const canonical = { alternates: { canonical: `https://bookinaja.com/t/${slug}` } };
+  const canonical: Metadata = { alternates: { canonical: `https://bookinaja.com/t/${slug}` } };
   try {
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL}/public/site?slug=${slug}`,
@@ -20,10 +20,12 @@ export async function generateMetadata({
     );
     const p = res.ok ? await res.json() : null;
     // Belum tayang / tak tampil di Jelajah → jangan diindeks (selaras /t/<slug>).
+    // Logo tenant = favicon website-nya.
+    if (p?.logo_url) canonical.icons = { icon: p.logo_url, apple: p.logo_url };
     const live = p && (p.is_published === true || p.fnb_published === true);
     if (!live || p.discover_listed === false) {
       // Tanpa kanonik: /t/<slug> utk tenant ini noindex/404, jangan diarahkan ke sana.
-      return { robots: { index: false, follow: false } };
+      return { robots: { index: false, follow: false }, icons: canonical.icons };
     }
   } catch {
     // gagal fetch → biarkan kanonik saja

@@ -834,6 +834,7 @@ function renderSection({
         </section>
       );
     case "faq":
+      if (!faqs.some((f) => String(f?.question || "").trim()) && !showEmpty) return null;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="px-6 py-16 md:px-8 md:py-24">
           <div className="mx-auto max-w-5xl">
@@ -910,6 +911,13 @@ function renderSection({
       );
     case "about":
       const aboutImage = String(section.props?.image_url || "").trim();
+      const aboutText = String(section.props?.description || profile.about_us || "").trim();
+      const aboutStats = (Array.isArray(section.props?.stats) ? (section.props?.stats as { value?: unknown; label?: unknown }[]) : [])
+        .map((s) => ({ value: String(s?.value || "").trim(), label: String(s?.label || "").trim() }))
+        .filter((s) => s.value && s.label)
+        .slice(0, 4);
+      // Tanpa cerita, foto & angka → jangan tampilkan teks placeholder ke pelanggan.
+      if (!aboutText && !aboutImage && aboutStats.length === 0 && !showEmpty) return null;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="px-6 py-16 md:px-8 md:py-24">
           <div
@@ -936,6 +944,23 @@ function renderSection({
                     "Ceritakan karakter bisnis, keunggulan utama, dan alasan kenapa customer harus booking di sini.",
                 )}
               </p>
+              {aboutStats.length > 0 ? (
+                <dl
+                  className={cn(
+                    "mt-8 grid grid-cols-2 gap-4",
+                    aboutStats.length > 2 && !aboutImage ? "sm:grid-cols-4" : "",
+                  )}
+                >
+                  {aboutStats.map((stat, index) => (
+                    <div key={index} className={cn(themeVisuals.panelClass, "p-4")}>
+                      <dt className={cn("text-xs", themeVisuals.bodyClass)}>{stat.label}</dt>
+                      <dd className={cn("mt-1 text-2xl font-[1000] tracking-tight md:text-3xl", themeVisuals.heroTitleClass)}>
+                        {stat.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </div>
             {aboutImage ? (
               <div className={cn(themeVisuals.panelClass, "overflow-hidden p-0")}>
