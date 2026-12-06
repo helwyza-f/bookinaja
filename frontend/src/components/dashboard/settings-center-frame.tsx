@@ -29,9 +29,6 @@ export function SettingsCenterFrame({ children }: { children: React.ReactNode })
     [pathname, primaryHrefs, primaryItems],
   );
 
-  // Hub /admin/settings (ber-tab) punya header sendiri → tanpa bingkai.
-  if (pathname === "/admin/settings") return <>{children}</>;
-
   // IA F3: index Settings dilebur ke hub /admin/more; frame ini hanya
   // membungkus halaman settings detail (bukan permukaan nav terpisah).
   return (
