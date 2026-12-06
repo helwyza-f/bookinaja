@@ -5,7 +5,9 @@ import LandingPage from "./page.client";
 // Landing produk untuk PEMILIK BISNIS di root `/` (sempat di /bisnis; kini
 // /bisnis dialihkan ke sini). Marketplace ada di /jelajah.
 export const metadata: Metadata = {
-  title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
+  // absolute: lewati template "%s | Bookinaja" supaya nama merek tak dobel
+  // dan tetap di depan (sinyal kuat untuk pencarian "bookinaja").
+  title: { absolute: "Bookinaja: Aplikasi Booking & Kasir (POS) untuk Semua Bisnis" },
   description:
     "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   keywords: [
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
+    title: "Bookinaja: Aplikasi Booking & Kasir (POS) untuk Semua Bisnis",
     description:
       "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
     url: "https://bookinaja.com/",
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bookinaja untuk Bisnis | Aplikasi Booking & Kasir (POS) dalam Satu Sistem",
+    title: "Bookinaja: Aplikasi Booking & Kasir (POS) untuk Semua Bisnis",
     description:
       "Satu sistem untuk booking, kasir/POS, atau keduanya, untuk cafe, resto, toko, studio, lapangan, salon, dan rental. Pembayaran QRIS, stok, loyalti, dan laporan tersambung. Coba gratis 30 hari.",
   },
@@ -67,7 +69,11 @@ export default async function BisnisLandingPage() {
         postalCode: "29437",
         addressCountry: "ID",
       },
-      sameAs: ["https://instagram.com/bookinajacom"],
+      // Profil resmi lain → bantu Google mengenali bookinaja.com sbg situs resmi merek.
+      sameAs: [
+        "https://instagram.com/bookinajacom",
+        "https://play.google.com/store/apps/details?id=id.bookinaja.app",
+      ],
     },
     {
       "@context": "https://schema.org",

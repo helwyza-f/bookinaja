@@ -36,6 +36,10 @@ export default async function proxy(req: NextRequest) {
     hostname === "127.0.0.1" ||
     hostname === "" ||
     hostname.startsWith("api.");
+  // www → domain utama (301) supaya Google hanya melihat satu versi situs.
+  if (hostname === `www.${rootDomain}` && rootDomain.includes(".")) {
+    return NextResponse.redirect(`https://${rootDomain}${path}${url.search}`, 301);
+  }
   const hasBookingTokenQuery =
     url.pathname.startsWith("/me/bookings/") && url.searchParams.has("token");
   const rootRedirect = resolveRootRedirect(path, {
