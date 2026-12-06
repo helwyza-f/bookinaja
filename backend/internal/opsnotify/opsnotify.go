@@ -29,6 +29,7 @@ const (
 	EventRegister    = "register"     // akun owner baru daftar
 	EventTenant      = "tenant"       // tenant/workspace baru dibuat
 	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
+	EventServer      = "server_alert" // ambang pemantauan VPS terlewati (servermon)
 )
 
 // Settings - disimpan sebagai JSON.
@@ -42,7 +43,7 @@ type Settings struct {
 
 func defaults() Settings {
 	return Settings{
-		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true},
+		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true},
 		WABACooldownMinutes: 30,
 	}
 }

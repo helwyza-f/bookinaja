@@ -29,6 +29,7 @@ import {
   UserCog,
   Settings,
   UserRound,
+  Server,
 } from "lucide-react";
 import {
   Sidebar,
@@ -102,6 +103,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       { title: "Trial & Grace", url: "/lifecycle", icon: Hourglass },
       { title: "Email", url: "/emails", icon: Mail },
       { title: "Log OTP", url: "/otp-logs", icon: KeyRound },
+      { title: "Server", url: "/server", icon: Server },
       { title: "Pengaturan", url: "/settings", icon: Settings },
     ],
   },

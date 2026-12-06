@@ -18,7 +18,6 @@ import (
 	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/demoreset"
-	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -28,6 +27,7 @@ import (
 	"github.com/helwiza/backend/internal/loyalty"
 	"github.com/helwiza/backend/internal/membership"
 	"github.com/helwiza/backend/internal/notification"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/database"
 	"github.com/helwiza/backend/internal/platform/http"
@@ -44,6 +44,7 @@ import (
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
+	"github.com/helwiza/backend/internal/servermon"
 	"github.com/helwiza/backend/internal/siteanalytics"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tables"
@@ -146,7 +147,8 @@ func main() {
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
-	opsnotify.Init(db) // notif grup WA tim (setelan di panel platform)
+	opsnotify.Init(db)  // notif grup WA tim (setelan di panel platform)
+	servermon.Start(db) // pantau RAM/CPU/disk VPS tiap 5 menit → panel platform + grup ops
 	platformRepo := platformadmin.NewRepository(db, rdb)
 	midtransRepo := midtranssvc.NewRepository(db, rdb)
 	smartDeviceRepo := smartdevice.NewRepository(db)
@@ -363,6 +365,7 @@ func main() {
 		NotificationHandler:   notificationHdl,
 		ReviewHandler:         reviewHdl,
 		SiteAnalyticsHandler:  siteanalytics.NewHandler(db),
+		ServerMonitorHandler:  servermon.NewHandler(db),
 	}
 
 	r := http.NewRouter(routerConfig, db, rdb)
