@@ -132,7 +132,6 @@ function buildTiles(
     { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: bookingOn ? "Metode, gateway, QRIS, DP & pembatalan" : "Metode, gateway & QRIS", icon: Wallet },
 
     // ── PENGATURAN ── (mobile: profil bisnis, nota, cash drawer, staff, lanjutan)
-    { section: "settings", href: "/admin/settings", label: "Semua pengaturan", hint: "Pembayaran, booking, kasir & tim dalam satu halaman", icon: SlidersHorizontal },
     { section: "settings", href: "/admin/brand", label: "Website", hint: "Analitik, profil, tampilan & halaman", icon: Store },
     { section: "settings", href: "/admin/settings/nota", label: "Nota / struk", hint: "Branding, template & printer", icon: Printer },
     { section: "settings", href: "/admin/settings/cash-drawer", label: "Cash drawer", hint: "Laci kas & sesi shift (opsional)", icon: Coins },
