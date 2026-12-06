@@ -22,7 +22,8 @@ import { hasSignupIntent, readSignupIntentFromParams, saveSignupIntent } from "@
 
 // Wizard daftar 3 langkah - satu halaman, tanpa login ulang:
 //   1. Akun      (Google / nama+email+WA+password) → langsung masuk
-//   2. WhatsApp  (hanya bila akun belum punya nomor, mis. daftar via Google)
+//   2. WhatsApp  (+ password) hanya bila akun belum punya nomor / password,
+//                mis. daftar via Google
 //   3. Bisnis    (nama + alamat web → bidang + mode) → dashboard
 // Akun yang sudah login tapi belum selesai (belum WA / belum punya bisnis)
 // dilanjutkan otomatis ke langkah yang tersisa (login & /app mengarah ke sini).
@@ -50,6 +51,9 @@ function SignupWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [step, setStep] = useState<Step>("checking");
+  // Yang masih kurang di akun (diisi di langkah "whatsapp").
+  const [needPhone, setNeedPhone] = useState(true);
+  const [needPassword, setNeedPassword] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
   const signupIntent = useMemo(() => readSignupIntentFromParams(searchParams), [searchParams]);
 
@@ -73,7 +77,11 @@ function SignupWizard() {
         router.replace("/app/workspaces");
         return;
       }
-      setStep((me.account.phone || "").trim() ? "business" : "whatsapp");
+      const phoneMissing = !(me.account.phone || "").trim();
+      const passwordMissing = Boolean(me.account.password_setup_required);
+      setNeedPhone(phoneMissing);
+      setNeedPassword(passwordMissing);
+      setStep(phoneMissing || passwordMissing ? "whatsapp" : "business");
     } catch {
       setStep("account");
     }
@@ -167,15 +175,17 @@ function SignupWizard() {
 
             {step === "account" ? (
               <AccountStep
-                onDone={(email, hasPhone) => {
+                onDone={(email, hasPhone, hasPassword) => {
                   setAccountEmail(email);
-                  setStep(hasPhone ? "business" : "whatsapp");
+                  setNeedPhone(!hasPhone);
+                  setNeedPassword(!hasPassword);
+                  setStep(hasPhone && hasPassword ? "business" : "whatsapp");
                 }}
                 onExistingAccount={() => void resolveStep()}
               />
             ) : null}
 
-            {step === "whatsapp" ? <WhatsappStep onDone={() => setStep("business")} /> : null}
+            {step === "whatsapp" ? <WhatsappStep needPhone={needPhone} needPassword={needPassword} onDone={() => setStep("business")} /> : null}
 
             {step === "business" ? (
               <>
@@ -202,7 +212,7 @@ function AccountStep({
   onDone,
   onExistingAccount,
 }: {
-  onDone: (email: string, hasPhone: boolean) => void;
+  onDone: (email: string, hasPhone: boolean, hasPassword: boolean) => void;
   onExistingAccount: () => void;
 }) {
   const [name, setName] = useState("");
@@ -238,7 +248,7 @@ function AccountStep({
         return;
       }
       toast.success("Akun dibuat. Tinggal isi data bisnis.");
-      onDone(res.account.email || email, true);
+      onDone(res.account.email || email, true, true);
     } catch (error) {
       toast.error(apiError(error, "Pendaftaran belum berhasil."));
     } finally {
@@ -253,7 +263,11 @@ function AccountStep({
       if (res?.is_new_account) {
         trackCompleteRegistration();
         trackSignupStep("account");
-        onDone(res.account.email, Boolean((res.account.phone || "").trim()));
+        onDone(
+          res.account.email,
+          Boolean((res.account.phone || "").trim()),
+          res.account.password_setup_required === undefined ? true : !res.account.password_setup_required,
+        );
         return;
       }
       // Akun lama yang klik Google di halaman daftar → lanjutkan sesuai statusnya.
@@ -333,17 +347,30 @@ function AccountStep({
   );
 }
 
-function WhatsappStep({ onDone }: { onDone: () => void }) {
+function WhatsappStep({
+  needPhone,
+  needPassword,
+  onDone,
+}: {
+  needPhone: boolean;
+  needPassword: boolean;
+  onDone: () => void;
+}) {
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<PhoneStatus>("idle");
+  const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
+  const phoneOk = !needPhone || status === "valid";
+  const passwordOk = !needPassword || password.trim().length >= 6;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (status !== "valid" || saving) return;
+    if (!phoneOk || !passwordOk || saving) return;
     setSaving(true);
     try {
-      await api.post("/app/account/phone", { phone });
+      // Password dulu: kalau gagal, nomor belum tersimpan & bisa diulang utuh.
+      if (needPassword) await api.post("/app/account/password/setup", { new_password: password.trim() });
+      if (needPhone) await api.post("/app/account/phone", { phone });
       trackSignupStep("whatsapp");
       onDone();
     } catch (error) {
@@ -356,13 +383,26 @@ function WhatsappStep({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Nomor WhatsApp kamu</h1>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {needPhone && needPassword ? "Lengkapi akunmu" : needPhone ? "Nomor WhatsApp kamu" : "Buat password"}
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Untuk info akun, langganan, dan bantuan dari tim Bookinaja. Juga dipakai sebagai kontak bisnis awal (bisa diganti nanti).
+          {needPhone
+            ? "Nomor untuk info akun, langganan, dan bantuan dari tim Bookinaja. Juga dipakai sebagai kontak bisnis awal (bisa diganti nanti)."
+            : "Supaya kamu juga bisa masuk pakai email & password, misalnya dari aplikasi HP."}
         </p>
       </div>
-      <WhatsappField value={phone} onChange={setPhone} status={status} onStatusChange={setStatus} />
-      <Button type="submit" disabled={status !== "valid" || saving} className="h-11 w-full">
+      {needPhone ? <WhatsappField value={phone} onChange={setPhone} status={status} onStatusChange={setStatus} /> : null}
+      {needPassword ? (
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-slate-700">Password</label>
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={6} required />
+          <p className="text-xs text-slate-500">
+            Minimal 6 karakter. Kamu tetap bisa masuk pakai Google seperti biasa.
+          </p>
+        </div>
+      ) : null}
+      <Button type="submit" disabled={!phoneOk || !passwordOk || saving} className="h-11 w-full">
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
         Lanjut
         {!saving ? <ArrowRight className="ml-2 h-4 w-4" /> : null}

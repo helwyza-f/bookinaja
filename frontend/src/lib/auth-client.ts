@@ -7,6 +7,8 @@ type Account = {
   name: string;
   email: string;
   phone?: string;
+  // true = belum punya password sendiri (mis. daftar via Google).
+  password_setup_required?: boolean;
 };
 
 type Workspace = {
