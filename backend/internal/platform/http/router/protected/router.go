@@ -337,6 +337,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 
 				delegAdmin := adminArea.Group("/admin")
 				{
+					// Analitik website publik (funnel kunjungan → booking).
+					if cfg.SiteAnalyticsHandler != nil {
+						delegAdmin.GET("/site-analytics", middleware.RequirePermission(tenant.PermissionAnalyticsRead), cfg.SiteAnalyticsHandler.Summary)
+					}
 					// Bookinaja Pay (QRIS dinamis akun platform): pendaftaran & saldo.
 					if h := cfg.BookinajaPayHandler; h != nil {
 						delegAdmin.GET("/bookinaja-pay", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Overview)

@@ -51,6 +51,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTenant } from "@/context/tenant-context";
 import { syncTenantCookies } from "@/lib/tenant-session";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
+import { trackSiteEvent } from "@/lib/site-analytics";
 import { normalizeThemeConfig } from "@/lib/page-builder";
 import {
   getPreviewSurfaceClass,
@@ -867,6 +868,7 @@ export default function ResourceBookingDetail() {
       };
 
       const res = await api.post("/public/bookings", payload);
+      trackSiteEvent(params.tenant as string, "booking_submit");
       const booking = res.data.booking || {};
       const sourcePost = searchParams.get("source_post");
       if (sourcePost) {

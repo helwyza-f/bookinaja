@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  BarChart3,
   Brush,
   Check,
   ChevronRight,
@@ -37,6 +38,8 @@ import { LandingContentSection } from "./sections/landing-content-section";
 import { MediaSection } from "./sections/media-section";
 import { OperationsSection } from "./sections/operations-section";
 import { SeoSection } from "./sections/seo-section";
+import { AnalyticsSection } from "./sections/analytics-section";
+import PageBuilderPage from "../page-builder/page";
 import {
   defaultTenantProfile,
   type TenantProfile,
@@ -76,13 +79,14 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
+  { sectionId: "analytics", title: "Analitik", sub: "Pengunjung, asal & booking dari website", icon: BarChart3 },
   { sectionId: "business-info", doneKey: "business-info", title: "Informasi Usaha", sub: "Nama, bidang usaha, wilayah, lokasi & pemilik", icon: Store },
   { sectionId: "landing-header", doneKey: "landing-header", title: "Identitas dasar", sub: "Slogan, tentang, kontak, hero & keunggulan", icon: IdCard },
   { sectionId: "contact-location", doneKey: "contact-location", title: "Konten halaman", sub: "Tombol booking, media sosial, galeri & section", icon: LayoutGrid },
   { sectionId: "media-gallery", doneKey: "media-gallery", title: "Branding", sub: "Logo & banner", icon: Palette },
   { sectionId: "operations", doneKey: "operations", title: "Jam operasional", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
   { sectionId: "theme", doneKey: "theme", title: "Tema", sub: "Preset, warna aksen, sudut tampilan", icon: Brush },
-  { href: "/admin/page-builder", title: "Halaman landing", sub: "Susun & atur section booking site", icon: LayoutDashboard },
+  { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout & tampilan halaman", icon: LayoutDashboard },
   { sectionId: "legal", title: "Syarat & Privasi", sub: "Opsional — kosong = ikut kebijakan Bookinaja", icon: Scale },
   { sectionId: "seo", doneKey: "seo", title: "Biar ditemukan", sub: "Judul & deskripsi biar ditemukan", icon: Compass },
 ];
@@ -96,6 +100,7 @@ export default function BusinessSettingsPage() {
   const [publishing, setPublishing] = useState(false);
   // null = tampilkan hub; id section = layar fokus.
   const [active, setActive] = useState<string | null>(null);
+  const isDesktop = useIsDesktop();
 
   const fetchData = useCallback(async (mode: "initial" | "refresh" = "initial") => {
     if (mode === "refresh") {
@@ -236,6 +241,10 @@ export default function BusinessSettingsPage() {
           return <SeoSection {...common} saving={savingKey === "seo"} onSave={(patch) => void saveSection("seo", patch)} />;
         case "theme":
           return <ThemeSection {...common} saving={savingKey === "theme"} onSave={(patch) => void saveSection("theme", patch)} />;
+        case "analytics":
+          return <AnalyticsSection />;
+        case "builder":
+          return <PageBuilderPage />;
         case "legal":
           return <LegalSection {...common} saving={false} onSave={() => {}} />;
         default:
@@ -247,6 +256,75 @@ export default function BusinessSettingsPage() {
 
   if (loading) {
     return <BusinessSettingsSkeleton />;
+  }
+
+  // --- Desktop (≥1024px): tab terbungkus (semua terlihat, tanpa geser) + konten ---
+  if (isDesktop) {
+    const current = active ?? "analytics";
+    const meta = TILES.find((t) => t.sectionId === current);
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-4 pb-16">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Website</h1>
+            <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
+              {publicUrl ? publicUrl.replace("https://", "") : "Atur bagaimana bisnismu tampil & ditemukan pelanggan."}
+              {" · "}
+              {isPublished ? "Tayang" : "Belum tayang"}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {canPublish && publicUrl ? (
+              <Button asChild variant="outline" size="sm" className="h-9 rounded-xl">
+                <a href={`${publicUrl}?preview=1`} target="_blank" rel="noreferrer">
+                  Pratinjau <Eye className="ml-1.5 h-4 w-4" />
+                </a>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={isPublished ? "outline" : "default"}
+              className="h-9 rounded-xl"
+              onClick={() => void togglePublish()}
+              disabled={publishing || (!isPublished && !canPublish)}
+              title={!isPublished && !canPublish ? "Lengkapi semua area wajib dulu" : undefined}
+            >
+              {publishing ? "Memproses…" : isPublished ? "Sembunyikan" : "Terbitkan"}
+              {isPublished ? <EyeOff className="ml-1.5 h-4 w-4" /> : <Send className="ml-1.5 h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Bagian website" className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
+          {TILES.filter((t) => t.sectionId).map((t) => {
+            const selected = t.sectionId === current;
+            const done = t.doneKey ? doneById[t.doneKey] : false;
+            return (
+              <button
+                key={t.sectionId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActive(t.sectionId!)}
+                className={cn(
+                  "-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm transition",
+                  selected
+                    ? "border-[var(--bookinaja-600)] font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]"
+                    : "border-transparent text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white",
+                )}
+              >
+                {t.title}
+                {done ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-label="lengkap" /> : null}
+              </button>
+            );
+          })}
+        </div>
+        {meta ? <p className="text-sm text-slate-500 dark:text-slate-400">{meta.sub}</p> : null}
+        <div role="tabpanel" className={current === "builder" ? "" : "max-w-3xl"}>
+          {renderSection(current)}
+        </div>
+      </div>
+    );
   }
 
   // --- Layar fokus (detail satu area) ---
@@ -261,7 +339,7 @@ export default function BusinessSettingsPage() {
             size="icon"
             onClick={() => setActive(null)}
             className="h-9 w-9 shrink-0 rounded-xl"
-            aria-label="Kembali ke Profil Bisnis"
+            aria-label="Kembali ke Website"
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -290,7 +368,7 @@ export default function BusinessSettingsPage() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-            Profil Bisnis
+            Website
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             Atur bagaimana bisnismu tampil & ditemukan pelanggan.
@@ -423,4 +501,17 @@ function BusinessSettingsSkeleton() {
       </div>
     </div>
   );
+}
+
+// true di layar ≥1024px → tampilan tab; di bawahnya hub daftar → layar fokus.
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return desktop;
 }

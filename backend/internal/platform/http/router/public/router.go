@@ -20,6 +20,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.GET("/site", cfg.TenantHandler.GetPublicProfile)
 		public.GET("/profile", cfg.TenantHandler.GetPublicProfile)
 		public.GET("/landing", cfg.TenantHandler.GetPublicLandingData)
+		if cfg.SiteAnalyticsHandler != nil {
+			public.POST("/site-events", cfg.SiteAnalyticsHandler.Track)
+		}
 		if cfg.PaymentGatewayHandler != nil {
 			public.GET("/payment-gateway/:tenantId", cfg.PaymentGatewayHandler.PublicConfig)
 		}

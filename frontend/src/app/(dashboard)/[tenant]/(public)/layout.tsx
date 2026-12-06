@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteBeacon } from "@/components/tenant/public/site-beacon";
 
 // Fase 1b SEO: halaman publik tenant di subdomain (`<slug>.bookinaja.com`) tetap
 // hidup sebagai link cantik, TAPI menunjuk kanonik ke apex (`bookinaja.com/t/<slug>`)
@@ -35,5 +36,10 @@ export default function TenantPublicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <>
+      <SiteBeacon />
+      {children}
+    </>
+  );
 }

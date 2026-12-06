@@ -1,3 +1,4 @@
+import { SiteBeacon } from "@/components/tenant/public/site-beacon";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LandingBuilderRenderer } from "@/components/tenant/public/landing/builder-renderer";
@@ -154,6 +155,7 @@ export default async function TenantPublicPage({
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(profile, slug)) }}
       />
+      <SiteBeacon slug={slug} />
       <LandingBuilderRenderer
         profile={profile}
         resources={resources}
