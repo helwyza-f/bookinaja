@@ -152,7 +152,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               const SizedBox(height: 2),
               Text(
                 ready > 0
-                    ? '${value[0].toUpperCase()}${value.substring(1)}. Tebus saat buat booking (pilih pelanggan ini → centang "Tebus hadiah") atau lewat Scan kartu.'
+                    ? '${value[0].toUpperCase()}${value.substring(1)}. Tebus saat buat booking (pilih pelanggan ini → centang "Tebus hadiah"), di detail booking, atau di kasir.'
                     : 'Tiap $target stempel · $value.',
                 style: BKText.captionN.copyWith(color: BK.ink3, height: 1.35),
               ),

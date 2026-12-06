@@ -7,7 +7,6 @@ import '../widgets/feature_gate_wall.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
-import 'kasir_scan_screen.dart';
 import 'loyalty_setup_screen.dart';
 
 /// Dashboard Program Loyalti (layar pertama menu). Dua keadaan:
@@ -56,11 +55,6 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
     if (changed == true) _load();
   }
 
-  void _openScan() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const KasirScanScreen()),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,8 +276,6 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
         // Aksi cepat
         Row(children: [
           _action(Icons.edit_rounded, 'Edit program', _openSetup),
-          const SizedBox(width: 10),
-          _action(Icons.qr_code_scanner_rounded, 'Scan kartu', _openScan),
         ]),
         const SizedBox(height: 22),
         Text('Aktivitas terbaru', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),

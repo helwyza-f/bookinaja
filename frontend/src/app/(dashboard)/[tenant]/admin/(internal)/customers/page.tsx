@@ -455,6 +455,13 @@ export default function CustomersPage() {
   const hasPhone = !!d?.phone?.trim() && d.phone.trim() !== "-";
   const isDesktop = useIsDesktop();
 
+  // Deep link ?id= (mis. dari daftar pemegang kartu) → buka profil itu.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) void fetchDetail(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Desktop: panel profil selalu tampil → pilih pelanggan pertama otomatis.
   useEffect(() => {
     if (isDesktop && !selectedId && filtered.length > 0) void fetchDetail(filtered[0].id);

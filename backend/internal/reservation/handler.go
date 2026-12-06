@@ -1021,3 +1021,21 @@ func (h *Handler) DetachLoyaltyReward(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "HADIAH DILEPAS"})
 }
+
+// CustomerLoyaltyReward POST/DELETE /user/me/bookings/:id/loyalty-reward -
+// customer pasang (POST) / lepas (DELETE) hadiah stempel di booking miliknya.
+func (h *Handler) CustomerLoyaltyReward(c *gin.Context) {
+	customerID, ok := c.Get("customerID")
+	cid, isStr := customerID.(string)
+	if !ok || !isStr {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	attach := c.Request.Method == http.MethodPost
+	booking, err := h.service.SetLoyaltyRewardForCustomer(c.Request.Context(), c.Param("id"), optionalTenantID(c), cid, attach)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, booking)
+}

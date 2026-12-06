@@ -261,6 +261,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
+			// Pasang / lepas hadiah stempel dari detail transaksi.
+			user.POST("/me/bookings/:id/loyalty-reward", cfg.ReservationHandler.CustomerLoyaltyReward)
+			user.DELETE("/me/bookings/:id/loyalty-reward", cfg.ReservationHandler.CustomerLoyaltyReward)
 		}
 
 		customerArea := protected.Group("/customer")

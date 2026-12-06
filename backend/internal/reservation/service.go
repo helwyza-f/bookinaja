@@ -3091,3 +3091,18 @@ func (s *Service) SetLoyaltyReward(ctx context.Context, tenantID, bookingID stri
 	}
 	return nil
 }
+
+// SetLoyaltyRewardForCustomer = customer memasang/melepas hadiah stempel di
+// booking miliknya sendiri (dari detail transaksi). Validasi kepemilikan via
+// GetDetailForCustomer; aturan pasang/lepas sama dengan sisi admin.
+func (s *Service) SetLoyaltyRewardForCustomer(ctx context.Context, bookingID, tenantID, customerID string, attach bool) (*BookingDetail, error) {
+	detail, err := s.GetDetailForCustomer(ctx, bookingID, tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+	actor := ActorContext{Type: "customer", Name: strings.TrimSpace(detail.CustomerName)}
+	if err := s.SetLoyaltyReward(ctx, detail.TenantID.String(), bookingID, attach, actor); err != nil {
+		return nil, err
+	}
+	return s.GetDetailForCustomer(ctx, bookingID, detail.TenantID.String(), customerID)
+}

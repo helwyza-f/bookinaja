@@ -113,7 +113,6 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Kelola item & harga jual" },
   { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
-  { label: "Scan Loyalti", icon: QrCode, href: "/admin/loyalty/scan", group: "manage", secondary: true, hint: "Tambah stempel / tebus hadiah pelanggan" },
   { label: "Analitik lanjutan", icon: BarChart3, href: "/admin/analytics", group: "finance", modes: ["booking_only", "booking_pos", "pos_only"], secondary: true, hint: "Jam ramai, unit & menu laku, pelanggan yang hilang" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
