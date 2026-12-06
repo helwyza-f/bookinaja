@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/demoreset"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -144,6 +145,7 @@ func main() {
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
+	opsnotify.Init(db) // notif grup WA tim (setelan di panel platform)
 	platformRepo := platformadmin.NewRepository(db, rdb)
 	midtransRepo := midtranssvc.NewRepository(db, rdb)
 	smartDeviceRepo := smartdevice.NewRepository(db)
@@ -314,6 +316,8 @@ func main() {
 			"unread_in":    c.UnreadIn,
 		}
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
+		// Notif ke grup WA tim (Fonnte), dibatasi per kontak.
+		opsnotify.NotifyWABAInbound(c.ID.String(), c.ProfileName, c.WAPhone, preview)
 	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	// OTP: WABA jadi jalur utama (kredibilitas), dibatasi cap harian; di atas cap

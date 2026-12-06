@@ -1,0 +1,228 @@
+// Package opsnotify mengirim notifikasi operasional (registrasi baru, tenant
+// baru, chat WABA masuk) ke grup WhatsApp tim Bookinaja lewat Fonnte.
+// Setelan (ID grup + saklar per event) disimpan di platform_feature_settings
+// key 'ops_group_notify' dan diatur dari panel platform admin.
+//
+// Semua pengiriman best-effort & asinkron: tak pernah memperlambat atau
+// menggagalkan request pemicunya.
+package opsnotify
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/helwiza/backend/internal/platform/fonnte"
+	"github.com/jmoiron/sqlx"
+)
+
+const settingKey = "ops_group_notify"
+
+// Jenis event.
+const (
+	EventRegister    = "register"     // akun owner baru daftar
+	EventTenant      = "tenant"       // tenant/workspace baru dibuat
+	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
+)
+
+// Settings — disimpan sebagai JSON.
+type Settings struct {
+	Enabled bool            `json:"enabled"`
+	GroupID string          `json:"group_id"`
+	Events  map[string]bool `json:"events"`
+	// Jeda minimal (menit) notif chat WABA per kontak, agar grup tak banjir.
+	WABACooldownMinutes int `json:"waba_cooldown_minutes"`
+}
+
+func defaults() Settings {
+	return Settings{
+		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true},
+		WABACooldownMinutes: 30,
+	}
+}
+
+func (s *Settings) normalize() {
+	s.GroupID = strings.TrimSpace(s.GroupID)
+	d := defaults()
+	if s.Events == nil {
+		s.Events = d.Events
+	}
+	for k, v := range d.Events {
+		if _, ok := s.Events[k]; !ok {
+			s.Events[k] = v
+		}
+	}
+	if s.WABACooldownMinutes < 0 {
+		s.WABACooldownMinutes = 0
+	}
+	if s.WABACooldownMinutes > 1440 {
+		s.WABACooldownMinutes = 1440
+	}
+}
+
+var (
+	mu       sync.Mutex
+	db       *sqlx.DB
+	cached   *Settings
+	cachedAt time.Time
+	lastWABA = map[string]time.Time{}
+	sender   = fonnte.SendMessage
+)
+
+// Init memasang koneksi DB. Dipanggil sekali di main.
+func Init(d *sqlx.DB) {
+	mu.Lock()
+	db = d
+	mu.Unlock()
+}
+
+// Load membaca setelan dari DB (tanpa cache).
+func Load(ctx context.Context) (Settings, error) {
+	s := defaults()
+	mu.Lock()
+	d := db
+	mu.Unlock()
+	if d == nil {
+		return s, errors.New("opsnotify belum diinisialisasi")
+	}
+	var raw json.RawMessage
+	err := d.GetContext(ctx, &raw, `SELECT value_json FROM platform_feature_settings WHERE key = $1 LIMIT 1`, settingKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	_ = json.Unmarshal(raw, &s)
+	s.normalize()
+	return s, nil
+}
+
+// Save menyimpan setelan & menyegarkan cache.
+func Save(ctx context.Context, s Settings) (Settings, error) {
+	s.normalize()
+	mu.Lock()
+	d := db
+	mu.Unlock()
+	if d == nil {
+		return s, errors.New("opsnotify belum diinisialisasi")
+	}
+	b, _ := json.Marshal(s)
+	if _, err := d.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ($1, $2::jsonb, NOW())
+		ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+		settingKey, string(b)); err != nil {
+		return s, err
+	}
+	mu.Lock()
+	cp := s
+	cached, cachedAt = &cp, time.Now()
+	mu.Unlock()
+	return s, nil
+}
+
+func current() (Settings, bool) {
+	mu.Lock()
+	if cached != nil && time.Since(cachedAt) < time.Minute {
+		s := *cached
+		mu.Unlock()
+		return s, true
+	}
+	mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s, err := Load(ctx)
+	if err != nil {
+		log.Printf("[opsnotify] gagal memuat setelan: %v", err)
+		return s, false
+	}
+	mu.Lock()
+	cp := s
+	cached, cachedAt = &cp, time.Now()
+	mu.Unlock()
+	return s, true
+}
+
+// SendTest mengirim pesan tes sinkron ke grup yang diberikan (atau yang
+// tersimpan bila kosong). Mengembalikan error Fonnte agar tampil di panel.
+func SendTest(ctx context.Context, groupID string) error {
+	groupID = strings.TrimSpace(groupID)
+	if groupID == "" {
+		s, err := Load(ctx)
+		if err != nil {
+			return err
+		}
+		groupID = s.GroupID
+	}
+	if groupID == "" {
+		return errors.New("ID grup belum diisi")
+	}
+	_, err := sender(groupID, "✅ *Tes notifikasi Bookinaja*\nGrup ini akan menerima notif registrasi, tenant baru & chat WABA.\n"+stamp())
+	return err
+}
+
+// Notify mengirim pesan untuk event tertentu (asinkron, best-effort).
+func Notify(event, message string) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[opsnotify] panic: %v", r)
+			}
+		}()
+		s, ok := current()
+		if !ok || !s.Enabled || s.GroupID == "" || !s.Events[event] {
+			return
+		}
+		if _, err := sender(s.GroupID, message+"\n"+stamp()); err != nil {
+			log.Printf("[opsnotify] kirim %s gagal: %v", event, err)
+		}
+	}()
+}
+
+// NotifyWABAInbound — notif chat WABA masuk, dibatasi per kontak sesuai cooldown.
+func NotifyWABAInbound(contactKey, name, phone, preview string) {
+	s, ok := current()
+	if !ok || !s.Enabled || s.GroupID == "" || !s.Events[EventWABAInbound] {
+		return
+	}
+	cool := time.Duration(s.WABACooldownMinutes) * time.Minute
+	mu.Lock()
+	now := time.Now()
+	if t, seen := lastWABA[contactKey]; seen && now.Sub(t) < cool {
+		mu.Unlock()
+		return
+	}
+	lastWABA[contactKey] = now
+	if len(lastWABA) > 5000 { // buang entri kedaluwarsa
+		for k, t := range lastWABA {
+			if now.Sub(t) >= cool {
+				delete(lastWABA, k)
+			}
+		}
+	}
+	mu.Unlock()
+
+	if r := []rune(strings.TrimSpace(preview)); len(r) > 200 {
+		preview = string(r[:200]) + "…"
+	}
+	who := strings.TrimSpace(name)
+	if who == "" {
+		who = "-"
+	}
+	Notify(EventWABAInbound, fmt.Sprintf("💬 *Chat WABA masuk*\nDari: %s (+%s)\nPesan: %s\n\nBalas di admin panel → WA Inbox.", who, phone, preview))
+}
+
+func stamp() string {
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*3600)
+	}
+	return "_" + time.Now().In(loc).Format("02 Jan 2006 15:04") + " WIB_"
+}

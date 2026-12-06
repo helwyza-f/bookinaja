@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/platform/access"
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/mailer"
@@ -2011,6 +2012,11 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 
 	// 4. Seeding Template Asynchronous
 	go s.SeedTemplate(context.Background(), tID, req.BusinessCategory, bootstrapMode, appMode)
+
+	// Kabari grup WA tim (alur daftar lama: akun + tenant sekaligus).
+	opsnotify.Notify(opsnotify.EventTenant, fmt.Sprintf(
+		"🏪 *Tenant baru* (daftar langsung)\nBisnis: %s\nSlug: %s.bookinaja.com\nKategori: %s\nOwner: %s (%s)",
+		tenant.Name, tenant.Slug, tenant.BusinessCategory, user.Name, user.Email))
 
 	return &RegisterResponse{
 		Token:   token,
