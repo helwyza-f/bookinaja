@@ -122,7 +122,7 @@ function SignupWizard() {
           </ol>
         </aside>
 
-        <section className="mx-auto w-full max-w-md">
+        <section className="mx-auto w-full min-w-0 max-w-md">
           {step === "account" ? (
             <Button asChild variant="ghost" className="mb-4 w-fit gap-2 rounded-xl px-0 text-slate-500 hover:bg-transparent hover:text-slate-900">
               <Link href="/">
@@ -132,7 +132,7 @@ function SignupWizard() {
             </Button>
           ) : null}
 
-          <div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-5 flex justify-center lg:hidden">
               <BookinajaAuthLogo priority />
             </div>

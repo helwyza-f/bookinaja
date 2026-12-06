@@ -362,7 +362,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
             </p>
           )}
 
-          <div className="flex gap-2 pt-1">
+          <div className="sticky bottom-0 -mx-5 -mb-1 flex gap-2 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:pt-1 sm:backdrop-blur-none">
             <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-12" disabled={loading}>
               <ArrowLeft className="h-4 w-4" />
               <span className="sr-only sm:not-sr-only sm:ml-2">Kembali</span>
