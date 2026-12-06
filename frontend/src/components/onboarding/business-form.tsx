@@ -2,7 +2,29 @@
 
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  CakeSlice,
+  CalendarCheck,
+  Camera,
+  Check,
+  ChefHat,
+  Coffee,
+  CupSoda,
+  Gamepad2,
+  Layers,
+  Loader2,
+  Sandwich,
+  ShoppingCart,
+  Soup,
+  Sparkles,
+  Trophy,
+  Truck,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,28 +46,28 @@ export const REFERRAL_STORAGE_KEY = "bookinaja_referral_code";
 
 // Selaras dgn docs/kategori-bisnis-taxonomy.md & internal/tenant/category.go.
 // mode = mode aplikasi yang paling umum untuk bidang itu (default, bisa diganti).
-const categories = [
-  { id: "gaming_hub", label: "Gaming & Rental", mode: "booking_pos" },
-  { id: "creative_space", label: "Studio & Creative", mode: "booking_only" },
-  { id: "sport_center", label: "Sport & Courts", mode: "booking_pos" },
-  { id: "social_space", label: "Social & Office", mode: "booking_only" },
-  { id: "cafe", label: "Cafe & Coffee Shop", mode: "pos_only" },
-  { id: "restaurant", label: "Restoran", mode: "pos_only" },
-  { id: "rumah_makan", label: "Rumah Makan / Warung", mode: "pos_only" },
-  { id: "fast_food", label: "Cepat Saji", mode: "pos_only" },
-  { id: "bakery", label: "Bakery & Dessert", mode: "pos_only" },
-  { id: "kedai_minuman", label: "Kedai Minuman / Boba", mode: "pos_only" },
-  { id: "catering", label: "Katering", mode: "pos_only" },
-  { id: "warung_kopi", label: "Warung Kopi / Angkringan", mode: "pos_only" },
-  { id: "food_truck", label: "Food Truck", mode: "pos_only" },
-  { id: "other", label: "Kategori lain", mode: "" },
+const categories: { id: string; label: string; mode: string; icon: LucideIcon }[] = [
+  { id: "gaming_hub", label: "Gaming & Rental", mode: "booking_pos", icon: Gamepad2 },
+  { id: "creative_space", label: "Studio & Creative", mode: "booking_only", icon: Camera },
+  { id: "sport_center", label: "Sport & Lapangan", mode: "booking_pos", icon: Trophy },
+  { id: "social_space", label: "Coworking & Ruang", mode: "booking_only", icon: Briefcase },
+  { id: "cafe", label: "Cafe & Coffee", mode: "pos_only", icon: Coffee },
+  { id: "restaurant", label: "Restoran", mode: "pos_only", icon: UtensilsCrossed },
+  { id: "rumah_makan", label: "Rumah Makan", mode: "pos_only", icon: Soup },
+  { id: "fast_food", label: "Cepat Saji", mode: "pos_only", icon: Sandwich },
+  { id: "bakery", label: "Bakery & Dessert", mode: "pos_only", icon: CakeSlice },
+  { id: "kedai_minuman", label: "Kedai Minuman", mode: "pos_only", icon: CupSoda },
+  { id: "catering", label: "Katering", mode: "pos_only", icon: ChefHat },
+  { id: "warung_kopi", label: "Warkop / Angkringan", mode: "pos_only", icon: Coffee },
+  { id: "food_truck", label: "Food Truck", mode: "pos_only", icon: Truck },
+  { id: "other", label: "Lainnya", mode: "", icon: Sparkles },
 ];
 
 // Mode aplikasi — mirror mobile create_workspace (app_mode).
-const modes = [
-  { id: "booking_pos", label: "Booking + Kasir", desc: "Pelanggan booking jam/tempat, dan kamu juga jual makanan, minuman atau produk. Cocok untuk rental PS, futsal, billiard." },
-  { id: "booking_only", label: "Booking saja", desc: "Pelanggan pilih jadwal lalu bayar. Cocok untuk studio foto, coworking, ruang meeting." },
-  { id: "pos_only", label: "Kasir saja", desc: "Catat pesanan dan pembayaran tanpa jadwal. Cocok untuk cafe, resto, warung." },
+const modes: { id: string; label: string; desc: string; example: string; icon: LucideIcon }[] = [
+  { id: "booking_pos", label: "Booking + Kasir", desc: "Pelanggan booking jam/tempat, kamu juga jual makanan, minuman atau produk.", example: "Rental PS, futsal, billiard", icon: Layers },
+  { id: "booking_only", label: "Booking saja", desc: "Pelanggan pilih jadwal lalu bayar.", example: "Studio foto, coworking, ruang meeting", icon: CalendarCheck },
+  { id: "pos_only", label: "Kasir saja", desc: "Catat pesanan & pembayaran tanpa jadwal.", example: "Cafe, resto, warung", icon: ShoppingCart },
 ];
 
 function slugFromName(value: string) {
@@ -146,8 +168,33 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
     }
   }
 
+  const suggestedMode = categories.find((c) => c.id === category)?.mode || "";
+
   return (
     <form onSubmit={onSubmit} className="space-y-5">
+      {/* Header sub-langkah: posisi + judul yang berganti per langkah. */}
+      <div>
+        <div className="flex items-center gap-2">
+          {[0, 1].map((i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all ${
+                i === step ? "w-8 bg-[#174ea6]" : i < step ? "w-4 bg-[#174ea6]/50" : "w-4 bg-slate-200"
+              }`}
+            />
+          ))}
+          <span className="ml-1 text-xs font-medium text-slate-400">Langkah {step + 1} dari 2</span>
+        </div>
+        <h1 className="mt-3 text-xl font-semibold tracking-tight text-slate-950">
+          {step === 0 ? "Apa nama usahamu?" : "Usahamu jenis apa?"}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {step === 0
+            ? "Nama ini tampil di halaman booking & nota pelangganmu."
+            : "Kami siapkan fitur yang cocok. Semua bisa diubah nanti di Setelan."}
+        </p>
+      </div>
+
       {showIntentBadges && (signupIntent.plan || referralCode) ? (
         <div className="flex flex-wrap gap-2">
           {signupIntent.plan ? (
@@ -166,23 +213,23 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
 
       {step === 0 ? (
         <>
-          <label className="block space-y-2">
-            <Label>Nama usaha / tempat kamu</Label>
-            <p className="text-xs text-slate-500">
-              Tulis nama yang dikenal pelanggan, seperti di papan nama atau Instagram.
-            </p>
+          <div className="space-y-2">
+            <Label htmlFor="business-name">Nama usaha</Label>
             <Input
+              id="business-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Contoh: Kopi Senja, Studio Foto Ceria, Arena Futsal 99"
+              placeholder="Contoh: Kopi Senja"
+              className="h-12 text-base"
               autoFocus
               required
             />
-          </label>
+            <p className="text-xs text-slate-500">Tulis seperti di papan nama atau Instagram usahamu.</p>
+          </div>
 
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div className="rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200/70">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600">Link booking untuk pelangganmu</span>
+              <span className="text-xs font-medium text-slate-500">Link booking pelangganmu</span>
               {!editSlug ? (
                 <button
                   type="button"
@@ -194,7 +241,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
               ) : null}
             </div>
             {editSlug ? (
-              <div className="relative">
+              <div className="relative mt-2">
                 <Input
                   value={slug}
                   onChange={(event) => setSlug(event.target.value)}
@@ -207,16 +254,14 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
                 </span>
               </div>
             ) : (
-              <p className="break-all text-sm font-semibold text-slate-900">
-                {resolvedSlug || "nama-usaha"}.bookinaja.com
+              <p className="mt-1 break-all text-[15px] font-semibold">
+                <span className={resolvedSlug ? "text-[#174ea6]" : "text-slate-300"}>{resolvedSlug || "nama-usaha"}</span>
+                <span className="text-slate-400">.bookinaja.com</span>
               </p>
             )}
-            <p className="text-xs text-slate-500">
-              Otomatis dari nama usaha. Link ini kamu bagikan ke pelanggan untuk booking atau pesan.
-            </p>
           </div>
 
-          <Button type="submit" disabled={!name.trim()} className="h-11 w-full">
+          <Button type="submit" disabled={!name.trim()} className="h-12 w-full text-base">
             Lanjut
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
@@ -224,64 +269,105 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
       ) : (
         <>
           <div className="space-y-2">
-            <Label>Usahamu bergerak di bidang apa?</Label>
-            <p className="text-xs text-slate-500">Kami siapkan menu & fitur yang cocok untuk bidangmu.</p>
-            <div className="grid grid-cols-2 gap-2">
-              {categories.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => pickCategory(item.id)}
-                  className={`rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                    category === item.id
-                      ? "border-[#174ea6] bg-[#edf4ff] text-[#10275c]"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <Label>Bidang usaha</Label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {categories.map((item) => {
+                const active = category === item.id;
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => pickCategory(item.id)}
+                    aria-pressed={active}
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2.5 text-left text-[13px] font-medium leading-tight transition-all ${
+                      active
+                        ? "border-[#174ea6] bg-[#edf4ff] text-[#10275c] ring-1 ring-[#174ea6]"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#174ea6]" : "text-slate-400"}`} />
+                    <span className="min-w-0">{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
             {category === "other" ? (
               <Input
                 value={customCategory}
                 onChange={(event) => setCustomCategory(event.target.value)}
-                placeholder="Contoh: Music Rehearsal"
+                placeholder="Tulis bidang usahamu, misal: Ruang musik"
                 autoFocus
               />
             ) : null}
           </div>
 
-          <div className="space-y-2">
-            <Label>Kamu butuh fitur apa?</Label>
-            <p className="text-xs text-slate-500">Sudah kami pilihkan sesuai bidangmu. Ganti kalau kurang pas.</p>
-            <div className="grid gap-2">
-              {modes.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setMode(m.id);
-                    setModeTouched(true);
-                  }}
-                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                    mode === m.id ? "border-[#174ea6] bg-[#edf4ff]" : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <div className="text-sm font-semibold text-slate-900">{m.label}</div>
-                  <div className="text-xs text-slate-500">{m.desc}</div>
-                </button>
-              ))}
+          {finalCategory ? (
+            <div className="space-y-2">
+              <Label>Fitur yang kamu butuhkan</Label>
+              <div className="grid gap-2" role="radiogroup">
+                {modes.map((m) => {
+                  const active = mode === m.id;
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setMode(m.id);
+                        setModeTouched(true);
+                      }}
+                      className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-all ${
+                        active
+                          ? "border-[#174ea6] bg-[#edf4ff] ring-1 ring-[#174ea6]"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                          active ? "bg-[#174ea6] text-white" : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-semibold text-slate-900">{m.label}</span>
+                          {m.id === suggestedMode ? (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-100">
+                              Cocok untuk bidangmu
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 text-xs leading-relaxed text-slate-500">{m.desc}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">Contoh: {m.example}</div>
+                      </div>
+                      <span
+                        className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          active ? "border-[#174ea6] bg-[#174ea6] text-white" : "border-slate-300"
+                        }`}
+                      >
+                        {active ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <p className="text-xs text-slate-500">Bisa diubah kapan saja di Setelan.</p>
-          </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-400">
+              Pilih bidang usaha dulu, nanti kami sarankan fitur yang pas.
+            </p>
+          )}
 
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-11" disabled={loading}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Kembali
+          <div className="flex gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-12" disabled={loading}>
+              <ArrowLeft className="h-4 w-4" />
+              <span className="sr-only sm:not-sr-only sm:ml-2">Kembali</span>
             </Button>
-            <Button type="submit" disabled={loading || !finalCategory} className="h-11 flex-1">
+            <Button type="submit" disabled={loading || !finalCategory} className="h-12 flex-1 text-base">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {loading ? "Membuat bisnis..." : submitLabel}
               {!loading ? <ArrowRight className="ml-2 h-4 w-4" /> : null}

@@ -179,8 +179,6 @@ function SignupWizard() {
 
             {step === "business" ? (
               <>
-                <h1 className="text-xl font-semibold tracking-tight">Ceritakan bisnismu</h1>
-                <p className="mt-1 mb-5 text-sm text-slate-500">Dua langkah singkat, lalu kamu masuk dashboard.</p>
                 <BusinessForm />
               </>
             ) : null}
