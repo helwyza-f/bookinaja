@@ -260,7 +260,7 @@ export const settingsNavItems: AdminNavItem[] = [
     label: "Pembayaran & kebijakan",
     href: "/admin/settings/pembayaran",
     icon: Wallet,
-    hint: "Metode, gateway, nota & kebijakan",
+    hint: "Metode bayar, DP & pembatalan",
     group: "finance",
   },
   {

@@ -129,7 +129,10 @@ function buildTiles(
     { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },
     { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam ramai, menu laku, retensi pelanggan", icon: LineChart },
     { section: "finance", href: "/admin/expenses", label: "Biaya operasional", hint: "Catat pengeluaran", icon: Banknote },
-    { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: bookingOn ? "Metode, gateway, QRIS, DP & pembatalan" : "Metode, gateway & QRIS", icon: Wallet },
+    // Kasir saja: hub cuma berisi Metode → langsung ke sana tanpa perantara.
+    bookingOn
+      ? { section: "finance", href: "/admin/settings/pembayaran", label: "Pembayaran & kebijakan", hint: "Metode bayar, DP & pembatalan", icon: Wallet }
+      : { section: "finance", href: "/admin/settings/payment-methods", label: "Metode pembayaran", hint: "Transfer, e-wallet, QRIS, tunai", icon: Wallet },
 
     // ── PENGATURAN ── (mobile: profil bisnis, nota, cash drawer, staff, lanjutan)
     { section: "settings", href: "/admin/brand", label: "Website", hint: "Analitik, profil, tampilan & halaman", icon: Store },

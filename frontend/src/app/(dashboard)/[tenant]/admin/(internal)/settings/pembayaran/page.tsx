@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarX2,
   ChevronRight,
@@ -34,6 +35,11 @@ const POLICIES: PaymentTile[] = [
 export default function PaymentSettingsHubPage() {
   const { user, appMode } = useAdminSession();
   const bookingEnabled = appMode !== "pos_only";
+  const router = useRouter();
+  // Kasir saja: hub hanya berisi Metode → langsung ke halamannya.
+  useEffect(() => {
+    if (appMode === "pos_only") router.replace("/admin/settings/payment-methods");
+  }, [appMode, router]);
   // Tile setup hanya tampil selama pembayaran belum siap (mirror _WizardTile).
   const [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
