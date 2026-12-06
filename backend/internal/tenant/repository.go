@@ -536,7 +536,7 @@ func (r *Repository) landingReviewSummary(ctx context.Context, tenantID uuid.UUI
 func (r *Repository) GetDepositSettings(ctx context.Context, tenantID uuid.UUID) (*TenantDepositSetting, error) {
 	var setting TenantDepositSetting
 	err := r.db.GetContext(ctx, &setting, `
-		SELECT tenant_id, payment_mode, dp_enabled, dp_percentage, created_at, updated_at
+		SELECT tenant_id, payment_mode, dp_enabled, dp_percentage, dp_nominal, payment_hold_minutes, created_at, updated_at
 		FROM tenant_deposit_settings
 		WHERE tenant_id = $1
 		LIMIT 1`, tenantID)
@@ -550,6 +550,7 @@ func (r *Repository) GetDepositSettings(ctx context.Context, tenantID uuid.UUID)
 			PaymentMode:  PaymentModeNone,
 			DPEnabled:    false,
 			DPPercentage: 40,
+			PaymentHoldMinutes: 15,
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		}
@@ -585,14 +586,16 @@ func (r *Repository) UpsertDepositSettings(ctx context.Context, tenantID uuid.UU
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO tenant_deposit_settings (tenant_id, payment_mode, dp_enabled, dp_percentage, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, NOW(), NOW())
+		INSERT INTO tenant_deposit_settings (tenant_id, payment_mode, dp_enabled, dp_percentage, dp_nominal, payment_hold_minutes, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, COALESCE($5::numeric, 0), COALESCE($6::int, 15), NOW(), NOW())
 		ON CONFLICT (tenant_id) DO UPDATE
 		SET payment_mode = EXCLUDED.payment_mode,
 			dp_enabled = EXCLUDED.dp_enabled,
 			dp_percentage = EXCLUDED.dp_percentage,
+			dp_nominal = COALESCE($5::numeric, tenant_deposit_settings.dp_nominal),
+			payment_hold_minutes = COALESCE($6::int, tenant_deposit_settings.payment_hold_minutes),
 			updated_at = NOW()`,
-		tenantID, req.PaymentMode, req.DPEnabled, req.DPPercentage,
+		tenantID, req.PaymentMode, req.DPEnabled, req.DPPercentage, req.DPNominal, req.PaymentHoldMinutes,
 	); err != nil {
 		return nil, err
 	}

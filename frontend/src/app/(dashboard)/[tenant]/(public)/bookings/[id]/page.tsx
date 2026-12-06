@@ -133,8 +133,12 @@ function calculateDepositPreview(
   grandTotal: number,
   enabled?: boolean,
   percentage?: number,
+  nominal?: number,
 ) {
   if (!enabled || grandTotal <= 0) return 0;
+  // DP nominal tetap (setelan tenant) menggantikan persentase.
+  const fixed = Number(nominal || 0);
+  if (fixed > 0) return Math.min(Math.round(fixed), grandTotal);
   const pct = Number(percentage || 0);
   if (pct <= 0) return 0;
   let dp = Math.round(grandTotal * (pct / 100));
@@ -746,6 +750,7 @@ export default function ResourceBookingDetail() {
     totalBooking,
     resource?.dp_enabled,
     resource?.dp_percentage,
+    resource?.dp_nominal,
   );
   const balanceAtVenue = Math.max(0, totalBooking - depositAmount);
   // Mode pembayaran efektif untuk resource ini (partial | none | full).

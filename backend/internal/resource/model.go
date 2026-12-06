@@ -22,6 +22,7 @@ type Resource struct {
 	PaymentMode   string         `db:"payment_mode" json:"payment_mode"`
 	DPEnabled     bool           `db:"dp_enabled" json:"dp_enabled"`
 	DPPercentage  float64        `db:"dp_percentage" json:"dp_percentage"`
+	DPNominal     float64        `db:"dp_nominal" json:"dp_nominal"`
 	// SlotIntervalMinutes = granularitas jam-mulai (menit antar-slot kandidat),
 	// terpisah dari durasi paket. Default 30. WAJIB dipetakan — resources dibaca
 	// via SELECT * (sqlx safe-mode).

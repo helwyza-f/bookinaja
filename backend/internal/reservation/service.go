@@ -639,11 +639,11 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
-	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
+	policy, err := s.repo.ResolveDepositPolicyFull(ctx, tID, rID)
 	if err != nil {
 		return nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
 	}
-	_, depositAmount, _, balanceDue, _, _ := resolveBookingLifecycle(grandTotal, paymentMode, dpPercentage)
+	_, depositAmount, _, balanceDue, _, _ := lifecycleForPolicy(grandTotal, policy)
 	// Yang ditagih di muka = deposit (partial=DP, full=grand total sebagai DP).
 	// Mode "none" tak menagih apa pun sekarang: bayar di tempat/pelunasan setelah
 	// sesi, jadi amount_due_now = 0 (bukan grand total).
@@ -656,7 +656,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		DepositAmount:       depositAmount,
 		BalanceDue:          balanceDue,
 		AmountDueNow:        amountDueNow,
-		PaymentMode:         paymentMode,
+		PaymentMode:         policy.Mode,
 		Timezone:            tenantLocation.String(),
 		BaseSubtotal:        baseLine,
 		PricingRuleDiscount: pricingRuleDiscount,
@@ -907,7 +907,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
+	policy, err := s.repo.ResolveDepositPolicyFull(ctx, tID, rID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
 	}
@@ -918,7 +918,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	var originalGrandTotalValue *float64
 	originalGrandTotalValue = &originalGrandTotal
 	bookingStatus, depositAmount, paidAmount, balanceDue, paymentStatus, paymentMethod :=
-		resolveBookingLifecycle(grandTotal, paymentMode, dpPercentage)
+		lifecycleForPolicy(grandTotal, policy)
 	nowUTC := time.Now().UTC()
 	var sessionActivatedAt *time.Time
 	var lastStatusChangedAt *time.Time
@@ -930,7 +930,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	// bayar → scheduler membatalkannya & slot kembali bebas.
 	var holdUntil *time.Time
 	if bookingStatus == "pending" {
-		h := nowUTC.Add(holdMinutes * time.Minute)
+		h := nowUTC.Add(time.Duration(policy.HoldMinutes) * time.Minute)
 		holdUntil = &h
 	}
 
@@ -961,7 +961,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		BalanceDue:          balanceDue,
 		PaymentStatus:       paymentStatus,
 		PaymentMethod:       paymentMethod,
-		PaymentMode:         paymentMode,
+		PaymentMode:         policy.Mode,
 		SessionActivatedAt:  sessionActivatedAt,
 		LastStatusChangedAt: lastStatusChangedAt,
 		HoldUntil:           holdUntil,

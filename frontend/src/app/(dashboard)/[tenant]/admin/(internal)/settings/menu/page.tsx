@@ -14,6 +14,16 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import {
   defaultTenantProfile,
@@ -29,6 +39,21 @@ const OPTIONS: { value: AppMode; label: string; desc: string; icon: LucideIcon }
   { value: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir, menu, atau add-on.", icon: CalendarCheck },
   { value: "pos_only", label: "Kasir saja", desc: "Hanya kasir/POS. Booking hilang dari aplikasi.", icon: Store },
 ];
+
+const MODE_EFFECTS: Record<AppMode, string[]> = {
+  booking_pos: [
+    "Menu Pesanan (booking) dan Kasir sama-sama aktif.",
+    "Pelanggan bisa booking online dan pesan menu/add-on saat sesi.",
+  ],
+  booking_only: [
+    "Menu Kasir, katalog menu & stok disembunyikan dari aplikasi.",
+    "Pelanggan tidak bisa pesan menu/add-on saat sesi.",
+  ],
+  pos_only: [
+    "Tab Booking & semua akses booking disembunyikan dari aplikasi.",
+    "Halaman booking online tidak menerima booking baru.",
+  ],
+};
 
 type ModeState = {
   mode: AppMode;
@@ -69,6 +94,7 @@ export default function AppModeSettingsPage() {
   const [profile, setProfile] = useState<TenantProfile>(defaultTenantProfile);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [state, setState] = useState<ModeState>({
     mode: "booking_pos",
     posStandalone: true,
@@ -102,15 +128,13 @@ export default function AppModeSettingsPage() {
     !state.posOnSession &&
     !state.posAddonOnSession;
 
+  // Ganti mode = perubahan besar → tampilkan dialog "efek perubahan" dulu.
+  const requestSave = () => {
+    if (state.mode !== savedState.mode) setConfirmOpen(true);
+    else void save();
+  };
+
   const save = async () => {
-    // Matikan booking (pos_only) itu destruktif secara UX → konfirmasi dulu.
-    if (state.mode === "pos_only" && savedState.mode !== "pos_only") {
-      const ok = window.confirm(
-        "Mode Kasir-saja menyembunyikan tab Booking dan semua akses booking dari aplikasi " +
-          "(datanya tetap aman di server). Kamu bisa mengaktifkannya lagi kapan saja. Lanjutkan?",
-      );
-      if (!ok) return;
-    }
     setSaving(true);
     const legacyFnbMode =
       state.mode === "booking_only"
@@ -255,8 +279,39 @@ export default function AppModeSettingsPage() {
       </div>
 
       <div className="flex justify-end">
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Ganti ke &ldquo;{OPTIONS.find((o) => o.value === state.mode)?.label}&rdquo;?
+              </AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-2 text-sm">
+                  <p>Yang berubah setelah disimpan:</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {MODE_EFFECTS[state.mode].map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                    <li>Data lama tetap aman di server. Kamu bisa ganti mode lagi kapan saja.</li>
+                  </ul>
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setConfirmOpen(false);
+                  void save();
+                }}
+              >
+                Saya paham, simpan
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button
-          onClick={save}
+          onClick={requestSave}
           disabled={!dirty || saving}
           className="rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
         >

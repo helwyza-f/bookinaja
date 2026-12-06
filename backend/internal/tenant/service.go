@@ -3687,6 +3687,12 @@ func (s *Service) UpdateDepositSettings(ctx context.Context, id uuid.UUID, req T
 	}
 	// Turunkan mode default + jaga dp_enabled/dp_percentage tetap sinkron.
 	req.PaymentMode, req.DPEnabled, req.DPPercentage = NormalizePaymentMode(req.PaymentMode, req.DPEnabled, req.DPPercentage)
+	if req.DPNominal != nil && *req.DPNominal < 0 {
+		return nil, errors.New("DP nominal tidak boleh negatif")
+	}
+	if req.PaymentHoldMinutes != nil && (*req.PaymentHoldMinutes < 5 || *req.PaymentHoldMinutes > 1440) {
+		return nil, errors.New("batas waktu bayar harus 5 - 1440 menit")
+	}
 
 	for i := range req.ResourceConfigs {
 		item := &req.ResourceConfigs[i]

@@ -376,13 +376,16 @@ func NormalizePaymentMode(mode string, dpEnabled bool, percentage float64) (stri
 }
 
 type TenantDepositSetting struct {
-	TenantID        uuid.UUID                 `db:"tenant_id" json:"tenant_id"`
-	PaymentMode     string                    `db:"payment_mode" json:"payment_mode"`
-	DPEnabled       bool                      `db:"dp_enabled" json:"dp_enabled"`
-	DPPercentage    float64                   `db:"dp_percentage" json:"dp_percentage"`
-	CreatedAt       time.Time                 `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time                 `db:"updated_at" json:"updated_at"`
-	ResourceConfigs []ResourceDepositOverride `json:"resource_configs,omitempty"`
+	TenantID     uuid.UUID `db:"tenant_id" json:"tenant_id"`
+	PaymentMode  string    `db:"payment_mode" json:"payment_mode"`
+	DPEnabled    bool      `db:"dp_enabled" json:"dp_enabled"`
+	DPPercentage float64   `db:"dp_percentage" json:"dp_percentage"`
+	// DPNominal > 0 (mode partial) = DP nominal tetap (Rp), menggantikan persentase.
+	DPNominal          float64                   `db:"dp_nominal" json:"dp_nominal"`
+	PaymentHoldMinutes int                       `db:"payment_hold_minutes" json:"payment_hold_minutes"`
+	CreatedAt          time.Time                 `db:"created_at" json:"created_at"`
+	UpdatedAt          time.Time                 `db:"updated_at" json:"updated_at"`
+	ResourceConfigs    []ResourceDepositOverride `json:"resource_configs,omitempty"`
 }
 
 type ResourceDepositOverride struct {
@@ -407,10 +410,13 @@ type ResourceDepositOverrideInput struct {
 }
 
 type TenantDepositSettingUpdateReq struct {
-	PaymentMode     string                         `json:"payment_mode"`
-	DPEnabled       bool                           `json:"dp_enabled"`
-	DPPercentage    float64                        `json:"dp_percentage"`
-	ResourceConfigs []ResourceDepositOverrideInput `json:"resource_configs"`
+	PaymentMode  string  `json:"payment_mode"`
+	DPEnabled    bool    `json:"dp_enabled"`
+	DPPercentage float64 `json:"dp_percentage"`
+	// Opsional (nil = tak diubah) agar klien lama (app mobile) tak mereset nilainya.
+	DPNominal          *float64                       `json:"dp_nominal"`
+	PaymentHoldMinutes *int                           `json:"payment_hold_minutes"`
+	ResourceConfigs    []ResourceDepositOverrideInput `json:"resource_configs"`
 }
 
 // TenantCancellationSetting menyimpan kebijakan pembatalan per tenant.
@@ -805,15 +811,15 @@ type Tenant struct {
 	// Modul stok/inventory (migration 000103). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field tujuan
 	// menggagalkan seluruh scan sehingga /admin/profile 404.
-	InventoryEnabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+	InventoryEnabled bool `db:"inventory_enabled" json:"inventory_enabled"`
 
 	// Pertanyaan booking kustom (migration 000175). WAJIB dipetakan (SELECT *).
 	BookingQuestions JSONB `db:"booking_questions" json:"booking_questions"`
 
 	// Pengingat sesi untuk staff (migration 000176). WAJIB dipetakan (SELECT *).
-	StaffReminderSettings JSONB `db:"staff_reminder_settings" json:"staff_reminder_settings"`
-	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
-	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
+	StaffReminderSettings   JSONB `db:"staff_reminder_settings" json:"staff_reminder_settings"`
+	InventoryAllowNegative  bool  `db:"inventory_allow_negative" json:"inventory_allow_negative"`
+	InventoryAutoOutOfStock bool  `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
 
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya — `SELECT *` +
